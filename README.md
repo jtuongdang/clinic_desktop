@@ -1,44 +1,44 @@
 # Clinic Desktop
 
-**Phần mềm quản lý phòng khám trên máy tính, phát triển bởi J TUONG (JTuongTech).**
+**A desktop clinic management application developed by J TUONG (JTuongTech).**
 
-Clinic Desktop kết nối quầy đón tiếp, phòng khám, khu xét nghiệm, thu ngân và nhà thuốc qua cùng một lượt khám. Mỗi nhân viên đăng nhập theo vai trò và phạm vi cơ sở, khoa phòng để làm việc trên các phân hệ được cấp quyền.
+Clinic Desktop connects reception, examination rooms, the laboratory, billing, and the pharmacy through a shared visit record. Staff access the features and records permitted by their role, facility, and department.
 
-![Trang chủ Clinic Desktop với thanh công cụ các phân hệ](docs/screenshots/home.webp)
+![Clinic Desktop home screen with the module toolbar](docs/screenshots/home.webp)
 
-## Hệ thống hoạt động ra sao
+## How it works
 
-Nhân viên đón tiếp đăng ký bệnh nhân và xếp lượt vào hàng đợi của phòng khám. Bác sĩ mở hồ sơ để xem lịch sử, ghi kết quả khám, kê đơn hoặc chỉ định xét nghiệm. Khi có xét nghiệm, nhân viên phụ trách cập nhật kết quả vào lượt khám để bác sĩ theo dõi.
+Reception staff register patients and add each visit to the appropriate examination queue. Clinicians open the visit to review patient history, record findings, write prescriptions, or order lab tests. Lab staff enter results in the same visit record so the clinician can review them.
 
-Thu ngân tra các khoản phí theo lượt khám và lập phiếu thu. Nhà thuốc kiểm tra đơn chờ cấp, theo dõi phiếu nhập xuất, tồn kho, lô thuốc và hạn sử dụng. Các phân hệ báo cáo và in biểu mẫu hỗ trợ tổng hợp và tra cứu công việc hằng ngày.
+Billing staff review visit charges and issue receipts. Pharmacy staff review prescriptions awaiting dispensing and track stock movements, inventory levels, batch numbers, and expiration dates. Reporting and printable forms support day-to-day operations.
 
-## Giao diện thực tế
+## Screenshots
 
-Ảnh chụp từ bản phát triển trên macOS với dữ liệu giả lập.
+Captured from the macOS development build using synthetic data.
 
-### Đón tiếp
+### Reception
 
-![Màn hình đón tiếp với danh sách đăng ký, số thứ tự và phòng khám](docs/screenshots/reception.webp)
+![Reception screen showing registered visits, queue numbers, and examination rooms](docs/screenshots/reception.webp)
 
-### Khám bệnh
+### Examination
 
-![Màn hình khám bệnh với hàng đợi, hồ sơ bệnh nhân và lịch sử khám](docs/screenshots/examination.webp)
+![Examination screen showing the patient queue, visit record, and visit history](docs/screenshots/examination.webp)
 
-### Thu ngân
+### Billing
 
-![Màn hình viện phí với các khoản thu và số tiền cần thanh toán](docs/screenshots/billing.webp)
+![Billing screen showing itemized charges and the amount due](docs/screenshots/billing.webp)
 
-### Nhà thuốc
+### Pharmacy
 
-![Màn hình kho nhà thuốc với phiếu nhập mẫu và đơn thuốc chờ thanh toán](docs/screenshots/pharmacy.webp)
+![Pharmacy screen showing sample stock receipts and a prescription awaiting payment](docs/screenshots/pharmacy.webp)
 
-## Chạy thử từ mã nguồn
+## Run from source
 
-Cần **JDK 17**, **Maven** và một cơ sở dữ liệu **SQL Server dùng riêng để thử nghiệm**. Tạo sẵn cơ sở dữ liệu, đặt `DB_URL`, `DB_USERNAME` và `DB_PASSWORD` trong môi trường, rồi chạy từ thư mục gốc của repo.
+You need **JDK 17**, **Maven**, and a dedicated **SQL Server test database**. Create the database, set the `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` environment variables, then run these commands from the repository root.
 
 ```bash
 mvn -DskipTests clean package
 java -jar clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar
 ```
 
-Đăng nhập bằng tài khoản được thiết lập trong cơ sở dữ liệu thử nghiệm.
+Sign in with an account configured in the test database.
