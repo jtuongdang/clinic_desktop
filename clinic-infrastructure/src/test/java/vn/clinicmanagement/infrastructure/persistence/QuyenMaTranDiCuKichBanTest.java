@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class QuyenMaTranDiCuKichBanTest {
@@ -38,7 +39,7 @@ class QuyenMaTranDiCuKichBanTest {
     }
 
     @Test
-    void migrationRunnerRegistersV1ThroughV16InOrder() throws ReflectiveOperationException {
+    void migrationRunnerRegistersPackagedStartupScriptsInOrder() throws ReflectiveOperationException {
         var field = CoSoDuLieuDiCuChay.class.getDeclaredField("MIGRATION_FILES");
         field.setAccessible(true);
         String[] migrationFiles = (String[]) field.get(null);
@@ -73,8 +74,15 @@ class QuyenMaTranDiCuKichBanTest {
             "migrations/V27__Inventory_Operation_Payload_Fingerprint.sql",
             "migrations/V28__Service_Consumption_And_Demand_Model.sql",
             "migrations/V29__Service_Consumption_Permissions.sql",
-            "migrations/V30__Add_Service_Hospital_And_Foreign_Prices.sql"
+            "migrations/V30__Add_Service_Hospital_And_Foreign_Prices.sql",
+            "migrations/V31__Add_PhieuThu_Report_Metadata.sql",
+            "migrations/V35__Add_Reception_Extra_Fields.sql",
+            "migrations/V36__Add_Service_Display_Order_And_Doc_Signatures.sql",
+            "migrations/V37__Grant_Admin_Full_Cross_Department_Access.sql"
         ), List.of(migrationFiles));
+        for (String migrationFile : migrationFiles) {
+            assertNotNull(CoSoDuLieuDiCuChay.class.getClassLoader().getResource(migrationFile), migrationFile);
+        }
     }
 
     private static String readScript() throws IOException {
