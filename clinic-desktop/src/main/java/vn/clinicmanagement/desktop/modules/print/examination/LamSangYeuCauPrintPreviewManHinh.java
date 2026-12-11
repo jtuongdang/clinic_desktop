@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.print.examination;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.OrderItem;
+
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import vn.clinicmanagement.application.cls.DichVuYeuCauDuLieu;
@@ -25,18 +29,6 @@ public class LamSangYeuCauPrintPreviewManHinh extends JPanel {
     private static final DateTimeFormatter VIETNAMESE_ORDER_TIME =
             DateTimeFormatter.ofPattern("HH:mm, 'ngày' dd 'tháng' MM 'năm' yyyy");
 
-    public record OrderItem(String group, String name, String quantity, String unit, String notes,
-            String department, String subgroup, String queueNumber, String barcode, String location, String performed) {
-        public OrderItem(String group, String name, String quantity, String unit, String notes) {
-            this(group,name,quantity,unit,notes,group,"","","","","");
-        }
-    }
-    public record ClinicalOrderData(String patientCode, String patientName, String patientBirthYear,
-            String patientAge, String patientGender, String patientBhyt, String patientExpiry,
-            String patientAddress, String patientDepartment, String patientDiagnosis, String medicalRecordCode,
-            String pidCode, String invoiceCode, String daysLeft, String orderDateTime, List<OrderItem> items) {
-        public ClinicalOrderData { items = items == null ? List.of() : List.copyOf(items); }
-    }
     /** Tạo dữ liệu phiếu chỉ định cận lâm sàng từ thông tin bệnh nhân & danh sách chỉ định thật. */
     public static ClinicalOrderData fromVisitOrders(
             AdminPatientItem patient,

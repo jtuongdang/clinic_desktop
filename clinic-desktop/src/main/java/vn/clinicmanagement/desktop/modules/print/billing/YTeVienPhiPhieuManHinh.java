@@ -1,12 +1,19 @@
 package vn.clinicmanagement.desktop.modules.print.billing;
 
+import vn.clinicmanagement.infrastructure.persistence.billing.PhieuInVienPhiRepository;
+
+import vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu;
+
+import vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.CostRow;
+
+import vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData;
+
 
 import vn.clinicmanagement.desktop.modules.print.examination.*;
 import vn.clinicmanagement.application.billing.HoaDonDongDuLieu;
 import vn.clinicmanagement.application.billing.HoaDonDuLieu;
 import vn.clinicmanagement.application.billing.VienPhiManHinhReadCongKetNoi;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -18,7 +25,6 @@ import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.*;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -40,70 +46,6 @@ public class YTeVienPhiPhieuManHinh extends JPanel {
     private static final DecimalFormat MONEY_FMT = new DecimalFormat("#,##0");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter TIME_FULL_FMT = DateTimeFormatter.ofPattern("HH 'giờ' mm 'phút, ngày' dd / MM / yyyy");
-
-    public record CostRow(
-            String content,
-            String unit,
-            String quantity,
-            String unitPriceBv,
-            String unitPriceBh,
-            String servicePayRate,
-            String totalBv,
-            String bhPayRate,
-            String totalBh,
-            String bhytFundPaid,
-            String patientCoPay,
-            String otherPaid,
-            String patientSelfPay,
-            boolean bold,
-            int indent
-    ) {}
-
-    public record BillingSlipData(
-            String patientName,
-            String patientCode,
-            String birthYear,
-            String age,
-            String gender,
-            String feeCode,
-            String bhytCode,
-            String daysLeft,
-            String address,
-            String bhytPercent,
-            BigDecimal totalAmount,
-            BigDecimal bhytAmount,
-            BigDecimal patientAmount,
-            String departmentName,
-            String departmentCode,
-            String bhytValidRange,
-            String bhytFacilityName,
-            String bhytFacilityCode,
-            String arrivalTimeText,
-            String endTimeText,
-            String diagnosisCode,
-            String diagnosisText,
-            boolean inRoute,
-            List<CostRow> costRows
-    ) {
-        public BillingSlipData(
-                String patientName,
-                String patientCode,
-                String birthYear,
-                String age,
-                String gender,
-                String feeCode,
-                String bhytCode,
-                String daysLeft,
-                String address,
-                String bhytPercent,
-                BigDecimal totalAmount,
-                BigDecimal bhytAmount,
-                BigDecimal patientAmount) {
-            this(patientName, patientCode, birthYear, age, gender, feeCode, bhytCode, daysLeft,
-                    address, bhytPercent, totalAmount, bhytAmount, patientAmount,
-                    "Khoa khám bệnh", "K01", "", "", "", "", "", "", "", true, List.of());
-        }
-    }
 
     private BillingSlipData boundData;
     private String patientName = "";
@@ -143,219 +85,7 @@ public class YTeVienPhiPhieuManHinh extends JPanel {
         if (visitId <= 0 || GraphicsEnvironment.isHeadless() || System.getProperty("surefire.test.class.path") != null) {
             return null;
         }
-        try (Connection c = CoSoDuLieuKetNoi.getConnection()) {
-            String visitSql = "SELECT lk.id, lk.maBenhNhan, lk.thoiGianTiepNhan, lk.thoiGianKetThucKham, lk.doiTuongKham, "
-                    + "bn.maBenhNhanFormat, bn.ho + ' ' + bn.ten AS hoTen, bn.ngaySinh, bn.gioiTinh, bn.diaChi, "
-                    + "ISNULL(k.tenKhoa, N'Khoa khám bệnh') AS tenKhoa, "
-                    + "CASE WHEN k.id IS NOT NULL THEN CONCAT('K', RIGHT('00' + CAST(k.id AS VARCHAR(10)), 2)) ELSE 'K01' END AS maKhoa, "
-                    + "pk.tenPhong "
-                    + "FROM dbo.LuotKham lk "
-                    + "JOIN dbo.BenhNhan bn ON lk.maBenhNhan = bn.id "
-                    + "LEFT JOIN dbo.Khoa k ON lk.maKhoa = k.id "
-                    + "LEFT JOIN dbo.PhongKham pk ON lk.maPhongKham = pk.id "
-                    + "WHERE lk.id = ? AND lk.isDeleted = 0";
-            int patientId = 0;
-            String pName = "", pCode = "", pBirth = "", pAge = "", pGender = "", pAddr = "", subject = "VIEN_PHI";
-            String dept = "Khoa khám bệnh", deptCode = "K01", arrText = "", endText = "";
-            try (PreparedStatement ps = c.prepareStatement(visitSql)) {
-                ps.setInt(1, visitId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) return null;
-                    patientId = rs.getInt("maBenhNhan");
-                    pCode = safe(rs.getString("maBenhNhanFormat"));
-                    pName = safe(rs.getString("hoTen")).toUpperCase(Locale.ROOT);
-                    Date dobSql = rs.getDate("ngaySinh");
-                    if (dobSql != null) {
-                        LocalDate dob = dobSql.toLocalDate();
-                        pBirth = dob.format(DATE_FMT);
-                        pAge = String.valueOf(Math.max(0, LocalDate.now().getYear() - dob.getYear()));
-                    }
-                    String g = safe(rs.getString("gioiTinh"));
-                    pGender = ("NAM".equalsIgnoreCase(g) || "M".equalsIgnoreCase(g)) ? "Nam" : (g.isEmpty() ? "" : "Nữ");
-                    pAddr = safe(rs.getString("diaChi"));
-                    dept = safe(rs.getString("tenKhoa"));
-                    String room = safe(rs.getString("tenPhong"));
-                    if (!room.isEmpty()) dept = dept + " - " + room;
-                    deptCode = safe(rs.getString("maKhoa"));
-                    subject = safe(rs.getString("doiTuongKham"));
-                    Timestamp arr = rs.getTimestamp("thoiGianTiepNhan");
-                    if (arr != null) arrText = arr.toLocalDateTime().format(TIME_FULL_FMT);
-                    Timestamp end = rs.getTimestamp("thoiGianKetThucKham");
-                    if (end != null) endText = end.toLocalDateTime().format(TIME_FULL_FMT);
-                }
-            }
-
-            // Bảo hiểm
-            String bhytNo = "", bhytPct = "0%", bhytValid = "", bhytFac = "", bhytFacCode = "", daysLeftText = "";
-            boolean isInRoute = true;
-            int mucHuong = 0;
-            String insSql = "SELECT TOP 1 soBaoHiem, ngayBatDau, ngayHetHan, mucHuong, maNoiDangKyKCB, noiDangKyKCB, dungTuyen "
-                    + "FROM dbo.BaoHiem WHERE maBenhNhan = ? AND isDeleted = 0 ORDER BY id DESC";
-            try (PreparedStatement ps = c.prepareStatement(insSql)) {
-                ps.setInt(1, patientId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        bhytNo = safe(rs.getString("soBaoHiem"));
-                        mucHuong = rs.getInt("mucHuong");
-                        if (mucHuong > 0) bhytPct = mucHuong + "%";
-                        Date dFrom = rs.getDate("ngayBatDau");
-                        Date dTo = rs.getDate("ngayHetHan");
-                        if (dFrom != null && dTo != null) {
-                            bhytValid = "Giá trị từ " + dFrom.toLocalDate().format(DATE_FMT) + " đến " + dTo.toLocalDate().format(DATE_FMT);
-                        }
-                        if (dTo != null) {
-                            long days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), dTo.toLocalDate());
-                            daysLeftText = days >= 0 ? ("Còn " + days + " ngày") : "Hết hạn";
-                        }
-                        bhytFac = safe(rs.getString("noiDangKyKCB"));
-                        bhytFacCode = safe(rs.getString("maNoiDangKyKCB"));
-                        isInRoute = rs.getObject("dungTuyen") == null || rs.getBoolean("dungTuyen");
-                    }
-                }
-            } catch (SQLException ignored) {}
-
-            // Chẩn đoán
-            String diagCode = "", diagText = "";
-            String diagSql = "SELECT cd.chanDoanText, icd.maICD, cd.laChinh "
-                    + "FROM dbo.ChanDoan cd LEFT JOIN dbo.ICD icd ON cd.maICD = icd.id "
-                    + "WHERE cd.maLuotKham = ? AND cd.isDeleted = 0 ORDER BY cd.laChinh DESC, cd.id DESC";
-            try (PreparedStatement ps = c.prepareStatement(diagSql)) {
-                ps.setInt(1, visitId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    List<String> secondary = new ArrayList<>();
-                    while (rs.next()) {
-                        String code = safe(rs.getString("maICD"));
-                        String txt = safe(rs.getString("chanDoanText"));
-                        if (rs.getBoolean("laChinh") && diagText.isEmpty()) {
-                            diagCode = code;
-                            diagText = txt;
-                        } else if (!txt.isEmpty()) {
-                            secondary.add(code.isEmpty() ? txt : (code + " - " + txt));
-                        }
-                    }
-                    if (diagText.isEmpty() && !secondary.isEmpty()) {
-                        diagText = String.join("; ", secondary);
-                    }
-                }
-            } catch (SQLException ignored) {}
-
-            // Chi tiết chi phí từ HoaDon mới nhất (hoặc tổng hợp từ ChiDinhDichVu + DonThuoc nếu chưa lập HoaDon)
-            BigDecimal totalAmt = BigDecimal.ZERO;
-            BigDecimal bhytAmt = BigDecimal.ZERO;
-            BigDecimal patientAmt = BigDecimal.ZERO;
-            List<RawLine> rawLines = new ArrayList<>();
-
-            String invSql = "SELECT TOP 1 id, tongTien, soTienBaoHiemChiTra, soTienBenhNhanChiTra "
-                    + "FROM dbo.HoaDon WHERE maLuotKham = ? AND isDeleted = 0 AND trangThai <> 'DA_HUY' ORDER BY id DESC";
-            int invoiceId = 0;
-            try (PreparedStatement ps = c.prepareStatement(invSql)) {
-                ps.setInt(1, visitId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        invoiceId = rs.getInt("id");
-                        totalAmt = nz(rs.getBigDecimal("tongTien"));
-                        bhytAmt = nz(rs.getBigDecimal("soTienBaoHiemChiTra"));
-                        patientAmt = nz(rs.getBigDecimal("soTienBenhNhanChiTra"));
-                    }
-                }
-            }
-
-            if (invoiceId > 0) {
-                String invLineSql = "SELECT ct.loaiDoiTuong, ct.moTa, ct.soLuong, ct.donGia, dv.loaiDichVu "
-                        + "FROM dbo.ChiTietHoaDon ct "
-                        + "LEFT JOIN dbo.ChiDinhDichVu cd ON ct.loaiDoiTuong IN ('DICH_VU','DICH_VU_CLS','CLS','KHAM','DICH_VU_KHAM') AND ct.maDoiTuong = cd.id "
-                        + "LEFT JOIN dbo.DanhMucDichVu dv ON cd.maDichVu = dv.id "
-                        + "WHERE ct.maHoaDon = ? AND ct.isDeleted = 0 ORDER BY ct.id ASC";
-                try (PreparedStatement ps = c.prepareStatement(invLineSql)) {
-                    ps.setInt(1, invoiceId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            String itemType = safe(rs.getString("loaiDoiTuong"));
-                            String svcType = safe(rs.getString("loaiDichVu"));
-                            String unit = itemType.contains("THUOC") ? "Viên" : "Lần";
-                            BigDecimal qty = nz(rs.getBigDecimal("soLuong"));
-                            if (qty.signum() <= 0) qty = BigDecimal.ONE;
-                            BigDecimal price = nz(rs.getBigDecimal("donGia"));
-                            rawLines.add(new RawLine(classifyGroup(itemType, svcType), safe(rs.getString("moTa")), unit, qty, price));
-                        }
-                    }
-                }
-            }
-
-            if (rawLines.isEmpty()) {
-                // Chưa lập hóa đơn → tổng hợp từ chỉ định dịch vụ và đơn thuốc hiện tại
-                String svcSql = "SELECT dv.loaiDichVu, dv.tenDichVu, N'Lần' AS dvt, cd.soLuong, cd.donGia "
-                        + "FROM dbo.ChiDinhDichVu cd JOIN dbo.DanhMucDichVu dv ON cd.maDichVu = dv.id "
-                        + "WHERE cd.maLuotKham = ? AND cd.isDeleted = 0 AND cd.trangThai <> 'DA_HUY'";
-                try (PreparedStatement ps = c.prepareStatement(svcSql)) {
-                    ps.setInt(1, visitId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            BigDecimal q = nz(rs.getBigDecimal("soLuong"));
-                            if (q.signum() <= 0) q = BigDecimal.ONE;
-                            BigDecimal p = nz(rs.getBigDecimal("donGia"));
-                            rawLines.add(new RawLine(classifyGroup("DICH_VU", safe(rs.getString("loaiDichVu"))),
-                                    safe(rs.getString("tenDichVu")), safe(rs.getString("dvt")), q, p));
-                        }
-                    }
-                }
-                String rxSql = "SELECT mh.tenItem, ISNULL(mh.donViCoBan, N'Viên') AS dvt, ct.soLuongKe, ct.donGiaKe "
-                        + "FROM dbo.DonThuoc dt JOIN dbo.ChiTietDonThuoc ct ON dt.id = ct.maDonThuoc AND ct.isDeleted = 0 "
-                        + "JOIN dbo.Item mh ON ct.maItem = mh.id "
-                        + "WHERE dt.maLuotKham = ? AND dt.isDeleted = 0 AND dt.trangThai <> 'DA_HUY'";
-                try (PreparedStatement ps = c.prepareStatement(rxSql)) {
-                    ps.setInt(1, visitId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            BigDecimal q = nz(rs.getBigDecimal("soLuongKe"));
-                            if (q.signum() <= 0) q = BigDecimal.ONE;
-                            BigDecimal p = nz(rs.getBigDecimal("donGiaKe"));
-                            rawLines.add(new RawLine("6. Thuốc, dịch truyền:", safe(rs.getString("tenItem")),
-                                    safe(rs.getString("dvt")), q, p));
-                        }
-                    }
-                }
-                for (RawLine rl : rawLines) {
-                    totalAmt = totalAmt.add(rl.qty.multiply(rl.price));
-                }
-                if (!bhytNo.isEmpty() && mucHuong > 0) {
-                    bhytAmt = totalAmt.multiply(BigDecimal.valueOf(mucHuong)).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
-                }
-                patientAmt = totalAmt.subtract(bhytAmt).max(BigDecimal.ZERO);
-            }
-
-            List<CostRow> rows = buildGroupedCostRows(dept, rawLines, totalAmt, bhytAmt, patientAmt,
-                    !bhytNo.isEmpty() && "BHYT".equalsIgnoreCase(subject) ? mucHuong : 0);
-
-            return new BillingSlipData(
-                    pName,
-                    pCode,
-                    pBirth,
-                    pAge,
-                    pGender,
-                    String.valueOf(visitId),
-                    bhytNo.isEmpty() ? subject : bhytNo,
-                    daysLeftText,
-                    pAddr,
-                    bhytPct,
-                    totalAmt,
-                    bhytAmt,
-                    patientAmt,
-                    dept,
-                    deptCode,
-                    bhytValid,
-                    bhytFac,
-                    bhytFacCode,
-                    arrText,
-                    endText,
-                    diagCode,
-                    diagText,
-                    isInRoute,
-                    rows
-            );
-        } catch (SQLException ex) {
-            return null;
-        }
+        return PhieuInVienPhiRepository.load(visitId);
     }
 
     /** Tạo BillingSlipData trực tiếp từ `HoaDonDuLieu` tại màn hình Thu Ngân (nếu DB trả thêm chi tiết thì tự bổ sung). */
@@ -365,82 +95,7 @@ public class YTeVienPhiPhieuManHinh extends JPanel {
         if (dbData != null && !dbData.costRows().isEmpty()) {
             return dbData;
         }
-        List<RawLine> rawLines = new ArrayList<>();
-        if (invoice.lines() != null) {
-            for (HoaDonDongDuLieu l : invoice.lines()) {
-                BigDecimal q = l.quantity() != null && l.quantity().signum() > 0 ? l.quantity() : BigDecimal.ONE;
-                BigDecimal p = nz(l.unitPrice());
-                String t = safe(l.itemType());
-                rawLines.add(new RawLine(classifyGroup(t, t), safe(l.description()), t.contains("THUOC") ? "Viên" : "Lần", q, p));
-            }
-        }
-        BigDecimal total = nz(invoice.totalAmount());
-        BigDecimal bh = nz(invoice.insurancePaidAmount());
-        BigDecimal pt = nz(invoice.patientPaidAmount());
-        String pName = info != null ? safe(info.patientName()).toUpperCase(Locale.ROOT) : "";
-        String pCode = info != null ? safe(info.patientCode()) : "";
-        List<CostRow> rows = buildGroupedCostRows("Khoa khám bệnh", rawLines, total, bh, pt, bh.signum() > 0 ? 80 : 0);
-        return new BillingSlipData(
-                pName, pCode, "", "", "", String.valueOf(invoice.visitId()),
-                invoice.invoiceNumber(), "", "", bh.signum() > 0 ? "80%" : "0%",
-                total, bh, pt, "Khoa khám bệnh", "K01", "", "", "", "", "", "", "", true, rows);
-    }
-
-    private record RawLine(String group, String name, String unit, BigDecimal qty, BigDecimal price) {}
-
-    private static String classifyGroup(String itemType, String serviceType) {
-        String s = (itemType + " " + serviceType).toUpperCase(Locale.ROOT);
-        if (s.contains("THUOC")) return "6. Thuốc, dịch truyền:";
-        if (s.contains("VAT_TU") || s.contains("VATTU")) return "7. Vật tư y tế:";
-        if (s.contains("XET_NGHIEM")) return "3. Xét nghiệm:";
-        if (s.contains("CHAN_DOAN_HINH_ANH") || s.contains("CDHA")) return "4. Chẩn đoán hình ảnh:";
-        if (s.contains("DICH_VU_KY_THUAT") || s.contains("THU_THUAT") || s.contains("CHUYEN_KHOA")) return "5. Thủ thuật, phẫu thuật:";
-        return "1. Khám bệnh:";
-    }
-
-    private static List<CostRow> buildGroupedCostRows(
-            String dept, List<RawLine> rawLines,
-            BigDecimal totalAmt, BigDecimal bhytAmt, BigDecimal patientAmt, int bhRate) {
-        List<CostRow> rows = new ArrayList<>();
-        BigDecimal invRatio = totalAmt.signum() > 0 ? bhytAmt.divide(totalAmt, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO;
-
-        rows.add(new CostRow(dept, "", "", "", "", "", fmt(totalAmt), "", fmt(bhytAmt), fmt(bhytAmt),
-                fmt(patientAmt.subtract(BigDecimal.ZERO)), "0", fmt(bhytAmt.signum() > 0 ? BigDecimal.ZERO : patientAmt), true, 0));
-
-        Map<String, List<RawLine>> grouped = new LinkedHashMap<>();
-        for (RawLine rl : rawLines) {
-            grouped.computeIfAbsent(rl.group, k -> new ArrayList<>()).add(rl);
-        }
-
-        for (var entry : grouped.entrySet()) {
-            BigDecimal grpTotal = BigDecimal.ZERO;
-            BigDecimal grpBh = BigDecimal.ZERO;
-            for (RawLine l : entry.getValue()) {
-                BigDecimal lineAmt = l.qty.multiply(l.price);
-                grpTotal = grpTotal.add(lineAmt);
-                grpBh = grpBh.add(lineAmt.multiply(invRatio).setScale(0, RoundingMode.HALF_UP));
-            }
-            BigDecimal grpPt = grpTotal.subtract(grpBh).max(BigDecimal.ZERO);
-            rows.add(new CostRow(entry.getKey(), "", "", "", "", "", fmt(grpTotal), "", fmt(grpBh), fmt(grpBh),
-                    "0", "0", fmt(grpPt), true, 0));
-
-            for (RawLine l : entry.getValue()) {
-                BigDecimal lineAmt = l.qty.multiply(l.price);
-                BigDecimal lineBh = lineAmt.multiply(invRatio).setScale(0, RoundingMode.HALF_UP);
-                BigDecimal linePt = lineAmt.subtract(lineBh).max(BigDecimal.ZERO);
-                rows.add(new CostRow(
-                        l.name, l.unit, l.qty.stripTrailingZeros().toPlainString(),
-                        fmt(l.price), bhRate > 0 ? fmt(l.price) : "0", "100",
-                        fmt(lineAmt), String.valueOf(bhRate), fmt(lineBh), fmt(lineBh),
-                        "0", "0", fmt(linePt), false, 1));
-            }
-        }
-
-        BigDecimal totalSelf = bhytAmt.signum() > 0 ? BigDecimal.ZERO : patientAmt;
-        BigDecimal totalCoPay = bhytAmt.signum() > 0 ? patientAmt : BigDecimal.ZERO;
-        rows.add(new CostRow("Cộng", "", "", "", "", "", fmt(totalAmt), "", fmt(bhytAmt), fmt(bhytAmt),
-                fmt(totalCoPay), "0", fmt(totalSelf), true, 0));
-        return rows;
+        return PhieuInVienPhiDuLieu.fromInvoice(invoice, info);
     }
 
     public void bindData(BillingSlipData data) {

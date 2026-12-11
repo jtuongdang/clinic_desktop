@@ -170,4 +170,26 @@ public final class DichVuCauHinhRepository {
         catch(IOException ex){throw new IllegalStateException("Cấu hình dịch vụ bị lỗi; không thể mở để ghi đè.",ex);}
         Map<String,String> result=new LinkedHashMap<>();p.forEach((k,v)->result.put(k.toString(),v.toString()));return result;
     }
+
+    public static void addService(String code, String name, String type,
+                                  java.math.BigDecimal price, java.math.BigDecimal insurancePrice) throws java.sql.SQLException {
+        try(var conn=vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi.getConnection();
+            var ps=conn.prepareStatement("INSERT INTO dbo.DanhMucDichVu (maDichVu, tenDichVu, loaiDichVu, donGia, giaBHYT, hoatDong, createdAt, isDeleted) VALUES (?, ?, ?, ?, ?, 1, SYSDATETIME(), 0)")){
+            ps.setString(1,code);ps.setString(2,name);ps.setString(3,type);
+            ps.setBigDecimal(4,price);
+            ps.setBigDecimal(5,insurancePrice);
+            ps.executeUpdate();
+        }
+    }
+
+    public static void updateServicePrice(int id, java.math.BigDecimal price,
+                                          java.math.BigDecimal insurancePrice) throws java.sql.SQLException {
+        try(var conn=vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi.getConnection();
+            var ps=conn.prepareStatement("UPDATE dbo.DanhMucDichVu SET donGia = ?, giaBHYT = ?, updatedAt = SYSDATETIME() WHERE id = ? AND isDeleted = 0")){
+            ps.setBigDecimal(1,price);
+            ps.setBigDecimal(2,insurancePrice);
+            ps.setInt(3,id);
+            ps.executeUpdate();
+        }
+    }
 }

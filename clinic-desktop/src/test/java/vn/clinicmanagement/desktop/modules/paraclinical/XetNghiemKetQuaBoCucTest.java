@@ -2,7 +2,7 @@ package vn.clinicmanagement.desktop.modules.paraclinical;
 
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.desktop.modules.paraclinical.components.XetNghiemKetQuaBoCuc;
-import vn.clinicmanagement.desktop.modules.paraclinical.model.PhieuXetNghiem;
+import vn.clinicmanagement.application.cls.PhieuXetNghiem;
 import javax.swing.*;
 import java.awt.*;
 import java.math.BigDecimal;

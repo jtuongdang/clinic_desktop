@@ -46,7 +46,7 @@ class HeThongCauHinhManHinhKetNoiTest {
         assertNotNull(panel.getSearchField(), "Search field must not be null");
 
         assertEquals(1, panel.getCategoryList().getSelectedIndex(), "Default selected category should be Quản Lý Hệ Thống");
-        assertEquals(26, panel.getTable().getRowCount(), "Should contain 26 default management items");
+        assertEquals(12, panel.getTable().getRowCount(), "Should contain 12 active management items");
     }
 
     @Test
@@ -131,14 +131,14 @@ class HeThongCauHinhManHinhKetNoiTest {
         HeThongCauHinhManHinh.InMemorySystemRepository repo = new HeThongCauHinhManHinh.InMemorySystemRepository();
         HeThongCauHinhManHinh panel = new HeThongCauHinhManHinh(repo);
 
-        // Ban đầu ở danh mục 1 với 26 dòng.
+        // Ban đầu ở danh mục 1 với 12 dòng.
         panel.getCategoryList().setSelectedIndex(1);
-        assertEquals(26, panel.getTable().getRowCount());
+        assertEquals(12, panel.getTable().getRowCount());
 
         // Search for "Thuốc"
         panel.getSearchField().setText("Thuốc");
         int filteredCount = panel.getTable().getRowCount();
-        assertTrue(filteredCount > 0 && filteredCount < 26, "Should filter down to matching items");
+        assertTrue(filteredCount > 0 && filteredCount < 12, "Should filter down to matching items");
 
         for (int i = 0; i < filteredCount; i++) {
             String value = panel.getTable().getValueAt(i, 0).toString();
@@ -147,6 +147,6 @@ class HeThongCauHinhManHinhKetNoiTest {
 
         // Clear search
         panel.getSearchField().setText("");
-        assertEquals(26, panel.getTable().getRowCount(), "Should reset to all 26 rows");
+        assertEquals(12, panel.getTable().getRowCount(), "Should reset to all 12 rows");
     }
 }

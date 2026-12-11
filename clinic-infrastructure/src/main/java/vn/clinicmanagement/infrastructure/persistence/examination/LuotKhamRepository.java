@@ -18,11 +18,11 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
         this.unitOfWork = Objects.requireNonNull(unitOfWork);
     }
     @Override public Optional<LuotKham> getById(int id) {
-        return query("id=?", id).stream().findFirst();
+        return query(true, "id=?", id).stream().findFirst();
     }
-    @Override public List<LuotKham> getAll() { return query("1=1"); }
+    @Override public List<LuotKham> getAll() { return query(false, "1=1"); }
     @Override public List<LuotKham> getVisitsByDoctor(int doctor, LocalDate date) {
-        return query("maBacSi=? AND ngayKham=?", doctor, date);
+        return query(false, "maBacSi=? AND ngayKham=?", doctor, date);
     }
     @Override public List<LuotKham> find(ITieuChuan<LuotKham> spec) {
         return getAll().stream().filter(v -> spec == null || spec.isSatisfiedBy(v)).toList();
@@ -44,7 +44,7 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
     @Override public int getNextQueueNumber(int facility, int department, LocalDate date) {
         throw new UnsupportedOperationException("Cấp số thứ tự qua nghiệp vụ đăng ký tiếp đón.");
     }
-    private List<LuotKham> query(String where, Object... params) {
+    private List<LuotKham> query(boolean includeVitalSigns, String where, Object... params) {
         try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(
                 "SELECT * FROM LuotKham WHERE isDeleted=0 AND " + where)) {
             for (int i=0;i<params.length;i++) ps.setObject(i+1,params[i]);
@@ -60,10 +60,49 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
                         row.getChanDoans().add(d);
                     }}
                 }
+                if (includeVitalSigns) {
+                    loadVitalSigns(lease.connection(), row);
+                }
             }
             return rows;
         } catch(SQLException ex) { throw new IllegalStateException("Không thể đọc lượt khám.",ex); }
     }
+
+    private static void loadVitalSigns(Connection connection, LuotKham visit) throws SQLException {
+        String sql = """
+                SELECT id, mach, nhietDo, huyetApTamThu, huyetApTamTruong, nhipTho, canNang, chieuCao,
+                       bmi, spo2, version, createdAt, createdBy, updatedAt, updatedBy
+                FROM dbo.SinhHieu WHERE maLuotKham=? AND isDeleted=0 ORDER BY id
+                """;
+        try (var query = connection.prepareStatement(sql)) {
+            query.setInt(1, visit.getId());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    SinhHieu vitalSigns = new SinhHieu();
+                    vitalSigns.setId(rows.getInt("id"));
+                    vitalSigns.setMaLuotKham(visit.getId());
+                    vitalSigns.setLuotKham(visit);
+                    vitalSigns.setMach(rows.getObject("mach", Integer.class));
+                    vitalSigns.setNhietDo(rows.getBigDecimal("nhietDo"));
+                    vitalSigns.setHuyetApTamThu(rows.getObject("huyetApTamThu", Integer.class));
+                    vitalSigns.setHuyetApTamTruong(rows.getObject("huyetApTamTruong", Integer.class));
+                    vitalSigns.setNhipTho(rows.getObject("nhipTho", Integer.class));
+                    vitalSigns.setCanNang(rows.getBigDecimal("canNang"));
+                    vitalSigns.setChieuCao(rows.getBigDecimal("chieuCao"));
+                    vitalSigns.setBmi(rows.getBigDecimal("bmi"));
+                    vitalSigns.setSpo2(rows.getBigDecimal("spo2"));
+                    vitalSigns.setVersion(rows.getLong("version"));
+                    vitalSigns.setCreatedAt(rows.getTimestamp("createdAt").toLocalDateTime());
+                    vitalSigns.setCreatedBy(rows.getObject("createdBy", Integer.class));
+                    Timestamp updatedAt = rows.getTimestamp("updatedAt");
+                    vitalSigns.setUpdatedAt(updatedAt == null ? null : updatedAt.toLocalDateTime());
+                    vitalSigns.setUpdatedBy(rows.getObject("updatedBy", Integer.class));
+                    visit.getSinhHieus().add(vitalSigns);
+                }
+            }
+        }
+    }
+
     private LuotKham map(ResultSet rs) throws SQLException {
         LuotKham v=new LuotKham(); v.setId(rs.getInt("id")); v.setVersion(rs.getLong("version"));
         v.setEmrLocked(rs.getBoolean("emrLocked"));
@@ -138,6 +177,59 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
                     unitOfWork.recordChanges(1);
                 }
             }
+            insertNewVitalSigns(lease.connection(), v);
         } catch(SQLException ex){throw new IllegalStateException("Không thể lưu lượt khám.",ex);}
     }
+
+    private void insertNewVitalSigns(Connection connection, LuotKham visit) throws SQLException {
+        if (visit.getSinhHieus() == null || visit.getSinhHieus().isEmpty()) {
+            return;
+        }
+        String sql = """
+                INSERT INTO dbo.SinhHieu (maLuotKham, mach, nhietDo, huyetApTamThu, huyetApTamTruong,
+                                          nhipTho, canNang, chieuCao, bmi, spo2, createdBy)
+                OUTPUT INSERTED.id VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                """;
+        for (SinhHieu vitalSigns : visit.getSinhHieus()) {
+            if (vitalSigns.getId() != null || vitalSigns.isDeleted()) {
+                continue;
+            }
+            try (var insert = connection.prepareStatement(sql)) {
+                insert.setInt(1, visit.getId());
+                insert.setObject(2, vitalSigns.getMach(), Types.INTEGER);
+                insert.setBigDecimal(3, vitalSigns.getNhietDo());
+                insert.setObject(4, vitalSigns.getHuyetApTamThu(), Types.INTEGER);
+                insert.setObject(5, vitalSigns.getHuyetApTamTruong(), Types.INTEGER);
+                insert.setObject(6, vitalSigns.getNhipTho(), Types.INTEGER);
+                insert.setBigDecimal(7, vitalSigns.getCanNang());
+                insert.setBigDecimal(8, vitalSigns.getChieuCao());
+                insert.setBigDecimal(9, vitalSigns.getBmi());
+                insert.setBigDecimal(10, vitalSigns.getSpo2());
+                insert.setObject(11, vitalSigns.getCreatedBy(), Types.INTEGER);
+                try (var rows = insert.executeQuery()) {
+                    if (!rows.next()) {
+                        throw new SQLException("Không thể lưu sinh hiệu.");
+                    }
+                    vitalSigns.setId(rows.getInt(1));
+                }
+                unitOfWork.recordChanges(1);
+            }
+        }
+    }
+
+    public static String[] loadClinicalNotes(int visitId, int facilityId, int departmentId) throws SQLException {
+        try (var connection = vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi.getConnection();
+             var query = connection.prepareStatement(
+                     "SELECT quaTrinhBenhLy,tomTatBenhAn,huongDieuTri " +
+                     "FROM LuotKham WHERE id=? AND maCoSo=? AND maKhoa=? AND isDeleted=0")) {
+            query.setInt(1, visitId);
+            query.setInt(2, facilityId);
+            query.setInt(3, departmentId);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) return null;
+                return new String[]{rows.getString(1), rows.getString(2), rows.getString(3)};
+            }
+        }
+    }
+
 }

@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.application.examination.LuuKhamLamSangHandler;
+
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.examination.add.AddChanDoanCommand;
 import vn.clinicmanagement.application.examination.record.RecordSinhHieuDauHieuCommand;
@@ -489,35 +491,19 @@ public class KhamBenhLamSangTheManHinh extends JPanel {
         new SwingWorker<String, Void>() {
             @Override protected String doInBackground() {
                 try {
-                    if (services.startExam() != null) {
-                        services.startExam().handle(new StartKhamCommand(currentVisitId, currentDoctorId, auth));
-                    }
-                    if (hasVitals && services.recordVitalSigns() != null) {
-                        var vRes = services.recordVitalSigns().handle(new RecordSinhHieuDauHieuCommand(
-                                currentVisitId, mach, nhietDo, haThu, haTruong, nhipTho, canNang, chieuCao, spo2, auth));
-                        if (vRes != null && !vRes.isSuccess()) {
-                            return vRes.getError().map(err -> err.message()).orElse("Không thể lưu sinh hiệu.");
-                        }
-                    }
-                    if (services.updateEmrClinicalRecord() != null) {
-                        var emrRes = services.updateEmrClinicalRecord().handle(new UpdateEMRLamSangRecordCommand(
-                                currentVisitId, currentDoctorId, benhLy, tienSuBanThan, tienSuGiaDinh,
-                                khamToanThan, khamBoPhan, null, null, null, auth));
-                        if (emrRes != null && !emrRes.isSuccess()) {
-                            return emrRes.getError().map(err -> err.message()).orElse("Không thể lưu thông tin khám bệnh.");
-                        }
-                    }
-                    if (!diagText.isEmpty() && !diagText.equalsIgnoreCase(loadedPrimaryDiagText)
-                            && services.addDiagnosis() != null) {
-                        Integer icdId = resolveIcdId(diagText);
-                        var dRes = services.addDiagnosis().handle(new AddChanDoanCommand(
-                                currentVisitId, currentDoctorId, icdId, diagText, true, "SO_BO", auth));
-                        if (dRes != null && !dRes.isSuccess()) {
-                            return dRes.getError().map(err -> err.message()).orElse("Không thể lưu chẩn đoán ban đầu.");
-                        }
-                        loadedPrimaryDiagText = diagText;
-                    }
-                    return null;
+                    var start = new StartKhamCommand(currentVisitId, currentDoctorId, auth);
+                    var vitalSigns = hasVitals ? new RecordSinhHieuDauHieuCommand(
+                            currentVisitId, mach, nhietDo, haThu, haTruong, nhipTho, canNang, chieuCao, spo2, auth) : null;
+                    var clinicalRecord = new UpdateEMRLamSangRecordCommand(currentVisitId, currentDoctorId,
+                            benhLy, tienSuBanThan, tienSuGiaDinh, khamToanThan, khamBoPhan, null, null, null, auth);
+                    boolean addDiagnosis = !diagText.isEmpty() && !diagText.equalsIgnoreCase(loadedPrimaryDiagText)
+                            && services.addDiagnosis() != null;
+                    var failure = LuuKhamLamSangHandler.save(services.startExam(), services.recordVitalSigns(),
+                            services.updateEmrClinicalRecord(), services.addDiagnosis(), start, vitalSigns, clinicalRecord,
+                            addDiagnosis ? () -> new AddChanDoanCommand(currentVisitId, currentDoctorId, resolveIcdId(diagText),
+                                    diagText, true, "SO_BO", auth) : null);
+                    if (failure == null && addDiagnosis) loadedPrimaryDiagText = diagText;
+                    return failure;
                 } catch (Exception ex) {
                     return "Lỗi khi lưu thông tin khám bệnh: " + ex.getMessage();
                 }

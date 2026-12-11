@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.print;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData;
+
 
 import vn.clinicmanagement.desktop.modules.print.examination.YTeRecordPrintPreviewManHinh;
 import org.junit.jupiter.api.DisplayName;
@@ -13,7 +15,7 @@ class YTeRecordPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Binds real medical record data cleanly")
     void bindsRealMedicalRecordCleanly() {
-        YTeRecordPrintPreviewManHinh.MedicalRecordData record = new YTeRecordPrintPreviewManHinh.MedicalRecordData(
+        MedicalRecordData record = new MedicalRecordData(
                 "Trần Thị Mai",
                 "BN-2026-8888",
                 "1990",

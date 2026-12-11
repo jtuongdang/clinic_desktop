@@ -19,6 +19,7 @@ import vn.clinicmanagement.desktop.modules.catalog.DanhMucManHinh;
 import vn.clinicmanagement.desktop.modules.doctor.BacSiTramManHinh;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
 import vn.clinicmanagement.desktop.modules.home.TrangChuChaoMungManHinh;
+import vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangGhepNoiGoc;
 import vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangYeuCauManHinh;
 import vn.clinicmanagement.desktop.modules.pharmacy.NhaThuocDispenseManHinh;
 import vn.clinicmanagement.desktop.modules.reception.TiepDonManHinh;
@@ -361,15 +362,18 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         ribbonButtons.put("billing", btnBilling);
 
         ThanhBangNut btnLab = guardedButton("CĐHA Và Thăm Dò", "🩻", "paraclinical",
-                k -> openGuarded("paraclinical", CanLamSangYeuCauManHinh::new));
+                k -> openGuarded("paraclinical", () -> new CanLamSangYeuCauManHinh(
+                        CanLamSangGhepNoiGoc.createProduction(sessionLifecycle))));
         ribbonButtons.put("paraclinical", btnLab);
 
         ThanhBangNut btnSpecimen = guardedButton("Lấy Mẫu Bệnh Phẩm", "🧪", "specimen",
-                k -> openGuarded("specimen", vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemManHinh::new));
+                k -> openGuarded("specimen", () -> new vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemManHinh(
+                        CanLamSangGhepNoiGoc.createProduction(sessionLifecycle))));
         ribbonButtons.put("specimen", btnSpecimen);
 
         ThanhBangNut btnLabOrders = guardedButton("Xét Nghiệm", "🔬", "lab",
-                k -> openGuarded("lab", vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemKetQuaManHinh::new));
+                k -> openGuarded("lab", () -> new vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemKetQuaManHinh(
+                        CanLamSangGhepNoiGoc.createProduction(sessionLifecycle))));
         ribbonButtons.put("lab", btnLabOrders);
 
         ThanhBangNut btnPharmacy = guardedButton("Nhà Thuốc", "💊", "pharmacy",

@@ -1,5 +1,16 @@
 package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 
+import vn.clinicmanagement.application.cls.LuuChiDinhDichVuHandler.SaveOrdersOutcome;
+
+import vn.clinicmanagement.application.cls.LuuChiDinhDichVuHandler.DongChiDinh;
+
+import vn.clinicmanagement.application.cls.ChiPhiChiDinhDichVu;
+import vn.clinicmanagement.application.cls.LuuChiDinhDichVuHandler;
+
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
+
+import vn.clinicmanagement.infrastructure.persistence.service.DichVuChiDinhDocRepository;
+
 import vn.clinicmanagement.desktop.modules.examination.components.menus.DichVuNguCanhMenu;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -40,7 +51,6 @@ import vn.clinicmanagement.application.cls.cancel.CancelDichVuYeuCauCommand;
 import vn.clinicmanagement.application.cls.DichVuYeuCauDuLieu;
 import vn.clinicmanagement.application.cls.get.GetDichVuTheoLuotKhamQuery;
 import vn.clinicmanagement.application.cls.request.YeuCauDichVuCommand;
-import vn.clinicmanagement.application.cls.request.YeuCauDichVuBienNhan;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -806,7 +816,7 @@ public class DichVuYeuCauManHinh extends JPanel {
 
     private void openOrderedServicesPrintPreview() {
         Window owner = SwingUtilities.getWindowAncestor(this);
-        LamSangYeuCauPrintPreviewManHinh.ClinicalOrderData data =
+        ClinicalOrderData data =
                 LamSangYeuCauPrintPreviewManHinh.fromVisitOrders(
                         currentPatient, orderedVisitServices, buildServiceGroupMap());
         new LamSangYeuCauPrintPreviewHopThoai(owner, data).setVisible(true);
@@ -842,29 +852,21 @@ public class DichVuYeuCauManHinh extends JPanel {
 
     private void initMasterServices() {
         List<ServiceItem> loaded = new ArrayList<>();
-        try (var connection = vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi.getConnection();
-             var statement = connection.prepareStatement(
-                     "SELECT id, maDichVu, tenDichVu, loaiDichVu, " +
-                     "COALESCE(NULLIF(LTRIM(RTRIM(nhomDichVu)), ''), N'Khác') AS nhomDichVu, " +
-                     "donGia, giaBHYT, COALESCE(moTa, N'') AS moTa " +
-                     "FROM DanhMucDichVu WHERE hoatDong=1 AND isDeleted=0 " +
-                     "AND loaiDichVu IN ('XET_NGHIEM','CDHA','CHAN_DOAN_HINH_ANH','DVKHAC','DICH_VU_KY_THUAT') " +
-                     "ORDER BY loaiDichVu DESC, nhomDichVu, tenDichVu");
-             var rows = statement.executeQuery()) {
-            while (rows.next()) {
-                BigDecimal donGia = rows.getBigDecimal("donGia") != null ? rows.getBigDecimal("donGia") : BigDecimal.ZERO;
-                BigDecimal giaBHYT = rows.getBigDecimal("giaBHYT") != null ? rows.getBigDecimal("giaBHYT") : BigDecimal.ZERO;
-                String loaiDichVu = rows.getString("loaiDichVu");
-                String nhomDichVu = rows.getString("nhomDichVu");
+        try {
+            for (var row : DichVuChiDinhDocRepository.loadCatalog()) {
+                BigDecimal donGia = row.price();
+                BigDecimal giaBHYT = row.insurancePrice();
+                String loaiDichVu = row.type();
+                String nhomDichVu = row.group();
                 String formattedPrice = formatMoney(donGia);
                 String formattedBhyt = formatMoney(giaBHYT);
                 loaded.add(new ServiceItem(
-                        rows.getInt("id"),
+                        row.id(),
                         loaiDichVu,
                         nhomDichVu,
-                        rows.getString("maDichVu"),
+                        row.code(),
                         "",
-                        rows.getString("tenDichVu"),
+                        row.name(),
                         0,
                         giaBHYT,
                         donGia,
@@ -1425,22 +1427,13 @@ public class DichVuYeuCauManHinh extends JPanel {
     private void updateFinancialTotals() {
         if (lCost == null || lBenhNhan == null || lConDu == null) return;
 
-        BigDecimal totalCost = BigDecimal.ZERO;
-        BigDecimal totalBhytCovered = BigDecimal.ZERO;
-        for (ServiceItem item : selectedServices) {
-            int qty = Math.max(1, item.quantity);
-            BigDecimal lineTotal = (item.unitPriceValue != null ? item.unitPriceValue : BigDecimal.ZERO)
-                    .multiply(BigDecimal.valueOf(qty));
-            totalCost = totalCost.add(lineTotal);
-            if (currentPatientHasBhyt && item.bhytPriceValue != null && item.bhytPriceValue.signum() > 0) {
-                BigDecimal coveredPerUnit = item.bhytPriceValue
-                        .multiply(BigDecimal.valueOf(currentPatientBhytRate))
-                        .divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.HALF_UP);
-                BigDecimal capped = coveredPerUnit.min(item.unitPriceValue != null ? item.unitPriceValue : coveredPerUnit);
-                totalBhytCovered = totalBhytCovered.add(capped.multiply(BigDecimal.valueOf(qty)));
-            }
-        }
-        BigDecimal patientPayable = totalCost.subtract(totalBhytCovered).max(BigDecimal.ZERO);
+        var lines = selectedServices.stream()
+                .map(item -> new ChiPhiChiDinhDichVu.Dong(item.unitPriceValue, item.bhytPriceValue, item.quantity))
+                .toList();
+        var totals = ChiPhiChiDinhDichVu.calculate(lines, currentPatientHasBhyt, currentPatientBhytRate);
+        BigDecimal totalCost = totals.cost();
+        BigDecimal totalBhytCovered = totals.insurance();
+        BigDecimal patientPayable = totals.patient();
 
         lCost.setText("<html>Tổng chi phí: <font color='#CC0000'><b>" + formatMoney(totalCost) + "</b></font></html>");
         if (lBhyt != null) {
@@ -1600,48 +1593,13 @@ public class DichVuYeuCauManHinh extends JPanel {
         SwingWorker<KetQua<SaveOrdersOutcome>, Void> worker = new SwingWorker<>() {
             @Override
             protected KetQua<SaveOrdersOutcome> doInBackground() {
-                int savedCount = 0;
-                List<DichVuYeuCauDuLieu> savedOrders = new ArrayList<>();
-                for (ServiceItem item : itemsToSave) {
-                    int resolvedServiceId = item.serviceId > 0 ? item.serviceId : lookupServiceIdByCode(item.code);
-                    if (resolvedServiceId <= 0) {
-                        return KetQua.failure("SERVICE_NOT_FOUND",
-                                "Dịch vụ [" + item.code + "] chưa có trong danh mục CSDL.");
-                    }
-                    BigDecimal qty = BigDecimal.valueOf(Math.max(1, item.quantity));
-                    var cmd = new YeuCauDichVuCommand(currentVisitId, resolvedServiceId, qty,
-                            null, doctorNotes, context, null);
-                    KetQua<YeuCauDichVuBienNhan> result = services.orderService().handle(cmd);
-                    if (result == null || !result.isSuccess()) {
-                        String msg = result == null ? "Không nhận được kết quả lưu."
-                                : result.getError().map(e -> e.message()).orElse("Không thể lưu dịch vụ.");
-                        return KetQua.failure("SAVE_FAILED", msg);
-                    }
-                    YeuCauDichVuBienNhan receipt = result.getValue().orElse(null);
-                    int orderId = receipt != null ? receipt.orderId() : 0;
-                    LocalDateTime orderedAt = receipt != null && receipt.orderedAt() != null
-                            ? receipt.orderedAt() : LocalDateTime.now();
-                    savedOrders.add(new DichVuYeuCauDuLieu(
-                            orderId, currentVisitId, resolvedServiceId, item.code, item.name,
-                            item.serviceType, currentDoctorId, qty,
-                            item.unitPriceValue, "DA_CHI_DINH", null, null, null,
-                            null, null, orderedAt, null, null, List.of()));
-                    savedCount++;
-                }
-
-                List<DichVuYeuCauDuLieu> refreshedOrders = null;
-                if (services.getServicesByVisit() != null) {
-                    KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
-                            context.employeeId(), context.roleId(), context.roleCode(),
-                            context.facilityId(), context.departmentId(),
-                            "DESKTOP_UI", java.util.UUID.randomUUID());
-                    KetQua<List<DichVuYeuCauDuLieu>> refreshed = services.getServicesByVisit()
-                            .handle(new GetDichVuTheoLuotKhamQuery(currentVisitId, context, actor));
-                    if (refreshed != null && refreshed.isSuccess()) {
-                        refreshedOrders = refreshed.getValue().orElse(List.of());
-                    }
-                }
-                return KetQua.success(new SaveOrdersOutcome(savedCount, savedOrders, refreshedOrders));
+                var orders = itemsToSave.stream()
+                        .map(item -> new DongChiDinh(item.serviceId, item.code, item.name, item.serviceType,
+                                item.quantity, item.unitPriceValue))
+                        .toList();
+                return LuuChiDinhDichVuHandler.save(services.orderService(), services.getServicesByVisit(),
+                        DichVuChiDinhDocRepository::lookupServiceIdByCode, currentVisitId, currentDoctorId,
+                        context, doctorNotes, orders);
             }
 
             @Override
@@ -1684,11 +1642,6 @@ public class DichVuYeuCauManHinh extends JPanel {
         };
         worker.execute();
     }
-
-    private record SaveOrdersOutcome(
-            int savedCount,
-            List<DichVuYeuCauDuLieu> savedOrders,
-            List<DichVuYeuCauDuLieu> refreshedOrders) {}
 
     /** Gộp danh sách chỉ định hiện có và danh sách vừa lưu, không lặp cùng `orderId`. */
     static List<DichVuYeuCauDuLieu> mergeOrdersForPrint(
@@ -1745,24 +1698,6 @@ public class DichVuYeuCauManHinh extends JPanel {
         return commands;
     }
 
-    private int lookupServiceIdByCode(String serviceCode) {
-        if (serviceCode == null || serviceCode.isBlank()) {
-            return 0;
-        }
-        try (var connection = vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi.getConnection();
-             var ps = connection.prepareStatement(
-                     "SELECT id FROM DanhMucDichVu WHERE maDichVu=? AND hoatDong=1 AND isDeleted=0")) {
-            ps.setString(1, serviceCode);
-            try (var result = ps.executeQuery()) {
-                if (result.next()) {
-                    return result.getInt(1);
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return 0;
-    }
-
     private String buildOrderNotes() {
         String note = txtOrderNote != null ? txtOrderNote.getText().trim() : "";
         return !note.isEmpty() ? note : "Chỉ định dịch vụ kỹ thuật từ bàn khám";
@@ -1783,15 +1718,8 @@ public class DichVuYeuCauManHinh extends JPanel {
     }
 
     private BigDecimal calculatePayableUnitPrice(ServiceItem item) {
-        BigDecimal price = item.unitPriceValue != null ? item.unitPriceValue : BigDecimal.ZERO;
-        if (!currentPatientHasBhyt || item.bhytPriceValue == null || item.bhytPriceValue.signum() <= 0) {
-            return price;
-        }
-        BigDecimal covered = item.bhytPriceValue
-                .multiply(BigDecimal.valueOf(currentPatientBhytRate))
-                .divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.HALF_UP)
-                .min(price);
-        return price.subtract(covered).max(BigDecimal.ZERO);
+        return ChiPhiChiDinhDichVu.payablePerUnit(
+                item.unitPriceValue, item.bhytPriceValue, currentPatientHasBhyt, currentPatientBhytRate);
     }
 
     private void applyDiagnosisText(String diagnosis) {

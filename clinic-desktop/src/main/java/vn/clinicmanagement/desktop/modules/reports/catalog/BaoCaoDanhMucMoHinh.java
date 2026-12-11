@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reports.catalog;
 
+import vn.clinicmanagement.application.reports.BaoCaoMau;
+
 import javax.swing.table.AbstractTableModel;
 import java.text.Normalizer;
 import java.util.*;

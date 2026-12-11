@@ -1,15 +1,17 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
 
+import vn.clinicmanagement.application.cls.record.LuuKetQuaXetNghiemHandler;
+
+import vn.clinicmanagement.infrastructure.persistence.service.XetNghiemRepository;
+
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.cls.XetNghiemKetQuaMatHangDauVao;
-import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaCommand;
-import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaBienNhan;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.paraclinical.components.XetNghiemKetQuaBoCuc;
-import vn.clinicmanagement.desktop.modules.paraclinical.model.PhieuXetNghiem;
+import vn.clinicmanagement.application.cls.PhieuXetNghiem;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.domain.service.ChiTietKetQuaXetNghiem;
 import vn.clinicmanagement.domain.service.ThietLapThucHienDichVu;
@@ -146,7 +148,7 @@ public final class XetNghiemKetQuaManHinh extends CoSoManHinhManHinh {
         loading = true; ui.feedback.setText("Đang tải phiếu xét nghiệm...");
         LocalDate start = from, end = to; int dateType = ui.dateType.getSelectedIndex();
         loader = new SwingWorker<>() {
-            @Override protected List<PhieuXetNghiem> doInBackground() { return XetNghiemDuLieuNguon.loadCollectedForLab(actor.facilityId(), start, end, dateType); }
+            @Override protected List<PhieuXetNghiem> doInBackground() { return XetNghiemDuLieuNguon.repository().loadCollectedForLab(actor.facilityId(), start, end, dateType); }
             @Override protected void done() {
                 loading = false; if (isCancelled()) return;
                 try {
@@ -419,7 +421,7 @@ public final class XetNghiemKetQuaManHinh extends CoSoManHinhManHinh {
         ui.execute.setEnabled(false);
         new SwingWorker<Boolean, Void>() {
             @Override protected Boolean doInBackground() {
-                return XetNghiemDuLieuNguon.markExecuting(current.visitId(), current.barcode(), current.orderId(), empId);
+                return XetNghiemDuLieuNguon.repository().markExecuting(current.visitId(), current.barcode(), current.orderId(), empId);
             }
             @Override protected void done() {
                 LocalDateTime now = LocalDateTime.now(ZONE);
@@ -463,7 +465,7 @@ public final class XetNghiemKetQuaManHinh extends CoSoManHinhManHinh {
         int empId = auth != null && auth.isValid() ? auth.employeeId() : 1;
         new SwingWorker<Boolean, Void>() {
             @Override protected Boolean doInBackground() {
-                return XetNghiemDuLieuNguon.cancelExecution(current.visitId(), current.barcode(), current.orderId(), empId);
+                return XetNghiemDuLieuNguon.repository().cancelExecution(current.visitId(), current.barcode(), current.orderId(), empId);
             }
             @Override protected void done() {
                 List<PhieuXetNghiem.DongXetNghiem> updatedLines = current.tests().stream()
@@ -577,37 +579,11 @@ public final class XetNghiemKetQuaManHinh extends CoSoManHinhManHinh {
         List<String> notices = new ArrayList<>();
         new SwingWorker<Integer, Void>() {
             @Override protected Integer doInBackground() {
-                int savedCount = 0;
-                KiemToanTacNhanNguCanh audit = new KiemToanTacNhanNguCanh(
-                        auth.employeeId(), auth.roleId(), auth.roleCode(),
-                        auth.facilityId(), auth.departmentId(), "DESKTOP", UUID.randomUUID());
-                for (var entry : itemsByOrder.entrySet()) {
-                    int ordId = entry.getKey();
-                    List<XetNghiemKetQuaMatHangDauVao> items = entry.getValue();
-                    String conclusion = !conclusionInput.isEmpty()
-                            ? conclusionInput
-                            : noteByOrder.getOrDefault(ordId, "");
-                    RecordDichVuKetQuaCommand cmd = new RecordDichVuKetQuaCommand(
-                            ordId, "", conclusion, "", items, auth, audit,actualByOrder.getOrDefault(ordId,List.of()),
-                            consumptionOperationKeys.computeIfAbsent(ordId,ignored->UUID.randomUUID()), approveFinal);
-                    var res = services.recordResult().handle(cmd);
-                    if (res != null && res.isSuccess()) {
-                        if (approveFinal) {
-                            String consumptionStatus = res.getValue().map(RecordDichVuKetQuaBienNhan::consumptionStatus).orElse("");
-                            if ("PENDING".equals(consumptionStatus)) notices.add("CLS-" + ordId + ": tiêu hao chờ bổ sung tồn tủ trực.");
-                            if ("NO_DEFINITION".equals(consumptionStatus)) notices.add("CLS-" + ordId + ": chưa có định mức tiêu hao.");
-                            if ("NOT_TRIGGERED".equals(consumptionStatus)) notices.add("CLS-" + ordId + ": cấu hình thời điểm cũ chưa hỗ trợ trừ kho.");
-                            XetNghiemDuLieuNguon.markApprovedStatusAfterApprove(ordId, auth.employeeId());
-                        } else {
-                            XetNghiemDuLieuNguon.keepExecutingStatusAfterDraftSave(ordId, auth.employeeId());
-                        }
-                        savedCount++;
-                    } else {
-                        notices.add("CLS-" + ordId + ": " + (res == null ? "Không lưu được kết quả." :
-                                res.getError().map(e -> e.message()).orElse("Không lưu được kết quả.")));
-                    }
-                }
-                return savedCount;
+                var result = LuuKetQuaXetNghiemHandler.saveBatch(services.recordResult(),
+                        XetNghiemDuLieuNguon.repository(), itemsByOrder, noteByOrder, conclusionInput,
+                        auth, approveFinal, actualByOrder, consumptionOperationKeys);
+                notices.addAll(result.notices());
+                return result.savedCount();
             }
             @Override protected void done() {
                 ui.save.setEnabled(ui.isExecutingMode());
@@ -641,7 +617,7 @@ public final class XetNghiemKetQuaManHinh extends CoSoManHinhManHinh {
         ui.feedback.setText("Đang trả kết quả xét nghiệm cho phiếu " + current.orderCode() + "...");
         new SwingWorker<Boolean, Void>() {
             @Override protected Boolean doInBackground() {
-                return XetNghiemDuLieuNguon.releaseApprovedResult(
+                return XetNghiemDuLieuNguon.repository().releaseApprovedResult(
                         current.visitId(), current.barcode(), current.orderId(), empId);
             }
             @Override protected void done() {
@@ -682,7 +658,7 @@ public final class XetNghiemKetQuaManHinh extends CoSoManHinhManHinh {
         ui.unapproveResult.setEnabled(false);
         new SwingWorker<Boolean, Void>() {
             @Override protected Boolean doInBackground() {
-                return XetNghiemDuLieuNguon.unapproveToExecuting(
+                return XetNghiemDuLieuNguon.repository().unapproveToExecuting(
                         current.visitId(), current.barcode(), current.orderId(), empId);
             }
             @Override protected void done() {
@@ -766,32 +742,32 @@ public final class XetNghiemKetQuaManHinh extends CoSoManHinhManHinh {
         try { ui.results.print(JTable.PrintMode.FIT_WIDTH, new MessageFormat("KẾT QUẢ XÉT NGHIỆM - " + selected.orderCode()), new MessageFormat("{0}")); }
         catch (PrinterException ex) { ui.feedback.setText("Không thể in kết quả xét nghiệm."); }
     }
-    private List<XetNghiemDuLieuNguon.LichSuKetQuaDong> historyRows() {
+    private List<XetNghiemRepository.LichSuKetQuaDong> historyRows() {
         if (selected == null) return List.of();
         var actor = KhamBenhPhienNguCanh.current();
         if (actor != null && actor.isValid()) {
-            List<XetNghiemDuLieuNguon.LichSuKetQuaDong> dbRows =
-                    XetNghiemDuLieuNguon.loadPatientHistory(actor.facilityId(), selected.patientCode());
+            List<XetNghiemRepository.LichSuKetQuaDong> dbRows =
+                    XetNghiemDuLieuNguon.repository().loadPatientHistory(actor.facilityId(), selected.patientCode());
             if (!dbRows.isEmpty()) return dbRows;
         }
-        List<XetNghiemDuLieuNguon.LichSuKetQuaDong> fallback = new ArrayList<>();
+        List<XetNghiemRepository.LichSuKetQuaDong> fallback = new ArrayList<>();
         for (PhieuXetNghiem p : orders) {
             if (!p.patientCode().equals(selected.patientCode())) continue;
             if (p.tests() != null && !p.tests().isEmpty()) {
                 for (var t : p.tests()) {
                     if (!t.resultText().isBlank()) {
-                        fallback.add(new XetNghiemDuLieuNguon.LichSuKetQuaDong(
+                        fallback.add(new XetNghiemRepository.LichSuKetQuaDong(
                                 p.orderedAt(), p.orderCode(), t.serviceName(), t.serviceName(),
                                 t.resultText(), "", "", t.conclusionText()));
                     }
                 }
             } else if (!p.resultText().isBlank()) {
-                fallback.add(new XetNghiemDuLieuNguon.LichSuKetQuaDong(
+                fallback.add(new XetNghiemRepository.LichSuKetQuaDong(
                         p.orderedAt(), p.orderCode(), p.serviceName(), p.serviceName(),
                         p.resultText(), "", "", p.conclusionText()));
             }
         }
-        fallback.sort(Comparator.comparing(XetNghiemDuLieuNguon.LichSuKetQuaDong::orderedAt,
+        fallback.sort(Comparator.comparing(XetNghiemRepository.LichSuKetQuaDong::orderedAt,
                 Comparator.nullsLast(Comparator.naturalOrder())));
         return fallback;
     }
@@ -810,7 +786,7 @@ public final class XetNghiemKetQuaManHinh extends CoSoManHinhManHinh {
                 (chart ? "Biểu đồ diễn biến kết quả xét nghiệm - " : "Lịch sử kết quả xét nghiệm - ") + selected.patientName(),
                 Dialog.ModalityType.MODELESS);
         if (chart) {
-            var points = rows.stream().map(XetNghiemDuLieuNguon.LichSuKetQuaDong::resultValue)
+            var points = rows.stream().map(XetNghiemRepository.LichSuKetQuaDong::resultValue)
                     .map(XetNghiemKetQuaManHinh::numeric).filter(Objects::nonNull).toList();
             if (points.size() < 2) {
                 JOptionPane.showMessageDialog(this,

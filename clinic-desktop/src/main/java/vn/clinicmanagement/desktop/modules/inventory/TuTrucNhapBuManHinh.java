@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.inventory;
 
+import vn.clinicmanagement.application.inventory.DeXuatNhapBuTuTruc;
+
 import vn.clinicmanagement.application.inventory.TuTrucCongKetNoi;
 import vn.clinicmanagement.application.inventory.TuTrucCongKetNoi.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -116,11 +118,7 @@ final class TuTrucNhapBuManHinh extends JPanel {
         if(requestedByItem.entrySet().stream().anyMatch(e->e.getValue().compareTo(availableByItem.getOrDefault(e.getKey(),BigDecimal.ZERO))>0)){
             message.setText("Tổng số lượng một vật tư không được vượt tồn khả dụng kho cấp.");return;
         }
-        List<DongYeuCau> lines=requestedByItem.entrySet().stream().map(e->{
-            BigDecimal remaining=e.getValue();List<ClaimNhuCau> claims=new ArrayList<>();
-            for(var demand:demandByItem.getOrDefault(e.getKey(),List.of())){if(remaining.signum()<=0)break;BigDecimal claim=remaining.min(demand.quantityAvailable());if(claim.signum()>0){claims.add(new ClaimNhuCau(demand.id(),claim));remaining=remaining.subtract(claim);}}
-            return new DongYeuCau(e.getKey(),e.getValue(),claims);
-        }).toList();
+        List<DongYeuCau> lines = DeXuatNhapBuTuTruc.allocate(requestedByItem, demandByItem);
         if(note.getText().length()>400){message.setText("Ghi chú tối đa 400 ký tự.");return;}
         var warehouse=(Kho)source.getSelectedItem();if(warehouse==null)return;
         var request=new YeuCau(cabinet.id(),warehouse.id(),note.getText().trim(),lines,KhamBenhPhienNguCanh.current(),operationKey);
@@ -143,17 +141,8 @@ final class TuTrucNhapBuManHinh extends JPanel {
     }
     private void applySuggestions(){
         if(!active()||batches.isEmpty())return;
-        Map<Integer,BigDecimal> remainingByItem=new HashMap<>();
-        for(var item:parByItem.values()){
-            BigDecimal current=cabinetStockByItem.getOrDefault(item.itemId(),BigDecimal.ZERO);
-            BigDecimal need=item.target().subtract(current).max(BigDecimal.ZERO).min(item.maximum().subtract(current).max(BigDecimal.ZERO));
-            if(need.signum()>0)remainingByItem.put(item.itemId(),need);
-        }
-        for(int row=0;row<batches.size();row++){
-            Lo lot=batches.get(row);BigDecimal remaining=remainingByItem.getOrDefault(lot.itemId(),BigDecimal.ZERO);
-            BigDecimal suggestion=remaining.min(lot.quantity());model.setValueAt(suggestion,row,7);
-            remainingByItem.put(lot.itemId(),remaining.subtract(suggestion));
-        }
+        var quantities = DeXuatNhapBuTuTruc.suggest(parByItem, cabinetStockByItem, batches);
+        for (int row = 0; row < quantities.size(); row++) model.setValueAt(quantities.get(row), row, 7);
         message.setText("Đã điền lượng gợi ý theo target và tồn tủ khả dụng; kiểm tra lại trước khi lưu.");
     }
     private void editPar(){

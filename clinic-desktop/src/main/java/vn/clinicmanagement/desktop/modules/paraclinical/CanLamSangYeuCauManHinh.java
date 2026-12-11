@@ -1,12 +1,13 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
 
+import vn.clinicmanagement.infrastructure.persistence.service.DichVuChiDinhDocRepository;
+
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
 import vn.clinicmanagement.desktop.core.components.CoKieuBang;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.config.GiaoDienHangSo;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.domain.service.ChiDinhDichVu;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -18,9 +19,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -352,48 +350,16 @@ public class CanLamSangYeuCauManHinh extends CoSoManHinhManHinh {
             @Override
             protected List<ParaclinicalOrderRow> doInBackground() {
                 List<ParaclinicalOrderRow> list = new ArrayList<>();
-                boolean dbLoaded = false;
 
                 if (isDatabaseAllowed()) {
                     var context = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
                     if (context == null) return list;
-                    try (Connection conn = CoSoDuLieuKetNoi.getConnection();
-                         PreparedStatement ps = conn.prepareStatement(
-                                 "SELECT cd.id, bn.ho + ' ' + bn.ten AS tenBenhNhan, dv.tenDichVu, " +
-                                 "       ISNULL(nv.ho + ' ' + nv.ten, N'Bác sĩ điều trị') AS bacSiChiDinh, cd.trangThai, " +
-                                 "       inv.invoiceId, inv.invoiceStatus, inv.remaining " +
-                                 "FROM ChiDinhDichVu cd " +
-                                 "JOIN DanhMucDichVu dv ON cd.maDichVu = dv.id " +
-                                 "JOIN LuotKham lk ON cd.maLuotKham = lk.id " +
-                                 "JOIN BenhNhan bn ON lk.maBenhNhan = bn.id " +
-                                 "LEFT JOIN NhanVien nv ON cd.maBacSiChiDinh = nv.id " +
-                                 "OUTER APPLY (" +
-                                 "    SELECT MAX(h.id) AS invoiceId, " +
-                                 "           MAX(h.trangThai) AS invoiceStatus, " +
-                                 "           SUM(CASE WHEN h.trangThai <> 'DA_HUY' THEN (h.soTienBenhNhanChiTra - h.daThanhToan) ELSE 0 END) AS remaining " +
-                                 "    FROM HoaDon h " +
-                                 "    WHERE h.maLuotKham = lk.id AND h.isDeleted = 0 AND h.trangThai <> 'DA_HUY'" +
-                                 ") inv " +
-                                 "WHERE cd.isDeleted=0 AND lk.isDeleted=0 AND lk.maCoSo=? " +
-                                 "AND dv.loaiDichVu IN ('CDHA', 'CHAN_DOAN_HINH_ANH', 'DICH_VU_KY_THUAT') " +
-                                 "ORDER BY cd.id DESC")) {
-                        ps.setInt(1, context.facilityId());
-                        try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            String rawStatus = rs.getString("trangThai");
-                            String display = formatStatus(rawStatus);
-                            list.add(new ParaclinicalOrderRow(
-                                    rs.getInt("id"),
-                                    rs.getString("tenBenhNhan"),
-                                    rs.getString("tenDichVu"),
-                                    rs.getString("bacSiChiDinh"),
-                                    rawStatus != null ? rawStatus : "CHO_THUC_HIEN",
-                                    display,
-                                    formatPaymentStatus(rs.getObject("invoiceId") != null,
-                                            rs.getString("invoiceStatus"), rs.getBigDecimal("remaining"))
-                            ));
-                            dbLoaded = true;
-                        }
+                    try {
+                        for (var row : DichVuChiDinhDocRepository.loadOrders(context.facilityId())) {
+                            String rawStatus = row.status();
+                            list.add(new ParaclinicalOrderRow(row.id(), row.patient(), row.service(), row.doctor(),
+                                    rawStatus != null ? rawStatus : "CHO_THUC_HIEN", formatStatus(rawStatus),
+                                    formatPaymentStatus(row.hasInvoice(), row.invoiceStatus(), row.remaining())));
                         }
                         return list;
                     } catch (Exception ex) {
@@ -402,7 +368,7 @@ public class CanLamSangYeuCauManHinh extends CoSoManHinhManHinh {
                 }
 
                 // Fallback nếu CSDL chưa có dữ liệu hoặc offline
-                if (!dbLoaded || list.isEmpty()) {
+                if (list.isEmpty()) {
                     if (services != null && services.serviceRepository() != null) {
                         List<ChiDinhDichVu> orders = services.serviceRepository().getAll();
                         for (ChiDinhDichVu cd : orders) {

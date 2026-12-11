@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.system.services;
 
+import vn.clinicmanagement.infrastructure.persistence.service.DichVuCauHinhRepository;
+
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
 import javax.swing.*;
 import javax.swing.event.*;
@@ -59,6 +61,7 @@ public final class DanhSachDichVuKyThuatManHinh extends CoSoManHinhManHinh {
         ui.table.getInputMap().put(KeyStroke.getKeyStroke("ENTER"),"editService");
         ui.table.getActionMap().put("editService",new AbstractAction(){public void actionPerformed(ActionEvent e){showDetails();}});
         ui.up.addActionListener(e->move(-1));ui.down.addActionListener(e->move(1));ui.save.addActionListener(e->saveOrder());
+        ui.add.addActionListener(e->addServiceDialog());ui.price.addActionListener(e->updateServicePriceDialog());
         JPopupMenu menu=new JPopupMenu();
         JMenuItem detail=new JMenuItem("Thông tin dịch vụ");detail.addActionListener(e->showDetails());menu.add(detail);
         JMenuItem expand=new JMenuItem("Mở rộng tất cả nhóm");expand.addActionListener(e->{model.expandAll();expandTree();});menu.add(expand);
@@ -110,6 +113,44 @@ public final class DanhSachDichVuKyThuatManHinh extends CoSoManHinhManHinh {
                 catch(Exception ex){message("Không lưu được thứ tự. Các thay đổi vẫn được giữ trên màn hình.");}
             }
         }.execute();
+    }
+    private void addServiceDialog(){
+        if(GraphicsEnvironment.isHeadless())return;
+        JTextField txtCode=new JTextField(),txtName=new JTextField(),txtPrice=new JTextField("100000"),txtBhyt=new JTextField("0");
+        JComboBox<String> cboType=new JComboBox<>(new String[]{"KHAM_BENH","XET_NGHIEM","CDHA","THU_THUAT","DICH_VU_KY_THUAT"});
+        JPanel form=new JPanel(new GridLayout(0,2,8,6));
+        form.add(new JLabel("Mã dịch vụ (*):"));form.add(txtCode);
+        form.add(new JLabel("Tên dịch vụ (*):"));form.add(txtName);
+        form.add(new JLabel("Loại dịch vụ:"));form.add(cboType);
+        form.add(new JLabel("Đơn giá dịch vụ (VNĐ):"));form.add(txtPrice);
+        form.add(new JLabel("Giá BHYT (VNĐ):"));form.add(txtBhyt);
+        if(JOptionPane.showConfirmDialog(this,form,"Thêm Mới Dịch Vụ Kỹ Thuật",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION)return;
+        String code=txtCode.getText().trim(),name=txtName.getText().trim();
+        if(code.isEmpty()||name.isEmpty()){JOptionPane.showMessageDialog(this,"Vui lòng nhập đầy đủ mã và tên dịch vụ.","Thiếu thông tin",JOptionPane.WARNING_MESSAGE);return;}
+        try {
+            DichVuCauHinhRepository.addService(code, name, String.valueOf(cboType.getSelectedItem()),
+                    new java.math.BigDecimal(txtPrice.getText().trim().replace(",", "")),
+                    new java.math.BigDecimal(txtBhyt.getText().trim().replace(",", "")));
+            dirty=false;refreshData();message("Đã thêm mới dịch vụ "+code+" vào CSDL.");
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,"Không thêm được dịch vụ: "+ex.getMessage(),"Lỗi CSDL",JOptionPane.ERROR_MESSAGE);}
+    }
+    private void updateServicePriceDialog(){
+        if(GraphicsEnvironment.isHeadless())return;
+        int index=ui.table.getSelectedRow();if(index<0){JOptionPane.showMessageDialog(this,"Chọn một dịch vụ kỹ thuật để cập nhật giá.");return;}
+        var row=model.row(index);if(row.item()==null){JOptionPane.showMessageDialog(this,"Vui lòng chọn dòng dịch vụ cụ thể (không chọn dòng nhóm).");return;}
+        JTextField txtPrice=new JTextField(row.item().servicePrice()!=null?row.item().servicePrice().stripTrailingZeros().toPlainString():"0");
+        JTextField txtBhyt=new JTextField(row.item().insurancePrice()!=null?row.item().insurancePrice().stripTrailingZeros().toPlainString():"0");
+        JPanel form=new JPanel(new GridLayout(0,2,8,6));
+        form.add(new JLabel("Dịch vụ:"));form.add(new JLabel(row.item().code()+" - "+row.item().name()));
+        form.add(new JLabel("Đơn giá dịch vụ (VNĐ):"));form.add(txtPrice);
+        form.add(new JLabel("Đơn giá BHYT (VNĐ):"));form.add(txtBhyt);
+        if(JOptionPane.showConfirmDialog(this,form,"Cập Nhật Giá Dịch Vụ",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION)return;
+        try {
+            DichVuCauHinhRepository.updateServicePrice(row.item().id(),
+                    new java.math.BigDecimal(txtPrice.getText().trim().replace(",", "")),
+                    new java.math.BigDecimal(txtBhyt.getText().trim().replace(",", "")));
+            dirty=false;refreshData();message("Đã cập nhật bảng giá dịch vụ "+row.item().code()+".");
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,"Không cập nhật được giá dịch vụ: "+ex.getMessage(),"Lỗi CSDL",JOptionPane.ERROR_MESSAGE);}
     }
     private void showDetails(){
         int index=ui.table.getSelectedRow();if(index<0)return;var row=model.row(index);

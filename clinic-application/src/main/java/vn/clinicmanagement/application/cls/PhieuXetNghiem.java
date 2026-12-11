@@ -1,4 +1,4 @@
-package vn.clinicmanagement.desktop.modules.paraclinical.model;
+package vn.clinicmanagement.application.cls;
 
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 

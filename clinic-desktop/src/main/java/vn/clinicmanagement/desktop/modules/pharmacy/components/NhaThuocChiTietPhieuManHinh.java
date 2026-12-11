@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.components;
 
+import vn.clinicmanagement.application.inventory.dispense.CapPhatDonThuocHandler;
+
 
 import vn.clinicmanagement.desktop.modules.print.pharmacy.PhieuNhapNhaCungCapInManHinh;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
@@ -444,14 +446,10 @@ public final class NhaThuocChiTietPhieuManHinh extends JPanel {
 
         new SwingWorker<KetQua<DispenseDonThuocBienNhan>, Void>() {
             @Override protected KetQua<DispenseDonThuocBienNhan> doInBackground() {
-                if (canApprove) {
-                    var app = services.approvePrescription().handle(new ApproveDonThuocCommand(row.prescriptionId, auth.employeeId(), auth));
-                    if (app.isFailure()) {
-                        var err = app.getError().orElseThrow();
-                        return KetQua.failure(err.code(), err.message());
-                    }
-                }
-                return services.dispensePrescription().handle(cmd);
+                var approval = canApprove
+                        ? new ApproveDonThuocCommand(row.prescriptionId, auth.employeeId(), auth) : null;
+                return CapPhatDonThuocHandler.dispense(services.approvePrescription(), services.dispensePrescription(),
+                        approval, cmd);
             }
 
             @Override protected void done() {

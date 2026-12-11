@@ -1,9 +1,14 @@
 package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 
+import vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository.KetQuaMoLai;
+
+import vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository.CheDo;
+
+import vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository;
+
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
 
 import javax.swing.*;
 import javax.swing.border.CompoundBorder;
@@ -13,8 +18,6 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.function.Consumer;
@@ -411,38 +414,18 @@ public class ReopenYTeRecordManHinh extends JPanel {
 
         if (isDatabaseAllowed()) {
             var context = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
-            if (visitId <= 0 || context == null ||
-                    !("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()))) {
-                JOptionPane.showMessageDialog(this, "Không xác định được lượt khám hoặc quyền mở lại bệnh án.",
-                        "Không thể mở bệnh án", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            boolean cancelDisposition = "Mở lại bệnh án, huỷ xử trí".equals(type);
-            boolean allowReDisposition = cancelDisposition
-                    || "Mở tạm để sửa chữa hồ sơ (có cho xử trí lại)".equals(type)
-                    || "Mở lại bệnh án do yêu cầu".equals(type);
-            String sql = cancelDisposition
-                    ? "UPDATE LuotKham SET emrLocked=0, " +
-                      "trangThai = CASE WHEN trangThai='HOAN_THANH' THEN 'DANG_KHAM' ELSE trangThai END, " +
-                      "huongXuTri=NULL, ketQuaDieuTri=NULL, thoiGianKetThucKham=NULL, " +
-                      "updatedAt=GETDATE(), updatedBy=?, version=version+1 " +
-                      "WHERE id=? AND maCoSo=? AND maKhoa=? AND (emrLocked=1 OR trangThai='HOAN_THANH') AND isDeleted=0"
-                    : (allowReDisposition
-                            ? "UPDATE LuotKham SET emrLocked=0, " +
-                              "trangThai = CASE WHEN trangThai='HOAN_THANH' THEN 'DANG_KHAM' ELSE trangThai END, " +
-                              "updatedAt=GETDATE(), updatedBy=?, version=version+1 " +
-                              "WHERE id=? AND maCoSo=? AND maKhoa=? AND (emrLocked=1 OR trangThai='HOAN_THANH') AND isDeleted=0"
-                            : "UPDATE LuotKham SET emrLocked=0, updatedAt=GETDATE(), updatedBy=?, version=version+1 " +
-                              "WHERE id=? AND maCoSo=? AND maKhoa=? AND (emrLocked=1 OR trangThai='HOAN_THANH') AND isDeleted=0");
-            try (Connection conn = CoSoDuLieuKetNoi.getConnection();
-                 PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setInt(1, context.employeeId());
-                ps.setInt(2, visitId);
-                ps.setInt(3, context.facilityId());
-                ps.setInt(4, context.departmentId());
-                if (ps.executeUpdate() != 1) {
-                    JOptionPane.showMessageDialog(this, "Bệnh án không còn khóa hoặc không thuộc phạm vi phiên làm việc.",
-                            "Không thể mở bệnh án", JOptionPane.ERROR_MESSAGE);
+            var mode = switch (type) {
+                case "Mở lại bệnh án, huỷ xử trí" -> CheDo.HUY_XU_TRI;
+                case "Mở tạm để sửa chữa hồ sơ (có cho xử trí lại)", "Mở lại bệnh án do yêu cầu" -> CheDo.XU_TRI_LAI;
+                default -> CheDo.MO_TAM;
+            };
+            try {
+                var result = MoLaiBenhAnRepository.reopen(visitId, context, mode);
+                if (result != KetQuaMoLai.DA_MO) {
+                    String message = result == KetQuaMoLai.KHONG_HOP_LE
+                            ? "Không xác định được lượt khám hoặc quyền mở lại bệnh án."
+                            : "Bệnh án không còn khóa hoặc không thuộc phạm vi phiên làm việc.";
+                    JOptionPane.showMessageDialog(this, message, "Không thể mở bệnh án", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
             } catch (Exception ex) {

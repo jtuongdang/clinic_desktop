@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.print;
 
+import vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh;
 import org.junit.jupiter.api.DisplayName;
@@ -15,7 +17,7 @@ class YTeVienPhiPhieuKetNoiTest {
     @Test
     @DisplayName("Binds real dynamic billing slip data cleanly")
     void bindsRealBillingSlipCleanly() {
-        YTeVienPhiPhieuManHinh.BillingSlipData data = new YTeVienPhiPhieuManHinh.BillingSlipData(
+        BillingSlipData data = new BillingSlipData(
                 "Lê Thị Hoa",
                 "BN-2026-0002",
                 "1998",

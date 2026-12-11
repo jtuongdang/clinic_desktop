@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepository;
+
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.examination.update.UpdateEMRLamSangRecordCommand;
 import vn.clinicmanagement.application.examination.update.UpdateEMRLamSangRecordBienNhan;
@@ -89,18 +91,7 @@ public class YTeRecordTheManHinh extends JPanel {
         if (visitId <= 0 || context == null) return;
         SwingWorker<String[], Void> loader = new SwingWorker<>() {
             @Override protected String[] doInBackground() throws Exception {
-                try (var connection = vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi.getConnection();
-                     var query = connection.prepareStatement(
-                             "SELECT quaTrinhBenhLy,tomTatBenhAn,huongDieuTri " +
-                             "FROM LuotKham WHERE id=? AND maCoSo=? AND maKhoa=? AND isDeleted=0")) {
-                    query.setInt(1, visitId);
-                    query.setInt(2, context.facilityId());
-                    query.setInt(3, context.departmentId());
-                    try (var rows = query.executeQuery()) {
-                        if (!rows.next()) return null;
-                        return new String[]{rows.getString(1), rows.getString(2), rows.getString(3)};
-                    }
-                }
+                return LuotKhamRepository.loadClinicalNotes(visitId, context.facilityId(), context.departmentId());
             }
             @Override protected void done() {
                 if (currentVisitId != visitId) return;

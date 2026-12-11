@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.print.examination;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionItem;
+
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -19,22 +23,6 @@ import java.util.Objects;
  * Kích hoạt khi người dùng nhấn nút [🖨 Đơn Thuốc (F3)] trên tab Thuốc.
  */
 public class DonThuocPrintPreviewManHinh extends JPanel {
-
-    public record PrescriptionItem(String name, String quantity, String unit, String instructions) {}
-
-    public record PrescriptionData(
-            String patientName,
-            String patientCode,
-            String birthYear,
-            String gender,
-            String bhyt,
-            String diagnosis,
-            List<PrescriptionItem> medicines,
-            String doctorName) {
-        public PrescriptionData {
-            medicines = medicines == null ? List.of() : List.copyOf(medicines);
-        }
-    }
 
     private PrescriptionData data;
 

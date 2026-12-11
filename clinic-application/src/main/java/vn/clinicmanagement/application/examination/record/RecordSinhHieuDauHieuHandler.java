@@ -82,6 +82,7 @@ public final class RecordSinhHieuDauHieuHandler
             BigDecimal bmi = calculateBmi(command.canNang(), command.chieuCao());
             SinhHieu vitalSigns = new SinhHieu();
             vitalSigns.setMaLuotKham(visit.getId());
+            vitalSigns.setCreatedBy(context.employeeId());
             vitalSigns.setMach(command.mach());
             vitalSigns.setNhietDo(command.nhietDo());
             vitalSigns.setHuyetApTamThu(command.huyetApTamThu());

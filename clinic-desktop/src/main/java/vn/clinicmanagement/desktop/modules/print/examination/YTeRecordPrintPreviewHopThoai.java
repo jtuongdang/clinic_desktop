@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.examination;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import javax.swing.*;
@@ -16,7 +18,7 @@ public class YTeRecordPrintPreviewHopThoai extends JDialog {
         this(owner, null);
     }
 
-    public YTeRecordPrintPreviewHopThoai(Window owner, YTeRecordPrintPreviewManHinh.MedicalRecordData data) {
+    public YTeRecordPrintPreviewHopThoai(Window owner, MedicalRecordData data) {
         super(owner, "Bệnh án khám bệnh - Bản xem trước", ModalityType.MODELESS);
         setSize(1200, 840);
         setMinimumSize(new Dimension(1000, 700));
@@ -25,7 +27,7 @@ public class YTeRecordPrintPreviewHopThoai extends JDialog {
         setContentPane(previewPanel);
     }
 
-    public void bindData(YTeRecordPrintPreviewManHinh.MedicalRecordData data) {
+    public void bindData(MedicalRecordData data) {
         previewPanel.bindData(data);
     }
 }

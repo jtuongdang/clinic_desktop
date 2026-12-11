@@ -3,7 +3,8 @@ package vn.clinicmanagement.desktop.modules.print.examination;
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewManHinh.*;
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.OrderItem;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.font.*;

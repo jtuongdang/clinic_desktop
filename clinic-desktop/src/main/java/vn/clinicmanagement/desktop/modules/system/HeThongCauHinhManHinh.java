@@ -2,19 +2,18 @@ package vn.clinicmanagement.desktop.modules.system;
 
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
-import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
-import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
+import vn.clinicmanagement.desktop.modules.paraclinical.components.LayMauBieuTuong;
+import vn.clinicmanagement.desktop.modules.reports.components.BaoCaoBieuTuong;
 import vn.clinicmanagement.domain.repositories.IHeThongRepository;
-import vn.clinicmanagement.domain.system.MaTranPhanQuyen;
-import vn.clinicmanagement.domain.system.ThamSoHeThong;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
 import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
 import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
 
 import javax.swing.*;
+import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.MatteBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -22,22 +21,27 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableRowSorter;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 /**
  * Phân hệ Quản Lý Hệ Thống & Cấu Hình Tham Số / Ma Trận Phân Quyền (HD-INTEG-04).
- * Kết nối trực tiếp Clean Architecture qua {@link ISystemRepository}.
+ * Đồng bộ bố cục, toolbar 58px, bảng màu, lưới bảng và khung chi tiết nội tuyến với màn hình Báo Cáo.
  */
 public class HeThongCauHinhManHinh extends CoSoManHinhManHinh {
+
+    private static final Color TOOLBAR_BG = new Color(235, 241, 247);
+    private static final Color TOOLBAR_BORDER = new Color(189, 202, 215);
+    private static final Color HEADER_BG = new Color(234, 239, 245);
+    private static final Color GRID = new Color(221, 227, 234);
+    private static final Color BLUE = new Color(0, 142, 255);
 
     private final IHeThongRepository systemRepository;
     private final Runnable serviceListOpener;
@@ -48,40 +52,27 @@ public class HeThongCauHinhManHinh extends CoSoManHinhManHinh {
     private DefaultTableModel tableModel;
     private TableRowSorter<DefaultTableModel> rowSorter;
     private JList<String> categoryList;
+    private boolean syncingCategorySelection;
     private JPanel parameterToolbar;
     private JButton btnSaveParameter;
     private JButton btnEditParameter;
     private JButton btnRefreshParameter;
+    private JButton btnOpenSelected;
+    private JButton btnCollapseDetail;
+    private JLabel lblFooterStatus;
     private JTableHeader defaultHeader;
 
-    private static final Object[][] RAW_MANAGEMENT_DATA = {
-            {"Danh Sách Người Dùng", ""},
-            {"Danh Sách Phiếu, Báo Cáo", ""},
-            {"Danh Sách Mẫu In Barcode", ""},
-            {"Danh Sách Nhóm Thông Báo", ""},
-            {"Danh Sách Cơ Sở Y Tế Phân Tán", ""},
-            {"Danh Sách Khoa", ""},
-            {"Danh Sách Phòng", ""},
-            {"Danh Sách Buồng Điều Trị", ""},
-            {"Danh Sách Phòng Lưu Thuốc", ""},
-            {"Danh Sách Isolator", ""},
-            {"Danh Sách Khu Thực Hiện Xét Nghiệm", ""},
-            {"Danh Sách Khu Thực Hiện Chẩn Đoán Hình Ảnh", ""},
-            {"Danh Sách Giường", ""},
-            {"Danh Sách Nơi Chuyển Đến", ""},
-            {"Danh Sách Dịch Vụ Kỹ Thuật", ""},
-            {"Danh Sách Thuốc", ""},
-            {"Danh Sách Thuốc Bán Lẻ", ""},
-            {"Danh Sách Thuốc Trúng Thầu", ""},
-            {"Danh Sách Gói Bán Thuốc", ""},
-            {"Danh Sách Thặng Dư Thuốc/Vật Tư", ""},
-            {"Danh Sách Vật Tư", ""},
-            {"Danh Sách Vật Tư Trúng Thầu", ""},
-            {"Danh Sách Mẫu, Chữ Thăm Mẫu", ""},
-            {"Danh Sách Suất Ăn", ""},
-            {"Danh Sách Hàng Hóa", ""},
-            {"Danh Sách Mẫu Chỉ Định Dịch Vụ", ""}
-    };
+    private final JPanel rightContainer = new JPanel(new BorderLayout());
+    private final JPanel mainCatalogArea = new JPanel(new BorderLayout());
+    private JSplitPane detailSplit;
+    private int lastDetailDivider = -1;
+
+    private List<String> activeTreeItemFilter = List.of();
+    private HeThongCayDieuHuongPanel navigationTreePanel;
+    private HeThongGiamSatPhienView monitorView;
+    private HeThongPhanQuyenView permissionView;
+    private HeThongThamSoView parameterView;
+    private HeThongDanhMucQuanTriView managementView;
 
     public HeThongCauHinhManHinh() {
         this(resolveDefaultSystemRepository());
@@ -113,235 +104,369 @@ public class HeThongCauHinhManHinh extends CoSoManHinhManHinh {
         setLayout(new BorderLayout());
         setBackground(Color.WHITE);
 
-        // 1. Sub-Header: Nút Menu ☰ bên trái và Tiêu đề "QUẢN LÝ HỆ THỐNG" màu đỏ sẫm bên phải
-        JPanel subHeader = new JPanel(new BorderLayout());
-        subHeader.setBackground(Color.WHITE);
-        subHeader.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(215, 220, 228)),
-                new EmptyBorder(4, 8, 4, 15)
-        ));
-
-        JButton btnMenuToggle = new JButton("☰");
-        btnMenuToggle.setFont(UngDungPhongChu.SECTION);
-        btnMenuToggle.setForeground(new Color(45, 95, 145));
-        btnMenuToggle.setBackground(new Color(245, 248, 252));
-        btnMenuToggle.setFocusPainted(false);
-        btnMenuToggle.setPreferredSize(new Dimension(36, 26));
-        btnMenuToggle.setBorder(BorderFactory.createLineBorder(new Color(175, 195, 215), 1));
-        btnMenuToggle.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        subHeader.add(btnMenuToggle, BorderLayout.WEST);
-
-        JLabel lblHeaderTitle = new JLabel("QUẢN LÝ HỆ THỐNG", SwingConstants.RIGHT);
-        lblHeaderTitle.setFont(UngDungPhongChu.SECTION);
-        lblHeaderTitle.setForeground(new Color(139, 20, 20));
-        subHeader.add(lblHeaderTitle, BorderLayout.EAST);
-
-        add(subHeader, BorderLayout.NORTH);
-
-        // 2. Nội dung chính: SplitPane gồm Cột danh mục bên trái và Bảng bên phải
-        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-        splitPane.setDividerLocation(230);
-        splitPane.setDividerSize(4);
-        splitPane.setBorder(null);
-
-        // --- CỘT TRÁI: ( TẤT CẢ CẤU HÌNH ) ---
-        JPanel leftPanel = new JPanel(new BorderLayout());
-        leftPanel.setBackground(Color.WHITE);
-        leftPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, new Color(220, 225, 230)));
-
-        JLabel lblCategoryTitle = new JLabel("( TẤT CẢ CẤU HÌNH )");
-        lblCategoryTitle.setFont(UngDungPhongChu.BODY_BOLD);
-        lblCategoryTitle.setForeground(new Color(30, 30, 30));
-        lblCategoryTitle.setBorder(new EmptyBorder(8, 10, 6, 10));
-        leftPanel.add(lblCategoryTitle, BorderLayout.NORTH);
+        parameterToolbar = buildTopToolbar();
+        add(parameterToolbar, BorderLayout.NORTH);
 
         String[] categories = {
                 "Cấu Hình Hệ Thống",
                 "Quản Lý Hệ Thống",
-                "Công Cụ Quản Trị Hệ Thống"
+                "Công Cụ Quản Trị Hệ Thống",
+                "Giám Sát Phiên Đăng Nhập",
+                "Giám Sát Phiên Thao Tác",
+                "Giám Sát Phiên Làm Việc"
         };
         categoryList = new JList<>(categories);
-        categoryList.setFont(UngDungPhongChu.BODY_BOLD);
-        categoryList.setSelectionBackground(new Color(33, 150, 243));
-        categoryList.setSelectionForeground(Color.WHITE);
-        categoryList.setFixedCellHeight(26);
-        categoryList.setBorder(new EmptyBorder(2, 6, 2, 6));
+        navigationTreePanel = new HeThongCayDieuHuongPanel(
+                HeThongDanhMucQuanTriView.RAW_MANAGEMENT_DATA.length,
+                this::selectTreeCategory);
+        JScrollPane treeWrap = new JScrollPane(navigationTreePanel);
+        treeWrap.setBorder(BorderFactory.createEmptyBorder());
+        treeWrap.getViewport().setBackground(Color.WHITE);
+        treeWrap.setMinimumSize(new Dimension(220, 0));
 
-        leftPanel.add(new JScrollPane(categoryList), BorderLayout.CENTER);
-        splitPane.setLeftComponent(leftPanel);
+        tableModel = new DefaultTableModel();
+        configTable = new JTable(tableModel) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                super.paintComponent(graphics);
+                Graphics2D canvas = (Graphics2D) graphics.create();
+                canvas.setColor(GRID);
+                int start = getRowCount() * getRowHeight();
+                for (int y = start; y < getHeight(); y += getRowHeight()) {
+                    canvas.drawLine(0, y, getWidth(), y);
+                }
+                int x = 0;
+                for (int col = 0; col < getColumnCount(); col++) {
+                    x += getColumnModel().getColumn(col).getWidth();
+                    canvas.drawLine(x, start, x, getHeight());
+                }
+                canvas.dispose();
+            }
+        };
+        configTable.setFont(UngDungPhongChu.BODY);
+        configTable.setRowHeight(24);
+        configTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        configTable.setShowGrid(true);
+        configTable.setGridColor(GRID);
+        configTable.setIntercellSpacing(new Dimension(1, 1));
+        configTable.setFillsViewportHeight(true);
+        configTable.setSelectionBackground(BLUE);
+        configTable.setSelectionForeground(Color.WHITE);
 
-        // --- CỘT PHẢI: Thanh tìm kiếm + Bảng + Thanh công cụ ---
-        JPanel rightPanel = new JPanel(new BorderLayout());
-        rightPanel.setBackground(Color.WHITE);
+        defaultHeader = configTable.getTableHeader();
+        defaultHeader.setReorderingAllowed(false);
+        defaultHeader.setPreferredSize(new Dimension(0, 26));
+        defaultHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
+                super.getTableCellRendererComponent(t, v, false, false, r, c);
+                setFont(UngDungPhongChu.BODY_BOLD);
+                setBackground(HEADER_BG);
+                setForeground(new Color(35, 43, 53));
+                setBorder(BorderFactory.createCompoundBorder(
+                        new MatteBorder(0, 0, 1, 1, GRID),
+                        new EmptyBorder(0, 8, 0, 4)));
+                return this;
+            }
+        });
 
-        // Thanh tìm kiếm màu vàng nhạt chuẩn EHC (#FFFFCC)
-        JPanel searchBar = new JPanel(new BorderLayout(5, 0));
+        rowSorter = new TableRowSorter<>(tableModel);
+        configTable.setRowSorter(rowSorter);
+
+        initSubViews();
+
+        JPanel rightNorth = new JPanel(new BorderLayout());
+        rightNorth.setBackground(Color.WHITE);
+        rightNorth.add(buildSearchBar(), BorderLayout.NORTH);
+        rightNorth.add(monitorView.getMonitorBar(), BorderLayout.SOUTH);
+        mainCatalogArea.add(rightNorth, BorderLayout.NORTH);
+
+        attachTableInteractions();
+
+        JScrollPane scrollPane = new JScrollPane(configTable);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.getViewport().setBackground(Color.WHITE);
+        mainCatalogArea.setMinimumSize(new Dimension(0, 120));
+        mainCatalogArea.add(scrollPane, BorderLayout.CENTER);
+
+        rightContainer.setMinimumSize(new Dimension());
+        rightContainer.add(mainCatalogArea, BorderLayout.CENTER);
+
+        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeWrap, rightContainer);
+        splitPane.setDividerLocation(240);
+        splitPane.setDividerSize(2);
+        splitPane.setBorder(null);
+        splitPane.setContinuousLayout(true);
+        splitPane.setResizeWeight(0.1875);
+        add(splitPane, BorderLayout.CENTER);
+
+        add(buildFooter(), BorderLayout.SOUTH);
+
+        categoryList.addListSelectionListener(e -> {
+            if (e.getValueIsAdjusting() || syncingCategorySelection) return;
+            int idx = categoryList.getSelectedIndex();
+            String key = switch (idx) {
+                case 0 -> "CAT_0";
+                case 2 -> "CAT_2";
+                case 3 -> "CAT_2_LOGIN";
+                case 4 -> "CAT_2_ACTION";
+                case 5 -> "CAT_2_WORK";
+                default -> "CAT_1_ALL";
+            };
+            selectTreeCategory(key, idx, List.of());
+        });
+
+        categoryList.setSelectedIndex(1);
+    }
+
+    private void initSubViews() {
+        monitorView = new HeThongGiamSatPhienView(
+                this, configTable, defaultHeader, txtSearch, inFlightWorkers,
+                () -> categoryList != null ? categoryList.getSelectedIndex() : -1,
+                this::onSubViewModelReplaced,
+                this::showInlineDetail,
+                this::hideInlineDetail);
+        permissionView = new HeThongPhanQuyenView(
+                systemRepository, configTable, defaultHeader, inFlightWorkers, this::onSubViewModelReplaced);
+        parameterView = new HeThongThamSoView(
+                this, systemRepository, configTable, defaultHeader, inFlightWorkers, this::onSubViewModelReplaced);
+        managementView = new HeThongDanhMucQuanTriView(
+                this, serviceListOpener, configTable, defaultHeader, this::onSubViewModelReplaced,
+                this::showInlineDetail, this::hideInlineDetail);
+    }
+
+    private void onSubViewModelReplaced(DefaultTableModel model, TableRowSorter<DefaultTableModel> sorter) {
+        this.tableModel = model;
+        this.rowSorter = sorter;
+    }
+
+    private JPanel buildTopToolbar() {
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(TOOLBAR_BG);
+        toolbar.setBorder(new MatteBorder(0, 0, 1, 0, TOOLBAR_BORDER));
+        toolbar.setPreferredSize(new Dimension(0, 58));
+
+        JPanel leftTools = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
+        leftTools.setOpaque(false);
+
+        btnRefreshParameter = toolbarButton(BaoCaoBieuTuong.Kind.REFRESH, "Làm Mới", 74);
+        btnRefreshParameter.addActionListener(e -> refreshData());
+
+        btnOpenSelected = toolbarButton(BaoCaoBieuTuong.Kind.LIST, "Mở Chi Tiết", 86);
+        btnOpenSelected.addActionListener(e -> openCurrentSelection());
+
+        btnCollapseDetail = toolbarButton(BaoCaoBieuTuong.Kind.UP, "Thu Gọn", 74);
+        btnCollapseDetail.setVisible(false);
+        btnCollapseDetail.addActionListener(e -> hideInlineDetail());
+
+        leftTools.add(btnRefreshParameter);
+        leftTools.add(btnOpenSelected);
+        leftTools.add(btnCollapseDetail);
+
+        JPanel rightTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
+        rightTools.setOpaque(false);
+        rightTools.setBorder(new EmptyBorder(0, 0, 0, 8));
+
+        btnEditParameter = flatParamButton(LayMauBieuTuong.Kind.FORMULA, "Sửa Giá Trị", false);
+        btnEditParameter.addActionListener(e -> parameterView.onEditClicked());
+
+        btnSaveParameter = flatParamButton(LayMauBieuTuong.Kind.SAVE, "Lưu Cấu Hình", true);
+        btnSaveParameter.addActionListener(e -> parameterView.onSaveClicked());
+
+        JLabel lblModule = new JLabel("QUẢN LÝ HỆ THỐNG");
+        lblModule.setFont(UngDungPhongChu.SECTION);
+        lblModule.setForeground(new Color(139, 20, 20));
+        lblModule.setBorder(new EmptyBorder(0, 10, 0, 4));
+
+        rightTools.add(btnEditParameter);
+        rightTools.add(btnSaveParameter);
+        rightTools.add(lblModule);
+
+        toolbar.add(leftTools, BorderLayout.WEST);
+        toolbar.add(rightTools, BorderLayout.EAST);
+        return toolbar;
+    }
+
+    private static JButton toolbarButton(BaoCaoBieuTuong.Kind kind, String text, int width) {
+        JButton b = new JButton(text, new BaoCaoBieuTuong(kind, 22));
+        b.setFont(UngDungPhongChu.SMALL);
+        b.setForeground(new Color(35, 43, 53));
+        b.setHorizontalTextPosition(SwingConstants.CENTER);
+        b.setVerticalTextPosition(SwingConstants.BOTTOM);
+        b.setIconTextGap(3);
+        b.setFocusPainted(false);
+        b.setContentAreaFilled(false);
+        b.setBorder(new EmptyBorder(4, 6, 4, 6));
+        b.setPreferredSize(new Dimension(width, 52));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.addMouseListener(new MouseAdapter() {
+            @Override public void mouseEntered(MouseEvent e) { b.setOpaque(true); b.setBackground(new Color(220, 232, 245)); }
+            @Override public void mouseExited(MouseEvent e) { b.setOpaque(false); b.setBackground(null); }
+        });
+        return b;
+    }
+
+    private JPanel buildSearchBar() {
+        JPanel searchBar = new JPanel(new BorderLayout());
         searchBar.setBackground(new Color(255, 255, 204));
-        searchBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(210, 215, 180), 1),
-                new EmptyBorder(2, 6, 2, 6)
-        ));
+        searchBar.setBorder(new MatteBorder(0, 0, 1, 0, GRID));
+        searchBar.setPreferredSize(new Dimension(0, 26));
 
         txtSearch = new JTextField("Tìm kiếm (Ctrl+F)");
         txtSearch.setFont(UngDungPhongChu.BODY);
         txtSearch.setForeground(new Color(120, 120, 120));
         txtSearch.setBackground(new Color(255, 255, 204));
-        txtSearch.setBorder(null);
-
-        txtSearch.addFocusListener(new java.awt.event.FocusAdapter() {
+        txtSearch.setBorder(new EmptyBorder(0, 10, 0, 5));
+        txtSearch.addFocusListener(new FocusAdapter() {
             @Override
-            public void focusGained(java.awt.event.FocusEvent e) {
+            public void focusGained(FocusEvent e) {
                 if ("Tìm kiếm (Ctrl+F)".equals(txtSearch.getText())) {
                     txtSearch.setText("");
                     txtSearch.setForeground(Color.BLACK);
                 }
             }
+
             @Override
-            public void focusLost(java.awt.event.FocusEvent e) {
+            public void focusLost(FocusEvent e) {
                 if (txtSearch.getText().trim().isEmpty()) {
                     txtSearch.setText("Tìm kiếm (Ctrl+F)");
                     txtSearch.setForeground(new Color(120, 120, 120));
                 }
             }
         });
-
-        JLabel lblSearchIcon = new JLabel("🔍");
-        lblSearchIcon.setFont(UngDungPhongChu.BODY);
-        lblSearchIcon.setCursor(new Cursor(Cursor.HAND_CURSOR));
-
-        searchBar.add(txtSearch, BorderLayout.CENTER);
-        searchBar.add(lblSearchIcon, BorderLayout.EAST);
-        rightPanel.add(searchBar, BorderLayout.NORTH);
-
-        // Khởi tạo bảng ban đầu
-        tableModel = new DefaultTableModel();
-        configTable = new JTable(tableModel);
-        configTable.setFont(UngDungPhongChu.BODY);
-        configTable.setRowHeight(24);
-        defaultHeader = configTable.getTableHeader();
-        defaultHeader.setFont(UngDungPhongChu.BODY_BOLD);
-        defaultHeader.setBackground(new Color(240, 244, 250));
-
-        rowSorter = new TableRowSorter<>(tableModel);
-        configTable.setRowSorter(rowSorter);
-
-        // Lắng nghe thay đổi tìm kiếm realtime
         txtSearch.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { applyFilter(); }
             @Override public void removeUpdate(DocumentEvent e) { applyFilter(); }
             @Override public void changedUpdate(DocumentEvent e) { applyFilter(); }
         });
 
-        // Double-click mở chi tiết cấu hình
+        JButton btnSearchIcon = new JButton(new BaoCaoBieuTuong(BaoCaoBieuTuong.Kind.SEARCH, 16));
+        btnSearchIcon.setPreferredSize(new Dimension(28, 26));
+        btnSearchIcon.setBorder(new MatteBorder(0, 1, 0, 0, new Color(222, 220, 170)));
+        btnSearchIcon.setContentAreaFilled(false);
+        btnSearchIcon.setFocusPainted(false);
+        btnSearchIcon.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnSearchIcon.addActionListener(e -> applyFilter());
+
+        searchBar.add(txtSearch, BorderLayout.CENTER);
+        searchBar.add(btnSearchIcon, BorderLayout.EAST);
+        return searchBar;
+    }
+
+    private JPanel buildFooter() {
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setBackground(new Color(246, 248, 251));
+        footer.setBorder(new CompoundBorder(
+                new MatteBorder(1, 0, 0, 0, new Color(211, 219, 228)),
+                new EmptyBorder(0, 8, 0, 8)));
+        footer.setPreferredSize(new Dimension(0, 24));
+        lblFooterStatus = new JLabel("Sẵn sàng");
+        lblFooterStatus.setFont(UngDungPhongChu.SMALL);
+        lblFooterStatus.setForeground(new Color(70, 80, 95));
+        footer.add(lblFooterStatus, BorderLayout.CENTER);
+        return footer;
+    }
+
+    private void showInlineDetail(String title, JComponent detailPanel) {
+        if (detailSplit != null) {
+            lastDetailDivider = detailSplit.getDividerLocation();
+            detailSplit.setTopComponent(null);
+            detailSplit.setBottomComponent(null);
+        }
+        rightContainer.removeAll();
+        detailPanel.setMinimumSize(new Dimension(0, 210));
+        detailSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mainCatalogArea, detailPanel);
+        detailSplit.setBorder(null);
+        detailSplit.setDividerSize(2);
+        detailSplit.setResizeWeight(0.38);
+        detailSplit.setContinuousLayout(true);
+        int initial = lastDetailDivider >= 0 ? lastDetailDivider
+                : Math.max(150, Math.min(250, (int) (rightContainer.getHeight() * 0.38)));
+        detailSplit.setDividerLocation(initial);
+        rightContainer.add(detailSplit, BorderLayout.CENTER);
+        if (btnCollapseDetail != null) btnCollapseDetail.setVisible(true);
+        if (lblFooterStatus != null) lblFooterStatus.setText("Đang xem chi tiết: " + title);
+        rightContainer.revalidate();
+        rightContainer.repaint();
+    }
+
+    private void hideInlineDetail() {
+        if (detailSplit == null) return;
+        lastDetailDivider = detailSplit.getDividerLocation();
+        detailSplit.setTopComponent(null);
+        detailSplit.setBottomComponent(null);
+        rightContainer.removeAll();
+        rightContainer.add(mainCatalogArea, BorderLayout.CENTER);
+        detailSplit = null;
+        if (btnCollapseDetail != null) btnCollapseDetail.setVisible(false);
+        if (lblFooterStatus != null) lblFooterStatus.setText("Sẵn sàng");
+        rightContainer.revalidate();
+        rightContainer.repaint();
+    }
+
+    private void attachTableInteractions() {
         configTable.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
+                if (categoryList != null && categoryList.getSelectedIndex() == 2 && permissionView.handleTableClick(e)) {
+                    return;
+                }
                 if (e.getClickCount() == 2) {
-                    int selectedRow = configTable.getSelectedRow();
-                    if (selectedRow >= 0 && selectedRow < tableModel.getRowCount()) {
-                        String itemName = Objects.toString(configTable.getValueAt(selectedRow, 0), "");
-                        if (openManagementItem(itemName)) return;
-                        if (isShowing() && !GraphicsEnvironment.isHeadless()) {
-                            JOptionPane.showMessageDialog(HeThongCauHinhManHinh.this,
-                                    "Đang khởi tạo giao diện cấu hình:\n" + itemName,
-                                    "Quản Lý Hệ Thống", JOptionPane.INFORMATION_MESSAGE);
-                        }
-                    }
+                    openCurrentSelection();
                 }
             }
         });
 
         configTable.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "openManagementItem");
         configTable.getActionMap().put("openManagementItem", new AbstractAction() {
-            @Override public void actionPerformed(java.awt.event.ActionEvent e) {
-                int row = configTable.getSelectedRow();
-                if (row >= 0) openManagementItem(Objects.toString(configTable.getValueAt(row, 0), ""));
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                openCurrentSelection();
             }
         });
+    }
 
-        JScrollPane scrollPane = new JScrollPane(configTable);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder());
-        scrollPane.getViewport().setBackground(Color.WHITE);
-        rightPanel.add(scrollPane, BorderLayout.CENTER);
+    private void openCurrentSelection() {
+        int selectedRow = configTable.getSelectedRow();
+        if (selectedRow < 0 || selectedRow >= tableModel.getRowCount()) return;
+        int catIdx = categoryList != null ? categoryList.getSelectedIndex() : -1;
+        if (catIdx == 3 || catIdx == 4 || catIdx == 5) {
+            monitorView.showRowDetail(selectedRow);
+            return;
+        }
+        String itemName = Objects.toString(configTable.getValueAt(selectedRow, 0), "");
+        if (openManagementItem(itemName)) return;
+        if (catIdx == 0) {
+            parameterView.onEditClicked();
+        }
+    }
 
-        // Thanh công cụ tham số (chỉ hiển thị ở tab Cấu Hình Hệ Thống)
-        parameterToolbar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
-        parameterToolbar.setBackground(new Color(245, 247, 250));
-        parameterToolbar.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(220, 225, 230)));
-
-        btnEditParameter = new JButton("✏️ Sửa Giá Trị");
-        btnEditParameter.setFont(UngDungPhongChu.SMALL_BOLD);
-        btnEditParameter.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnEditParameter.addActionListener(e -> onEditParameterClicked());
-
-        btnSaveParameter = new JButton("💾 Lưu Cấu Hình");
-        btnSaveParameter.setFont(UngDungPhongChu.SMALL_BOLD);
-        btnSaveParameter.setBackground(new Color(16, 104, 188));
-        btnSaveParameter.setForeground(Color.WHITE);
-        btnSaveParameter.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnSaveParameter.addActionListener(e -> onSaveParameterClicked());
-
-        btnRefreshParameter = new JButton("🔄 Tải Lại");
-        btnRefreshParameter.setFont(UngDungPhongChu.SMALL);
-        btnRefreshParameter.addActionListener(e -> refreshData());
-
-        parameterToolbar.add(btnRefreshParameter);
-        parameterToolbar.add(btnEditParameter);
-        parameterToolbar.add(btnSaveParameter);
-        rightPanel.add(parameterToolbar, BorderLayout.SOUTH);
-
-        splitPane.setRightComponent(rightPanel);
-        add(splitPane, BorderLayout.CENTER);
-
-        // Lắng nghe chuyển đổi danh mục
-        categoryList.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                loadCategoryView(categoryList.getSelectedIndex());
+    private void selectTreeCategory(String treeKey, int categoryIndex, List<String> itemFilter) {
+        if (navigationTreePanel != null) navigationTreePanel.highlightKey(treeKey);
+        syncingCategorySelection = true;
+        try {
+            activeTreeItemFilter = itemFilter != null ? itemFilter : List.of();
+            if (categoryList != null && categoryList.getSelectedIndex() != categoryIndex) {
+                categoryList.setSelectedIndex(categoryIndex);
             }
-        });
-
-        // Mặc định chọn mục 1 ("Quản Lý Hệ Thống") như mẫu EHC ban đầu
-        categoryList.setSelectedIndex(1);
+            loadCategoryView(categoryIndex);
+        } finally {
+            syncingCategorySelection = false;
+        }
     }
 
     /** Opens the selected management screen using the visible item name, including after filtering. */
     public boolean openManagementItem(String name) {
         if (categoryList.getSelectedIndex() != 1) return false;
-        if ("Danh Sách Người Dùng".equals(name)) {
-            if (!GraphicsEnvironment.isHeadless()) {
-                JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this), "EHC - Danh Sách Người Dùng & Nhân Sự", Dialog.ModalityType.MODELESS);
-                dlg.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-                dlg.setContentPane(new vn.clinicmanagement.desktop.modules.hr.NhanSuManHinh());
-                dlg.setSize(1180, 680);
-                dlg.setLocationRelativeTo(this);
-                dlg.setVisible(true);
-            }
-            return true;
-        }
-        if ("Danh Sách Dịch Vụ Kỹ Thuật".equals(name)) {
-            if (serviceListOpener != null) serviceListOpener.run();
-            else if (!GraphicsEnvironment.isHeadless()) {
-                new vn.clinicmanagement.desktop.modules.system.services.DichVuDanhMucHopThoai(
-                        SwingUtilities.getWindowAncestor(this)).setVisible(true);
-            }
-            return true;
-        }
-        if ("Danh Sách Thuốc".equals(name)) {
-            if (!GraphicsEnvironment.isHeadless()) {
-                new HeThongDanhSachThuocHopThoai(SwingUtilities.getWindowAncestor(this)).setVisible(true);
-            }
-            return true;
-        }
-        if ("Danh Sách Vật Tư".equals(name)) {
-            if (!GraphicsEnvironment.isHeadless()) {
-                new HeThongDanhSachVatTuHopThoai(SwingUtilities.getWindowAncestor(this)).setVisible(true);
-            }
-            return true;
-        }
-        return false;
+        return managementView.openManagementItem(name);
     }
 
     private void applyFilter() {
+        int catIdx = categoryList != null ? categoryList.getSelectedIndex() : -1;
+        if (catIdx == 3 || catIdx == 4) {
+            monitorView.scheduleDebouncedSearch();
+            return;
+        }
         if (rowSorter == null) return;
         String text = txtSearch.getText();
         if (text == null || text.trim().isEmpty() || "Tìm kiếm (Ctrl+F)".equals(text)) {
@@ -352,307 +477,78 @@ public class HeThongCauHinhManHinh extends CoSoManHinhManHinh {
     }
 
     /**
-     * Tải giao diện tương ứng theo danh mục được chọn (0: Tham số, 1: Cây chức năng, 2: Ma trận quyền).
+     * Tải giao diện tương ứng theo danh mục được chọn.
      */
     public void loadCategoryView(int index) {
+        hideInlineDetail();
+        boolean isMonitor = index == 3 || index == 4 || index == 5;
+        if (monitorView != null) monitorView.getMonitorBar().setVisible(isMonitor);
+        configTable.setRowHeight(isMonitor ? 28 : 24);
         if (index == 0) {
-            loadSystemParametersView();
+            setParameterButtonsVisible(true, true);
+            parameterView.loadView();
+            if (lblFooterStatus != null) lblFooterStatus.setText("Tham Số Cấu Hình — Nhấp đúp hoặc chọn Sửa Giá Trị để cập nhật");
         } else if (index == 2) {
-            loadPermissionMatrixView();
+            setParameterButtonsVisible(false, true);
+            permissionView.loadView();
+            if (lblFooterStatus != null) lblFooterStatus.setText("Ma Trận Phân Quyền — Nhấp vào nhóm phân hệ để thu gọn / mở rộng");
+        } else if (index == 3) {
+            setParameterButtonsVisible(false, true);
+            monitorView.resetPage();
+            monitorView.loadAuditMonitorView("AUTH_%", "Phiên Đăng Nhập");
+            if (lblFooterStatus != null) lblFooterStatus.setText("Giám Sát Phiên Đăng Nhập — Nhấp đúp dòng để xem chi tiết");
+        } else if (index == 4) {
+            setParameterButtonsVisible(false, true);
+            monitorView.resetPage();
+            monitorView.loadAuditMonitorView(null, "Phiên Thao Tác");
+            if (lblFooterStatus != null) lblFooterStatus.setText("Giám Sát Phiên Thao Tác — Nhấp đúp dòng để xem chi tiết & đối tượng liên quan");
+        } else if (index == 5) {
+            setParameterButtonsVisible(false, true);
+            monitorView.resetPage();
+            monitorView.loadWorkSessionMonitorView();
+            if (lblFooterStatus != null) lblFooterStatus.setText("Giám Sát Phiên Làm Việc — Nhấp đúp dòng để xem chi tiết");
         } else {
-            loadManagementItemsView();
+            setParameterButtonsVisible(false, true);
+            managementView.loadView(activeTreeItemFilter);
+            if (lblFooterStatus != null) lblFooterStatus.setText("Quản Lý Hệ Thống — Nhấp đúp hoặc nhấn Enter để mở danh mục");
         }
     }
 
-    private void loadSystemParametersView() {
-        parameterToolbar.setVisible(true);
-        configTable.setTableHeader(defaultHeader);
-        configTable.setShowGrid(true);
-        configTable.setGridColor(new Color(230, 235, 240));
-
-        String[] cols = {"Mã Tham Số", "Tên Tham Số", "Giá Trị Cấu Hình", "Mô Tả"};
-        tableModel = new DefaultTableModel(cols, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return column == 2; // Cho phép sửa trực tiếp cột Giá trị cấu hình
-            }
-        };
-        configTable.setModel(tableModel);
-        rowSorter = new TableRowSorter<>(tableModel);
-        configTable.setRowSorter(rowSorter);
-
-        DefaultTableCellRenderer boldRenderer = new DefaultTableCellRenderer();
-        boldRenderer.setFont(UngDungPhongChu.BODY_BOLD);
-        configTable.getColumnModel().getColumn(0).setCellRenderer(boldRenderer);
-        configTable.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer());
-
-        inFlightWorkers.incrementAndGet();
-        SwingWorker<List<ThamSoHeThong>, Void> worker = new SwingWorker<>() {
-            @Override
-            protected List<ThamSoHeThong> doInBackground() {
-                try {
-                    return systemRepository.getAllSystemParameters();
-                } catch (Exception ex) {
-                    return fallbackParameters();
-                }
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    List<ThamSoHeThong> list = get();
-                    if (list == null || list.isEmpty()) {
-                        list = fallbackParameters();
-                    }
-                    tableModel.setRowCount(0);
-                    for (ThamSoHeThong p : list) {
-                        tableModel.addRow(new Object[]{
-                                p.getMaThamSo(),
-                                p.getTenThamSo(),
-                                p.getGiaTri(),
-                                p.getMoTa() != null ? p.getMoTa() : ""
-                        });
-                    }
-                } catch (Exception ignored) {
-                } finally {
-                    inFlightWorkers.decrementAndGet();
-                }
-            }
-        };
-        worker.execute();
+    private void setParameterButtonsVisible(boolean editableParams, boolean showToolbar) {
+        if (btnEditParameter != null) btnEditParameter.setVisible(editableParams);
+        if (btnSaveParameter != null) btnSaveParameter.setVisible(editableParams);
+        if (btnOpenSelected != null) btnOpenSelected.setVisible(!editableParams);
+        if (parameterToolbar != null) parameterToolbar.setVisible(showToolbar);
     }
 
-    private void loadManagementItemsView() {
-        parameterToolbar.setVisible(false);
-        configTable.setTableHeader(null);
-        configTable.setShowGrid(false);
-        configTable.setIntercellSpacing(new Dimension(0, 0));
-
-        String[] columns = {"Chức Năng Quản Lý", "Người Phụ Trách / Ghi Chú"};
-        tableModel = new DefaultTableModel(RAW_MANAGEMENT_DATA, columns) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
+    private static JButton flatParamButton(LayMauBieuTuong.Kind kind, String text, boolean bold) {
+        JButton button = new JButton(text, new LayMauBieuTuong(kind, 20));
+        button.setFont(bold ? UngDungPhongChu.BODY_BOLD : UngDungPhongChu.BODY);
+        button.setForeground(new Color(30, 40, 52));
+        button.setFocusPainted(false);
+        button.setContentAreaFilled(false);
+        button.setBorder(new EmptyBorder(4, 10, 4, 10));
+        button.setIconTextGap(6);
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.addMouseListener(new MouseAdapter() {
+            @Override public void mouseEntered(MouseEvent e) {
+                button.setOpaque(true);
+                button.setBackground(new Color(220, 232, 245));
             }
-        };
-        configTable.setModel(tableModel);
-        rowSorter = new TableRowSorter<>(tableModel);
-        configTable.setRowSorter(rowSorter);
 
-        // Renderer cho cột 1: Thêm nét nối nhánh cây thư mục ├─
-        configTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
-                JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
-                String valStr = value != null ? value.toString() : "";
-                lbl.setText(" ├─ " + valStr);
-                lbl.setBorder(new EmptyBorder(0, 4, 0, 4));
-                if (isSelected) {
-                    lbl.setBackground(new Color(33, 150, 243));
-                    lbl.setForeground(Color.WHITE);
-                } else {
-                    lbl.setBackground(Color.WHITE);
-                    lbl.setForeground(new Color(25, 25, 25));
-                }
-                return lbl;
+            @Override public void mouseExited(MouseEvent e) {
+                button.setOpaque(false);
+                button.setBackground(null);
             }
         });
-
-        // Renderer cho cột 2
-        configTable.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
-                JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
-                lbl.setBorder(new EmptyBorder(0, 8, 0, 8));
-                if (isSelected) {
-                    lbl.setBackground(new Color(33, 150, 243));
-                    lbl.setForeground(Color.WHITE);
-                } else {
-                    lbl.setBackground(Color.WHITE);
-                    lbl.setForeground(new Color(60, 60, 60));
-                }
-                return lbl;
-            }
-        });
-
-        if (configTable.getRowCount() > 6) {
-            configTable.setRowSelectionInterval(6, 6);
-        }
-    }
-
-    private void loadPermissionMatrixView() {
-        parameterToolbar.setVisible(false);
-        configTable.setTableHeader(defaultHeader);
-        configTable.setShowGrid(true);
-        configTable.setGridColor(new Color(230, 235, 240));
-
-        String[] cols = {"Phân Hệ", "Hành Động", "Phạm Vi Dữ Liệu", "Được Phép"};
-        tableModel = new DefaultTableModel(cols, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-        configTable.setModel(tableModel);
-        rowSorter = new TableRowSorter<>(tableModel);
-        configTable.setRowSorter(rowSorter);
-
-        configTable.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer());
-        configTable.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer());
-
-        DefaultTableCellRenderer centerRender = new DefaultTableCellRenderer();
-        centerRender.setHorizontalAlignment(SwingConstants.CENTER);
-        configTable.getColumnModel().getColumn(2).setCellRenderer(centerRender);
-        configTable.getColumnModel().getColumn(3).setCellRenderer(centerRender);
-
-        inFlightWorkers.incrementAndGet();
-        SwingWorker<List<MaTranPhanQuyen>, Void> worker = new SwingWorker<>() {
-            @Override
-            protected List<MaTranPhanQuyen> doInBackground() {
-                try {
-                    int roleId = 1;
-                    try {
-                        NguoiDungPhien session = NguoiDungPhien.getInstance();
-                        if (session != null && session.getRoleId() > 0) roleId = session.getRoleId();
-                    } catch (Exception ignored) {}
-                    return systemRepository.getMatrixByRoleId(roleId);
-                } catch (Exception ex) {
-                    return fallbackPermissions();
-                }
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    List<MaTranPhanQuyen> list = get();
-                    if (list == null || list.isEmpty()) {
-                        list = fallbackPermissions();
-                    }
-                    tableModel.setRowCount(0);
-                    for (MaTranPhanQuyen m : list) {
-                        tableModel.addRow(new Object[]{
-                                m.getPhanHe(),
-                                m.getHanhDong() != null ? m.getHanhDong().name() : "XEM",
-                                m.getPhamViDuLieu() != null ? m.getPhamViDuLieu().name() : "KHOA_PHONG",
-                                m.isDuocPhep() ? "Được phép" : "Bị cấm"
-                        });
-                    }
-                } catch (Exception ignored) {
-                } finally {
-                    inFlightWorkers.decrementAndGet();
-                }
-            }
-        };
-        worker.execute();
-    }
-
-    private void onEditParameterClicked() {
-        int row = configTable.getSelectedRow();
-        if (row < 0) {
-            if (isShowing() && !GraphicsEnvironment.isHeadless()) {
-                JOptionPane.showMessageDialog(this, "Vui lòng chọn một tham số để chỉnh sửa.", "Thông Báo", JOptionPane.INFORMATION_MESSAGE);
-            }
-            return;
-        }
-        String key = Objects.toString(configTable.getValueAt(row, 0), "");
-        String currentVal = Objects.toString(configTable.getValueAt(row, 2), "");
-
-        if (!GraphicsEnvironment.isHeadless()) {
-            String newVal = JOptionPane.showInputDialog(this, "Nhập giá trị mới cho tham số " + key + ":", currentVal);
-            if (newVal != null) {
-                saveParameter(key, newVal.trim());
-            }
-        }
-    }
-
-    private void onSaveParameterClicked() {
-        if (configTable.isEditing()) {
-            configTable.getCellEditor().stopCellEditing();
-        }
-        int row = configTable.getSelectedRow();
-        if (row >= 0 && row < tableModel.getRowCount()) {
-            String key = Objects.toString(configTable.getValueAt(row, 0), "");
-            String val = Objects.toString(configTable.getValueAt(row, 2), "");
-            saveParameter(key, val);
-        } else {
-            // Lưu tất cả các dòng hiện có
-            for (int r = 0; r < tableModel.getRowCount(); r++) {
-                String k = Objects.toString(tableModel.getValueAt(r, 0), "");
-                String v = Objects.toString(tableModel.getValueAt(r, 2), "");
-                saveParameter(k, v);
-            }
-        }
+        return button;
     }
 
     /**
      * Cập nhật tham số hệ thống qua Clean Architecture repository và cập nhật giao diện.
      */
     public void saveParameter(String key, String newValue) {
-        if (key == null || key.isBlank()) return;
-        int updatedBy = 1;
-        try {
-            NguoiDungPhien session = NguoiDungPhien.getInstance();
-            if (session != null && session.getUserId() > 0) {
-                updatedBy = session.getUserId();
-            }
-        } catch (Exception ignored) {}
-
-        try {
-            systemRepository.updateSystemParameter(key, newValue, updatedBy);
-        } catch (Exception ignored) {}
-
-        // Cập nhật giá trị hiển thị trên bảng
-        for (int i = 0; i < tableModel.getRowCount(); i++) {
-            if (key.equals(tableModel.getValueAt(i, 0))) {
-                tableModel.setValueAt(newValue, i, 2);
-                break;
-            }
-        }
-
-        if (isShowing() && !GraphicsEnvironment.isHeadless()) {
-            JOptionPane.showMessageDialog(this,
-                    "Cập nhật tham số " + key + " thành công!",
-                    "Cấu Hình Hệ Thống", JOptionPane.INFORMATION_MESSAGE);
-        }
-    }
-
-    private List<ThamSoHeThong> fallbackParameters() {
-        List<ThamSoHeThong> list = new ArrayList<>();
-        list.add(createParam("CLINIC_NAME", "Phòng Khám Đa Khoa EHC", "Tên cơ sở phòng khám", "Tên đơn vị phòng khám"));
-        list.add(createParam("MAX_QUEUE_PER_DAY", "150", "Số lượt khám tối đa / ngày", "Giới hạn tiếp nhận trong ngày"));
-        list.add(createParam("SESSION_TIMEOUT_MINUTES", "30", "Thời gian hết hạn phiên (phút)", "Thời gian tự động khóa tài khoản"));
-        list.add(createParam("DEFAULT_EXAM_PRICE", "150000", "Giá khám mặc định (VNĐ)", "Đơn giá khám ban đầu"));
-        list.add(createParam("AUTO_PRINT_PRESCRIPTION", "TRUE", "Tự động in đơn thuốc", "In ngay sau khi kết thúc khám"));
-        return list;
-    }
-
-    private ThamSoHeThong createParam(String code, String val, String name, String desc) {
-        ThamSoHeThong p = new ThamSoHeThong();
-        p.setMaThamSo(code);
-        p.setGiaTri(val);
-        p.setTenThamSo(name);
-        p.setMoTa(desc);
-        return p;
-    }
-
-    private List<MaTranPhanQuyen> fallbackPermissions() {
-        List<MaTranPhanQuyen> list = new ArrayList<>();
-        list.add(createPerm(1, "SYSTEM", HanhDongQuyen.DUYET, PhamViDuLieu.TOAN_HE_THONG, true));
-        list.add(createPerm(1, "EXAMINATION", HanhDongQuyen.XEM, PhamViDuLieu.KHOA_PHONG, true));
-        list.add(createPerm(1, "PHARMACY", HanhDongQuyen.SUA, PhamViDuLieu.KHOA_PHONG, true));
-        list.add(createPerm(1, "PARACLINICAL", HanhDongQuyen.TAO, PhamViDuLieu.KHOA_PHONG, true));
-        list.add(createPerm(1, "BILLING", HanhDongQuyen.XEM, PhamViDuLieu.TOAN_HE_THONG, true));
-        return list;
-    }
-
-    private MaTranPhanQuyen createPerm(int roleId, String phanHe, HanhDongQuyen action, PhamViDuLieu scope, boolean allowed) {
-        MaTranPhanQuyen perm = new MaTranPhanQuyen();
-        perm.setMaVaiTro(roleId);
-        perm.setPhanHe(phanHe);
-        perm.setHanhDong(action);
-        perm.setPhamViDuLieu(scope);
-        perm.setDuocPhep(allowed);
-        return perm;
+        parameterView.saveParameter(key, newValue);
     }
 
     @Override
@@ -678,74 +574,8 @@ public class HeThongCauHinhManHinh extends CoSoManHinhManHinh {
     public int getInFlightWorkersCount() { return inFlightWorkers.get(); }
 
     /**
-     * Triển khai InMemory phục vụ kiểm thử và chạy độc lập.
+     * Giữ tương thích với các bài kiểm thử gọi {@code HeThongCauHinhManHinh.InMemorySystemRepository}.
      */
-    public static final class InMemorySystemRepository implements IHeThongRepository {
-        private final Map<String, ThamSoHeThong> parameters = new ConcurrentHashMap<>();
-        private final List<MaTranPhanQuyen> permissions = new ArrayList<>();
-
-        public InMemorySystemRepository() {
-            seedDefaults();
-        }
-
-        private void seedDefaults() {
-            addParam("CLINIC_NAME", "Phòng Khám Đa Khoa EHC", "Tên cơ sở phòng khám", "Tên đơn vị phòng khám");
-            addParam("MAX_QUEUE_PER_DAY", "150", "Số lượt khám tối đa / ngày", "Giới hạn số lượng bệnh nhân tiếp nhận");
-            addParam("SESSION_TIMEOUT_MINUTES", "30", "Thời gian hết hạn phiên (phút)", "Thời gian tự động khóa tài khoản");
-            addParam("DEFAULT_EXAM_PRICE", "150000", "Giá khám mặc định (VNĐ)", "Đơn giá khám ban đầu");
-            addParam("AUTO_PRINT_PRESCRIPTION", "TRUE", "Tự động in đơn thuốc", "In ngay sau khi bác sĩ hoàn tất khám");
-
-            addPerm(1, "SYSTEM", HanhDongQuyen.DUYET, PhamViDuLieu.TOAN_HE_THONG, true);
-            addPerm(1, "EXAMINATION", HanhDongQuyen.XEM, PhamViDuLieu.KHOA_PHONG, true);
-            addPerm(1, "PHARMACY", HanhDongQuyen.SUA, PhamViDuLieu.KHOA_PHONG, true);
-            addPerm(1, "PARACLINICAL", HanhDongQuyen.TAO, PhamViDuLieu.KHOA_PHONG, true);
-            addPerm(1, "BILLING", HanhDongQuyen.XEM, PhamViDuLieu.TOAN_HE_THONG, true);
-        }
-
-        public void addParam(String code, String value, String name, String desc) {
-            ThamSoHeThong p = new ThamSoHeThong();
-            p.setMaThamSo(code);
-            p.setGiaTri(value);
-            p.setTenThamSo(name);
-            p.setMoTa(desc);
-            parameters.put(code, p);
-        }
-
-        public void addPerm(int roleId, String module, HanhDongQuyen action, PhamViDuLieu scope, boolean allowed) {
-            MaTranPhanQuyen perm = new MaTranPhanQuyen();
-            perm.setMaVaiTro(roleId);
-            perm.setPhanHe(module);
-            perm.setHanhDong(action);
-            perm.setPhamViDuLieu(scope);
-            perm.setDuocPhep(allowed);
-            permissions.add(perm);
-        }
-
-        @Override
-        public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
-            return permissions.stream().filter(p -> p.getMaVaiTro() == roleId).toList();
-        }
-
-        @Override
-        public Optional<String> getSystemParameterValue(String key) {
-            ThamSoHeThong p = parameters.get(key);
-            return p != null ? Optional.ofNullable(p.getGiaTri()) : Optional.empty();
-        }
-
-        @Override
-        public List<ThamSoHeThong> getAllSystemParameters() {
-            return new ArrayList<>(parameters.values());
-        }
-
-        @Override
-        public void updateSystemParameter(String key, String value, Integer updatedBy) {
-            ThamSoHeThong p = parameters.get(key);
-            if (p != null) {
-                p.setGiaTri(value);
-                p.setUpdatedBy(updatedBy);
-            } else {
-                addParam(key, value, key, "");
-            }
-        }
+    public static final class InMemorySystemRepository extends HeThongBoNhoRepository {
     }
 }

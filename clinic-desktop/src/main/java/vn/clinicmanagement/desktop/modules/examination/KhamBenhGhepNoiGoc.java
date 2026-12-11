@@ -104,6 +104,13 @@ public final class KhamBenhGhepNoiGoc {
         @Override public boolean saveEntities() { return true; }
     };
 
+    public static vn.clinicmanagement.application.examination.KhamBenhQueueActionsPort createQueueActions() {
+        return new vn.clinicmanagement.infrastructure.persistence.examination.KhamBenhQueueActionsRepository(
+                new vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap(
+                        new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy(
+                                new vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork())));
+    }
+
     public record Services(
             StartKhamHandler startExam,
             CompleteKhamHandler completeExam,

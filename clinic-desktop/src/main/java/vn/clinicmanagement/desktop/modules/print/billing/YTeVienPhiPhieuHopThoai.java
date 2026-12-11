@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.billing;
 
+import vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData;
+
 
 import vn.clinicmanagement.desktop.modules.print.examination.*;
 import javax.swing.*;
@@ -18,7 +20,7 @@ public class YTeVienPhiPhieuHopThoai extends JDialog {
         this(owner, null);
     }
 
-    public YTeVienPhiPhieuHopThoai(Window owner, YTeVienPhiPhieuManHinh.BillingSlipData data) {
+    public YTeVienPhiPhieuHopThoai(Window owner, BillingSlipData data) {
         super(owner,
                 data != null && data.patientName() != null && !data.patientName().isBlank()
                         ? "Bảng kê chi phí khám bệnh, chữa bệnh (01/KCCB) — " + data.patientName() + " | Mã VP: " + data.feeCode()

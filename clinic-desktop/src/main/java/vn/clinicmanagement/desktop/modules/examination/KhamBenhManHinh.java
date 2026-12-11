@@ -839,10 +839,7 @@ public class KhamBenhManHinh extends CoSoManHinhManHinh {
     private vn.clinicmanagement.application.examination.KhamBenhQueueActionsPort resolveQueueActionsPort() {
         if (queueActionsPort != null) return queueActionsPort;
         if (GraphicsEnvironment.isHeadless() || System.getProperty("surefire.test.class.path") != null) return null;
-        return new vn.clinicmanagement.infrastructure.persistence.examination.KhamBenhQueueActionsRepository(
-                new vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap(
-                        new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy(
-                                new vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork())));
+        return KhamBenhGhepNoiGoc.createQueueActions();
     }
 
     public vn.clinicmanagement.desktop.modules.examination.components.dialogs.QuanLyBuongGiuongNoiTruHopThoai createInpatientBedPanel() {
@@ -1223,8 +1220,8 @@ public class KhamBenhManHinh extends CoSoManHinhManHinh {
             int vid = curP != null ? curP.visitId : 0;
             Window owner = SwingUtilities.getWindowAncestor(this);
             if (vid > 0) {
-                new SwingWorker<vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.BillingSlipData, Void>() {
-                    @Override protected vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.BillingSlipData doInBackground() {
+                new SwingWorker<vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData, Void>() {
+                    @Override protected vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData doInBackground() {
                         return vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.loadFromDatabase(vid);
                     }
                     @Override protected void done() {
@@ -1243,8 +1240,8 @@ public class KhamBenhManHinh extends CoSoManHinhManHinh {
             int vid = curP != null ? curP.visitId : 0;
             Window owner = SwingUtilities.getWindowAncestor(this);
             if (vid > 0) {
-                new SwingWorker<vn.clinicmanagement.desktop.modules.print.examination.YTeRecordPrintPreviewManHinh.MedicalRecordData, Void>() {
-                    @Override protected vn.clinicmanagement.desktop.modules.print.examination.YTeRecordPrintPreviewManHinh.MedicalRecordData doInBackground() {
+                new SwingWorker<vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData, Void>() {
+                    @Override protected vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData doInBackground() {
                         return vn.clinicmanagement.desktop.modules.print.examination.YTeRecordPrintPreviewManHinh.loadFromDatabase(vid);
                     }
                     @Override protected void done() {

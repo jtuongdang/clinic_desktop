@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.examination;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import javax.swing.*;
@@ -15,7 +17,7 @@ public class LamSangYeuCauPrintPreviewHopThoai extends JDialog {
         this(owner, null);
     }
 
-    public LamSangYeuCauPrintPreviewHopThoai(Window owner, LamSangYeuCauPrintPreviewManHinh.ClinicalOrderData data) {
+    public LamSangYeuCauPrintPreviewHopThoai(Window owner, ClinicalOrderData data) {
         super(owner, buildWindowTitle(data), ModalityType.MODELESS);
 
         setIconImage(createCrossIconImage());
@@ -37,7 +39,7 @@ public class LamSangYeuCauPrintPreviewHopThoai extends JDialog {
     }
     @Override public void setVisible(boolean visible){if(visible)fitToMonitor();super.setVisible(visible);}
 
-    private static String buildWindowTitle(LamSangYeuCauPrintPreviewManHinh.ClinicalOrderData data) {
+    private static String buildWindowTitle(ClinicalOrderData data) {
         String patientSuffix = data != null && data.patientName() != null && !data.patientName().isBlank()
                 ? " - " + data.patientName() + " (" + (data.patientCode() != null ? data.patientCode() : "") + ")"
                 : "";

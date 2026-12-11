@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.reception;
 
+import vn.clinicmanagement.infrastructure.persistence.reception.LichHenTiepDonRepository;
+
+import vn.clinicmanagement.application.appointment.LichHenTiepDonDuLieu.DatHen;
+
 import vn.clinicmanagement.desktop.modules.reception.components.TiepDonTrenThanhCongCu;
 
 import vn.clinicmanagement.desktop.modules.reception.components.TiepDonChanTrangThanh;
@@ -160,6 +164,18 @@ public class TiepDonManHinh extends CoSoManHinhManHinh {
 
         // Đồng bộ khi chọn phòng khám trên form -> Đổi màu đỏ phòng trong bảng trạng thái
         formPanel.setOnClinicRoomChanged(room -> statusPanel.setSelectedClinicRoom(room));
+        statusPanel.setOnTransferRoomRequested(this::transferQueueVisit);
+        statusPanel.setOnTabChangedListener(idx -> formPanel.setAppointmentMode(idx == 8));
+        var apptTab = statusPanel.getAppointmentsTabPanel();
+        apptTab.setOnCheckedInCallback(this::refreshData);
+        apptTab.setOnNewRequestedCallback(this::clearForm);
+        apptTab.setOnSelectListener(detail -> {
+            formPanel.setAppointmentMode(true);
+            formPanel.populateFromAppointment(
+                    detail.id(), detail.patientId(), detail.patientCode(), detail.fullName(),
+                    detail.dob(), detail.gender(), detail.phone(), detail.cccd(), detail.address(),
+                    detail.startAt(), detail.doctorId(), detail.source(), detail.reason());
+        });
 
         // Form cao đúng 216 đơn vị Swing theo mẫu; phần bảng nhận diện tích còn lại.
         JPanel content = new JPanel(new BorderLayout());
@@ -236,6 +252,9 @@ public class TiepDonManHinh extends CoSoManHinhManHinh {
         if (sessionLifecycleService != null && sessionLifecycleService.evaluate() != PhienVongDoiDichVu.State.ACTIVE) {
             cancelInFlightWorkers();
             return;
+        }
+        if (formPanel.isAppointmentMode()) {
+            statusPanel.getAppointmentsTabPanel().loadAppointmentsAsync();
         }
 
         PhanQuyenNguCanh authzContext = currentAuthorizationContext();
@@ -341,6 +360,54 @@ public class TiepDonManHinh extends CoSoManHinhManHinh {
             }
         }
         return true;
+    }
+
+    private void transferQueueVisit(TiepDonHangDoiMatHang item) {
+        if (item == null || item.visitId() <= 0 || GraphicsEnvironment.isHeadless()) return;
+        var auth = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
+        if (auth == null || !auth.isValid()) {
+            JOptionPane.showMessageDialog(this, "Phiên làm việc không hợp lệ.", "Chuyển Phòng Khám", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        var services = vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc.createDefault();
+        List<PhongKham> activeRooms = services.examQueue().getActiveClinicRooms(auth.facilityId());
+        if (activeRooms.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Không có phòng khám đang hoạt động trong cơ sở hiện tại.", "Chuyển Phòng Khám", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        PhongKham chosenRoom = vn.clinicmanagement.desktop.modules.examination.components.dialogs.TransferPhongSelectHopThoai
+                .selectRoom(this, activeRooms);
+        if (chosenRoom == null) return;
+
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() {
+                var res = services.transferVisit().handle(new vn.clinicmanagement.application.examination.transfer.TransferLuotKhamCommand(
+                        item.visitId(),
+                        chosenRoom.getId(),
+                        vn.clinicmanagement.domain.examination.TransferLyDoMa.CLINIC_LOAD_BALANCING,
+                        "Chuyển phòng từ DS Đăng Ký Khám",
+                        auth));
+                if (res != null && res.isSuccess()) return null;
+                return res == null ? "Không nhận được kết quả chuyển phòng."
+                        : res.getError().map(err -> err.message()).orElse("Không thể chuyển phòng khám.");
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    String err = get();
+                    if (err != null) {
+                        JOptionPane.showMessageDialog(TiepDonManHinh.this, err, "Không thể chuyển phòng khám", JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                    refreshData();
+                    new vn.clinicmanagement.desktop.modules.print.examination.TransferPhieuPrintPreviewHopThoai(
+                            owner, item.patientName(), item.patientCode(), chosenRoom.getTenPhong()).setVisible(true);
+                } catch (Exception ignored) {}
+            }
+        }.execute();
     }
 
     public void clearForm() {
@@ -606,9 +673,44 @@ public class TiepDonManHinh extends CoSoManHinhManHinh {
         if (printPreviewDialog != null) { printPreviewDialog.dispose(); printPreviewDialog = null; }
     }
 
+    private void saveAppointmentFromForm() {
+        BenhNhanDangKyBieuMauManHinh.AppointmentDraft draft;
+        try {
+            draft = formPanel.buildAppointmentDraft();
+        } catch (IllegalArgumentException ex) {
+            showError(ex.getMessage());
+            return;
+        }
+        var auth = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
+        int facilityId = auth != null ? auth.facilityId() : 1;
+        int deptId = auth != null ? auth.departmentId() : 1;
+        int empId = auth != null ? auth.employeeId() : 1;
+
+        try {
+            var appointment = new DatHen(draft.editingAppointmentId(), draft.patientId(), draft.patientCode(),
+                    draft.fullName(), draft.genderCode(), draft.dob(), draft.phone(), draft.cccd(), draft.address(),
+                    draft.reason(), draft.startAt(), draft.doctorId(), draft.source());
+            int appointmentId = LichHenTiepDonRepository.save(appointment, facilityId, deptId, empId);
+            lastInfoMessage = draft.editingAppointmentId() != null
+                    ? "Đã cập nhật lịch hẹn #" + appointmentId + " thành công."
+                    : "Đã đặt lịch hẹn #" + appointmentId + " thành công (bấm F1 để nhập lịch hẹn mới).";
+            if (!GraphicsEnvironment.isHeadless()) {
+                JOptionPane.showMessageDialog(this, lastInfoMessage, "Lịch Hẹn", JOptionPane.INFORMATION_MESSAGE);
+            }
+            clearForm();
+            statusPanel.getAppointmentsTabPanel().loadAppointmentsAsync();
+        } catch (Exception ex) {
+            showError("Không lưu được lịch hẹn: " + ex.getMessage());
+        }
+    }
+
     public void saveRegistration() {
         if (!SwingUtilities.isEventDispatchThread()) {
             SwingUtilities.invokeLater(this::saveRegistration);
+            return;
+        }
+        if (formPanel.isAppointmentMode()) {
+            saveAppointmentFromForm();
             return;
         }
         if (disposed || registrationSaving) return;

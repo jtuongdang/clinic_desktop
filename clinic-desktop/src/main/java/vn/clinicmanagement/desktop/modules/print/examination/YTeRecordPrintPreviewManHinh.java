@@ -1,9 +1,12 @@
 package vn.clinicmanagement.desktop.modules.print.examination;
 
+import vn.clinicmanagement.infrastructure.persistence.reports.PhieuInLamSangRepository;
+
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
 
 import javax.swing.*;
 import javax.swing.border.CompoundBorder;
@@ -13,11 +16,6 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
-import java.sql.Connection;
-import java.sql.Date;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,22 +34,6 @@ import java.util.Objects;
  *   + Dòng chữ đỏ chân trang: "Chưa Ký !"
  */
 public class YTeRecordPrintPreviewManHinh extends JPanel {
-
-    public record MedicalRecordData(
-            String patientName,
-            String patientCode,
-            String birthYear,
-            String gender,
-            String bhyt,
-            String address,
-            String recordNumber,
-            String reason,
-            String illnessHistory,
-            String personalHistory,
-            String familyHistory,
-            String examination,
-            String diagnosis,
-            String treatmentPlan) {}
 
     private MedicalRecordData data;
 
@@ -75,76 +57,7 @@ public class YTeRecordPrintPreviewManHinh extends JPanel {
 
     /** Tải dữ liệu bệnh án khám bệnh từ CSDL theo mã lượt khám. */
     public static MedicalRecordData loadFromDatabase(int visitId) {
-        if (visitId <= 0) return null;
-        String pName = "", pCode = "", birthYear = "", gender = "", bhyt = "", address = "";
-        String reason = "", illness = "", personal = "", family = "", exam = "", diagnosis = "", treatment = "";
-        boolean found = false;
-
-        try (Connection c = CoSoDuLieuKetNoi.getConnection()) {
-            String sql = "SELECT bn.maBenhNhanFormat, bn.ho + N' ' + bn.ten AS hoTen, bn.ngaySinh, bn.gioiTinh, bn.diaChi, "
-                    + "lk.lyDoKham, lk.quaTrinhBenhLy, lk.tienSuBanThan, lk.tienSuGiaDinh, lk.khamToanThan, lk.khamBoPhan, lk.huongDieuTri, lk.loiDanBacSi, "
-                    + "(SELECT TOP 1 soBaoHiem FROM dbo.BaoHiem bh WHERE bh.maBenhNhan = bn.id AND bh.isDeleted = 0 ORDER BY bh.id DESC) AS soBaoHiem "
-                    + "FROM dbo.LuotKham lk JOIN dbo.BenhNhan bn ON bn.id = lk.maBenhNhan "
-                    + "WHERE lk.id = ? AND lk.isDeleted = 0";
-            try (PreparedStatement ps = c.prepareStatement(sql)) {
-                ps.setInt(1, visitId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        found = true;
-                        pCode = safe(rs.getString("maBenhNhanFormat"));
-                        pName = safe(rs.getString("hoTen")).toUpperCase(Locale.ROOT);
-                        Date dob = rs.getDate("ngaySinh");
-                        if (dob != null) birthYear = String.valueOf(dob.toLocalDate().getYear());
-                        String g = safe(rs.getString("gioiTinh"));
-                        gender = ("M".equalsIgnoreCase(g) || "NAM".equalsIgnoreCase(g)) ? "Nam" : (g.isBlank() ? "" : "Nữ");
-                        address = safe(rs.getString("diaChi"));
-                        bhyt = safe(rs.getString("soBaoHiem"));
-                        reason = safe(rs.getString("lyDoKham"));
-                        illness = safe(rs.getString("quaTrinhBenhLy"));
-                        personal = safe(rs.getString("tienSuBanThan"));
-                        family = safe(rs.getString("tienSuGiaDinh"));
-                        exam = joinNonBlank("\n", rs.getString("khamToanThan"), rs.getString("khamBoPhan"));
-                        treatment = joinNonBlank("\n", rs.getString("huongDieuTri"), rs.getString("loiDanBacSi"));
-                    }
-                }
-            }
-            if (found) {
-                diagnosis = loadDiagnosis(c, visitId);
-            }
-        } catch (SQLException ignored) {
-            return null;
-        }
-
-        if (!found) return null;
-        return new MedicalRecordData(
-                pName, pCode, birthYear, gender, bhyt, address,
-                "BA-" + visitId, reason, illness, personal, family, exam, diagnosis, treatment);
-    }
-
-    private static String loadDiagnosis(Connection c, int visitId) {
-        String sql = "SELECT cd.chanDoanText, icd.maICD FROM dbo.ChanDoan cd "
-                + "LEFT JOIN dbo.ICD icd ON cd.maICD = icd.id "
-                + "WHERE cd.maLuotKham = ? AND cd.isDeleted = 0 ORDER BY cd.laChinh DESC, cd.id DESC";
-        List<String> parts = new ArrayList<>();
-        try (PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, visitId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String code = safe(rs.getString("maICD"));
-                    String text = safe(rs.getString("chanDoanText"));
-                    if (!text.isBlank()) parts.add(code.isBlank() ? text : (code + " - " + text));
-                }
-            }
-        } catch (SQLException ignored) {}
-        return String.join("; ", parts);
-    }
-
-    private static String joinNonBlank(String sep, String... items) {
-        List<String> out = new ArrayList<>();
-        for (String item : items) {
-            if (item != null && !item.isBlank()) out.add(item.trim());
-        }
-        return String.join(sep, out);
+        return PhieuInLamSangRepository.loadMedicalRecord(visitId);
     }
 
     private static String safe(String s) {

@@ -30,6 +30,10 @@ public class PhongKhamPhongTrangThaiManHinh extends JPanel {
 
     private int activeTabIndex = 2; // Mặc định hiển thị Tab 2: "Trạng Thái Phòng Khám" (Khớp 100% ảnh sau khi chọn dịch vụ)
     private String selectedRoomName = "Phòng Tiêm Chủng"; // Phòng đang được chọn trên form
+    private final TiepDonTabPhuPanelHoTro extraTabsSupport = new TiepDonTabPhuPanelHoTro();
+    private final TiepDonLichHenTabPanel appointmentsTabPanel = new TiepDonLichHenTabPanel();
+    private java.util.function.Consumer<TiepDonHangDoiMatHang> transferRoomListener;
+    private java.util.function.IntConsumer tabChangedListener;
 
     private final CardLayout cardLayout;
     private final JPanel cardsContainer;
@@ -75,7 +79,34 @@ public class PhongKhamPhongTrangThaiManHinh extends JPanel {
         // Card 2: 3 Cột "Trạng Thái Phòng Khám" (Khớp ảnh sau khi chọn dịch vụ)
         cardsContainer.add(buildClinicRoomStatusView(), "TAB_ROOM_STATUS");
 
+        // Card 3..7: Sinh Hiệu, Zalo, Thông Tin Xác Thực, Gia Đình, Ghi Chú
+        cardsContainer.add(extraTabsSupport.buildVitalSignsCard(), "TAB_VITAL_SIGNS");
+        cardsContainer.add(extraTabsSupport.buildZaloCard(), "TAB_ZALO");
+        cardsContainer.add(extraTabsSupport.buildVerificationCard(), "TAB_VERIFICATION");
+        cardsContainer.add(extraTabsSupport.buildFamilyCard(), "TAB_FAMILY");
+        cardsContainer.add(extraTabsSupport.buildNotesCard(), "TAB_NOTES");
+        cardsContainer.add(appointmentsTabPanel, "TAB_APPOINTMENTS");
+
         add(cardsContainer, BorderLayout.CENTER);
+
+        queueTable.getSelectionModel().addListSelectionListener(e -> {
+            if (e.getValueIsAdjusting()) return;
+            int row = queueTable.getSelectedRow();
+            if (row >= 0 && row < printableQueue.size()) {
+                TiepDonHangDoiMatHang item = printableQueue.get(row);
+                extraTabsSupport.setContext(item.patientId(), item.visitId(), item.patientName());
+            }
+        });
+        JPopupMenu queueMenu = new JPopupMenu();
+        JMenuItem miTransfer = new JMenuItem("Chuyển sang phòng khám khác...");
+        miTransfer.addActionListener(e -> {
+            int row = queueTable.getSelectedRow();
+            if (row >= 0 && row < printableQueue.size() && transferRoomListener != null) {
+                transferRoomListener.accept(printableQueue.get(row));
+            }
+        });
+        queueMenu.add(miTransfer);
+        queueTable.setComponentPopupMenu(queueMenu);
 
         // Mặc định hiển thị Tab 2 (Trạng Thái Phòng Khám)
         switchTab(2);
@@ -166,6 +197,10 @@ public class PhongKhamPhongTrangThaiManHinh extends JPanel {
         historyTable.repaint();
     }
 
+    public void setOnTransferRoomRequested(java.util.function.Consumer<TiepDonHangDoiMatHang> listener) {
+        this.transferRoomListener = listener;
+    }
+
     public JTable getQueueTable() {
         return queueTable;
     }
@@ -182,16 +217,32 @@ public class PhongKhamPhongTrangThaiManHinh extends JPanel {
         return secondRoomTable;
     }
 
+    public void setOnTabChangedListener(java.util.function.IntConsumer listener) {
+        this.tabChangedListener = listener;
+    }
+
+    public TiepDonLichHenTabPanel getAppointmentsTabPanel() {
+        return appointmentsTabPanel;
+    }
+
     public void switchTab(int index) {
         this.activeTabIndex = index;
-        if (index == 2) {
-            cardLayout.show(cardsContainer, "TAB_ROOM_STATUS");
-        } else if (index == 1) {
-            cardLayout.show(cardsContainer, "TAB_PATIENT_HISTORY");
-        } else {
-            cardLayout.show(cardsContainer, "TAB_REGISTRATION_QUEUE");
+        switch (index) {
+            case 1 -> cardLayout.show(cardsContainer, "TAB_PATIENT_HISTORY");
+            case 2 -> cardLayout.show(cardsContainer, "TAB_ROOM_STATUS");
+            case 3 -> cardLayout.show(cardsContainer, "TAB_VITAL_SIGNS");
+            case 4 -> cardLayout.show(cardsContainer, "TAB_ZALO");
+            case 5 -> cardLayout.show(cardsContainer, "TAB_VERIFICATION");
+            case 6 -> cardLayout.show(cardsContainer, "TAB_FAMILY");
+            case 7 -> cardLayout.show(cardsContainer, "TAB_NOTES");
+            case 8 -> {
+                cardLayout.show(cardsContainer, "TAB_APPOINTMENTS");
+                appointmentsTabPanel.loadAppointmentsAsync();
+            }
+            default -> cardLayout.show(cardsContainer, "TAB_REGISTRATION_QUEUE");
         }
         tabStrip.repaint();
+        if (tabChangedListener != null) tabChangedListener.accept(index);
     }
 
     /**
@@ -389,8 +440,8 @@ public class PhongKhamPhongTrangThaiManHinh extends JPanel {
                 "Zalo",
                 "Thông Tin Xác Thực",
                 "Gia Đình",
-                "Quân Nhân",
-                "Ghi Chú"
+                "Ghi Chú",
+                "Lịch Hẹn"
         };
 
         for (int i = 0; i < tabs.length; i++) {
@@ -424,7 +475,7 @@ public class PhongKhamPhongTrangThaiManHinh extends JPanel {
                     g2.dispose();
                 }
             };
-            tabItem.setPreferredSize(new Dimension(new int[]{130, 150, 142, 65, 39, 122, 61, 75, 60}[index], 24));
+            tabItem.setPreferredSize(new Dimension(new int[]{130, 150, 142, 65, 39, 122, 61, 60, 78}[index], 24));
             tabItem.setOpaque(false);
             tabItem.setBackground(new Color(225, 234, 244));
             tabItem.setBorder(BorderFactory.createEmptyBorder());

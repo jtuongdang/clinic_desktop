@@ -305,10 +305,17 @@ public final class TuTrucRepository implements TuTrucCongKetNoi {
             try (var lease = connections.acquire()) {
                 var connection = lease.connection();
                 String payload=requestPayload(request);
-                try (var ps=connection.prepareStatement("SELECT p.maPhieuXuat,p.payloadHash,t.maCoSo,t.maKhoa,x.maKhoXuat,x.maKhoNhan FROM TuTrucChuyenKhoThaoTac p JOIN dbo.TuTrucChuyenKho t ON t.maPhieuXuat=p.maPhieuXuat JOIN dbo.PhieuXuatKho x ON x.id=p.maPhieuXuat WHERE p.operationKey=? AND p.hanhDong='CREATE'")) {
+                String findExisting = """
+                        SELECT p.maPhieuXuat,p.payloadHash,t.maCoSo,t.maKhoa,x.maKhoXuat,x.maKhoNhan
+                        FROM dbo.TuTrucChuyenKhoThaoTac p WITH (UPDLOCK, HOLDLOCK)
+                        JOIN dbo.TuTrucChuyenKho t ON t.maPhieuXuat=p.maPhieuXuat
+                        JOIN dbo.PhieuXuatKho x ON x.id=p.maPhieuXuat
+                        WHERE p.operationKey=? AND p.hanhDong='CREATE'
+                        """;
+                try (var ps=connection.prepareStatement(findExisting)) {
                     ps.setObject(1,request.operationKey());
                     try (var rs=ps.executeQuery()) { if (rs.next()) {
-                        if(!Objects.equals(rs.getString(2),payload)||rs.getInt(3)!=context.facilityId()||rs.getInt(4)!=context.departmentId()
+                        if(!Objects.equals(rs.getString(2),fingerprint(payload))||rs.getInt(3)!=context.facilityId()||rs.getInt(4)!=context.departmentId()
                                 ||rs.getInt(5)!=request.sourceWarehouseId()||rs.getInt(6)!=request.cabinetId())return KetQua.failure("IDEMPOTENCY_CONFLICT","Mã thao tác đã dùng cho nội dung khác. Tải lại danh sách phiếu.");
                         if(!sameRequestedLines(connection,rs.getInt(1),request.lines()))return KetQua.failure("IDEMPOTENCY_CONFLICT","Mã thao tác đã dùng cho nội dung khác. Tải lại danh sách phiếu.");
                         return KetQua.success(ticketCode(connection,rs.getInt(1))); }
