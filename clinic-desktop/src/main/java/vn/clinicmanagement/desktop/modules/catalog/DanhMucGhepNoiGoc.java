@@ -1,14 +1,21 @@
 package vn.clinicmanagement.desktop.modules.catalog;
 
+import vn.clinicmanagement.application.catalog.DanhMucDuLieuDichVu;
+
 import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.catalog.DanhMucCongKetNoi;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
 import vn.clinicmanagement.application.facility.create.CreatePhongHandler;
 import vn.clinicmanagement.application.inventory.create.CreateMatHangHandler;
 import vn.clinicmanagement.application.inventory.get.GetMatHangDanhMucHandler;
 import vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangGhepNoiGoc;
+import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.catalog.DanhMucRepository;
 import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
@@ -70,6 +77,13 @@ public final class DanhMucGhepNoiGoc {
         @Override public boolean saveEntities() { return true; }
     };
 
+    static DanhMucDuLieuDichVu createDataService(Services services, DanhMucCongKetNoi catalogPort) {
+        java.util.function.Consumer<DanhMucDichVu> addLocalService = services.serviceRepository()
+                instanceof CanLamSangGhepNoiGoc.InMemoryChiDinhDichVuRepository memory ? memory::addDichVu : null;
+        return new DanhMucDuLieuDichVu(services.serviceRepository(), services.inventoryRepository(),
+                services.roomRepository(), services.createItem(), services.createRoom(), catalogPort, addLocalService);
+    }
+
     public record Services(
             CreateMatHangHandler createItem,
             GetMatHangDanhMucHandler getItemCatalog,
@@ -111,6 +125,18 @@ public final class DanhMucGhepNoiGoc {
 
     public static synchronized void reset() {
         instance = null;
+    }
+
+    /** Tạo cổng kết nối JDBC cho màn hình Quản Lý Danh Mục. */
+    public static DanhMucCongKetNoi createDefaultCatalogPort() {
+        try {
+            JdbcUnitOfWork uow = new JdbcUnitOfWork();
+            JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy(uow);
+            JdbcKetNoiNhaCungCap provider = new JdbcKetNoiNhaCungCap(tx);
+            return new DanhMucRepository(provider);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     public static Services createDefault() {

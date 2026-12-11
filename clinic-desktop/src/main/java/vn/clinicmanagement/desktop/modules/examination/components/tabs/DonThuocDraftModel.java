@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionItem;
+
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionData;
+
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
@@ -116,19 +120,19 @@ final class DonThuocDraftModel {
                 auth);
     }
 
-    DonThuocPrintPreviewManHinh.PrescriptionData buildPrintData(
+    PrescriptionData buildPrintData(
             AdminPatientItem patient,
             String diagnosis,
             String doctorName) {
-        List<DonThuocPrintPreviewManHinh.PrescriptionItem> printItems = new ArrayList<>(items.size());
+        List<PrescriptionItem> printItems = new ArrayList<>(items.size());
         for (PrescribedDraftItem d : items) {
-            printItems.add(new DonThuocPrintPreviewManHinh.PrescriptionItem(
+            printItems.add(new PrescriptionItem(
                     d.name,
                     d.quantity.stripTrailingZeros().toPlainString(),
                     d.unit,
                     d.hdsd));
         }
-        return new DonThuocPrintPreviewManHinh.PrescriptionData(
+        return new PrescriptionData(
                 patient != null ? ExaminationUiFactory.safeText(patient.name, "") : "",
                 patient != null ? ExaminationUiFactory.safeText(patient.code, "") : "",
                 patient != null ? ExaminationUiFactory.safeText(patient.birthYear, "") : "",

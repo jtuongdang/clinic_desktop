@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.examination;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -17,23 +19,23 @@ import java.util.Objects;
  */
 public class NgoaiTruYTeRecordPrintManHinh extends JPanel {
 
-    private YTeRecordPrintPreviewManHinh.MedicalRecordData data;
+    private MedicalRecordData data;
 
     public NgoaiTruYTeRecordPrintManHinh() {
         rebuildUi();
     }
 
-    public NgoaiTruYTeRecordPrintManHinh(YTeRecordPrintPreviewManHinh.MedicalRecordData data) {
+    public NgoaiTruYTeRecordPrintManHinh(MedicalRecordData data) {
         this.data = data;
         rebuildUi();
     }
 
-    public void bindData(YTeRecordPrintPreviewManHinh.MedicalRecordData data) {
+    public void bindData(MedicalRecordData data) {
         this.data = data;
         rebuildUi();
     }
 
-    public YTeRecordPrintPreviewManHinh.MedicalRecordData getBoundData() {
+    public MedicalRecordData getBoundData() {
         return data;
     }
 

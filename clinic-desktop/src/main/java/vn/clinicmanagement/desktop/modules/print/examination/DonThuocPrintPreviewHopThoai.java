@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.examination;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import javax.swing.*;
@@ -20,7 +22,7 @@ public class DonThuocPrintPreviewHopThoai extends JDialog {
         this(owner, null);
     }
 
-    public DonThuocPrintPreviewHopThoai(Window owner, DonThuocPrintPreviewManHinh.PrescriptionData data) {
+    public DonThuocPrintPreviewHopThoai(Window owner, PrescriptionData data) {
         super(owner, "EHC - Bệnh Án Điện Tử  ---  BC305-DONTHUOCN16 - Đơn Thuốc", ModalityType.MODELESS);
 
         setIconImage(createCrossIconImage());
@@ -44,7 +46,7 @@ public class DonThuocPrintPreviewHopThoai extends JDialog {
         setBounds(bounds);
     }
 
-    public void bindData(DonThuocPrintPreviewManHinh.PrescriptionData data) {
+    public void bindData(PrescriptionData data) {
         previewPanel.bindData(data);
     }
 

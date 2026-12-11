@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
+
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.cls.DichVuYeuCauDuLieu;
@@ -398,7 +400,7 @@ public class ChuyenKhoaYeuCauTheManHinh extends JPanel {
     private void handlePrintOrder() {
         if (displayedOrders == null || displayedOrders.isEmpty()) return;
         Window owner = SwingUtilities.getWindowAncestor(this);
-        LamSangYeuCauPrintPreviewManHinh.ClinicalOrderData data =
+        ClinicalOrderData data =
                 LamSangYeuCauPrintPreviewManHinh.fromVisitOrders(currentPatient, displayedOrders, Map.of());
         new LamSangYeuCauPrintPreviewHopThoai(owner, data).setVisible(true);
     }

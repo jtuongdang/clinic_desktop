@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionData;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.prescription.DonThuocDuLieu;
@@ -50,7 +52,7 @@ class DonThuocYeuCauTheManHinhTest {
         panel.applyLoadedPrescriptions(List.of(rxDto));
 
         assertEquals(1, countFromCallback.get());
-        DonThuocPrintPreviewManHinh.PrescriptionData printData = panel.buildPrescriptionPrintData();
+        PrescriptionData printData = panel.buildPrescriptionPrintData();
         assertEquals("TRẦN MINH KHÔI", printData.patientName());
         assertEquals("BN260002", printData.patientCode());
         assertEquals("BS. Lê Văn An", printData.doctorName());

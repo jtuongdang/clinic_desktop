@@ -24,7 +24,7 @@ class DanhSachDichVuKyThuatTest {
             parent.getSearchField().setText("Dịch Vụ Kỹ Thuật");assertEquals(1,parent.getTable().getRowCount());
             parent.getTable().setRowSelectionInterval(0,0);
             parent.getTable().getActionMap().get("openManagementItem").actionPerformed(new ActionEvent(parent,0,"open"));
-            assertEquals(1,calls.get());assertFalse(parent.openManagementItem("Danh Sách Phòng"));
+            assertEquals(1,calls.get());assertFalse(parent.openManagementItem("Mục Không Tồn Tại"));
         });
     }
     @Test void keepsReferenceProportionsAndSevenReadableHeaders()throws Exception {

@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.examination.components.print;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.OrderItem;
+
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
+
 
 import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewManHinh;
 import org.junit.jupiter.api.DisplayName;
@@ -21,7 +25,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Binds real dynamic clinical order data cleanly")
     void bindsRealDataCleanly() {
-        LamSangYeuCauPrintPreviewManHinh.ClinicalOrderData order = new LamSangYeuCauPrintPreviewManHinh.ClinicalOrderData(
+        ClinicalOrderData order = new ClinicalOrderData(
                 "BN-2026-0001",
                 "Hoàng Văn Nam",
                 "1992",
@@ -37,7 +41,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
                 "VP-8888",
                 "Còn 300 ngày",
                 "08:30, ngày 07 tháng 11 năm 2026",
-                List.of(new LamSangYeuCauPrintPreviewManHinh.OrderItem(
+                List.of(new OrderItem(
                         "Xét nghiệm máu", "Tổng phân tích tế bào máu", "1", "Lần", "Lấy máu đói"
                 ))
         );
@@ -91,7 +95,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
                         LocalDateTime.of(2026, 11, 18, 9, 15), null, null, List.of())
         );
 
-        LamSangYeuCauPrintPreviewManHinh.ClinicalOrderData data =
+        ClinicalOrderData data =
                 LamSangYeuCauPrintPreviewManHinh.fromVisitOrders(
                         patient, orders, Map.of(4, "Hóa sinh", 5, "X-Quang"));
 

@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.billing.examination;
 
+import vn.clinicmanagement.infrastructure.persistence.billing.HoaDonDieuChinhRepository;
+
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.application.billing.*;
 import vn.clinicmanagement.application.billing.payer.ChangeChiTietHoaDonDoiTuongBienNhan;
@@ -380,8 +382,8 @@ public final class ThanhToanKhamBenhManHinh extends JPanel {
         if(data.invoice()!=null && data.invoice().visitId()>0){
             Window owner=SwingUtilities.getWindowAncestor(this);
             int vid=data.invoice().visitId();
-            new SwingWorker<vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.BillingSlipData,Void>(){
-                @Override protected vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.BillingSlipData doInBackground(){
+            new SwingWorker<vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData,Void>(){
+                @Override protected vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData doInBackground(){
                     return vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.loadFromDatabase(vid);
                 }
                 @Override protected void done(){
@@ -424,5 +426,87 @@ public final class ThanhToanKhamBenhManHinh extends JPanel {
     private int px(int value){return Math.max(1,(int)Math.round(value*scale));}
     private static String money(BigDecimal value){return value==null?"":new DecimalFormat("#,##0",DecimalFormatSymbols.getInstance(Locale.US)).format(value);}
     private static String normalize(String text){return Normalizer.normalize(safe(text),Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('đ','d').replace('Đ','D').toLowerCase(Locale.ROOT);}
+    private void exportXml4210(){
+        if(data==null){JOptionPane.showMessageDialog(this,"Chưa có dữ liệu lượt khám để xuất XML 4210.");return;}
+        JFileChooser fc=new JFileChooser();
+        fc.setDialogTitle("Xuất hồ sơ XML 4210");
+        fc.setSelectedFile(new java.io.File("XML4210_"+safe(data.patientCode())+"_"+safe(data.visitCode())+".xml"));
+        if(fc.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
+        try{
+            java.nio.file.Files.writeString(fc.getSelectedFile().toPath(),ThanhToanKhamBenhNguonDuLieu.buildXml4210(data),java.nio.charset.StandardCharsets.UTF_8);
+            JOptionPane.showMessageDialog(this,"Đã xuất thành công file XML 4210:\n"+fc.getSelectedFile().getAbsolutePath(),"XML 4210",JOptionPane.INFORMATION_MESSAGE);
+        }catch(Exception ex){
+            JOptionPane.showMessageDialog(this,"Không ghi được file XML 4210: "+ex.getMessage(),"Lỗi XML 4210",JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    private void checkInsuranceCard(){
+        if(data==null||data.invoice()==null){JOptionPane.showMessageDialog(this,"Chưa có thông tin bệnh nhân để kiểm tra thẻ BHYT.");return;}
+        try{
+            String msg=HoaDonDieuChinhRepository.checkInsuranceCard(data.invoice().patientId());
+            JOptionPane.showMessageDialog(this,msg,"Kiểm Tra Thẻ BHYT",JOptionPane.INFORMATION_MESSAGE);
+        }catch(Exception ex){
+            JOptionPane.showMessageDialog(this,ex.getMessage(),"Lỗi kiểm tra thẻ",JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    private int currentEmployeeId(){
+        var auth=vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
+        return auth!=null?auth.employeeId():1;
+    }
+    private void cancelSelectedLine(){
+        Dong row=rowAt(table.getSelectedRow());
+        if(row==null||data==null||data.invoice()==null){JOptionPane.showMessageDialog(this,"Chọn một dòng dịch vụ cần hủy.");return;}
+        int ok=JOptionPane.showConfirmDialog(this,"Xác nhận hủy dòng dịch vụ \""+row.description()+"\" khỏi hóa đơn?","Hủy Dịch Vụ",JOptionPane.YES_NO_OPTION);
+        if(ok!=JOptionPane.YES_OPTION)return;
+        try{
+            HoaDonDieuChinhRepository.cancelInvoiceLine(data.invoice().id(),row.id(),currentEmployeeId());
+            refreshAction.run();
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Lỗi hủy dịch vụ",JOptionPane.ERROR_MESSAGE);}
+    }
+    private void discountSelectedLine(boolean byPercent){
+        Dong row=rowAt(table.getSelectedRow());
+        if(row==null||data==null||data.invoice()==null){JOptionPane.showMessageDialog(this,"Chọn một dòng dịch vụ cần giảm giá.");return;}
+        String input=JOptionPane.showInputDialog(this,byPercent?"Nhập % giảm giá (0 - 100):":"Nhập số tiền giảm (VNĐ):",byPercent?"Giảm Giá Theo %":"Giảm Giá Theo Số Tiền",JOptionPane.QUESTION_MESSAGE);
+        if(input==null||input.isBlank())return;
+        try{
+            BigDecimal val=new BigDecimal(input.trim().replace(",",""));
+            BigDecimal base=row.amount()!=null?row.amount():BigDecimal.ZERO;
+            BigDecimal discount=byPercent?base.multiply(val).divide(BigDecimal.valueOf(100),0,java.math.RoundingMode.HALF_UP):val;
+            HoaDonDieuChinhRepository.applyLineDiscount(data.invoice().id(),row.id(),discount,currentEmployeeId());
+            refreshAction.run();
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,"Giá trị giảm giá không hợp lệ: "+ex.getMessage(),"Lỗi giảm giá",JOptionPane.ERROR_MESSAGE);}
+    }
+    private void changeSelectedLinePrice(){
+        Dong row=rowAt(table.getSelectedRow());
+        if(row==null||data==null||data.invoice()==null){JOptionPane.showMessageDialog(this,"Chọn một dòng dịch vụ cần đổi giá.");return;}
+        String input=JOptionPane.showInputDialog(this,"Nhập đơn giá mới (VNĐ) cho \""+row.description()+"\":",row.unitPrice()!=null?row.unitPrice().stripTrailingZeros().toPlainString():"0");
+        if(input==null||input.isBlank())return;
+        try{
+            BigDecimal newPrice=new BigDecimal(input.trim().replace(",",""));
+            HoaDonDieuChinhRepository.updateLinePrice(data.invoice().id(),row.id(),newPrice,currentEmployeeId());
+            refreshAction.run();
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,"Đơn giá không hợp lệ: "+ex.getMessage(),"Lỗi đổi giá",JOptionPane.ERROR_MESSAGE);}
+    }
+    private void recalculateSelectedInvoice(){
+        if(data==null||data.invoice()==null){JOptionPane.showMessageDialog(this,"Chưa có hóa đơn để tính lại chi phí.");return;}
+        try{
+            HoaDonDieuChinhRepository.recalculateInvoice(data.invoice().id(),currentEmployeeId());
+            refreshAction.run();
+            JOptionPane.showMessageDialog(this,"Đã đồng bộ và tính lại toàn bộ chi phí hóa đơn từ CSDL.","Cập Nhật Chi Phí",JOptionPane.INFORMATION_MESSAGE);
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Lỗi cập nhật chi phí",JOptionPane.ERROR_MESSAGE);}
+    }
+    private void showInvoiceHistory(){
+        if(data==null||data.invoice()==null){JOptionPane.showMessageDialog(this,"Chưa có hóa đơn để xem lịch sử.");return;}
+        try{
+            var rows=HoaDonDieuChinhRepository.loadInvoiceHistory(data.invoice().id());
+            DefaultTableModel m=new DefaultTableModel(new String[]{"Thời Gian","Hành Động","Nội Dung","Kết Quả"},0){
+                @Override public boolean isCellEditable(int r,int c){return false;}
+            };
+            for(Object[] r:rows)m.addRow(r);
+            JTable t=new JTable(m);t.setFont(UngDungPhongChu.BODY);t.setRowHeight(24);
+            t.getTableHeader().setFont(UngDungPhongChu.BODY_BOLD);
+            JScrollPane sp=new JScrollPane(t);sp.setPreferredSize(new Dimension(760,340));
+            JOptionPane.showMessageDialog(this,rows.isEmpty()?"Chưa có nhật ký thay đổi cho hóa đơn này.":sp,"Lịch Sử Thay Đổi Hóa Đơn #"+data.invoice().invoiceNumber(),JOptionPane.INFORMATION_MESSAGE);
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Lỗi tải lịch sử",JOptionPane.ERROR_MESSAGE);}
+    }
     public JTable getServiceTable(){return table;}public JTree getCostTree(){return tree;}public JTextField getSearchField(){return search;}public JPopupMenu getServicePopup(){return popup;}public ThanhToanKhamBenhDuLieu getData(){return data;}
 }

@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionItem;
+
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionData;
+
 import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewHopThoai;
 import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewManHinh;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
@@ -694,7 +698,7 @@ public class DonThuocYeuCauTheManHinh extends JPanel {
     // VECTOR ICONS
     // =========================================================================
 
-    public DonThuocPrintPreviewManHinh.PrescriptionData buildPrescriptionPrintData() {
+    public PrescriptionData buildPrescriptionPrintData() {
         String patientName = patientContext != null ? safeText(patientContext.name) : "";
         String patientCode = patientContext != null ? safeText(patientContext.code) : "";
         String birthYear = patientContext != null ? safeText(patientContext.birthYear) : "";
@@ -706,7 +710,7 @@ public class DonThuocYeuCauTheManHinh extends JPanel {
                 ? selectedPrescription.doctorName()
                 : (patientContext != null ? safeText(patientContext.doctor) : "");
 
-        List<DonThuocPrintPreviewManHinh.PrescriptionItem> items = new ArrayList<>();
+        List<PrescriptionItem> items = new ArrayList<>();
         if (selectedPrescription != null && selectedPrescription.items() != null) {
             for (DonThuocMatHangDuLieu item : selectedPrescription.items()) {
                 String qty = item.soLuongKe() == null ? "0" : item.soLuongKe().stripTrailingZeros().toPlainString();
@@ -722,14 +726,14 @@ public class DonThuocYeuCauTheManHinh extends JPanel {
                     if (!instr.isEmpty()) instr.append(" | ");
                     instr.append(item.huongDan());
                 }
-                items.add(new DonThuocPrintPreviewManHinh.PrescriptionItem(
+                items.add(new PrescriptionItem(
                         safeText(item.itemName()),
                         qty,
                         safeText(item.donViTinh()),
                         instr.toString()));
             }
         }
-        return new DonThuocPrintPreviewManHinh.PrescriptionData(
+        return new PrescriptionData(
                 patientName,
                 patientCode,
                 birthYear,

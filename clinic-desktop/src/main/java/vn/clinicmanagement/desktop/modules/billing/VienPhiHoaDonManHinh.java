@@ -1131,8 +1131,8 @@ public class VienPhiHoaDonManHinh extends CoSoManHinhManHinh {
         }
         var info=visitDetails.get(invoice.visitId());
         Window owner = SwingUtilities.getWindowAncestor(this);
-        new SwingWorker<vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.BillingSlipData, Void>() {
-            @Override protected vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.BillingSlipData doInBackground() {
+        new SwingWorker<vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData, Void>() {
+            @Override protected vn.clinicmanagement.application.reports.PhieuInVienPhiDuLieu.BillingSlipData doInBackground() {
                 return vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuManHinh.fromInvoice(invoice, info);
             }
             @Override protected void done() {

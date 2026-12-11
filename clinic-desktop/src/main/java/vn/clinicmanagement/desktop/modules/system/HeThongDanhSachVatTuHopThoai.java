@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.system;
 
+import vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocVatTuDanhMucRepository.VatTuRow;
+
+import vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocVatTuDanhMucRepository;
+
 import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadCongKetNoi;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
@@ -31,7 +35,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
-import java.sql.SQLException;
 import java.text.Normalizer;
 import java.util.*;
 import java.util.List;
@@ -51,12 +54,6 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
     private static final List<String> DEFAULT_TYPES = List.of(
             "Vật tư y tế", "Vật tư tiêu hao", "Vật tư hóa chất", "Vật tư nhà thuốc", "Vật tư khác"
     );
-
-    record VatTuRow(
-            int id, String code, String equivalentCode, String name,
-            String unit, String packing, String manufacturer, String origin,
-            String group, boolean insured
-    ) {}
 
     private final JdbcKetNoiNhaCungCap connections;
     private final NhaThuocDanhSachReadCongKetNoi read;
@@ -356,34 +353,7 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
         int gen = ++loadGen;
         new SwingWorker<List<VatTuRow>, Void>() {
             @Override protected List<VatTuRow> doInBackground() {
-                String sql = "SELECT i.id, i.maItem, ISNULL(i.maTuongDuong, N''), i.tenItem, "
-                        + "ISNULL(i.donViCoBan, N''), ISNULL(i.quyCachDongGoi, N''), "
-                        + "ISNULL(i.hangSanXuat, N''), ISNULL(i.nuocSanXuat, N''), "
-                        + "COALESCE(NULLIF(i.nhomThuoc, N''), N'Vật tư y tế'), i.bhytChiTra "
-                        + "FROM dbo.Item i "
-                        + "WHERE i.isDeleted = 0 AND i.hoatDong = 1 AND i.loaiItem IN ('VAT_TU', 'HOA_CHAT') "
-                        + "ORDER BY i.tenItem, i.id";
-                List<VatTuRow> rows = new ArrayList<>();
-                try (var lease = connections.acquire();
-                     var ps = lease.connection().prepareStatement(sql);
-                     var rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        rows.add(new VatTuRow(
-                                rs.getInt(1),
-                                rs.getString(2),
-                                rs.getString(3),
-                                rs.getString(4),
-                                rs.getString(5),
-                                rs.getString(6),
-                                rs.getString(7),
-                                rs.getString(8),
-                                rs.getString(9),
-                                rs.getBoolean(10)));
-                    }
-                    return List.copyOf(rows);
-                } catch (SQLException ex) {
-                    throw new IllegalStateException("Không tải được danh mục vật tư.", ex);
-                }
+                return NhaThuocVatTuDanhMucRepository.load(connections);
             }
 
             @Override protected void done() {

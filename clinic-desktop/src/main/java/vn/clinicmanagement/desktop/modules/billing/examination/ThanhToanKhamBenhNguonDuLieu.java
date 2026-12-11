@@ -70,4 +70,52 @@ public final class ThanhToanKhamBenhNguonDuLieu {
                 safe(patient.queueAge),safe(info.gender()).isEmpty()?safe(patient.gender):"NAM".equalsIgnoreCase(info.gender())||"M".equalsIgnoreCase(info.gender())?"Nam":"Nữ",info.address(),bhytNumber,
                 bhytRate,bhytExp==null?"":"Hạn thẻ: "+bhytExp,invoice==null?safe(patient.invoiceCode):invoice.invoiceNumber(),invoice,rows,info.collectors(),message,covered?"BHYT":subject);
     }
+
+    /** Xuất nội dung XML chuẩn QĐ 4210/QĐ-BYT cho lượt khám hiện tại. */
+    public static String buildXml4210(ThanhToanKhamBenhDuLieu data) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+        sb.append("<GIAMDINHHS xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n");
+        sb.append("  <THONGTINDONVI><MACSKCB>27002</MACSKCB></THONGTINDONVI>\n");
+        sb.append("  <THONGTINHOSO>\n");
+        sb.append("    <NGAYLAP>").append(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)).append("</NGAYLAP>\n");
+        sb.append("    <SOLUONGHOSO>1</SOLUONGHOSO>\n");
+        sb.append("    <DANHSACHHOSO><HOSO>\n");
+        sb.append("      <TONG_HOP>\n");
+        sb.append("        <MA_LK>").append(data.invoice() != null ? data.invoice().visitId() : 0).append("</MA_LK>\n");
+        sb.append("        <MA_BN>").append(escapeXml(data.patientCode())).append("</MA_BN>\n");
+        sb.append("        <HO_TEN>").append(escapeXml(data.patientName())).append("</HO_TEN>\n");
+        sb.append("        <MA_THE>").append(escapeXml(data.insuranceNumber())).append("</MA_THE>\n");
+        sb.append("        <MUC_HUONG>").append(data.insuranceRate()).append("</MUC_HUONG>\n");
+        sb.append("        <T_TONGCHI>").append(data.invoice() != null ? data.invoice().totalAmount() : BigDecimal.ZERO).append("</T_TONGCHI>\n");
+        sb.append("        <T_BHTT>").append(data.invoice() != null ? data.invoice().insurancePaidAmount() : BigDecimal.ZERO).append("</T_BHTT>\n");
+        sb.append("        <T_BNTT>").append(data.invoice() != null ? data.invoice().patientPaidAmount() : BigDecimal.ZERO).append("</T_BNTT>\n");
+        sb.append("      </TONG_HOP>\n");
+        sb.append("      <CHI_TIET_DVKT>\n");
+        int stt = 1;
+        for (Dong row : data.rows()) {
+            sb.append("        <DVKT>\n");
+            sb.append("          <STT>").append(stt++).append("</STT>\n");
+            sb.append("          <MA_DICH_VU>").append(escapeXml(row.equivalentCode())).append("</MA_DICH_VU>\n");
+            sb.append("          <TEN_DICH_VU>").append(escapeXml(row.description())).append("</TEN_DICH_VU>\n");
+            sb.append("          <DON_VI_TINH>").append(escapeXml(row.unit())).append("</DON_VI_TINH>\n");
+            sb.append("          <SO_LUONG>").append(row.quantity() != null ? row.quantity() : BigDecimal.ONE).append("</SO_LUONG>\n");
+            sb.append("          <DON_GIA>").append(row.unitPrice() != null ? row.unitPrice() : BigDecimal.ZERO).append("</DON_GIA>\n");
+            sb.append("          <THANH_TIEN>").append(row.amount() != null ? row.amount() : BigDecimal.ZERO).append("</THANH_TIEN>\n");
+            sb.append("          <DOI_TUONG>").append(escapeXml(row.subject())).append("</DOI_TUONG>\n");
+            sb.append("        </DVKT>\n");
+        }
+        sb.append("      </CHI_TIET_DVKT>\n");
+        sb.append("    </HOSO></DANHSACHHOSO>\n");
+        sb.append("  </THONGTINHOSO>\n");
+        sb.append("</GIAMDINHHS>\n");
+        return sb.toString();
+    }
+
+    private static String escapeXml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&apos;");
+    }
+
 }

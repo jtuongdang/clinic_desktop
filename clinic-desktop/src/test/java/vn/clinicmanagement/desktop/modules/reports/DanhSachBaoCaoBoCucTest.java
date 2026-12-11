@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reports;
 
+import vn.clinicmanagement.application.reports.BaoCaoMau;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import vn.clinicmanagement.desktop.modules.reports.catalog.*;

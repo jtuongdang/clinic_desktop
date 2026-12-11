@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reports;
 
+import vn.clinicmanagement.application.reports.BaoCaoMau;
+
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
 import vn.clinicmanagement.desktop.modules.reports.catalog.*;
 import vn.clinicmanagement.desktop.modules.reports.components.*;

@@ -23,6 +23,9 @@ class DanhMucManHinhKetNoiTest {
     void setUp() {
         DanhMucGhepNoiGoc.reset();
         panel = new DanhMucManHinh();
+        panel.addNewRecord("I10", "Bệnh tăng huyết áp vô căn (nguyên phát)", "Tăng huyết áp");
+        panel.addNewRecord("E11", "Bệnh đái tháo đường không phụ thuộc insulin (typ 2)", "Tiểu đường typ 2");
+        panel.addNewRecord("J00", "Viêm mũi họng cấp [cảm thường]", "Cảm cúm thông thường");
     }
 
     @AfterEach

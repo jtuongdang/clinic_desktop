@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.examination;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData;
+
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import javax.swing.*;
@@ -22,7 +24,7 @@ public class NgoaiTruYTeRecordPrintHopThoai extends JDialog {
 
     public NgoaiTruYTeRecordPrintHopThoai(
             Window owner,
-            YTeRecordPrintPreviewManHinh.MedicalRecordData data) {
+            MedicalRecordData data) {
         super(owner, "Bệnh án ngoại trú - Bản xem trước", ModalityType.MODELESS);
 
         setIconImage(createCrossIconImage());
@@ -34,7 +36,7 @@ public class NgoaiTruYTeRecordPrintHopThoai extends JDialog {
         setContentPane(previewPanel);
     }
 
-    public void bindData(YTeRecordPrintPreviewManHinh.MedicalRecordData data) {
+    public void bindData(MedicalRecordData data) {
         previewPanel.bindData(data);
     }
 

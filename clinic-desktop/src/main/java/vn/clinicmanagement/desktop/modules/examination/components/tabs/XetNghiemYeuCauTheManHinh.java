@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
+
 import vn.clinicmanagement.application.cls.get.GetDichVuTheoLuotKhamHandler;
 
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
@@ -962,7 +964,7 @@ public class XetNghiemYeuCauTheManHinh extends JPanel {
         ));
     }
 
-    public LamSangYeuCauPrintPreviewManHinh.ClinicalOrderData buildClinicalOrderData() {
+    public ClinicalOrderData buildClinicalOrderData() {
         List<DichVuYeuCauDuLieu> sourceOrders = !loadedVisitClsOrders.isEmpty()
                 ? loadedVisitClsOrders : loadedLabOrders;
         return LamSangYeuCauPrintPreviewManHinh.fromVisitOrders(patientContext, sourceOrders, null);

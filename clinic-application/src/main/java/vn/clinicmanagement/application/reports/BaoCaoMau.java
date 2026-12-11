@@ -1,4 +1,4 @@
-package vn.clinicmanagement.desktop.modules.reports.catalog;
+package vn.clinicmanagement.application.reports;
 
 /** Catalog metadata; a file name does not imply that its template is installed. */
 public record BaoCaoMau(String key,String category,String group,String name,String fileName,String reportId,String localPath) {

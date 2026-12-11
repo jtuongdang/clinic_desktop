@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
 
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
-import vn.clinicmanagement.desktop.modules.paraclinical.model.PhieuXetNghiem;
+import vn.clinicmanagement.application.cls.PhieuXetNghiem;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.desktop.modules.paraclinical.components.LayMauBoCuc;
 import vn.clinicmanagement.desktop.modules.paraclinical.components.LayMauBieuTuong;
@@ -9,7 +9,6 @@ import static vn.clinicmanagement.desktop.modules.paraclinical.components.LayMau
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
 
 import javax.swing.*;
 import javax.swing.border.*;
@@ -21,7 +20,6 @@ import java.awt.*;
 import java.awt.event.*;
 import java.awt.print.PrinterException;
 import java.math.BigDecimal;
-import java.sql.*;
 import java.text.MessageFormat;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -506,7 +504,7 @@ public final class XetNghiemManHinh extends CoSoManHinhManHinh {
 
         new SwingWorker<List<PhieuXetNghiem>, Void>() {
             @Override protected List<PhieuXetNghiem> doInBackground() {
-                return XetNghiemDuLieuNguon.load(facilityId, start, end, dateTypeIdx);
+                return XetNghiemDuLieuNguon.repository().load(facilityId, start, end, dateTypeIdx);
             }
 
             @Override protected void done() {
@@ -703,29 +701,8 @@ public final class XetNghiemManHinh extends CoSoManHinhManHinh {
         lblBottomStatus.setText("Đang ghi nhận lấy mẫu...");
         new SwingWorker<Boolean, Void>() {
             @Override protected Boolean doInBackground() throws Exception {
-                String sql = "UPDATE dbo.ChiDinhDichVu "
-                        + "SET trangThai = ?, "
-                        + "    thoiGianThucHien = SYSDATETIME(), "
-                        + "    thoiGianBatDauLayMau = COALESCE(thoiGianBatDauLayMau, SYSDATETIME()), "
-                        + "    thoiGianKetThucLayMau = DATEADD(MINUTE, 2, SYSDATETIME()), "
-                        + "    nguoiLayMau = ?, "
-                        + "    bacSiThucHien = ?, "
-                        + "    updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
-                        + "WHERE maLuotKham = ? AND (soBarcode = ? OR id = ?) AND isDeleted = 0 "
-                        + "AND trangThai IN (?, ?)";
-                try (Connection c = CoSoDuLieuKetNoi.getConnection();
-                     PreparedStatement ps = c.prepareStatement(sql)) {
-                    ps.setString(1, TrangThaiChiDinhDichVu.DA_LAY_MAU.name());
-                    ps.setInt(2, auth.employeeId());
-                    ps.setInt(3, auth.employeeId());
-                    ps.setInt(4, auth.employeeId());
-                    ps.setInt(5, item.visitId());
-                    ps.setString(6, item.barcode());
-                    ps.setInt(7, item.orderId());
-                    ps.setString(8, TrangThaiChiDinhDichVu.CHO_THUC_HIEN.name());
-                    ps.setString(9, TrangThaiChiDinhDichVu.DA_CHI_DINH.name());
-                    return ps.executeUpdate() >= 1;
-                }
+                return XetNghiemDuLieuNguon.repository().markSampleCollected(
+                        item.visitId(), item.barcode(), item.orderId(), auth.employeeId());
             }
 
             @Override protected void done() {

@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.inventory;
 
+import vn.clinicmanagement.infrastructure.persistence.inventory.TuTrucDieuChinhRepository;
+
+import vn.clinicmanagement.infrastructure.persistence.inventory.TuTrucDieuChinhRepository.StockLot;
+
 
 import vn.clinicmanagement.desktop.modules.print.inventory.TuTrucPhieuNhapBuCoSoHopThoai;
 import vn.clinicmanagement.application.inventory.TuTrucCongKetNoi;
@@ -271,8 +275,39 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhManHinh {
         if("Nhập Bù Cơ Số Tủ Trực".equals(type)){
             message("");
             openReplenishment((Kho)cabinets.getSelectedItem(),null);
+        } else if("Trả Vật Tư Về Kho Tổng".equals(type) || "Xuất Hủy / Hỏng Tủ Trực".equals(type)){
+            openCabinetAdjustDialog(type, (Kho)cabinets.getSelectedItem(), context.employeeId());
+        } else message(type+": hiện chưa hỗ trợ lập và lưu loại phiếu này.");
+    }
+    private void openCabinetAdjustDialog(String type, Kho cabinet, int employeeId){
+        if(cabinet==null||GraphicsEnvironment.isHeadless())return;
+        boolean isReturn="Trả Vật Tư Về Kho Tổng".equals(type);
+        List<StockLot> lots;
+        try {
+            lots = TuTrucDieuChinhRepository.loadLots(cabinet.id());
+        } catch (Exception ex) {
+            message("Không tải được tồn kho tủ trực: " + ex.getMessage());
+            return;
         }
-        else message(type+": hiện chưa hỗ trợ lập và lưu loại phiếu này.");
+        if(lots.isEmpty()){JOptionPane.showMessageDialog(this,"Tủ trực hiện chưa có vật tư tồn kho để lập phiếu.","Tủ Trực",JOptionPane.INFORMATION_MESSAGE);return;}
+
+        JComboBox<StockLot> cboLot=new JComboBox<>(lots.toArray(new StockLot[0]));
+        JTextField txtQty=new JTextField("1");
+        JTextField txtReason=new JTextField(isReturn?"Hoàn trả vật tư dư về kho tổng":"Xuất hủy vật tư hỏng / hết hạn");
+        JPanel form=new JPanel(new GridLayout(0,2,8,6));
+        form.add(new JLabel("Tủ trực:"));form.add(new JLabel(cabinet.name()));
+        form.add(new JLabel("Vật tư / Lô (*):"));form.add(cboLot);
+        form.add(new JLabel("Số lượng (*):"));form.add(txtQty);
+        form.add(new JLabel("Lý do / Ghi chú:"));form.add(txtReason);
+        if(JOptionPane.showConfirmDialog(this,form,type,JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION)return;
+
+        try{
+            StockLot sel=(StockLot)cboLot.getSelectedItem();
+            java.math.BigDecimal qty=new java.math.BigDecimal(txtQty.getText().trim().replace(",",""));
+            String code = TuTrucDieuChinhRepository.adjust(cabinet.id(), isReturn, sel, qty, txtReason.getText().trim(), employeeId);
+            message("Đã lập phiếu "+code+" ("+type+") thành công.");
+            loadTickets();
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,"Không lập được phiếu: "+ex.getMessage(),"Lỗi",JOptionPane.ERROR_MESSAGE);}
     }
     private void openWarehouseInventoryDialog(){
         Window owner=SwingUtilities.getWindowAncestor(this);

@@ -5,7 +5,7 @@ import vn.clinicmanagement.application.reports.PhieuBaoCaoReadCongKetNoi;
 import vn.clinicmanagement.application.reports.PhieuBaoCaoReadCongKetNoi.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.reports.DanhSachBaoCaoManHinh;
-import vn.clinicmanagement.desktop.modules.reports.catalog.BaoCaoMau;
+import vn.clinicmanagement.application.reports.BaoCaoMau;
 import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.event.*;

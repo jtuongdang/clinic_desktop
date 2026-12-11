@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reception.components;
 
+import vn.clinicmanagement.infrastructure.persistence.reception.LichHenTiepDonRepository;
+
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
@@ -48,6 +50,34 @@ public class BenhNhanDangKyBieuMauManHinh extends JPanel {
     private final List<PhongKham> clinicRooms = new ArrayList<>();
     private final List<DanhMucDichVu> clinicalServices = new ArrayList<>();
     private Integer patientId;
+    private boolean appointmentMode;
+    private Integer editingAppointmentId;
+    private JPanel appointmentBar;
+    private JLabel lblAppointmentMode;
+    private JTextField txtApptDate;
+    private JTextField txtApptTime;
+    private JComboBox<DoctorOption> cbApptDoctor;
+    private JComboBox<String> cbApptSource;
+
+    public record DoctorOption(int id, String label) {
+        @Override public String toString() { return label; }
+    }
+
+    public record AppointmentDraft(
+            Integer editingAppointmentId,
+            Integer patientId,
+            String patientCode,
+            String fullName,
+            String genderCode,
+            LocalDate dob,
+            String phone,
+            String cccd,
+            String address,
+            String reason,
+            LocalDateTime startAt,
+            int doctorId,
+            String source
+    ) {}
     private boolean clinicalServicesReady;
     private TiepDonNgayNhapManHinh insuranceStartInput;
     private TiepDonNgayNhapManHinh insuranceEndInput;
@@ -178,6 +208,9 @@ public class BenhNhanDangKyBieuMauManHinh extends JPanel {
         formContainer.add(columns, BorderLayout.CENTER);
 
         add(formContainer, BorderLayout.CENTER);
+        appointmentBar = buildAppointmentModeBar();
+        appointmentBar.setVisible(false);
+        add(appointmentBar, BorderLayout.SOUTH);
         TiepDonKieuMau.apply(this);
         chkUuTien.setFont(UngDungPhongChu.TIEP_DON);
 
@@ -717,6 +750,153 @@ public class BenhNhanDangKyBieuMauManHinh extends JPanel {
         chooserService.setText(serviceLabels.length == 0 ? "" : serviceLabels[0]);
         chooserClinicRoom.setText(clinicRooms.isEmpty() ? "" : clinicRoomChooserLabels(clinicRooms)[0]);
         clearInsuranceFields();
+        resetAppointmentFields();
+    }
+
+    private JPanel buildAppointmentModeBar() {
+        JPanel bar = new JPanel(new BorderLayout(8, 0));
+        bar.setBackground(new Color(235, 244, 255));
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 3, 0, 0, new Color(24, 119, 242)),
+                new EmptyBorder(4, 8, 4, 8)));
+
+        lblAppointmentMode = new JLabel("CHẾ ĐỘ ĐẶT LỊCH HẸN — Nhập thông tin phía trên & bấm F2 để lưu");
+        lblAppointmentMode.setFont(UngDungPhongChu.BODY_BOLD);
+        lblAppointmentMode.setForeground(new Color(18, 86, 175));
+
+        JPanel fields = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        fields.setOpaque(false);
+        txtApptDate = createInput(82, 22);
+        txtApptTime = createInput(50, 22);
+        cbApptDoctor = new JComboBox<>();
+        cbApptDoctor.setFont(UngDungPhongChu.TIEP_DON);
+        cbApptDoctor.setPreferredSize(new Dimension(175, 22));
+        cbApptSource = new JComboBox<>(new String[]{"LE_TAN", "DIEN_THOAI", "ONLINE"});
+        cbApptSource.setFont(UngDungPhongChu.TIEP_DON);
+        cbApptSource.setPreferredSize(new Dimension(95, 22));
+
+        JLabel l1 = new JLabel("Ngày hẹn:"); l1.setFont(UngDungPhongChu.TIEP_DON);
+        JLabel l2 = new JLabel("Giờ:"); l2.setFont(UngDungPhongChu.TIEP_DON);
+        JLabel l3 = new JLabel("Bác sĩ:"); l3.setFont(UngDungPhongChu.TIEP_DON);
+        JLabel l4 = new JLabel("Nguồn:"); l4.setFont(UngDungPhongChu.TIEP_DON);
+        fields.add(l1); fields.add(txtApptDate);
+        fields.add(l2); fields.add(txtApptTime);
+        fields.add(l3); fields.add(cbApptDoctor);
+        fields.add(l4); fields.add(cbApptSource);
+
+        bar.add(lblAppointmentMode, BorderLayout.WEST);
+        bar.add(fields, BorderLayout.EAST);
+        resetAppointmentFields();
+        return bar;
+    }
+
+    public boolean isAppointmentMode() {
+        return appointmentMode;
+    }
+
+    public void setAppointmentMode(boolean active) {
+        this.appointmentMode = active;
+        if (appointmentBar != null) {
+            if (active && cbApptDoctor.getItemCount() == 0) {
+                loadAppointmentDoctors();
+            }
+            appointmentBar.setVisible(active);
+            revalidate();
+            repaint();
+        }
+    }
+
+    public void resetAppointmentFields() {
+        editingAppointmentId = null;
+        if (txtApptDate != null) {
+            txtApptDate.setText(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1)
+                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        }
+        if (txtApptTime != null) txtApptTime.setText("08:30");
+        if (cbApptSource != null) cbApptSource.setSelectedIndex(0);
+        if (lblAppointmentMode != null) {
+            lblAppointmentMode.setText("CHẾ ĐỘ ĐẶT LỊCH HẸN — Nhập thông tin phía trên & bấm F2 để lưu");
+            lblAppointmentMode.setForeground(new Color(18, 86, 175));
+        }
+    }
+
+    public void populateFromAppointment(
+            int apptId, int patId, String code, String fullName, LocalDate dob,
+            String genderCode, String phone, String cccd, String address,
+            LocalDateTime startAt, int doctorId, String source, String reason) {
+        this.editingAppointmentId = apptId;
+        this.patientId = patId > 0 ? patId : null;
+        txtMaBn.setText(nullToEmpty(code));
+        txtHoTen.setText(nullToEmpty(fullName));
+        setDateFields(dob, txtDay, txtMonth, txtYear);
+        if ("F".equalsIgnoreCase(genderCode) || "Nữ".equalsIgnoreCase(genderCode)) cbGioiTinh.setSelectedItem("Nữ");
+        else if ("M".equalsIgnoreCase(genderCode) || "Nam".equalsIgnoreCase(genderCode)) cbGioiTinh.setSelectedItem("Nam");
+        txtPhone.setText(nullToEmpty(phone));
+        txtCccd.setText(nullToEmpty(cccd));
+        lblAddress.setText(nullToEmpty(address));
+        txtReason.setText(nullToEmpty(reason));
+        if (startAt != null) {
+            txtApptDate.setText(startAt.toLocalDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+            txtApptTime.setText(startAt.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")));
+            txtTime.setText(startAt.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")));
+        }
+        if (cbApptDoctor.getItemCount() == 0) loadAppointmentDoctors();
+        for (int i = 0; i < cbApptDoctor.getItemCount(); i++) {
+            if (cbApptDoctor.getItemAt(i).id() == doctorId) {
+                cbApptDoctor.setSelectedIndex(i);
+                break;
+            }
+        }
+        if (source != null && !source.isBlank()) cbApptSource.setSelectedItem(source);
+        lblAppointmentMode.setText("ĐANG SỬA LỊCH HẸN #" + apptId + " — Sửa trên form & bấm F2 để cập nhật (F1: tạo mới)");
+        lblAppointmentMode.setForeground(new Color(165, 78, 12));
+    }
+
+    public AppointmentDraft buildAppointmentDraft() {
+        String fullName = txtHoTen.getText().trim();
+        if (fullName.isBlank()) throw invalid("Vui lòng nhập họ và tên bệnh nhân để đặt lịch hẹn.", txtHoTen);
+        LocalDate apptDate;
+        java.time.LocalTime apptTime;
+        try {
+            apptDate = LocalDate.parse(txtApptDate.getText().trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        } catch (Exception ex) {
+            throw invalid("Ngày hẹn phải có định dạng dd/MM/yyyy.", txtApptDate);
+        }
+        try {
+            apptTime = java.time.LocalTime.parse(txtApptTime.getText().trim(), DateTimeFormatter.ofPattern("HH:mm"));
+        } catch (Exception ex) {
+            throw invalid("Giờ hẹn phải có định dạng HH:mm (ví dụ 08:30).", txtApptTime);
+        }
+        if (cbApptDoctor.getItemCount() == 0) loadAppointmentDoctors();
+        DoctorOption doc = (DoctorOption) cbApptDoctor.getSelectedItem();
+        int docId = doc != null ? doc.id() : 2;
+        LocalDate dob = null;
+        try { dob = readDate("Ngày sinh", false, txtDay, txtMonth, txtYear); } catch (Exception ignored) {}
+        String gender = switch (Objects.toString(cbGioiTinh.getSelectedItem(), "")) {
+            case "Nữ" -> "F";
+            case "Nam" -> "M";
+            default -> "O";
+        };
+        return new AppointmentDraft(
+                editingAppointmentId, patientId, txtMaBn.getText().trim(), fullName, gender, dob,
+                txtPhone.getText().trim(), txtCccd.getText().trim(), lblAddress.getText().trim(),
+                txtReason.getText().trim(), LocalDateTime.of(apptDate, apptTime), docId,
+                Objects.toString(cbApptSource.getSelectedItem(), "LE_TAN")
+        );
+    }
+
+    private void loadAppointmentDoctors() {
+        cbApptDoctor.removeAllItems();
+        try {
+            for (var doctor : LichHenTiepDonRepository.loadDoctors()) {
+                cbApptDoctor.addItem(new DoctorOption(doctor.id(), doctor.code() + " - " + doctor.name()));
+            }
+        } catch (Exception ignored) {
+        }
+        if (cbApptDoctor.getItemCount() == 0) {
+            cbApptDoctor.addItem(new DoctorOption(2, "BS0001 - Nguyễn Văn Tiến"));
+            cbApptDoctor.addItem(new DoctorOption(5, "BS0002 - Trần Minh Đức"));
+        }
     }
 
     public RegisterBenhNhanCommand toRegisterCommand(PhanQuyenNguCanh authorizationContext,
