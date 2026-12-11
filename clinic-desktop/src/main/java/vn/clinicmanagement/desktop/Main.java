@@ -3,6 +3,7 @@ package vn.clinicmanagement.desktop;
 import vn.clinicmanagement.desktop.modules.auth.DangNhapBieuMau;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
+import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuDiCuChay;
 
 import javax.swing.*;
 import java.lang.reflect.InvocationTargetException;
@@ -18,6 +19,8 @@ public final class Main {
 
         // Áp font chuẩn lên mọi thành phần Swing SAU khi đã chọn Look and Feel
         UngDungPhongChu.installGlobally();
+
+        CoSoDuLieuDiCuChay.runMigrations();
 
         // Khởi chạy cửa sổ đăng nhập trên Swing Event Dispatch Thread (EDT)
         SwingUtilities.invokeLater(() -> {

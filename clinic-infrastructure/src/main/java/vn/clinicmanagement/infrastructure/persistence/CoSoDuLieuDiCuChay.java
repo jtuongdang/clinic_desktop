@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  * 
  * Chức năng:
  * 1. Tự động khởi tạo bảng theo dõi phiên bản: `__schema_migrations`.
- * 2. Tự động quét và thực thi tuần tự các file migration trong `migrations/`:
+ * 2. Thực thi tuần tự các file đã đăng ký trong `migrations/`:
  *    - V1__Initial_Clinic_Schema.sql (Khởi tạo toàn bộ cấu trúc bảng, PK, FK, Index)
  *    - V2__Seed_Initial_Data.sql (Nạp dữ liệu danh mục ban đầu)
  *    - V3__Repair_Demo_Account_Passwords.sql (Sửa hash tài khoản demo)
@@ -71,7 +71,12 @@ public class CoSoDuLieuDiCuChay {
             "migrations/V27__Inventory_Operation_Payload_Fingerprint.sql",
             "migrations/V28__Service_Consumption_And_Demand_Model.sql",
             "migrations/V29__Service_Consumption_Permissions.sql",
-            "migrations/V30__Add_Service_Hospital_And_Foreign_Prices.sql"
+            "migrations/V30__Add_Service_Hospital_And_Foreign_Prices.sql",
+            "migrations/V31__Add_PhieuThu_Report_Metadata.sql",
+            // V32–V34 chứa dữ liệu mẫu và chỉ dùng khi kiểm thử.
+            "migrations/V35__Add_Reception_Extra_Fields.sql",
+            "migrations/V36__Add_Service_Display_Order_And_Doc_Signatures.sql",
+            "migrations/V37__Grant_Admin_Full_Cross_Department_Access.sql"
     };
 
     /**
