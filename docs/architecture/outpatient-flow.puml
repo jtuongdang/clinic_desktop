@@ -1,0 +1,43 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #10253B
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam ArrowColor #35638B
+skinparam sequence {
+  ParticipantBackgroundColor #EDF5FF
+  ParticipantBorderColor #376BA0
+  ActorBorderColor #355777
+  LifeLineBorderColor #88A8C5
+  GroupBorderColor #88A8C5
+  GroupBackgroundColor #EDF5FF
+}
+hide footbox
+
+actor "Người bệnh" as Patient
+participant "Đón tiếp" as Reception
+participant "Khám bệnh" as Exam
+participant "Xét nghiệm" as Lab
+participant "Thu ngân" as Cashier
+participant "Nhà thuốc" as Pharmacy
+
+Patient -> Reception : Đăng ký khám
+Reception -> Exam : Tạo lượt khám, xếp hàng theo phòng
+Patient -> Exam : Đến lượt khám
+opt Có chỉ định xét nghiệm
+    Exam -> Lab : Gửi chỉ định
+    Lab --> Exam : Trả kết quả
+end
+Exam -> Exam : Ghi chẩn đoán và xử trí
+opt Có chi phí cần thu
+    Patient -> Cashier : Đến quầy thanh toán
+    Cashier -> Cashier : Tra cứu chi phí theo lượt khám
+    Cashier --> Patient : Lập phiếu thu
+end
+opt Có đơn thuốc cần cấp
+    Exam -> Pharmacy : Chuyển đơn thuốc
+    Pharmacy -> Pharmacy : Kiểm tra đơn và điều kiện cấp
+    Pharmacy --> Patient : Cấp thuốc
+end
+@enduml
