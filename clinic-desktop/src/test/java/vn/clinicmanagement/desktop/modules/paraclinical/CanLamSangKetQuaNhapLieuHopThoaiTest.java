@@ -132,7 +132,7 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         AtomicBoolean callbackInvoked = new AtomicBoolean(false);
 
         CanLamSangKetQuaNhapLieuHopThoai dialog = new CanLamSangKetQuaNhapLieuHopThoai(
-                null, 205, "TRẦN THỊ MAI", "Sinh hóa máu", services, () -> {
+                null, 205, "TRẦN THỊ MAI", "Tổng phân tích tế bào máu", services, () -> {
                     callbackInvoked.set(true);
                     latch.countDown();
                 }
