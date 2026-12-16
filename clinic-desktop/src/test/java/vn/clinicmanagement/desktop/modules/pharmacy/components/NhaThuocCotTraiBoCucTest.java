@@ -9,7 +9,7 @@ class NhaThuocCotTraiBoCucTest {
  static {System.setProperty("java.awt.headless","true");}
  @Test void groupsCollapseIndependentlyAndStatusSelectionClearsTypeFilter()throws Exception{
   SwingUtilities.invokeAndWait(()->{
-   var panel=new NhaThuocDanhMucCayManHinh();panel.setWarehouseTitle("Nhà thuốc test");panel.updateTicketCounts(4,2,1,1);panel.updateStatusCounts(3,1,3,1,1);
+   var panel=new NhaThuocDanhMucCayDesktop();panel.setWarehouseTitle("Nhà thuốc test");panel.updateTicketCounts(4,2,1,1);panel.updateStatusCounts(3,1,3,1,1);
    var category=new AtomicReference<String>();var status=new AtomicReference<String>();
    panel.setOnCategorySelected(value->category.set(value.ticketType()));panel.setOnStatusSelected(status::set);
    panel.selectRow(2);assertEquals("XUAT_LE",category.get());

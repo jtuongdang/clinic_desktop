@@ -7,8 +7,9 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.QueryHandler;
@@ -33,11 +34,11 @@ public final class GetSapToiLichHenHandler
     private static final Set<String> ALLOWED_ROLES = Set.of("RECEPTIONIST", "DOCTOR", "ADMIN");
 
     private final ILichHenRepository appointmentRepository;
-    private final KiemToanWriteCongKetNoi auditWritePort;
+    private final KiemToanWriteConnection auditWritePort;
 
     public GetSapToiLichHenHandler(
             ILichHenRepository appointmentRepository,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            KiemToanWriteConnection auditWritePort) {
         this.appointmentRepository = Objects.requireNonNull(appointmentRepository, "appointmentRepository");
         this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }
@@ -160,26 +161,9 @@ public final class GetSapToiLichHenHandler
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int patientId) {
         if (auditWritePort == null || context == null) return;
-        String workstationId = (actor != null) ? actor.workstationId() : null;
-        UUID correlationId = (actor != null && actor.correlationId() != null) ? actor.correlationId()
-                : (context.sessionId() != null ? context.sessionId() : UUID.randomUUID());
-
-        HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                normalizeRoleCode(context.roleCode()),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.PATIENT_VIEW,
-                KiemToanTaiNguyenLoai.PATIENT,
-                patientId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                workstationId,
-                correlationId
-        );
-        auditWritePort.appendIndependently(entry);
+        HandlerKiemToanHoTro.appendIndependent(auditWritePort, context, actor,
+                KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.PATIENT, patientId,
+                KiemToanKetQua.SUCCESS, null);
     }
 
     private LichHenTongHopDuLieu toSummaryDto(LichHen entity) {

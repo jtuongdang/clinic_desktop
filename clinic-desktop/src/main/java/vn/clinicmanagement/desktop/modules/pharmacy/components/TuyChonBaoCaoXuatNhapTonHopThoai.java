@@ -119,26 +119,32 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         add(bottom, BorderLayout.SOUTH);
     }
 
+    // Gán đóng thao tác
     public void setCloseAction(Runnable closeAction) {
         this.closeAction = closeAction;
     }
 
+    // Lấy nút ok
     public JButton getBtnOk() {
         return btnOk;
     }
 
+    // Lấy chk include đã khóa
     public JCheckBox getChkIncludeLocked() {
         return chkIncludeLocked;
     }
 
+    // Lấy cbo in mode
     public JComboBox<String> getCboPrintMode() {
         return cboPrintMode;
     }
 
+    // Lấy rad kho
     public JRadioButton getRadWarehouse() {
         return radWarehouse;
     }
 
+    // Dựng thời gian mục
     private JPanel buildTimeSection(LocalDateTime initialFrom, LocalDateTime initialTo) {
         JPanel panel = createTitledPanel("Thời gian lấy báo cáo");
         panel.setLayout(new BorderLayout(12, 0));
@@ -205,6 +211,7 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         return panel;
     }
 
+    // Dựng nhóm mục
     private JPanel buildGroupSection() {
         JPanel panel = createTitledPanel("Nhóm dữ liệu");
         panel.setLayout(new GridBagLayout());
@@ -239,6 +246,7 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         return panel;
     }
 
+    // Dựng các tùy chọn mục
     private JPanel buildOptionsSection() {
         JPanel panel = createTitledPanel("Tùy chọn");
         panel.setLayout(new GridBagLayout());
@@ -283,12 +291,14 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         return panel;
     }
 
+    // Gán ngày preset
     private void setDatePreset(LocalDate from, LocalDate to) {
         radRange.setSelected(true);
         txtFrom.setText(from.atStartOfDay().format(FMT));
         txtTo.setText(LocalDateTime.of(to, LocalTime.of(23, 59)).format(FMT));
     }
 
+    // Chọn hàm cung cấp dữ liệu bộ lọc
     private void chooseSupplierFilter() {
         var auth = KhamBenhPhienNguCanh.current();
         List<FilterItem> items = (reportRead != null && auth != null) ? reportRead.getSuppliers(auth.facilityId()) : List.of();
@@ -297,6 +307,7 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         if (picked != null) supplierFilter = picked;
     }
 
+    // Chọn actor bộ lọc
     private void chooseActorFilter() {
         var auth = KhamBenhPhienNguCanh.current();
         List<FilterItem> items = (reportRead != null && auth != null) ? reportRead.getActors(auth.facilityId()) : List.of();
@@ -305,12 +316,14 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         if (picked != null) actorFilter = picked;
     }
 
+    // Chọn mã nguồn bộ lọc
     private void chooseSourceFilter() {
         String picked = promptFilterValue("Lọc theo nguồn nhập", "Chọn hoặc nhập trạng thái/nguồn nhập (để trống = tất cả):",
                 List.of("", "HOAN_THANH", "DA_DUYET", "NHAP_NCC"), sourceFilter);
         if (picked != null) sourceFilter = picked;
     }
 
+    // Chọn warehouses
     private void chooseWarehouses() {
         var auth = KhamBenhPhienNguCanh.current();
         List<FilterItem> items = (reportRead != null && auth != null) ? reportRead.getWarehouses(auth.facilityId()) : List.of();
@@ -336,6 +349,7 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         }
     }
 
+    // Hỏi xác nhận bộ lọc giá trị
     private String promptFilterValue(String title, String message, List<String> suggestions, String currentValue) {
         JComboBox<String> combo = new JComboBox<>();
         combo.setEditable(true);
@@ -352,6 +366,7 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         return Objects.toString(combo.getEditor().getItem(), "").trim();
     }
 
+    // Xác nhận
     private void confirm() {
         LocalDateTime[] range;
         try {
@@ -402,6 +417,7 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         confirmListener.onConfirm(range[0], range[1], options);
     }
 
+    // Xác định ngày khoảng thời gian
     private LocalDateTime[] resolveDateRange() {
         if (radMonth.isSelected()) {
             int month = cboMonth.getSelectedIndex() + 1;
@@ -426,10 +442,12 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         }
     }
 
+    // Phân tích năm
     private static int parseYear(String label) {
         return Integer.parseInt(Objects.toString(label, "2023").replace("Năm", "").trim());
     }
 
+    // Tạo titled khung
     private static JPanel createTitledPanel(String title) {
         JPanel p = new JPanel();
         p.setOpaque(false);
@@ -444,6 +462,7 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         return p;
     }
 
+    // Định kiểu giao diện nút chọn
     private static void styleRadio(JRadioButton... radios) {
         for (JRadioButton r : radios) {
             r.setOpaque(false);
@@ -451,12 +470,14 @@ public final class TuyChonBaoCaoXuatNhapTonHopThoai extends JPanel {
         }
     }
 
+    // Tạo link
     private static JLabel createLink(String text, Runnable action) {
         JLabel link = new JLabel("<html><u>" + text + "</u></html>");
         link.setFont(UngDungPhongChu.BODY);
         link.setForeground(LINK_BLUE);
         link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         link.addMouseListener(new MouseAdapter() {
+            // Xử lý khi người dùng nhấn chuột
             @Override
             public void mouseClicked(MouseEvent e) {
                 action.run();

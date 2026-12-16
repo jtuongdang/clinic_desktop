@@ -1,8 +1,8 @@
 package vn.clinicmanagement.desktop.modules.examination.components;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -25,6 +25,7 @@ public final class KhamBenhManHinhIconVaRenderer {
         tabs.setBackground(new Color(230, 238, 248));
         tabs.setBorder(new EmptyBorder(0, 0, 0, 0));
         tabs.setUI(new BasicTabbedPaneUI() {
+            // Cài đặt defaults
             @Override
             protected void installDefaults() {
                 super.installDefaults();
@@ -34,6 +35,7 @@ public final class KhamBenhManHinhIconVaRenderer {
                 contentBorderInsets = new Insets(1, 0, 0, 0);
             }
 
+            // Vẽ thẻ area
             @Override
             protected void paintTabArea(Graphics g, int tabPlacement, int selectedIndex) {
                 g.setColor(new Color(224, 235, 248));
@@ -41,6 +43,7 @@ public final class KhamBenhManHinhIconVaRenderer {
                 super.paintTabArea(g, tabPlacement, selectedIndex);
             }
 
+            // Vẽ thẻ nền
             @Override
             protected void paintTabBackground(Graphics g, int tabPlacement, int tabIndex, int x, int y, int w, int h, boolean isSelected) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -54,12 +57,14 @@ public final class KhamBenhManHinhIconVaRenderer {
                 g2.dispose();
             }
 
+            // Vẽ thẻ đường viền
             @Override
             protected void paintTabBorder(Graphics g, int tabPlacement, int tabIndex, int x, int y, int w, int h, boolean isSelected) {
                 g.setColor(isSelected ? new Color(210, 175, 110) : new Color(195, 206, 222));
                 g.drawRect(x, isSelected ? y : y + 2, w - 1, isSelected ? h - 1 : h - 3);
             }
 
+            // Vẽ nội dung đường viền
             @Override
             protected void paintContentBorder(Graphics g, int tabPlacement, int selectedIndex) {
                 g.setColor(new Color(185, 198, 218));
@@ -67,6 +72,7 @@ public final class KhamBenhManHinhIconVaRenderer {
                 g.drawLine(0, topY, tabPane.getWidth(), topY);
             }
 
+            // Vẽ tiêu điểm chỉ số xét nghiệm
             @Override
             protected void paintFocusIndicator(Graphics g, int tabPlacement, Rectangle[] rects, int tabIndex, Rectangle iconRect, Rectangle textRect, boolean isSelected) {
             }
@@ -79,6 +85,7 @@ public final class KhamBenhManHinhIconVaRenderer {
         private AdminPatientItem item;
         private boolean selected;
 
+        // Hiển thị nội dung từng ô trong bảng
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             this.item = value instanceof AdminPatientItem ? (AdminPatientItem) value : null;
@@ -86,6 +93,7 @@ public final class KhamBenhManHinhIconVaRenderer {
             return this;
         }
 
+        // Vẽ giao diện thành phần
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -140,6 +148,7 @@ public final class KhamBenhManHinhIconVaRenderer {
         private AdminPatientItem item;
         private boolean selected;
 
+        // Hiển thị nội dung từng ô trong bảng
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             this.item = value instanceof AdminPatientItem ? (AdminPatientItem) value : null;
@@ -147,6 +156,7 @@ public final class KhamBenhManHinhIconVaRenderer {
             return this;
         }
 
+        // Vẽ giao diện thành phần
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -187,6 +197,7 @@ public final class KhamBenhManHinhIconVaRenderer {
             this.status = status != null ? status.trim().toUpperCase(Locale.ROOT) : "";
         }
 
+        // Vẽ giao diện thành phần
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -201,7 +212,7 @@ public final class KhamBenhManHinhIconVaRenderer {
             } else if ("CHO_CLS".equals(status)) {
                 g2.setColor(new Color(111, 66, 193));
                 g2.fillOval(cx, cy, 12, 12);
-            } else if (KhamBenhManHinh.isCompletedOrCancelledVisitStatus(status)) {
+            } else if (KhamBenhDesktop.isCompletedOrCancelledVisitStatus(status)) {
                 g2.setColor(new Color(36, 160, 175));
                 g2.fillOval(cx, cy, 12, 12);
                 g2.setColor(Color.WHITE);
@@ -221,6 +232,7 @@ public final class KhamBenhManHinhIconVaRenderer {
         @Override public int getIconWidth() { return 12; }
         @Override public int getIconHeight() { return 12; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -239,6 +251,7 @@ public final class KhamBenhManHinhIconVaRenderer {
         @Override public int getIconWidth() { return 12; }
         @Override public int getIconHeight() { return 14; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -253,6 +266,7 @@ public final class KhamBenhManHinhIconVaRenderer {
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -269,6 +283,7 @@ public final class KhamBenhManHinhIconVaRenderer {
         @Override public int getIconWidth() { return 12; }
         @Override public int getIconHeight() { return 12; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             g.setColor(new Color(80, 120, 170));
@@ -289,6 +304,7 @@ public final class KhamBenhManHinhIconVaRenderer {
         @Override public int getIconWidth() { return 26; }
         @Override public int getIconHeight() { return 24; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();

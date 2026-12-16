@@ -43,10 +43,10 @@ public class CoSoDuLieuResetCongCu {
     };
 
     public static boolean resetTransactionalData() {
-        return resetTransactionalData(CoSoDuLieuKetNoi::getConnection);
+        return resetTransactionalData(SqlConnection::getConnection);
     }
 
-    public static boolean resetTransactionalData(CoSoDuLieuKetNoi.ConnectionSupplier connectionSupplier) {
+    public static boolean resetTransactionalData(SqlConnection.ConnectionSupplier connectionSupplier) {
         System.out.println("=================================================================");
         System.out.println(" BẮT ĐẦU DỌN DẸP DỮ LIỆU GIAO DỊCH TEST TRONG CƠ SỞ DỮ LIỆU");
         System.out.println("=================================================================");

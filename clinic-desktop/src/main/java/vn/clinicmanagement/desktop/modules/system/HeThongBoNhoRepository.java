@@ -24,8 +24,9 @@ public class HeThongBoNhoRepository implements IHeThongRepository {
         seedDefaults();
     }
 
+    // Xử lý seed defaults
     private void seedDefaults() {
-        addParam("CLINIC_NAME", "Phòng Khám Đa Khoa EHC", "Tên cơ sở phòng khám", "Tên đơn vị phòng khám");
+        addParam("CLINIC_NAME", "Phòng Khám Đa Khoa JTuongTech", "Tên cơ sở phòng khám", "Tên đơn vị phòng khám");
         addParam("MAX_QUEUE_PER_DAY", "150", "Số lượt khám tối đa / ngày", "Giới hạn số lượng bệnh nhân tiếp nhận");
         addParam("SESSION_TIMEOUT_MINUTES", "30", "Thời gian hết hạn phiên (phút)", "Thời gian tự động khóa tài khoản");
         addParam("DEFAULT_EXAM_PRICE", "150000", "Giá khám mặc định (VNĐ)", "Đơn giá khám ban đầu");
@@ -38,6 +39,7 @@ public class HeThongBoNhoRepository implements IHeThongRepository {
         addPerm(1, "BILLING", HanhDongQuyen.XEM, PhamViDuLieu.TOAN_HE_THONG, true);
     }
 
+    // Thêm param
     public void addParam(String code, String value, String name, String desc) {
         ThamSoHeThong p = new ThamSoHeThong();
         p.setMaThamSo(code);
@@ -47,6 +49,7 @@ public class HeThongBoNhoRepository implements IHeThongRepository {
         parameters.put(code, p);
     }
 
+    // Thêm perm
     public void addPerm(int roleId, String module, HanhDongQuyen action, PhamViDuLieu scope, boolean allowed) {
         MaTranPhanQuyen perm = new MaTranPhanQuyen();
         perm.setMaVaiTro(roleId);
@@ -57,22 +60,26 @@ public class HeThongBoNhoRepository implements IHeThongRepository {
         permissions.add(perm);
     }
 
+    // Lấy matrix theo vai trò mã định danh
     @Override
     public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
         return permissions.stream().filter(p -> p.getMaVaiTro() == roleId).toList();
     }
 
+    // Lấy hệ thống parameter giá trị
     @Override
     public Optional<String> getSystemParameterValue(String key) {
         ThamSoHeThong p = parameters.get(key);
         return p != null ? Optional.ofNullable(p.getGiaTri()) : Optional.empty();
     }
 
+    // Lấy tất cả hệ thống parameters
     @Override
     public List<ThamSoHeThong> getAllSystemParameters() {
         return new ArrayList<>(parameters.values());
     }
 
+    // Cập nhật hệ thống parameter
     @Override
     public void updateSystemParameter(String key, String value, Integer updatedBy) {
         ThamSoHeThong p = parameters.get(key);

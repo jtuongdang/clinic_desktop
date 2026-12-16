@@ -3,9 +3,8 @@ package vn.clinicmanagement.infrastructure.persistence.identity;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.identity.NhanVien;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Proxy;
@@ -24,15 +23,14 @@ class NhanVienRepositoryTest {
     @Test
     void successfulDeleteAdvancesDatabaseAndEntityVersionsOnce() {
         SyntheticJdbc jdbc = new SyntheticJdbc(4, true);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
         NhanVienRepository repository = new NhanVienRepository(
-                new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
+                new JdbcConnectionProvider(transactions));
         NhanVien employee = employee(42, 4L);
 
         KetQua<Integer> result = transactions.inTransaction(() -> {
             repository.delete(employee);
-            return KetQua.success(unitOfWork.saveChanges());
+            return KetQua.success(1);
         });
 
         assertTrue(result.isSuccess());
@@ -46,10 +44,9 @@ class NhanVienRepositoryTest {
     @Test
     void staleDeleteLeavesDatabaseAndEntityStateUnchanged() {
         SyntheticJdbc jdbc = new SyntheticJdbc(5, true);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
         NhanVienRepository repository = new NhanVienRepository(
-                new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
+                new JdbcConnectionProvider(transactions));
         NhanVien employee = employee(42, 4L);
 
         KetQua<Integer> result = transactions.inTransaction(() -> {
@@ -59,7 +56,7 @@ class NhanVienRepositoryTest {
             } catch (IllegalStateException conflict) {
                 assertEquals("Nhân viên không tồn tại hoặc dữ liệu đã được cập nhật bởi người khác.",
                         conflict.getMessage());
-                return KetQua.success(unitOfWork.saveChanges());
+                return KetQua.success(0);
             }
         });
 
@@ -74,10 +71,9 @@ class NhanVienRepositoryTest {
     @Test
     void missingOutputIdFailsBeforeRecordingUnitOfWorkChange() {
         SyntheticJdbc jdbc = new SyntheticJdbc(0, false);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
         NhanVienRepository repository = new NhanVienRepository(
-                new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
+                new JdbcConnectionProvider(transactions));
         NhanVien employee = new NhanVien();
 
         KetQua<Integer> result = transactions.inTransaction(() -> {
@@ -86,7 +82,7 @@ class NhanVienRepositoryTest {
                 throw new AssertionError("Expected missing OUTPUT INSERTED.id failure.");
             } catch (IllegalStateException failure) {
                 assertEquals("Không nhận được ID nhân viên sau khi lưu.", failure.getMessage());
-                return KetQua.success(unitOfWork.saveChanges());
+                return KetQua.success(0);
             }
         });
 
@@ -103,7 +99,7 @@ class NhanVienRepositoryTest {
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
-            JdbcUnitOfWork unitOfWork, Connection connection) {
+            Connection connection) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
@@ -112,9 +108,9 @@ class NhanVienRepositoryTest {
                     new Class<?>[]{supplierType},
                     (proxy, method, args) -> connection);
             Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+                    .getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }

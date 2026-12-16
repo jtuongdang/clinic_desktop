@@ -11,12 +11,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.HuongXuTri;
 import vn.clinicmanagement.domain.common.enums.KetQuaDieuTri;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -77,14 +77,14 @@ class CompleteKhamHandlerTest {
             }
             return null;
         });
-        GiaoDichRanhGioi transactionBoundary = new GiaoDichRanhGioi() {
+        TransactionBoundary transactionBoundary = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 transactionCalls.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteCongKetNoi audit = new KiemToanWriteCongKetNoi() {
+        KiemToanWriteConnection audit = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
                 transactionalAudits.add(entry);
@@ -238,20 +238,23 @@ class CompleteKhamHandlerTest {
     }
 
     @Test
-    void persistsBhxhLeaveDaysHospitalizationTypeAndCustomTimestamp() {
-        visit.setThoiGianBatDauKham(java.time.LocalDateTime.now().minusMinutes(30));
-        java.time.LocalDateTime customTime = java.time.LocalDateTime.now().minusMinutes(5).withNano(0);
-        KetQua<CompleteKhamBienNhan> result = handler.handle(new CompleteKhamCommand(
-                VISIT_ID, DOCTOR_ID, KetQuaDieuTri.DO_GIAM, HuongXuTri.CAP_GIAY_TO,
-                "Cấp giấy nghỉ ốm BHXH", null, customTime,
-                vn.clinicmanagement.domain.common.enums.HinhThucDieuTri.NOI_TRU,
-                "Nhập viện - Khoa Nhi", 5, DOCTOR_CONTEXT));
-
-        assertTrue(result.isSuccess());
-        assertEquals(customTime, visit.getThoiGianKetThucKham());
-        assertEquals(vn.clinicmanagement.domain.common.enums.HinhThucDieuTri.NOI_TRU, visit.getHinhThucDieuTri());
-        assertEquals("Nhập viện - Khoa Nhi", visit.getHuongDieuTri());
+    void hidesUnimplementedPaperworkWithoutChangingTheRecord() {
+        visit.setSoNgayNghiHuongBHXH(5);
+        var result = handler.handle(new CompleteKhamCommand(VISIT_ID, DOCTOR_ID, null,
+                HuongXuTri.CAP_GIAY_TO, "", null, DOCTOR_CONTEXT));
+        assertFailure(result, "UNSUPPORTED_DISPOSITION");
         assertEquals(5, visit.getSoNgayNghiHuongBHXH());
+        assertEquals(TrangThaiLuotKham.DANG_KHAM, visit.getTrangThai());
+        assertEquals(0, visitUpdates.get());
+    }
+
+    @Test
+    void rejectsDeathResultWhenDischargeIsSelected() {
+        var result = handler.handle(new CompleteKhamCommand(VISIT_ID, DOCTOR_ID, KetQuaDieuTri.TU_VONG,
+                HuongXuTri.CHO_VE_TOA, "", null, DOCTOR_CONTEXT));
+        assertFailure(result, "INCONSISTENT_DISPOSITION");
+        assertEquals(TrangThaiLuotKham.DANG_KHAM, visit.getTrangThai());
+        assertEquals(0, visitUpdates.get());
     }
 
     @Test
@@ -344,6 +347,8 @@ class CompleteKhamHandlerTest {
 
     private static LuotKham createVisit(TrangThaiLuotKham state) {
         LuotKham result = new LuotKham();
+        result.setMaCoSo(FACILITY_ID);
+        result.setMaKhoa(DEPARTMENT_ID);
         result.setId(VISIT_ID);
         result.setTrangThai(state);
         return result;

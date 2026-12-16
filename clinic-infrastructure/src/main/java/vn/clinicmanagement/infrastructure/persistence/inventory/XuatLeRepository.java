@@ -3,24 +3,25 @@ package vn.clinicmanagement.infrastructure.persistence.inventory;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.*;
 import vn.clinicmanagement.application.inventory.retail.XuatLe;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.math.BigDecimal;
 import java.sql.*;
 import java.util.*;
 
 public final class XuatLeRepository implements XuatLe {
-    private final JdbcKetNoiNhaCungCap connections;
-    private final GiaoDichRanhGioi transactions;
+    private final JdbcConnectionProvider connections;
+    private final TransactionBoundary transactions;
 
-    public XuatLeRepository(JdbcKetNoiNhaCungCap connections, GiaoDichRanhGioi transactions) {
+    public XuatLeRepository(JdbcConnectionProvider connections, TransactionBoundary transactions) {
         this.connections = connections;
         this.transactions = transactions;
     }
 
     @Override public List<Warehouse> warehouses(PhanQuyenNguCanh auth) {
         if (!XuatLe.permitted(auth)) return List.of();
-        String sql = "SELECT id,tenKho FROM Kho WHERE maCoSo=? AND isDeleted=0 AND trangThai='HOAT_DONG' ORDER BY tenKho,id";
+        String sql = "SELECT id,tenKho FROM Kho WHERE maCoSo=? AND isDeleted=0 AND trangThai='HOAT_DONG' "
+                + "AND loaiKho IN ('KHO_TONG','TONG_HOP') ORDER BY tenKho,id";
         try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1,auth.facilityId());
             var result = new ArrayList<Warehouse>();
@@ -38,26 +39,63 @@ public final class XuatLeRepository implements XuatLe {
                        i.hangSanXuat,i.soDangKy,t.soLo,t.hanSuDung,t.soLuongTon,t.giaNhap,t.giaBan,i.thongTinThuoc
                 FROM TonKho t JOIN Item i ON t.maItem=i.id JOIN Kho k ON t.maKho=k.id
                 WHERE k.maCoSo=? AND k.id=? AND k.trangThai='HOAT_DONG' AND k.isDeleted=0
-                  AND i.isDeleted=0 AND i.hoatDong=1 AND i.loaiItem='THUOC' AND t.isDeleted=0
+                  AND k.loaiKho IN ('KHO_TONG','TONG_HOP')
+                  AND i.isDeleted=0 AND i.hoatDong=1 AND t.isDeleted=0
                   AND t.hanSuDung>=CAST(GETDATE() AS date) AND t.soLuongTon>0
                 ORDER BY i.tenItem,t.hanSuDung,t.id
                 """;
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1,auth.facilityId()); ps.setInt(2,warehouseId);
+        try (var lease = connections.acquire()) {
+            Connection conn = lease.connection();
+            Map<Integer, List<UnitOption>> conversions = loadUnitConversions(conn);
             var result = new ArrayList<Lot>();
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    var form = NhaThuocDanhSachRepository.decodeDrugForm(rs.getString(16));
-                    String vat = form.getOrDefault("vatBan","").trim();
-                    result.add(new Lot(rs.getInt(1),rs.getInt(2),rs.getString(3),rs.getString(4),rs.getString(5),
-                            rs.getString(6),rs.getString(7),rs.getString(8),rs.getString(9),rs.getString(10),
-                            rs.getString(11),rs.getDate(12).toLocalDate(),rs.getBigDecimal(13),rs.getBigDecimal(14),
-                            rs.getBigDecimal(15),vat.isEmpty()?BigDecimal.ZERO:new BigDecimal(vat.replace(',','.')),
-                            form.getOrDefault("maVach",""),form.getOrDefault("huongDan","")));
+            try (var ps = conn.prepareStatement(sql)) {
+                ps.setInt(1,auth.facilityId()); ps.setInt(2,warehouseId);
+                try (var rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        var form = NhaThuocDanhSachRepository.decodeDrugForm(rs.getString(16));
+                        String vat = form.getOrDefault("vatBan","").trim();
+                        int itemId = rs.getInt(2);
+                        String baseUnit = rs.getString(5);
+                        BigDecimal basePrice = rs.getBigDecimal(15);
+                        List<UnitOption> units = new ArrayList<>();
+                        units.add(new UnitOption(baseUnit, BigDecimal.ONE, basePrice, true));
+                        for (UnitOption extra : conversions.getOrDefault(itemId, List.of())) {
+                            if (!extra.unit().equalsIgnoreCase(baseUnit)) {
+                                BigDecimal effectivePrice = extra.sellPrice().signum() > 0
+                                        ? extra.sellPrice()
+                                        : basePrice.multiply(extra.ratio()).setScale(2, java.math.RoundingMode.HALF_UP);
+                                units.add(new UnitOption(extra.unit(), extra.ratio(), effectivePrice, false));
+                            }
+                        }
+                        result.add(new Lot(rs.getInt(1),itemId,rs.getString(3),rs.getString(4),baseUnit,
+                                rs.getString(6),rs.getString(7),rs.getString(8),rs.getString(9),rs.getString(10),
+                                rs.getString(11),rs.getDate(12).toLocalDate(),rs.getBigDecimal(13),rs.getBigDecimal(14),
+                                basePrice,vat.isEmpty()?BigDecimal.ZERO:new BigDecimal(vat.replace(',','.')),
+                                form.getOrDefault("maVach",""),form.getOrDefault("huongDan",""),units));
+                    }
                 }
             }
             return result;
         } catch (SQLException | java.io.IOException ex) { throw new IllegalStateException("Không tải được lô thuốc.",ex); }
+    }
+
+    private static Map<Integer, List<UnitOption>> loadUnitConversions(Connection conn) throws SQLException {
+        String sql = "SELECT maItem, tenDonVi, tyLeQuyDoi, giaBan FROM dbo.DonViTinhQuyDoi "
+                + "WHERE isDeleted=0 AND tyLeQuyDoi > 0 ORDER BY maItem, tyLeQuyDoi, id";
+        Map<Integer, List<UnitOption>> map = new HashMap<>();
+        try (var ps = conn.prepareStatement(sql); var rs = ps.executeQuery()) {
+            while (rs.next()) {
+                int itemId = rs.getInt(1);
+                String unit = rs.getString(2);
+                BigDecimal ratio = rs.getBigDecimal(3);
+                BigDecimal price = rs.getBigDecimal(4);
+                if (unit != null && !unit.isBlank() && ratio != null && ratio.signum() > 0) {
+                    map.computeIfAbsent(itemId, k -> new ArrayList<>())
+                            .add(new UnitOption(unit, ratio, price != null ? price : BigDecimal.ZERO, false));
+                }
+            }
+        }
+        return map;
     }
 
     @Override public KetQua<String> save(Ticket ticket, PhanQuyenNguCanh auth) {
@@ -93,7 +131,8 @@ public final class XuatLeRepository implements XuatLe {
                     diaChiKhachLe,dienThoaiKhachLe,emailKhachLe,bacSiKe)
                 OUTPUT inserted.id
                 SELECT ?,id,'XUAT_LE','DA_XUAT',?,?,?,?,?,?,?,?,?,?,?,?
-                FROM Kho WHERE id=? AND maCoSo=? AND isDeleted=0 AND trangThai='HOAT_DONG'
+                FROM Kho WITH (HOLDLOCK) WHERE id=? AND maCoSo=? AND isDeleted=0 AND trangThai='HOAT_DONG'
+                  AND loaiKho IN ('KHO_TONG','TONG_HOP')
                 """;
         try (var ps = c.prepareStatement(sql)) {
             var buyer = t.customer();
@@ -110,41 +149,47 @@ public final class XuatLeRepository implements XuatLe {
     }
 
     private static BigDecimal takeStock(Connection c, Line l, int warehouse, int employee) throws SQLException {
+        BigDecimal baseQty = l.baseQuantity();
         String sql = """
                 UPDATE t SET soLuongTon=soLuongTon-?,version=t.version+1,updatedBy=?,updatedAt=GETDATE()
                 OUTPUT inserted.soLuongTon
                 FROM TonKho t JOIN Item i ON i.id=t.maItem
                 WHERE t.id=? AND t.maKho=? AND t.maItem=? AND t.isDeleted=0 AND t.soLuongTon>=?
                   AND t.hanSuDung>=CAST(GETDATE() AS date) AND t.giaBan=? AND i.hoatDong=1
-                  AND i.loaiItem='THUOC' AND i.isDeleted=0 AND t.soLo=? AND t.hanSuDung=?
+                  AND i.isDeleted=0 AND t.soLo=? AND t.hanSuDung=?
                 """;
         try (var ps=c.prepareStatement(sql)) {
-            ps.setBigDecimal(1,l.quantity()); ps.setInt(2,employee); ps.setInt(3,l.lot().id()); ps.setInt(4,warehouse);
-            ps.setInt(5,l.lot().itemId()); ps.setBigDecimal(6,l.quantity()); ps.setBigDecimal(7,l.lot().price());
+            ps.setBigDecimal(1,baseQty); ps.setInt(2,employee); ps.setInt(3,l.lot().id()); ps.setInt(4,warehouse);
+            ps.setInt(5,l.lot().itemId()); ps.setBigDecimal(6,baseQty); ps.setBigDecimal(7,l.lot().price());
             ps.setString(8,l.lot().batch()); ps.setDate(9,java.sql.Date.valueOf(l.lot().expiry()));
             try (var rs=ps.executeQuery()) { return rs.next()?rs.getBigDecimal(1):null; }
         }
     }
 
     private static void insertLine(Connection c,int id,Line l,int actor) throws SQLException {
+        BigDecimal baseQty = l.baseQuantity();
         try (var ps=c.prepareStatement("""
                 INSERT INTO ChiTietXuatKho(maPhieuXuat,maItem,maTonKho,soLuong,donGia,vatBanLe,mienGiamBanLe,
-                    thanhTienBanLe,huongDanBanLe,chanDoanBanLe,createdBy) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                    thanhTienBanLe,huongDanBanLe,chanDoanBanLe,donViGiaoDich,tyLeQuyDoi,soLuongGiaoDich,donGiaGiaoDich,createdBy)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """)) {
-            ps.setInt(1,id); ps.setInt(2,l.lot().itemId()); ps.setInt(3,l.lot().id()); ps.setBigDecimal(4,l.quantity());
+            ps.setInt(1,id); ps.setInt(2,l.lot().itemId()); ps.setInt(3,l.lot().id()); ps.setBigDecimal(4,baseQty);
             ps.setBigDecimal(5,l.lot().price()); ps.setBigDecimal(6,l.vat()); ps.setBigDecimal(7,l.discount());
             ps.setBigDecimal(8,l.amount()); ps.setString(9,l.directions()); ps.setString(10,l.diagnosis());
-            ps.setInt(11,actor); ps.executeUpdate();
+            ps.setString(11,l.saleUnit()); ps.setBigDecimal(12,l.conversionRatio());
+            ps.setBigDecimal(13,l.quantity()); ps.setBigDecimal(14,l.unitPrice());
+            ps.setInt(15,actor); ps.executeUpdate();
         }
     }
 
     private static void recordMovement(Connection c,Ticket t,Line l,BigDecimal remaining,int actor) throws SQLException {
+        BigDecimal baseQty = l.baseQuantity();
         try (var ps=c.prepareStatement("""
                 INSERT INTO InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,
                     tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'XUAT_LE',?,?,?,?,?)
                 """)) {
             ps.setInt(1,t.warehouseId()); ps.setInt(2,l.lot().itemId()); ps.setInt(3,l.lot().id());
-            ps.setBigDecimal(4,l.quantity().negate()); ps.setBigDecimal(5,remaining.add(l.quantity()));
+            ps.setBigDecimal(4,baseQty.negate()); ps.setBigDecimal(5,remaining.add(baseQty));
             ps.setBigDecimal(6,remaining); ps.setString(7,t.number()); ps.setInt(8,actor); ps.executeUpdate();
         }
     }

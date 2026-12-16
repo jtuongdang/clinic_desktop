@@ -117,23 +117,23 @@ class PhanQuyenDichVuTest {
         for (int state = 0; state < 9; state++) {
             Fixture fixture = new Fixture();
             fixture.session = switch (state) {
-                case 0 -> new HoatDongPhienCongKetNoi.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
+                case 0 -> new HoatDongPhienConnection.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
                         FACILITY_ID, DEPARTMENT_ID, false, true, true);
-                case 1 -> new HoatDongPhienCongKetNoi.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
+                case 1 -> new HoatDongPhienConnection.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
                         FACILITY_ID, DEPARTMENT_ID, true, false, true);
-                case 2 -> new HoatDongPhienCongKetNoi.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
+                case 2 -> new HoatDongPhienConnection.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
                         FACILITY_ID, DEPARTMENT_ID, true, true, false);
-                case 3 -> new HoatDongPhienCongKetNoi.ActiveSession(UUID.randomUUID(), EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
+                case 3 -> new HoatDongPhienConnection.ActiveSession(UUID.randomUUID(), EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
                         FACILITY_ID, DEPARTMENT_ID, true, true, true);
-                case 4 -> new HoatDongPhienCongKetNoi.ActiveSession(SESSION_ID, EMPLOYEE_ID + 1, ROLE_ID, ROLE_CODE,
+                case 4 -> new HoatDongPhienConnection.ActiveSession(SESSION_ID, EMPLOYEE_ID + 1, ROLE_ID, ROLE_CODE,
                         FACILITY_ID, DEPARTMENT_ID, true, true, true);
-                case 5 -> new HoatDongPhienCongKetNoi.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID + 1, ROLE_CODE,
+                case 5 -> new HoatDongPhienConnection.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID + 1, ROLE_CODE,
                         FACILITY_ID, DEPARTMENT_ID, true, true, true);
-                case 6 -> new HoatDongPhienCongKetNoi.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, "OTHER",
+                case 6 -> new HoatDongPhienConnection.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, "OTHER",
                         FACILITY_ID, DEPARTMENT_ID, true, true, true);
-                case 7 -> new HoatDongPhienCongKetNoi.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
+                case 7 -> new HoatDongPhienConnection.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
                         FACILITY_ID + 1, DEPARTMENT_ID, true, true, true);
-                default -> new HoatDongPhienCongKetNoi.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
+                default -> new HoatDongPhienConnection.ActiveSession(SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE,
                         FACILITY_ID, DEPARTMENT_ID + 1, true, true, true);
             };
             assertReason(fixture.evaluate(fixture.request(MODULE, HanhDongQuyen.XEM,
@@ -367,8 +367,8 @@ class PhanQuyenDichVuTest {
         return grant;
     }
 
-    private static HoatDongPhienCongKetNoi.ActiveSession activeSession(PhanQuyenNguCanh context) {
-        return new HoatDongPhienCongKetNoi.ActiveSession(context.sessionId(), context.employeeId(), context.roleId(),
+    private static HoatDongPhienConnection.ActiveSession activeSession(PhanQuyenNguCanh context) {
+        return new HoatDongPhienConnection.ActiveSession(context.sessionId(), context.employeeId(), context.roleId(),
                 context.roleCode(), context.facilityId(), context.departmentId(), true, true, true);
     }
 
@@ -380,7 +380,7 @@ class PhanQuyenDichVuTest {
                 "Synthetic Facility", DEPARTMENT_ID, "Synthetic Department"));
         private List<MaTranPhanQuyen> grants = List.of(grant(ROLE_ID, MODULE,
                 HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG));
-        private HoatDongPhienCongKetNoi.ActiveSession session = activeSession(context);
+        private HoatDongPhienConnection.ActiveSession session = activeSession(context);
         private boolean sessionFailure;
         private boolean employeeFailure;
         private boolean rolesFailure;
@@ -391,7 +391,7 @@ class PhanQuyenDichVuTest {
 
         private Fixture() {
             employee.setId(EMPLOYEE_ID);
-            HoatDongPhienCongKetNoi sessionPort = sessionId -> {
+            HoatDongPhienConnection sessionPort = sessionId -> {
                 if (sessionFailure) throw new IllegalStateException("synthetic session failure");
                 return Optional.ofNullable(session);
             };

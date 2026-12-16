@@ -1,8 +1,8 @@
 package vn.clinicmanagement.domain.system;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import java.time.LocalDateTime;
 
-public class NhatKyHeThong extends CoSoThucThe<Integer> {
+public class NhatKyHeThong extends BaseEntity<Integer> {
     private Integer maNhanVien;
     private String hanhDong = "";
     private String chiTiet = "";

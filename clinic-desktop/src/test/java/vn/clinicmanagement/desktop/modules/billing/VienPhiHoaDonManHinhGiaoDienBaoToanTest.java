@@ -16,10 +16,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Kiểm thử bảo toàn hình học giao diện EHC HIS cho VienPhiHoaDonManHinh:
+ * Kiểm thử bảo toàn hình học giao diện EHC HIS cho VienPhiHoaDonDesktop:
  * - Split pane ngang (bệnh nhân bên trái, chi tiết dịch vụ & tổng kết bên phải)
  * - Bảng danh sách hóa đơn 13 cột mô hình (hiển thị Tên Bệnh Nhân & Tuổi)
- * - Bảng chi tiết dịch vụ 11 cột chuẩn EHC HIS
+ * - Bảng chi tiết dịch vụ 10 cột mô hình, 8 cột hiển thị
  * - Phím tắt F2 (Thu tiền), F7 (In) và nút Làm Mới
  * - Thanh tổng kết footer với các nhãn Tổng chi phí, Đã thu, Còn nợ.
  */
@@ -32,13 +32,13 @@ class VienPhiHoaDonManHinhGiaoDienBaoToanTest {
 
     private static final List<String> DETAIL_COLUMNS = List.of(
             "Tên Dịch Vụ", "Đơn Vị", "Đối Tượng", "Số Lượng", "Đơn Giá",
-            "Tỷ Lệ TT", "Thành Tiền", "BHYT Trả", "Tỷ Lệ BHTT", "BN Trả", "Đã Thu", "YC Thu"
+            "Tỷ Lệ TT", "Thành Tiền", "BHYT Trả", "Tỷ Lệ BHTT", "BN Trả"
     );
 
     @Test
     @DisplayName("Invoice table preserves read-only 13-column model schema with 2 visible patient columns")
     void invoiceTablePreservesOriginalTwelveColumnSchema() {
-        VienPhiHoaDonManHinh panel = new VienPhiHoaDonManHinh();
+        VienPhiHoaDonDesktop panel = new VienPhiHoaDonDesktop();
         TableModel model = panel.getInvoiceTableModel();
 
         assertEquals(INVOICE_COLUMNS.size(), model.getColumnCount(), "Must have exactly 13 model columns");
@@ -50,12 +50,12 @@ class VienPhiHoaDonManHinhGiaoDienBaoToanTest {
     }
 
     @Test
-    @DisplayName("Detail table preserves read-only 11-column schema")
-    void detailTablePreservesOriginalTenColumnSchema() {
-        VienPhiHoaDonManHinh panel = new VienPhiHoaDonManHinh();
+    @DisplayName("Detail table preserves read-only 10-column model schema without invoice-level payment columns")
+    void detailTablePreservesTenColumnModelSchema() {
+        VienPhiHoaDonDesktop panel = new VienPhiHoaDonDesktop();
         TableModel model = panel.getDetailTableModel();
 
-        assertEquals(DETAIL_COLUMNS.size(), model.getColumnCount(), "Must have exactly 11 columns");
+        assertEquals(DETAIL_COLUMNS.size(), model.getColumnCount(), "Must have exactly 10 model columns");
         for (int i = 0; i < DETAIL_COLUMNS.size(); i++) {
             assertEquals(DETAIL_COLUMNS.get(i), model.getColumnName(i));
             assertFalse(model.isCellEditable(0, i), "Cell must be read-only at col " + i);
@@ -65,7 +65,7 @@ class VienPhiHoaDonManHinhGiaoDienBaoToanTest {
     @Test
     @DisplayName("Center split pane preserves horizontal split orientation and resize weight")
     void centerSplitPanePreservesVerticalOrientationAndDividerLocation360() {
-        VienPhiHoaDonManHinh panel = new VienPhiHoaDonManHinh();
+        VienPhiHoaDonDesktop panel = new VienPhiHoaDonDesktop();
         List<JSplitPane> splitPanes = descendantsOfType(panel, JSplitPane.class);
 
         assertEquals(1, splitPanes.size());
@@ -79,11 +79,11 @@ class VienPhiHoaDonManHinhGiaoDienBaoToanTest {
     @Test
     @DisplayName("Toolbar preserves action buttons F2, F7, Refresh and keyboard bindings")
     void toolbarPreservesActionButtonsAndKeyBindings() {
-        VienPhiHoaDonManHinh panel = new VienPhiHoaDonManHinh();
+        VienPhiHoaDonDesktop panel = new VienPhiHoaDonDesktop();
         assertNotNull(panel.getBtnCollect());
         assertNotNull(panel.getBtnPrintSlip());
         assertNotNull(panel.getBtnRefresh());
-        assertEquals("▣  Lưu Phiếu (F2)", panel.getBtnCollect().getText());
+        assertEquals("✓  Thu Tiền (F2)", panel.getBtnCollect().getText());
         assertEquals("In", panel.getBtnPrintSlip().getText());
         assertEquals("Làm Mới", panel.getBtnRefresh().getText());
 
@@ -109,7 +109,7 @@ class VienPhiHoaDonManHinhGiaoDienBaoToanTest {
     @Test
     @DisplayName("Summary footer preserves labels and metric counters")
     void summaryFooterPreservesLabelsAndStyling() {
-        VienPhiHoaDonManHinh panel = new VienPhiHoaDonManHinh();
+        VienPhiHoaDonDesktop panel = new VienPhiHoaDonDesktop();
 
         assertNotNull(panel.getLblTotalAmount());
         assertNotNull(panel.getLblPaidAmount());

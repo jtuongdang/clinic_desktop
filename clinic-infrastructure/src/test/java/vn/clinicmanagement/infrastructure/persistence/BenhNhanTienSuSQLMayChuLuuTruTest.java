@@ -9,7 +9,7 @@ import vn.clinicmanagement.infrastructure.persistence.patient.BenhNhanRepository
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
@@ -77,7 +77,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
         );
         configureSyntheticDatabase(databaseName);
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             if (!databaseName.equals(queryString(connection, "SELECT DB_NAME()"))) {
                 throw new AssertionError(
                         "The SQL Server connection did not select the exact configured clinic_test_* database"
@@ -176,7 +176,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static void createFixture(Fixture fixture) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             try (Statement statement = connection.createStatement();
                  ResultSet result = statement.executeQuery(
                          "SELECT TOP (1) f.id AS facilityId, k.id AS departmentId, "
@@ -219,20 +219,19 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static Workflow createWorkflow(Fixture fixture) {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy(unitOfWork);
-        JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
+        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
         TienSuBenhRepository histories = new TienSuBenhRepository(connections);
-        IBenhNhanRepository patients = new BenhNhanRepository(connections, unitOfWork);
+        IBenhNhanRepository patients = new BenhNhanRepository(connections);
         JdbcKiemToanRepository audit = new JdbcKiemToanRepository(
-                connections, unitOfWork, CoSoDuLieuKetNoi::getConnection);
+                connections, SqlConnection::getConnection);
         UUID sessionId = UUID.randomUUID();
         PhanQuyenNguCanh authorizationContext = new PhanQuyenNguCanh(
                 fixture.employeeId, fixture.roleId, "DOCTOR", fixture.facilityId,
                 fixture.departmentId, sessionId);
         PhanQuyenDichVu authorization = new PhanQuyenDichVu(
                 requestedSession -> requestedSession.equals(sessionId)
-                        ? Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(
+                        ? Optional.of(new HoatDongPhienConnection.ActiveSession(
                                 sessionId, fixture.employeeId, fixture.roleId, "DOCTOR",
                                 fixture.facilityId, fixture.departmentId, true, true, true))
                         : Optional.empty(),
@@ -327,7 +326,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
                 + "AND DATEADD(MINUTE, 2, SYSUTCDATETIME()) THEN 1 ELSE 0 END AS metadataIsUtc, "
                 + "CASE WHEN updatedAt IS NOT NULL AND updatedBy=? THEN 1 ELSE 0 END AS updateActorMatches "
                 + "FROM TienSuBenh WHERE id=?";
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, workflow.employeeId());
             statement.setInt(2, historyId);
@@ -360,7 +359,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
 
     private static void assertSuccessfulAudit(
             UUID correlationId, String action, Fixture fixture, Workflow workflow) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT hanhDong, loaiDoiTuong, maDoiTuong, maNhanVien, maVaiTroCode, maCoSo, "
                              + "maKhoa, ketQua, chiTiet FROM NhatKyHeThong WHERE correlationId=?")) {
@@ -383,7 +382,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
 
     private static void assertReadAudit(UUID correlationId, Fixture fixture, Workflow workflow)
             throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT hanhDong, loaiDoiTuong, maDoiTuong, maNhanVien, maVaiTro, maVaiTroCode, "
                              + "maCoSo, maKhoa, ketQua, workstationId, occurredAtUtc, chiTiet "
@@ -419,7 +418,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
 
     private static void assertHistoryUnchangedAfterRejectedAudit(
             int historyId, UUID rejectedCorrelation) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT moTa, version FROM TienSuBenh WHERE id=?")) {
             statement.setInt(1, historyId);
@@ -443,7 +442,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
                 + "INSERT INTO TienSuBenh (maBenhNhan, loaiTienSu, moTa, maCoSo, maKhoa, createdAt, createdBy) "
                 + "OUTPUT INSERTED.id INTO @GeneratedKeys (id) "
                 + "VALUES (?, ?, ?, ?, ?, SYSUTCDATETIME(), ?); SELECT id FROM @GeneratedKeys;";
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, patientId);
             statement.setString(2, category);
@@ -471,7 +470,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static int insertIdentity(String sql, Object... values) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int index = 0; index < values.length; index++) {
                 if (values[index] instanceof Integer integer) statement.setInt(index + 1, integer);
@@ -488,7 +487,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
         String sql = "CREATE TRIGGER dbo.[" + triggerName + "] ON dbo.NhatKyHeThong AFTER INSERT AS "
                 + "BEGIN SET NOCOUNT ON; IF EXISTS (SELECT 1 FROM inserted WHERE correlationId=N'"
                 + correlationId + "') THROW 51020, 'Synthetic patient-history audit rejection.', 1; END";
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              Statement statement = connection.createStatement()) {
             if (queryCount(connection, "SELECT COUNT(*) FROM sys.triggers WHERE name=N'"
                     + triggerName + "'") != 0) {
@@ -501,7 +500,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     private static void cleanup(Fixture fixture, String triggerName, boolean triggerInstalled) {
         SQLException cleanupFailure = null;
         if (triggerInstalled) {
-            try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+            try (Connection connection = SqlConnection.getConnection();
                  Statement statement = connection.createStatement()) {
                 statement.execute("DROP TRIGGER dbo.[" + triggerName + "]");
             } catch (SQLException exception) {
@@ -509,7 +508,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
             }
         }
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             for (int historyId : fixture.historyIds) {
                 executeUpdate(connection, "DELETE FROM TienSuBenh WHERE id=?", historyId);
             }
@@ -540,7 +539,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static void executeUpdate(String sql, int id) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             executeUpdate(connection, sql, id);
         }
     }
@@ -576,8 +575,8 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
                     "The ignored local db.properties must contain a SQL Server URL without embedded credentials.");
         }
         String serverUrl = DATABASE_OPTION_PATTERN.matcher(baseUrl).replaceAll("").replaceFirst(";+$", "");
-        CoSoDuLieuKetNoi.setConnectionString("");
-        CoSoDuLieuKetNoi.configure(serverUrl + ";databaseName=" + databaseName, username, password);
+        SqlConnection.setConnectionString("");
+        SqlConnection.configure(serverUrl + ";databaseName=" + databaseName, username, password);
     }
 
     private static Properties loadLocalProperties() {
@@ -646,7 +645,7 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static int queryCountByString(String sql, String value) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, value);
             try (ResultSet result = statement.executeQuery()) {

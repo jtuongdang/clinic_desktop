@@ -6,7 +6,7 @@ import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
@@ -25,9 +25,9 @@ public final class GetMatHangDanhMucHandler
     private static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "PHARMACIST", "DOCTOR", "RECEPTIONIST");
 
     private final IKhoRepository inventoryRepository;
-    private final KiemToanWriteCongKetNoi audit;
+    private final KiemToanWriteConnection audit;
 
-    public GetMatHangDanhMucHandler(IKhoRepository inventoryRepository, KiemToanWriteCongKetNoi audit) {
+    public GetMatHangDanhMucHandler(IKhoRepository inventoryRepository, KiemToanWriteConnection audit) {
         this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.audit = Objects.requireNonNull(audit, "audit");
     }

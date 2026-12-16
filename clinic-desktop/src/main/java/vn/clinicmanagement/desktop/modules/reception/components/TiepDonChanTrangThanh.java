@@ -66,6 +66,7 @@ public class TiepDonChanTrangThanh extends JPanel {
         });
         inputMap.put(KeyStroke.getKeyStroke("F1"), "receptionNew");
         actionMap.put("receptionNew", new AbstractAction() {
+            // Xử lý khi người dùng bấm nút
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (btnNew.isEnabled()) {
@@ -76,6 +77,7 @@ public class TiepDonChanTrangThanh extends JPanel {
 
         inputMap.put(KeyStroke.getKeyStroke("F2"), "receptionSave");
         actionMap.put("receptionSave", new AbstractAction() {
+            // Xử lý khi người dùng bấm nút
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (btnSave.isEnabled()) {
@@ -85,10 +87,12 @@ public class TiepDonChanTrangThanh extends JPanel {
         });
     }
 
+    // Gán khi lưu
     public void setOnSave(Runnable listener) {
         this.onSave = listener;
     }
 
+    // Gán khi mới
     public void setOnNew(Runnable listener) {
         this.onNew = listener;
     }
@@ -96,12 +100,14 @@ public class TiepDonChanTrangThanh extends JPanel {
     /** Gắn cùng thao tác cho nút in và F3. */
     public void setOnPrint(Runnable listener) { this.onPrint = listener; }
 
+    // Gán saving
     public void setSaving(boolean saving) {
         this.saving = saving;
         btnSave.setEnabled(!saving);
         btnPrint.setEnabled(!saving);
     }
 
+    // Tạo phần chân nút bấm
     private JButton createFooterButton(String text, Icon icon) {
         String[] parts = text.split("\n");
         String line1 = parts.length > 0 ? parts[0] : text;

@@ -10,19 +10,20 @@ import java.util.function.Consumer;
  */
 public class YTeRecordLoaiHopThoai extends JDialog {
 
-    private final YTeRecordLoaiManHinh panel;
+    private final YTeRecordLoaiDesktop panel;
 
     public YTeRecordLoaiHopThoai(Window owner, Consumer<String> onSelectCallback) {
         super(owner, ModalityType.APPLICATION_MODAL);
         setUndecorated(true);
 
-        panel = new YTeRecordLoaiManHinh(onSelectCallback, this::dispose);
+        panel = new YTeRecordLoaiDesktop(onSelectCallback, this::dispose);
         setContentPane(panel);
 
         pack();
         setLocationRelativeTo(owner);
     }
 
+    // Lấy đang chọn loại
     public String getSelectedType() {
         return panel.getSelectedType();
     }

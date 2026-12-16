@@ -67,6 +67,27 @@ class DangNhapPhienLuongTest {
         assertFalse(session.isLoggedOn());
     }
 
+    @Test void oneFacilityUsesAnAssignedDepartmentWithoutPrompting() {
+        var otherDepartment = new WorkScopeChoice(scope.facilityId(), scope.facilityName(), 42, "Other department");
+        assertSame(scope, DangNhapBieuMau.chooseWorkScope(List.of(otherDepartment, scope),
+                ignored -> fail("One facility requires no prompt")));
+        assertNull(DangNhapBieuMau.chooseWorkScope(List.of(), ignored -> fail("No assigned facilities")));
+    }
+
+    @Test void listsEachAssignedFacilityOnceAndReturnsItsOwnDepartment() {
+        var otherFacility = new WorkScopeChoice(12, "Other facility", 20, "Other facility department");
+        var otherDepartment = new WorkScopeChoice(scope.facilityId(), scope.facilityName(), 42, "Other department");
+        var assigned = List.of(otherDepartment, otherFacility, scope);
+        assertSame(otherFacility, DangNhapBieuMau.chooseWorkScope(assigned, choices -> {
+            assertEquals(2, choices.length);
+            assertEquals(scope.facilityName(), choices[0].toString());
+            assertEquals(otherFacility.facilityName(), choices[1].toString());
+            return choices[1];
+        }));
+        assertSame(scope, DangNhapBieuMau.chooseWorkScope(assigned, choices -> choices[0]));
+        assertNull(DangNhapBieuMau.chooseWorkScope(assigned, choices -> null));
+    }
+
     @Test void failedCompletionNeverLoadsGrantsOrCreatesLifecycle() throws Exception {
         var attempt = DangNhapBieuMau.prepareSession(command, ignored -> KetQua.failure("AUDIT_UNAVAILABLE", "Synthetic denial"),
                 ignored -> { fail("No grants before completion"); return null; },
@@ -125,7 +146,7 @@ class DangNhapPhienLuongTest {
 
     private PhienVongDoiDichVu lifecycle() {
         return new PhienVongDoiDichVu(session, new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
-                Clock.fixed(now, ZoneOffset.UTC), new KiemToanWriteCongKetNoi() {
+                Clock.fixed(now, ZoneOffset.UTC), new KiemToanWriteConnection() {
             @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { fail("No write on preparation"); }
             @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) { fail("No write on preparation"); }
             @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }

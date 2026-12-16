@@ -76,7 +76,20 @@ public class CoSoDuLieuDiCuChay {
             // V32–V34 chứa dữ liệu mẫu và chỉ dùng khi kiểm thử.
             "migrations/V35__Add_Reception_Extra_Fields.sql",
             "migrations/V36__Add_Service_Display_Order_And_Doc_Signatures.sql",
-            "migrations/V37__Grant_Admin_Full_Cross_Department_Access.sql"
+            "migrations/V37__Grant_Admin_Full_Cross_Department_Access.sql",
+            "migrations/V38__Track_Manual_Payroll_Amounts.sql",
+            "migrations/V39__Grant_Scoped_Doctor_EMR_Print.sql",
+            "migrations/V40__Track_Manual_Payroll_Deduction.sql",
+            "migrations/V41__Create_Payroll_Policy_Config.sql",
+            "migrations/V42__Add_Unit_Conversion_Columns.sql",
+            "migrations/V43__Grant_Admin_Full_Operational_Permissions.sql",
+            "migrations/V44__Extend_Employee_Profile_Fields.sql",
+            "migrations/V45__Consolidate_Pharmacy_Warehouses.sql",
+            "migrations/V46__Grant_Employee_Facilities_From_Departments.sql",
+            "migrations/V47__Separate_Inpatient_Bed_Assignments.sql",
+            "migrations/V48__Add_Department_Treatment_Intake.sql",
+            "migrations/V49__Grant_Director_Departments_In_Assigned_Facilities.sql",
+            "migrations/V50__Admin_All_Operational_Functions_And_Departments.sql"
     };
 
     /**
@@ -87,7 +100,7 @@ public class CoSoDuLieuDiCuChay {
         System.out.println(" BẮT ĐẦU QUÁ TRÌNH MIGRATION CƠ SỞ DỮ LIỆU SQL SERVER");
         System.out.println("=================================================================");
 
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             conn.setAutoCommit(false);
 
             // 1. Khởi tạo bảng tracking nếu chưa tồn tại

@@ -1,10 +1,10 @@
 package vn.clinicmanagement.domain.service;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import java.math.BigDecimal;
 
-public class DanhMucDichVu extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class DanhMucDichVu extends BaseEntity<Integer> implements IAggregateRoot {
     private String maDichVu = "";
     private String tenDichVu = "";
     private LoaiDichVu loaiDichVu = LoaiDichVu.KHAM;

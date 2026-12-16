@@ -28,7 +28,7 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
     @Test
     @DisplayName("ReportCompositionRoot builds services cleanly")
     void reportCompositionRootAssemblesCleanly() {
-        BaoCaoGhepNoiGoc.Services services = BaoCaoGhepNoiGoc.createDefault();
+        BaoCaoCompositionRoot.Services services = BaoCaoCompositionRoot.createDefault();
         assertNotNull(services);
         assertNotNull(services.getVisitStatisticsHandler());
         assertNotNull(services.getRevenueReportHandler());
@@ -38,7 +38,7 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
     @Test
     @DisplayName("Zero occurrences of static hardcoded string 1,240 in ClinicReportPanel")
     void verifyZeroHardcodedSampleData() {
-        PhongKhamBaoCaoManHinh panel = new PhongKhamBaoCaoManHinh();
+        PhongKhamBaoCaoDesktop panel = new PhongKhamBaoCaoDesktop();
         assertEquals(0, panel.getTableModel().getRowCount());
 
         for (int r = 0; r < panel.getTableModel().getRowCount(); r++) {
@@ -71,11 +71,11 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
             @Override public List<vn.clinicmanagement.domain.inventory.MatHang> getAllItems() { return List.of(); }
         });
 
-        BaoCaoGhepNoiGoc.Services services = BaoCaoGhepNoiGoc.create(visitHandler, revenueHandler, inventoryHandler);
+        BaoCaoCompositionRoot.Services services = BaoCaoCompositionRoot.create(visitHandler, revenueHandler, inventoryHandler);
 
-        PhongKhamBaoCaoManHinh[] panelHolder = new PhongKhamBaoCaoManHinh[1];
+        PhongKhamBaoCaoDesktop[] panelHolder = new PhongKhamBaoCaoDesktop[1];
         SwingUtilities.invokeAndWait(() -> {
-            panelHolder[0] = new PhongKhamBaoCaoManHinh(services);
+            panelHolder[0] = new PhongKhamBaoCaoDesktop(services);
             panelHolder[0].getCboReportType().setSelectedIndex(0);
             panelHolder[0].getTxtFromDate().setText("01/10/2026");
             panelHolder[0].getTxtToDate().setText("30/10/2026");
@@ -117,11 +117,11 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
             @Override public List<vn.clinicmanagement.domain.inventory.MatHang> getAllItems() { return List.of(); }
         });
 
-        BaoCaoGhepNoiGoc.Services services = BaoCaoGhepNoiGoc.create(visitHandler, revenueHandler, inventoryHandler);
+        BaoCaoCompositionRoot.Services services = BaoCaoCompositionRoot.create(visitHandler, revenueHandler, inventoryHandler);
 
-        PhongKhamBaoCaoManHinh[] panelHolder = new PhongKhamBaoCaoManHinh[1];
+        PhongKhamBaoCaoDesktop[] panelHolder = new PhongKhamBaoCaoDesktop[1];
         SwingUtilities.invokeAndWait(() -> {
-            panelHolder[0] = new PhongKhamBaoCaoManHinh(services);
+            panelHolder[0] = new PhongKhamBaoCaoDesktop(services);
             panelHolder[0].getCboReportType().setSelectedIndex(1);
             panelHolder[0].getTxtFromDate().setText("01/10/2026");
             panelHolder[0].getTxtToDate().setText("30/10/2026");
@@ -142,29 +142,36 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
     }
 
     @Test
-    @DisplayName("Export report to CSV writes correct headers and table rows")
+    @DisplayName("CSV follows the filtered and sorted view and uses the shared escaping")
     void exportReportToCsvWritesCorrectData() throws Exception {
-        PhongKhamBaoCaoManHinh panel = new PhongKhamBaoCaoManHinh();
-        panel.getTableModel().setRowCount(0);
-        panel.getTableModel().addRow(new Object[]{"1", "Tổng số ca khám", "Lượt", "10", "15", "+50.0%", "Bình thường"});
-
-        java.io.File tempFile = java.io.File.createTempFile("clinic_report_test_", ".csv");
-        tempFile.deleteOnExit();
-
-        panel.exportReportToCsv(tempFile);
-
-        assertTrue(tempFile.exists());
-        assertTrue(tempFile.length() > 0);
-
-        String content = java.nio.file.Files.readString(tempFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(content.contains("STT,Chỉ Tiêu / Hạng Mục,Đơn Vị Tính"));
-        assertTrue(content.contains("1,Tổng số ca khám,Lượt,10,15,+50.0%,Bình thường"));
+        var directory = java.nio.file.Files.createTempDirectory("clinic_report_test_");
+        var file = directory.resolve("report.csv");
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = new PhongKhamBaoCaoDesktop();
+                var model = panel.getTableModel();
+                model.addRow(new Object[]{"1", "Ca khám B", "Lượt", "10", "15", "+50.0%", "Ghi chú B"});
+                model.addRow(new Object[]{"2", "Ca khám A", "Lượt", "5", "5", "0%", "Ghi chú A"});
+                model.addRow(new Object[]{"3", "Doanh thu", "VNĐ", "0", "0", "0%", ""});
+                panel.getReportUi().keyword.setText("Ca khám");
+                panel.getReportTable().getRowSorter().toggleSortOrder(1);
+                assertDoesNotThrow(() -> panel.exportReportToCsv(file.toFile()));
+            });
+            String csv = java.nio.file.Files.readString(file);
+            assertTrue(csv.startsWith("\ufeff\"STT\",\"Chỉ Tiêu / Hạng Mục\""));
+            assertTrue(csv.indexOf("Ca khám A") >= 0 && csv.indexOf("Ca khám A") < csv.indexOf("Ca khám B"));
+            assertTrue(csv.contains("\"'+50.0%\""));
+            assertFalse(csv.contains("Doanh thu"));
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+            java.nio.file.Files.delete(directory);
+        }
     }
 
     @Test
     @DisplayName("Export and Print buttons invoke safely in headless mode")
     void exportAndPrintButtonsInvokeSafely() {
-        PhongKhamBaoCaoManHinh panel = new PhongKhamBaoCaoManHinh();
+        PhongKhamBaoCaoDesktop panel = new PhongKhamBaoCaoDesktop();
         assertNotNull(panel.getBtnExport());
         assertNotNull(panel.getBtnPrint());
 

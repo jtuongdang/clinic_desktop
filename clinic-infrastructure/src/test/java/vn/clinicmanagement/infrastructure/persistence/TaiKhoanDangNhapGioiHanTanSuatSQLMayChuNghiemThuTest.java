@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungCommand;
@@ -62,16 +62,16 @@ class TaiKhoanDangNhapGioiHanTanSuatSQLMayChuNghiemThuTest {
         String baseUrl = requiredProperty(properties, "db.url").trim();
         String username = requiredProperty(properties, "db.username").trim();
         String credential = requiredProperty(properties, "db.password");
-        CoSoDuLieuKetNoi.setConnectionString("");
-        CoSoDuLieuKetNoi.configure(selectDatabase(baseUrl, databaseName), username, credential);
+        SqlConnection.setConnectionString("");
+        SqlConnection.configure(selectDatabase(baseUrl, databaseName), username, credential);
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             assertEquals(databaseName, queryString(connection, "SELECT DB_NAME()"),
                     "Refusing to connect unless the exact clinic_test_* database is selected");
         }
         assertTrue(CoSoDuLieuDiCuChay.runMigrations(),
                 "Apply only forward migrations to the explicitly selected synthetic database");
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             assertEquals(1, queryInt(connection,
                     "SELECT COUNT(*) FROM __schema_migrations WHERE script_name = "
                             + "'V11__Add_Account_Login_Throttle.sql' AND success = 1"),
@@ -147,19 +147,18 @@ class TaiKhoanDangNhapGioiHanTanSuatSQLMayChuNghiemThuTest {
     }
 
     private static AuthenticateNguoiDungHandler createHandler(boolean failAudit) {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy(unitOfWork);
-        JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
-        NhanVienRepository employees = new NhanVienRepository(connections, unitOfWork);
+        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
+        NhanVienRepository employees = new NhanVienRepository(connections);
         MatKhauBoBam alwaysWrong = (password, passwordHash) -> false;
-        KiemToanWriteCongKetNoi auditPort = failAudit ? new FailingAuditPort()
-                : new JdbcKiemToanRepository(connections, unitOfWork, CoSoDuLieuKetNoi::getConnection);
+        KiemToanWriteConnection auditPort = failAudit ? new FailingAuditPort()
+                : new JdbcKiemToanRepository(connections, SqlConnection::getConnection);
         return new AuthenticateNguoiDungHandler(
                 employees, employees, alwaysWrong, transactions, auditPort, Clock.systemUTC());
     }
 
     private static int insertSyntheticEmployee(String username) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "INSERT INTO dbo.NhanVien (maNhanVien, ho, ten, username, passwordHash, hoatDong) "
                              + "OUTPUT INSERTED.id VALUES (?, 'Synthetic', 'Throttle Test', ?, 'synthetic-only-hash', 1)")) {
@@ -175,7 +174,7 @@ class TaiKhoanDangNhapGioiHanTanSuatSQLMayChuNghiemThuTest {
     private static ThrottleRow readThrottle(int employeeId) throws SQLException {
         String sql = "SELECT loginFailureWindowStartedAt, loginFailureCount, loginLastFailureAt, "
                 + "loginDelaySeconds, loginNextAllowedAt FROM dbo.NhanVien WHERE id=?";
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, employeeId);
             try (ResultSet result = statement.executeQuery()) {
@@ -191,7 +190,7 @@ class TaiKhoanDangNhapGioiHanTanSuatSQLMayChuNghiemThuTest {
     }
 
     private static int countAudit(int employeeId, String action) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE maNhanVien=? AND hanhDong=?")) {
             statement.setInt(1, employeeId);
@@ -204,7 +203,7 @@ class TaiKhoanDangNhapGioiHanTanSuatSQLMayChuNghiemThuTest {
     }
 
     private static int countAuditReason(int employeeId, String action, String reason) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE maNhanVien=? AND hanhDong=? AND maLyDo=?")) {
             statement.setInt(1, employeeId);
@@ -218,7 +217,7 @@ class TaiKhoanDangNhapGioiHanTanSuatSQLMayChuNghiemThuTest {
     }
 
     private static void softDeleteSyntheticEmployee(int employeeId) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "UPDATE dbo.NhanVien SET isDeleted=1, deletedAt=SYSUTCDATETIME() "
                              + "WHERE id=? AND maNhanVien LIKE 'THR-%' AND isDeleted=0")) {
@@ -286,7 +285,7 @@ class TaiKhoanDangNhapGioiHanTanSuatSQLMayChuNghiemThuTest {
             int delaySeconds,
             Timestamp nextAllowedAt) {}
 
-    private static final class FailingAuditPort implements KiemToanWriteCongKetNoi {
+    private static final class FailingAuditPort implements KiemToanWriteConnection {
         @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
             throw new IllegalStateException("Synthetic required-audit failure.");
         }

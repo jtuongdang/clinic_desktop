@@ -1,5 +1,6 @@
 package vn.clinicmanagement.application.cls.record;
 
+import vn.clinicmanagement.application.cls.PhamViGhiCls;
 import vn.clinicmanagement.application.cls.ClsLuotKhamTrangThaiDongBo;
 import vn.clinicmanagement.application.cls.XetNghiemKetQuaMatHangDauVao;
 
@@ -8,17 +9,20 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
+import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
 import vn.clinicmanagement.domain.service.ChiDinhDichVu;
 import vn.clinicmanagement.domain.service.ChiTietKetQuaXetNghiem;
+import vn.clinicmanagement.domain.service.valueobjects.KetQuaCanLamSang;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -34,13 +38,14 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
 
     private final IChiDinhDichVuRepository serviceRepository;
     private final ILuotKhamRepository visitRepository;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi auditWritePort;
-    private final vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi consumption;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection auditWritePort;
+    private final PhamViGhiCls phamViGhi;
+    private final vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection consumption;
 
     public RecordDichVuKetQuaHandler(
             IChiDinhDichVuRepository serviceRepository,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            KiemToanWriteConnection auditWritePort) {
         this(serviceRepository, ClsLuotKhamTrangThaiDongBo.NOOP_VISIT_REPOSITORY,
                 ClsLuotKhamTrangThaiDongBo.DIRECT_TRANSACTIONS, auditWritePort);
     }
@@ -48,22 +53,29 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
     public RecordDichVuKetQuaHandler(
             IChiDinhDichVuRepository serviceRepository,
             ILuotKhamRepository visitRepository,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            TransactionBoundary transactions,
+            KiemToanWriteConnection auditWritePort) {
         this(serviceRepository,visitRepository,transactions,auditWritePort,null);
     }
 
     public RecordDichVuKetQuaHandler(IChiDinhDichVuRepository serviceRepository,ILuotKhamRepository visitRepository,
-            GiaoDichRanhGioi transactions,KiemToanWriteCongKetNoi auditWritePort,
-            vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi consumption) {
+            TransactionBoundary transactions,KiemToanWriteConnection auditWritePort,
+            vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection consumption) {
+        this(serviceRepository, visitRepository, transactions, auditWritePort, consumption, null);
+    }
+
+    public RecordDichVuKetQuaHandler(IChiDinhDichVuRepository serviceRepository,ILuotKhamRepository visitRepository,
+            TransactionBoundary transactions,KiemToanWriteConnection auditWritePort,
+            vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection consumption, PhamViGhiCls phamViGhi) {
         this.serviceRepository = Objects.requireNonNull(serviceRepository, "serviceRepository");
         this.visitRepository = visitRepository != null ? visitRepository : ClsLuotKhamTrangThaiDongBo.NOOP_VISIT_REPOSITORY;
         this.transactions = transactions != null ? transactions : ClsLuotKhamTrangThaiDongBo.DIRECT_TRANSACTIONS;
         this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.phamViGhi = phamViGhi;
         this.consumption=consumption;
     }
 
-    public java.util.List<vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi.CauHinh> getConsumptionDefinition(PhanQuyenNguCanh context,int orderId){
+    public java.util.List<vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.CauHinh> getConsumptionDefinition(PhanQuyenNguCanh context,int orderId){
         return consumption==null?java.util.List.of():consumption.getDefinition(context,orderId);
     }
 
@@ -83,6 +95,11 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
         }
 
         return transactions.inTransaction(() -> {
+            if (phamViGhi != null && !phamViGhi.canRecord(context, command.orderId())) {
+                emitDeniedAudit(context, command.auditActorContext(), "Quyền không được phép nhập kết quả.");
+                return KetQua.failure("AUTH_ACCESS_DENIED", "Không được ghi chỉ định hoặc kết quả ngoài cơ sở/khoa của phiên.");
+            }
+
             Optional<ChiDinhDichVu> orderOpt = serviceRepository.getById(command.orderId());
             if (orderOpt.isEmpty()) {
                 return KetQua.failure("ORDER_NOT_FOUND", "Không tìm thấy chỉ định dịch vụ.");
@@ -96,6 +113,11 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
                 return KetQua.failure("ORDER_ALREADY_COMPLETED", "Chỉ định dịch vụ đã trả kết quả, không thể nhập lại.");
             }
 
+            boolean laboratory = serviceRepository.getDichVuById(order.getMaDichVu())
+                    .map(service -> service.getLoaiDichVu() == LoaiDichVu.XET_NGHIEM).orElse(false);
+            if (laboratory && order.getTrangThai() != TrangThaiChiDinhDichVu.DANG_THUC_HIEN) {
+                return KetQua.failure("ORDER_NOT_EXECUTING", "Cần lấy mẫu và bắt đầu thực hiện trước khi ghi kết quả xét nghiệm.");
+            }
             LocalDateTime now = LocalDateTime.now();
             String summary = command.resultSummary() != null ? command.resultSummary().trim() : "";
             String conclusion = command.conclusion() != null ? command.conclusion().trim() : "";
@@ -132,21 +154,6 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
                 return KetQua.failure("RESULT_REQUIRED", "Nhập kết quả hoặc kết luận trước khi lưu.");
             }
 
-            if (command.approveFinal()) {
-                order.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
-            }
-            order.setKetQua(summary);
-            order.setKetLuan(conclusion);
-            if (command.imageAttachmentUrls() != null && !command.imageAttachmentUrls().isBlank()) {
-                order.setDanhSachHinhAnhUrl(command.imageAttachmentUrls());
-            }
-            order.setBacSiThucHien(context.employeeId());
-            if (order.getThoiGianThucHien() == null) {
-                order.setThoiGianThucHien(now);
-            }
-            if (command.approveFinal()) order.setThoiGianTraKetQua(now);
-            order.markAsUpdated(context.employeeId());
-
             String consumptionStatus=command.approveFinal() ? "NOT_CONFIGURED" : "NOT_TRIGGERED";
             if(command.approveFinal() && consumption!=null){
                 var consumed=consumption.record(context,order.getId(),command.consumptionOperationKey(),command.actualConsumption(),null);
@@ -154,6 +161,20 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
                         consumed==null?"Không ghi được tiêu hao vật tư.":consumed.getError().map(e->e.message()).orElse("Không ghi được tiêu hao vật tư."));
                 consumptionStatus=consumed.getValue().map(v->v.status()).orElse("PENDING");
             }
+            if (command.approveFinal()) {
+                order.setTrangThai(laboratory ? TrangThaiChiDinhDichVu.DA_DUYET_KET_QUA
+                        : TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
+            }
+            String images = command.imageAttachmentUrls() != null && !command.imageAttachmentUrls().isBlank()
+                    ? command.imageAttachmentUrls() : order.getDanhSachHinhAnhUrl();
+            order.capNhatKetQuaCanLamSang(new KetQuaCanLamSang(summary, conclusion, images));
+            order.setBacSiThucHien(context.employeeId());
+            if (order.getThoiGianThucHien() == null) {
+                order.setThoiGianThucHien(now);
+            }
+            if (command.approveFinal() && !laboratory) order.setThoiGianTraKetQua(now);
+            order.markAsUpdated(context.employeeId());
+
             serviceRepository.save(order);
 
             int itemCount = 0;
@@ -172,7 +193,7 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
                     itemCount++;
                 }
             }
-            if (command.approveFinal()) ClsLuotKhamTrangThaiDongBo.restoreVisitToExaminingIfNoPendingCls(
+            if (command.approveFinal() && !laboratory) ClsLuotKhamTrangThaiDongBo.restoreVisitToExaminingIfNoPendingCls(
                     order.getMaLuotKham(), context.employeeId(), serviceRepository, visitRepository);
 
             emitSuccessAudit(context, command.auditActorContext(), order.getId());
@@ -192,55 +213,16 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
     }
 
     private boolean isAuthorized(PhanQuyenNguCanh context) {
-        if (context == null || !context.isValid()) {
-            return false;
-        }
-        String role = context.roleCode().trim().toUpperCase(Locale.ROOT);
-        return ALLOWED_ROLES.contains(role);
+        return HandlerQuyenHoTro.hasAnyRole(context, ALLOWED_ROLES);
     }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, String reason) {
-        boolean validContext = context != null && context.isValid();
-        auditWritePort.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode().trim().toUpperCase(Locale.ROOT) : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                correlationId(context, actor)));
+        HandlerKiemToanHoTro.appendDenied(auditWritePort, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int orderId) {
-        auditWritePort.appendIndependently(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode().trim().toUpperCase(Locale.ROOT),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.SERVICE_RESULT_RECORDED,
-                KiemToanTaiNguyenLoai.SERVICE_ORDER,
-                orderId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                correlationId(context, actor)));
-    }
-
-    private UUID correlationId(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        if (actor != null && actor.correlationId() != null) {
-            return actor.correlationId();
-        }
-        if (context != null && context.sessionId() != null) {
-            return context.sessionId();
-        }
-        return UUID.randomUUID();
+        HandlerKiemToanHoTro.appendIndependent(auditWritePort, context, actor,
+                KiemToanHanhDongMa.SERVICE_RESULT_RECORDED, KiemToanTaiNguyenLoai.SERVICE_ORDER, orderId,
+                KiemToanKetQua.SUCCESS, null);
     }
 }

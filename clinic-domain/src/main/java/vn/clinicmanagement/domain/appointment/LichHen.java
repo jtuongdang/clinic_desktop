@@ -1,8 +1,10 @@
 package vn.clinicmanagement.domain.appointment;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.appointment.valueobjects.KhungGioHen;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLichHen;
 import vn.clinicmanagement.domain.common.events.LichHenDaDatSuKien;
+import vn.clinicmanagement.domain.common.valueobjects.Tien;
 import vn.clinicmanagement.domain.facility.CoSo;
 import vn.clinicmanagement.domain.facility.Khoa;
 import vn.clinicmanagement.domain.identity.NhanVien;
@@ -10,7 +12,7 @@ import vn.clinicmanagement.domain.patient.BenhNhan;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-public class LichHen extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class LichHen extends BaseEntity<Integer> implements IAggregateRoot {
     private int maBenhNhan;
     private int maBacSi;
     private int maCoSo;
@@ -100,6 +102,18 @@ public class LichHen extends CoSoThucThe<Integer> implements ITongHopGoc {
     public void setBacSi(NhanVien bacSi) { this.bacSi = bacSi; }
     public CoSo getCoSo() { return coSo; }
     public void setCoSo(CoSo coSo) { this.coSo = coSo; }
+    public KhungGioHen getKhungGioHen() {
+        return new KhungGioHen(thoiGianBatDau, thoiGianKetThuc);
+    }
+
+    public boolean trungKhungGioVoi(LichHen other) {
+        return other != null && getKhungGioHen().trungVoi(other.getKhungGioHen());
+    }
+
+    public Tien getChiPhiGiuChoVO() {
+        return new Tien(chiPhiGiuCho != null ? chiPhiGiuCho : BigDecimal.ZERO);
+    }
+
     public Khoa getKhoa() { return khoa; }
     public void setKhoa(Khoa khoa) { this.khoa = khoa; }
 }

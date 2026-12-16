@@ -111,6 +111,7 @@ public class BacSiLamSangBieuMau extends JPanel {
         addRow2(c, row++, "Bệnh kèm theo:", lblBenhKemTheo, "Xử trí:", lblXuTri);
     }
 
+    // Cập nhật bệnh nhân
     public void updatePatient(BenhNhanKhamDuLieu p) {
         if (p == null) {
             lblMaBN.setText("-");
@@ -141,6 +142,7 @@ public class BacSiLamSangBieuMau extends JPanel {
         lblChanDoan.setText(p.getDiagnosis() != null && !p.getDiagnosis().isBlank() ? p.getDiagnosis() : "-");
     }
 
+    // Thêm dòng 3
     private void addRow3(GridBagConstraints c, int row,
                          String l1, JComponent v1, String l2, JComponent v2, String l3, JComponent v3) {
         c.gridy = row;
@@ -161,6 +163,7 @@ public class BacSiLamSangBieuMau extends JPanel {
         add(v3, c);
     }
 
+    // Thêm dòng 2
     private void addRow2(GridBagConstraints c, int row,
                          String l1, JComponent v1, String l2, JComponent v2) {
         c.gridy = row;
@@ -178,6 +181,7 @@ public class BacSiLamSangBieuMau extends JPanel {
         c.gridwidth = 1; // reset
     }
 
+    // Tạo ô nhập tiêu đề
     private JLabel createFieldTitle(String text) {
         JLabel lbl = new JLabel(text);
         lbl.setFont(UngDungPhongChu.BODY);
@@ -185,6 +189,7 @@ public class BacSiLamSangBieuMau extends JPanel {
         return lbl;
     }
 
+    // Tạo giá trị nhãn
     private JLabel createValueLabel(String text, boolean isLink) {
         JLabel lbl = new JLabel(text != null && !text.isEmpty() ? text : " ");
         lbl.setFont(UngDungPhongChu.BODY);

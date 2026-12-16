@@ -14,10 +14,7 @@ import java.awt.image.BufferedImage;
 public class TheoTiepLichHenPrintHopThoai extends JDialog {
 
     public TheoTiepLichHenPrintHopThoai(Window owner) {
-        this(owner, "22001770", "NGUYỄN THỊ LIÊN", "38", "Nữ",
-                "Xã Mường Lai, Huyện Lục Yên, Tỉnh Yên Bái",
-                "15 giờ 57 ngày 19 tháng 08 năm 2022", "",
-                "Ngày 12 tháng 08 năm 2022", "bieuCBT");
+        this(owner, "", "", "", "", "", "", "", "", "");
     }
 
     public TheoTiepLichHenPrintHopThoai(Window owner, String code, String name, String age,
@@ -30,10 +27,11 @@ public class TheoTiepLichHenPrintHopThoai extends JDialog {
         setMinimumSize(new Dimension(850, 550));
         setLocationRelativeTo(owner);
 
-        setContentPane(new TheoTiepLichHenPrintManHinh(code, name, age, gender, address,
+        setContentPane(new TheoTiepLichHenPrintDesktop(code, name, age, gender, address,
                 appointTime, instructions, date, doctor));
     }
 
+    // Tạo cross biểu tượng hình ảnh
     private static Image createCrossIconImage() {
         BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = img.createGraphics();

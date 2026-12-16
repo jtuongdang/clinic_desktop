@@ -4,13 +4,14 @@ import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.PhanQuyenYeuCau;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
+import vn.clinicmanagement.application.common.support.HandlerNguCanhHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
@@ -29,12 +30,12 @@ public final class GetBenhNhanTienSuHandler
     private static final String FAILURE_MESSAGE = "Không thể tải tiền sử bệnh lúc này.";
     private final ITienSuBenhRepository histories;
     private final PhanQuyenDichVu authorization;
-    private final KiemToanWriteCongKetNoi audit;
+    private final KiemToanWriteConnection audit;
 
     public GetBenhNhanTienSuHandler(
             ITienSuBenhRepository histories,
             PhanQuyenDichVu authorization,
-            KiemToanWriteCongKetNoi audit) {
+            KiemToanWriteConnection audit) {
         this.histories = histories;
         this.authorization = authorization;
         this.audit = audit;
@@ -49,7 +50,7 @@ public final class GetBenhNhanTienSuHandler
         PhanQuyenNguCanh context = query.authorizationContext();
         KiemToanTacNhanNguCanh actor = query.auditActorContext();
         if (histories == null || authorization == null || audit == null
-                || !isDoctor(context) || !sameActor(context, actor)) {
+                || !isClinicalRole(context) || !sameActor(context, actor)) {
             return denied();
         }
 
@@ -80,17 +81,12 @@ public final class GetBenhNhanTienSuHandler
         return KetQua.success(result);
     }
 
-    private static boolean isDoctor(PhanQuyenNguCanh context) {
-        return context != null && context.isValid() && "DOCTOR".equals(context.roleCode());
+    private static boolean isClinicalRole(PhanQuyenNguCanh context) {
+        return context != null && context.isValid() && ("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()));
     }
 
     private static boolean sameActor(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return actor != null
-                && context.employeeId() == actor.employeeId()
-                && context.roleId() == actor.roleId()
-                && Objects.equals(context.roleCode(), actor.roleCode())
-                && context.facilityId() == actor.facilityId()
-                && context.departmentId() == actor.departmentId();
+        return HandlerQuyenHoTro.isSameActor(context, actor);
     }
 
     private static KetQua<List<TienSuBenh>> denied() {
@@ -98,9 +94,7 @@ public final class GetBenhNhanTienSuHandler
     }
 
     private static void logFailure(String code, GetBenhNhanTienSuQuery query, RuntimeException exception) {
-        KiemToanTacNhanNguCanh actor = query.auditActorContext();
-        String correlationId = actor == null || actor.correlationId() == null
-                ? null : actor.correlationId().toString();
-        UngDungThatBaiChanDoanLoi.logUnexpectedFailure("PATIENT_HISTORY_READ", code, correlationId, exception);
+        vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
+                "PATIENT_HISTORY_READ", code, HandlerNguCanhHoTro.correlationId(query.auditActorContext()), exception);
     }
 }

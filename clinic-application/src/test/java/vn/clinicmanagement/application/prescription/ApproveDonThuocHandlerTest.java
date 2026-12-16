@@ -11,12 +11,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.common.events.DonThuocDaDuyetSuKien;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -89,14 +89,14 @@ class ApproveDonThuocHandlerTest {
                 "getById".equals(method) && visit != null && visit.getId() == (int) args[0]
                         ? Optional.of(visit)
                         : Optional.empty());
-        GiaoDichRanhGioi transactions = new GiaoDichRanhGioi() {
+        TransactionBoundary transactions = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 transactionCalls.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteCongKetNoi audit = new KiemToanWriteCongKetNoi() {
+        KiemToanWriteConnection audit = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
                 transactionalAudits.add(entry);

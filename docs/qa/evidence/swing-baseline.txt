@@ -1,0 +1,26 @@
+11/12/2026. Quan sát trước khi người dùng chuyển phạm vi sang rà mã nguồn.
+Công cụ desktop macOS CUA, JVM 17, app Swing đóng gói tạm, database clinic_qa_ui.
+Chỉ ghi kết quả đã nhìn thấy hoặc đọc được từ cửa sổ QA.
+
+Khởi động:
+  BẮT ĐẦU QUÁ TRÌNH MIGRATION CƠ SỞ DỮ LIỆU SQL SERVER
+  Hoàn tất migration cơ sở dữ liệu.
+  Window: Sign In - JTuongTech Clinic Management
+
+AUTH-01
+  INPUT Click Sign In với hai trường rỗng.
+  AX Window: Warning
+  AX Text: Please enter both username and password.
+  AX Button: OK
+  INPUT Click OK.
+  AX Window: Sign In - JTuongTech Clinic Management
+  Kết quả PASS cho kiểm tra bắt buộc nhập hai trường.
+
+AUTH-03 trước sửa:
+  AX Forgot password? được nhận dạng là text.
+  Click qua phần tử AX không đổi cây cửa sổ. Chưa xác nhận click theo tọa độ ở lần này.
+  Những thử nghiệm bàn phím/chuột mất focus và đăng nhập chưa thành công không được tính PASS.
+
+Nạp dữ liệu tổng hợp riêng:
+  databaseName  fromDate    throughDate  insertedPatients  insertedVisits
+  clinic_qa_ui  2026-09-01  2026-12-11    410               409

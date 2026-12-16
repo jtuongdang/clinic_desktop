@@ -8,7 +8,7 @@ import java.awt.*;
  */
 public class DichVuYeuCauHopThoai extends JDialog {
 
-    private final DichVuYeuCauManHinh serviceOrderPanel;
+    private final DichVuYeuCauDesktop serviceOrderPanel;
 
     public DichVuYeuCauHopThoai(Window owner) {
         super(owner, "ĐHC - Chỉ Định Dịch Vụ --- Người đăng nhập: sennv --- --- Version: 2022.7.15.3 ---", ModalityType.APPLICATION_MODAL);
@@ -16,11 +16,12 @@ public class DichVuYeuCauHopThoai extends JDialog {
         setSize(1200, 720);
         setLocationRelativeTo(owner);
 
-        serviceOrderPanel = new DichVuYeuCauManHinh(this);
+        serviceOrderPanel = new DichVuYeuCauDesktop(this);
         setContentPane(serviceOrderPanel);
     }
 
-    public DichVuYeuCauManHinh getServiceOrderPanel() {
+    // Lấy dịch vụ chỉ định khung
+    public DichVuYeuCauDesktop getServiceOrderPanel() {
         return serviceOrderPanel;
     }
 }

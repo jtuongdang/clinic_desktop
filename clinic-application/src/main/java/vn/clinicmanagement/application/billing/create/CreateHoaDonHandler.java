@@ -7,8 +7,10 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerNguCanhHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -35,20 +37,19 @@ public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCom
 
     private final IHoaDonRepository invoiceRepository;
     private final ILuotKhamRepository visitRepository;
-    private final KiemToanWriteCongKetNoi auditWritePort;
-    private final vn.clinicmanagement.application.common.GiaoDichRanhGioi transactions;
+    private final KiemToanWriteConnection auditWritePort;
+    private final vn.clinicmanagement.application.common.TransactionBoundary transactions;
 
     public CreateHoaDonHandler(
             IHoaDonRepository invoiceRepository,
             ILuotKhamRepository visitRepository,
-            KiemToanWriteCongKetNoi auditWritePort) {
-        this(invoiceRepository, visitRepository, auditWritePort,
-                vn.clinicmanagement.application.cls.ClsLuotKhamTrangThaiDongBo.DIRECT_TRANSACTIONS);
+            KiemToanWriteConnection auditWritePort) {
+        this(invoiceRepository, visitRepository, auditWritePort, HandlerNguCanhHoTro.directTransaction());
     }
 
     public CreateHoaDonHandler(IHoaDonRepository invoiceRepository, ILuotKhamRepository visitRepository,
-            KiemToanWriteCongKetNoi auditWritePort,
-            vn.clinicmanagement.application.common.GiaoDichRanhGioi transactions) {
+            KiemToanWriteConnection auditWritePort,
+            vn.clinicmanagement.application.common.TransactionBoundary transactions) {
         this.transactions = Objects.requireNonNull(transactions);
         this.invoiceRepository = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
@@ -67,9 +68,10 @@ public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCom
 
         // 1. Phân quyền vai trò
         PhanQuyenNguCanh auth = command.authorizationContext();
-        if (auth == null || !isRoleAllowed(auth.roleCode())) {
-            logAudit(command.auditActorContext(), 0, KiemToanHanhDongMa.BILL_INVOICE_CREATED,
-                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN, "Không có quyền lập hóa đơn viện phí.");
+        if (auth == null || !HandlerQuyenHoTro.isRoleAllowed(auth.roleCode(), ALLOWED_ROLES)) {
+            HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
+                    KiemToanHanhDongMa.BILL_INVOICE_CREATED, KiemToanTaiNguyenLoai.INVOICE, 0,
+                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền lập hóa đơn viện phí.");
         }
 
@@ -175,8 +177,9 @@ public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCom
                 invoiceRepository, hoaDon, auth.employeeId(), null);
 
         // 8. Ghi nhật ký kiểm toán
-        logAudit(command.auditActorContext(), invoiceId, KiemToanHanhDongMa.BILL_INVOICE_CREATED,
-                KiemToanKetQua.SUCCESS, null, "Lập hóa đơn viện phí thành công: " + invoiceNumber);
+        HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
+                KiemToanHanhDongMa.BILL_INVOICE_CREATED, KiemToanTaiNguyenLoai.INVOICE, invoiceId,
+                KiemToanKetQua.SUCCESS, null);
 
         CreateHoaDonBienNhan receipt = new CreateHoaDonBienNhan(
                 invoiceId,
@@ -197,38 +200,9 @@ public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCom
         return KetQua.success(receipt);
     }
 
-    private boolean isRoleAllowed(String roleCode) {
-        if (roleCode == null) return false;
-        return ALLOWED_ROLES.contains(roleCode.trim().toUpperCase(Locale.ROOT));
-    }
-
     private String generateInvoiceNumber(int visitId) {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyMMddHHmmss"));
         int suffix = 1000 + Math.abs(visitId % 9000);
         return "HD" + timestamp + "-" + suffix;
-    }
-
-    private void logAudit(KiemToanTacNhanNguCanh actor, int invoiceId, KiemToanHanhDongMa action,
-                          KiemToanKetQua outcome, KiemToanLyDoMa reason, String note) {
-        if (actor == null) return;
-        KiemToanTaiNguyenLoai resourceType = invoiceId > 0 ? KiemToanTaiNguyenLoai.INVOICE : null;
-        Integer resourceId = invoiceId > 0 ? invoiceId : null;
-        HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
-                actor.employeeId(),
-                actor.roleId(),
-                actor.roleCode() != null ? actor.roleCode().trim().toUpperCase(Locale.ROOT) : null,
-                actor.facilityId(),
-                actor.departmentId(),
-                action,
-                resourceType,
-                resourceId,
-                outcome,
-                reason,
-                Instant.now(),
-                actor.workstationId(),
-                actor.correlationId()
-        );
-        if (outcome == KiemToanKetQua.SUCCESS) auditWritePort.appendInCurrentTransaction(entry);
-        else auditWritePort.appendIndependently(entry);
     }
 }

@@ -3,7 +3,7 @@ package vn.clinicmanagement.infrastructure.persistence.patient;
 import vn.clinicmanagement.domain.common.enums.LoaiTienSu;
 import vn.clinicmanagement.domain.patient.TienSuBenh;
 import vn.clinicmanagement.domain.repositories.ITienSuBenhRepository;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -24,9 +24,9 @@ public final class TienSuBenhRepository implements ITienSuBenhRepository {
     private static final String ACTIVE_BY_ID_SQL = HISTORY_SQL.substring(0, HISTORY_SQL.indexOf(" ORDER BY id"))
             .replace("WHERE maBenhNhan=? AND maCoSo=? AND maKhoa=?", "WHERE id=? AND maBenhNhan=? AND maCoSo=? AND maKhoa=?");
 
-    private final JdbcKetNoiNhaCungCap connections;
+    private final JdbcConnectionProvider connections;
 
-    public TienSuBenhRepository(JdbcKetNoiNhaCungCap connections) {
+    public TienSuBenhRepository(JdbcConnectionProvider connections) {
         this.connections = Objects.requireNonNull(connections, "connections");
     }
 
@@ -35,7 +35,7 @@ public final class TienSuBenhRepository implements ITienSuBenhRepository {
         if (patientId <= 0 || facilityId <= 0 || departmentId <= 0) {
             throw new IllegalArgumentException("Patient, facility, and department IDs must be positive.");
         }
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement statement = lease.connection().prepareStatement(HISTORY_SQL)) {
             statement.setInt(1, patientId);
             statement.setInt(2, facilityId);
@@ -56,7 +56,7 @@ public final class TienSuBenhRepository implements ITienSuBenhRepository {
         if (historyId <= 0 || patientId <= 0 || facilityId <= 0 || departmentId <= 0) {
             throw new IllegalArgumentException("History, patient, facility, and department IDs must be positive.");
         }
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement statement = lease.connection().prepareStatement(ACTIVE_BY_ID_SQL)) {
             statement.setInt(1, historyId);
             statement.setInt(2, patientId);
@@ -77,7 +77,7 @@ public final class TienSuBenhRepository implements ITienSuBenhRepository {
                 + "INSERT INTO TienSuBenh (maBenhNhan, loaiTienSu, moTa, maCoSo, maKhoa, createdAt, createdBy) "
                 + "OUTPUT INSERTED.id INTO @GeneratedKeys (id) "
                 + "VALUES (?, ?, ?, ?, ?, SYSUTCDATETIME(), ?); SELECT id FROM @GeneratedKeys;";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement statement = lease.connection().prepareStatement(sql)) {
             statement.setInt(1, history.getMaBenhNhan());
             statement.setString(2, history.getLoaiTienSu().name());
@@ -116,7 +116,7 @@ public final class TienSuBenhRepository implements ITienSuBenhRepository {
         String sql = "UPDATE TienSuBenh SET loaiTienSu=?, moTa=?, updatedAt=SYSUTCDATETIME(), updatedBy=?, "
                 + "version=version+1 WHERE id=? AND maBenhNhan=? AND maCoSo=? AND maKhoa=? "
                 + "AND maCoSo IS NOT NULL AND maKhoa IS NOT NULL AND isDeleted=0 AND version=?";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement statement = lease.connection().prepareStatement(sql)) {
             statement.setString(1, history.getLoaiTienSu().name());
             statement.setString(2, history.getMoTa().trim());

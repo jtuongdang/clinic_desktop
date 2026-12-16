@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.examination.components;
 import static vn.clinicmanagement.desktop.modules.examination.components.KhamBenhManHinhIconVaRenderer.*;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
 import vn.clinicmanagement.domain.facility.Khoa;
 import vn.clinicmanagement.domain.facility.PhongKham;
 
@@ -184,6 +184,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
 
         // Bảng danh sách hàng đợi
         queueModel = new DefaultTableModel(new String[]{"STT", "Tên Bệnh Nhân", "Tuổi"}, 0) {
+            // Kiểm tra ô trong bảng có cho phép sửa không
             @Override
             public boolean isCellEditable(int r, int c) {
                 return false;
@@ -216,6 +217,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         queueTable.getColumnModel().getColumn(1).setCellRenderer(new PatientNameCellRenderer());
 
         DefaultTableCellRenderer ageRenderer = new DefaultTableCellRenderer() {
+            // Hiển thị nội dung từng ô trong bảng
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
@@ -238,37 +240,48 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         });
 
         queueTable.addMouseListener(new MouseAdapter() {
+            private boolean popupShown;
+
             @Override
-            public void mousePressed(MouseEvent e) {
-                checkPopup(e);
+            public void mousePressed(MouseEvent event) {
+                popupShown = false;
+                showPopup(event);
             }
 
             @Override
-            public void mouseReleased(MouseEvent e) {
-                checkPopup(e);
+            public void mouseReleased(MouseEvent event) {
+                showPopup(event);
             }
 
-            private void checkPopup(MouseEvent e) {
-                if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
-                    int row = queueTable.rowAtPoint(e.getPoint());
-                    AdminPatientItem clickedPatient = null;
-                    if (row >= 0 && row < patientList.size()) {
-                        queueTable.setRowSelectionInterval(row, row);
-                        clickedPatient = patientList.get(row);
-                        if (onPatientSelected != null) {
-                            onPatientSelected.accept(clickedPatient);
-                        }
-                    } else {
-                        int sel = queueTable.getSelectedRow();
-                        if (sel >= 0 && sel < patientList.size()) {
-                            clickedPatient = patientList.get(sel);
-                        }
-                    }
-                    if (onContextMenu != null) {
-                        onContextMenu.onShowContextMenu(e.getComponent(), e.getX(), e.getY(),
-                                queueTable.getSelectedRow(), clickedPatient);
-                    }
-                }
+            private void showPopup(MouseEvent event) {
+                boolean contextClick = event.isPopupTrigger() || SwingUtilities.isRightMouseButton(event)
+                        || (SwingUtilities.isLeftMouseButton(event) && event.isControlDown());
+                if (!contextClick || popupShown) return;
+                int row = queueTable.rowAtPoint(event.getPoint());
+                if (row < 0 || onContextMenu == null) return;
+                int modelRow = queueTable.convertRowIndexToModel(row);
+                if (modelRow >= patientList.size()) return;
+                queueTable.setRowSelectionInterval(row, row);
+                popupShown = true;
+                event.consume();
+                onContextMenu.onShowContextMenu(queueTable, event.getX(), event.getY(),
+                        modelRow, patientList.get(modelRow));
+            }
+        });
+
+        queueTable.getInputMap(JComponent.WHEN_FOCUSED).put(
+                KeyStroke.getKeyStroke("shift F10"), "showPatientActions");
+        queueTable.getInputMap(JComponent.WHEN_FOCUSED).put(
+                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_CONTEXT_MENU, 0), "showPatientActions");
+        queueTable.getActionMap().put("showPatientActions", new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent event) {
+                int row = queueTable.getSelectedRow();
+                if (row < 0 || onContextMenu == null) return;
+                int modelRow = queueTable.convertRowIndexToModel(row);
+                if (modelRow >= patientList.size()) return;
+                Rectangle cell = queueTable.getCellRect(row, 1, true);
+                onContextMenu.onShowContextMenu(queueTable, cell.x, cell.y + cell.height,
+                        modelRow, patientList.get(modelRow));
             }
         });
 
@@ -314,15 +327,18 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         updateSummaryLabels();
     }
 
+    // Gán phòng khám bộ lọc handlers
     public void setClinicFilterHandlers(Runnable onOpenDepartmentFilter, Runnable onOpenRoomFilter) {
         this.onOpenDepartmentFilter = onOpenDepartmentFilter;
         this.onOpenRoomFilter = onOpenRoomFilter;
     }
 
+    // Gán phòng khám vùng chọn nhãn
     public void setClinicSelectionLabel(String text) {
         lblClinicSelection.setText(text == null || text.isBlank() ? "(Tất cả phòng khám)" : text);
     }
 
+    // Hiển thị khoa phòng menu
     public void showDepartmentMenu(List<Khoa> departments, int selectedDepartmentId, boolean allowAllDepartments,
                                    Consumer<Integer> onDepartmentSelected) {
         JPopupMenu menu = new JPopupMenu();
@@ -346,6 +362,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         menu.show(btnDepartmentDrop, 0, -menu.getPreferredSize().height);
     }
 
+    // Hiển thị phòng khám menu
     public void showRoomMenu(List<PhongKham> rooms, int selectedRoomId,
                              Consumer<Integer> onRoomSelected) {
         JPopupMenu menu = new JPopupMenu();
@@ -367,18 +384,22 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         menu.show(lblClinicSelection, 0, -menu.getPreferredSize().height);
     }
 
+    // Gán khi ngày khoảng thời gian thay đổi
     public void setOnDateRangeChanged(Runnable onDateRangeChanged) {
         this.onDateRangeChanged = onDateRangeChanged;
     }
 
+    // Lấy từ ngày
     public LocalDate getFromDate() {
         return fromDate;
     }
 
+    // Lấy đến ngày
     public LocalDate getToDate() {
         return toDate;
     }
 
+    // Gán ngày khoảng thời gian
     public void setDateRange(LocalDate from, LocalDate to) {
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
         LocalDate start = from != null ? from : today;
@@ -396,6 +417,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         }
     }
 
+    // Hiển thị ngày khoảng thời gian menu
     private void showDateRangeMenu(Component invoker) {
         JPopupMenu menu = new JPopupMenu();
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
@@ -425,6 +447,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         menu.show(invoker, 0, invoker.getHeight());
     }
 
+    // Hỏi xác nhận tùy chỉnh ngày khoảng thời gian
     private void promptCustomDateRange() {
         if (GraphicsEnvironment.isHeadless()) return;
         JTextField txtFrom = new JTextField(fromDate.format(INPUT_DATE_FMT), 12);
@@ -447,6 +470,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         }
     }
 
+    // Hiển thị các tùy chọn menu
     private void showOptionsMenu(Component invoker) {
         JPopupMenu menu = new JPopupMenu();
 
@@ -513,6 +537,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         menu.show(invoker, 0, invoker.getHeight());
     }
 
+    // Thêm nút chọn tùy chọn
     private static void addRadioOption(JPopupMenu menu, ButtonGroup group, String label,
                                        boolean selected, Runnable action) {
         JRadioButtonMenuItem item = new JRadioButtonMenuItem(label, selected);
@@ -521,6 +546,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         menu.add(item);
     }
 
+    // Bật tắt nhanh tìm kiếm thanh
     private void toggleQuickSearchBar() {
         boolean show = !searchBarPanel.isVisible();
         searchBarPanel.setVisible(show);
@@ -532,11 +558,13 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         revalidate();
     }
 
+    // Xử lý sự kiện nhanh tìm kiếm thay đổi
     private void onQuickSearchChanged() {
         searchKeyword = txtQuickSearch.getText() == null ? "" : txtQuickSearch.getText().trim().toLowerCase(Locale.ROOT);
         applyLocalFilters();
     }
 
+    // Áp dụng cục bộ các bộ lọc
     private void applyLocalFilters() {
         AdminPatientItem current = getSelectedPatient();
         String preferred = current != null ? current.invoiceCode : null;
@@ -545,12 +573,12 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
             selectByIndex(target);
         } else if (!patientList.isEmpty()) {
             selectByIndex(0);
-            if (onPatientSelected != null) {
-                onPatientSelected.accept(patientList.get(0));
-            }
+        } else if (onPatientSelected != null) {
+            onPatientSelected.accept(null);
         }
     }
 
+    // Xử lý matches cục bộ các bộ lọc
     private boolean matchesLocalFilters(AdminPatientItem item) {
         if (!"ALL".equals(statusFilter)) {
             String st = item.visitStatus == null ? "" : item.visitStatus.trim().toUpperCase(Locale.ROOT);
@@ -577,6 +605,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         return true;
     }
 
+    // Lấy giá trị an toàn in thường
     private static String safeLower(String s) {
         return s == null ? "" : s.toLowerCase(Locale.ROOT);
     }
@@ -590,6 +619,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         return rebuildVisibleList(preferredInvoiceCode);
     }
 
+    // Dựng lại hiển thị danh sách
     private int rebuildVisibleList(String preferredInvoiceCode) {
         patientList.clear();
         for (AdminPatientItem item : allLoadedPatients) {
@@ -610,6 +640,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         return target;
     }
 
+    // Cập nhật tóm tắt các nhãn
     public void updateSummaryLabels() {
         boolean hasLocalFilter = !"ALL".equals(statusFilter) || !"ALL".equals(payerFilter) || !searchKeyword.isEmpty();
         lblTuyChon.setText(hasLocalFilter ? "Tùy Chọn •" : "Tùy Chọn");
@@ -625,6 +656,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         lblFilter.setText(fromText + " >> " + toText + " - BH(" + bhCount + ") VP(" + vpCount + ")");
     }
 
+    // Chọn theo vị trí
     public boolean selectByIndex(int index) {
         if (index >= 0 && index < patientList.size()) {
             queueTable.setRowSelectionInterval(index, index);
@@ -633,23 +665,28 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         return false;
     }
 
+    // Lấy đang chọn bệnh nhân
     public AdminPatientItem getSelectedPatient() {
         int row = queueTable.getSelectedRow();
         return row >= 0 && row < patientList.size() ? patientList.get(row) : null;
     }
 
+    // Lấy bệnh nhân danh sách
     public List<AdminPatientItem> getPatientList() {
         return List.copyOf(patientList);
     }
 
+    // Lấy hàng chờ khám bảng
     public JTable getQueueTable() {
         return queueTable;
     }
 
+    // Lấy thẻ danh sách bệnh nhân nội dung chữ
     public String getTabPatientsText() {
         return lblTabPatients.getText();
     }
 
+    // Lấy bộ lọc tóm tắt nội dung chữ
     public String getFilterSummaryText() {
         return lblFilter.getText();
     }

@@ -3,14 +3,13 @@ package vn.clinicmanagement.desktop.core.session;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanReadCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanReadConnection;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.get.GetKiemToanNhatKyHandler;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanReadRepository;
 import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
 
@@ -22,8 +21,8 @@ import java.util.UUID;
  */
 public final class KiemToanHoTro {
 
-    private static volatile KiemToanWriteCongKetNoi cachedWriter;
-    private static volatile KiemToanReadCongKetNoi cachedReader;
+    private static volatile KiemToanWriteConnection cachedWriter;
+    private static volatile KiemToanReadConnection cachedReader;
     private static final java.util.concurrent.ExecutorService AUDIT_WRITER_EXECUTOR =
             java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r, "clinic-ui-audit-writer");
@@ -33,12 +32,14 @@ public final class KiemToanHoTro {
 
     private KiemToanHoTro() {}
 
+    // Tạo read bộ xử lý
     public static GetKiemToanNhatKyHandler createReadHandler() {
         return new GetKiemToanNhatKyHandler(getReader());
     }
 
-    public static KiemToanReadCongKetNoi getReader() {
-        KiemToanReadCongKetNoi reader = cachedReader;
+    // Lấy reader
+    public static KiemToanReadConnection getReader() {
+        KiemToanReadConnection reader = cachedReader;
         if (reader == null) {
             reader = new JdbcKiemToanReadRepository();
             cachedReader = reader;
@@ -46,18 +47,19 @@ public final class KiemToanHoTro {
         return reader;
     }
 
-    public static KiemToanWriteCongKetNoi getWriter() {
-        KiemToanWriteCongKetNoi writer = cachedWriter;
+    // Lấy writer
+    public static KiemToanWriteConnection getWriter() {
+        KiemToanWriteConnection writer = cachedWriter;
         if (writer == null) {
-            JdbcUnitOfWork uow = new JdbcUnitOfWork();
-            JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy(uow);
-            JdbcKetNoiNhaCungCap provider = new JdbcKetNoiNhaCungCap(tx);
-            writer = new JdbcKiemToanRepository(provider, uow, CoSoDuLieuKetNoi::getConnection);
+            JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy();
+            JdbcConnectionProvider provider = new JdbcConnectionProvider(tx);
+            writer = new JdbcKiemToanRepository(provider, SqlConnection::getConnection);
             cachedWriter = writer;
         }
         return writer;
     }
 
+    // Ghi nhật ký thao tác
     public static void logAction(
             KiemToanHanhDongMa actionCode,
             KiemToanTaiNguyenLoai resourceType,
@@ -65,6 +67,7 @@ public final class KiemToanHoTro {
         logAction(actionCode, resourceType, resourceId, KiemToanKetQua.SUCCESS);
     }
 
+    // Ghi nhật ký thao tác
     public static void logAction(
             KiemToanHanhDongMa actionCode,
             KiemToanTaiNguyenLoai resourceType,

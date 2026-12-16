@@ -1,13 +1,12 @@
 package vn.clinicmanagement.domain.repositories;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface IRepository<T extends CoSoThucThe<Integer> & ITongHopGoc> {
+public interface IRepository<T extends BaseEntity<Integer> & IAggregateRoot> {
     Optional<T> getById(int id);
     List<T> getAll();
     PhanTrangKetQua<T> getPaged(int pageIndex, int pageSize, ITieuChuan<T> specification);
@@ -17,5 +16,4 @@ public interface IRepository<T extends CoSoThucThe<Integer> & ITongHopGoc> {
     void add(T entity);
     void update(T entity);
     void delete(T entity);
-    IUnitOfWork getUnitOfWork();
 }

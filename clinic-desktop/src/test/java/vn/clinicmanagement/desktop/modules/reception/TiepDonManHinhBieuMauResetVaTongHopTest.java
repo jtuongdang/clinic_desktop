@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.reception;
 
-import vn.clinicmanagement.desktop.modules.reception.components.BenhNhanDangKyBieuMauManHinh;
+import vn.clinicmanagement.desktop.modules.reception.components.BenhNhanDangKyBieuMauDesktop;
 
 import vn.clinicmanagement.desktop.modules.reception.components.YTeBatLenBoChon;
 
@@ -9,7 +9,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
@@ -21,7 +21,7 @@ import vn.clinicmanagement.application.reception.PhongKhamPhongHangDoiTongHop;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiCongKetNoi;
+import vn.clinicmanagement.application.reception.TiepDonHangDoiConnection;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
@@ -71,7 +71,7 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
     private final SyntheticQueue queue = new SyntheticQueue();
     private volatile boolean failRoomCatalog;
     private PhienVongDoiDichVu lifecycle;
-    private TiepDonManHinh panel;
+    private TiepDonDesktop panel;
 
     @BeforeAll
     static void configureHeadlessMode() {
@@ -81,7 +81,7 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
     @BeforeEach
     void setUp() throws Exception {
         session.clearSession();
-        KiemToanWriteCongKetNoi audit = new KiemToanWriteCongKetNoi() {
+        KiemToanWriteConnection audit = new KiemToanWriteConnection() {
             @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
             @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
             @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
@@ -96,7 +96,7 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
         GetTiepDonHangDoiHandler queueHandler = new GetTiepDonHangDoiHandler(queue, authorization, audit);
         GetHoatDongTiepDonPhongHandler roomsHandler = new GetHoatDongTiepDonPhongHandler(
                 syntheticRoomsRepository(), authorization, audit);
-        SwingUtilities.invokeAndWait(() -> panel = new TiepDonManHinh(
+        SwingUtilities.invokeAndWait(() -> panel = new TiepDonDesktop(
                 queueHandler, roomsHandler, null, null, lifecycle));
         SwingUtilities.invokeAndWait(() -> TiepDonKiemThuDuLieu.loadService(panel));
     }
@@ -232,7 +232,7 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
         insurance.setNgayHetHan(java.time.LocalDate.of(2030, 12, 31));
         insurance.setDiaChiThe("Địa chỉ thẻ mẫu");
 
-        BenhNhanDangKyBieuMauManHinh form = panel.getFormPanel();
+        BenhNhanDangKyBieuMauDesktop form = panel.getFormPanel();
         form.selectPatient(patient, insurance);
         comboStartingWith("Khám bệnh").setSelectedItem("Tái khám");
         comboStartingWith("Viện phí").setSelectedItem("BHYT");
@@ -383,7 +383,7 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
                 });
     }
 
-    private static final class SyntheticQueue implements TiepDonHangDoiCongKetNoi {
+    private static final class SyntheticQueue implements TiepDonHangDoiConnection {
         private volatile List<PhongKhamPhongHangDoiTongHop> rooms = List.of();
         private volatile LocalDate queueDate;
         private volatile LocalDate summaryDate;

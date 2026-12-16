@@ -1,7 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.identity;
 
 import vn.clinicmanagement.application.auth.TaiKhoanDangNhapGioiHanTanSuatLuuTru;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
 import vn.clinicmanagement.domain.identity.VaiTro;
@@ -9,8 +8,8 @@ import vn.clinicmanagement.domain.common.enums.GioiTinh;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 import vn.clinicmanagement.domain.repositories.ITieuChuan;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -33,12 +32,10 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
             + "chungChiHanhNghe, ngayVaoLam, ngayNghiViec, lyDoNghiViec, luongCoBan, heSoLuong, phuCap, "
             + "version, createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy FROM NhanVien";
 
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
 
-    public NhanVienRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
+    public NhanVienRepository(JdbcConnectionProvider connections) {
         this.connections = connections;
-        this.unitOfWork = unitOfWork;
     }
 
     @Override
@@ -100,7 +97,6 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                     employee.setId(rs.getInt(1));
                 }
             }
-            recordChange();
             return null;
         });
     }
@@ -124,7 +120,6 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 employee.setVersion((employee.getVersion() == null ? 0L : employee.getVersion()) + 1);
                 employee.setUpdatedAt(LocalDateTime.now());
             }
-            recordChange();
             return null;
         });
     }
@@ -145,7 +140,6 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
             employee.setVersion((employee.getVersion() == null ? 0L : employee.getVersion()) + 1);
             employee.setDeleted(true);
             employee.setDeletedAt(LocalDateTime.now());
-            recordChange();
             return null;
         });
     }
@@ -169,7 +163,7 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
         String sql = "SELECT vt.tenVaiTro FROM NhanVienVaiTro nvt "
                 + "INNER JOIN VaiTro vt ON vt.id=nvt.maVaiTro "
                 + "WHERE nvt.maNhanVien=? AND nvt.isDeleted=0 AND vt.isDeleted=0 ORDER BY vt.id";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1, employeeId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -190,7 +184,7 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 + "INNER JOIN VaiTro vt ON vt.id=nvt.maVaiTro "
                 + "WHERE nv.id=? AND nv.hoatDong=1 AND nv.isDeleted=0 "
                 + "AND nvt.isDeleted=0 AND vt.isDeleted=0 ORDER BY vt.id";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1, employeeId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -229,7 +223,7 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 + "AND pq.isDeleted=0 AND cs.hoatDong=1 AND cs.isDeleted=0 "
                 + "AND nk.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                 + "ORDER BY maCoSo, maKhoa";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1, employeeId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -259,7 +253,6 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 ps.setInt(2, employeeId);
                 if (ps.executeUpdate() != 1) throw new IllegalStateException("Tài khoản không còn hoạt động.");
             }
-            recordChange();
             return null;
         });
     }
@@ -270,7 +263,7 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
         String sql = "SELECT SYSUTCDATETIME() AS databaseNow, loginFailureWindowStartedAt, "
                 + "loginFailureCount, loginLastFailureAt, loginDelaySeconds, loginNextAllowedAt "
                 + "FROM dbo.NhanVien WITH (UPDLOCK, HOLDLOCK) WHERE id=?";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement statement = lease.connection().prepareStatement(sql)) {
             statement.setInt(1, employeeId);
             try (ResultSet result = statement.executeQuery()) {
@@ -311,7 +304,6 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 statement.setInt(6, employeeId);
                 requireSingleThrottleUpdate(statement.executeUpdate());
             }
-            recordChange();
             return null;
         });
     }
@@ -328,43 +320,20 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 statement.setInt(1, employeeId);
                 requireSingleThrottleUpdate(statement.executeUpdate());
             }
-            recordChange();
             return null;
         });
     }
 
-    @Override
-    public IUnitOfWork getUnitOfWork() { return unitOfWork; }
-
     private Optional<NhanVien> queryOne(String sql, SqlBinder binder) {
-        List<NhanVien> matches = queryMany(sql, binder);
-        return matches.stream().findFirst();
+        return JdbcTemplateHoTro.queryOne(connections, sql, binder::bind, NhanVienRepository::mapEmployee, "Lỗi truy cập dữ liệu nhân viên.");
     }
 
     private List<NhanVien> queryMany(String sql, SqlBinder binder) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            binder.bind(ps);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<NhanVien> employees = new ArrayList<>();
-                while (rs.next()) employees.add(mapEmployee(rs));
-                return employees;
-            }
-        } catch (SQLException ex) {
-            throw persistenceFailure(ex);
-        }
+        return JdbcTemplateHoTro.queryList(connections, sql, binder::bind, NhanVienRepository::mapEmployee, "Lỗi truy cập dữ liệu nhân viên.");
     }
 
     private <T> T withConnection(SqlWork<T> work) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) {
-            return work.execute(lease.connection());
-        } catch (SQLException ex) {
-            throw persistenceFailure(ex);
-        }
-    }
-
-    private void recordChange() {
-        if (connections.isTransactionActive()) unitOfWork.recordChanges(1);
+        return JdbcTemplateHoTro.withConnection(connections, work::execute, "Lỗi truy cập dữ liệu nhân viên.");
     }
 
     private void requireActiveTransaction() {

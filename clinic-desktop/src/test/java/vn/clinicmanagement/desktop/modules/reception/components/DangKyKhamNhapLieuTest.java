@@ -58,12 +58,12 @@ class DangKyKhamNhapLieuTest {
             assertTrue(SwingUtilities.isDescendingFrom(error.getInput(),panel),"Phải focus ô ngày hiển thị, không focus trường dữ liệu ẩn");
         });
     }
-    private static DangKyKhamNhapLieuNgoaiLe expect(BenhNhanDangKyBieuMauManHinh panel,String message,JComponent target) {
+    private static DangKyKhamNhapLieuNgoaiLe expect(BenhNhanDangKyBieuMauDesktop panel,String message,JComponent target) {
         var error=assertThrows(DangKyKhamNhapLieuNgoaiLe.class,()->panel.toRegisterCommand(AUTH,AUDIT));
         assertTrue(error.getMessage().contains(message),error.getMessage());assertSame(target,error.getInput());return error;
     }
-    private static BenhNhanDangKyBieuMauManHinh validForm() {
-        var panel=new BenhNhanDangKyBieuMauManHinh();var room=new PhongKham();room.setId(7);room.setTenPhong("PK 1");panel.setClinicRooms(List.of(room));
+    private static BenhNhanDangKyBieuMauDesktop validForm() {
+        var panel=new BenhNhanDangKyBieuMauDesktop();var room=new PhongKham();room.setId(7);room.setTenPhong("PK 1");panel.setClinicRooms(List.of(room));
         panel.setClinicalServices(List.of(service()));text(panel,"txtHoTen").setText("Nguyễn Văn An");text(panel,"txtDay").setText("01");text(panel,"txtMonth").setText("01");text(panel,"txtYear").setText("1999");return panel;
     }
     private static DanhMucDichVu service(){var s=new DanhMucDichVu();s.setId(11);s.setTenDichVu("Khám kiểm thử");s.setLoaiDichVu(LoaiDichVu.KHAM);s.setHoatDong(true);return s;}

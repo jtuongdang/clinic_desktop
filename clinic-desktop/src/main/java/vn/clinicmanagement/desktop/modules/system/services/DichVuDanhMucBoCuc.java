@@ -57,14 +57,18 @@ public final class DichVuDanhMucBoCuc {
                 place(mapService,383,4,112,72);place(mapExam,502,4,153,72);place(mapBed,662,4,170,72);
                 place(up,1251,4,90,72);place(down,1347,4,90,72);place(save,1452,4,129,72);
             }
+            // Đặt vị trí
             private void place(Component c,int x,int y,int w,int h){c.setBounds(px(x),px(y),px(w),px(h));}
         };
         toolbar.setBackground(new Color(250,250,250));toolbar.setBorder(new MatteBorder(0,0,1,0,new Color(170,170,170)));
         for(JButton button:List.of(menu,price,refresh,add,mapService,mapExam,mapBed,up,down,save))toolbar.add(button);
         host.add(toolbar,BorderLayout.NORTH);
-        for(JButton button:List.of(price,add,mapService,mapExam,mapBed)) {
-            button.setEnabled(false);button.setToolTipText("Chưa kết nối luồng cập nhật danh mục và ánh xạ trên màn hình này.");
+        for(JButton button:List.of(mapService,mapExam,mapBed)) {
+            button.setEnabled(false);
+            button.setVisible(false);
         }
+        price.setToolTipText("Cập nhật bảng giá dịch vụ đang chọn trong CSDL");
+        add.setToolTipText("Thêm mới dịch vụ kỹ thuật vào CSDL");
         tree.setRootVisible(true);tree.setShowsRootHandles(true);tree.setBorder(new EmptyBorder(0,1,0,0));
         tree.putClientProperty("JTree.lineStyle","Angled");
         tree.setUI(new BasicTreeUI(){
@@ -130,7 +134,9 @@ public final class DichVuDanhMucBoCuc {
         footer.setBackground(Color.WHITE);footer.setBorder(new EmptyBorder(3,9,2,9));status.setVerticalAlignment(SwingConstants.CENTER);footer.add(status);host.add(footer,BorderLayout.SOUTH);
         save.setToolTipText("Lưu thứ tự hiển thị trên máy này");
     }
+    // Xử lý scale
     public double scale(){return scale;}
+    // Đổi kích thước
     public void resize(JPanel host){
         scale=Math.max(.5,host.getWidth()/1586.0);
         Font plain=UngDungPhongChu.DICH_VU_DANH_MUC.deriveFont((float)(13*scale));
@@ -145,6 +151,7 @@ public final class DichVuDanhMucBoCuc {
         for(JScrollPane scroll:List.of(treeScroll,tableScroll))scroll.getVerticalScrollBar().setPreferredSize(new Dimension(px(18),0));
         split.setDividerLocation(px(312));
     }
+    // Xử lý px
     private int px(int n){return Math.max(1,(int)Math.round(n*scale));}
     private final class RowRenderer extends DefaultTableCellRenderer {
         private DichVuDanhMucMoHinh.Row row;
@@ -176,13 +183,16 @@ public final class DichVuDanhMucBoCuc {
             }g.dispose();
         }
     }
+    // Xử lý tool
     private static JButton tool(String text,DichVuBieuTuong.Kind kind){
         JButton b=inline(text,kind);b.setHorizontalTextPosition(SwingConstants.CENTER);b.setVerticalTextPosition(SwingConstants.BOTTOM);b.setIconTextGap(4);return b;
     }
+    // Xử lý nội tuyến
     private static JButton inline(String text,DichVuBieuTuong.Kind kind){
         JButton b=new JButton(text,new DichVuBieuTuong(kind,34));b.setFont(UngDungPhongChu.DICH_VU_DANH_MUC);
         b.setContentAreaFilled(false);b.setFocusPainted(false);b.setBorder(new EmptyBorder(0,0,0,0));return b;
     }
+    // Cuộn tới
     private static JScrollPane scroll(Component view){
         JScrollPane pane=new JScrollPane(view);pane.setBorder(null);pane.getViewport().setBackground(Color.WHITE);
         pane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);

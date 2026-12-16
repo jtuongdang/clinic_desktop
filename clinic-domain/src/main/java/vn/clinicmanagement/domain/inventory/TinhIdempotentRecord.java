@@ -1,8 +1,8 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import java.time.LocalDateTime;
 
-public class TinhIdempotentRecord extends CoSoThucThe<Integer> {
+public class TinhIdempotentRecord extends BaseEntity<Integer> {
     private String idempotencyKey = "";
     private String operationName = "";
     private String responsePayload;

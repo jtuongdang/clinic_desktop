@@ -168,7 +168,7 @@ class GetKiemToanNhatKyHandlerTest {
     @Test
     @DisplayName("Xử lý ngoại lệ từ AuditReadPort an toàn, không làm đổ vỡ ứng dụng")
     void shouldHandleAuditPortExceptionGracefully() {
-        KiemToanReadCongKetNoi faultyPort = (actor, res, act, from, to, page, size) -> {
+        KiemToanReadConnection faultyPort = (actor, res, act, from, to, page, size) -> {
             throw new RuntimeException("Cơ sở dữ liệu tạm thời gián đoạn");
         };
 
@@ -192,7 +192,7 @@ class GetKiemToanNhatKyHandlerTest {
     }
 
     // In-memory Mock Port cho kiểm thử độc lập 100% không chạm DB
-    private static class InMemoryAuditReadPort implements KiemToanReadCongKetNoi {
+    private static class InMemoryAuditReadPort implements KiemToanReadConnection {
         final List<KiemToanNhatKyDuLieu> logs = new ArrayList<>();
 
         String lastActor;

@@ -2,7 +2,7 @@ package vn.clinicmanagement.desktop.modules.reports.components;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocBieuTuong;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadCongKetNoi.*;
+import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.*;
 import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.table.*;
@@ -60,9 +60,13 @@ public final class BaoCaoQuanLyPhieuBoCuc {
         footer.setBackground(new Color(246,248,251));footer.setBorder(new CompoundBorder(new MatteBorder(1,0,0,0,new Color(211,219,228)),new EmptyBorder(0,8,0,8)));footer.setPreferredSize(new Dimension(0,24));status.setFont(UngDungPhongChu.SMALL);count.setFont(UngDungPhongChu.SMALL);footer.add(status);footer.add(count,BorderLayout.EAST);host.add(footer,BorderLayout.SOUTH);
         rebuild(List.of());updateSummary(List.of());
     }
+    // Đổi kích thước
     public void resize(JPanel host){toolbar.setPreferredSize(new Dimension(0,58));split.setDividerLocation(Math.max(220,(int)Math.round(host.getWidth()*.1875)));}
+    // Gán bộ lọc bộ lắng nghe sự kiện
     public void setFilterListener(Consumer<Filter> listener){this.listener=listener;}
+    // Chọn
     public void select(String key){selectedKey=key;branchButtons.forEach((k,b)->{b.setForeground(k.equals(selectedKey)?Color.WHITE:Color.BLACK);b.repaint();});}
+    // Dựng lại
     public void rebuild(List<Phieu> rows){
         branches.removeAll();branchButtons.clear();addBranch(branches,"ALL","Tất Cả Phiếu ("+rows.size()+")",true,false,row->true);
         JPanel types=section("Loại Phiếu");for(Loai type:Loai.values())addBranch(types,"TYPE_"+type.name(),type.title()+" ("+rows.stream().filter(r->r.type()==type).count()+")",false,type==Loai.CHI_DINH,r->r.type()==type);
@@ -70,18 +74,24 @@ public final class BaoCaoQuanLyPhieuBoCuc {
         var departments=rows.stream().map(Phieu::department).filter(s->!safe(s).isBlank()).distinct().sorted().toList();if(!departments.isEmpty()){JPanel groups=section("Khoa / Phòng");for(int i=0;i<departments.size();i++){String dept=departments.get(i);addBranch(groups,"DEPT_"+dept,dept+" ("+rows.stream().filter(r->dept.equals(r.department())).count()+")",false,i==departments.size()-1,r->dept.equals(r.department()));}}
         select(selectedKey);branches.revalidate();branches.repaint();
     }
+    // Tạo mục
     private JPanel section(String name){
         JPanel group=new JPanel();group.setLayout(new BoxLayout(group,BoxLayout.Y_AXIS));group.setOpaque(false);group.setAlignmentX(Component.LEFT_ALIGNMENT);
         JPanel children=new JPanel();children.setLayout(new BoxLayout(children,BoxLayout.Y_AXIS));children.setOpaque(false);children.setAlignmentX(Component.LEFT_ALIGNMENT);
         JButton heading=new JButton(name){@Override protected void paintComponent(Graphics graphics){super.paintComponent(graphics);graphics.setColor(Color.GRAY);graphics.drawRect(12,10,12,12);graphics.drawLine(14,16,22,16);if(!children.isVisible())graphics.drawLine(18,12,18,20);graphics.setColor(LINE);graphics.drawLine(18,23,18,getHeight());}};
         heading.setFont(UngDungPhongChu.BODY_BOLD);heading.setHorizontalAlignment(SwingConstants.LEFT);heading.setBorder(new EmptyBorder(0,36,0,0));heading.setBackground(Color.WHITE);heading.setFocusPainted(false);heading.addActionListener(e->{children.setVisible(!children.isVisible());heading.repaint();});sizedRow(heading,32);group.add(heading);group.add(children);branches.add(group);return children;
     }
+    // Thêm branch
     private void addBranch(JPanel parent,String key,String text,boolean root,boolean last,java.util.function.Predicate<Phieu> predicate){
         JButton button=new JButton(text){@Override protected void paintComponent(Graphics graphics){graphics.setColor(key.equals(selectedKey)?BLUE:Color.WHITE);graphics.fillRect(0,0,getWidth(),getHeight());super.paintComponent(graphics);graphics.setColor(LINE);if(root){graphics.drawLine(18,getHeight()/2,28,getHeight()/2);graphics.drawLine(18,getHeight()/2,18,getHeight());}else{graphics.drawLine(18,0,18,getHeight());graphics.drawLine(44,0,44,last?getHeight()/2:getHeight());graphics.drawLine(44,getHeight()/2,58,getHeight()/2);}}};
         button.setFont(root?UngDungPhongChu.BODY_BOLD:UngDungPhongChu.BODY);button.setHorizontalAlignment(SwingConstants.LEFT);button.setContentAreaFilled(false);button.setFocusPainted(false);button.setBorder(new EmptyBorder(0,root?32:64,0,3));button.setToolTipText(text);sizedRow(button,root?34:32);button.addActionListener(e->{select(key);listener.accept(new Filter(key,predicate));});branchButtons.put(key,button);parent.add(button);
     }
+    // Xử lý sized dòng
     private static void sizedRow(JComponent c,int height){c.setAlignmentX(Component.LEFT_ALIGNMENT);c.setPreferredSize(new Dimension(270,height));c.setMinimumSize(new Dimension(0,height));c.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));}
+    // Cập nhật tóm tắt
     public void updateSummary(List<Phieu> rows){totals[0].setText(String.valueOf(rows.size()));totals[1].setText(String.valueOf(rows.stream().filter(r->state(r.status())==NhomTrangThai.PENDING).count()));List<Phieu> invoices=rows.stream().filter(r->r.type()==Loai.HOA_DON).toList();totals[2].setText(invoices.isEmpty()?"—":money(invoices.stream().map(Phieu::amount).filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add)));totals[3].setText(invoices.isEmpty()?"—":money(invoices.stream().map(Phieu::paid).filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add)));count.setText(rows.size()+" phiếu");}
+    // Lọc nút bấm
     public JButton filterButton(String key){return branchButtons.get(key);}
+    // Xử lý tool
     public static JButton tool(String text,Icon icon,int width){JButton button=new JButton(text,new Icon(){public int getIconWidth(){return 24;}public int getIconHeight(){return 24;}public void paintIcon(Component c,Graphics g,int x,int y){Graphics2D canvas=(Graphics2D)g.create();canvas.translate(x,y);canvas.scale(24d/icon.getIconWidth(),24d/icon.getIconHeight());icon.paintIcon(c,canvas,0,0);canvas.dispose();}});button.setFont(UngDungPhongChu.BODY);button.setHorizontalTextPosition(SwingConstants.CENTER);button.setVerticalTextPosition(SwingConstants.BOTTOM);button.setIconTextGap(3);button.setFocusPainted(false);button.setContentAreaFilled(false);button.setBorder(new EmptyBorder(3,2,3,2));button.setPreferredSize(new Dimension(width,54));return button;}
 }

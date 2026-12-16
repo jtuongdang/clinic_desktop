@@ -24,6 +24,8 @@ final class TiepDonTabPhuPanelHoTro {
     private Integer activePatientId;
     private Integer activeVisitId;
     private String activePatientName = "";
+    private long contextVersion;
+    private boolean verificationLoaded;
 
     // Tab Sinh Hiệu
     private final JTextField txtPulse = field(6);
@@ -90,6 +92,7 @@ final class TiepDonTabPhuPanelHoTro {
         cboZaloTemplate.addActionListener(e -> updateZaloPreview());
     }
 
+    // Gán ngữ cảnh
     void setContext(Integer patientId, Integer visitId, String patientName) {
         if (Objects.equals(this.activePatientId, patientId) && Objects.equals(this.activeVisitId, visitId)) {
             return;
@@ -97,9 +100,19 @@ final class TiepDonTabPhuPanelHoTro {
         this.activePatientId = patientId;
         this.activeVisitId = visitId;
         this.activePatientName = patientName != null ? patientName : "";
+        contextVersion++;
+        verificationLoaded = false;
+        txtAuthCccd.setText("");
+        txtAuthIssued.setText("");
+        txtAuthPlace.setText("");
+        txtAuthBhyt.setText("");
+        txtAuthNote.setText("");
+        cboAuthStatus.setSelectedItem(null);
+        lblAuthStatus.setText(visitId == null ? "" : "Đang tải thông tin xác thực…");
         loadContextDataAsync();
     }
 
+    // Dựng sinh hiệu dấu hiệu sinh tồn thẻ
     JPanel buildVitalSignsCard() {
         JPanel root = cardRoot();
         JPanel form = new JPanel(new GridBagLayout());
@@ -123,6 +136,7 @@ final class TiepDonTabPhuPanelHoTro {
         return root;
     }
 
+    // Dựng zalo thẻ
     JPanel buildZaloCard() {
         JPanel root = cardRoot();
         JPanel form = new JPanel(new GridBagLayout());
@@ -156,6 +170,7 @@ final class TiepDonTabPhuPanelHoTro {
         return root;
     }
 
+    // Dựng verification thẻ
     JPanel buildVerificationCard() {
         JPanel root = cardRoot();
         JPanel form = new JPanel(new GridBagLayout());
@@ -177,6 +192,7 @@ final class TiepDonTabPhuPanelHoTro {
         return root;
     }
 
+    // Dựng họ phông chữ thẻ
     JPanel buildFamilyCard() {
         JPanel root = cardRoot();
         JPanel form = new JPanel(new GridBagLayout());
@@ -193,6 +209,7 @@ final class TiepDonTabPhuPanelHoTro {
         return root;
     }
 
+    // Dựng ghi chú thẻ
     JPanel buildNotesCard() {
         JPanel root = cardRoot();
         JPanel form = new JPanel(new BorderLayout(8, 6));
@@ -215,6 +232,7 @@ final class TiepDonTabPhuPanelHoTro {
         return root;
     }
 
+    // Xử lý huyết áp khung
     private JPanel bpPanel() {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         p.setBackground(Color.WHITE);
@@ -224,6 +242,7 @@ final class TiepDonTabPhuPanelHoTro {
         return p;
     }
 
+    // Cập nhật chỉ số BMI
     private void updateBmi() {
         try {
             double w = Double.parseDouble(txtWeight.getText().trim());
@@ -238,34 +257,49 @@ final class TiepDonTabPhuPanelHoTro {
         txtBmi.setText("");
     }
 
+    // Cập nhật zalo xem trước
     private void updateZaloPreview() {
         String name = activePatientName.isBlank() ? "Quý khách" : activePatientName;
         String tpl = Objects.toString(cboZaloTemplate.getSelectedItem(), "");
         String msg = switch (tpl) {
-            case "Nhắc lịch tái khám" -> "Phòng khám EHC kính nhắc " + name + " lịch tái khám sắp tới. Vui lòng mang theo giấy hẹn khi đến khám.";
-            case "Thông báo hoàn tất kết quả" -> "Phòng khám EHC thông báo hồ sơ khám của " + name + " đã có kết quả. Vui lòng quay lại phòng khám để bác sĩ tư vấn.";
-            default -> "Phòng khám EHC thông báo: Đã tiếp nhận đăng ký khám cho " + name + ". Vui lòng chờ gọi số tại sảnh phòng khám.";
+            case "Nhắc lịch tái khám" -> "Phòng khám JTuongTech kính nhắc " + name + " lịch tái khám sắp tới. Vui lòng mang theo giấy hẹn khi đến khám.";
+            case "Thông báo hoàn tất kết quả" -> "Phòng khám JTuongTech thông báo hồ sơ khám của " + name + " đã có kết quả. Vui lòng quay lại phòng khám để bác sĩ tư vấn.";
+            default -> "Phòng khám JTuongTech thông báo: Đã tiếp nhận đăng ký khám cho " + name + ". Vui lòng chờ gọi số tại sảnh phòng khám.";
         };
         txtZaloPreview.setText(msg);
     }
 
+    // Tải ngữ cảnh dữ liệu bất đồng bộ
     private void loadContextDataAsync() {
         final Integer pid = activePatientId;
         final Integer vid = activeVisitId;
         if (pid == null && vid == null) return;
+        final long version = contextVersion;
+        final String patientName = activePatientName;
 
         new SwingWorker<ThongTin, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected ThongTin doInBackground() {
-                return TiepDonThongTinRepository.loadContext(pid, vid, activePatientName);
+                return TiepDonThongTinRepository.loadContext(pid, vid, patientName);
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
-                if (!Objects.equals(pid, activePatientId) || !Objects.equals(vid, activeVisitId)) return;
+                if (version != contextVersion) return;
                 ThongTin info;
-                try { info = get(); }
-                catch (Exception ignored) { return; }
+                try {
+                    info = get();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (java.util.concurrent.ExecutionException failure) {
+                    lblAuthStatus.setText("Không tải được thông tin xác thực. Vui lòng chọn lại lượt khám.");
+                    return;
+                }
+                verificationLoaded = true;
+                lblAuthStatus.setText("");
                 activePatientName = info.patName();
                 lblZaloPatient.setText(info.patName().isBlank() ? "Chưa chọn bệnh nhân" : info.patName());
                 txtZaloPhone.setText(info.phone());
@@ -297,6 +331,7 @@ final class TiepDonTabPhuPanelHoTro {
         }.execute();
     }
 
+    // Lưu sinh hiệu dấu hiệu sinh tồn
     private void saveVitalSigns() {
         if (activeVisitId == null || activeVisitId <= 0) {
             lblVitalStatus.setText("Vui lòng chọn một lượt khám trong tab DS Đăng Ký Khám trước.");
@@ -304,6 +339,7 @@ final class TiepDonTabPhuPanelHoTro {
         }
         final int vid = activeVisitId;
         new SwingWorker<String, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected String doInBackground() throws Exception {
                 TiepDonThongTinRepository.saveVitalSigns(vid, txtPulse.getText(), txtTemp.getText(),
@@ -312,6 +348,7 @@ final class TiepDonTabPhuPanelHoTro {
                 return "Đã lưu sinh hiệu cho lượt khám #" + vid;
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try { lblVitalStatus.setText(get()); }
@@ -320,6 +357,7 @@ final class TiepDonTabPhuPanelHoTro {
         }.execute();
     }
 
+    // Lưu họ phông chữ
     private void saveFamily() {
         if (activePatientId == null || activePatientId <= 0) {
             lblFamilyStatus.setText("Vui lòng chọn bệnh nhân hoặc lượt khám trước.");
@@ -327,12 +365,14 @@ final class TiepDonTabPhuPanelHoTro {
         }
         final int pid = activePatientId;
         new SwingWorker<String, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected String doInBackground() throws Exception {
                 TiepDonThongTinRepository.saveFamily(pid, txtFamilyName.getText().trim(), txtFamilyPhone.getText().trim());
                 return "Đã lưu thông tin gia đình cho bệnh nhân #" + pid;
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try { lblFamilyStatus.setText(get()); }
@@ -341,28 +381,39 @@ final class TiepDonTabPhuPanelHoTro {
         }.execute();
     }
 
+    // Lưu verification
     private void saveVerification() {
         if (activeVisitId == null || activeVisitId <= 0) {
             lblAuthStatus.setText("Vui lòng chọn một lượt khám trong tab DS Đăng Ký Khám trước.");
             return;
         }
+        if (!verificationLoaded) {
+            lblAuthStatus.setText("Cần tải thông tin xác thực trước khi lưu.");
+            return;
+        }
         final int vid = activeVisitId;
+        final long version = contextVersion;
+        final String status = Objects.toString(cboAuthStatus.getSelectedItem(), "Chưa xác thực");
+        final String note = txtAuthNote.getText().trim();
         new SwingWorker<String, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected String doInBackground() throws Exception {
-                TiepDonThongTinRepository.saveVerification(vid,
-                        Objects.toString(cboAuthStatus.getSelectedItem(), "Chưa xác thực"), txtAuthNote.getText().trim());
+                TiepDonThongTinRepository.saveVerification(vid, status, note);
                 return "Đã lưu trạng thái xác thực cho lượt khám #" + vid;
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
+                if (version != contextVersion) return;
                 try { lblAuthStatus.setText(get()); }
                 catch (Exception ex) { lblAuthStatus.setText("Lỗi lưu xác thực: " + ex.getMessage()); }
             }
         }.execute();
     }
 
+    // Lưu ghi chú
     private void saveNotes() {
         if (activeVisitId == null || activeVisitId <= 0) {
             lblNoteStatus.setText("Vui lòng chọn một lượt khám trong tab DS Đăng Ký Khám trước.");
@@ -370,12 +421,14 @@ final class TiepDonTabPhuPanelHoTro {
         }
         final int vid = activeVisitId;
         new SwingWorker<String, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected String doInBackground() throws Exception {
                 TiepDonThongTinRepository.saveNotes(vid, txtReceptionNote.getText().trim(), chkPriority.isSelected());
                 return "Đã lưu ghi chú tiếp đón cho lượt khám #" + vid;
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try { lblNoteStatus.setText(get()); }
@@ -384,12 +437,14 @@ final class TiepDonTabPhuPanelHoTro {
         }.execute();
     }
 
+    // Tạo thẻ gốc
     private static JPanel cardRoot() {
         JPanel p = new JPanel(new BorderLayout());
         p.setBackground(Color.WHITE);
         return p;
     }
 
+    // Bọc giao diện biểu mẫu
     private static JPanel wrapForm(JPanel form) {
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setBackground(Color.WHITE);
@@ -398,6 +453,7 @@ final class TiepDonTabPhuPanelHoTro {
         return wrap;
     }
 
+    // Tạo chân trang thanh
     private static JPanel footerBar(JLabel status, JButton action) {
         JPanel bar = new JPanel(new BorderLayout(8, 0));
         bar.setBackground(new Color(246, 248, 251));
@@ -409,18 +465,21 @@ final class TiepDonTabPhuPanelHoTro {
         return bar;
     }
 
+    // Tạo ô nhập
     private static JTextField field(int cols) {
         JTextField tf = new JTextField(cols);
         tf.setFont(UngDungPhongChu.TIEP_DON);
         return tf;
     }
 
+    // Tạo nhãn
     private static JLabel label(String text) {
         JLabel l = new JLabel(text);
         l.setFont(UngDungPhongChu.TIEP_DON);
         return l;
     }
 
+    // Xử lý trạng thái nhãn
     private static JLabel statusLabel() {
         JLabel l = new JLabel("Chọn bệnh nhân / lượt khám ở DS Đăng Ký Khám để xem hoặc cập nhật.");
         l.setFont(UngDungPhongChu.SMALL);
@@ -428,6 +487,7 @@ final class TiepDonTabPhuPanelHoTro {
         return l;
     }
 
+    // Xử lý thao tác nút bấm
     private static JButton actionButton(String text) {
         JButton b = new JButton(text);
         b.setFont(UngDungPhongChu.BODY_BOLD);
@@ -435,6 +495,7 @@ final class TiepDonTabPhuPanelHoTro {
         return b;
     }
 
+    // Xử lý gbc
     private static GridBagConstraints gbc() {
         GridBagConstraints g = new GridBagConstraints();
         g.insets = new Insets(4, 6, 4, 6);
@@ -443,6 +504,7 @@ final class TiepDonTabPhuPanelHoTro {
         return g;
     }
 
+    // Thêm cặp thông tin
     private static void addPair(JPanel panel, GridBagConstraints g, int x, int y, String lbl, Component comp) {
         g.gridx = x; g.gridy = y; g.gridwidth = 1; g.weightx = 0;
         panel.add(label(lbl), g);

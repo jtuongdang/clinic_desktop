@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.reports;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadCongKetNoi.*;
+import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.*;
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.sql.*;

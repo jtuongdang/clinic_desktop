@@ -61,34 +61,31 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         }
         add(itemCall);
 
-        // 3. Lịch Sử Khám Bệnh (Được bôi màu vàng nhạt mềm #FEF6DE như ảnh chụp)
+        // 3. Lịch Sử Khám Bệnh (mở bảng lịch sử các lần khám từ CSDL)
         JMenuItem itemHistory = createMenuItem("Lịch Sử Khám Bệnh", new HistoryClockIcon(), isExamined, true);
         add(itemHistory);
 
-        // 4. Lịch Sử Sự Kiện Của Bệnh Án (Chữ i xanh)
-        add(createMenuItem("Lịch Sử Sự Kiện Của Bệnh Án", new EventLogInfoIcon(), false, false));
-
-        // Nếu CHƯA KHÁM XONG: Hiện mục "Chuyển Bệnh Nhân Sang Phòng Khác"
+        // Nếu CHƯA KHÁM XONG: Hiện mục "Chuyển Bệnh Nhân Sang Phòng Khác" và "Chuyển Lượt Khám Sang Hôm Nay"
         if (!isExamined) {
             JMenuItem itemTransfer = createMenuItem("Chuyển Bệnh Nhân Sang Phòng Khác", new TransferRoomIcon(), true, false);
             add(itemTransfer);
+            JMenuItem itemMoveToday = createMenuItem("Chuyển Lượt Khám Sang Hôm Nay", new MoveTodayIcon(), false, false);
+            add(itemMoveToday);
         }
 
-        // 5. Đặt Hẹn
+        // 4. Đặt Hẹn
         add(createMenuItem("Đặt Hẹn", new SendAppointmentIcon(), false, false));
 
-        // 6. Sửa Thông Tin Bố, Mẹ, NND
+        // 5. Sửa Thông Tin Bố, Mẹ, NND
         add(createMenuItem("Sửa Thông Tin Bố, Mẹ, NND", new EditGuardianIcon(), false, false));
 
-        // 7. Thông Tin Ghi Chú
+        // 6. Thông Tin Ghi Chú
         add(createMenuItem("Thông Tin Ghi Chú", new StickyNoteIcon(), false, false));
 
-        // 8. MỞ LẠI BỆNH ÁN (Thao tác đặc biệt khi bệnh nhân đã khám xong)
+        // 7. MỞ LẠI BỆNH ÁN (Thao tác đặc biệt khi bệnh nhân đã khám xong)
         if (isExamined) {
             JMenuItem itemReopen = createReopenMenuItem();
             add(itemReopen);
-        } else {
-            add(createMenuItem("Lịch sử khám lại", new ReExamHistoryIcon(), false, false));
         }
 
         addSeparator();
@@ -97,11 +94,12 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         add(buildOtherFunctionsMenu());
     }
 
+    // Tạo menu mục
     private JMenuItem createMenuItem(String text, Icon icon, boolean isHighlighted, boolean isYellowTheme) {
         JMenuItem item = new JMenuItem(text, icon);
         item.setFont(UngDungPhongChu.SMALL);
         item.setIconTextGap(8);
-        item.setPreferredSize(new Dimension(225, 25));
+        item.setPreferredSize(new Dimension(245, 25));
         item.setBorder(new EmptyBorder(2, 6, 2, 6));
 
         if (isHighlighted && isYellowTheme) {
@@ -120,6 +118,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         }
 
         item.addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 if (item.isEnabled()) {
@@ -128,6 +127,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
                 }
             }
 
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 if (!item.isEnabled()) return;
@@ -153,13 +153,14 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         JMenuItem item = new JMenuItem("Mở Lại Bệnh Án", new ReopenMedicalRecordIcon());
         item.setFont(UngDungPhongChu.SMALL_BOLD);
         item.setIconTextGap(8);
-        item.setPreferredSize(new Dimension(225, 26));
+        item.setPreferredSize(new Dimension(245, 26));
         item.setBackground(Color.WHITE);
         item.setForeground(new Color(15, 110, 45)); // Xanh lá cây đậm y tế
         item.setOpaque(true);
         item.setBorder(new EmptyBorder(3, 6, 3, 6));
 
         item.addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 item.setBackground(new Color(230, 248, 235));
@@ -170,6 +171,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
                 ));
             }
 
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 item.setBackground(Color.WHITE);
@@ -182,6 +184,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         return item;
     }
 
+    // Dựng khác functions menu
     private JMenu buildOtherFunctionsMenu() {
         JMenu menuOthers = new JMenu("Chức Năng Khác");
         menuOthers.setIcon(new MoreFunctionsIcon());
@@ -194,10 +197,6 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         sub1.setFont(UngDungPhongChu.SMALL);
         sub1.addActionListener(e -> triggerAction("Hủy tiếp đón"));
 
-        JMenuItem sub2 = new JMenuItem("In vòng tay người bệnh");
-        sub2.setFont(UngDungPhongChu.SMALL);
-        sub2.addActionListener(e -> triggerAction("In vòng tay người bệnh"));
-
         JMenuItem sub3 = new JMenuItem("In thẻ khám bệnh");
         sub3.setFont(UngDungPhongChu.SMALL);
         sub3.addActionListener(e -> triggerAction("In thẻ khám bệnh"));
@@ -206,18 +205,13 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         sub4.setFont(UngDungPhongChu.SMALL);
         sub4.addActionListener(e -> triggerAction("Đổi đối tượng khám"));
 
-        JMenuItem sub5 = new JMenuItem("Đồng bộ dữ liệu EMR hồ sơ điện tử");
-        sub5.setFont(UngDungPhongChu.SMALL);
-        sub5.addActionListener(e -> triggerAction("Đồng bộ dữ liệu EMR"));
-
         menuOthers.add(sub1);
-        menuOthers.add(sub2);
         menuOthers.add(sub3);
         menuOthers.add(sub4);
-        menuOthers.add(sub5);
         return menuOthers;
     }
 
+    // Kích hoạt thao tác
     private void triggerAction(String actionName) {
         if (onActionSelected != null) {
             onActionSelected.accept(actionName);
@@ -234,6 +228,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 1. Icon Bệnh Án (Sổ bệnh án xanh)
     private static class MedicalRecordIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -258,6 +253,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
             this.enabled = enabled;
         }
 
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -292,6 +288,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 3. Icon Lịch Sử Khám Bệnh (Đồng hồ xoay xanh)
     private static class HistoryClockIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -309,6 +306,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 4. Icon Nhật Ký Sự Kiện Của Bệnh Án (Chữ 'i' thông tin tròn xanh)
     private static class EventLogInfoIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -326,6 +324,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 5. Icon Đặt Hẹn (Lịch hẹn 📅)
     private static class SendAppointmentIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -346,6 +345,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 6. Icon Sửa Thông Tin Bố, Mẹ, NND (Thẻ thông tin + bút vẽ)
     private static class EditGuardianIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -366,6 +366,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 7. Icon Thông Tin Ghi Chú (Giấy note vàng)
     private static class StickyNoteIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -386,6 +387,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 8. Icon MỞ LẠI BỆNH ÁN (Thư mục hồ sơ xanh lá với mũi tên xoay lại)
     private static class ReopenMedicalRecordIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -417,6 +419,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 9. Icon Chuyển Phòng Khám (Dành cho bệnh nhân chưa khám xong)
     private static class TransferRoomIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -437,6 +440,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 10. Icon Lịch sử khám lại
     private static class ReExamHistoryIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -454,6 +458,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 11. Icon Chức Năng Khác
     private static class MoreFunctionsIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
         @Override
@@ -464,6 +469,27 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
             g2.fillOval(x + 4, y + 4, 8, 8);
             g2.setColor(Color.WHITE);
             g2.fillOval(x + 6, y + 6, 4, 4);
+            g2.dispose();
+        }
+    }
+
+    // 12. Icon Chuyển Lượt Khám Sang Hôm Nay (Lịch + mũi tên chuyển ngày)
+    private static class MoveTodayIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
+        @Override public int getIconWidth() { return 16; }
+        @Override public int getIconHeight() { return 16; }
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(new Color(20, 120, 75));
+            g2.drawRoundRect(x + 2, y + 3, 10, 10, 2, 2);
+            g2.fillRect(x + 2, y + 3, 10, 3);
+            g2.setColor(new Color(0, 115, 200));
+            g2.setStroke(new BasicStroke(1.6f));
+            g2.drawLine(x + 7, y + 10, x + 14, y + 10);
+            g2.drawLine(x + 11, y + 7, x + 14, y + 10);
+            g2.drawLine(x + 11, y + 13, x + 14, y + 10);
             g2.dispose();
         }
     }

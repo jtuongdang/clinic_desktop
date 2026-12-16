@@ -1,12 +1,16 @@
 package vn.clinicmanagement.domain.identity;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.GioiTinh;
+import vn.clinicmanagement.domain.common.valueobjects.DienThoaiSo;
+import vn.clinicmanagement.domain.common.valueobjects.HoTen;
+import vn.clinicmanagement.domain.identity.valueobjects.ThongTinCongTac;
+import vn.clinicmanagement.domain.identity.valueobjects.ThongTinLuongNhanVien;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-public class NhanVien extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class NhanVien extends BaseEntity<Integer> implements IAggregateRoot {
     private String maNhanVien = "";
     private String ho = "";
     private String ten = "";
@@ -68,6 +72,37 @@ public class NhanVien extends CoSoThucThe<Integer> implements ITongHopGoc {
     public void setLuongCoBan(BigDecimal luongCoBan) { this.luongCoBan = luongCoBan; }
     public BigDecimal getHeSoLuong() { return heSoLuong; }
     public void setHeSoLuong(BigDecimal heSoLuong) { this.heSoLuong = heSoLuong; }
+    public HoTen getHoTenVO() { return new HoTen(ho, ten); }
+
+    public void capNhatHoTen(HoTen hoTen) {
+        HoTen safe = hoTen != null ? hoTen : HoTen.EMPTY;
+        this.ho = safe.ho() != null ? safe.ho() : "";
+        this.ten = safe.ten() != null ? safe.ten() : "";
+    }
+
+    public DienThoaiSo getDienThoaiSo() {
+        return soDienThoai == null || soDienThoai.isBlank() ? null : new DienThoaiSo(soDienThoai);
+    }
+
+    public ThongTinLuongNhanVien getThongTinLuong() {
+        return new ThongTinLuongNhanVien(luongCoBan, heSoLuong, phuCap);
+    }
+
+    public void capNhatThongTinLuong(ThongTinLuongNhanVien luong) {
+        ThongTinLuongNhanVien safe = luong != null ? luong : ThongTinLuongNhanVien.EMPTY;
+        this.luongCoBan = safe.luongCoBan();
+        this.heSoLuong = safe.heSoLuong();
+        this.phuCap = safe.phuCap();
+    }
+
+    public ThongTinCongTac getThongTinCongTac() {
+        return new ThongTinCongTac(maChucVu, chungChiHanhNghe, ngayVaoLam, ngayNghiViec, lyDoNghiViec);
+    }
+
+    public void khoaTaiKhoan() { this.hoatDong = false; }
+    public void moKhoaTaiKhoan() { this.hoatDong = true; }
+    public void ghiNhanDangNhap(LocalDateTime thoiDiem) { this.dangNhapCuoi = thoiDiem != null ? thoiDiem : LocalDateTime.now(); }
+
     public BigDecimal getPhuCap() { return phuCap; }
     public void setPhuCap(BigDecimal phuCap) { this.phuCap = phuCap; }
 }

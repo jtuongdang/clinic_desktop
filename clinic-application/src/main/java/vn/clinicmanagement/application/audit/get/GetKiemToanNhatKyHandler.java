@@ -1,7 +1,7 @@
 package vn.clinicmanagement.application.audit.get;
 
 import vn.clinicmanagement.application.audit.KiemToanNhatKyDuLieu;
-import vn.clinicmanagement.application.audit.KiemToanReadCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanReadConnection;
 
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -15,9 +15,9 @@ import java.util.Objects;
  * Tự động thực thi Secret Masking trên toàn bộ nhật ký trả về.
  */
 public final class GetKiemToanNhatKyHandler implements QueryHandler<GetKiemToanNhatKyQuery, List<KiemToanNhatKyDuLieu>> {
-    private final KiemToanReadCongKetNoi auditReadPort;
+    private final KiemToanReadConnection auditReadPort;
 
-    public GetKiemToanNhatKyHandler(KiemToanReadCongKetNoi auditReadPort) {
+    public GetKiemToanNhatKyHandler(KiemToanReadConnection auditReadPort) {
         this.auditReadPort = Objects.requireNonNull(auditReadPort, "auditReadPort");
     }
 

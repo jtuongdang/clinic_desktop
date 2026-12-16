@@ -22,6 +22,7 @@ public final class DichVuThuTuLuuTru {
         this.repository = new DichVuThuTuRepository(path, false);
     }
 
+    // Áp dụng
     public List<DichVuHang> apply(List<DichVuHang> items) throws IOException {
         var order = repository.load();
         if (order.isEmpty()) return List.copyOf(items);
@@ -30,6 +31,7 @@ public final class DichVuThuTuLuuTru {
         return sorted;
     }
 
+    // Lưu dữ liệu giao diện
     public void save(List<DichVuHang> items) throws IOException {
         repository.save(items.stream().map(DichVuHang::id).toList());
     }

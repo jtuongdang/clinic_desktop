@@ -10,8 +10,9 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -36,9 +37,9 @@ public final class GetHoaDonTheoLuotKhamHandler implements QueryHandler<GetHoaDo
     private static final Set<String> ALLOWED_ROLES = Set.of("CASHIER", "ADMIN", "DOCTOR", "RECEPTIONIST");
 
     private final IHoaDonRepository invoiceRepository;
-    private final KiemToanWriteCongKetNoi auditWritePort;
+    private final KiemToanWriteConnection auditWritePort;
 
-    public GetHoaDonTheoLuotKhamHandler(IHoaDonRepository invoiceRepository, KiemToanWriteCongKetNoi auditWritePort) {
+    public GetHoaDonTheoLuotKhamHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort) {
         this.invoiceRepository = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }
@@ -51,8 +52,10 @@ public final class GetHoaDonTheoLuotKhamHandler implements QueryHandler<GetHoaDo
 
         // 1. Phân quyền
         PhanQuyenNguCanh auth = query.authorizationContext();
-        if (auth == null || !isRoleAllowed(auth.roleCode())) {
-            logAudit(query.auditActorContext(), 0, KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        if (auth == null || !HandlerQuyenHoTro.isRoleAllowed(auth.roleCode(), ALLOWED_ROLES)) {
+            HandlerKiemToanHoTro.appendIndependentOptional(auditWritePort, query.auditActorContext(),
+                    KiemToanHanhDongMa.CATALOG_VIEW, KiemToanTaiNguyenLoai.INVOICE, 0,
+                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền xem thông tin hóa đơn.");
         }
 
@@ -155,33 +158,9 @@ public final class GetHoaDonTheoLuotKhamHandler implements QueryHandler<GetHoaDo
                 refundDtos
         );
 
-        logAudit(query.auditActorContext(), invoiceId, KiemToanKetQua.SUCCESS, null);
+        HandlerKiemToanHoTro.appendIndependentOptional(auditWritePort, query.auditActorContext(),
+                KiemToanHanhDongMa.CATALOG_VIEW, KiemToanTaiNguyenLoai.INVOICE, invoiceId,
+                KiemToanKetQua.SUCCESS, null);
         return KetQua.success(dto);
-    }
-
-    private boolean isRoleAllowed(String roleCode) {
-        if (roleCode == null) return false;
-        return ALLOWED_ROLES.contains(roleCode.trim().toUpperCase(Locale.ROOT));
-    }
-
-    private void logAudit(KiemToanTacNhanNguCanh actor, int invoiceId, KiemToanKetQua outcome, KiemToanLyDoMa reason) {
-        if (actor == null) return;
-        KiemToanTaiNguyenLoai resourceType = invoiceId > 0 ? KiemToanTaiNguyenLoai.INVOICE : null;
-        Integer resourceId = invoiceId > 0 ? invoiceId : null;
-        auditWritePort.appendIndependently(new HeThongKiemToanNhapLieu(
-                actor.employeeId(),
-                actor.roleId(),
-                actor.roleCode() != null ? actor.roleCode().trim().toUpperCase(Locale.ROOT) : null,
-                actor.facilityId(),
-                actor.departmentId(),
-                KiemToanHanhDongMa.CATALOG_VIEW,
-                resourceType,
-                resourceId,
-                outcome,
-                reason,
-                Instant.now(),
-                actor.workstationId(),
-                actor.correlationId()
-        ));
     }
 }

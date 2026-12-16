@@ -10,12 +10,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.inventory.Kho;
 import vn.clinicmanagement.domain.inventory.PhieuNhapKho;
 import vn.clinicmanagement.domain.inventory.TonKho;
@@ -422,7 +422,7 @@ class ReceiveKhoTonKhoHandlerTest {
         return type.cast(proxy);
     }
 
-    private static final class SyntheticTransactionBoundary implements GiaoDichRanhGioi {
+    private static final class SyntheticTransactionBoundary implements TransactionBoundary {
         private int calls = 0;
 
         @Override
@@ -432,7 +432,7 @@ class ReceiveKhoTonKhoHandlerTest {
         }
     }
 
-    private static final class SyntheticAuditWritePort implements KiemToanWriteCongKetNoi {
+    private static final class SyntheticAuditWritePort implements KiemToanWriteConnection {
         private final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
         private final List<HeThongKiemToanNhapLieu> transactionalEntries = new ArrayList<>();
 

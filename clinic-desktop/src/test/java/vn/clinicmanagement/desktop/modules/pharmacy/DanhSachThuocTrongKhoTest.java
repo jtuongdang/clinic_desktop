@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.pharmacy;
 import org.junit.jupiter.api.*;
-import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadCongKetNoi;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.DanhSachThuocTrongKhoManHinh;
+import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadConnection;
+import vn.clinicmanagement.desktop.modules.pharmacy.components.DanhSachThuocTrongKhoDesktop;
 import vn.clinicmanagement.desktop.core.session.*;
 import javax.swing.*;
 import java.awt.*;
@@ -16,7 +16,7 @@ class DanhSachThuocTrongKhoTest {
  @AfterEach void logout(){NguoiDungPhien.getInstance().clearSession();}
  @Test void catalogSearchFiltersAndSummaryUseActualRowsAndRenderReferenceRatio()throws Exception{
   PhienThuNganKiemThu.login("PHARMACIST");
-  var read=new NhaThuocDanhSachReadCongKetNoi(){
+  var read=new NhaThuocDanhSachReadConnection(){
    public List<Phieu> getTickets(int f,LocalDateTime from,LocalDateTime to){return List.of();}
    public Bang getList(DanhSach d,int f,Integer w,LocalDateTime from,LocalDateTime to){return new Bang(List.of(),List.of());}
    public List<Thuoc> getDrugDirectory(int facility,Integer warehouse){assertEquals(1,facility);return List.of(
@@ -24,8 +24,8 @@ class DanhSachThuocTrongKhoTest {
        drug(1,"TH159","Thuốc kiểm thử A","Thuốc Hô Hấp",true,"LO-2","15"),
        drug(2,"TH160","Thuốc kiểm thử B","Thuốc Kháng Sinh",null,"LO-3","20"));}
   };
-  DanhSachThuocTrongKhoManHinh[] holder=new DanhSachThuocTrongKhoManHinh[1];
-  SwingUtilities.invokeAndWait(()->holder[0]=new DanhSachThuocTrongKhoManHinh(read,NhaThuocGhepNoiGoc.createDefault(),null));
+  DanhSachThuocTrongKhoDesktop[] holder=new DanhSachThuocTrongKhoDesktop[1];
+  SwingUtilities.invokeAndWait(()->holder[0]=new DanhSachThuocTrongKhoDesktop(read,NhaThuocCompositionRoot.createDefault(),null));
   for(int i=0;i<100;i++){Thread.sleep(20);SwingUtilities.invokeAndWait(()->{});if(holder[0].getTable().getRowCount()==3)break;}
   SwingUtilities.invokeAndWait(()->{
    var panel=holder[0];assertEquals(3,panel.getTable().getRowCount());
@@ -47,7 +47,7 @@ class DanhSachThuocTrongKhoTest {
    }
   });
  }
- static NhaThuocDanhSachReadCongKetNoi.Thuoc drug(int id,String code,String name,String group,Boolean insured,String batch,String stock){return new NhaThuocDanhSachReadCongKetNoi.Thuoc(id,0,code,"",name,"Hoạt chất kiểm thử","10 mg","","","Viên",group,insured,"","Kho kiểm thử",batch,LocalDate.of(2030,1,1),new BigDecimal(stock));}
+ static NhaThuocDanhSachReadConnection.Thuoc drug(int id,String code,String name,String group,Boolean insured,String batch,String stock){return new NhaThuocDanhSachReadConnection.Thuoc(id,0,code,"",name,"Hoạt chất kiểm thử","10 mg","","","Viên",group,insured,"","Kho kiểm thử",batch,LocalDate.of(2030,1,1),new BigDecimal(stock));}
  static JLabel label(Container c,String text){for(var child:c.getComponents()){if(child instanceof JLabel label&&text.equals(label.getText()))return label;if(child instanceof Container box){var result=label(box,text);if(result!=null)return result;}}return null;}
  static void click(JLabel label){assertNotNull(label);for(var listener:label.getMouseListeners())listener.mousePressed(new java.awt.event.MouseEvent(label,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,5,5,1,false));}
  static void layout(Container c){c.doLayout();for(var child:c.getComponents())if(child instanceof Container box)layout(box);}

@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import static vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewManHinh.safeStr;
+import static vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewDesktop.safeStr;
 
 /** A4 renderer shared by preview, printing and PDF; all pagination uses unscaled paper coordinates. */
 public final class LamSangPhieuTrang extends JPanel implements Printable {
@@ -47,22 +47,19 @@ public final class LamSangPhieuTrang extends JPanel implements Printable {
                 Math.max(wrap("NS: "+safeStr(data.patientBirthYear())+" ("+safeStr(data.patientAge())+" tuổi)",TEXT,175).size(),wrap("Giới tính: "+safeStr(data.patientGender()),TEXT,205).size()));
         patientTop=239+Math.max(0,firstLines-1)*LINE;
         tableTop=patientTop+patientLines.size()*24;paginate();
-        addMouseListener(new java.awt.event.MouseAdapter(){@Override public void mouseClicked(java.awt.event.MouseEvent e){
-            if(e.getClickCount()!=2||data==null)return;
-            double x=e.getX()/displayScale,y=e.getY()/displayScale-(pages.size()-1)*(HEIGHT+GAP);
-            int tableEnd=tableTop+56+pages.get(pages.size()-1).rows().stream().mapToInt(Row::height).sum();
-            if(x>=454&&x<=799&&y>=tableEnd+95&&y<=tableEnd+161)
-                JOptionPane.showMessageDialog(LamSangPhieuTrang.this,"Chưa kết nối dịch vụ ký điện tử cho phiếu chỉ định CLS.","Ký tài liệu",JOptionPane.INFORMATION_MESSAGE);
-        }});
     }
+    // Xử lý subject
     public String subject() {
         if(data==null)return "";
         String badge=safeStr(data.daysLeft());
         if(badge.toUpperCase(java.util.Locale.ROOT).contains("BHYT")||badge.equalsIgnoreCase("Viện phí"))return badge;
         return safeStr(data.patientBhyt()).isEmpty()?"Viện phí":"BHYT";
     }
+    // Xử lý trang số lượng
     public int pageCount(){return pages.size();}
+    // Gán display scale
     public void setDisplayScale(double value){if(displayScale!=value){displayScale=value;revalidate();}}
+    // Xử lý paginate
     @Override public Dimension getPreferredSize(){return new Dimension((int)Math.round(WIDTH*displayScale),(int)Math.round((HEIGHT*pages.size()+GAP*(pages.size()-1))*displayScale));}
     private void paginate() {
         List<Row> rows=new ArrayList<>();
@@ -104,7 +101,9 @@ public final class LamSangPhieuTrang extends JPanel implements Printable {
         }
         pages.add(new Page(List.copyOf(current)));
     }
+    // Xử lý merged
     private static Row merged(int kind,String text){List<String> lines=wrap(text,kind==0?BOLD:ITALIC,TABLE_WIDTH-14);return new Row(kind,List.of(lines),lines.size()*LINE+6);}
+    // Bọc giao diện
     static List<String> wrap(String text,Font font,int width) {
         List<String> lines=new ArrayList<>();
         for(String paragraph:safeStr(text).split("\\R",-1)) {
@@ -118,12 +117,15 @@ public final class LamSangPhieuTrang extends JPanel implements Printable {
         Graphics2D g=(Graphics2D)graphics.create();g.scale(displayScale,displayScale);
         for(int i=0;i<pages.size();i++){Graphics2D page=(Graphics2D)g.create();page.translate(0,i*(HEIGHT+GAP));render(page,i,true);page.dispose();}g.dispose();
     }
+    // Hiển thị
     private void render(Graphics2D g,int page,boolean preview) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setColor(Color.WHITE);g.fillRect(0,0,WIDTH,HEIGHT);g.setColor(Color.BLACK);
         if(data==null){center(g,"Chưa chọn phiếu chỉ định cận lâm sàng",BOLD,0,WIDTH,220);return;}
         // No hospital logo: the upper-left paper area intentionally remains white.
-        center(g,"BỆNH VIỆN SẢN NHI",BOLD,210,340,84);center(g,"Đường Bình Than, Võ Cường, TP. Bắc Ninh",TEXT,210,340,107);
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        center(g, facility.upperFacilityName(), BOLD, 210, 340, 84);
+        center(g, facility.address(), TEXT, 210, 340, 107);
         center(g,"PID: "+safeStr(data.pidCode()),TEXT,625,185,40);
         ClsMaVach.draw(g,safeStr(data.pidCode()),638,51,158,33);
         center(g,"Số BA: "+safeStr(data.medicalRecordCode()),TEXT,610,210,112);
@@ -144,14 +146,19 @@ public final class LamSangPhieuTrang extends JPanel implements Printable {
             y+=row.height();
         }
         if(page==pages.size()-1) {
-            center(g,safeStr(data.orderDateTime()),ITALIC,444,357,y+48);center(g,"BÁC SĨ CHỈ ĐỊNH",BOLD,444,357,y+78);
-            if(preview){g.setColor(Color.BLUE);g.setStroke(new BasicStroke(1.5f,BasicStroke.CAP_BUTT,BasicStroke.JOIN_MITER,10,new float[]{10,8},0));g.draw(new Rectangle2D.Double(454,y+95,345,66));center(g,"Nháy đúp chuột để ký",UngDungPhongChu.TO_DIEU_TRI_BUTTON,454,345,y+134);}
+            center(g,safeStr(data.orderDateTime()),ITALIC,444,357,y+48);
+            center(g,"BÁC SĨ CHỈ ĐỊNH",BOLD,444,357,y+78);
+            center(g,"(Ký, ghi rõ họ tên)",ITALIC,444,357,y+102);
         }
         if(pages.size()>1){g.setColor(Color.BLACK);center(g,"Trang "+(page+1)+" / "+pages.size(),TEXT,0,WIDTH,HEIGHT-24);}
     }
+    // Vẽ các dòng
     private static void drawLines(Graphics2D g,List<String> lines,Font font,int x,int y){g.setFont(font);for(int i=0;i<lines.size();i++)g.drawString(lines.get(i),x,y+20+i*LINE);}
+    // Căn giữa
     private static void center(Graphics2D g,String text,Font font,int x,int width,int baseline){g.setFont(font);g.drawString(text,x+(width-g.getFontMetrics().stringWidth(text))/2,baseline);}
+    // Xử lý roman
     private static String roman(int n){return n<11?new String[]{"","I","II","III","IV","V","VI","VII","VIII","IX","X"}[n]:String.valueOf(n);}
+    // Xử lý trang format
     public PageFormat pageFormat(){Paper paper=new Paper();paper.setSize(595.28,841.89);paper.setImageableArea(0,0,595.28,841.89);PageFormat format=new PageFormat();format.setPaper(paper);return format;}
     @Override public int print(Graphics graphics,PageFormat format,int index) {
         if(index<0||index>=pages.size())return NO_SUCH_PAGE;

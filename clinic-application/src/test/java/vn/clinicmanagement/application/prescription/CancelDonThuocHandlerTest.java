@@ -11,12 +11,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.prescription.DonThuoc;
@@ -66,6 +66,8 @@ class CancelDonThuocHandlerTest {
         prescription.setMaBacSi(DOCTOR_ID);
         prescription.setTrangThai(TrangThaiDonThuoc.TAM);
         visit = new LuotKham();
+        visit.setMaCoSo(FACILITY_ID);
+        visit.setMaKhoa(DEPARTMENT_ID);
         visit.setId(VISIT_ID);
         visit.setEmrLocked(false);
         updatedPrescription = null;
@@ -88,14 +90,14 @@ class CancelDonThuocHandlerTest {
                 "getById".equals(method) && visit != null && visit.getId() == (int) args[0]
                         ? Optional.of(visit)
                         : Optional.empty());
-        GiaoDichRanhGioi transactions = new GiaoDichRanhGioi() {
+        TransactionBoundary transactions = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 transactionCalls.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteCongKetNoi audit = new KiemToanWriteCongKetNoi() {
+        KiemToanWriteConnection audit = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
                 transactionalAudits.add(entry);

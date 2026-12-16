@@ -15,7 +15,7 @@ class DanhSachBaoCaoBoCucTest {
     @TempDir Path directory;
     @Test void matchesReferenceRegionsAndColumnsAtThreeWindowSizes() throws Exception {
         SwingUtilities.invokeAndWait(()->{
-            var panel=new DanhMucMauBaoCaoManHinh(new BaoCaoDanhMucLuuTru(directory.resolve("catalog.xml")),null);
+            var panel=new DanhMucMauBaoCaoDesktop(new BaoCaoDanhMucLuuTru(directory.resolve("catalog.xml")),null);
             var ui=panel.getCatalogUi();
             for(int[] size:new int[][]{{1586,960},{1366,680},{1440,760}}){
                 panel.setSize(size[0],size[1]);layout(panel);

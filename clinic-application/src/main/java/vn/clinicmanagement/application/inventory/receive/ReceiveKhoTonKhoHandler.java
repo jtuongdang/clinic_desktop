@@ -7,12 +7,13 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiPhieuNhap;
 import vn.clinicmanagement.domain.inventory.ChiTietNhapKho;
 import vn.clinicmanagement.domain.inventory.Kho;
@@ -34,13 +35,13 @@ public final class ReceiveKhoTonKhoHandler
         implements CommandHandler<ReceiveKhoTonKhoCommand, ReceiveKhoTonKhoBienNhan> {
 
     private final IKhoRepository inventoryRepository;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
     public ReceiveKhoTonKhoHandler(
             IKhoRepository inventoryRepository,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi audit) {
+            TransactionBoundary transactions,
+            KiemToanWriteConnection audit) {
         this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.audit = Objects.requireNonNull(audit, "audit");
@@ -239,47 +240,8 @@ public final class ReceiveKhoTonKhoHandler
     }
 
     private void logSuccessAudit(ReceiveKhoTonKhoCommand command, int receiptId) {
-        PhanQuyenNguCanh context = command.authorizationContext();
-        KiemToanTacNhanNguCanh auditActor = command.auditActorContext();
-
-        Integer actorEmployeeId = context != null && context.employeeId() > 0 ? context.employeeId()
-                : (auditActor != null && auditActor.employeeId() > 0 ? auditActor.employeeId() : null);
-        Integer roleId = context != null && context.roleId() > 0 ? context.roleId()
-                : (auditActor != null && auditActor.roleId() > 0 ? auditActor.roleId() : null);
-        String roleCode = context != null && context.roleCode() != null && !context.roleCode().isBlank()
-                ? context.roleCode()
-                : (auditActor != null ? auditActor.roleCode() : null);
-        if ((roleId == null) != (roleCode == null)) {
-            roleId = null;
-            roleCode = null;
-        }
-        Integer facilityId = context != null && context.facilityId() > 0 ? context.facilityId()
-                : (auditActor != null && auditActor.facilityId() > 0 ? auditActor.facilityId() : null);
-        Integer departmentId = context != null && context.departmentId() > 0 ? context.departmentId()
-                : (auditActor != null && auditActor.departmentId() > 0 ? auditActor.departmentId() : null);
-        String workstationId = auditActor != null ? auditActor.workstationId() : null;
-        UUID correlationId = auditActor != null && auditActor.correlationId() != null ? auditActor.correlationId()
-                : (context != null && context.sessionId() != null ? context.sessionId() : UUID.randomUUID());
-
-        Integer resourceId = receiptId > 0 ? receiptId : 1;
-
-        try {
-            audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                    actorEmployeeId,
-                    roleId,
-                    roleCode,
-                    facilityId,
-                    departmentId,
-                    KiemToanHanhDongMa.INV_RECEIPT_CREATED,
-                    KiemToanTaiNguyenLoai.INVENTORY_RECEIPT,
-                    resourceId,
-                    KiemToanKetQua.SUCCESS,
-                    null,
-                    Instant.now(),
-                    workstationId,
-                    correlationId));
-        } catch (RuntimeException ignored) {
-            // Lỗi ghi kiểm toán độc lập không ngăn việc trả biên nhận thành công.
-        }
+        HandlerKiemToanHoTro.appendIndependent(audit, command.authorizationContext(), command.auditActorContext(),
+                KiemToanHanhDongMa.INV_RECEIPT_CREATED, KiemToanTaiNguyenLoai.INVENTORY_RECEIPT,
+                receiptId > 0 ? receiptId : 1, KiemToanKetQua.SUCCESS, null);
     }
 }

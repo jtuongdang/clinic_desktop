@@ -1,7 +1,7 @@
 package vn.clinicmanagement.domain.prescription;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.common.events.DonThuocDaDuyetSuKien;
 import vn.clinicmanagement.domain.common.events.DonThuocDaCapPhatSuKien;
@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public class DonThuoc extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class DonThuoc extends BaseEntity<Integer> implements IAggregateRoot {
     private int maLuotKham;
     private int maBacSi;
     private int maCoSo;

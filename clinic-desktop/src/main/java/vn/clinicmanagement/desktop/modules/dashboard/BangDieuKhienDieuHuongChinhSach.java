@@ -13,6 +13,7 @@ public final class BangDieuKhienDieuHuongChinhSach {
         this.grants = Set.copyOf(Objects.requireNonNull(grants, "grants"));
     }
 
+    // Kiểm tra có được phép mở
     public boolean canOpen(String key) {
         if (key == null) return false;
         String normalizedKey = key.toLowerCase(java.util.Locale.ROOT);
@@ -22,17 +23,18 @@ public final class BangDieuKhienDieuHuongChinhSach {
 
         return switch (normalizedKey) {
             case "home" -> grants.contains("HOME") || isSystemAdmin;
-            case "management", "revenue-management", "clinic-management" -> isSystemAdmin || grants.contains("RECEPTION") || grants.contains("BILLING") || grants.contains("EMR");
-            case "reception" -> isSystemAdmin || grants.contains("RECEPTION") || grants.contains("PATIENT");
+            case "management", "revenue-management", "clinic-management" -> isSystemAdmin || grants.contains("BILLING");
+            case "reception", "reception-list", "reception-patients", "reception-waiting-board" ->
+                    isSystemAdmin || grants.contains("RECEPTION");
             case "treatment", "doctor" -> isSystemAdmin || grants.contains("EMR");
-            case "examination" -> isSystemAdmin || grants.contains("PATIENT") || grants.contains("EMR");
+            case "examination" -> isSystemAdmin || grants.contains("EMR");
             case "billing" -> isSystemAdmin || grants.contains("BILLING");
             case "paraclinical", "services", "specimen", "lab" -> isSystemAdmin || grants.contains("CLS");
             case "pharmacy" -> isSystemAdmin || grants.contains("INVENTORY") || grants.contains("PRESCRIPTION");
             case "cabinet" -> isSystemAdmin || grants.contains("INVENTORY");
             case "reports", "report-mgmt" -> isSystemAdmin || grants.contains("BILLING");
-            case "system", "admin" -> isSystemAdmin;
-            case "catalog" -> isSystemAdmin || grants.contains("CATALOG");
+            case "system", "admin", "hr" -> isSystemAdmin;
+            case "catalog" -> isSystemAdmin || (grants.contains("CATALOG") && (grants.contains("EMR") || grants.contains("INVENTORY")));
             case "user", "help", "exit" -> true;
             default -> false;
         };

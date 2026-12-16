@@ -1,6 +1,5 @@
 package vn.clinicmanagement.domain.repositories;
 
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.inventory.DonDatHang;
 import vn.clinicmanagement.domain.inventory.MatHang;
 import vn.clinicmanagement.domain.inventory.Kho;
@@ -12,7 +11,7 @@ import vn.clinicmanagement.domain.inventory.TonKho;
 import java.util.List;
 import java.util.Optional;
 
-public interface IKhoRepository extends IUnitOfWork {
+public interface IKhoRepository {
     Optional<MatHang> getItemById(int id);
     Optional<MatHang> getItemByCode(String code);
     MatHang saveItem(MatHang item);

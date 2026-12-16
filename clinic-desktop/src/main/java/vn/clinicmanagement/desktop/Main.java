@@ -3,6 +3,7 @@ package vn.clinicmanagement.desktop;
 import vn.clinicmanagement.desktop.modules.auth.DangNhapBieuMau;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
+import vn.clinicmanagement.desktop.core.diagnostics.DevUiInspector;
 import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuDiCuChay;
 
 import javax.swing.*;
@@ -14,11 +15,15 @@ import java.lang.reflect.InvocationTargetException;
 public final class Main {
     private Main() {}
 
+    // Điểm khởi chạy chính của ứng dụng
     public static void main(String[] args) {
         configureLookAndFeel("com.formdev.flatlaf.FlatLightLaf");
 
         // Áp font chuẩn lên mọi thành phần Swing SAU khi đã chọn Look and Feel
         UngDungPhongChu.installGlobally();
+
+        // Kích hoạt phím tắt Dev UI Inspector (Ctrl+Shift+I / Cmd+Shift+I / F12)
+        DevUiInspector.installGlobally();
 
         CoSoDuLieuDiCuChay.runMigrations();
 
@@ -29,6 +34,7 @@ public final class Main {
         });
     }
 
+    // Cấu hình giao diện và hiển thị
     static void configureLookAndFeel(String flatLafClassName) {
         try {
             Class<?> flatLafClass = Class.forName(flatLafClassName);
@@ -43,6 +49,7 @@ public final class Main {
         }
     }
 
+    // Cài đặt hệ thống giao diện và hiển thị
     private static void installSystemLookAndFeel() {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());

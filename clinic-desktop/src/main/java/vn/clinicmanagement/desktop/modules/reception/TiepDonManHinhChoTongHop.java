@@ -4,7 +4,7 @@ import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonBangTheoD
 
 import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonBangTheoDoiRepository;
 
-import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
+import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 
@@ -24,7 +24,7 @@ import java.util.Objects;
 /**
  * Màn hình Chờ Tổng Hợp (hiển thị hàng chờ theo từng phòng khám trong ngày, tự động làm mới).
  */
-public final class TiepDonManHinhChoTongHop extends CoSoManHinhManHinh {
+public final class TiepDonManHinhChoTongHop extends CoSoManHinhDesktop {
 
     private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm:ss - dd/MM/yyyy");
 
@@ -95,32 +95,38 @@ public final class TiepDonManHinhChoTongHop extends CoSoManHinhManHinh {
         loadBoardAsync();
     }
 
+    // Xử lý sự kiện hiện
     @Override
     public void onShow() {
         if (!refreshTimer.isRunning()) refreshTimer.start();
         loadBoardAsync();
     }
 
+    // Xử lý sự kiện ẩn
     @Override
     public void onHide() {
         refreshTimer.stop();
     }
 
+    // Làm mới dữ liệu hiển thị trên giao diện
     @Override
     public void refreshData() {
         loadBoardAsync();
     }
 
+    // Tải board bất đồng bộ
     private void loadBoardAsync() {
         lblClock.setText(LocalDateTime.now().format(CLOCK_FMT));
         final int facilityId = Math.max(1, NguoiDungPhien.getInstance().getFacilityId());
 
         new SwingWorker<List<RoomQueueInfo>, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<RoomQueueInfo> doInBackground() throws Exception {
                 return TiepDonBangTheoDoiRepository.loadBoard(facilityId);
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try {
@@ -139,6 +145,7 @@ public final class TiepDonManHinhChoTongHop extends CoSoManHinhManHinh {
         }.execute();
     }
 
+    // Dựng phòng khám thẻ
     private static JPanel buildRoomCard(RoomQueueInfo info) {
         JPanel card = new JPanel(new BorderLayout(0, 6));
         card.setBackground(Color.WHITE);

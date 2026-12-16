@@ -1,0 +1,78 @@
+QA — Rà lỗi còn mở sau khi chốt hai mẫu A5 — 12/12/2026
+
+Phạm vi
+JDK 17, Maven headless, SQL Server 2022 container riêng qua loopback.
+Cơ sở dữ liệu và dữ liệu giả lập dành riêng cho QA. Không chạy cửa sổ ứng dụng hoặc máy in.
+Fixture mở rộng cho DB-01 nằm ở docs/qa/fixtures/sqlserver-open-items.sql.
+Test cũ yêu cầu db.properties chạy từ bản sao nguồn tạm. Chỉ bản sao có cấu hình kết nối tới QA.
+Bộ nhân sự dùng TLS xác minh với chứng chỉ và trust store tạm của container QA, giữ nguyên điều kiện trustServerCertificate=false.
+
+Tiền sử bệnh — tái hiện trước khi sửa
+ID 1091 đại diện cho dữ liệu ngoài vùng cache Integer. ID và phạm vi đúng vẫn bị từ chối.
+[ERROR] Tests run: 7, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.069 s <<< FAILURE! -- in vn.clinicmanagement.application.patienthistory.SaveBenhNhanTienSuHandlerTest
+[ERROR] vn.clinicmanagement.application.patienthistory.SaveBenhNhanTienSuHandlerTest.updatesOnlyExactActiveRowAndPreservesCreationAndOwnershipMetadata -- Time elapsed: 0.006 s <<< FAILURE!
+[ERROR]   SaveBenhNhanTienSuHandlerTest.updatesOnlyExactActiveRowAndPreservesCreationAndOwnershipMetadata:56 expected: <true> but was: <false>
+[ERROR] Tests run: 7, Failures: 1, Errors: 0, Skipped: 0
+Sửa SaveBenhNhanTienSuHandler dùng Objects.equals để so sánh ID theo giá trị.
+SQL Server retest xác nhận lưu và sửa tiền sử, tăng version, giữ phạm vi và rollback khi audit bị từ chối.
+
+Fixture và migration
+Lượt đầu DB-01 lỗi thiếu lượt khám, BHYT và ca trực. Fixture mới bổ sung dữ liệu tổng hợp.
+Đối chiếu migration V8 ngay ở snapshot V8. Sau đó kiểm chứng V9 lỗi khi có bản ghi trùng,
+rollback sạch và chạy lại thành công tới migration hiện hành. Test audit kiểm tra tập migration cần thiết
+và giả lập lỗi ghi audit sau khi lệnh đăng ký đã nhận đủ dịch vụ khám.
+TEST_DATABASE|APPLIED_MIGRATIONS
+-------------|------------------
+clinic_test_migrate_retest_20261212|34
+
+SQL Server — 39 ca đạt
+Nhóm DB-01 chính, cùng hồi quy lịch hẹn và hai mẫu A5
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.824 s -- in vn.clinicmanagement.infrastructure.persistence.XuatLeSQLTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.753 s -- in vn.clinicmanagement.infrastructure.persistence.NhapNhaCungCapSQLTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.148 s -- in vn.clinicmanagement.infrastructure.persistence.reception.PhieuDangKyKhamSQLMayChuTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.185 s -- in vn.clinicmanagement.infrastructure.persistence.reception.DangKyCapNhatBaoHiemSQLTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.072 s -- in vn.clinicmanagement.infrastructure.persistence.inventory.DanhMucThuocSQLTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.291 s -- in vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocDanhSachSQLTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.213 s -- in vn.clinicmanagement.infrastructure.persistence.BillingLedgerSQLTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepositorySQLTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.944 s -- in vn.clinicmanagement.infrastructure.persistence.LichHenChamCongSQLMayChuTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.170 s -- in vn.clinicmanagement.infrastructure.persistence.ThuocDayDuSQLTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.436 s -- in vn.clinicmanagement.infrastructure.persistence.reports.BaoCaoPhieuTaiChinhSqlServerTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.062 s -- in vn.clinicmanagement.desktop.modules.print.billing.PhieuTaiChinhInSqlServerTest
+[INFO] BUILD SUCCESS
+
+Migration và các module lưu trữ cũ
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.819 s -- in vn.clinicmanagement.infrastructure.persistence.MoiCoSoDuLieuDiCuSQLMayChuTest
+[INFO] BUILD SUCCESS
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.802 s -- in vn.clinicmanagement.infrastructure.persistence.KiemToanSQLMayChuLuuTruTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.931 s -- in vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepositorySQLMayChuTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.325 s -- in vn.clinicmanagement.infrastructure.persistence.TaiKhoanDangNhapGioiHanTanSuatSQLMayChuNghiemThuTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.491 s -- in vn.clinicmanagement.infrastructure.persistence.BenhNhanTienSuSQLMayChuLuuTruTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.877 s -- in vn.clinicmanagement.desktop.modules.reception.TiepDonSQLMayChuLuuTruTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.893 s -- in vn.clinicmanagement.desktop.modules.reception.TiepDonSQLMayChuProcessKhoiDongLaiTest
+[INFO] BUILD SUCCESS
+SQL integration đạt 39 ca qua các lượt retest, 0 failure, 0 error, 0 skipped trong phạm vi đã bật.
+Hai ca tiếp đón xác nhận lại form hiện hành và quyền qua nhân viên được phân công thật. Ca JVM thứ hai đọc lại hồ sơ đã ghi.
+
+Headless tập trung — 28 ca đạt
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.099 s -- in vn.clinicmanagement.application.patienthistory.SaveBenhNhanTienSuHandlerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.138 s -- in vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNenTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.440 s -- in vn.clinicmanagement.desktop.modules.doctor.BacSiTramGiaoDienBaoToanTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.508 s -- in vn.clinicmanagement.desktop.modules.print.reception.PhieuDangKyKhamTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.198 s -- in vn.clinicmanagement.desktop.modules.reports.BaoCaoQuanLyPhieuTest
+[INFO] BUILD SUCCESS
+
+Kiểm tra mã nguồn
+OPEN-01: tám điểm lắp ghép tab chưa kết nối sử dụng TabChuaKetNoi. Thiếu tiêu chí mới để triển khai.
+OPEN-02: hậu kiểm tra đúng màn hình Nhân sự khởi tạo request khi worker tải lịch hoàn tất.
+OPEN-04: hai mẫu A5 đã được người dùng duyệt. Test dữ liệu và scope in đã chạy lại.
+Hộp thoại/hành vi native và E2E qua cửa sổ desktop giữ trạng thái chưa chạy.
+
+Hồi quy cuối
+mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true clean verify
+[INFO] Tests run: 240, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 631, Failures: 0, Errors: 0, Skipped: 0
+[WARNING] Tests run: 184, Failures: 0, Errors: 0, Skipped: 26
+[WARNING] Tests run: 380, Failures: 0, Errors: 0, Skipped: 13
+[INFO] BUILD SUCCESS
+Tổng 1.435 test, 1.396 đạt, 39 bỏ qua, 0 failure, 0 error. SQL opt-in đã chạy riêng.

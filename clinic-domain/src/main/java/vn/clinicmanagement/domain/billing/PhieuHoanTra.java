@@ -1,13 +1,13 @@
 package vn.clinicmanagement.domain.billing;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public class PhieuHoanTra extends CoSoThucThe<Integer> {
+public class PhieuHoanTra extends BaseEntity<Integer> {
     private UUID requestId;
     private int maHoaDon;
     private BigDecimal soTien = BigDecimal.ZERO;

@@ -125,9 +125,8 @@ class NhanVienTruyCapPhanCongRepositoryTest {
         private final JdbcGiaoDichQuanLy transactions;
 
         private Harness(SyntheticJdbc jdbc) {
-            JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-            transactions = new JdbcGiaoDichQuanLy(unitOfWork, () -> jdbc.connection);
-            repository = new NhanVienRepository(new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
+            transactions = new JdbcGiaoDichQuanLy(() -> jdbc.connection);
+            repository = new NhanVienRepository(new JdbcConnectionProvider(transactions));
         }
 
         private <T> T read(RepositoryRead<T> operation) {

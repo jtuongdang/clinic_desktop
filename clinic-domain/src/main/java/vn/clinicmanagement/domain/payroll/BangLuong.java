@@ -1,10 +1,11 @@
 package vn.clinicmanagement.domain.payroll;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.payroll.valueobjects.TongHopLuong;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-public class BangLuong extends CoSoThucThe<Integer> {
+public class BangLuong extends BaseEntity<Integer> {
     private int maKyLuong;
     private int maNhanVien;
     private BigDecimal luongCoBan = BigDecimal.ZERO;
@@ -32,6 +33,10 @@ public class BangLuong extends CoSoThucThe<Integer> {
     public void setTongKhauTru(BigDecimal tongKhauTru) { this.tongKhauTru = tongKhauTru; }
     public BigDecimal getThucLinh() { return thucLinh; }
     public void setThucLinh(BigDecimal thucLinh) { this.thucLinh = thucLinh; }
+    public TongHopLuong getTongHopLuong() {
+        return new TongHopLuong(luongCoBan, heSoLuong, tongPhuCap, tongThuLaoKham, tongKhauTru, thucLinh);
+    }
+
     public List<ChiTietBangLuong> getChiTiets() { return chiTiets; }
     public void setChiTiets(List<ChiTietBangLuong> chiTiets) { this.chiTiets = chiTiets; }
 }

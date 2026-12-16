@@ -4,7 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.common.events.TruuTuongMienNghiepVuSuKien;
 import vn.clinicmanagement.domain.common.events.IMienNghiepVuSuKien;
@@ -29,7 +29,7 @@ class DanhMucDichVuTest {
     void initializesWithSensibleDefaults() {
         DanhMucDichVu service = new DanhMucDichVu();
 
-        assertInstanceOf(ITongHopGoc.class, service);
+        assertInstanceOf(IAggregateRoot.class, service);
         assertNull(service.getId());
         assertEquals(0L, service.getVersion());
         assertNotNull(service.getCreatedAt());

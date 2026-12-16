@@ -1,0 +1,83 @@
+PAY-01 — Đối soát tính lại, điều chỉnh và chốt kỳ lương ngày 13/12/2026
+
+Môi trường và dữ liệu
+- Java 17, java.awt.headless=true, SQL Server 2022 (16.0.4225.2) trên
+  container riêng gắn cổng loopback.
+- clinic_qa_payroll_20261213 có 35 migration, gồm V38 chạy trên dữ liệu QA
+  đã có. clinic_qa_payroll_fresh_20261213 cài mới đủ migration và lần chạy
+  lặp xác nhận V38 đã được áp dụng.
+- Tạo nhân viên, bác sĩ, tài khoản quản trị, cơ sở/khoa, ca làm, chấm công,
+  lượt khám và kỳ lương tổng hợp. Cờ bật test clinic.qa.payroll.sql=true
+  và test yêu cầu catalog có tiền tố clinic_qa_payroll_. Không dùng dữ
+  liệu thật và không cài migration lên cơ sở dữ liệu đang vận hành.
+
+Baseline trên SQL Server trước khi sửa
+- 4 ca chạy, 4 thất bại, 0 lỗi thiết lập và 0 bỏ qua.
+- recalculationRefreshesVisitCommission: có hai lượt, cần 60.000 đồng,
+  SQL vẫn giữ 30.000 đồng.
+- repeatCalculationPreservesManualAdjustments: phụ cấp đã chỉnh 240.000
+  đồng bị ghi đè thành 100.000 đồng sau khi tính lại.
+- unassignedPayrollRoleCannotWrite: mã nhân viên bác sĩ gọi đường ghi
+  tính lương trực tiếp mà không bị từ chối.
+- missingPeriodsAreReported: lệnh chốt kỳ không tồn tại kết thúc bình
+  thường dù không cập nhật dòng nào. Đường mở kỳ dùng cùng kiểu cập nhật.
+
+Đối soát sau sửa
+- Nguồn thù lao tự động lấy lượt chưa xóa theo bác sĩ và thời điểm tiếp
+  nhận. Ca đầu tháng được tính, ca trước đầu tháng và đúng đầu tháng sau
+  được loại. Kiểm tra chỉnh giờ chấm công đã cập nhật từ 8h thành 6h,
+  không thay đổi số lương theo công thức hiện hành.
+- Nhập tay ba khoản, thêm lượt rồi tính lại. Phụ cấp 240.000 đồng,
+  thù lao 46.000 đồng và khấu trừ 12.000 đồng được giữ, thực lĩnh
+  5.774.000 đồng. Sau khi chuyển về tự động, phụ cấp 100.000 đồng, thù
+  lao 30.000 đồng, khấu trừ 12.000 đồng và thực lĩnh 5.618.000 đồng.
+- Dòng cũ không xác định nguồn giữ số đã lưu đến khi chọn tự động.
+  Hai cột nguồn trên 12 dòng baseline cũ vẫn NULL sau khi nâng cấp.
+- Bác sĩ, phiên hết hiệu lực do đổi hoặc kết thúc phiên, quản trị viên
+  bị bỏ phân công đều bị từ chối ghi. Bộ headless gọi panel thực qua EDT
+  và SwingWorker, kiểm tra thông báo chặn tính kỳ chốt và xóa bảng đã tải
+  khi mở lại với phiên bác sĩ.
+- Tháng sai, số tiền âm, quá hai chữ số thập phân, thiếu số khấu trừ,
+  dòng/kỳ không tồn tại và lệnh đổi trạng thái lặp trả lỗi riêng.
+- Chốt chặn tính lại và sửa. Mở kỳ cho phép điều chỉnh. Kiểm tra audit
+  có đúng actor, role, cơ sở, khoa, đối tượng, hành động và SUCCESS.
+- Tính cùng tháng từ hai luồng tạo một kỳ và một dòng cho mỗi nhân viên.
+  Luồng chốt và điều chỉnh đồng thời giữ thứ tự bút toán. Trường hợp được
+  sửa phải có audit điều chỉnh trước audit chốt. Lỗi tràn số ở bước ghi
+  bảng lương rollback kỳ và các dòng, sau đó có thể chạy lại.
+
+Dữ liệu tổng hợp đọc lại trực tiếp từ SQL Server
+base_salary|factor|allowance|commission|deduction|net_salary|manual_allowance|manual_commission
+5000000.00|1.10|100000.00|60000.00|0.00|5660000.00|0|0
+visits_in_month|attendance_hours|calculation_audits
+2|6.00|3
+
+Giới hạn đối soát
+- Giữ nguyên cách tính thù lao 30.000 đồng/lượt và công thức thực lĩnh.
+  Chưa có quy tắc từ nghiệp vụ để tự quy đổi dữ liệu chấm công thành tiền
+  lương hoặc khấu trừ. Bộ test kiểm tra dữ liệu đối chiếu và công thức hiện có.
+- Màn hình native, hộp thoại in và máy in ở trạng thái CHƯA CHẠY.
+
+Kết quả hồi quy SQL Server
+- Bộ tập trung trên database QA đã nâng cấp V38: 43/43, gồm 10 ca
+  TienLuongSqlServerQaTest.
+- Bộ tập trung trên database QA cài mới: 49/49, 0 thất bại, 0 lỗi,
+  0 bỏ qua. Gồm 10 ca TienLuongSqlServerQaTest, 6 ca
+  LichHenChamCongSQLMayChuTest và 33 ca chấm công, lương, panel headless.
+- Hồi quy chấm công ban đầu thiếu ca trực vì DB cài mới bỏ qua seed demo.
+  Đã bổ sung fixture ca trực riêng ở test check-in/check-out và chạy lại.
+- V38 có đúng một bản ghi triển khai thành công trong bảng lịch sử của
+  database QA cài mới sau khi chạy lại migration.
+
+Cờ chạy lại bộ SQL
+- Maven với -Djava.awt.headless=true -Dclinic.qa.payroll.sql=true
+  -Dclinic.qa.sql.enabled=true -Dtest=TienLuongSqlServerQaTest,LichHenChamCongSQLMayChuTest
+  -Dsurefire.failIfNoSpecifiedTests=false -pl clinic-desktop -am test.
+- Dùng SQL Server loopback với catalog tổng hợp có tiền tố clinic_qa_payroll_,
+  sau khi chạy migration. Truyền cấu hình kết nối QA qua môi trường.
+
+Hồi quy toàn dự án
+- mvn -o -B -Djava.awt.headless=true clean verify — BUILD SUCCESS.
+- Surefire ghi nhận 1.470 ca trong 269 báo cáo,
+  1.402 đạt, 68 bỏ qua, 0 thất bại và 0 lỗi.
+- Fixture kiểm kê migration startup đã cập nhật để kiểm tra V38.

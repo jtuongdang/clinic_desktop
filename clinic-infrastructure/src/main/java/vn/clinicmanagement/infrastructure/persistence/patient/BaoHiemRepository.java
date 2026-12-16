@@ -3,8 +3,9 @@ package vn.clinicmanagement.infrastructure.persistence.patient;
 import vn.clinicmanagement.domain.common.enums.LoaiBaoHiem;
 import vn.clinicmanagement.domain.patient.BaoHiem;
 import vn.clinicmanagement.domain.repositories.IBaoHiemRepository;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
+import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -26,12 +27,10 @@ public final class BaoHiemRepository implements IBaoHiemRepository {
             + "mienCungChiTra, ngayMienCungChiTra, ngayDu5NamLienTuc, version, createdAt, createdBy, updatedAt, updatedBy, "
             + "isDeleted, deletedAt, deletedBy FROM BaoHiem";
 
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
 
-    public BaoHiemRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
+    public BaoHiemRepository(JdbcConnectionProvider connections) {
         this.connections = connections;
-        this.unitOfWork = unitOfWork;
     }
 
     @Override
@@ -66,7 +65,6 @@ public final class BaoHiemRepository implements IBaoHiemRepository {
                     card.setId(rs.getInt(1));
                 }
             }
-            recordChange();
             return null;
         });
     }
@@ -88,31 +86,21 @@ public final class BaoHiemRepository implements IBaoHiemRepository {
             }
             card.setVersion((card.getVersion() == null ? 0L : card.getVersion()) + 1);
             card.setUpdatedAt(LocalDateTime.now());
-            recordChange();
             return null;
         });
     }
 
-    private Optional<BaoHiem> queryOne(String sql, SqlBinder binder) { return queryMany(sql, binder).stream().findFirst(); }
+    private Optional<BaoHiem> queryOne(String sql, SqlBinder binder) {
+        return JdbcTemplateHoTro.queryOne(connections, sql, binder::bind, BaoHiemRepository::mapCard, "Lỗi truy cập dữ liệu thẻ BHYT.");
+    }
 
     private List<BaoHiem> queryMany(String sql, SqlBinder binder) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            binder.bind(ps);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<BaoHiem> cards = new ArrayList<>();
-                while (rs.next()) cards.add(mapCard(rs));
-                return cards;
-            }
-        } catch (SQLException ex) { throw new IllegalStateException("Lỗi truy cập dữ liệu thẻ BHYT.", ex); }
+        return JdbcTemplateHoTro.queryList(connections, sql, binder::bind, BaoHiemRepository::mapCard, "Lỗi truy cập dữ liệu thẻ BHYT.");
     }
 
     private <T> T withConnection(SqlWork<T> work) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) { return work.execute(lease.connection()); }
-        catch (SQLException ex) { throw new IllegalStateException("Lỗi truy cập dữ liệu thẻ BHYT.", ex); }
+        return JdbcTemplateHoTro.withConnection(connections, work::execute, "Lỗi truy cập dữ liệu thẻ BHYT.");
     }
-
-    private void recordChange() { if (connections.isTransactionActive()) unitOfWork.recordChanges(1); }
 
     private static BaoHiem mapCard(ResultSet rs) throws SQLException {
         BaoHiem card = new BaoHiem();

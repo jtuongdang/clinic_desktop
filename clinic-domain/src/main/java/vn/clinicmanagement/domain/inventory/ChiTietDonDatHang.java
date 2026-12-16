@@ -1,8 +1,8 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import java.math.BigDecimal;
 
-public class ChiTietDonDatHang extends CoSoThucThe<Integer> {
+public class ChiTietDonDatHang extends BaseEntity<Integer> {
     private int maDonDatHang;
     private int maItem;
     private BigDecimal soLuongDat = BigDecimal.ZERO;

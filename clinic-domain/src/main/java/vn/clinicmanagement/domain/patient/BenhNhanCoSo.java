@@ -1,9 +1,9 @@
 package vn.clinicmanagement.domain.patient;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.facility.CoSo;
 import java.time.LocalDateTime;
 
-public class BenhNhanCoSo extends CoSoThucThe<Integer> {
+public class BenhNhanCoSo extends BaseEntity<Integer> {
     private int maBenhNhan;
     private int maCoSo;
     private LocalDateTime ngayDangKy = LocalDateTime.now();

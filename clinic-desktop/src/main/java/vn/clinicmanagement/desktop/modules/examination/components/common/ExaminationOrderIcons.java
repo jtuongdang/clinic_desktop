@@ -20,6 +20,7 @@ public final class ExaminationOrderIcons {
         @Override public int getIconWidth() { return 18; }
         @Override public int getIconHeight() { return 18; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -74,6 +75,7 @@ public final class ExaminationOrderIcons {
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -96,6 +98,7 @@ public final class ExaminationOrderIcons {
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -115,6 +118,7 @@ public final class ExaminationOrderIcons {
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -131,6 +135,7 @@ public final class ExaminationOrderIcons {
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 11; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -146,6 +151,7 @@ public final class ExaminationOrderIcons {
         @Override public int getIconWidth() { return 12; }
         @Override public int getIconHeight() { return 12; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -172,6 +178,7 @@ public final class ExaminationOrderIcons {
         @Override public int getIconWidth() { return 10; }
         @Override public int getIconHeight() { return 12; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();

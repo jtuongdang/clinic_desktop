@@ -10,13 +10,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.appointment.LichHen;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLichHen;
 import vn.clinicmanagement.domain.repositories.ILichHenRepository;
 import vn.clinicmanagement.domain.repositories.ITieuChuan;
@@ -365,10 +364,9 @@ class GetSapToiLichHenHandlerTest {
         @Override public void add(LichHen entity) {}
         @Override public void update(LichHen entity) {}
         @Override public void delete(LichHen entity) {}
-        @Override public IUnitOfWork getUnitOfWork() { return null; }
     }
 
-    private static final class FakeAuditWritePort implements KiemToanWriteCongKetNoi {
+    private static final class FakeAuditWritePort implements KiemToanWriteConnection {
         final List<HeThongKiemToanNhapLieu> currentTransactionEntries = new ArrayList<>();
         final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
         RuntimeException appendException;

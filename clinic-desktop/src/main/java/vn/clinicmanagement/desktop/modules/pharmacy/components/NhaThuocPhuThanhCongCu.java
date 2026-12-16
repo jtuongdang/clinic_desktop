@@ -23,6 +23,7 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
     private final JButton btnReport;
     private final JButton btnList;
     private final JButton btnExport;
+    // Lấy nút xuất
     public JButton getBtnExport(){return btnExport;}
     private final JButton btnCreate;
     private final JButton btnSearch;
@@ -37,12 +38,19 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
     private Consumer<String> createTicketListener;
     private final NhaThuocTaoPhieuMenu createTicketMenu;
     private final NhaThuocDanhSachMenu listMenu;
-    private Consumer<vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadCongKetNoi.DanhSach> listListener;
+    private Consumer<vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadConnection.DanhSach> listListener;
+    private Runnable supplyListListener;
     private final NhaThuocBaoCaoMenu reportMenu;
     private Consumer<vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.LoaiBaoCao> reportListener;
+    // Lấy danh sách menu
     public NhaThuocDanhSachMenu getListMenu(){return listMenu;}
-    public void setOnListSelected(Consumer<vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadCongKetNoi.DanhSach> listener){listListener=listener;}
+    // Gán khi danh sách đang chọn
+    public void setOnListSelected(Consumer<vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadConnection.DanhSach> listener){listListener=listener;}
+    // Gán khi vật tư danh sách đang chọn
+    public void setOnSupplyListSelected(Runnable listener){supplyListListener=listener;}
+    // Lấy báo cáo menu
     public NhaThuocBaoCaoMenu getReportMenu(){return reportMenu;}
+    // Gán khi báo cáo đang chọn
     public void setOnReportSelected(Consumer<vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.LoaiBaoCao> listener){reportListener=listener;}
 
 
@@ -64,14 +72,17 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
             }
         });
         reportMenu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            // Hiển thị menu bật lên menu will become hiển thị
             public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
                 btnReport.putClientProperty("menuTaoPhieuMo", true);
                 btnReport.repaint();
             }
+            // Hiển thị menu bật lên menu will become invisible
             public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
                 btnReport.putClientProperty("menuTaoPhieuMo", false);
                 btnReport.repaint();
             }
+            // Hiển thị menu bật lên menu canceled
             public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
                 popupMenuWillBecomeInvisible(e);
             }
@@ -85,6 +96,7 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         });
         btnReport.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("DOWN"), "openReportMenu");
         btnReport.getActionMap().put("openReportMenu", new AbstractAction() {
+            // Xử lý khi người dùng bấm nút
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 btnReport.doClick();
@@ -93,10 +105,15 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         btnExport=createToolbarButton("Xuất Dữ Liệu",NhaThuocBieuTuong.createReportIcon(),false);
         btnExport.setPreferredSize(new Dimension(92,54));
         btnList = createToolbarButton("Danh Sách", NhaThuocBieuTuong.createListIcon(), false);
-        listMenu=new NhaThuocDanhSachMenu(type->{if(listListener!=null)listListener.accept(type);});
+        listMenu=new NhaThuocDanhSachMenu(
+                type->{if(listListener!=null)listListener.accept(type);},
+                ()->{if(supplyListListener!=null)supplyListListener.run();});
         listMenu.addPopupMenuListener(new javax.swing.event.PopupMenuListener(){
+            // Hiển thị menu bật lên menu will become hiển thị
             public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e){btnList.putClientProperty("menuTaoPhieuMo",true);btnList.repaint();}
+            // Hiển thị menu bật lên menu will become invisible
             public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e){btnList.putClientProperty("menuTaoPhieuMo",false);btnList.repaint();}
+            // Hiển thị menu bật lên menu canceled
             public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e){popupMenuWillBecomeInvisible(e);}
         });
         btnList.addActionListener(e->{if(listMenu.isVisible())listMenu.setVisible(false);else if(btnList.isShowing())listMenu.show(btnList,0,btnList.getHeight());});
@@ -110,8 +127,11 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
             if (createTicketListener != null) createTicketListener.accept(type);
         });
         createTicketMenu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            // Hiển thị menu bật lên menu will become hiển thị
             public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent event) { highlightCreate(true); }
+            // Hiển thị menu bật lên menu will become invisible
             public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent event) { highlightCreate(false); }
+            // Hiển thị menu bật lên menu canceled
             public void popupMenuCanceled(javax.swing.event.PopupMenuEvent event) { highlightCreate(false); }
         });
         btnCreate.addActionListener(e -> {
@@ -237,16 +257,21 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         this.createTicketListener = listener;
     }
 
+    // Lấy tạo phiếu menu
     public NhaThuocTaoPhieuMenu getCreateTicketMenu() {
         return createTicketMenu;
     }
 
+    // Tạo thanh công cụ nút bấm
     private JButton createToolbarButton(String text, Icon icon, boolean isSelected) {
         Icon largeIcon=new Icon(){
+            // Trả về chiều rộng biểu tượng
             public int getIconWidth(){return 24;}public int getIconHeight(){return 24;}
+            // Vẽ biểu tượng trên giao diện
             public void paintIcon(Component c,Graphics g,int x,int y){var copy=(Graphics2D)g.create();copy.translate(x,y);copy.scale(24d/icon.getIconWidth(),24d/icon.getIconHeight());icon.paintIcon(c,copy,0,0);copy.dispose();}
         };
         JButton btn = new JButton(text, largeIcon) {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 if (isSelected || Boolean.TRUE.equals(getClientProperty("menuTaoPhieuMo"))) {
@@ -276,6 +301,7 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         if (!isSelected) {
             btn.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
             btn.addMouseListener(new MouseAdapter() {
+                // Xử lý khi chuột đi vào vùng giao diện
                 @Override
                 public void mouseEntered(MouseEvent e) {
                     btn.setBorder(BorderFactory.createCompoundBorder(
@@ -284,6 +310,7 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
                     ));
                 }
 
+                // Xử lý khi chuột rời khỏi vùng giao diện
                 @Override
                 public void mouseExited(MouseEvent e) {
                     btn.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
@@ -294,6 +321,7 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         return btn;
     }
 
+    // Tạo ngày thời gian hộp
     private JTextField createDateTimeBox(String text) {
         JTextField tf = new JTextField(text);
         tf.setFont(UngDungPhongChu.BODY);
@@ -321,6 +349,7 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         return tf;
     }
 
+    // Chọn ngày cho ô nhập
     private void pickDateForField(JTextField tf) {
         if (GraphicsEnvironment.isHeadless()) return;
         var fmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/uuuu")
@@ -343,6 +372,7 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         }
     }
 
+    // Dựng tìm kiếm preset menu
     private JPopupMenu buildSearchPresetMenu() {
         JPopupMenu menu = new JPopupMenu();
         menu.setBackground(Color.WHITE);
@@ -360,6 +390,7 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         return menu;
     }
 
+    // Thêm preset
     private void addPreset(JPopupMenu menu, String label) {
         JMenuItem item = new JMenuItem(label);
         item.setFont(UngDungPhongChu.BODY);
@@ -414,8 +445,10 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         triggerSearch();
     }
 
+    // Tạo tìm kiếm nút bấm
     private JButton createSearchButton() {
         JButton btn = new JButton("Tìm Kiếm", NhaThuocBieuTuong.createSearchIcon()) {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -454,56 +487,69 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         return btn;
     }
 
+    // Gán khi tìm kiếm bộ lắng nghe sự kiện
     public void setOnSearchListener(Consumer<String> listener) {
         this.searchListener = listener;
     }
 
+    // Kích hoạt tìm kiếm
     private void triggerSearch() {
         if (searchListener != null) {
             searchListener.accept(getTicketCode());
         }
     }
 
+    // Lấy phiếu mã
     public String getTicketCode() {
         return txtTicketCode.getText();
     }
 
+    // Lấy nút menu
     public JButton getBtnMenu() {
         return btnMenu;
     }
 
+    // Lấy nút báo cáo
     public JButton getBtnReport() {
         return btnReport;
     }
 
+    // Lấy nút danh sách
     public JButton getBtnList() {
         return btnList;
     }
 
+    // Lấy nút tạo
     public JButton getBtnCreate() {
         return btnCreate;
     }
 
+    // Lấy nút tìm kiếm
     public JButton getBtnSearch() {
         return btnSearch;
     }
 
+    // Lấy txt phiếu mã
     public JTextField getTxtTicketCode() {
         return txtTicketCode;
     }
 
+    // Lấy txt từ ngày
     public JTextField getTxtFromDate() {
         return txtFromDate;
     }
 
+    // Lấy txt đến ngày
     public JTextField getTxtToDate() {
         return txtToDate;
     }
 
+    // Lấy tìm kiếm preset menu
     public JPopupMenu getSearchPresetMenu() {
         return searchPresetMenu;
     }
 
+    // Lấy cbo tìm kiếm mode
     public JComboBox<String> getCboSearchMode() {
         return cboSearchMode;
     }

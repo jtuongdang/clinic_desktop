@@ -1,14 +1,11 @@
 package vn.clinicmanagement.desktop.modules.reception;
 
 import vn.clinicmanagement.application.reception.search.SearchBenhNhanQuery;
+import vn.clinicmanagement.desktop.modules.reception.TiepDonSQLMayChuLuuTruTest.SyntheticActor;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuery;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
 import vn.clinicmanagement.application.reception.BenhNhanSearchMatHang;
@@ -18,12 +15,8 @@ import vn.clinicmanagement.domain.common.enums.GioiTinh;
 import vn.clinicmanagement.domain.common.enums.LoaiBaoHiem;
 import vn.clinicmanagement.domain.patient.BaoHiem;
 import vn.clinicmanagement.domain.patient.BenhNhan;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
-import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
-import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuDiCuChay;
 
 import java.io.InputStream;
@@ -35,14 +28,10 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
@@ -53,12 +42,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TiepDonSQLMayChuProcessKhoiDongLaiTest {
-    private static final KiemToanWriteCongKetNoi NOOP_AUDIT = new KiemToanWriteCongKetNoi() {
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
-    };
     private static final String OPT_IN_PROPERTY = "clinic.test.sqlserver";
     private static final String DATABASE_PROPERTY = "clinic.test.sqlserver.databaseName";
     private static final Pattern SAFE_DATABASE_NAME =
@@ -74,6 +57,7 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
     private static final String ENV_PATIENT_ID = "CLINIC_TEST_SYNTHETIC_PATIENT_ID";
     private static final String ENV_CARD_ID = "CLINIC_TEST_SYNTHETIC_CARD_ID";
     private static final String ENV_VISIT_ID = "CLINIC_TEST_SYNTHETIC_VISIT_ID";
+    private static final String ENV_ACTOR_SCOPE = "CLINIC_TEST_SYNTHETIC_ACTOR_SCOPE";
     private static final String PROBE_SUCCESS = "RECEPTION_PROBE_OK";
 
     @Test
@@ -87,8 +71,8 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
                 "SQL Server target must use an approved synthetic database name");
 
         DatabaseCredentials credentials = loadCredentials(databaseName);
-        CoSoDuLieuKetNoi.setConnectionString("");
-        CoSoDuLieuKetNoi.configure(credentials.url(), credentials.username(), credentials.password());
+        SqlConnection.setConnectionString("");
+        SqlConnection.configure(credentials.url(), credentials.username(), credentials.password());
         assertTrue(runMigrationsWithoutLogging(), "Database migrations did not complete");
 
         String generatedSuffix = Long.toString(ThreadLocalRandom.current().nextLong(10_000_000L, 100_000_000L));
@@ -98,10 +82,11 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
         int visitId = 0;
         BenhNhan generatedPatient = null;
         BaoHiem generatedInsurance = null;
+        SyntheticActor actor = TiepDonSQLMayChuLuuTruTest.createSyntheticActor("restart-" + generatedSuffix);
         try {
-            PhienVongDoiDichVu lifecycle = syntheticLifecycle();
+            PhienVongDoiDichVu lifecycle = TiepDonSQLMayChuLuuTruTest.syntheticLifecycle(actor);
             PhanQuyenNguCanh authorizationContext = lifecycle.currentAuthorizationContext().orElseThrow();
-            TiepDonGhepNoiGoc services = new TiepDonGhepNoiGoc(lifecycle);
+            TiepDonCompositionRoot services = new TiepDonCompositionRoot(lifecycle);
             var room = services.getActiveReceptionRoomsHandler().handle(new GetHoatDongTiepDonPhongQuery(
                     authorizationContext, lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow().stream().findFirst()
                     .orElseThrow(() -> new AssertionError("No active seeded clinic room is available"));
@@ -125,7 +110,7 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
             insurance.setMucHuong(80);
 
             var result = services.registerPatientHandler().handle(new RegisterBenhNhanCommand(patient, insurance,
-                    room.getId(), "WALK_IN", "Synthetic process restart test", DoiTuongKham.BHYT, false,
+                    room.getId(), TiepDonSQLMayChuLuuTruTest.seededConsultation().getId(), "WALK_IN", "Synthetic process restart test", DoiTuongKham.BHYT, false,
                     authorizationContext.employeeId(),
                     authorizationContext, lifecycle.currentAuditActorContext().orElseThrow()));
             assertTrue(result.isSuccess(), "Synthetic reception registration failed");
@@ -136,7 +121,7 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
             assertTrue(patientId > 0 && cardId > 0 && visitId > 0,
                     "Registration did not return all generated identifiers");
 
-            Process probe = startProbe(credentials, databaseName, syntheticCccd, patientId, cardId, visitId);
+            Process probe = startProbe(credentials, databaseName, syntheticCccd, patientId, cardId, visitId, actor);
             boolean exited = probe.waitFor(45, TimeUnit.SECONDS);
             if (!exited) {
                 probe.destroyForcibly();
@@ -155,7 +140,11 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
             if (cardId <= 0 && generatedInsurance != null && generatedInsurance.getId() != null) {
                 cardId = generatedInsurance.getId();
             }
-            softDeleteGeneratedRecords(patientId, cardId, visitId);
+            try {
+                softDeleteGeneratedRecords(patientId, cardId, visitId);
+            } finally {
+                TiepDonSQLMayChuLuuTruTest.softDeleteGeneratedEmployee(actor.employeeId());
+            }
         }
     }
 
@@ -185,17 +174,6 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
         return new DatabaseCredentials(targetUrl, username, credentialValue);
     }
 
-    private static PhienVongDoiDichVu syntheticLifecycle() {
-        PhienVongDoiDichVu lifecycle = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
-                new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), Clock.systemUTC(), NOOP_AUDIT);
-        String sessionId = UUID.randomUUID().toString();
-        lifecycle.startSession(new DaHoanTatDangNhapPhien(701, "synthetic-reception", "Synthetic Reception",
-                new RoleChoice(31, "RECEPTION", "Synthetic Reception"),
-                new WorkScopeChoice(11, "Synthetic Facility", 21, "Synthetic Department"),
-                UUID.fromString(sessionId), Instant.now()));
-        return lifecycle;
-    }
-
     private static boolean runMigrationsWithoutLogging() {
         PrintStream originalOut = System.out;
         PrintStream originalErr = System.err;
@@ -210,11 +188,11 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
     }
 
     private static Process startProbe(DatabaseCredentials credentials, String databaseName, String cccd,
-                                      int patientId, int cardId, int visitId) throws Exception {
+                                      int patientId, int cardId, int visitId, SyntheticActor actor) throws Exception {
         String classpath = System.getProperty("surefire.test.class.path",
                 System.getProperty("java.class.path"));
         String javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        ProcessBuilder builder = new ProcessBuilder(javaExecutable, "-cp", classpath,
+        ProcessBuilder builder = new ProcessBuilder(javaExecutable, "-Djava.awt.headless=true", "-cp", classpath,
                 ProcessProbe.class.getName());
         builder.redirectErrorStream(true);
         Map<String, String> environment = builder.environment();
@@ -227,12 +205,14 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
         environment.put(ENV_PATIENT_ID, Integer.toString(patientId));
         environment.put(ENV_CARD_ID, Integer.toString(cardId));
         environment.put(ENV_VISIT_ID, Integer.toString(visitId));
+        environment.put(ENV_ACTOR_SCOPE, actor.employeeId() + ":" + actor.roleId()
+                + ":" + actor.facilityId() + ":" + actor.departmentId());
         return builder.start();
     }
 
     private static void softDeleteGeneratedRecords(int patientId, int cardId, int visitId) throws SQLException {
         if (patientId <= 0) return;
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
                 softDeleteGeneratedRecord(connection, "LuotKham", visitId, patientId);
@@ -307,8 +287,11 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
             int cardId = Integer.parseInt(requiredEnvironment(ENV_CARD_ID));
             int visitId = Integer.parseInt(requiredEnvironment(ENV_VISIT_ID));
 
-            PhienVongDoiDichVu lifecycle = syntheticLifecycle();
-            TiepDonGhepNoiGoc services = new TiepDonGhepNoiGoc(lifecycle);
+            String[] scope = requiredEnvironment(ENV_ACTOR_SCOPE).split(":");
+            var actor = new SyntheticActor(Integer.parseInt(scope[0]), "synthetic-reception", Integer.parseInt(scope[1]),
+                    Integer.parseInt(scope[2]), "Synthetic facility", Integer.parseInt(scope[3]), "Synthetic department");
+            PhienVongDoiDichVu lifecycle = TiepDonSQLMayChuLuuTruTest.syntheticLifecycle(actor);
+            TiepDonCompositionRoot services = new TiepDonCompositionRoot(lifecycle);
             List<BenhNhanSearchMatHang> matches = services.searchPatientsHandler()
                     .handle(new vn.clinicmanagement.application.reception.search.SearchBenhNhanQuery(cccd,
                             lifecycle.currentAuthorizationContext().orElseThrow(),

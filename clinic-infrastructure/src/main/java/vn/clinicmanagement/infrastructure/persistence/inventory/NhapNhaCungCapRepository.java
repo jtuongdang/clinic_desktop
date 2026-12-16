@@ -4,7 +4,9 @@ import vn.clinicmanagement.application.audit.*;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.*;
 import vn.clinicmanagement.application.inventory.receive.NhapNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
+import vn.clinicmanagement.infrastructure.persistence.support.SqlChuoiHoTro;
 
 import java.math.BigDecimal;
 import java.sql.*;
@@ -15,14 +17,14 @@ import java.util.*;
 /** Triển khai JDBC lưu phiếu nhập nhà cung cấp, nhà cung cấp và tồn kho theo lô. */
 public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
     private static final DateTimeFormatter CODE_TIME = DateTimeFormatter.ofPattern("yyMMddHHmmssSSS");
-    private final JdbcKetNoiNhaCungCap connections;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final JdbcConnectionProvider connections;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
     public NhapNhaCungCapRepository(
-            JdbcKetNoiNhaCungCap connections,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi audit) {
+            JdbcConnectionProvider connections,
+            TransactionBoundary transactions,
+            KiemToanWriteConnection audit) {
         this.connections = Objects.requireNonNull(connections, "connections");
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.audit = Objects.requireNonNull(audit, "audit");
@@ -31,7 +33,8 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
     @Override
     public List<Warehouse> warehouses(PhanQuyenNguCanh auth) {
         if (!NhapNhaCungCap.permitted(auth)) return List.of();
-        String sql = "SELECT id, tenKho FROM Kho WHERE maCoSo=? AND isDeleted=0 AND trangThai='HOAT_DONG' ORDER BY tenKho, id";
+        String sql = "SELECT id, tenKho FROM Kho WHERE maCoSo=? AND isDeleted=0 AND trangThai='HOAT_DONG' "
+                + "AND loaiKho IN ('KHO_TONG','TONG_HOP') ORDER BY tenKho, id";
         try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1, auth.facilityId());
             List<Warehouse> result = new ArrayList<>();
@@ -131,29 +134,62 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
         if (!NhapNhaCungCap.permitted(auth)) return List.of();
         String sql = "SELECT id, maItem, tenItem, donViCoBan, nongDo, hamLuong, nuocSanXuat, hangSanXuat, "
                 + "soDangKy, nhomThuoc, giaNhapMacDinh, giaBanMacDinh "
-                + "FROM Item WHERE isDeleted=0 AND hoatDong=1 AND loaiItem='THUOC' ORDER BY tenItem, maItem";
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(sql);
-             var rs = ps.executeQuery()) {
+                + "FROM Item WHERE isDeleted=0 AND hoatDong=1 ORDER BY tenItem, maItem";
+        try (var lease = connections.acquire()) {
+            Connection conn = lease.connection();
+            Map<Integer, List<UnitOption>> conversions = loadUnitConversions(conn);
             List<DrugOption> result = new ArrayList<>();
-            while (rs.next()) {
-                result.add(new DrugOption(
-                        rs.getInt("id"),
-                        text(rs, "maItem"),
-                        text(rs, "tenItem"),
-                        text(rs, "donViCoBan"),
-                        text(rs, "nongDo"),
-                        text(rs, "hamLuong"),
-                        text(rs, "nuocSanXuat"),
-                        text(rs, "hangSanXuat"),
-                        text(rs, "soDangKy"),
-                        text(rs, "nhomThuoc"),
-                        money(rs, "giaNhapMacDinh"),
-                        money(rs, "giaBanMacDinh")));
+            try (var ps = conn.prepareStatement(sql); var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int itemId = rs.getInt("id");
+                    String baseUnit = text(rs, "donViCoBan");
+                    BigDecimal defaultPrice = money(rs, "giaBanMacDinh");
+                    List<UnitOption> units = new ArrayList<>();
+                    units.add(new UnitOption(baseUnit, BigDecimal.ONE, defaultPrice, true));
+                    for (UnitOption extra : conversions.getOrDefault(itemId, List.of())) {
+                        if (!extra.unit().equalsIgnoreCase(baseUnit)) {
+                            units.add(extra);
+                        }
+                    }
+                    result.add(new DrugOption(
+                            itemId,
+                            text(rs, "maItem"),
+                            text(rs, "tenItem"),
+                            baseUnit,
+                            text(rs, "nongDo"),
+                            text(rs, "hamLuong"),
+                            text(rs, "nuocSanXuat"),
+                            text(rs, "hangSanXuat"),
+                            text(rs, "soDangKy"),
+                            text(rs, "nhomThuoc"),
+                            money(rs, "giaNhapMacDinh"),
+                            defaultPrice,
+                            units));
+                }
             }
             return List.copyOf(result);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được danh mục thuốc.", ex);
         }
+    }
+
+    private static Map<Integer, List<UnitOption>> loadUnitConversions(Connection conn) throws SQLException {
+        String sql = "SELECT maItem, tenDonVi, tyLeQuyDoi, giaBan FROM dbo.DonViTinhQuyDoi "
+                + "WHERE isDeleted=0 AND tyLeQuyDoi > 0 ORDER BY maItem, tyLeQuyDoi, id";
+        Map<Integer, List<UnitOption>> map = new HashMap<>();
+        try (var ps = conn.prepareStatement(sql); var rs = ps.executeQuery()) {
+            while (rs.next()) {
+                int itemId = rs.getInt(1);
+                String unit = rs.getString(2);
+                BigDecimal ratio = rs.getBigDecimal(3);
+                BigDecimal price = rs.getBigDecimal(4);
+                if (unit != null && !unit.isBlank() && ratio != null && ratio.signum() > 0) {
+                    map.computeIfAbsent(itemId, k -> new ArrayList<>())
+                            .add(new UnitOption(unit, ratio, price != null ? price : BigDecimal.ZERO, false));
+                }
+            }
+        }
+        return map;
     }
 
     @Override
@@ -184,8 +220,9 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
                     return KetQua.failure("INVALID_TARGET", "Kho thuốc không hoạt động tại cơ sở hoặc nhà cung cấp không hợp lệ.");
                 }
 
-                String detailSql = "INSERT INTO ChiTietNhapKho (maPhieuNhap, maItem, soLo, hanSuDung, soLuong, giaNhap, giaBan, createdBy) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                String detailSql = "INSERT INTO ChiTietNhapKho (maPhieuNhap, maItem, soLo, hanSuDung, soLuong, giaNhap, giaBan, "
+                        + "donViGiaoDich, tyLeQuyDoi, soLuongGiaoDich, donGiaGiaoDich, createdBy) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 String findLotSql = "SELECT TOP 1 id, soLuongTon FROM TonKho WITH (UPDLOCK, HOLDLOCK) "
                         + "WHERE maKho=? AND maItem=? AND soLo=? AND isDeleted=0 ORDER BY id";
                 String updateLotSql = "UPDATE TonKho SET soLuongTon=?, giaNhap=?, giaBan=?, hanSuDung=?, "
@@ -203,14 +240,20 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
                     for (ReceiptLine line : receipt.lines()) {
                         String batchTrim = line.batch().trim();
                         BigDecimal realCost = line.realUnitCost();
+                        BigDecimal baseQty = line.baseQuantity();
+                        BigDecimal baseCost = line.baseRealUnitCost();
                         dps.setInt(1, receiptId);
                         dps.setInt(2, line.itemId());
                         dps.setString(3, batchTrim);
                         dps.setDate(4, java.sql.Date.valueOf(line.expiry()));
-                        dps.setBigDecimal(5, line.quantity());
-                        dps.setBigDecimal(6, realCost);
+                        dps.setBigDecimal(5, baseQty);
+                        dps.setBigDecimal(6, baseCost);
                         dps.setBigDecimal(7, line.sellPrice());
-                        dps.setInt(8, auth.employeeId());
+                        dps.setString(8, trimTo(line.unit(), 50));
+                        dps.setBigDecimal(9, line.conversionRatio());
+                        dps.setBigDecimal(10, line.quantity());
+                        dps.setBigDecimal(11, realCost);
+                        dps.setInt(12, auth.employeeId());
                         dps.executeUpdate();
 
                         if (receipt.postStock()) {
@@ -226,10 +269,10 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
                                     beforeQty = existing != null ? existing : BigDecimal.ZERO;
                                 }
                             }
-                            BigDecimal afterQty = beforeQty.add(line.quantity());
+                            BigDecimal afterQty = beforeQty.add(baseQty);
                             if (tonKhoId > 0) {
                                 ups.setBigDecimal(1, afterQty);
-                                ups.setBigDecimal(2, realCost);
+                                ups.setBigDecimal(2, baseCost);
                                 ups.setBigDecimal(3, line.sellPrice());
                                 ups.setDate(4, java.sql.Date.valueOf(line.expiry()));
                                 ups.setInt(5, auth.employeeId());
@@ -241,7 +284,7 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
                                 lps.setString(3, batchTrim);
                                 lps.setDate(4, java.sql.Date.valueOf(line.expiry()));
                                 lps.setBigDecimal(5, afterQty);
-                                lps.setBigDecimal(6, realCost);
+                                lps.setBigDecimal(6, baseCost);
                                 lps.setBigDecimal(7, line.sellPrice());
                                 lps.setInt(8, auth.employeeId());
                                 try (var lrs = lps.executeQuery()) {
@@ -252,7 +295,7 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
                                 tps.setInt(1, receipt.warehouseId());
                                 tps.setInt(2, line.itemId());
                                 tps.setInt(3, tonKhoId);
-                                tps.setBigDecimal(4, line.quantity());
+                                tps.setBigDecimal(4, baseQty);
                                 tps.setBigDecimal(5, beforeQty);
                                 tps.setBigDecimal(6, afterQty);
                                 tps.setString(7, receiptCode);
@@ -291,151 +334,25 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
 
     @Override
     public List<SupplierPayment> payments(String receiptCode, PhanQuyenNguCanh auth) {
-        if (!NhapNhaCungCap.permitted(auth) || receiptCode == null || receiptCode.isBlank()) {
-            return List.of();
-        }
-        String sql = "SELECT t.id, t.soPhieuChi, t.loaiPhieu, t.ngayThanhToan, t.soTien, t.ghiChu, t.trangThai "
-                + "FROM ThanhToanPhieuNhap t "
-                + "JOIN PhieuNhapKho p ON p.id = t.maPhieuNhap "
-                + "JOIN Kho k ON k.id = p.maKho "
-                + "WHERE p.soPhieuNhap = ? AND k.maCoSo = ? AND p.isDeleted = 0 AND t.isDeleted = 0 "
-                + "ORDER BY t.id DESC";
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(sql)) {
-            ps.setString(1, receiptCode.trim());
-            ps.setInt(2, auth.facilityId());
-            List<SupplierPayment> result = new ArrayList<>();
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Timestamp ts = rs.getTimestamp("ngayThanhToan");
-                    result.add(new SupplierPayment(
-                            rs.getInt("id"),
-                            text(rs, "soPhieuChi"),
-                            text(rs, "loaiPhieu"),
-                            ts != null ? ts.toLocalDateTime() : LocalDateTime.now(),
-                            money(rs, "soTien"),
-                            text(rs, "ghiChu"),
-                            text(rs, "trangThai")));
-                }
-            }
-            return List.copyOf(result);
-        } catch (SQLException ex) {
-            throw new IllegalStateException("Không tải được lịch sử thanh toán phiếu nhập.", ex);
-        }
+        return new ThanhToanNhaCungCapJdbc(connections, transactions).payments(receiptCode, auth);
     }
 
     @Override
     public KetQua<SupplierPayment> addPayment(String receiptCode, String paymentType, BigDecimal amount,
                                               String note, PhanQuyenNguCanh auth) {
-        if (!NhapNhaCungCap.permitted(auth)) {
-            return KetQua.failure("FORBIDDEN", "Tài khoản chưa có quyền thanh toán hóa đơn nhập kho.");
-        }
-        if (receiptCode == null || receiptCode.isBlank()) {
-            return KetQua.failure("VALIDATION_ERROR", "Vui lòng Lưu Tạm hoặc Nhập Kho trước khi thanh toán.");
-        }
-        if (amount == null || amount.signum() <= 0) {
-            return KetQua.failure("VALIDATION_ERROR", "Số tiền thanh toán phải lớn hơn 0.");
-        }
-        String type = paymentType != null && !paymentType.isBlank() ? trimTo(paymentType, 50) : "Tiền mặt";
-        String cleanNote = trimTo(note, 500);
-        String code = "PCNCC-" + LocalDateTime.now().format(CODE_TIME);
-
-        return transactions.inTransaction(() -> {
-            try (var lease = connections.acquire()) {
-                Connection c = lease.connection();
-                int receiptId;
-                BigDecimal totalBill;
-                String findSql = "SELECT p.id, p.tongTien FROM PhieuNhapKho p WITH (UPDLOCK, HOLDLOCK) "
-                        + "JOIN Kho k ON k.id = p.maKho "
-                        + "WHERE p.soPhieuNhap = ? AND k.maCoSo = ? AND p.isDeleted = 0";
-                try (var ps = c.prepareStatement(findSql)) {
-                    ps.setString(1, receiptCode.trim());
-                    ps.setInt(2, auth.facilityId());
-                    try (var rs = ps.executeQuery()) {
-                        if (!rs.next()) {
-                            return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu nhập " + receiptCode.trim() + ".");
-                        }
-                        receiptId = rs.getInt(1);
-                        totalBill = rs.getBigDecimal(2) != null ? rs.getBigDecimal(2) : BigDecimal.ZERO;
-                    }
-                }
-
-                BigDecimal alreadyPaid = BigDecimal.ZERO;
-                String sumSql = "SELECT ISNULL(SUM(soTien), 0) FROM ThanhToanPhieuNhap "
-                        + "WHERE maPhieuNhap = ? AND isDeleted = 0 AND trangThai = 'HOAT_DONG'";
-                try (var ps = c.prepareStatement(sumSql)) {
-                    ps.setInt(1, receiptId);
-                    try (var rs = ps.executeQuery()) {
-                        if (rs.next() && rs.getBigDecimal(1) != null) {
-                            alreadyPaid = rs.getBigDecimal(1);
-                        }
-                    }
-                }
-                BigDecimal remaining = totalBill.subtract(alreadyPaid);
-                if (amount.compareTo(remaining) > 0) {
-                    return KetQua.failure("OVERPAYMENT",
-                            "Số tiền thanh toán vượt quá công nợ còn lại (" + remaining.stripTrailingZeros().toPlainString() + "đ).");
-                }
-
-                String insertSql = "INSERT INTO ThanhToanPhieuNhap (maPhieuNhap, soPhieuChi, loaiPhieu, soTien, ghiChu, createdBy) "
-                        + "OUTPUT INSERTED.id, INSERTED.ngayThanhToan VALUES (?, ?, ?, ?, ?, ?)";
-                try (var ps = c.prepareStatement(insertSql)) {
-                    ps.setInt(1, receiptId);
-                    ps.setString(2, code);
-                    ps.setString(3, type);
-                    ps.setBigDecimal(4, amount);
-                    ps.setString(5, cleanNote);
-                    ps.setInt(6, auth.employeeId());
-                    try (var rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            Timestamp ts = rs.getTimestamp(2);
-                            return KetQua.success(new SupplierPayment(
-                                    rs.getInt(1), code, type,
-                                    ts != null ? ts.toLocalDateTime() : LocalDateTime.now(),
-                                    amount, cleanNote, "HOAT_DONG"));
-                        }
-                    }
-                }
-                return KetQua.failure("SAVE_FAILED", "Không lưu được phiếu thanh toán.");
-            } catch (SQLException ex) {
-                throw new IllegalStateException("Không thể lưu thanh toán hóa đơn nhập kho.", ex);
-            }
-        });
+        return new ThanhToanNhaCungCapJdbc(connections, transactions).addPayment(receiptCode, paymentType, amount, note, auth);
     }
 
     @Override
     public KetQua<Void> cancelPayment(int paymentId, PhanQuyenNguCanh auth) {
-        if (!NhapNhaCungCap.permitted(auth)) {
-            return KetQua.failure("FORBIDDEN", "Tài khoản chưa có quyền hủy phiếu thanh toán.");
-        }
-        if (paymentId <= 0) {
-            return KetQua.failure("VALIDATION_ERROR", "Vui lòng chọn phiếu thanh toán cần hủy.");
-        }
-        return transactions.inTransaction(() -> {
-            try (var lease = connections.acquire()) {
-                String sql = "UPDATE t SET t.trangThai = 'DA_HUY', t.updatedAt = SYSDATETIME(), t.updatedBy = ? "
-                        + "FROM ThanhToanPhieuNhap t "
-                        + "JOIN PhieuNhapKho p ON p.id = t.maPhieuNhap "
-                        + "JOIN Kho k ON k.id = p.maKho "
-                        + "WHERE t.id = ? AND k.maCoSo = ? AND t.isDeleted = 0 AND t.trangThai = 'HOAT_DONG'";
-                try (var ps = lease.connection().prepareStatement(sql)) {
-                    ps.setInt(1, auth.employeeId());
-                    ps.setInt(2, paymentId);
-                    ps.setInt(3, auth.facilityId());
-                    if (ps.executeUpdate() != 1) {
-                        return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu thanh toán đang hoạt động để hủy.");
-                    }
-                }
-                return KetQua.success(null);
-            } catch (SQLException ex) {
-                throw new IllegalStateException("Không thể hủy phiếu thanh toán.", ex);
-            }
-        });
+        return new ThanhToanNhaCungCapJdbc(connections, transactions).cancelPayment(paymentId, auth);
     }
 
     private static int insertHeader(Connection c, String code, DraftReceipt r, String status, String ghiChu, PhanQuyenNguCanh auth)
             throws SQLException {
         try (var chkKho = c.prepareStatement(
-                "SELECT 1 FROM Kho WHERE id=? AND maCoSo=? AND isDeleted=0 AND trangThai='HOAT_DONG'")) {
+                "SELECT 1 FROM Kho WITH (HOLDLOCK) WHERE id=? AND maCoSo=? AND isDeleted=0 "
+                        + "AND trangThai='HOAT_DONG' AND loaiKho IN ('KHO_TONG','TONG_HOP')")) {
             chkKho.setInt(1, r.warehouseId());
             chkKho.setInt(2, auth.facilityId());
             try (var rs = chkKho.executeQuery()) {
@@ -477,17 +394,14 @@ public final class NhapNhaCungCapRepository implements NhapNhaCungCap {
     }
 
     private static String text(ResultSet rs, String col) throws SQLException {
-        return Objects.toString(rs.getString(col), "");
+        return ResultSetDocHoTro.text(rs, col);
     }
 
     private static BigDecimal money(ResultSet rs, String col) throws SQLException {
-        BigDecimal v = rs.getBigDecimal(col);
-        return v != null ? v : BigDecimal.ZERO;
+        return ResultSetDocHoTro.money(rs, col);
     }
 
     private static String trimTo(String s, int max) {
-        if (s == null) return "";
-        String t = s.trim();
-        return t.length() > max ? t.substring(0, max) : t;
+        return SqlChuoiHoTro.trimTo(s, max);
     }
 }

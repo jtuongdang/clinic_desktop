@@ -8,11 +8,11 @@ import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
 import vn.clinicmanagement.domain.identity.VaiTro;
@@ -406,7 +406,7 @@ class AuthenticateNguoiDungHandlerTest {
         }
     }
 
-    private static final class FakeAudit implements KiemToanWriteCongKetNoi {
+    private static final class FakeAudit implements KiemToanWriteConnection {
         private final List<HeThongKiemToanNhapLieu> entries = new ArrayList<>();
         private RuntimeException failure;
 
@@ -433,7 +433,7 @@ class AuthenticateNguoiDungHandlerTest {
         }
     }
 
-    private static final class FakeTransaction implements GiaoDichRanhGioi {
+    private static final class FakeTransaction implements TransactionBoundary {
         private final FakeThrottleStore throttle;
         private final FakeAudit audit;
         private boolean active;

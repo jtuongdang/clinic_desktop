@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.service;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.io.*;
 import java.nio.file.*;
@@ -78,7 +78,7 @@ public final class DichVuThuTuRepository {
     private Map<Integer, Integer> loadOrderFromDb() throws SQLException {
         Map<Integer, Integer> map = new HashMap<>();
         String sql = "SELECT id, thuTuHienThi FROM dbo.DanhMucDichVu WHERE isDeleted = 0 AND thuTuHienThi IS NOT NULL";
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -90,7 +90,7 @@ public final class DichVuThuTuRepository {
 
     private void saveOrderToDb(List<Integer> ids) throws SQLException {
         String sql = "UPDATE dbo.DanhMucDichVu SET thuTuHienThi = ?, updatedAt = SYSDATETIME() WHERE id = ? AND isDeleted = 0";
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             conn.setAutoCommit(false);
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 for (int i = 0; i < ids.size(); i++) {

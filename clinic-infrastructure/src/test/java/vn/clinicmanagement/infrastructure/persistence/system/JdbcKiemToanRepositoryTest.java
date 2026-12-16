@@ -8,9 +8,8 @@ import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Proxy;
@@ -41,14 +40,12 @@ class JdbcKiemToanRepositoryTest {
     @Test
     void currentTransactionWritesUseAndRecordChangesOnTheBorrowedConnection() {
         RecordingConnection database = new RecordingConnection();
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, database.connection);
-        JdbcKiemToanRepository repository = repository(transactions, unitOfWork, new RecordingConnection());
+        JdbcGiaoDichQuanLy transactions = transactionManager(database.connection);
+        JdbcKiemToanRepository repository = repository(transactions, new RecordingConnection());
 
         KetQua<Void> result = transactions.inTransaction(() -> {
             repository.appendInCurrentTransaction(systemEntry());
             repository.appendMedicalRecordInCurrentTransaction(medicalEntry());
-            assertEquals(2, unitOfWork.saveChanges());
             return KetQua.success(null);
         });
 
@@ -63,9 +60,8 @@ class JdbcKiemToanRepositoryTest {
 
     @Test
     void currentTransactionAppendsRequireAnActiveTransaction() {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, new RecordingConnection().connection);
-        JdbcKiemToanRepository repository = repository(transactions, unitOfWork, new RecordingConnection());
+        JdbcGiaoDichQuanLy transactions = transactionManager(new RecordingConnection().connection);
+        JdbcKiemToanRepository repository = repository(transactions, new RecordingConnection());
 
         assertThrows(IllegalStateException.class, () -> repository.appendInCurrentTransaction(systemEntry()));
         assertThrows(IllegalStateException.class,
@@ -75,9 +71,8 @@ class JdbcKiemToanRepositoryTest {
     @Test
     void systemInsertMapsOnlyTypedMetadataAndSerializesUtcWithoutLegacyPayload() {
         RecordingConnection database = new RecordingConnection();
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, database.connection);
-        JdbcKiemToanRepository repository = repository(transactions, unitOfWork, new RecordingConnection());
+        JdbcGiaoDichQuanLy transactions = transactionManager(database.connection);
+        JdbcKiemToanRepository repository = repository(transactions, new RecordingConnection());
 
         assertTrue(transactions.inTransaction(() -> {
             repository.appendInCurrentTransaction(systemEntry());
@@ -106,9 +101,8 @@ class JdbcKiemToanRepositoryTest {
     @Test
     void medicalRecordInsertMapsAuthenticatedActorAndVisitWithoutFreeTextReason() {
         RecordingConnection database = new RecordingConnection();
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, database.connection);
-        JdbcKiemToanRepository repository = repository(transactions, unitOfWork, new RecordingConnection());
+        JdbcGiaoDichQuanLy transactions = transactionManager(database.connection);
+        JdbcKiemToanRepository repository = repository(transactions, new RecordingConnection());
 
         assertTrue(transactions.inTransaction(() -> {
             repository.appendMedicalRecordInCurrentTransaction(medicalEntry());
@@ -133,9 +127,8 @@ class JdbcKiemToanRepositoryTest {
     void independentAppendCommitsSeparatelyAndDoesNotCommitOrRollbackTheOuterTransaction() {
         RecordingConnection outer = new RecordingConnection();
         RecordingConnection independent = new RecordingConnection();
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, outer.connection);
-        JdbcKiemToanRepository repository = repository(transactions, unitOfWork, independent);
+        JdbcGiaoDichQuanLy transactions = transactionManager(outer.connection);
+        JdbcKiemToanRepository repository = repository(transactions, independent);
 
         KetQua<Void> result = transactions.inTransaction(() -> {
             repository.appendIndependently(systemEntry());
@@ -156,9 +149,8 @@ class JdbcKiemToanRepositoryTest {
     @Test
     void independentAppendRejectsAnInjectedConnectionThatIsTheActiveTransactionConnection() {
         RecordingConnection outer = new RecordingConnection();
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, outer.connection);
-        JdbcKiemToanRepository repository = repositoryWithSupplier(transactions, unitOfWork, () -> outer.connection);
+        JdbcGiaoDichQuanLy transactions = transactionManager(outer.connection);
+        JdbcKiemToanRepository repository = repositoryWithSupplier(transactions, () -> outer.connection);
 
         KetQua<Void> result = transactions.inTransaction(() -> {
             assertThrows(IllegalStateException.class, () -> repository.appendIndependently(systemEntry()));
@@ -173,9 +165,8 @@ class JdbcKiemToanRepositoryTest {
     @Test
     void failedAuditInsertSignalsTheEnclosingTransactionToRollBack() {
         RecordingConnection database = new RecordingConnection(new SQLException("synthetic JDBC failure"));
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, database.connection);
-        JdbcKiemToanRepository repository = repository(transactions, unitOfWork, new RecordingConnection());
+        JdbcGiaoDichQuanLy transactions = transactionManager(database.connection);
+        JdbcKiemToanRepository repository = repository(transactions, new RecordingConnection());
 
         KetQua<String> result = transactions.inTransaction(() -> {
             KetQua<Void> nested = transactions.inTransaction(() -> {
@@ -242,21 +233,19 @@ class JdbcKiemToanRepositoryTest {
 
     private static JdbcKiemToanRepository repository(
             JdbcGiaoDichQuanLy transactions,
-            JdbcUnitOfWork unitOfWork,
             RecordingConnection independent) {
-        return repositoryWithSupplier(transactions, unitOfWork, () -> independent.connection);
+        return repositoryWithSupplier(transactions, () -> independent.connection);
     }
 
     private static JdbcKiemToanRepository repositoryWithSupplier(
             JdbcGiaoDichQuanLy transactions,
-            JdbcUnitOfWork unitOfWork,
             JdbcKiemToanRepository.IndependentConnectionSupplier independentConnections) {
         return new JdbcKiemToanRepository(
-                new JdbcKetNoiNhaCungCap(transactions), unitOfWork, independentConnections);
+                new JdbcConnectionProvider(transactions), independentConnections);
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
-            JdbcUnitOfWork unitOfWork, Connection... connections) {
+            Connection... connections) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
@@ -271,9 +260,9 @@ class JdbcKiemToanRepositoryTest {
                         throw new UnsupportedOperationException(method.getName());
                     });
             Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+                    .getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", exception);
         }

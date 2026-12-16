@@ -1,0 +1,20 @@
+11/12/2026 — Regression SQL Server 2022, JDK 17, không mở Swing
+Kết nối loopback đến database clinic_qa_ui trong container QA riêng.
+Test xác minh DB_NAME() trước khi tạo fixture.
+
+Lệnh (DB_URL, DB_USERNAME, DB_PASSWORD được cung cấp từ môi trường QA)
+  mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true \
+      -Dclinic.qa.sql.enabled=true -Dtest=LichHenChamCongSQLMayChuTest \
+      -Dsurefire.failIfNoSpecifiedTests=false -pl clinic-infrastructure -am test
+
+[INFO] Running vn.clinicmanagement.infrastructure.persistence.LichHenChamCongSQLMayChuTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.730 s -- in vn.clinicmanagement.infrastructure.persistence.LichHenChamCongSQLMayChuTest
+[INFO] BUILD SUCCESS
+
+Assertion đã chạy
+  REC-03: Đọc theo cơ sở. Từ chối xác nhận khác cơ sở và xác nhận lặp.
+          Hai yêu cầu tiếp đón đồng thời tạo đúng một lượt.
+          Từ chối hủy lịch đã hoàn tất, lý do rỗng và tiếp đón lịch đã hủy.
+  HR-01:  Từ chối Check-out thiếu Check-in. Không tạo lịch.
+          Check-in rồi Check-out tạo đúng một bản ghi theo thứ tự.
+          Từ chối Check-out lần hai.

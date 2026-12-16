@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.reception;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.sql.*;
 import java.time.LocalDateTime;
@@ -31,7 +31,7 @@ public final class TiepDonBangTheoDoiRepository {
         }
         sql.append("ORDER BY l.thoiGianTiepNhan DESC, l.id DESC");
 
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql.toString())) {
             ps.setInt(1, facilityId);
             ps.setTimestamp(2, Timestamp.valueOf(fromTs));
@@ -58,7 +58,7 @@ public final class TiepDonBangTheoDoiRepository {
         Map<Integer, String> serving = new LinkedHashMap<>();
         Map<Integer, List<String>> waiting = new LinkedHashMap<>();
 
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             String roomSql = "SELECT p.id, p.tenPhong FROM dbo.PhongKham p "
                     + "JOIN dbo.Khoa k ON k.id = p.maKhoa "
                     + "WHERE k.maCoSo = ? AND p.isDeleted = 0 AND p.hoatDong = 1 "

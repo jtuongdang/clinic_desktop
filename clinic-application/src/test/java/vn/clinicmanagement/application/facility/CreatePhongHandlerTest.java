@@ -8,7 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.facility.PhongKham;
 import vn.clinicmanagement.domain.repositories.IPhongKhamRepository;
 
@@ -174,7 +174,7 @@ class CreatePhongHandlerTest {
     @DisplayName("Hỗ trợ TransactionBoundary khi được cấu hình")
     void shouldExecuteWithinTransactionWhenTransactionBoundaryProvided() {
         AtomicInteger transactionCount = new AtomicInteger(0);
-        GiaoDichRanhGioi txBoundary = new GiaoDichRanhGioi() {
+        TransactionBoundary txBoundary = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 transactionCount.incrementAndGet();

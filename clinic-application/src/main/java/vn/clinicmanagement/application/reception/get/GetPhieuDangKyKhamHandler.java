@@ -13,9 +13,9 @@ import vn.clinicmanagement.application.audit.*;
 public final class GetPhieuDangKyKhamHandler implements QueryHandler<GetPhieuDangKyKhamQuery, PhieuDangKyKhamDuLieu> {
     private final IPhieuDangKyKhamRepository repository;
     private final PhanQuyenDichVu authorization;
-    private final KiemToanWriteCongKetNoi audit;
+    private final KiemToanWriteConnection audit;
     public GetPhieuDangKyKhamHandler(IPhieuDangKyKhamRepository repository, PhanQuyenDichVu authorization,
-                                    KiemToanWriteCongKetNoi audit) {
+                                    KiemToanWriteConnection audit) {
         this.repository = repository; this.authorization = authorization; this.audit = audit;
     }
     @Override public KetQua<PhieuDangKyKhamDuLieu> handle(GetPhieuDangKyKhamQuery query) {
@@ -36,7 +36,16 @@ public final class GetPhieuDangKyKhamHandler implements QueryHandler<GetPhieuDan
             return KetQua.failure("AUTHORIZATION_DENIED", "Không có quyền xem phiếu trong phiên hiện tại.");
         }
         try {
-            var result = repository.getByVisit(query.visitId(), query.authorizationContext().facilityId(), query.authorizationContext().departmentId());
+            var ctx = query.authorizationContext();
+            java.util.Optional<PhieuDangKyKhamDuLieu> result;
+            if ("RECEPTIONIST".equals(ctx.roleCode()) || "ADMIN".equals(ctx.roleCode())) {
+                var facResult = repository.getByVisitInFacility(query.visitId(), ctx.facilityId());
+                result = (facResult != null && facResult.isPresent())
+                        ? facResult
+                        : repository.getByVisit(query.visitId(), ctx.facilityId(), ctx.departmentId());
+            } else {
+                result = repository.getByVisit(query.visitId(), ctx.facilityId(), ctx.departmentId());
+            }
             if (result.isEmpty()) return KetQua.failure("PRINT_VISIT_NOT_FOUND", "Không tìm thấy lượt khám trong phạm vi được phép.");
             TiepDonReadKiemToan.success(audit, query.auditActorContext(), KiemToanHanhDongMa.PATIENT_VIEW);
             return KetQua.success(result.get());

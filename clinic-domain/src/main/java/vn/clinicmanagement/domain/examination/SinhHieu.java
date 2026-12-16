@@ -1,8 +1,9 @@
 package vn.clinicmanagement.domain.examination;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.examination.valueobjects.ChiSoSinhHieu;
 import java.math.BigDecimal;
 
-public class SinhHieu extends CoSoThucThe<Integer> {
+public class SinhHieu extends BaseEntity<Integer> {
     private int maLuotKham;
     private Integer mach;
     private BigDecimal nhietDo;
@@ -36,6 +37,23 @@ public class SinhHieu extends CoSoThucThe<Integer> {
     public void setBmi(BigDecimal bmi) { this.bmi = bmi; }
     public BigDecimal getSpo2() { return spo2; }
     public void setSpo2(BigDecimal spo2) { this.spo2 = spo2; }
+    public ChiSoSinhHieu getChiSoSinhHieu() {
+        return new ChiSoSinhHieu(mach, nhietDo, huyetApTamThu, huyetApTamTruong, nhipTho, canNang, chieuCao, bmi, spo2);
+    }
+
+    public void capNhatChiSoSinhHieu(ChiSoSinhHieu cs) {
+        if (cs == null) return;
+        this.mach = cs.mach();
+        this.nhietDo = cs.nhietDo();
+        this.huyetApTamThu = cs.huyetApTamThu();
+        this.huyetApTamTruong = cs.huyetApTamTruong();
+        this.nhipTho = cs.nhipTho();
+        this.canNang = cs.canNang();
+        this.chieuCao = cs.chieuCao();
+        this.bmi = cs.bmi() != null ? cs.bmi() : ChiSoSinhHieu.tinhBmi(cs.canNang(), cs.chieuCao());
+        this.spo2 = cs.spo2();
+    }
+
     public LuotKham getLuotKham() { return luotKham; }
     public void setLuotKham(LuotKham luotKham) { this.luotKham = luotKham; }
 }

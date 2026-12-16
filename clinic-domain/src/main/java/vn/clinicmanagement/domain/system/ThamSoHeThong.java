@@ -1,7 +1,7 @@
 package vn.clinicmanagement.domain.system;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 
-public class ThamSoHeThong extends CoSoThucThe<Integer> {
+public class ThamSoHeThong extends BaseEntity<Integer> {
     private String maThamSo = "";
     private String tenThamSo = "";
     private String giaTri = "";

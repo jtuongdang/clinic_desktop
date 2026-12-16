@@ -8,15 +8,15 @@ import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.GioiTinh;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
@@ -636,30 +636,15 @@ class RegisterBenhNhanHandlerTest {
     }
 
     @Test
-    void roomOutsideSelectedSessionScopeIsDeniedAndAuditedWithoutBusinessWrites() {
+    void receptionistCanRegisterIntoAnotherDepartmentWithinSameFacility() {
         Fixture fixture = new Fixture();
         fixture.room = activeRoom(FACILITY_ID, DEPARTMENT_ID + 1);
         BenhNhan patient = validPatient();
-        patient.setDienThoai("03 123.456-78");
-        patient.setNguoiLienHeDienThoai("+84 9.123-456 78");
 
         KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, validInsurance()));
 
-        assertFailure(result, "AUTH_SCOPE_MISMATCH");
-        assertNoWritesOrVisit(fixture);
-        assertEquals("03 123.456-78", patient.getDienThoai());
-        assertEquals("+84 9.123-456 78", patient.getNguoiLienHeDienThoai());
-        assertEquals(1, fixture.independentAuditEntries.size());
-        HeThongKiemToanNhapLieu denial = fixture.independentAuditEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, denial.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, denial.outcome());
-        assertEquals(KiemToanLyDoMa.SCOPE_MISMATCH, denial.reasonCode());
-        assertEquals(ACTOR.employeeId(), denial.actorEmployeeId());
-        assertEquals(ACTOR.facilityId(), denial.facilityId());
-        assertEquals(ACTOR.departmentId(), denial.departmentId());
-        assertNull(denial.resourceId());
-        assertNull(denial.resourceType());
-        assertEquals(1, fixture.transactions.failures);
+        assertTrue(result.isSuccess());
+        assertEquals(Integer.valueOf(DEPARTMENT_ID + 1), fixture.visitArguments.get(2));
     }
 
     @Test
@@ -1249,7 +1234,7 @@ class RegisterBenhNhanHandlerTest {
             });
             IPhongKhamRepository rooms = proxy(IPhongKhamRepository.class, (method, args) ->
                     method.equals("getById") ? Optional.ofNullable(room) : defaultValue(method));
-            TiepDonHangDoiCongKetNoi queue = proxy(TiepDonHangDoiCongKetNoi.class, (method, args) -> {
+            TiepDonHangDoiConnection queue = proxy(TiepDonHangDoiConnection.class, (method, args) -> {
                 if (!method.equals("registerVisit")) return defaultValue(method);
                 visitCalls.incrementAndGet();
                 visitArguments.clear();
@@ -1265,7 +1250,7 @@ class RegisterBenhNhanHandlerTest {
                 }
                 return defaultValue(method);
             });
-            KiemToanWriteCongKetNoi audit = proxy(KiemToanWriteCongKetNoi.class, (method, args) -> {
+            KiemToanWriteConnection audit = proxy(KiemToanWriteConnection.class, (method, args) -> {
                 if (method.equals("appendIndependently")) {
                     if (independentAuditFailure != null) throw independentAuditFailure;
                     independentAuditEntries.add((HeThongKiemToanNhapLieu) args[0]);
@@ -1299,7 +1284,7 @@ class RegisterBenhNhanHandlerTest {
                 @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return grants; }
                 @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
             };
-            HoatDongPhienCongKetNoi activeSessionPort = sessionId -> Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(
+            HoatDongPhienConnection activeSessionPort = sessionId -> Optional.of(new HoatDongPhienConnection.ActiveSession(
                     sessionId, ACTOR.employeeId(), ACTOR.roleId(), ACTOR.roleCode(),
                     FACILITY_ID, DEPARTMENT_ID, true, true, true));
             return new PhanQuyenDichVu(activeSessionPort, employeeRepository, systemRepository);
@@ -1317,7 +1302,7 @@ class RegisterBenhNhanHandlerTest {
         return grant;
     }
 
-    private static final class TransactionProbe implements GiaoDichRanhGioi {
+    private static final class TransactionProbe implements TransactionBoundary {
         private int calls;
         private int failures;
         private final List<String> stagedWrites = new ArrayList<>();
@@ -1345,7 +1330,7 @@ class RegisterBenhNhanHandlerTest {
 
     private record MetadataSnapshot(Integer id, Long version, LocalDateTime createdAt,
                                     Integer createdBy, LocalDateTime updatedAt, Integer updatedBy) {
-        private static MetadataSnapshot of(CoSoThucThe<Integer> entity) {
+        private static MetadataSnapshot of(BaseEntity<Integer> entity) {
             return new MetadataSnapshot(entity.getId(), entity.getVersion(), entity.getCreatedAt(),
                     entity.getCreatedBy(), entity.getUpdatedAt(), entity.getUpdatedBy());
         }

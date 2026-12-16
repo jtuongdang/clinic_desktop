@@ -4,9 +4,8 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.LoaiTienSu;
 import vn.clinicmanagement.domain.patient.TienSuBenh;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Proxy;
@@ -167,22 +166,21 @@ class TienSuBenhRepositoryTest {
     private static final int EMPLOYEE_ID = 17;
 
     private static Persistence persistence(SyntheticJdbc jdbc) {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
-        JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
+        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
         return new Persistence(transactions, new TienSuBenhRepository(connections));
     }
 
-    private static JdbcGiaoDichQuanLy transactionManager(JdbcUnitOfWork unitOfWork, Connection connection) {
+    private static JdbcGiaoDichQuanLy transactionManager(Connection connection) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
             Object supplier = Proxy.newProxyInstance(supplierType.getClassLoader(), new Class<?>[]{supplierType},
                     (proxy, method, args) -> connection);
             Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+                    .getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", exception);
         }

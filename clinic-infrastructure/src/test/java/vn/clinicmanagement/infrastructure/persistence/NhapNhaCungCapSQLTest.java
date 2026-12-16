@@ -32,7 +32,7 @@ class NhapNhaCungCapSQLTest {
     @Test
     void supplierReceiptDraftImportAndPrescriptionDispenseWorkEndToEndWithRollback() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean("clinic.pharmacy.sql"));
-        try (Connection real = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection real = SqlConnection.getConnection()) {
             real.setAutoCommit(false);
             try {
                 int wh = scalar(real, "SELECT TOP 1 id FROM Kho WHERE isDeleted=0 AND trangThai='HOAT_DONG'");
@@ -62,13 +62,12 @@ class NhapNhaCungCapSQLTest {
                                 throw ex.getCause();
                             }
                         });
-                var uow = new JdbcUnitOfWork();
-                var tx = new JdbcGiaoDichQuanLy(uow, () -> {
+                var tx = new JdbcGiaoDichQuanLy(() -> {
                     point[0] = real.setSavepoint();
                     return proxy;
                 });
-                var provider = new JdbcKetNoiNhaCungCap(tx);
-                var audit = new JdbcKiemToanRepository(provider, uow, () -> proxy);
+                var provider = new JdbcConnectionProvider(tx);
+                var audit = new JdbcKiemToanRepository(provider, () -> proxy);
                 var auth = new PhanQuyenNguCanh(emp, role, "PHARMACIST", facility, 1, UUID.randomUUID());
 
                 var nccRepo = new NhapNhaCungCapRepository(provider, tx, audit);
@@ -114,8 +113,8 @@ class NhapNhaCungCapSQLTest {
                 assertEquals("LO-POST", nhapDetails.get(0).batch());
 
                 // 3. Cấp phát DonThuoc FEFO -> lưu PhieuXuatKho + ChiTietXuatKho + trừ TonKho + cập nhật ChiTietDonThuoc
-                var rxRepo = new DonThuocRepository(provider, uow);
-                var khoRepo = new KhoRepository(provider, uow);
+                var rxRepo = new DonThuocRepository(provider);
+                var khoRepo = new KhoRepository(provider);
                 DonThuoc rx = new DonThuoc();
                 rx.setMaLuotKham(visitId);
                 rx.setMaBacSi(emp);
@@ -133,8 +132,8 @@ class NhapNhaCungCapSQLTest {
                 var pendingBefore = tx.inTransaction(() -> KetQua.success(listRepo.getPrescriptions(facility, from, to))).valueOrThrow();
                 assertTrue(pendingBefore.stream().anyMatch(d -> d.id() == rx.getId()));
 
-                vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi noopAudit =
-                        new vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi() {
+                vn.clinicmanagement.application.audit.KiemToanWriteConnection noopAudit =
+                        new vn.clinicmanagement.application.audit.KiemToanWriteConnection() {
                             public void appendInCurrentTransaction(vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu e) {}
                             public void appendIndependently(vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu e) {}
                             public void appendMedicalRecordInCurrentTransaction(vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu e) {}

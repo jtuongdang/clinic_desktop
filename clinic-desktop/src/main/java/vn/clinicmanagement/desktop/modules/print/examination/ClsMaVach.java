@@ -20,6 +20,7 @@ public final class ClsMaVach {
     private static final int[] PATTERNS={0x034,0x121,0x061,0x160,0x031,0x130,0x070,0x025,0x124,0x064,
             0x109,0x049,0x148,0x019,0x118,0x058,0x00D,0x10C,0x04C,0x01C,0x103,0x043,0x142,0x013,0x112,0x052,0x007,0x106,0x046,0x016,
             0x181,0x0C1,0x1C0,0x091,0x190,0x0D0,0x085,0x184,0x0C4,0x0A8,0x0A2,0x08A,0x02A};
+    // Xử lý encode
     public static boolean[] encode(String value){
         if(value==null||value.isBlank())return new boolean[0];
         for(char c:value.toCharArray())if(ALPHABET.indexOf(c)<0)return new boolean[0];
@@ -30,5 +31,6 @@ public final class ClsMaVach {
             if(i<symbols.length()-1)at++;
         }return modules;
     }
+    // Vẽ
     public static void draw(Graphics2D g,String value,int x,int y,int width,int height){boolean[] modules=encode(value);if(modules.length==0)return;double unit=width/(double)modules.length;for(int i=0;i<modules.length;i++)if(modules[i])g.fill(new Rectangle2D.Double(x+i*unit,y,unit,height));}
 }

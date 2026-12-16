@@ -1,11 +1,11 @@
 package vn.clinicmanagement.domain.facility;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.LoaiCoSo;
 import java.util.ArrayList;
 import java.util.List;
 
-public class CoSo extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class CoSo extends BaseEntity<Integer> implements IAggregateRoot {
     private String tenCoSo = "";
     private String diaChi = "";
     private String dienThoai = "";

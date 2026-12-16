@@ -4,7 +4,9 @@ import vn.clinicmanagement.domain.facility.CoSo;
 import vn.clinicmanagement.domain.facility.Khoa;
 import vn.clinicmanagement.domain.facility.PhongKham;
 import vn.clinicmanagement.domain.repositories.IPhongKhamRepository;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
+import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -25,9 +27,9 @@ public final class PhongKhamRepository implements IPhongKhamRepository {
             + "FROM PhongKham p INNER JOIN Khoa k ON k.id=p.maKhoa "
             + "INNER JOIN CoSo c ON c.id=k.maCoSo";
 
-    private final JdbcKetNoiNhaCungCap connections;
+    private final JdbcConnectionProvider connections;
 
-    public PhongKhamRepository(JdbcKetNoiNhaCungCap connections) { this.connections = connections; }
+    public PhongKhamRepository(JdbcConnectionProvider connections) { this.connections = connections; }
 
     @Override
     public Optional<PhongKham> getById(int id) {
@@ -57,22 +59,24 @@ public final class PhongKhamRepository implements IPhongKhamRepository {
         });
     }
 
+    @Override
+    public List<PhongKham> getActiveRoomsByFacility(int facilityId) {
+        if (facilityId <= 0) return List.of();
+        String sql = ROOM_SELECT + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
+                + "AND c.hoatDong=1 AND c.isDeleted=0 AND k.maCoSo=? "
+                + "ORDER BY k.tenKhoa, p.tenPhong";
+        return query(sql, ps -> ps.setInt(1, facilityId));
+    }
+
     static String scopedActiveRoomsSql() {
         return ROOM_SELECT + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                 + "AND c.hoatDong=1 AND c.isDeleted=0 AND k.maCoSo=? AND k.id=? "
                 + "ORDER BY p.tenPhong";
     }
 
-    private List<PhongKham> query(String sql, Binder binder) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            binder.bind(ps);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<PhongKham> rooms = new ArrayList<>();
-                while (rs.next()) rooms.add(mapRoom(rs));
-                return rooms;
-            }
-        } catch (SQLException ex) { throw new IllegalStateException("Lỗi truy cập danh mục phòng khám.", ex); }
+    private List<PhongKham> query(String sql, JdbcTemplateHoTro.SqlBinder binder) {
+        return JdbcTemplateHoTro.queryList(connections, sql, binder, PhongKhamRepository::mapRoom,
+                "Lỗi truy cập danh mục phòng khám.");
     }
 
     private static PhongKham mapRoom(ResultSet rs) throws SQLException {
@@ -83,12 +87,12 @@ public final class PhongKhamRepository implements IPhongKhamRepository {
         room.setViTri(rs.getString("viTri"));
         room.setHoatDong(rs.getBoolean("roomActive"));
         room.setVersion(rs.getLong("roomVersion"));
-        room.setCreatedAt(localDateTime(rs, "roomCreatedAt"));
+        room.setCreatedAt(ResultSetDocHoTro.localDateTime(rs, "roomCreatedAt"));
         room.setCreatedBy((Integer) rs.getObject("roomCreatedBy"));
-        room.setUpdatedAt(localDateTime(rs, "roomUpdatedAt"));
+        room.setUpdatedAt(ResultSetDocHoTro.localDateTime(rs, "roomUpdatedAt"));
         room.setUpdatedBy((Integer) rs.getObject("roomUpdatedBy"));
         room.setDeleted(rs.getBoolean("roomDeleted"));
-        room.setDeletedAt(localDateTime(rs, "roomDeletedAt"));
+        room.setDeletedAt(ResultSetDocHoTro.localDateTime(rs, "roomDeletedAt"));
         room.setDeletedBy((Integer) rs.getObject("roomDeletedBy"));
 
         Khoa department = new Khoa();
@@ -109,10 +113,4 @@ public final class PhongKhamRepository implements IPhongKhamRepository {
         room.setKhoa(department);
         return room;
     }
-
-    private static LocalDateTime localDateTime(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column); return value == null ? null : value.toLocalDateTime();
-    }
-
-    @FunctionalInterface private interface Binder { void bind(PreparedStatement statement) throws SQLException; }
 }

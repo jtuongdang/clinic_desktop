@@ -6,7 +6,7 @@ import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuer
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
@@ -300,7 +300,7 @@ class GetHoatDongTiepDonPhongHandlerTest {
         }
     }
 
-    private static final class FakeAuditWritePort implements KiemToanWriteCongKetNoi {
+    private static final class FakeAuditWritePort implements KiemToanWriteConnection {
         final List<HeThongKiemToanNhapLieu> currentTransactionEntries = new ArrayList<>();
         final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
         RuntimeException appendException;
@@ -343,8 +343,8 @@ class GetHoatDongTiepDonPhongHandlerTest {
             role.setId(ROLE_ID);
             role.setTenVaiTro(ROLE_CODE);
 
-            HoatDongPhienCongKetNoi sessionPort = sessionId -> Optional.of(
-                    new HoatDongPhienCongKetNoi.ActiveSession(
+            HoatDongPhienConnection sessionPort = sessionId -> Optional.of(
+                    new HoatDongPhienConnection.ActiveSession(
                             SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID,
                             true, true, true));
 

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.*;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
@@ -50,8 +50,14 @@ class CancelLuotKhamHandlerTest {
     }
 
     @Test
-    void deniesDoctorAndOtherRolesWithIndependentForbiddenAudit() {
+    void allowsDoctorAndAdminAndDeniesOtherRolesWithIndependentForbiddenAudit() {
         for (String roleCode : new String[]{"DOCTOR", "ADMIN"}) {
+            Fixture fixture = new Fixture(TrangThaiLuotKham.CHO_KHAM);
+            KetQua<CancelLuotKhamBienNhan> result = fixture.handler().handle(fixture.command("Synthetic reason", roleCode));
+            assertTrue(result.isSuccess(), roleCode);
+            assertEquals(TrangThaiLuotKham.DA_HUY, fixture.visit.getTrangThai());
+        }
+        for (String roleCode : new String[]{"CASHIER", "LAB_TECH", "PHARMACIST"}) {
             Fixture fixture = new Fixture(TrangThaiLuotKham.CHO_KHAM);
 
             KetQua<CancelLuotKhamBienNhan> result = fixture.handler().handle(fixture.command("Synthetic reason", roleCode));
@@ -79,18 +85,32 @@ class CancelLuotKhamHandlerTest {
     }
 
     @Test
-    void rejectsVisitsNotWaitingForExamination() {
+    void allowsCancellingInProgressAndWaitingClsVisitsWhenPatientLeaves() {
         for (TrangThaiLuotKham state : new TrangThaiLuotKham[]{
-                TrangThaiLuotKham.DANG_KHAM, TrangThaiLuotKham.HOAN_THANH, TrangThaiLuotKham.DA_HUY}) {
+                TrangThaiLuotKham.CHO_KHAM, TrangThaiLuotKham.DANG_KHAM, TrangThaiLuotKham.CHO_CLS}) {
             Fixture fixture = new Fixture(state);
 
-            KetQua<CancelLuotKhamBienNhan> result = fixture.handler().handle(fixture.command("Synthetic reason"));
+            KetQua<CancelLuotKhamBienNhan> result = fixture.handler().handle(fixture.command("Bệnh nhân bỏ về"));
 
-            assertFailure(result, "INVALID_STATE", "Chỉ có thể hủy lượt khám ở trạng thái chờ khám.");
-            assertEquals(state, fixture.visit.getTrangThai());
-            assertNull(fixture.updated);
-            assertNull(fixture.audit.entry);
+            assertTrue(result.isSuccess(), state.name());
+            assertEquals(TrangThaiLuotKham.DA_HUY, fixture.visit.getTrangThai());
+            assertSame(fixture.visit, fixture.updated);
         }
+    }
+
+    @Test
+    void rejectsCompletedOrAlreadyCancelledVisits() {
+        Fixture completed = new Fixture(TrangThaiLuotKham.HOAN_THANH);
+        assertFailure(completed.handler().handle(completed.command("Synthetic reason")),
+                "INVALID_STATE", "Không thể hủy lượt khám đã hoàn thành.");
+        assertEquals(TrangThaiLuotKham.HOAN_THANH, completed.visit.getTrangThai());
+        assertNull(completed.updated);
+
+        Fixture cancelled = new Fixture(TrangThaiLuotKham.DA_HUY);
+        assertFailure(cancelled.handler().handle(cancelled.command("Synthetic reason")),
+                "INVALID_STATE", "Lượt khám này đã được hủy trước đó.");
+        assertEquals(TrangThaiLuotKham.DA_HUY, cancelled.visit.getTrangThai());
+        assertNull(cancelled.updated);
     }
 
     @Test
@@ -134,6 +154,8 @@ class CancelLuotKhamHandlerTest {
                 visit = null;
             } else {
                 visit = new LuotKham();
+        visit.setMaCoSo(FACILITY_ID);
+        visit.setMaKhoa(DEPARTMENT_ID);
                 visit.setId(VISIT_ID);
                 visit.setTrangThai(state);
             }
@@ -166,7 +188,7 @@ class CancelLuotKhamHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements GiaoDichRanhGioi {
+    private static final class TransactionFixture implements TransactionBoundary {
         boolean current;
         boolean mutationWasStaged;
         int calls;
@@ -183,7 +205,7 @@ class CancelLuotKhamHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteCongKetNoi {
+    private static final class AuditFixture implements KiemToanWriteConnection {
         private final TransactionFixture transactions;
         boolean inTransaction;
         int independentWrites;

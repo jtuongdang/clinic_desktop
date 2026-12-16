@@ -1,7 +1,7 @@
 package vn.clinicmanagement.domain.examination;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.HinhThucDieuTri;
 import vn.clinicmanagement.domain.common.enums.HuongXuTri;
@@ -11,6 +11,8 @@ import vn.clinicmanagement.domain.common.events.EMRDaKhoaSuKien;
 import vn.clinicmanagement.domain.common.events.LuotKhamDaHoanTatSuKien;
 import vn.clinicmanagement.domain.common.events.LuotKhamDaBatDauSuKien;
 import vn.clinicmanagement.domain.common.exceptions.EMRDaKhoaNgoaiLe;
+import vn.clinicmanagement.domain.examination.valueobjects.BenhAnLamSang;
+import vn.clinicmanagement.domain.examination.valueobjects.TrangThaiKhoaEMR;
 import vn.clinicmanagement.domain.appointment.LichHen;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.facility.CoSo;
@@ -26,7 +28,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public class LuotKham extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
     private int maBenhNhan;
     private Integer maBacSi;
     private Integer maLichHen;
@@ -220,6 +222,14 @@ public class LuotKham extends CoSoThucThe<Integer> implements ITongHopGoc {
     public LocalDateTime getEmrLockedAt() { return emrLockedAt; }
     public Integer getEmrLockedBy() { return emrLockedBy; }
 
+    public void restoreEmrLock(boolean locked, String signature, LocalDateTime lockedAt, Integer lockedBy) {
+        this.emrLocked = locked;
+        this.emrSignature = signature;
+        this.emrLockedAt = lockedAt;
+        this.emrLockedBy = lockedBy;
+    }
+
+
     public String getSoThuTuDisplay() { return soThuTuDisplay; }
     public void setSoThuTuDisplay(String soThuTuDisplay) { this.soThuTuDisplay = soThuTuDisplay; }
     public LocalDateTime getThoiGianTiepNhan() { return thoiGianTiepNhan; }
@@ -282,6 +292,31 @@ public class LuotKham extends CoSoThucThe<Integer> implements ITongHopGoc {
     public void setChiDinhDichVus(List<ChiDinhDichVu> chiDinhDichVus) { this.chiDinhDichVus = chiDinhDichVus; }
     public List<DonThuoc> getDonThuocs() { return donThuocs; }
     public void setDonThuocs(List<DonThuoc> donThuocs) { this.donThuocs = donThuocs; }
+    public BenhAnLamSang getBenhAnLamSang() {
+        return new BenhAnLamSang(lyDoKham, quaTrinhBenhLy, tienSuBanThan, tienSuGiaDinh,
+                khamToanThan, khamBoPhan, tomTatBenhAn, huongDieuTri, loiDanBacSi);
+    }
+
+    public void capNhatBenhAnLamSang(BenhAnLamSang benhAn) {
+        if (emrLocked) {
+            throw new EMRDaKhoaNgoaiLe(getId() != null ? getId() : 0);
+        }
+        BenhAnLamSang safe = benhAn != null ? benhAn : BenhAnLamSang.EMPTY;
+        this.lyDoKham = safe.lyDoKham() != null ? safe.lyDoKham() : "";
+        this.quaTrinhBenhLy = safe.quaTrinhBenhLy() != null ? safe.quaTrinhBenhLy() : "";
+        this.tienSuBanThan = safe.tienSuBanThan() != null ? safe.tienSuBanThan() : "";
+        this.tienSuGiaDinh = safe.tienSuGiaDinh() != null ? safe.tienSuGiaDinh() : "";
+        this.khamToanThan = safe.khamToanThan() != null ? safe.khamToanThan() : "";
+        this.khamBoPhan = safe.khamBoPhan() != null ? safe.khamBoPhan() : "";
+        this.tomTatBenhAn = safe.tomTatBenhAn() != null ? safe.tomTatBenhAn() : "";
+        this.huongDieuTri = safe.huongDieuTri() != null ? safe.huongDieuTri() : "";
+        this.loiDanBacSi = safe.loiDanBacSi() != null ? safe.loiDanBacSi() : "";
+    }
+
+    public TrangThaiKhoaEMR getTrangThaiKhoaEMR() {
+        return new TrangThaiKhoaEMR(emrLocked, emrLockedAt, emrLockedBy, emrSignature);
+    }
+
     public List<HoaDon> getHoaDons() { return hoaDons; }
     public void setHoaDons(List<HoaDon> hoaDons) { this.hoaDons = hoaDons; }
 }

@@ -5,19 +5,19 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.reception.PhongKhamPhongHangDoiTongHop;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiCongKetNoi;
+import vn.clinicmanagement.application.reception.TiepDonHangDoiConnection;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 import vn.clinicmanagement.application.reception.DangKyBienNhan;
@@ -77,21 +77,21 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
     private final AtomicBoolean failRoomCatalog = new AtomicBoolean();
     private final List<PhongKham> availableRooms = new ArrayList<>();
 
-    private TiepDonHangDoiCongKetNoi queuePort;
-    private KiemToanWriteCongKetNoi auditPort;
+    private TiepDonHangDoiConnection queuePort;
+    private KiemToanWriteConnection auditPort;
     private PhanQuyenDichVu authzService;
     private IPhongKhamRepository roomsRepo;
     private IBenhNhanRepository patientRepo;
     private IBenhNhanCoSoRepository patientFacilityRepo;
     private IBaoHiemRepository insuranceRepo;
-    private GiaoDichRanhGioi txBoundary;
+    private TransactionBoundary txBoundary;
 
     private GetTiepDonHangDoiHandler queueHandler;
     private GetHoatDongTiepDonPhongHandler roomsHandler;
     private RegisterBenhNhanHandler registerPatientHandler;
     private SearchBenhNhanHandler searchPatientsHandler;
 
-    private TiepDonManHinh panel;
+    private TiepDonDesktop panel;
 
     @BeforeAll
     static void configureHeadlessMode() {
@@ -106,7 +106,7 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         failRoomCatalog.set(false);
         availableRooms.clear();
 
-        queuePort = new TiepDonHangDoiCongKetNoi() {
+        queuePort = new TiepDonHangDoiConnection() {
             @Override
             public LuotKham registerVisit(int patientId, int facilityId, int departmentId, int roomId,
                                           String registrationType, String reason, DoiTuongKham payerType,
@@ -130,14 +130,14 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
             }
         };
 
-        auditPort = new KiemToanWriteCongKetNoi() {
+        auditPort = new KiemToanWriteConnection() {
             @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
             @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
             @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
             @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
         };
 
-        HoatDongPhienCongKetNoi sessionPort = sessionId -> Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(
+        HoatDongPhienConnection sessionPort = sessionId -> Optional.of(new HoatDongPhienConnection.ActiveSession(
                 sessionId, TEST_USER_ID, TEST_ROLE_ID, TEST_ROLE_CODE,
                 TEST_FACILITY_ID, TEST_DEPARTMENT_ID, true, true, true));
 
@@ -214,7 +214,7 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
             default -> defaultValue(method);
         });
 
-        txBoundary = new GiaoDichRanhGioi() {
+        txBoundary = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 return operation.get();
@@ -230,7 +230,7 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         searchPatientsHandler = new SearchBenhNhanHandler(patientRepo, insuranceRepo, authzService, auditPort);
 
         SwingUtilities.invokeAndWait(() -> {
-            panel = new TiepDonManHinh(queueHandler, roomsHandler, registerPatientHandler, searchPatientsHandler, null);
+            panel = new TiepDonDesktop(queueHandler, roomsHandler, registerPatientHandler, searchPatientsHandler, null);
             TiepDonKiemThuDuLieu.loadService(panel);
         });
     }
@@ -502,7 +502,7 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         return g;
     }
 
-    private static void waitForWorkers(TiepDonManHinh panel) throws Exception {
+    private static void waitForWorkers(TiepDonDesktop panel) throws Exception {
         for (int i = 0; i < 50; i++) {
             for (SwingWorker<?, ?> worker : panel.getInFlightWorkers()) {
                 try {

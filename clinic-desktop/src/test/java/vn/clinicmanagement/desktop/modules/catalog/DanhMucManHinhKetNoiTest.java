@@ -17,12 +17,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("CatalogPanel Wiring & Clean Architecture Integration Tests (HD-INTEG-04)")
 class DanhMucManHinhKetNoiTest {
 
-    private DanhMucManHinh panel;
+    private DanhMucDesktop panel;
 
     @BeforeEach
     void setUp() {
-        DanhMucGhepNoiGoc.reset();
-        panel = new DanhMucManHinh();
+        DanhMucCompositionRoot.reset();
+        panel = new DanhMucDesktop();
         panel.addNewRecord("I10", "Bệnh tăng huyết áp vô căn (nguyên phát)", "Tăng huyết áp");
         panel.addNewRecord("E11", "Bệnh đái tháo đường không phụ thuộc insulin (typ 2)", "Tiểu đường typ 2");
         panel.addNewRecord("J00", "Viêm mũi họng cấp [cảm thường]", "Cảm cúm thông thường");
@@ -30,7 +30,7 @@ class DanhMucManHinhKetNoiTest {
 
     @AfterEach
     void tearDown() {
-        DanhMucGhepNoiGoc.reset();
+        DanhMucCompositionRoot.reset();
     }
 
     @Test
@@ -51,19 +51,19 @@ class DanhMucManHinhKetNoiTest {
     @Test
     @DisplayName("Chuyển đổi qua lại giữa 4 danh mục và xác nhận cột tương ứng")
     void testSwitchingAcrossAllFourCategories() {
-        for (int i = 0; i < DanhMucManHinh.CATEGORY_NAMES.length; i++) {
+        for (int i = 0; i < DanhMucDesktop.CATEGORY_NAMES.length; i++) {
             panel.selectCategory(i);
             assertEquals(i, panel.getCurrentCategoryIndex());
-            assertEquals(DanhMucManHinh.CATEGORY_NAMES[i], panel.getCurrentCategory());
+            assertEquals(DanhMucDesktop.CATEGORY_NAMES[i], panel.getCurrentCategory());
 
             DefaultTableModel model = panel.getTableModel();
-            String[] expectedHeaders = DanhMucManHinh.COLUMN_HEADERS[i];
+            String[] expectedHeaders = DanhMucDesktop.COLUMN_HEADERS[i];
             assertEquals(expectedHeaders.length, model.getColumnCount(), "Số cột danh mục " + i + " phải khớp");
 
             for (int col = 0; col < expectedHeaders.length; col++) {
                 assertEquals(expectedHeaders[col], model.getColumnName(col), "Tiêu đề cột " + col + " phải khớp");
             }
-            assertTrue(model.getRowCount() > 0, "Danh mục " + DanhMucManHinh.CATEGORY_NAMES[i] + " phải nạp được dữ liệu");
+            assertTrue(model.getRowCount() > 0, "Danh mục " + DanhMucDesktop.CATEGORY_NAMES[i] + " phải nạp được dữ liệu");
         }
     }
 

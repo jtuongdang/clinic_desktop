@@ -30,6 +30,8 @@ public final class UngDungPhongChu {
 
     /** Ưu tiên Segoe UI (Windows); nếu máy không có thì dùng Tahoma (giống EHC) rồi tới Arial. */
     public static final String FAMILY = resolveFamily("Segoe UI", "Arial", "Tahoma", Font.SANS_SERIF);
+    /** Font chuẩn cho nội dung giấy in phiếu y tế và báo cáo. */
+    public static final String PRINT_FAMILY = resolveFamily("Times New Roman", Font.SERIF);
 
     public static final Font BODY          = make(Font.PLAIN, 13);
     public static final Font BODY_BOLD     = make(Font.BOLD, 13);
@@ -38,7 +40,7 @@ public final class UngDungPhongChu {
     public static final Font TINY          = make(Font.PLAIN, 11);
     public static final Font SECTION       = make(Font.BOLD, 15);
     public static final Font HEADER        = make(Font.BOLD, 18);
-    public static final Font PHIEU_IN_NUT = new Font(Font.SERIF, Font.PLAIN, 18);
+    public static final Font PHIEU_IN_NUT  = printFont(Font.PLAIN, 18);
     public static final Font ICON          = make(Font.PLAIN, 14);
 
     /** Chữ hẹp theo mẫu tiếp đón, độc lập với kiểu chữ của các phân hệ khác. */
@@ -60,17 +62,17 @@ public final class UngDungPhongChu {
     public static final Font TO_DIEU_TRI_TOOL = make(Font.PLAIN, 16);
     public static final Font TO_DIEU_TRI_BUTTON = make(Font.PLAIN, 20);
     public static final Font TO_DIEU_TRI_BANNER = make(Font.BOLD, 18);
-    public static final Font TO_DIEU_TRI_TEXT = new Font(Font.SERIF, Font.PLAIN, 18);
-    public static final Font TO_DIEU_TRI_BOLD = new Font(Font.SERIF, Font.BOLD, 18);
-    public static final Font TO_DIEU_TRI_ITALIC = new Font(Font.SERIF, Font.BOLD | Font.ITALIC, 18);
-    public static final Font TO_DIEU_TRI_TITLE = new Font(Font.SERIF, Font.BOLD, 28);
-    public static final Font TO_DIEU_TRI_AGENCY = new Font(Font.SERIF, Font.BOLD, 20);
+    public static final Font TO_DIEU_TRI_TEXT = printFont(Font.PLAIN, 18);
+    public static final Font TO_DIEU_TRI_BOLD = printFont(Font.BOLD, 18);
+    public static final Font TO_DIEU_TRI_ITALIC = printFont(Font.BOLD | Font.ITALIC, 18);
+    public static final Font TO_DIEU_TRI_TITLE = printFont(Font.BOLD, 28);
+    public static final Font TO_DIEU_TRI_AGENCY = printFont(Font.BOLD, 20);
 
     /** CLS paper typography at the 858px reference width. */
-    public static final Font CLS_TEXT = new Font(Font.SERIF, Font.PLAIN, 20);
-    public static final Font CLS_BOLD = new Font(Font.SERIF, Font.BOLD, 20);
-    public static final Font CLS_ITALIC = new Font(Font.SERIF, Font.BOLD | Font.ITALIC, 20);
-    public static final Font CLS_TITLE = new Font(Font.SERIF, Font.BOLD, 22);
+    public static final Font CLS_TEXT = printFont(Font.PLAIN, 20);
+    public static final Font CLS_BOLD = printFont(Font.BOLD, 20);
+    public static final Font CLS_ITALIC = printFont(Font.BOLD | Font.ITALIC, 20);
+    public static final Font CLS_TITLE = printFont(Font.BOLD, 22);
 
     /** Examination billing viewer at the 1586px reference width. */
     public static final Font THANH_TOAN = make(Font.PLAIN, 15);
@@ -101,10 +103,17 @@ public final class UngDungPhongChu {
     public static final Font TU_TRUC_MENU = make(Font.PLAIN, 12);
     public static final Font TU_TRUC_MENU_NHOM = make(Font.BOLD, 12);
 
+    // In phông chữ
+    public static Font printFont(int style, int size) {
+        return new Font(PRINT_FAMILY, style, size);
+    }
+
+    // Tạo dữ liệu giao diện
     private static Font make(int style, int size) {
         return new Font(FAMILY, style, Math.round(size * FONT_SCALE));
     }
 
+    // Xác định họ phông chữ
     private static String resolveFamily(String... candidates) {
         Set<String> installed = new HashSet<>(Arrays.asList(
                 GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
@@ -133,5 +142,6 @@ public final class UngDungPhongChu {
             }
         }
         UIManager.put("defaultFont", new FontUIResource(BODY));
+        BoGoTiengVietHoTro.installGlobally();
     }
 }

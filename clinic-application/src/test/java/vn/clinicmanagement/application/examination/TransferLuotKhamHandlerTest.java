@@ -11,12 +11,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.examination.TransferLyDoMa;
@@ -68,8 +68,8 @@ class TransferLuotKhamHandlerTest {
 
     private ILuotKhamRepository visitRepository;
     private IPhongKhamRepository roomRepository;
-    private GiaoDichRanhGioi transactionBoundary;
-    private KiemToanWriteCongKetNoi auditWritePort;
+    private TransactionBoundary transactionBoundary;
+    private KiemToanWriteConnection auditWritePort;
     private TransferLuotKhamHandler handler;
 
     @BeforeEach
@@ -108,7 +108,7 @@ class TransferLuotKhamHandlerTest {
             return null;
         });
 
-        transactionBoundary = new GiaoDichRanhGioi() {
+        transactionBoundary = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 transactionCalls.incrementAndGet();
@@ -116,7 +116,7 @@ class TransferLuotKhamHandlerTest {
             }
         };
 
-        auditWritePort = new KiemToanWriteCongKetNoi() {
+        auditWritePort = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
                 transactionalAudits.add(entry);
@@ -453,7 +453,7 @@ class TransferLuotKhamHandlerTest {
     @Test
     void failedCommitAlsoRestoresTheLoadedEntity() {
         destinationRoom = createRoom(TARGET_ROOM_ID, FACILITY_ID, DEPARTMENT_ID + 1, true);
-        GiaoDichRanhGioi failedCommit = new GiaoDichRanhGioi() {
+        TransactionBoundary failedCommit = new TransactionBoundary() {
             @Override public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 operation.get();return KetQua.failure("COMMIT_FAILED","Rollback");
             }

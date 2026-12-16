@@ -33,6 +33,14 @@ class GetBenhNhanTienSuHandlerTest {
     private static final UUID SESSION_ID = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
 
     @Test
+    void adminWithAssignedScopeCanReadHistory() {
+        Fixture fixture = new Fixture();
+        fixture.roleCode = "ADMIN";
+        assertTrue(fixture.handle(fixture.context(), fixture.actor()).isSuccess());
+        assertEquals(List.of("query", "audit"), fixture.order);
+    }
+
+    @Test
     void doctorWithExactScopeGrantQueriesThenAuditsBeforeReturningHistory() {
         Fixture fixture = new Fixture();
         TienSuBenh history = history(91);
@@ -246,7 +254,7 @@ class GetBenhNhanTienSuHandlerTest {
             };
             authorization = new PhanQuyenDichVu(sessionId -> {
                 sessionChecks++;
-                return Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(
+                return Optional.of(new HoatDongPhienConnection.ActiveSession(
                         activeSessionId, EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID,
                         active, true, true));
             }, employees, system);
@@ -271,7 +279,7 @@ class GetBenhNhanTienSuHandlerTest {
         }
     }
 
-    private static final class RecordingAudit implements KiemToanWriteCongKetNoi {
+    private static final class RecordingAudit implements KiemToanWriteConnection {
         final List<String> order;
         final List<HeThongKiemToanNhapLieu> entries = new ArrayList<>();
         RuntimeException failure;

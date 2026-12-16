@@ -1,0 +1,68 @@
+DR-01 — Bàn bác sĩ, BA Điện Tử và in ngày 13/12/2026
+
+Môi trường
+- Java 17, java.awt.headless=true và SQL Server 2022 16.0.4225.2.
+- Container QA riêng, clinic_qa_doctor_20261213. Schema áp dụng 36 migration
+  qua bản V39. Test bật bằng clinic.qa.doctor.sql=true và từ chối catalog
+  ngoài tiền tố clinic_qa_doctor_. Dữ liệu là fixture tổng hợp.
+- Có hai cơ sở, hai khoa cùng một cơ sở, hai lượt của cùng bệnh nhân, hồ sơ
+  nội trú, hồ sơ dài, bản ghi đã xóa, bác sĩ và thu ngân.
+
+Rà mã nguồn trước sửa
+- Bàn bác sĩ → In chỉ mở thông báo. BA Điện Tử ở Khám Bệnh và Phản Hồi
+  còn là tab giữ chỗ.
+- Tái sử dụng bố cục Bệnh án ngoại trú A4 làm mẫu chung. Mẫu Tai Mũi Họng
+  có nhãn chuyên khoa cố định. Phiếu đăng ký khám mang dữ liệu tiếp đón.
+- Đường in từ Bàn bác sĩ và Khám Bệnh đọc chung handler có EMR XEM,
+  EMR IN, phân công phiên và truy vấn theo mã lượt, cơ sở, khoa.
+- Chuẩn bị in đọc lại hồ sơ. Phần xem và phần in có audit riêng. EMR_PRINT
+  ghi nhận yêu cầu đã qua phân quyền trước hộp thoại in. Việc gửi giấy tới
+  máy in nằm ngoài đợt headless.
+- Phần xem không có nút ký, duyệt hoặc báo đã ký giả. Giữ Phản Hồi khóa
+  vì không có luồng dữ liệu tương ứng. Lệnh đồng bộ cũ chưa đủ nghiệp vụ.
+
+Kết quả SQL và Swing headless
+- readsAndAuthorizesPrintingForTheExactVisitAndAuditsBothActions — PASS.
+  Hai lượt cùng bệnh nhân có tóm tắt, chẩn đoán và trạng thái khóa riêng.
+  Mã phiếu đúng BA theo ID lượt. Loại chẩn đoán đã xóa; lấy đúng thẻ BHYT
+  còn hiệu lực vào ngày khám. Mở bản xem chưa ghi EMR_PRINT.
+- rejectsOtherFacilitiesDepartmentsDeletedVisitsAndStaleSessions — PASS.
+  Chặn đọc/in lượt ngoài khoa hoặc cơ sở, lượt đã xóa, phiên cũ, actor
+  không khớp và thu ngân thiếu quyền EMR.
+- viewOnlyPermissionAndInpatientRecordsCannotPrintOutpatientForms — PASS.
+  Khi EMR IN bị từ chối, EMR XEM vẫn xem được. Lượt nội trú không dùng
+  mẫu in ngoại trú.
+- doctorPrintButtonOpensPreviewAndUsesTheCurrentQueueSelection — PASS.
+  Nút In từ hàng đợi mở đúng tab BA Điện Tử và mã lượt. Thu hồi EMR IN
+  sau khi bản xem đã mở chặn lệnh in ở lần bấm tiếp theo, không ghi thêm
+  audit thành công. Phản Hồi bị khóa. Rời màn hình xóa dữ liệu.
+- longSavedRecordKeepsEndTextOnAnAdditionalRenderedA4Page — PASS.
+  Lượt dài ngắt trang A4, giữ dòng cuối. Lần kiểm tra đầu phát hiện tên
+  hằng HEIGHT, WIDTH trên panel đụng hằng ImageObserver của lớp cha,
+  làm sai kích thước giấy. Đã đổi tên hằng, thử lại cả hình học và
+  rasterized render headless.
+- examTabUsesTheSameReadOnlyPreviewAndClearsOnLeaving — PASS.
+  Mở dữ liệu thật qua màn Khám Bệnh. Cùng mã hồ sơ và bản xem dùng ở
+  Bàn bác sĩ; nút In bên trong bị khóa lại khi màn hình rời phiên xem.
+
+Đối soát SQL trực tiếp cho lượt xem/in tổng hợp
+role_code|module_code|action_code|data_scope|allowed
+DOCTOR|EMR|IN|KHOA_PHONG|1
+DOCTOR|EMR|XEM|KHOA_PHONG|1
+
+visit_type|visit_status|locked|EMR_views
+NGOAI_TRU|DANG_KHAM|0|4
+
+action_code|authorized_print_actions|audit_matches_visit_scope
+EMR_PRINT|2|2
+
+Bộ tập trung
+- 21 ca đạt, 0 thất bại, 0 lỗi, 0 bỏ qua.
+- 6 ca BacSiBenhAnDienTuSqlServerTest, 2 ca kiểm kê migration và 13 ca
+  component, điều hướng Khám Bệnh hoặc tích hợp mẫu in/DOCX.
+- Cửa sổ Swing, hộp thoại in, hủy in và in bằng máy in vật lý CHƯA CHẠY.
+
+Hồi quy toàn dự án
+- mvn -o -B -Djava.awt.headless=true clean verify — BUILD SUCCESS.
+- Surefire ghi nhận 1.476 ca trong 270 báo cáo, 1.402 đạt, 74 bỏ qua,
+  0 thất bại và 0 lỗi.

@@ -11,12 +11,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.ChanDoan;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -57,6 +57,8 @@ class AddChanDoanHandlerTest {
     @BeforeEach
     void setUp() {
         visit = new LuotKham();
+        visit.setMaCoSo(FACILITY_ID);
+        visit.setMaKhoa(DEPARTMENT_ID);
         visit.setId(VISIT_ID);
         visit.setMaBacSi(DOCTOR_ID);
         visit.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
@@ -78,14 +80,14 @@ class AddChanDoanHandlerTest {
             }
             return null;
         });
-        GiaoDichRanhGioi transactionBoundary = new GiaoDichRanhGioi() {
+        TransactionBoundary transactionBoundary = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 transactionCalls.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteCongKetNoi audit = new KiemToanWriteCongKetNoi() {
+        KiemToanWriteConnection audit = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
                 transactionalAudits.add(entry);

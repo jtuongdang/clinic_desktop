@@ -1,11 +1,13 @@
 package vn.clinicmanagement.domain.prescription;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.valueobjects.Tien;
 import vn.clinicmanagement.domain.inventory.MatHang;
+import vn.clinicmanagement.domain.prescription.valueobjects.LieuDungThuoc;
 
 import java.math.BigDecimal;
 
-public class ChiTietDonThuoc extends CoSoThucThe<Integer> {
+public class ChiTietDonThuoc extends BaseEntity<Integer> {
     private int maDonThuoc;
     private int maItem;
     private BigDecimal soLuongKe = BigDecimal.ZERO;
@@ -57,6 +59,29 @@ public class ChiTietDonThuoc extends CoSoThucThe<Integer> {
     public void setChieu(BigDecimal chieu) { this.chieu = chieu; }
     public BigDecimal getToi() { return toi; }
     public void setToi(BigDecimal toi) { this.toi = toi; }
+
+    public LieuDungThuoc getLieuDungVO() {
+        return new LieuDungThuoc(duongDung, lieuDung, tanSuat, soNgay, sang, trua, chieu, toi, huongDan);
+    }
+
+    public void capNhatLieuDung(LieuDungThuoc vo) {
+        LieuDungThuoc safe = vo != null ? vo : LieuDungThuoc.EMPTY;
+        this.duongDung = safe.duongDung() != null ? safe.duongDung() : "Uống";
+        this.lieuDung = safe.lieuDung() != null ? safe.lieuDung() : "";
+        this.tanSuat = safe.tanSuat() != null ? safe.tanSuat() : "";
+        this.soNgay = safe.soNgay();
+        this.sang = safe.sang() != null ? safe.sang() : BigDecimal.ZERO;
+        this.trua = safe.trua() != null ? safe.trua() : BigDecimal.ZERO;
+        this.chieu = safe.chieu() != null ? safe.chieu() : BigDecimal.ZERO;
+        this.toi = safe.toi() != null ? safe.toi() : BigDecimal.ZERO;
+        this.huongDan = safe.huongDan() != null ? safe.huongDan() : "";
+    }
+
+    public Tien getThanhTienVO() {
+        BigDecimal qty = soLuongKe != null ? soLuongKe : BigDecimal.ZERO;
+        BigDecimal price = donGiaKe != null ? donGiaKe : BigDecimal.ZERO;
+        return new Tien(qty.multiply(price));
+    }
 
     public DonThuoc getDonThuoc() { return donThuoc; }
     public void setDonThuoc(DonThuoc donThuoc) { this.donThuoc = donThuoc; }

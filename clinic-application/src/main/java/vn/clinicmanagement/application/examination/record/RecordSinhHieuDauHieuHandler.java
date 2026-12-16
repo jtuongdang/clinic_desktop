@@ -5,15 +5,17 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.examination.SinhHieu;
+import vn.clinicmanagement.domain.examination.valueobjects.ChiSoSinhHieu;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
 
 import java.math.BigDecimal;
@@ -39,12 +41,12 @@ public final class RecordSinhHieuDauHieuHandler
             "Chỉ số sinh hiệu không nằm trong giới hạn sinh lý hợp lệ.";
 
     private final ILuotKhamRepository visitRepository;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
     public RecordSinhHieuDauHieuHandler(ILuotKhamRepository visitRepository,
-                                   GiaoDichRanhGioi transactions,
-                                   KiemToanWriteCongKetNoi audit) {
+                                   TransactionBoundary transactions,
+                                   KiemToanWriteConnection audit) {
         this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.audit = Objects.requireNonNull(audit, "audit");
@@ -61,7 +63,7 @@ public final class RecordSinhHieuDauHieuHandler
 
         PhanQuyenNguCanh context = command.authorizationContext();
         if (context == null || !context.isValid()
-                || !("DOCTOR".equals(context.roleCode()) || "RECEPTIONIST".equals(context.roleCode()))) {
+                || !("DOCTOR".equals(context.roleCode()) || "RECEPTIONIST".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()))) {
             return deny(context, command.auditActorContext());
         }
 
@@ -72,6 +74,9 @@ public final class RecordSinhHieuDauHieuHandler
             }
 
             LuotKham visit = visitResult.get();
+            if (!HandlerQuyenHoTro.isVisitInScope(context, visit)) {
+                return deny(context, command.auditActorContext());
+            }
             if (visit.isEmrLocked()) {
                 return KetQua.failure("EMR_LOCKED", "Hồ sơ bệnh án đã bị khóa không thể ghi thêm sinh hiệu.");
             }
@@ -79,20 +84,14 @@ public final class RecordSinhHieuDauHieuHandler
                 return KetQua.failure("INVALID_STATE", "Lượt khám đã bị hủy.");
             }
 
-            BigDecimal bmi = calculateBmi(command.canNang(), command.chieuCao());
             SinhHieu vitalSigns = new SinhHieu();
             vitalSigns.setMaLuotKham(visit.getId());
             vitalSigns.setCreatedBy(context.employeeId());
-            vitalSigns.setMach(command.mach());
-            vitalSigns.setNhietDo(command.nhietDo());
-            vitalSigns.setHuyetApTamThu(command.huyetApTamThu());
-            vitalSigns.setHuyetApTamTruong(command.huyetApTamTruong());
-            vitalSigns.setNhipTho(command.nhipTho());
-            vitalSigns.setCanNang(command.canNang());
-            vitalSigns.setChieuCao(command.chieuCao());
-            vitalSigns.setBmi(bmi);
-            vitalSigns.setSpo2(command.spo2());
+            vitalSigns.capNhatChiSoSinhHieu(new ChiSoSinhHieu(
+                    command.mach(), command.nhietDo(), command.huyetApTamThu(), command.huyetApTamTruong(),
+                    command.nhipTho(), command.canNang(), command.chieuCao(), null, command.spo2()));
             vitalSigns.setLuotKham(visit);
+            BigDecimal bmi = vitalSigns.getBmi();
 
             if (visit.getSinhHieus() == null) {
                 visit.setSinhHieus(new ArrayList<>());
@@ -124,47 +123,13 @@ public final class RecordSinhHieuDauHieuHandler
         return value == null || (value.compareTo(minimum) >= 0 && value.compareTo(maximum) <= 0);
     }
 
-    private static BigDecimal calculateBmi(BigDecimal weight, BigDecimal height) {
-        if (weight == null || height == null || height.signum() <= 0) {
-            return null;
-        }
-        BigDecimal heightInMeters = height.movePointLeft(2);
-        return weight.divide(heightInMeters.multiply(heightInMeters), 2, RoundingMode.HALF_UP);
-    }
-
     private KetQua<RecordSinhHieuDauHieuBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        boolean validContext = context != null && context.isValid();
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode() : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                actor != null ? actor.correlationId() : UUID.randomUUID()));
-        return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép ghi sinh hiệu trong phiên hiện tại.");
+        return HandlerQuyenHoTro.deny(audit, context, actor,
+                "AUTHORIZATION_DENIED", "Không được phép ghi sinh hiệu trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int visitId) {
-        audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode(),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.EMR_UPDATED,
-                KiemToanTaiNguyenLoai.VISIT,
-                visitId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                actor != null ? actor.correlationId() : UUID.randomUUID()));
+        HandlerKiemToanHoTro.appendSuccess(audit, context, actor,
+                KiemToanHanhDongMa.EMR_UPDATED, KiemToanTaiNguyenLoai.VISIT, visitId);
     }
 }

@@ -13,11 +13,14 @@ class DOCXBangTest {
     void constructorsAndHeaderAccessorUseExpectedDefaultsAndValues() {
         DOCXBang defaultTable = new DOCXBang();
         assertTrue(defaultTable.isHasHeader());
+        assertTrue(defaultTable.isShowBorders());
 
         DOCXBang headerlessTable = new DOCXBang(false);
         assertFalse(headerlessTable.isHasHeader());
         headerlessTable.setHasHeader(true);
         assertTrue(headerlessTable.isHasHeader());
+        headerlessTable.setShowBorders(false);
+        assertFalse(headerlessTable.isShowBorders());
     }
 
     @Test
@@ -55,5 +58,12 @@ class DOCXBangTest {
 
         assertEquals(List.of(List.of("Original")), table.getRows());
         assertEquals(List.of(40, 60), table.getColumnWidthsPercent());
+    }
+
+    @Test
+    void columnAlignmentsNormalizeAndClearProperly() {
+        DOCXBang table = new DOCXBang();
+        table.setColumnAlignments("center", " RIGHT ", null, "");
+        assertEquals(List.of("center", "right", "left", "left"), table.getColumnAlignments());
     }
 }

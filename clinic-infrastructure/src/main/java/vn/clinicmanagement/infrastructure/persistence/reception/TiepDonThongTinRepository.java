@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.reception;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.math.BigDecimal;
 import java.sql.*;
@@ -15,11 +15,11 @@ public final class TiepDonThongTinRepository {
         String sql = "SELECT TOP 300 b.id, ISNULL(b.maBenhNhanFormat, CAST(b.id AS VARCHAR(20))) AS maBN, "
                 + "ISNULL(b.ho + N' ' + b.ten, N'') AS hoTen, b.ngaySinh, ISNULL(b.gioiTinh, '') AS gioiTinh, "
                 + "ISNULL(b.soCCCD, '') AS cccd, ISNULL(b.dienThoai, '') AS sdt, "
-                + "ISNULL((SELECT TOP 1 bh.soThe FROM dbo.BaoHiem bh WHERE bh.maBenhNhan = b.id AND bh.isDeleted = 0 ORDER BY bh.id DESC), '') AS bhyt, "
+                + "ISNULL((SELECT TOP 1 bh.soBaoHiem FROM dbo.BaoHiem bh WHERE bh.maBenhNhan = b.id AND bh.isDeleted = 0 ORDER BY bh.ngayHetHan DESC, bh.id DESC), '') AS bhyt, "
                 + "ISNULL(b.diaChi, N'') AS diaChi, ISNULL(b.nguoiLienHeTen, N'') AS nlTen, ISNULL(b.nguoiLienHeDienThoai, '') AS nlSdt, "
                 + "(SELECT COUNT(*) FROM dbo.LuotKham l WHERE l.maBenhNhan = b.id AND l.isDeleted = 0) AS soLuot "
                 + "FROM dbo.BenhNhan b WHERE b.isDeleted = 0 ORDER BY b.id DESC";
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -44,7 +44,7 @@ public final class TiepDonThongTinRepository {
     }
 
     public static void saveContact(int patientId, String phone, String address, String contactName, String contactPhone) throws SQLException {
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "UPDATE dbo.BenhNhan SET dienThoai=?, diaChi=?, nguoiLienHeTen=?, nguoiLienHeDienThoai=?, updatedAt=GETDATE() WHERE id=? AND isDeleted=0")) {
             ps.setString(1, phone);
@@ -68,11 +68,11 @@ public final class TiepDonThongTinRepository {
         boolean priority = false;
         String pulse = "", temp = "", sys = "", dia = "", resp = "", weight = "", height = "", bmi = "", spo2 = "";
 
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             if (pid != null && pid > 0) {
                 String pSql = "SELECT ISNULL(ho + N' ' + ten, N''), ISNULL(dienThoai, ''), ISNULL(soCCCD, ''), "
                         + "ngayCapCCCD, ISNULL(noiCapCCCD, N''), ISNULL(nguoiLienHeTen, N''), ISNULL(nguoiLienHeDienThoai, ''), "
-                        + "ISNULL((SELECT TOP 1 soThe FROM dbo.BaoHiem WHERE maBenhNhan = b.id AND isDeleted = 0 ORDER BY id DESC), '') "
+                        + "ISNULL((SELECT TOP 1 soBaoHiem FROM dbo.BaoHiem WHERE maBenhNhan = b.id AND isDeleted = 0 ORDER BY ngayHetHan DESC, id DESC), '') "
                         + "FROM dbo.BenhNhan b WHERE b.id = ? AND b.isDeleted = 0";
                 try (PreparedStatement ps = conn.prepareStatement(pSql)) {
                     ps.setInt(1, pid);
@@ -126,14 +126,16 @@ public final class TiepDonThongTinRepository {
                     }
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (SQLException error) {
+            throw new IllegalStateException("Không thể tải thông tin tiếp đón.", error);
+        }
         return new ThongTin(patName, phone, cccd, issued, place, bhyt, famName, famPhone, authStatus,
                 authNote, recNote, priority, pulse, temp, sys, dia, resp, weight, height, bmi, spo2);
     }
 
     public static void saveVitalSigns(int vid, String pulse, String temp, String sys, String dia, String resp,
                                       String weight, String height, String bmi, String spo2) throws SQLException {
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             Integer existingId = null;
             try (PreparedStatement chk = conn.prepareStatement("SELECT TOP 1 id FROM dbo.SinhHieu WHERE maLuotKham = ? AND isDeleted = 0 ORDER BY id DESC")) {
                 chk.setInt(1, vid);
@@ -161,7 +163,7 @@ public final class TiepDonThongTinRepository {
     }
 
     public static void saveFamily(int pid, String name, String phone) throws SQLException {
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "UPDATE dbo.BenhNhan SET nguoiLienHeTen = ?, nguoiLienHeDienThoai = ?, updatedAt = GETDATE() WHERE id = ? AND isDeleted = 0")) {
             ps.setString(1, name);
@@ -172,7 +174,7 @@ public final class TiepDonThongTinRepository {
     }
 
     public static void saveVerification(int vid, String status, String note) throws SQLException {
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "UPDATE dbo.LuotKham SET xacThucTrangThai = ?, xacThucGhiChu = ?, updatedAt = GETDATE() WHERE id = ? AND isDeleted = 0")) {
             ps.setString(1, status);
@@ -183,7 +185,7 @@ public final class TiepDonThongTinRepository {
     }
 
     public static void saveNotes(int vid, String note, boolean priority) throws SQLException {
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "UPDATE dbo.LuotKham SET ghiChuTiepDon = ?, uuTienTiepDon = ?, updatedAt = GETDATE() WHERE id = ? AND isDeleted = 0")) {
             ps.setString(1, note);

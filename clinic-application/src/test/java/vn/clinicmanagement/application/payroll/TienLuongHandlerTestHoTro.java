@@ -69,7 +69,7 @@ final class TienLuongHandlerTestHoTro {
         }
     }
 
-    static final class RecordingPayrollAuditPort implements TienLuongKiemToanWriteCongKetNoi {
+    static final class RecordingPayrollAuditPort implements TienLuongKiemToanWriteConnection {
         final List<TienLuongKyDaKhoaKiemToan> entries = new ArrayList<>();
 
         @Override

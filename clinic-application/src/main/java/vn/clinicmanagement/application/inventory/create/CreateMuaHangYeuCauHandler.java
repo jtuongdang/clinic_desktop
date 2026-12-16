@@ -7,12 +7,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonDatHang;
 import vn.clinicmanagement.domain.inventory.ChiTietDonDatHang;
 import vn.clinicmanagement.domain.inventory.DonDatHang;
@@ -31,13 +31,13 @@ public final class CreateMuaHangYeuCauHandler
     private static final String VALIDATION_MESSAGE = "Thông tin đơn đặt hàng không hợp lệ.";
 
     private final IKhoRepository inventoryRepository;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
     public CreateMuaHangYeuCauHandler(
             IKhoRepository inventoryRepository,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi audit) {
+            TransactionBoundary transactions,
+            KiemToanWriteConnection audit) {
         this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.audit = Objects.requireNonNull(audit, "audit");

@@ -33,6 +33,7 @@ public class DraftOrderTabPanel extends JPanel {
         add(bar, BorderLayout.NORTH);
 
         tableModel = new DefaultTableModel(columns, 0) {
+            // Kiểm tra ô trong bảng có cho phép sửa không
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -53,6 +54,7 @@ public class DraftOrderTabPanel extends JPanel {
         });
     }
 
+    // Gán các dòng
     public void setRows(List<Object[]> rows) {
         tableModel.setRowCount(0);
         if (rows != null) {

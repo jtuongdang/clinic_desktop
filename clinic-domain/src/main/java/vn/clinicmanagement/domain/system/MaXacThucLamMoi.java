@@ -1,8 +1,8 @@
 package vn.clinicmanagement.domain.system;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import java.time.LocalDateTime;
 
-public class MaXacThucLamMoi extends CoSoThucThe<Integer> {
+public class MaXacThucLamMoi extends BaseEntity<Integer> {
     private int maNhanVien;
     private String token = "";
     private LocalDateTime hetHan;

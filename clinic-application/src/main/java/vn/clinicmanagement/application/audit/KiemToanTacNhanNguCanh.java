@@ -3,7 +3,7 @@ package vn.clinicmanagement.application.audit;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Siêu dữ liệu tác nhân và phạm vi đã được kiểm tra, bất biến cho một thao tác được kiểm toán. */
+/** Du lieu tac nhan va pham vi da duoc kiem tra cho thao tac kiem toan */
 public record KiemToanTacNhanNguCanh(
         int employeeId,
         int roleId,

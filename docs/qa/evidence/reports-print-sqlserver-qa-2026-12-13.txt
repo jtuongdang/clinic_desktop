@@ -1,0 +1,65 @@
+RPT-01 — Đối soát báo cáo và mẫu in với giao dịch nguồn ngày 13/12/2026
+
+Môi trường
+- Java 17, java.awt.headless=true và SQL Server 2022 trong container QA riêng.
+- Database riêng clinic_qa_reports_20261213 đã chạy đủ migration. Test bật bằng
+  clinic.qa.reports.sql=true và từ chối catalog ngoài tiền tố clinic_qa_reports_.
+- Fixture tổng hợp gồm 2 cơ sở, 2 khoa trong cùng cơ sở, phòng khám, lượt khám
+  hợp lệ/khác khoa/khác cơ sở/ngày trước/đã hủy, hóa đơn hợp lệ/lệch bệnh nhân/đã hủy,
+  phiếu thu hợp lệ/đã xóa/gắn hóa đơn lệch bệnh nhân, thẻ BHYT còn hạn và hết hạn,
+  kho/tồn kho hai cơ sở, phiếu nhập đã nhập và nháp (TAM), phiếu xuất đã xuất và
+  đã hủy (DA_HUY), đơn thuốc, chỉ định CLS hợp lệ và đã hủy, lịch hẹn.
+
+Lỗi tái hiện và đã sửa
+1. Thống kê khám bệnh, ICD-10 và hiệu suất bác sĩ (ThongKeBaoCaoRepository)
+   - Trước sửa: lẫn lượt khác khoa/cơ sở hoặc lượt đã hủy.
+   - Đã sửa: khóa phạm vi cơ sở/khoa, biên ngày và loại lượt đã hủy.
+2. Báo cáo doanh thu & tồn kho tổng hợp (GetDoanhThuBaoCaoHandler, GetKhoBaoCaoHandler,
+   IKhoBaoCaoDuLieuNguon, ThongKeBaoCaoRepository)
+   - Trước sửa: tồn kho không khóa theo cơ sở phiên; doanh thu gộp nhầm nhóm dịch vụ
+     hoặc phương thức thanh toán khác.
+   - Đã sửa: lọc tồn kho theo maCoSo của phiên; tách rõ nhóm dịch vụ và đối chiếu
+     đúng phiếu thu chưa xóa.
+3. Quản lý doanh thu và 5 báo cáo viện phí (QuanLyDoanhThuRepository)
+   - Trước sửa: danh mục phòng truy vấn cột maCoSo không tồn tại trên PhongKham;
+     listVisits, listReceiptReport, listRoomReport, getClinicSummary còn tính hóa đơn
+     đã hủy/lệch bệnh nhân hoặc đếm lượt đã hủy.
+   - Đã sửa: join PhongKham qua Khoa theo maCoSo; loại lượt/hóa đơn DA_HUY và siết
+     khớp maCoSo, maBenhNhan trên toàn bộ báo cáo doanh thu, phòng khám, phiếu thu,
+     dịch vụ loại hình và 019.
+4. Sổ phiếu và bảng kê viện phí (PhieuBaoCaoRepository, PhieuInVienPhiRepository,
+   PhieuInVienPhiDuLieu)
+   - Trước sửa: hóa đơn lệch bệnh nhân vẫn lọt sổ phiếu; bảng kê in chưa tách đúng
+     tỷ lệ BHYT/bệnh nhân tự trả theo dòng đã lưu và chưa khóa phạm vi cơ sở/khoa.
+   - Đã sửa: khóa maCoSo/maBenhNhan trên sổ phiếu và đường nạp bảng kê; dùng đúng
+     số liệu BHYT/tự trả từng dòng từ ChiTietHoaDon.
+5. Báo cáo và mẫu in Nhà thuốc (XuatNhapTonBaoCaoJdbc, NhaThuocBaoCaoRepository)
+   - Trước sửa: xuất-nhập-tồn tính trùng lô và tính cả phiếu nhập nháp; các báo cáo
+     doanh thu, lợi nhuận, phiếu nhập NCC, chi tiết nhập NCC, xuất theo phiếu, xuất
+     bán hàng và hoàn trả chưa lọc trạng thái chứng từ (tính cả TAM và DA_HUY).
+   - Đã sửa: XNT dùng chung khóa kho/lô theo InventoryTransaction + chứng từ đã hạch
+     toán; đồng bộ bộ lọc trạng thái DA_NHAP/HOAN_THANH cho nhập kho và
+     DA_XUAT/DA_NHAN cho xuất kho trên tất cả báo cáo nhà thuốc.
+6. Mẫu in lâm sàng từ sổ phiếu (PhieuInLamSangRepository)
+   - Trước sửa: loadClinicalOrderData truy vấn cột không tồn tại cd.ghiChu (lỗi SQL
+     khi mở in chỉ định CLS), chưa loại chỉ định DA_HUY và hóa đơn hủy; đơn thuốc,
+     chỉ định và bệnh án lấy BHYT không đối chiếu đối tượng khám/hạn thẻ;
+     loadMedicalRecordData thiếu tomTatBenhAn; formatGender gán sai giới tính khác.
+   - Đã sửa: đổi sang cd.ketLuan và loại chỉ định DA_HUY; chuẩn hóa đối chiếu BHYT
+     theo doiTuongKham và ngayKham; dùng chung readMedicalRecord cho bệnh án; chuẩn
+     hóa formatGender và giữ chặt phạm vi cơ sở/khoa.
+
+Kết quả kiểm thử headless
+- BaoCaoGiaoDichSqlServerTest (SQL Server QA): 7/7 PASS qua 2 lượt chạy liên tiếp.
+  - visitAndIcdReportsOnlyUseTheSelectedDepartmentAndDate — PASS
+  - revenueMatchesBilledLinesAndTenderSource — PASS
+  - stockSnapshotOnlyContainsTheFacilityOfTheSession — PASS
+  - invoiceRegisterAndPrintedPayerSplitsMatchStoredRows — PASS
+  - billingBreakdownsUseValidInvoicesAndCorrectRoomCatalog — PASS
+  - pharmacyMovementAndPrintOnlyUsePostedQuantitiesOnce — PASS
+  - clinicalPrintsMatchScopedSourceAndExcludeCancelledOrExpiredData — PASS
+- Hồi quy toàn dự án (mvn clean verify headless):
+  - Tổng 1.483 ca: 1.402 chạy đạt, 81 bỏ qua (các bộ tích hợp SQL opt-in), 0 lỗi.
+  - clinic-domain: 240/240 | clinic-application: 631/631 |
+    clinic-infrastructure: 158/158 (39 skipped) | clinic-desktop: 373/373 (42 skipped).
+- In ra máy in vật lý và hộp thoại Swing tương tác: CHƯA CHẠY theo phạm vi headless.

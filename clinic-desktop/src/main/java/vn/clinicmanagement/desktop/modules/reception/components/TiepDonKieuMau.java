@@ -7,6 +7,7 @@ import java.awt.*;
 /** Kiểu chữ, viền vuông và biểu tượng dùng riêng cho màn hình theo tk.png. */
 final class TiepDonKieuMau {
     private TiepDonKieuMau() { }
+    // Áp dụng
     static void apply(Component component) {
         if (component.getFont() != null) component.setFont(component.getFont().isBold()
                 ? UngDungPhongChu.TIEP_DON_BOLD : UngDungPhongChu.TIEP_DON);
@@ -47,6 +48,7 @@ final class TiepDonKieuMau {
             label.setFont(original.deriveFont(transform));
         } else label.setFont(original);
     }
+    // Xử lý biểu tượng
     static Icon icon(Icon source, int width, int height) {
         return new Icon() {
             @Override public int getIconWidth() { return width; }

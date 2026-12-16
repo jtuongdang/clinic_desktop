@@ -8,11 +8,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.identity.NhanVien;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuDiCuChay;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
 
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -71,10 +70,8 @@ class NhanVienRepositorySQLMayChuTest {
 
     private final List<Integer> generatedEmployeeIds = new ArrayList<>();
     private final List<Integer> generatedRoleIds = new ArrayList<>();
-
-    private JdbcUnitOfWork unitOfWork;
     private JdbcGiaoDichQuanLy transactions;
-    private JdbcKetNoiNhaCungCap connections;
+    private JdbcConnectionProvider connections;
     private NhanVienRepository repository;
 
     @BeforeAll
@@ -87,8 +84,8 @@ class NhanVienRepositorySQLMayChuTest {
         assertSyntheticDatabaseName(databaseName);
 
         // Giá trị ghi đè được chỉ định và không rỗng sẽ bỏ qua bộ tải cấu hình trì hoãn của ứng dụng.
-        CoSoDuLieuKetNoi.setConnectionString(testConnectionString(databaseName, System::getenv));
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        SqlConnection.setConnectionString(testConnectionString(databaseName, System::getenv));
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement("SELECT DB_NAME()");
              ResultSet rs = ps.executeQuery()) {
             assertTrue(rs.next(), "SQL Server did not return its current database name");
@@ -102,7 +99,7 @@ class NhanVienRepositorySQLMayChuTest {
 
     @AfterAll
     static void clearTestConnectionOverride() {
-        CoSoDuLieuKetNoi.setConnectionString("");
+        SqlConnection.setConnectionString("");
     }
 
     private static void assertSyntheticDatabaseName(String databaseName) {
@@ -124,11 +121,9 @@ class NhanVienRepositorySQLMayChuTest {
     void setUpRepository() {
         Assumptions.assumeTrue(Boolean.parseBoolean(System.getProperty(OPT_IN_PROPERTY)),
                 "SQL Server employee repository persistence test requires explicit opt-in");
-
-        unitOfWork = new JdbcUnitOfWork();
-        transactions = new JdbcGiaoDichQuanLy(unitOfWork);
-        connections = new JdbcKetNoiNhaCungCap(transactions);
-        repository = new NhanVienRepository(connections, unitOfWork);
+        transactions = new JdbcGiaoDichQuanLy();
+        connections = new JdbcConnectionProvider(transactions);
+        repository = new NhanVienRepository(connections);
     }
 
     @AfterEach
@@ -151,7 +146,7 @@ class NhanVienRepositorySQLMayChuTest {
         int deletedId;
         int inactiveId;
 
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             activeId = insertSyntheticEmployee(conn, "EMP_ACT_" + suffix, activeUsername, true, false);
             deletedId = insertSyntheticEmployee(conn, "EMP_DEL_" + suffix, deletedUsername, true, true);
             inactiveId = insertSyntheticEmployee(conn, "EMP_INACT_" + suffix, inactiveUsername, false, false);
@@ -196,7 +191,7 @@ class NhanVienRepositorySQLMayChuTest {
         String roleDSoftDeletedRole = "SYNTH_ROLE_D_" + suffix;
 
         int employeeId;
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             employeeId = insertSyntheticEmployee(conn, "EMP_ROLES_" + suffix, "synth_roles_" + suffix, true, false);
 
             int roleAId = insertSyntheticRole(conn, roleA, false);
@@ -242,7 +237,7 @@ class NhanVienRepositorySQLMayChuTest {
         int inactiveEmployeeId;
         int deletedEmployeeId;
 
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             activeEmployeeId = insertSyntheticEmployee(conn, "EMP_LOG1_" + suffix, "synth_log1_" + suffix, true, false);
             inactiveEmployeeId = insertSyntheticEmployee(conn, "EMP_LOG2_" + suffix, "synth_log2_" + suffix, false, false);
             deletedEmployeeId = insertSyntheticEmployee(conn, "EMP_LOG3_" + suffix, "synth_log3_" + suffix, true, true);
@@ -307,7 +302,7 @@ class NhanVienRepositorySQLMayChuTest {
         String suffix = uniqueSuffix();
         int employeeId;
 
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             employeeId = insertSyntheticEmployee(conn, "EMP_TX_" + suffix, "synth_tx_" + suffix, true, false);
         }
 
@@ -403,7 +398,7 @@ class NhanVienRepositorySQLMayChuTest {
     }
 
     private void cleanupGeneratedRecords() {
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
                 if (!generatedRoleIds.isEmpty()) {

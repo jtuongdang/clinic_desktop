@@ -1,10 +1,11 @@
 package vn.clinicmanagement.domain.patient;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.LoaiBaoHiem;
+import vn.clinicmanagement.domain.patient.valueobjects.HieuLucTheBHYT;
 import java.time.LocalDate;
 
-public class BaoHiem extends CoSoThucThe<Integer> {
+public class BaoHiem extends BaseEntity<Integer> {
     private int maBenhNhan;
     private LoaiBaoHiem loaiBaoHiem = LoaiBaoHiem.BHYT;
     private String soBaoHiem = "";
@@ -61,6 +62,24 @@ public class BaoHiem extends CoSoThucThe<Integer> {
     public void setNgayMienCungChiTra(LocalDate ngayMienCungChiTra) { this.ngayMienCungChiTra = ngayMienCungChiTra; }
     public LocalDate getNgayDu5NamLienTuc() { return ngayDu5NamLienTuc; }
     public void setNgayDu5NamLienTuc(LocalDate ngayDu5NamLienTuc) { this.ngayDu5NamLienTuc = ngayDu5NamLienTuc; }
+
+    public HieuLucTheBHYT getHieuLuc() {
+        return new HieuLucTheBHYT(ngayBatDau, ngayHetHan);
+    }
+
+    public void capNhatHieuLuc(HieuLucTheBHYT hieuLuc) {
+        if (hieuLuc == null) {
+            this.ngayBatDau = null;
+            this.ngayHetHan = null;
+            return;
+        }
+        this.ngayBatDau = hieuLuc.ngayBatDau();
+        this.ngayHetHan = hieuLuc.ngayHetHan();
+    }
+
+    public boolean conHieuLucTai(LocalDate date) { return getHieuLuc().conHieuLucTai(date); }
+
+    public boolean daHetHanTai(LocalDate date) { return getHieuLuc().daHetHanTai(date); }
 
     public BenhNhan getBenhNhan() { return benhNhan; }
     public void setBenhNhan(BenhNhan benhNhan) { this.benhNhan = benhNhan; }

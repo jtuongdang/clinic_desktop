@@ -60,6 +60,7 @@ public class YTeBatLenBoChon extends JPanel {
 
         // Renderer cho từng dòng trong danh sách popup
         list.setCellRenderer(new DefaultListCellRenderer() {
+            // Hiển thị từng dòng trong danh sách
             @Override
             public Component getListCellRendererComponent(JList<?> l, Object value, int index,
                                                           boolean isSelected, boolean cellHasFocus) {
@@ -85,6 +86,7 @@ public class YTeBatLenBoChon extends JPanel {
 
         // Khi click vào ô hoặc nút browse -> Mở popup
         MouseAdapter openAdapter = new MouseAdapter() {
+            // Xử lý khi người dùng giữ chuột
             @Override
             public void mousePressed(MouseEvent e) {
                 showPopup();
@@ -94,11 +96,13 @@ public class YTeBatLenBoChon extends JPanel {
         btnBrowse.addActionListener(e -> showPopup());
 
         textField.addFocusListener(new FocusAdapter() {
+            // Xử lý khi ô nhập nhận tiêu điểm
             @Override
             public void focusGained(FocusEvent e) {
                 textField.setBackground(new Color(255, 255, 140)); // Nền vàng nhạt khi focus
             }
 
+            // Xử lý khi ô nhập mất tiêu điểm
             @Override
             public void focusLost(FocusEvent e) {
                 if (!popupMenu.isVisible()) {
@@ -109,6 +113,7 @@ public class YTeBatLenBoChon extends JPanel {
 
         // Xử lý chọn mục từ danh sách
         list.addMouseListener(new MouseAdapter() {
+            // Xử lý khi người dùng nhấn chuột
             @Override
             public void mouseClicked(MouseEvent e) {
                 selectCurrentItem();
@@ -116,6 +121,7 @@ public class YTeBatLenBoChon extends JPanel {
         });
 
         list.addKeyListener(new KeyAdapter() {
+            // Xử lý khi người dùng nhấn phím
             @Override
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) {
@@ -125,16 +131,19 @@ public class YTeBatLenBoChon extends JPanel {
         });
 
         popupMenu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            // Hiển thị menu bật lên menu will become hiển thị
             @Override
             public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
                 textField.setBackground(new Color(255, 255, 140));
             }
 
+            // Hiển thị menu bật lên menu will become invisible
             @Override
             public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
                 textField.setBackground(Color.WHITE);
             }
 
+            // Hiển thị menu bật lên menu canceled
             @Override
             public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
                 textField.setBackground(Color.WHITE);
@@ -142,6 +151,7 @@ public class YTeBatLenBoChon extends JPanel {
         });
     }
 
+    // Hiển thị bật lên
     private void showPopup() {
         if (!popupMenu.isVisible()) {
             list.setSelectedValue(textField.getText(), true);
@@ -149,6 +159,7 @@ public class YTeBatLenBoChon extends JPanel {
         }
     }
 
+    // Chọn hiện tại mục
     private void selectCurrentItem() {
         String val = list.getSelectedValue();
         if (val != null) {
@@ -161,22 +172,27 @@ public class YTeBatLenBoChon extends JPanel {
         }
     }
 
+    // Lấy nội dung chữ
     public String getText() {
         return textField.getText();
     }
 
+    // Gán nội dung chữ
     public void setText(String text) {
         textField.setText(text);
     }
 
+    // Gán các mục
     public void setItems(String[] items) {
         list.setListData(items);
     }
 
+    // Lấy nội dung chữ ô nhập
     public JTextField getTextField() {
         return textField;
     }
 
+    // Gán highlighted
     public void setHighlighted(boolean yellow) {
         textField.setBackground(yellow ? new Color(255, 255, 140) : Color.WHITE);
         if (yellow) {
@@ -185,11 +201,13 @@ public class YTeBatLenBoChon extends JPanel {
         }
     }
 
+    // Xử lý request tiêu điểm và highlight
     public void requestFocusAndHighlight() {
         setHighlighted(true);
         textField.requestFocusInWindow();
     }
 
+    // Gán khi chọn bộ lắng nghe sự kiện
     public void setOnSelectListener(Consumer<String> listener) {
         this.onSelectListener = listener;
     }

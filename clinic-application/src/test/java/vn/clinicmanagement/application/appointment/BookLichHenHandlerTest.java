@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.*;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.appointment.LichHen;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLichHen;
 import vn.clinicmanagement.domain.repositories.ILichHenRepository;
@@ -205,7 +205,7 @@ class BookLichHenHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements GiaoDichRanhGioi {
+    private static final class TransactionFixture implements TransactionBoundary {
         boolean current;
         int calls;
 
@@ -221,7 +221,7 @@ class BookLichHenHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteCongKetNoi {
+    private static final class AuditFixture implements KiemToanWriteConnection {
         private final TransactionFixture transactions;
         boolean inTransaction;
         int independentWrites;

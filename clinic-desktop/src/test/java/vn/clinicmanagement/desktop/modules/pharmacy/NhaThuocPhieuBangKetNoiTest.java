@@ -1,10 +1,10 @@
 package vn.clinicmanagement.desktop.modules.pharmacy;
 
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocPhieuBangManHinh;
+import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocPhieuBangDesktop;
 
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocDanhMucCayManHinh.CategoryFilter;
+import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocDanhMucCayDesktop.CategoryFilter;
 
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocDanhMucCayManHinh;
+import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocDanhMucCayDesktop;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,12 +25,12 @@ class NhaThuocPhieuBangKetNoiTest {
     @Test
     @DisplayName("PharmacyTicketTablePanel initializes cleanly with default and injected services")
     void tablePanelInitializesCleanly() {
-        NhaThuocPhieuBangManHinh defaultPanel = new NhaThuocPhieuBangManHinh();
+        NhaThuocPhieuBangDesktop defaultPanel = new NhaThuocPhieuBangDesktop();
         assertNotNull(defaultPanel, "Default table panel must not be null");
         assertNotNull(defaultPanel.getServices(), "Services must be initialized via fallback");
 
-        NhaThuocGhepNoiGoc.Services customServices = NhaThuocGhepNoiGoc.createDefault();
-        NhaThuocPhieuBangManHinh panel = new NhaThuocPhieuBangManHinh(customServices);
+        NhaThuocCompositionRoot.Services customServices = NhaThuocCompositionRoot.createDefault();
+        NhaThuocPhieuBangDesktop panel = new NhaThuocPhieuBangDesktop(customServices);
         assertNotNull(panel, "Custom services table panel must not be null");
         assertSame(customServices, panel.getServices(), "Services must match injected instance");
 
@@ -42,7 +42,7 @@ class NhaThuocPhieuBangKetNoiTest {
     @Test
     @DisplayName("PharmacyTicketTablePanel filters by CategoryFilter properly")
     void tablePanelFiltersByCategory() {
-        NhaThuocGhepNoiGoc.Services customServices = NhaThuocGhepNoiGoc.createDefault();
+        NhaThuocCompositionRoot.Services customServices = NhaThuocCompositionRoot.createDefault();
 
         // Tạo dữ liệu ban đầu cho đơn thuốc trong repository.
         DonThuoc dt = new DonThuoc();
@@ -52,8 +52,8 @@ class NhaThuocPhieuBangKetNoiTest {
         dt.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
         customServices.prescriptionRepository().add(dt);
 
-        NhaThuocPhieuBangManHinh panel = new NhaThuocPhieuBangManHinh(customServices);
-        NhaThuocDanhMucCayManHinh treePanel = new NhaThuocDanhMucCayManHinh();
+        NhaThuocPhieuBangDesktop panel = new NhaThuocPhieuBangDesktop(customServices);
+        NhaThuocDanhMucCayDesktop treePanel = new NhaThuocDanhMucCayDesktop();
         panel.setCategoryTreePanel(treePanel);
 
         assertDoesNotThrow(() -> panel.loadData());
@@ -72,20 +72,20 @@ class NhaThuocPhieuBangKetNoiTest {
     @Test
     @DisplayName("PharmacyTicketTablePanel handles prescription dispensing safely")
     void tablePanelHandlesDispensingSafely() {
-        NhaThuocGhepNoiGoc.Services customServices = NhaThuocGhepNoiGoc.createDefault();
-        NhaThuocPhieuBangManHinh panel = new NhaThuocPhieuBangManHinh(customServices);
+        NhaThuocCompositionRoot.Services customServices = NhaThuocCompositionRoot.createDefault();
+        NhaThuocPhieuBangDesktop panel = new NhaThuocPhieuBangDesktop(customServices);
 
         // Kiểm tra hợp lệ khi chưa chọn dòng nào.
         assertDoesNotThrow(() -> panel.dispensePrescription(null));
 
         // Khi truyền vào một dòng không phải đơn thuốc.
-        NhaThuocPhieuBangManHinh.TicketRow nonRxRow = new NhaThuocPhieuBangManHinh.TicketRow(
+        NhaThuocPhieuBangDesktop.TicketRow nonRxRow = new NhaThuocPhieuBangDesktop.TicketRow(
                 1, "NHAP_KHO", "Đã nhập kho", "10:00", "2021-09-14", "PNK01", "", "Nhập kho",
                 "Nội bộ", "Khoa Dược", "Kho Tổng", 1, null, false
         );
         assertDoesNotThrow(() -> panel.dispensePrescription(nonRxRow));
 
-        var detailPanel = new vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocChiTietPhieuManHinh(
+        var detailPanel = new vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocChiTietPhieuDesktop(
                 nonRxRow, null, customServices, null);
         assertEquals(13, detailPanel.getTable().getColumnCount());
         assertNotNull(detailPanel.getSearchField());

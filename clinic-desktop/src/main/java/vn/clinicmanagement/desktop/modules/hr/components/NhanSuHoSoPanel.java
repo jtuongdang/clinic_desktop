@@ -1,15 +1,14 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
-import vn.clinicmanagement.application.hr.NhanSuReadPort.EmployeeRow;
-import vn.clinicmanagement.application.hr.NhanSuReadPort.PositionOption;
-import vn.clinicmanagement.application.hr.NhanSuReadPort.RoleOption;
+import vn.clinicmanagement.application.hr.NhanSuHoSoPort.EmployeeDetail;
+import vn.clinicmanagement.application.hr.NhanSuHoSoPort.EmployeeRow;
+import vn.clinicmanagement.application.hr.NhanSuHoSoPort.RoleOption;
 import vn.clinicmanagement.application.hr.assign.AssignNhanVienVaiTroCommand;
-import vn.clinicmanagement.application.hr.create.CreateNhanVienCommand;
 import vn.clinicmanagement.application.hr.update.UpdateNhanVienTrangThaiCommand;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.desktop.modules.hr.CapNhatNhanVienHopThoai;
-import vn.clinicmanagement.desktop.modules.hr.MaTranPhanQuyenHopThoai;
-import vn.clinicmanagement.desktop.modules.hr.NhanSuGhepNoiGoc;
+import vn.clinicmanagement.desktop.modules.hr.dialogs.CapNhatNhanVienHopThoai;
+import vn.clinicmanagement.desktop.modules.hr.dialogs.MaTranPhanQuyenHopThoai;
+import vn.clinicmanagement.desktop.modules.hr.NhanSuCompositionRoot;
 import vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.ViewSection;
 
 import javax.swing.*;
@@ -29,13 +28,15 @@ import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.
  * Panel quản lý danh sách hồ sơ nhân viên, phân quyền và thao tác tài khoản.
  */
 public final class NhanSuHoSoPanel extends JPanel {
-    private final NhanSuGhepNoiGoc.Services services;
+    private final NhanSuCompositionRoot.Services services;
     private final DefaultTableModel empModel = readOnlyModel(new String[]{
             "STT", "Mã NV", "Họ và tên", "Tài khoản", "Chức vụ", "SĐT", "Email", "Vai trò", "Khoa phòng", "Trạng thái"});
     private final JTable tblEmployees = createStyledTable(empModel);
 
     private List<EmployeeRow> allEmployees = List.of();
     private List<EmployeeRow> displayedEmployees = List.of();
+    private final NhanSuHoSoXemNhanhPanel previewPanel;
+    private int previewGeneration;
 
     private final Consumer<String> onStatus;
     private final BiConsumer<Integer, Long> onEmployeeCounts;
@@ -44,7 +45,7 @@ public final class NhanSuHoSoPanel extends JPanel {
     private final Runnable onEmployeesReloaded;
 
     public NhanSuHoSoPanel(
-            NhanSuGhepNoiGoc.Services services,
+            NhanSuCompositionRoot.Services services,
             Consumer<String> onStatus,
             BiConsumer<Integer, Long> onEmployeeCounts,
             Runnable onScheduleNeeded,
@@ -73,6 +74,7 @@ public final class NhanSuHoSoPanel extends JPanel {
         tblEmployees.setComponentPopupMenu(empMenu);
 
         tblEmployees.addMouseListener(new java.awt.event.MouseAdapter() {
+            // Xử lý khi người dùng nhấn chuột
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
@@ -88,12 +90,60 @@ public final class NhanSuHoSoPanel extends JPanel {
             }
         });
 
-        add(scrollOf(tblEmployees), BorderLayout.CENTER);
+        previewPanel = new NhanSuHoSoXemNhanhPanel(
+                this::editSelectedEmployee,
+                this::openResetPasswordDialog,
+                this::toggleSelectedEmployeeStatus);
+
+        tblEmployees.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) loadPreviewForSelected();
+        });
+
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, scrollOf(tblEmployees), previewPanel);
+        split.setBorder(null);
+        split.setDividerSize(4);
+        split.setResizeWeight(0.73);
+        split.setContinuousLayout(true);
+        add(split, BorderLayout.CENTER);
     }
 
+    // Tải xem trước cho đang chọn
+    private void loadPreviewForSelected() {
+        int viewRow = tblEmployees.getSelectedRow();
+        if (viewRow < 0) {
+            previewPanel.showEmpty();
+            return;
+        }
+        int modelRow = tblEmployees.convertRowIndexToModel(viewRow);
+        if (modelRow < 0 || modelRow >= displayedEmployees.size()) {
+            previewPanel.showEmpty();
+            return;
+        }
+        EmployeeRow row = displayedEmployees.get(modelRow);
+        int token = ++previewGeneration;
+        previewPanel.showLoading(row);
+        new SwingWorker<EmployeeDetail, Void>() {
+            @Override protected EmployeeDetail doInBackground() {
+                return services.readPort().getEmployeeDetail(row.id());
+            }
+
+            @Override protected void done() {
+                if (token != previewGeneration) return;
+                try {
+                    previewPanel.showDetail(row, get());
+                } catch (Exception ex) {
+                    previewPanel.showDetail(row, null);
+                }
+            }
+        }.execute();
+    }
+
+    // Lấy bảng
     public JTable getTable() { return tblEmployees; }
+    // Lấy tất cả employees
     public List<EmployeeRow> getAllEmployees() { return allEmployees; }
 
+    // Lấy đang chọn nhân viên mã định danh
     public Integer getSelectedEmployeeId() {
         int viewRow = tblEmployees.getSelectedRow();
         if (viewRow < 0) return null;
@@ -104,6 +154,7 @@ public final class NhanSuHoSoPanel extends JPanel {
         return null;
     }
 
+    // Tải employees
     public void loadEmployees(ViewSection activeSection, String kw, String selectedDept) {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
@@ -116,7 +167,6 @@ public final class NhanSuHoSoPanel extends JPanel {
                         onEmployeeCounts.accept(allEmployees.size(), allEmployees.stream().filter(EmployeeRow::active).count());
                     }
                     filterEmployees(activeSection, kw, selectedDept);
-                    if (onEmployeesReloaded != null) onEmployeesReloaded.run();
                     if (onStatus != null) onStatus.accept("Đã tải " + allEmployees.size() + " nhân viên.");
                 } catch (Exception ex) {
                     if (onStatus != null) onStatus.accept("Không thể tải danh sách nhân viên: " + ex.getMessage());
@@ -125,7 +175,9 @@ public final class NhanSuHoSoPanel extends JPanel {
         }.execute();
     }
 
+    // Lọc employees
     public void filterEmployees(ViewSection activeSection, String kw, String selectedDept) {
+        Integer previousSelectedId = getSelectedEmployeeId();
         empModel.setRowCount(0);
         List<EmployeeRow> filtered = new ArrayList<>();
         int stt = 1;
@@ -143,48 +195,42 @@ public final class NhanSuHoSoPanel extends JPanel {
             });
         }
         displayedEmployees = List.copyOf(filtered);
+        if (!displayedEmployees.isEmpty()) {
+            int targetModelRow = 0;
+            if (previousSelectedId != null) {
+                for (int i = 0; i < displayedEmployees.size(); i++) {
+                    if (displayedEmployees.get(i).id() == previousSelectedId) {
+                        targetModelRow = i;
+                        break;
+                    }
+                }
+            }
+            int targetViewRow = tblEmployees.convertRowIndexToView(targetModelRow);
+            if (targetViewRow < 0) targetViewRow = 0;
+            tblEmployees.setRowSelectionInterval(targetViewRow, targetViewRow);
+            loadPreviewForSelected();
+        } else {
+            previewPanel.showEmpty();
+        }
     }
 
+    // Mở tạo nhân viên hộp thoại
     public void openCreateEmployeeDialog(Runnable afterSave) {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
-        JTextField txtCode = new JTextField(14), txtHo = new JTextField(14), txtTen = new JTextField(14);
-        JTextField txtPhone = new JTextField(14), txtEmail = new JTextField(14), txtUser = new JTextField(14);
-        JPasswordField txtPass = new JPasswordField(14);
-        JComboBox<PositionOption> cboPos = new JComboBox<>();
-        for (PositionOption pos : services.readPort().listPositions()) cboPos.addItem(pos);
-
-        JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
-        form.add(new JLabel("Mã nhân viên (*):")); form.add(txtCode);
-        form.add(new JLabel("Họ (*):")); form.add(txtHo);
-        form.add(new JLabel("Tên (*):")); form.add(txtTen);
-        form.add(new JLabel("Số điện thoại:")); form.add(txtPhone);
-        form.add(new JLabel("Email:")); form.add(txtEmail);
-        form.add(new JLabel("Chức vụ:")); form.add(cboPos);
-        form.add(new JLabel("Tên đăng nhập (*):")); form.add(txtUser);
-        form.add(new JLabel("Mật khẩu (* >=6 ký tự):")); form.add(txtPass);
-
-        if (JOptionPane.showConfirmDialog(this, form, "Thêm Nhân Viên Mới", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
-        PositionOption pos = (PositionOption) cboPos.getSelectedItem();
-        var cmd = new CreateNhanVienCommand(auth.employeeId(), txtCode.getText().trim(), txtHo.getText().trim(),
-                txtTen.getText().trim(), txtPhone.getText().trim(), txtEmail.getText().trim(),
-                pos != null ? pos.id() : null, txtUser.getText().trim(), txtPass.getPassword());
-        new SwingWorker<String, Void>() {
-            @Override protected String doInBackground() {
-                var res = services.createEmployee().handle(cmd);
-                return res.isSuccess() ? null : res.getError().map(err -> err.message()).orElse("Không thể tạo nhân viên.");
-            }
-            @Override protected void done() {
-                try {
-                    String err = get();
-                    if (err != null) JOptionPane.showMessageDialog(NhanSuHoSoPanel.this, err, "Lỗi", JOptionPane.ERROR_MESSAGE);
-                    else { if (afterSave != null) afterSave.run(); if (onStatus != null) onStatus.accept("Đã thêm nhân viên mới."); }
-                } catch (Exception ignored) {}
-            }
-        }.execute();
+        CapNhatNhanVienHopThoai.showCreateDialog(
+                this,
+                services.readPort(),
+                auth.facilityId(),
+                auth.employeeId(),
+                () -> {
+                    if (afterSave != null) afterSave.run();
+                    if (onStatus != null) onStatus.accept("Đã thêm nhân viên mới.");
+                });
     }
 
+    // Sửa đang chọn nhân viên
     public void editSelectedEmployee() {
         if (GraphicsEnvironment.isHeadless()) return;
         Integer id = getSelectedEmployeeId();
@@ -195,6 +241,7 @@ public final class NhanSuHoSoPanel extends JPanel {
         openEditEmployeeDialog(id);
     }
 
+    // Mở sửa nhân viên hộp thoại
     public void openEditEmployeeDialog(int employeeId) {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
@@ -208,6 +255,7 @@ public final class NhanSuHoSoPanel extends JPanel {
                 onEmployeesReloaded);
     }
 
+    // Tạo nhân viên sửa khung
     public CapNhatNhanVienHopThoai createEmployeeEditPanel(int employeeId) {
         var auth = KhamBenhPhienNguCanh.current();
         int facilityId = auth != null ? auth.facilityId() : 1;
@@ -220,14 +268,17 @@ public final class NhanSuHoSoPanel extends JPanel {
                 onEmployeesReloaded);
     }
 
+    // Mở assign roles hộp thoại
     public void openAssignRolesDialog() {
         if (GraphicsEnvironment.isHeadless()) return;
-        int row = tblEmployees.getSelectedRow();
+        int viewRow = tblEmployees.getSelectedRow();
         var auth = KhamBenhPhienNguCanh.current();
-        if (row < 0 || row >= displayedEmployees.size() || auth == null) {
+        if (viewRow < 0 || auth == null) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn một nhân viên trong bảng.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
+        int row = tblEmployees.convertRowIndexToModel(viewRow);
+        if (row < 0 || row >= displayedEmployees.size()) return;
         EmployeeRow emp = displayedEmployees.get(row);
         List<RoleOption> roles = services.readPort().listRoles();
         List<JCheckBox> checks = new ArrayList<>();
@@ -257,6 +308,7 @@ public final class NhanSuHoSoPanel extends JPanel {
         }.execute();
     }
 
+    // Mở đặt lại password hộp thoại
     public void openResetPasswordDialog() {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
@@ -290,6 +342,7 @@ public final class NhanSuHoSoPanel extends JPanel {
         }.execute();
     }
 
+    // Mở phân quyền matrix hộp thoại
     public void openPermissionMatrixDialog() {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
@@ -297,14 +350,17 @@ public final class NhanSuHoSoPanel extends JPanel {
         MaTranPhanQuyenHopThoai.showDialog(this, services.readPort(), auth.employeeId());
     }
 
+    // Bật tắt đang chọn nhân viên trạng thái
     public void toggleSelectedEmployeeStatus() {
         if (GraphicsEnvironment.isHeadless()) return;
-        int row = tblEmployees.getSelectedRow();
+        int viewRow = tblEmployees.getSelectedRow();
         var auth = KhamBenhPhienNguCanh.current();
-        if (row < 0 || row >= displayedEmployees.size() || auth == null) {
+        if (viewRow < 0 || auth == null) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn một nhân viên trong bảng.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
+        int row = tblEmployees.convertRowIndexToModel(viewRow);
+        if (row < 0 || row >= displayedEmployees.size()) return;
         EmployeeRow emp = displayedEmployees.get(row);
         boolean nextActive = !emp.active();
         if (JOptionPane.showConfirmDialog(this, (nextActive ? "Mở khóa" : "Khóa") + " tài khoản " + emp.fullName() + "?",
@@ -324,6 +380,7 @@ public final class NhanSuHoSoPanel extends JPanel {
         }.execute();
     }
 
+    // Kích hoạt chấm công cho đang chọn
     private void triggerAttendanceForSelected(boolean checkOut) {
         Integer empId = getSelectedEmployeeId();
         if (empId != null && onRecordAttendanceForEmp != null) {

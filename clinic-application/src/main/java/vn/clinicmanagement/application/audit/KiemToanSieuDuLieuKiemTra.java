@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+/** Kiem tra tinh hop le cua sieu du lieu kiem toan */
 final class KiemToanSieuDuLieuKiemTra {
     private static final Pattern ROLE_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,49}");
     private static final Pattern WORKSTATION_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}");

@@ -31,14 +31,72 @@ public final class BaoCaoDanhMucBoCuc {
             save = inline("Lưu Thứ Tự Sắp Xếp", SAVE, 160),
             search = new JButton(new BaoCaoBieuTuong(SEARCH, 18));
     public final JTextField keyword = new JTextField();
+    private int hoveredTreeRow = -1;
     public final JTree tree = new JTree(new DefaultMutableTreeNode("Tất Cả Báo Cáo (0)")) {
+        {
+            setOpaque(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
+                // Xử lý khi người dùng di chuyển chuột
+                @Override
+                public void mouseMoved(java.awt.event.MouseEvent e) {
+                    int row = getRowForLocation(e.getX(), e.getY());
+                    if (row != hoveredTreeRow) {
+                        hoveredTreeRow = row;
+                        repaint();
+                    }
+                }
+            });
+            addMouseListener(new java.awt.event.MouseAdapter() {
+                // Xử lý khi chuột rời khỏi vùng giao diện
+                @Override
+                public void mouseExited(java.awt.event.MouseEvent e) {
+                    if (hoveredTreeRow != -1) {
+                        hoveredTreeRow = -1;
+                        repaint();
+                    }
+                }
+            });
+        }
+
+        // Vẽ giao diện thành phần
         @Override
         protected void paintComponent(Graphics graphics) {
+            Graphics2D bg = (Graphics2D) graphics.create();
+            bg.setColor(Color.WHITE);
+            bg.fillRect(0, 0, getWidth(), getHeight());
+            Rectangle visible = getVisibleRect();
+            if (hoveredTreeRow >= 0 && hoveredTreeRow < getRowCount() && !isRowSelected(hoveredTreeRow)) {
+                Rectangle hr = getRowBounds(hoveredTreeRow);
+                if (hr != null && hr.intersects(visible)) {
+                    bg.setColor(new Color(235, 245, 255));
+                    bg.fillRect(0, hr.y, getWidth(), hr.height);
+                }
+            }
+            int[] sel = getSelectionRows();
+            if (sel != null) {
+                bg.setColor(BLUE);
+                for (int row : sel) {
+                    Rectangle sr = getRowBounds(row);
+                    if (sr != null && sr.intersects(visible)) {
+                        bg.fillRect(0, sr.y, getWidth(), sr.height);
+                    }
+                }
+            }
+            bg.dispose();
+
             super.paintComponent(graphics);
+
             Graphics2D g = (Graphics2D) graphics.create();
             g.setColor(LINE);
+            if (getRowCount() > 0) {
+                Rectangle r0 = getRowBounds(0);
+                if (r0 != null) {
+                    g.setStroke(new BasicStroke(1));
+                    g.drawLine(10, r0.y + r0.height / 2, 20, r0.y + r0.height / 2);
+                }
+            }
             g.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{1, 2}, 0));
-            Rectangle visible = getVisibleRect();
             for (int row = 1; row < getRowCount(); row++) {
                 Rectangle r = getRowBounds(row);
                 if (r == null || !r.intersects(visible)) continue;
@@ -48,18 +106,6 @@ public final class BaoCaoDanhMucBoCuc {
                     var node = (DefaultMutableTreeNode) path.getLastPathComponent();
                     g.drawLine(x, r.y, x, node.getNextSibling() == null ? center : r.y + r.height);
                     g.drawLine(x, center, r.x - 3, center);
-                }
-            }
-            if (isRowSelected(0) && getRowCount() > 0) {
-                Rectangle r = getRowBounds(0);
-                if (r != null) {
-                    g.setColor(BLUE);
-                    g.fillRect(0, r.y, getWidth(), r.height);
-                    g.setFont(UngDungPhongChu.BODY_BOLD);
-                    g.setColor(Color.WHITE);
-                    g.drawString(getModel().getRoot().toString(), 26, r.y + (r.height - g.getFontMetrics().getHeight()) / 2 + g.getFontMetrics().getAscent());
-                    g.setStroke(new BasicStroke(1));
-                    g.drawLine(10, r.y + r.height / 2, 20, r.y + r.height / 2);
                 }
             }
             g.dispose();
@@ -107,11 +153,13 @@ public final class BaoCaoDanhMucBoCuc {
         tree.setBorder(new EmptyBorder(4, 2, 4, 2));
         tree.putClientProperty("JTree.lineStyle", "Angled");
         tree.setUI(new BasicTreeUI() {
+            // Lấy dòng x
             @Override
             protected int getRowX(int row, int depth) {
                 return 10 + depth * 22;
             }
 
+            // Vẽ mở rộng control
             @Override
             protected void paintExpandControl(Graphics g, Rectangle clip, Insets insets, Rectangle bounds, TreePath path, int row, boolean expanded, boolean visited, boolean leaf) {
                 if (leaf) return;
@@ -125,17 +173,23 @@ public final class BaoCaoDanhMucBoCuc {
             }
         });
         tree.setCellRenderer(new DefaultTreeCellRenderer() {
+            // Hiển thị từng mục trên cây danh mục
             @Override
             public Component getTreeCellRendererComponent(JTree t, Object value, boolean selected, boolean expanded, boolean leaf, int row, boolean focus) {
                 super.getTreeCellRendererComponent(t, value, selected, expanded, leaf, row, false);
+                setOpaque(false);
                 setLeafIcon(null);
                 setOpenIcon(null);
                 setClosedIcon(null);
                 setIcon(null);
                 setFont(row == 0 || !leaf ? UngDungPhongChu.BODY_BOLD : UngDungPhongChu.BODY);
-                setBackgroundSelectionColor(BLUE);
+                setForeground(selected ? Color.WHITE : Color.BLACK);
+                Color transparent = new Color(0, 0, 0, 0);
+                setBackgroundNonSelectionColor(transparent);
+                setBackgroundSelectionColor(transparent);
                 setTextSelectionColor(Color.WHITE);
-                setBorderSelectionColor(BLUE);
+                setTextNonSelectionColor(Color.BLACK);
+                setBorderSelectionColor(null);
                 return this;
             }
         });
@@ -144,6 +198,7 @@ public final class BaoCaoDanhMucBoCuc {
         treeScroll.setMinimumSize(new Dimension(220, 0));
 
         table = new JTable(model) {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics graphics) {
                 super.paintComponent(graphics);
@@ -172,6 +227,7 @@ public final class BaoCaoDanhMucBoCuc {
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().setPreferredSize(new Dimension(0, 26));
         table.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
+            // Hiển thị nội dung từng ô trong bảng
             @Override
             public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
                 super.getTableCellRendererComponent(t, v, false, false, r, c);
@@ -226,6 +282,7 @@ public final class BaoCaoDanhMucBoCuc {
         save.setToolTipText("Lưu danh mục và thứ tự trên máy này");
     }
 
+    // Hiển thị chi tiết
     public void showDetails(JComponent panel) {
         if (detail == panel && detailSplit != null) return;
         if (detailSplit != null) {
@@ -252,6 +309,7 @@ public final class BaoCaoDanhMucBoCuc {
         });
     }
 
+    // Ẩn chi tiết
     public void hideDetails() {
         if (detailSplit == null) return;
         lastDetailDivider = detailSplit.getDividerLocation();
@@ -265,11 +323,16 @@ public final class BaoCaoDanhMucBoCuc {
         right.repaint();
     }
 
+    // Kiểm tra xem có phải chi tiết hiển thị
     public boolean isDetailsVisible() { return detailSplit != null; }
+    // Lấy chi tiết chia đôi
     public JSplitPane getDetailSplit() { return detailSplit; }
+    // Lấy chi tiết thành phần giao diện
     public JComponent getDetailComponent() { return detail; }
+    // Xử lý scale
     public double scale() { return 1.0; }
 
+    // Đổi kích thước
     public void resize(JPanel host) {
         toolbar.setPreferredSize(new Dimension(0, 58));
         footer.setPreferredSize(new Dimension(0, 24));
@@ -292,6 +355,7 @@ public final class BaoCaoDanhMucBoCuc {
         private BaoCaoDanhMucMoHinh.Row row;
         private int column;
 
+        // Hiển thị nội dung từng ô trong bảng
         @Override
         public Component getTableCellRendererComponent(JTable t, Object value, boolean selected, boolean focus, int r, int c) {
             super.getTableCellRendererComponent(t, value, selected, false, r, c);
@@ -305,6 +369,7 @@ public final class BaoCaoDanhMucBoCuc {
             return this;
         }
 
+        // Vẽ giao diện thành phần
         @Override
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
@@ -332,6 +397,7 @@ public final class BaoCaoDanhMucBoCuc {
         }
     }
 
+    // Xử lý tool
     private static JButton tool(String text, BaoCaoBieuTuong.Kind kind, int width) {
         JButton b = new JButton(text, new BaoCaoBieuTuong(kind, 24));
         b.setFont(UngDungPhongChu.BODY);
@@ -345,6 +411,7 @@ public final class BaoCaoDanhMucBoCuc {
         return b;
     }
 
+    // Xử lý nội tuyến
     private static JButton inline(String text, BaoCaoBieuTuong.Kind kind, int width) {
         JButton b = new JButton(text, new BaoCaoBieuTuong(kind, 22));
         b.setFont(UngDungPhongChu.BODY);
@@ -355,6 +422,7 @@ public final class BaoCaoDanhMucBoCuc {
         return b;
     }
 
+    // Cuộn tới
     private static JScrollPane scroll(Component view) {
         JScrollPane pane = new JScrollPane(view);
         pane.setBorder(null);

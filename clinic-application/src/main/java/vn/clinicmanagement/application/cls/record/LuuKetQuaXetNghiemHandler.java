@@ -3,8 +3,7 @@ package vn.clinicmanagement.application.cls.record;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.cls.XetNghiemKetQuaMatHangDauVao;
-import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi.SoLuongThucTe;
+import vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.SoLuongThucTe;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,22 +13,9 @@ import java.util.UUID;
 public final class LuuKetQuaXetNghiemHandler {
     private LuuKetQuaXetNghiemHandler() {}
 
-    public interface TrangThaiMau {
-        void markApprovedStatusAfterApprove(int orderId, int employeeId);
-        void keepExecutingStatusAfterDraftSave(int orderId, int employeeId);
-        void ensureSpecimenTimestampsOnResult(int orderId, int employeeId);
-    }
-
     public record KetQuaLuu(int savedCount, List<String> notices) {}
 
-    public static KetQua<RecordDichVuKetQuaBienNhan> saveResult(RecordDichVuKetQuaHandler handler,
-            TrangThaiMau statusStore, RecordDichVuKetQuaCommand command, int employeeId) {
-        var result = handler.handle(command);
-        if (result != null && result.isSuccess()) statusStore.ensureSpecimenTimestampsOnResult(command.orderId(), employeeId);
-        return result;
-    }
-
-    public static KetQuaLuu saveBatch(RecordDichVuKetQuaHandler handler, TrangThaiMau statusStore,
+    public static KetQuaLuu saveBatch(RecordDichVuKetQuaHandler handler,
             Map<Integer, List<XetNghiemKetQuaMatHangDauVao>> itemsByOrder, Map<Integer, String> noteByOrder,
             String conclusionInput, PhanQuyenNguCanh auth, boolean approveFinal,
             Map<Integer, List<SoLuongThucTe>> actualByOrder, Map<Integer, UUID> consumptionOperationKeys) {
@@ -54,9 +40,6 @@ public final class LuuKetQuaXetNghiemHandler {
                     if ("PENDING".equals(consumptionStatus)) notices.add("CLS-" + ordId + ": tiêu hao chờ bổ sung tồn tủ trực.");
                     if ("NO_DEFINITION".equals(consumptionStatus)) notices.add("CLS-" + ordId + ": chưa có định mức tiêu hao.");
                     if ("NOT_TRIGGERED".equals(consumptionStatus)) notices.add("CLS-" + ordId + ": cấu hình thời điểm cũ chưa hỗ trợ trừ kho.");
-                    statusStore.markApprovedStatusAfterApprove(ordId, auth.employeeId());
-                } else {
-                    statusStore.keepExecutingStatusAfterDraftSave(ordId, auth.employeeId());
                 }
                 savedCount++;
             } else {

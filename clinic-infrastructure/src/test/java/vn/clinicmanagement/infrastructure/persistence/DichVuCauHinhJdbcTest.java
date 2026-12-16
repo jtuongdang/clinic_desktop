@@ -52,17 +52,58 @@ class DichVuCauHinhJdbcTest {
         assertTrue(db.sql.stream().anyMatch(s->s.startsWith("INSERT INTO dbo.DichVuVatTuHaoPhiDong(")));
         assertEquals(1,db.commits);assertTrue(db.sql.stream().noneMatch(s->s.contains("InventoryTransaction")||s.startsWith("UPDATE TonKho")));
     }
+    @Test void systemDefinitionIsSharedAcrossDepartmentsAndNeverNeedsAWarehouse(){
+        Db db=new Db();var values=new HashMap<>(update().values());
+        var definition=new vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh(
+                vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Stage.RESULT,true,
+                List.of(new vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Line(8,0,"HC8","Hóa chất thử","ml","","",new BigDecimal("0.125"),"HOA_CHAT")));
+        values.put("consumedMaterialsDefinition",definition.encode());
+        var saved=db.repository.save(new DichVuCauHinh(1,7,values),actor("ADMIN")).valueOrThrow();
+        assertEquals(definition.encode(),saved.value("consumedMaterialsDefinition"));
+        var anotherDepartment=new PhanQuyenNguCanh(8,2,"ADMIN",9,99,UUID.randomUUID());
+        var loaded=db.tx.inTransaction(()->vn.clinicmanagement.application.common.KetQua.success(db.repository.load(1,anotherDepartment))).valueOrThrow();
+        assertEquals(saved.value("consumedMaterialsDefinition"),loaded.value("consumedMaterialsDefinition"));
+        assertTrue(db.sql.stream().noneMatch(q->q.contains("Kho")||q.contains("TuTruc")||q.contains("DichVuVatTuHaoPhi")));
+        var cleared=new HashMap<>(loaded.values());cleared.put("consumedMaterialsDefinition",vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.empty().encode());
+        var empty=db.repository.save(new DichVuCauHinh(1,loaded.version(),cleared),anotherDepartment).valueOrThrow();
+        assertTrue(vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.decode(empty.value("consumedMaterialsDefinition")).lines().isEmpty());
+    }
+    @Test void catalogLoadsEachSystemItemWithoutWarehouseOrDepartmentBindings(){
+        Db db=new Db();
+        var result=db.tx.inTransaction(()->vn.clinicmanagement.application.common.KetQua.success(db.repository.materials(actor("ADMIN")))).valueOrThrow();
+        assertEquals(1,result.size());assertEquals(8,result.get(0).id());assertEquals(0,result.get(0).warehouseId());assertTrue(result.get(0).isChemical());
+        assertTrue(db.sql.stream().noneMatch(q->q.contains("Kho")||q.contains("maKhoa")||q.contains("maCoSo")));
+    }
+    @Test void unavailableSystemItemStillRejectsSaveAtomically(){
+        Db db=new Db();db.materialValid=false;var values=new HashMap<>(update().values());
+        var old=vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.decode(materialDefinition());var l=old.lines().get(0);
+        values.put("consumedMaterialsDefinition",new vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh(old.stage(),old.rounding(),List.of(
+                new vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Line(l.itemId(),0,l.code(),l.name(),l.unit(),l.packing(),"",l.quantity(),l.itemType()))).encode());
+        var response=db.repository.save(new DichVuCauHinh(1,7,values),actor("ADMIN"));
+        assertEquals("MATERIAL_UNAVAILABLE",response.getError().orElseThrow().code());assertEquals(0,db.commits);assertEquals("Urê cũ",db.row.get("tenDichVu"));
+    }
+    @Test void existingReagentAndSupplyDefinitionLoadsForAdminInAnotherDepartment(){
+        Db db=new Db();db.legacyRows=List.of(
+                new Object[]{"RESULT",false,1L,8,"HC001","Hóa chất pha loãng","Test","",13,"Tủ CLS",BigDecimal.ONE,"HOA_CHAT"},
+                new Object[]{"RESULT",false,1L,9,"VT001","Bơm tiêm 5ml","Cái","Hộp",13,"Tủ CLS",BigDecimal.ONE,"VAT_TU"});
+        var loaded=db.tx.inTransaction(()->vn.clinicmanagement.application.common.KetQua.success(db.repository.load(1,actor("ADMIN")))).valueOrThrow();
+        var definition=vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.decode(loaded.value("consumedMaterialsDefinition"));
+        assertEquals(2,definition.lines().size());assertTrue(definition.isSystemLevel());
+        assertTrue(definition.displaySummary().contains("Hóa chất pha loãng (1 Test)"));assertTrue(definition.displaySummary().contains("Bơm tiêm 5ml (1 Cái)"));
+        assertEquals(vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Stage.RESULT,definition.stage());
+    }
     static String materialDefinition(){return new vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh(vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Stage.RESULT,true,
             List.of(new vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Line(8,3,"VT8","Ống & bơm","ml","Hộp","Kho thử",new BigDecimal("0.125")))).encode();}
     static final class Db {
+        List<Object[]> legacyRows=List.of();
         Map<String,Object> row=new HashMap<>(),before;int begins,commits,rollbacks,audits;boolean failAudit,failSettings;boolean materialValid=true;final List<String> sql=new ArrayList<>();
         final Connection connection=proxy(Connection.class,(p,m,a)->switch(m.getName()){
             case "setAutoCommit"->{before=new HashMap<>(row);begins++;yield null;}
             case "prepareStatement"->statement((String)a[0]);case "commit"->{commits++;yield null;}
             case "rollback"->{row=new HashMap<>(before);rollbacks++;yield null;}case "close"->null;default->throw new UnsupportedOperationException(m.getName());
         });
-        final JdbcGiaoDichQuanLy tx=new JdbcGiaoDichQuanLy(new JdbcUnitOfWork(),()->connection);
-        final DichVuCauHinhRepository repository=new DichVuCauHinhRepository(new JdbcKetNoiNhaCungCap(tx),tx,new KiemToanWriteCongKetNoi(){
+        final JdbcGiaoDichQuanLy tx=new JdbcGiaoDichQuanLy(()->connection);
+        final DichVuCauHinhRepository repository=new DichVuCauHinhRepository(new JdbcConnectionProvider(tx),tx,new KiemToanWriteConnection(){
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu event){assertEquals(KiemToanHanhDongMa.SERVICE_CATALOG_UPDATED,event.actionCode());if(failAudit)throw new IllegalStateException("audit failure");audits++;}
             public void appendIndependently(HeThongKiemToanNhapLieu e){fail();}public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu e){fail();}public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu e){fail();}
         });
@@ -89,13 +130,40 @@ class DichVuCauHinhJdbcTest {
                 case "executeQuery"->{
                     if(sql.startsWith("INSERT INTO dbo.DichVuVatTuHaoPhi(")){int[] cursor={0};yield proxy(ResultSet.class,(r,method,params)->switch(method.getName()){
                         case "next"->cursor[0]++==0;case "getInt"->51;case "close"->null;default->throw new UnsupportedOperationException(method.getName());});}
-                    if(sql.startsWith("SELECT id,maKho FROM dbo.DichVuVatTuHaoPhi")
-                            ||sql.startsWith("SELECT h.stage,h.rounding,h.version")){
+                    if(sql.startsWith("SELECT h.stage,h.rounding,h.version")){
+                        assertEquals(Map.of(1,1),args);assertFalse(sql.contains("h.maKhoa=?"));assertFalse(sql.contains("h.maCoSo=?"));
+                        int[] cursor={-1};yield proxy(ResultSet.class,(r,method,params)->{
+                            if(method.getName().equals("next"))return ++cursor[0]<legacyRows.size();
+                            if(method.getName().equals("close"))return null;
+                            Object value=legacyRows.get(cursor[0])[(Integer)params[0]-1];
+                            return switch(method.getName()){
+                                case "getInt"->((Number)value).intValue();case "getLong"->((Number)value).longValue();
+                                case "getString"->value.toString();case "getBoolean"->value;case "getBigDecimal","getObject"->value;
+                                default->throw new UnsupportedOperationException(method.getName());
+                            };
+                        });
+                    }
+                    if(sql.startsWith("SELECT id,maKho FROM dbo.DichVuVatTuHaoPhi")){
                         int[] cursor={0};yield proxy(ResultSet.class,(r,method,params)->switch(method.getName()){
                             case "next"->cursor[0]++<0;
                             case "close"->null;
                             default->throw new UnsupportedOperationException(method.getName());
                         });
+                    }
+                    if(sql.startsWith("SELECT i.id")){
+                        assertTrue(args.isEmpty());int[] cursor={0};
+                        var item=Map.<String,Object>of("id",8,"maItem","HC8","tenItem","Hóa chất thử","donViCoBan","ml","packing","","itemGroup","Hóa sinh","giaBanMacDinh",BigDecimal.ONE,"itemType","HOA_CHAT");
+                        yield proxy(ResultSet.class,(r,method,params)->{
+                            if(method.getName().equals("next"))return cursor[0]++==0;
+                            if(method.getName().equals("close"))return null;
+                            Object value=item.get(params[0]);return switch(method.getName()){
+                                case "getInt"->((Number)value).intValue();case "getString"->value.toString();case "getBigDecimal"->value;
+                                default->throw new UnsupportedOperationException(method.getName());};
+                        });
+                    }
+                    if(sql.startsWith("SELECT TOP 1 i.id")&&!sql.contains("JOIN Kho")){
+                        assertEquals(Map.of(1,8),args);int[] cursor={0};
+                        yield proxy(ResultSet.class,(r,method,params)->switch(method.getName()){case "next"->materialValid&&cursor[0]++==0;case "close"->null;default->throw new UnsupportedOperationException(method.getName());});
                     }
                     if(sql.startsWith("SELECT TOP 1 i.id")){
                         assertEquals(8,args.get(1));assertEquals(3,args.get(2));assertEquals(1,args.get(3));assertTrue(sql.contains("k.maCoSo=?"));assertTrue(sql.contains("'VAT_TU','HOA_CHAT'"));

@@ -138,6 +138,7 @@ public final class NhaThuocBieuTuong {
         @Override public int getIconWidth() { return width; }
         @Override public int getIconHeight() { return height; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();

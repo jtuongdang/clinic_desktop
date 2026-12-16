@@ -17,10 +17,12 @@ public class CoKieuBang extends JTable {
         initStyle();
     }
 
+    // Tạo mới thành phần
     public static JTable create(DefaultTableModel model) {
         return new CoKieuBang(model);
     }
 
+    // Khởi tạo kiểu hiển thị
     private void initStyle() {
         setRowHeight(30);
         setFont(UngDungPhongChu.BODY);

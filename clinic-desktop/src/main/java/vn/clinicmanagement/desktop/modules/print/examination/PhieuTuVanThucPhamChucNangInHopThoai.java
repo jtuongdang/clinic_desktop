@@ -65,12 +65,14 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
         add(buildTabs(), BorderLayout.CENTER);
     }
 
+    // Dựng tiêu đề
     private static String buildTitle() {
         String user = NguoiDungPhien.getInstance().getFullName();
-        return "EHC - Phiếu Tư Vấn Thực Phẩm Chức Năng   --- Người đăng nhập : EHC "
+        return "JTuongTech - Phiếu Tư Vấn Thực Phẩm Chức Năng   --- Người đăng nhập : JTuongTech "
                 + (user == null || user.isBlank() ? "Bác sĩ" : user) + " ---";
     }
 
+    // Dựng mô hình dữ liệu
     private static DefaultTableModel buildModel(FunctionalFoodConsultData data) {
         DefaultTableModel tm = new DefaultTableModel(COLUMNS, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -89,6 +91,7 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
         return tm;
     }
 
+    // Dựng thanh bên
     private JPanel buildSidebar() {
         JPanel side = new JPanel();
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
@@ -113,6 +116,7 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
         return side;
     }
 
+    // Dựng các thẻ
     private JComponent buildTabs() {
         JTabbedPane tabs = new JTabbedPane();
         JPanel bg = new JPanel(new GridBagLayout());
@@ -127,6 +131,7 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
         return tabs;
     }
 
+    // Dựng sheet
     private JPanel buildSheet() {
         JPanel sheet = new JPanel(new BorderLayout(0, 10));
         sheet.setBackground(Color.WHITE);
@@ -185,6 +190,7 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
         return sheet;
     }
 
+    // In sheet
     private void printSheet() {
         if (GraphicsEnvironment.isHeadless()) return;
         PrinterJob job = PrinterJob.getPrinterJob();
@@ -208,6 +214,7 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
         }
     }
 
+    // Xuất file CSV
     private void exportCsv() {
         if (GraphicsEnvironment.isHeadless()) return;
         JFileChooser fc = new JFileChooser();

@@ -1,4 +1,6 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
+import vn.clinicmanagement.desktop.modules.paraclinical.support.XetNghiemChiSoMau;
+import vn.clinicmanagement.desktop.modules.paraclinical.dialogs.CanLamSangKetQuaNhapLieuHopThoai;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +11,7 @@ import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.domain.service.ChiDinhDichVu;
 import vn.clinicmanagement.domain.service.ChiTietKetQuaXetNghiem;
 
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import java.awt.GraphicsEnvironment;
 import java.util.List;
@@ -18,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,18 +40,29 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
     }
 
     @Test
-    @DisplayName("Dialog initializes cleanly and populates default indicators and fields")
-    void dialogInitializesCleanly() {
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
+    void newResultRowsHaveNoSampleMeasurementsOrEvaluations() {
+        List<Object[]> rows = XetNghiemChiSoMau.blankEntryRowsFor("Tổng phân tích tế bào máu", "", "");
+        assertTrue(rows.size() >= 3);
+        for (Object[] row : rows) {
+            assertTrue(!row[0].toString().isBlank());
+            assertEquals("", row[1]);
+            assertEquals("", row[4]);
         }
+    }
+
+    @Test
+    @DisplayName("Dialog initializes cleanly and populates default indicators and fields")
+    void dialogInitializesCleanly() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "Requires a native desktop");
 
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
-        CanLamSangGhepNoiGoc.Services services = CanLamSangGhepNoiGoc.createDefault();
+        CanLamSangCompositionRoot.Services services = CanLamSangCompositionRoot.createDefault();
+        seedOrder(services, 105);
         CanLamSangKetQuaNhapLieuHopThoai dialog = new CanLamSangKetQuaNhapLieuHopThoai(
                 105, "NGUYỄN VĂN AN", "Tổng phân tích tế bào máu", services
         );
 
+        awaitInitialLoad(dialog);
         assertNotNull(dialog, "Dialog instance must not be null");
         assertEquals(105, dialog.getOrderId());
         assertEquals("NGUYỄN VĂN AN", dialog.getPatientName());
@@ -73,17 +88,17 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
 
     @Test
     @DisplayName("Add and delete indicator rows operate cleanly")
-    void rowModificationWorks() {
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
-        }
+    void rowModificationWorks() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "Requires a native desktop");
 
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
-        CanLamSangGhepNoiGoc.Services services = CanLamSangGhepNoiGoc.createDefault();
+        CanLamSangCompositionRoot.Services services = CanLamSangCompositionRoot.createDefault();
+        seedOrder(services, 106);
         CanLamSangKetQuaNhapLieuHopThoai dialog = new CanLamSangKetQuaNhapLieuHopThoai(
                 106, "TRẦN VĂN BÌNH", "Sinh hóa máu", services
         );
 
+        awaitInitialLoad(dialog);
         DefaultTableModel model = ((javax.swing.table.DefaultTableModel) dialog.getTable().getModel());
         int initialCount = model.getRowCount();
 
@@ -100,13 +115,11 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
 
     @Test
     @DisplayName("Saving result updates service order in repository and invokes callback")
-    void saveResultExecutesSuccessfully() throws InterruptedException {
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
-        }
+    void saveResultExecutesSuccessfully() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "Requires a native desktop");
 
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
-        CanLamSangGhepNoiGoc.Services services = CanLamSangGhepNoiGoc.createDefault();
+        CanLamSangCompositionRoot.Services services = CanLamSangCompositionRoot.createDefault();
 
         // Tạo sẵn một yêu cầu trong repository.
         ChiDinhDichVu order = new ChiDinhDichVu();
@@ -125,6 +138,7 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
                 }
         );
 
+        awaitInitialLoad(dialog);
         dialog.getTxtSummary().setText("Chỉ số đường huyết bình thường.");
         dialog.getTxtConclusion().setText("Kết quả trong giới hạn an toàn.");
 
@@ -150,13 +164,11 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
 
     @Test
     @DisplayName("btnSave click triggers saveResult workflow successfully")
-    void btnSaveClickTriggersWorkflow() throws InterruptedException {
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
-        }
+    void btnSaveClickTriggersWorkflow() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "Requires a native desktop");
 
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
-        CanLamSangGhepNoiGoc.Services services = CanLamSangGhepNoiGoc.createDefault();
+        CanLamSangCompositionRoot.Services services = CanLamSangCompositionRoot.createDefault();
 
         ChiDinhDichVu order = new ChiDinhDichVu();
         order.setId(301);
@@ -174,6 +186,8 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
                 }
         );
 
+        awaitInitialLoad(dialog);
+        dialog.getTxtSummary().setText("Kết quả tổng hợp QA đã nhập.");
         dialog.getBtnSave().doClick();
 
         boolean finished = latch.await(3, TimeUnit.SECONDS);
@@ -182,4 +196,22 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
 
         dialog.dispose();
     }
+    private static void seedOrder(CanLamSangCompositionRoot.Services services, int id) {
+        var order = new ChiDinhDichVu();
+        order.setId(id);
+        order.setMaLuotKham(1);
+        order.setTrangThai(TrangThaiChiDinhDichVu.CHO_KET_QUA);
+        services.serviceRepository().save(order);
+    }
+
+    private static void awaitInitialLoad(CanLamSangKetQuaNhapLieuHopThoai dialog) throws Exception {
+        AtomicBoolean ready = new AtomicBoolean();
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (!ready.get() && System.nanoTime() < until) {
+            SwingUtilities.invokeAndWait(() -> ready.set(dialog.getBtnSave().isEnabled()));
+            if (!ready.get()) Thread.sleep(20);
+        }
+        assertTrue(ready.get(), "Initial read must finish before editing the result");
+    }
+
 }

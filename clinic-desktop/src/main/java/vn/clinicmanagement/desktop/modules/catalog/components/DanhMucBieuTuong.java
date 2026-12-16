@@ -10,8 +10,10 @@ import java.awt.*;
 public final class DanhMucBieuTuong {
     private DanhMucBieuTuong() {}
 
+    // Tạo ribbon nút bấm
     public static JButton createRibbonButton(String title, Icon icon, int width) {
         JButton button = new JButton(title, icon) {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 if (getModel().isRollover()) {
@@ -36,10 +38,14 @@ public final class DanhMucBieuTuong {
         return button;
     }
 
+    // Tạo sửa biểu tượng
     public static Icon createEditIcon() {
         return new Icon() {
+            // Trả về chiều rộng biểu tượng
             public int getIconWidth() { return 28; }
+            // Trả về chiều cao biểu tượng
             public int getIconHeight() { return 28; }
+            // Vẽ biểu tượng trên giao diện
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -55,10 +61,14 @@ public final class DanhMucBieuTuong {
         };
     }
 
+    // Tạo khóa biểu tượng
     public static Icon createLockIcon() {
         return new Icon() {
+            // Trả về chiều rộng biểu tượng
             public int getIconWidth() { return 28; }
+            // Trả về chiều cao biểu tượng
             public int getIconHeight() { return 28; }
+            // Vẽ biểu tượng trên giao diện
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -72,10 +82,14 @@ public final class DanhMucBieuTuong {
         };
     }
 
+    // Tạo in biểu tượng
     public static Icon createPrintIcon() {
         return new Icon() {
+            // Trả về chiều rộng biểu tượng
             public int getIconWidth() { return 32; }
+            // Trả về chiều cao biểu tượng
             public int getIconHeight() { return 32; }
+            // Vẽ biểu tượng trên giao diện
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.translate(x, y);
@@ -96,10 +110,14 @@ public final class DanhMucBieuTuong {
         };
     }
 
+    // Tạo làm mới biểu tượng
     public static Icon createRefreshIcon() {
         return new Icon() {
+            // Trả về chiều rộng biểu tượng
             public int getIconWidth() { return 28; }
+            // Trả về chiều cao biểu tượng
             public int getIconHeight() { return 28; }
+            // Vẽ biểu tượng trên giao diện
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

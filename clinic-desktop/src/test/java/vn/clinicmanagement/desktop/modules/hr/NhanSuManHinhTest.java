@@ -1,4 +1,5 @@
 package vn.clinicmanagement.desktop.modules.hr;
+import vn.clinicmanagement.desktop.modules.hr.dialogs.CapNhatNhanVienHopThoai;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,7 @@ class NhanSuManHinhTest {
     @Test
     void loadsEmployeesAttendanceAndPayrollViaPort() throws Exception {
         PhienThuNganKiemThu.login("ADMIN");
-        var base = NhanSuGhepNoiGoc.createDefault();
+        var base = NhanSuCompositionRoot.createDefault();
         NhanSuReadPort fakePort = new NhanSuReadPort() {
             @Override
             public List<EmployeeRow> listEmployees(int facilityId) {
@@ -61,16 +62,14 @@ class NhanSuManHinhTest {
                 assertEquals(1, periodId);
                 return List.of(new PayrollRow(100, "NV001", "Phạm Quang Dương", "Bác sĩ",
                         new BigDecimal("10000000"), BigDecimal.ONE, new BigDecimal("1000000"),
-                        new BigDecimal("300000"), BigDecimal.ZERO, new BigDecimal("11300000")));
+                        new BigDecimal("300000"), BigDecimal.ZERO, new BigDecimal("11300000"), false, false));
             }
-            @Override public void calculateOrCreatePayrollPeriod(int month, int year, int actorId) {}
-            @Override public void lockPayrollPeriod(int periodId, int actorId) {}
         };
 
-        var services = new NhanSuGhepNoiGoc.Services(
-                base.createEmployee(), base.assignRoles(), base.updateStatus(), fakePort);
-        NhanSuManHinh[] screen = new NhanSuManHinh[1];
-        SwingUtilities.invokeAndWait(() -> screen[0] = new NhanSuManHinh(services));
+        var services = new NhanSuCompositionRoot.Services(
+                base.createEmployee(), base.assignRoles(), base.updateStatus(), fakePort, null);
+        NhanSuDesktop[] screen = new NhanSuDesktop[1];
+        SwingUtilities.invokeAndWait(() -> screen[0] = new NhanSuDesktop(services));
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
@@ -126,8 +125,6 @@ class NhanSuManHinhTest {
             @Override public void recordCheckInOrOut(int employeeId, int facilityId, boolean checkOut, int actorId) {}
             @Override public List<PayrollPeriodOption> listPayrollPeriods() { return List.of(); }
             @Override public List<PayrollRow> listPayroll(int periodId) { return List.of(); }
-            @Override public void calculateOrCreatePayrollPeriod(int month, int year, int actorId) {}
-            @Override public void lockPayrollPeriod(int periodId, int actorId) {}
         };
 
         CapNhatNhanVienHopThoai[] form = new CapNhatNhanVienHopThoai[1];
@@ -163,5 +160,77 @@ class NhanSuManHinhTest {
         assertEquals(0, new BigDecimal("15000000").compareTo(savedRef.get().luongCoBan()));
         assertEquals(List.of(2), savedRef.get().roleIds());
         assertEquals(List.of(10), savedRef.get().departmentIds());
+    }
+
+    @Test
+    void createsEmployeeWithLegalContractAndBankProfileInTabbedForm() throws Exception {
+        PhienThuNganKiemThu.login("ADMIN");
+        AtomicReference<NhanSuReadPort.EmployeeDetail> createdRef = new AtomicReference<>();
+        NhanSuReadPort fakePort = new NhanSuReadPort() {
+            @Override public List<EmployeeRow> listEmployees(int facilityId) { return List.of(); }
+            @Override public List<RoleOption> listRoles() {
+                return List.of(new RoleOption(2, "DOCTOR", "Bác sĩ"));
+            }
+            @Override public List<PositionOption> listPositions() {
+                return List.of(new PositionOption(1, "Bác sĩ CKI"));
+            }
+            @Override public List<DepartmentOption> listDepartments(int facilityId) {
+                return List.of(new DepartmentOption(10, "Khoa Nội"));
+            }
+            @Override
+            public int createEmployeeDetail(EmployeeDetail detail, char[] password, int facilityId, int actorId) {
+                createdRef.set(detail);
+                return 88;
+            }
+            @Override public List<AttendanceRow> listAttendance(int facilityId, int month, int year) { return List.of(); }
+            @Override public void recordCheckInOrOut(int employeeId, int facilityId, boolean checkOut, int actorId) {}
+            @Override public List<PayrollPeriodOption> listPayrollPeriods() { return List.of(); }
+            @Override public List<PayrollRow> listPayroll(int periodId) { return List.of(); }
+        };
+
+        CapNhatNhanVienHopThoai[] form = new CapNhatNhanVienHopThoai[1];
+        SwingUtilities.invokeAndWait(() ->
+                form[0] = new CapNhatNhanVienHopThoai(fakePort, 0, 1, 99, () -> {}));
+
+        for (int i = 0; i < 100; i++) {
+            Thread.sleep(20);
+            boolean[] ready = {false};
+            SwingUtilities.invokeAndWait(() -> ready[0] = form[0].isLoaded());
+            if (ready[0]) break;
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(form[0].isLoaded());
+            ((JTextField) form[0].getField("maNhanVien")).setText("NV-NEW01");
+            ((JTextField) form[0].getField("ho")).setText("Trần Minh");
+            ((JTextField) form[0].getField("ten")).setText("Khôi");
+            ((JTextField) form[0].getField("soCccd")).setText("079091001234");
+            ((JTextField) form[0].getField("username")).setText("khoitm");
+            ((JPasswordField) form[0].getField("matKhauMoi")).setText("Secret123");
+            ((JTextField) form[0].getField("trinhDoChuyenMon")).setText("BS CKI");
+            ((JTextField) form[0].getField("chuyenKhoa")).setText("Nội tổng quát");
+            ((JComboBox<?>) form[0].getField("loaiHopDong")).setSelectedItem("Có thời hạn");
+            ((JTextField) form[0].getField("ngayHetHanCchn")).setText("31/12/2027");
+            ((JTextField) form[0].getField("soTaiKhoanNganHang")).setText("1903666888999");
+            ((JTextField) form[0].getField("tenNganHang")).setText("Vietcombank");
+            form[0].getRoleBoxes().get(0).setSelected(true);
+            form[0].getDeptBoxes().get(0).setSelected(true);
+            form[0].getSaveButton().doClick();
+        });
+
+        for (int i = 0; i < 100; i++) {
+            Thread.sleep(20);
+            if (createdRef.get() != null) break;
+        }
+
+        assertNotNull(createdRef.get());
+        assertEquals("NV-NEW01", createdRef.get().maNhanVien());
+        assertEquals("079091001234", createdRef.get().extra().soCccd());
+        assertEquals("BS CKI", createdRef.get().extra().trinhDoChuyenMon());
+        assertEquals("Có thời hạn", createdRef.get().extra().loaiHopDong());
+        assertEquals(LocalDate.of(2027, 12, 31), createdRef.get().extra().ngayHetHanCchn());
+        assertEquals("1903666888999", createdRef.get().extra().soTaiKhoanNganHang());
+        assertEquals(List.of(2), createdRef.get().roleIds());
+        assertEquals(List.of(10), createdRef.get().departmentIds());
     }
 }

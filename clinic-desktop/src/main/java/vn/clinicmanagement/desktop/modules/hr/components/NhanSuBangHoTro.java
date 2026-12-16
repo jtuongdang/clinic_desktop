@@ -36,6 +36,7 @@ public final class NhanSuBangHoTro {
             this.label = label;
         }
 
+        // Chuyển đối tượng thành chuỗi hiển thị
         @Override
         public String toString() {
             return label;
@@ -44,6 +45,7 @@ public final class NhanSuBangHoTro {
 
     private NhanSuBangHoTro() {}
 
+    // Thêm menu mục
     public static void addMenuItem(JPopupMenu menu, String title, Runnable action) {
         JMenuItem item = new JMenuItem(title);
         item.setFont(UngDungPhongChu.BODY);
@@ -51,6 +53,7 @@ public final class NhanSuBangHoTro {
         menu.add(item);
     }
 
+    // Cuộn tới của
     public static JScrollPane scrollOf(JTable tbl) {
         JScrollPane sp = new JScrollPane(tbl);
         sp.setBorder(BorderFactory.createEmptyBorder());
@@ -58,8 +61,10 @@ public final class NhanSuBangHoTro {
         return sp;
     }
 
+    // Đọc chỉ mô hình dữ liệu
     public static DefaultTableModel readOnlyModel(String[] cols) {
         return new DefaultTableModel(cols, 0) {
+            // Kiểm tra ô trong bảng có cho phép sửa không
             @Override
             public boolean isCellEditable(int r, int c) {
                 return false;
@@ -67,6 +72,7 @@ public final class NhanSuBangHoTro {
         };
     }
 
+    // Tạo styled bảng
     public static JTable createStyledTable(DefaultTableModel model) {
         JTable tbl = new JTable(model);
         tbl.setRowHeight(25);
@@ -81,6 +87,7 @@ public final class NhanSuBangHoTro {
         return tbl;
     }
 
+    // Xuất bảng file CSV
     public static void exportTableCsv(Component parent, JTable target, String fileName, Consumer<String> onStatus) {
         if (GraphicsEnvironment.isHeadless() || target == null) return;
         JFileChooser fc = new JFileChooser();

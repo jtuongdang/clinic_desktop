@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.*;
 import vn.clinicmanagement.application.authorization.*;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.*;
 import vn.clinicmanagement.domain.identity.*;
 import vn.clinicmanagement.domain.patient.*;
@@ -21,7 +21,7 @@ import java.lang.reflect.Proxy;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SaveBenhNhanTienSuHandlerTest {
-    private static final int PATIENT = 52, HISTORY = 91, EMPLOYEE = 17, ROLE = 4, FACILITY = 3, DEPARTMENT = 8;
+    private static final int PATIENT = 52, HISTORY = 1091, EMPLOYEE = 17, ROLE = 4, FACILITY = 3, DEPARTMENT = 8;
     private static final UUID SESSION = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
     private static final UUID CORRELATION = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
 
@@ -199,7 +199,7 @@ class SaveBenhNhanTienSuHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements GiaoDichRanhGioi {
+    private static final class TransactionFixture implements TransactionBoundary {
         boolean rolledBack, current, auditWasInTransaction, mutationWasStaged, mutationCommitted;
         Object committedValue;
         @Override public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> work) {
@@ -217,7 +217,7 @@ class SaveBenhNhanTienSuHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteCongKetNoi {
+    private static final class AuditFixture implements KiemToanWriteConnection {
         final TransactionFixture transactions;
         boolean failure, inTransaction;
         HeThongKiemToanNhapLieu entry;
@@ -234,7 +234,7 @@ class SaveBenhNhanTienSuHandlerTest {
         boolean grant = true, active = true;
         int sessionDepartment = DEPARTMENT;
         PhanQuyenDichVu service() {
-            var session = new HoatDongPhienCongKetNoi.ActiveSession(SESSION, EMPLOYEE, ROLE, roleCode, FACILITY, sessionDepartment, active, true, true);
+            var session = new HoatDongPhienConnection.ActiveSession(SESSION, EMPLOYEE, ROLE, roleCode, FACILITY, sessionDepartment, active, true, true);
             NhanVien employee = new NhanVien(); employee.setId(EMPLOYEE);
             INhanVienRepository employees = (INhanVienRepository) Proxy.newProxyInstance(INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class}, (p,m,a) -> switch (m.getName()) {
                 case "getById" -> { lookups++; yield Optional.of(employee); }

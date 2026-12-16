@@ -8,7 +8,7 @@ import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import java.time.Instant;
-import java.util.Objects;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 
 /** Dùng chung cơ chế mặc định từ chối, kiểm tra tác nhân cho từng thao tác và ghi kiểm toán độc lập khi đọc. */
 public final class TiepDonReadKiemToan {
@@ -24,18 +24,14 @@ public final class TiepDonReadKiemToan {
     }
 
     public static boolean sameActor(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return context != null && context.isValid() && actor != null
-                && context.employeeId() == actor.employeeId() && context.roleId() == actor.roleId()
-                && Objects.equals(context.roleCode(), actor.roleCode())
-                && context.facilityId() == actor.facilityId()
-                && context.departmentId() == actor.departmentId();
+        return HandlerQuyenHoTro.isSameActor(context, actor);
     }
 
-    public static void success(KiemToanWriteCongKetNoi audit, KiemToanTacNhanNguCanh actor, KiemToanHanhDongMa action) {
+    public static void success(KiemToanWriteConnection audit, KiemToanTacNhanNguCanh actor, KiemToanHanhDongMa action) {
         audit.appendIndependently(entry(actor, action, KiemToanKetQua.SUCCESS, null));
     }
 
-    public static void denied(KiemToanWriteCongKetNoi audit, KiemToanTacNhanNguCanh actor, PhanQuyenQuyetDinh decision) {
+    public static void denied(KiemToanWriteConnection audit, KiemToanTacNhanNguCanh actor, PhanQuyenQuyetDinh decision) {
         if (audit == null || actor == null) return;
         KiemToanLyDoMa reason = decision != null && (decision.reasonCode() == PhanQuyenQuyetDinh.ReasonCode.SCOPE_INVALID
                 || decision.reasonCode() == PhanQuyenQuyetDinh.ReasonCode.TARGET_MISMATCH)

@@ -10,12 +10,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.examination.SinhHieu;
@@ -37,6 +37,13 @@ class RecordSinhHieuDauHieuHandlerTest {
     private static final int DEPARTMENT_ID = 8;
     private static final UUID SESSION_ID = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
     private static final UUID CORRELATION_ID = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
+
+    @Test
+    void adminCanRecordVitalSigns() {
+        Fixture fixture = new Fixture(TrangThaiLuotKham.DANG_KHAM);
+        assertTrue(fixture.handler().handle(fixture.command("ADMIN")).isSuccess());
+        assertNotNull(fixture.updated);
+    }
 
     @Test
     void recordsVitalSignsCalculatesBmiAndAuditsWithinTransaction() {
@@ -235,6 +242,8 @@ class RecordSinhHieuDauHieuHandlerTest {
                 visit = null;
             } else {
                 visit = new LuotKham();
+        visit.setMaCoSo(FACILITY_ID);
+        visit.setMaKhoa(DEPARTMENT_ID);
                 visit.setId(VISIT_ID);
                 visit.setTrangThai(state);
             }
@@ -264,7 +273,7 @@ class RecordSinhHieuDauHieuHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements GiaoDichRanhGioi {
+    private static final class TransactionFixture implements TransactionBoundary {
         boolean current;
         int calls;
 
@@ -280,7 +289,7 @@ class RecordSinhHieuDauHieuHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteCongKetNoi {
+    private static final class AuditFixture implements KiemToanWriteConnection {
         private final TransactionFixture transactions;
         boolean inTransaction;
         int independentWrites;

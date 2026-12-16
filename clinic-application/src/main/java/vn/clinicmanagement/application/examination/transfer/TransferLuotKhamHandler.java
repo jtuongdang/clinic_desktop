@@ -5,12 +5,14 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.examination.TransferLyDoMa;
@@ -26,13 +28,13 @@ import java.util.UUID;
 public final class TransferLuotKhamHandler implements CommandHandler<TransferLuotKhamCommand, TransferLuotKhamBienNhan> {
     private final ILuotKhamRepository visitRepository;
     private final IPhongKhamRepository roomRepository;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
     public TransferLuotKhamHandler(ILuotKhamRepository visitRepository,
                                 IPhongKhamRepository roomRepository,
-                                GiaoDichRanhGioi transactions,
-                                KiemToanWriteCongKetNoi audit) {
+                                TransactionBoundary transactions,
+                                KiemToanWriteConnection audit) {
         this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
         this.roomRepository = Objects.requireNonNull(roomRepository, "roomRepository");
         this.transactions = Objects.requireNonNull(transactions, "transactions");
@@ -58,8 +60,16 @@ public final class TransferLuotKhamHandler implements CommandHandler<TransferLuo
         }
         LuotKham visit = visitOpt.get();
 
-        if (visit.getMaCoSo() != context.facilityId()) {
+        if (!HandlerQuyenHoTro.isVisitInScope(context, visit)) {
             return deny(context, command.auditActorContext(), KiemToanLyDoMa.SCOPE_MISMATCH);
+        }
+        if (visit.isEmrLocked()) return KetQua.failure("EMR_LOCKED", "Bệnh án đã khóa, không thể chuyển phòng.");
+        if ("DOCTOR".equals(context.roleCode()) && visit.getMaBacSi() != null
+                && visit.getMaBacSi() != context.employeeId()) {
+            return KetQua.failure("DOCTOR_MISMATCH", "Chỉ bác sĩ phụ trách mới có quyền chuyển phòng khám.");
+        }
+        if (visit.getTrangThai() == TrangThaiLuotKham.CHO_CLS) {
+            return KetQua.failure("WAITING_CLS", "Lượt khám đang chờ cận lâm sàng. Vui lòng xử lý các chỉ định trước khi chuyển phòng.");
         }
         if (visit.isDeleted() || (visit.getTrangThai() != TrangThaiLuotKham.CHO_KHAM && !visit.isActiveExamination())) {
             return KetQua.failure("INVALID_STATE", "Lượt khám không ở trạng thái có thể chuyển phòng.");
@@ -93,6 +103,13 @@ public final class TransferLuotKhamHandler implements CommandHandler<TransferLuo
         var previousDepartment = visit.getKhoa();
         var previousRoomEntity = visit.getPhongKham();
         String previousReason = visit.getLyDoChuyenTuyen();
+        var previousDoctor = visit.getMaBacSi();
+        var previousDoctorEntity = visit.getBacSi();
+        var previousStatus = visit.getTrangThai();
+        var previousDirection = visit.getHuongXuTri();
+        var previousStart = visit.getThoiGianBatDauKham();
+        var previousEnd = visit.getThoiGianKetThucKham();
+        var previousFollowUp = visit.getNgayHenTaiKham();
         KetQua<TransferLuotKhamBienNhan> result;
         try {
             result = transactions.inTransaction(() -> {
@@ -101,6 +118,13 @@ public final class TransferLuotKhamHandler implements CommandHandler<TransferLuo
                     visit.setMaPhongKham(command.destinationRoomId());
                     visit.setKhoa(destinationRoom.getKhoa());
                     visit.setPhongKham(destinationRoom);
+                    visit.setMaBacSi(null);
+                    visit.setBacSi(null);
+                    visit.setTrangThai(TrangThaiLuotKham.CHO_KHAM);
+                    visit.setHuongXuTri(vn.clinicmanagement.domain.common.enums.HuongXuTri.CHUYEN_CHUYEN_KHOA);
+                    visit.setThoiGianBatDauKham(null);
+                    visit.setThoiGianKetThucKham(null);
+                    visit.setNgayHenTaiKham(null);
                     applyTransferReason(visit, reasonCode, command.transferNote());
                     visitRepository.update(visit);
 
@@ -139,6 +163,13 @@ public final class TransferLuotKhamHandler implements CommandHandler<TransferLuo
             visit.setKhoa(previousDepartment);
             visit.setPhongKham(previousRoomEntity);
             visit.setLyDoChuyenTuyen(previousReason);
+            visit.setMaBacSi(previousDoctor);
+            visit.setBacSi(previousDoctorEntity);
+            visit.setTrangThai(previousStatus);
+            visit.setHuongXuTri(previousDirection);
+            visit.setThoiGianBatDauKham(previousStart);
+            visit.setThoiGianKetThucKham(previousEnd);
+            visit.setNgayHenTaiKham(previousFollowUp);
         }
         return result != null ? result : KetQua.failure("TRANSFER_FAILED", "Không nhận được kết quả chuyển phòng khám.");
     }
@@ -160,24 +191,7 @@ public final class TransferLuotKhamHandler implements CommandHandler<TransferLuo
                                               KiemToanTacNhanNguCanh auditActor,
                                               KiemToanLyDoMa reasonCode) {
         if (context != null && context.isValid()) {
-            try {
-                audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                        context.employeeId(),
-                        context.roleId(),
-                        context.roleCode(),
-                        context.facilityId(),
-                        context.departmentId(),
-                        KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                        null,
-                        null,
-                        KiemToanKetQua.DENIED,
-                        reasonCode,
-                        Instant.now(),
-                        auditActor != null ? auditActor.workstationId() : null,
-                        auditActor != null ? auditActor.correlationId() : UUID.randomUUID()));
-            } catch (RuntimeException ignored) {
-                // Vẫn từ chối yêu cầu nếu thao tác ghi kiểm toán ném ngoại lệ.
-            }
+            HandlerKiemToanHoTro.appendDenied(audit, context, auditActor, null, null, reasonCode);
         }
         return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép thực hiện chuyển phòng khám.");
     }

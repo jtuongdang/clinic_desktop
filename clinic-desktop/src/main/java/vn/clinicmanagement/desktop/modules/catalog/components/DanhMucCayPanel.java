@@ -54,6 +54,7 @@ public final class DanhMucCayPanel extends JPanel {
         add(scroll, BorderLayout.CENTER);
     }
 
+    // Gán đang chọn nhóm danh mục
     public void setSelectedCategory(int index) {
         this.selectedIndex = index;
         for (BranchRow row : rows) {
@@ -63,6 +64,7 @@ public final class DanhMucCayPanel extends JPanel {
         }
     }
 
+    // Bật tắt cây danh mục visibility
     public boolean toggleTreeVisibility() {
         boolean nextVisible = !scroll.isVisible();
         scroll.setVisible(nextVisible);
@@ -99,6 +101,7 @@ public final class DanhMucCayPanel extends JPanel {
             label.addMouseListener(mouse);
         }
 
+        // Vẽ giao diện thành phần
         @Override
         protected void paintComponent(Graphics g) {
             boolean selected = categoryIndex == selectedIndex;
@@ -129,6 +132,7 @@ public final class DanhMucCayPanel extends JPanel {
             children.setOpaque(false);
             children.setAlignmentX(LEFT_ALIGNMENT);
             heading = new JButton(name) {
+                // Vẽ giao diện thành phần
                 @Override
                 protected void paintComponent(Graphics g) {
                     g.setColor(Color.WHITE);
@@ -166,6 +170,7 @@ public final class DanhMucCayPanel extends JPanel {
             add(children);
         }
 
+        // Trả về kích thước hiển thị tối đa
         @Override
         public Dimension getMaximumSize() {
             return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);

@@ -1,4 +1,5 @@
 package vn.clinicmanagement.desktop.modules.billing;
+import vn.clinicmanagement.desktop.modules.billing.dialogs.DanhSachPhieuThuHopThoai;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -28,30 +29,18 @@ class VienPhiMenuTest {
     }
 
     @Test
-    void menuMatchesReferenceStructureAndDispatchesAllItems() {
+    void menuShowsOnlySupportedActionsAndDispatchesEachItem() {
         var selected = new AtomicReference<MucMenu>();
         var menu = new VienPhiMenu(selected::set);
 
-        // 2 top items + "Cấu Hình" + 1 item + "Quản Lý" + 6 items + 1 footer item = 12 components
-        assertEquals(12, menu.getComponentCount());
-
-        assertEquals("Quản Lý Viện Phí", ((JMenuItem) menu.getComponent(0)).getText());
-        assertEquals("Chốt Số Liệu Phiếu Thu", ((JMenuItem) menu.getComponent(1)).getText());
-        assertEquals("Cấu Hình", ((JLabel) menu.getComponent(2)).getText());
-        assertEquals("Tùy Chọn", ((JMenuItem) menu.getComponent(3)).getText());
-        assertEquals("Quản Lý", ((JLabel) menu.getComponent(4)).getText());
-        assertEquals("Danh Sách Phiếu Thu", ((JMenuItem) menu.getComponent(5)).getText());
-        assertEquals("Danh Sách Sổ Thu Tiền", ((JMenuItem) menu.getComponent(6)).getText());
-        assertEquals("Chọn Sổ Thu Tiền", ((JMenuItem) menu.getComponent(7)).getText());
-        assertEquals("Lọc Khoa Phòng", ((JMenuItem) menu.getComponent(8)).getText());
-        assertEquals("Màn Hình Chờ", ((JMenuItem) menu.getComponent(9)).getText());
-        assertEquals("Cấu Hình Phát Loa", ((JMenuItem) menu.getComponent(10)).getText());
-        assertEquals("Hóa Đơn Điện Tử", ((JMenuItem) menu.getComponent(11)).getText());
-
-        int[] itemIndices = {0, 1, 3, 5, 6, 7, 8, 9, 10, 11};
-        for (int i = 0; i < itemIndices.length; i++) {
-            ((JMenuItem) menu.getComponent(itemIndices[i])).doClick();
-            assertEquals(MucMenu.values()[i], selected.get());
+        List<String> expected = List.of("Tổng Hợp Hóa Đơn Đã Tải", "Tùy Chọn", "Danh Sách Phiếu Thu",
+                "Lọc Khoa Phòng", "Danh Sách Hóa Đơn Còn Nợ");
+        assertEquals(expected.size(), menu.getComponentCount());
+        for (int index = 0; index < expected.size(); index++) {
+            var item = (JMenuItem) menu.getComponent(index);
+            assertEquals(expected.get(index), item.getText());
+            item.doClick();
+            assertEquals(MucMenu.values()[index], selected.get());
         }
     }
 
@@ -84,10 +73,10 @@ class VienPhiMenuTest {
             }
         };
 
-        VienPhiHoaDonManHinh[] screen = new VienPhiHoaDonManHinh[1];
+        VienPhiHoaDonDesktop[] screen = new VienPhiHoaDonDesktop[1];
         DanhSachPhieuThuHopThoai[] receiptPanel = new DanhSachPhieuThuHopThoai[1];
         SwingUtilities.invokeAndWait(() -> {
-            screen[0] = new VienPhiHoaDonManHinh();
+            screen[0] = new VienPhiHoaDonDesktop();
             screen[0].setReceiptReadPort(fakePort);
             receiptPanel[0] = screen[0].createReceiptListPanel();
         });

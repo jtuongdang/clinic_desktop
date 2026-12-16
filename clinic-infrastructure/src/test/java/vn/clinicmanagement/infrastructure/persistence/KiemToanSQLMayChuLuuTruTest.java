@@ -3,6 +3,7 @@ package vn.clinicmanagement.infrastructure.persistence;
 import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
 
 import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.service.ChiDinhDichVuRepository;
 
 import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonHangDoiRepository;
 
@@ -17,7 +18,7 @@ import vn.clinicmanagement.infrastructure.persistence.facility.PhongKhamReposito
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenYeuCau;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
@@ -98,7 +99,7 @@ class KiemToanSQLMayChuLuuTruTest {
 
         configureSyntheticDatabase(databaseName);
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             assertEquals(
                     databaseName,
                     queryString(connection, "SELECT DB_NAME()"),
@@ -114,7 +115,7 @@ class KiemToanSQLMayChuLuuTruTest {
             throw new AssertionError("DatabaseMigrationRunner reported a migration failure");
         }
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             assertMigrationAndAppendOnlyBehavior(connection);
         } catch (SQLException exception) {
             throw new AssertionError(
@@ -131,6 +132,14 @@ class KiemToanSQLMayChuLuuTruTest {
         ReceptionServices services = ReceptionServices.create();
         PhongKham room = services.rooms().getActiveRooms().stream().findFirst()
                 .orElseThrow(() -> new AssertionError("No active seeded clinic room is available"));
+        int serviceId;
+        try (Connection connection = SqlConnection.getConnection()) {
+            serviceId = queryInt(connection, """
+                    SELECT MIN(id) FROM dbo.DanhMucDichVu
+                    WHERE loaiDichVu IN ('KHAM','KHAM_BENH') AND hoatDong=1 AND isDeleted=0
+                    """);
+        }
+        assertTrue(serviceId > 0, "A seeded consultation service is required");
         AuthorizationFixture actor = resolveSyntheticActor(room);
         PhanQuyenNguCanh authorizationContext = actor.authorizationContext();
         KiemToanTacNhanNguCanh actorContext = actor.auditActorContext();
@@ -172,6 +181,7 @@ class KiemToanSQLMayChuLuuTruTest {
                             patient,
                             insurance,
                             room.getId(),
+                            serviceId,
                             "WALK_IN",
                             "Synthetic audit rollback test",
                             DoiTuongKham.BHYT,
@@ -209,7 +219,7 @@ class KiemToanSQLMayChuLuuTruTest {
                     "Generated patient ID prior to transaction rollback must be positive"
             );
 
-            try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+            try (Connection connection = SqlConnection.getConnection()) {
                 assertEquals(
                         0,
                         queryCountByIntOrString(
@@ -263,7 +273,7 @@ class KiemToanSQLMayChuLuuTruTest {
                     queue.stream().anyMatch(item -> item.patientId() == generatedPatientIdBeforeRollback),
                     "Rolled-back synthetic registration must not appear in the reception queue"
             );
-            try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+            try (Connection connection = SqlConnection.getConnection()) {
                 assertEquals(1, querySuccessfulAuditCount(connection, "PATIENT_SEARCH", actorContext.correlationId()),
                         "Protected patient search must persist its successful read audit");
                 assertEquals(1, querySuccessfulAuditCount(connection, "PATIENT_VIEW", actorContext.correlationId()),
@@ -275,7 +285,7 @@ class KiemToanSQLMayChuLuuTruTest {
             }
         }
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             assertEquals(
                     0,
                     queryCountByString(
@@ -319,8 +329,8 @@ class KiemToanSQLMayChuLuuTruTest {
         String credentialValue = requiredProperty(properties, "db." + "password");
         String selectedUrl = selectDatabase(baseUrl, databaseName);
 
-        CoSoDuLieuKetNoi.setConnectionString("");
-        CoSoDuLieuKetNoi.configure(selectedUrl, username, credentialValue);
+        SqlConnection.setConnectionString("");
+        SqlConnection.configure(selectedUrl, username, credentialValue);
     }
 
     private static Properties loadLocalProperties() {
@@ -392,8 +402,7 @@ class KiemToanSQLMayChuLuuTruTest {
     }
 
     private static void assertMigrationAndAppendOnlyBehavior(Connection connection) throws SQLException {
-        assertEquals(
-                List.of(
+        List<String> requiredMigrations = List.of(
                         "V1__Initial_Clinic_Schema.sql",
                         "V2__Seed_Initial_Data.sql",
                         "V3__Repair_Demo_Account_Passwords.sql",
@@ -403,15 +412,9 @@ class KiemToanSQLMayChuLuuTruTest {
                         "V7__Harden_Permission_Matrix_Defaults.sql",
                         "V8__Seed_Approved_Permission_Grants.sql",
                         "V9__Enforce_Active_Patient_Facility_Uniqueness.sql"
-                ),
-                queryMigrationRecords(connection),
-                "All V1-V9 migrations must be recorded as successful"
-        );
-        assertEquals(
-                57,
-                queryInt(connection, "SELECT COUNT(*) FROM MaTranPhanQuyen WHERE isDeleted = 0"),
-                "V8 must seed the 57 owner-approved active grants"
-        );
+                );
+        assertTrue(queryMigrationRecords(connection).containsAll(requiredMigrations),
+                "All V1-V9 migrations must be recorded as successful");
         assertEquals(
                 0,
                 queryInt(connection,
@@ -422,11 +425,12 @@ class KiemToanSQLMayChuLuuTruTest {
         assertEquals(
                 0,
                 queryInt(connection,
-                        "SELECT COUNT(*) FROM MaTranPhanQuyen WHERE isDeleted = 0 "
-                                + "AND ((phanHe = 'AUDIT' AND hanhDong = 'AUDIT_READ') "
-                                + "OR (phanHe = 'CLS' AND hanhDong = 'DUYET') "
-                                + "OR (phanHe = 'PRESCRIPTION' AND hanhDong = 'DUYET'))"),
-                "V8 must keep audit-read and unresolved approval actions default-deny"
+                        "SELECT COUNT(*) FROM MaTranPhanQuyen m JOIN VaiTro v ON v.id=m.maVaiTro "
+                                + "WHERE m.isDeleted=0 AND m.duocPhep=1 "
+                                + "AND ((m.phanHe IN ('AUDIT', 'SYSTEM') AND m.hanhDong='AUDIT_READ' "
+                                + "AND NOT (m.phanHe='SYSTEM' AND v.tenVaiTro='ADMIN')) "
+                                + "OR (m.phanHe IN ('CLS', 'PRESCRIPTION') AND m.hanhDong='DUYET' AND v.tenVaiTro<>'ADMIN'))"),
+                "Later ADMIN grants must not enable audit-read or approval for other roles"
         );
         assertEquals(
                 2,
@@ -542,7 +546,7 @@ class KiemToanSQLMayChuLuuTruTest {
             throws SQLException {
         int facilityId = room.getKhoa().getCoSo().getId();
         int departmentId = room.getKhoa().getId();
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             int employeeId = queryInt(
                     connection,
                     "SELECT TOP 1 id FROM NhanVien WHERE hoatDong = 1 AND isDeleted = 0 ORDER BY id"
@@ -579,7 +583,7 @@ class KiemToanSQLMayChuLuuTruTest {
 
     private static void installTemporaryPatientCreatedRejectTrigger(UUID correlationId) throws SQLException {
         String correlationLiteral = correlationId.toString();
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             if (queryCountByString(
                     connection,
                     "SELECT COUNT(*) FROM sys.triggers WHERE name = ?",
@@ -604,7 +608,7 @@ class KiemToanSQLMayChuLuuTruTest {
                 + "        THROW 51001, 'Synthetic PATIENT_CREATED audit insert rejected.', 1;\n"
                 + "    END;\n"
                 + "END;";
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              Statement statement = connection.createStatement()) {
             statement.execute(triggerSql);
         }
@@ -613,7 +617,7 @@ class KiemToanSQLMayChuLuuTruTest {
     private static void dropTemporaryPatientCreatedRejectTrigger() throws SQLException {
         String dropSql = "IF OBJECT_ID(N'dbo." + TEMPORARY_REJECT_TRIGGER + "', N'TR') IS NOT NULL "
                 + "DROP TRIGGER dbo." + TEMPORARY_REJECT_TRIGGER + ";";
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              Statement statement = connection.createStatement()) {
             statement.execute(dropSql);
         }
@@ -699,33 +703,32 @@ class KiemToanSQLMayChuLuuTruTest {
             PhanQuyenDichVu authorization) {
 
         private static ReceptionServices create() {
-            JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-            JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy(unitOfWork);
-            JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
-            BenhNhanRepository patients = new BenhNhanRepository(connections, unitOfWork);
-            BenhNhanCoSoRepository patientFacilities = new BenhNhanCoSoRepository(connections, unitOfWork);
-            BaoHiemRepository insurance = new BaoHiemRepository(connections, unitOfWork);
+            JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy();
+            JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
+            BenhNhanRepository patients = new BenhNhanRepository(connections);
+            BenhNhanCoSoRepository patientFacilities = new BenhNhanCoSoRepository(connections);
+            BaoHiemRepository insurance = new BaoHiemRepository(connections);
             PhongKhamRepository rooms = new PhongKhamRepository(connections);
-            TiepDonHangDoiRepository queue = new TiepDonHangDoiRepository(connections, unitOfWork);
+            TiepDonHangDoiRepository queue = new TiepDonHangDoiRepository(connections);
             JdbcKiemToanRepository auditPort = new JdbcKiemToanRepository(
-                    connections, unitOfWork, CoSoDuLieuKetNoi::getConnection);
+                    connections, SqlConnection::getConnection);
             AtomicReference<AuthorizationFixture> authorizationContext = new AtomicReference<>();
-            HoatDongPhienCongKetNoi activeSessions = sessionId -> {
+            HoatDongPhienConnection activeSessions = sessionId -> {
                 AuthorizationFixture fixture = authorizationContext.get();
                 if (fixture == null || !sessionId.equals(fixture.sessionId())) return Optional.empty();
                 PhanQuyenNguCanh context = fixture.authorizationContext();
-                return Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(sessionId, context.employeeId(),
+                return Optional.of(new HoatDongPhienConnection.ActiveSession(sessionId, context.employeeId(),
                         context.roleId(), context.roleCode(), context.facilityId(), context.departmentId(),
                         true, true, true));
             };
             INhanVienRepository syntheticEmployees = syntheticEmployeeRepository(authorizationContext);
             PhanQuyenDichVu authorization = new PhanQuyenDichVu(activeSessions,
                     syntheticEmployees,
-                    new HeThongRepository(connections, unitOfWork));
+                    new HeThongRepository(connections));
             return new ReceptionServices(
                     rooms,
                     new RegisterBenhNhanHandler(patients, patientFacilities, insurance, rooms, queue, transactions,
-                            auditPort, authorization),
+                            auditPort, authorization, new ChiDinhDichVuRepository(connections)),
                     new SearchBenhNhanHandler(patients, insurance, authorization, auditPort),
                     new GetTiepDonHangDoiHandler(queue, authorization, auditPort),
                     authorizationContext,

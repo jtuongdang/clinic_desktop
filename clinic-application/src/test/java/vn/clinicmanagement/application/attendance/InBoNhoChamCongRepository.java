@@ -1,9 +1,9 @@
 package vn.clinicmanagement.application.attendance;
 
-import vn.clinicmanagement.domain.identity.CaTruc;
-import vn.clinicmanagement.domain.identity.ChamCong;
-import vn.clinicmanagement.domain.identity.DieuChinhChamCong;
-import vn.clinicmanagement.domain.identity.LichLamViec;
+import vn.clinicmanagement.domain.attendance.CaTruc;
+import vn.clinicmanagement.domain.attendance.ChamCong;
+import vn.clinicmanagement.domain.attendance.DieuChinhChamCong;
+import vn.clinicmanagement.domain.attendance.LichLamViec;
 
 import java.time.LocalDate;
 import java.util.ArrayList;

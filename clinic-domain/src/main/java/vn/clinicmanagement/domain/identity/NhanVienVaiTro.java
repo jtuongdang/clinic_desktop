@@ -1,7 +1,7 @@
 package vn.clinicmanagement.domain.identity;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 
-public class NhanVienVaiTro extends CoSoThucThe<Integer> {
+public class NhanVienVaiTro extends BaseEntity<Integer> {
     private int maNhanVien;
     private int maVaiTro;
     public NhanVienVaiTro() {}

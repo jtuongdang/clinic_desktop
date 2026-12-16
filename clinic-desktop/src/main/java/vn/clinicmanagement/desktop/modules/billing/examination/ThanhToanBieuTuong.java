@@ -6,7 +6,9 @@ import java.awt.geom.*;
 
 record ThanhToanBieuTuong(Kind kind,int size) implements Icon {
     enum Kind {MENU,PRINT,REFRESH,DOCUMENT,XML,INSURANCE,SEARCH,IMAGE,SHIELD,COINS,CART,GIFT,CANCEL,COPY,SWAP,SPLIT,MERGE,PERCENT,TAG,CALCULATOR,EDIT,HISTORY,INFO,BARCODE,PREVIOUS,NEXT,CHECK}
+    // Trả về chiều rộng biểu tượng
     public int getIconWidth(){return size;}public int getIconHeight(){return size;}
+    // Vẽ biểu tượng trên giao diện
     public void paintIcon(Component c,Graphics graphics,int x,int y){
         Graphics2D g=(Graphics2D)graphics.create();g.translate(x,y);g.scale(size/32.0,size/32.0);g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setColor(new Color(0,112,214));g.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         switch(kind){

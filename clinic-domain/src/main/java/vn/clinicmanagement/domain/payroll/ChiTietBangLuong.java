@@ -1,8 +1,8 @@
 package vn.clinicmanagement.domain.payroll;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import java.math.BigDecimal;
 
-public class ChiTietBangLuong extends CoSoThucThe<Integer> {
+public class ChiTietBangLuong extends BaseEntity<Integer> {
     private int maBangLuong;
     private String loaiKhoan = "";
     private String tenKhoan = "";

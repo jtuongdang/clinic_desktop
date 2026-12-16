@@ -3,7 +3,7 @@ package vn.clinicmanagement.application.billing;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.billing.payer.ChangeChiTietHoaDonDoiTuongCommand;
@@ -13,7 +13,6 @@ import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuHoanTra;
 import vn.clinicmanagement.domain.billing.PhieuThu;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;
 import vn.clinicmanagement.domain.common.enums.TrangThaiHoaDon;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
@@ -90,8 +89,8 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
         return inv;
     }
 
-    static ThanhToanDichVuReadCongKetNoi catalogWithValidCard(int coverageRate) {
-        return new ThanhToanDichVuReadCongKetNoi() {
+    static ThanhToanDichVuReadConnection catalogWithValidCard(int coverageRate) {
+        return new ThanhToanDichVuReadConnection() {
             @Override
             public Map<Integer, NguonDong> getByInvoice(int invoiceId, int visitId, int facilityId) {
                 var at = LocalDateTime.of(2026, 11, 19, 21, 52);
@@ -231,10 +230,9 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
         @Override public void add(HoaDon e) { save(e); }
         @Override public void update(HoaDon e) { save(e); }
         @Override public void delete(HoaDon e) { map.remove(e.getId()); }
-        @Override public IUnitOfWork getUnitOfWork() { return new IUnitOfWork() { public int saveChanges() { return 1; } public boolean saveEntities() { return true; } }; }
     }
 
-    static final class NoopAudit implements KiemToanWriteCongKetNoi {
+    static final class NoopAudit implements KiemToanWriteConnection {
         @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
         @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
         @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}

@@ -22,7 +22,10 @@ public enum DOCXYTeTaiLieuLoai {
         this.description = description;
     }
 
+    // Lấy display tên
     public String getDisplayName() { return displayName; }
+    // Lấy tệp tin prefix
     public String getFilePrefix() { return filePrefix; }
+    // Lấy mô tả
     public String getDescription() { return description; }
 }

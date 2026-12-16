@@ -7,13 +7,14 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.billing.DonThuocVienPhiDongBo;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.LoaiXuatKho;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.inventory.ChiTietXuatKho;
@@ -44,16 +45,16 @@ public final class DispenseDonThuocHandler
     private final IDonThuocRepository prescriptionRepository;
     private final IKhoRepository inventoryRepository;
     private final FEFOPhanBoDichVu fefoService;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
     private final DonThuocVienPhiDongBo billingSync;
 
     public DispenseDonThuocHandler(
             IDonThuocRepository prescriptionRepository,
             IKhoRepository inventoryRepository,
             FEFOPhanBoDichVu fefoService,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi audit) {
+            TransactionBoundary transactions,
+            KiemToanWriteConnection audit) {
         this(prescriptionRepository, inventoryRepository, fefoService, transactions, audit, null);
     }
 
@@ -61,8 +62,8 @@ public final class DispenseDonThuocHandler
             IDonThuocRepository prescriptionRepository,
             IKhoRepository inventoryRepository,
             FEFOPhanBoDichVu fefoService,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi audit,
+            TransactionBoundary transactions,
+            KiemToanWriteConnection audit,
             DonThuocVienPhiDongBo billingSync) {
         this.prescriptionRepository = Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
         this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
@@ -108,6 +109,9 @@ public final class DispenseDonThuocHandler
         Optional<Kho> warehouseOpt = inventoryRepository.getKhoById(command.warehouseId());
         if (warehouseOpt.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy kho dược.");
+        }
+        if (warehouseOpt.get().getTrangThai() != vn.clinicmanagement.domain.common.enums.TrangThaiKho.HOAT_DONG) {
+            return KetQua.failure("WAREHOUSE_INACTIVE", "Kho đã ngừng hoạt động. Tải lại danh sách đơn để lấy kho cấp phát.");
         }
 
         KetQua<DispenseDonThuocBienNhan> txResult = transactions.inTransaction(() -> {
@@ -181,6 +185,7 @@ public final class DispenseDonThuocHandler
                     ? savedPhieuXuat.getSoPhieuXuat()
                     : phieuXuat.getSoPhieuXuat();
 
+            prescription.setMaKhoXuat(command.warehouseId());
             prescription.completeDispense(command.pharmacistId());
             prescriptionRepository.update(prescription);
 
@@ -203,54 +208,16 @@ public final class DispenseDonThuocHandler
     }
 
     private static boolean isAuthorized(PhanQuyenNguCanh context) {
-        if (context == null || !context.isValid() || context.roleCode() == null) {
-            return false;
-        }
-        return ALLOWED_ROLES.contains(context.roleCode().trim().toUpperCase(Locale.ROOT));
+        return HandlerQuyenHoTro.hasAnyRole(context, ALLOWED_ROLES);
     }
 
     private void deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        boolean validContext = context != null && context.isValid();
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode().trim().toUpperCase(Locale.ROOT) : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor == null ? null : actor.workstationId(),
-                correlationId(context, actor)));
+        HandlerKiemToanHoTro.appendDenied(audit, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void appendSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int prescriptionId) {
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode().trim().toUpperCase(Locale.ROOT),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.RX_DISPENSED,
-                KiemToanTaiNguyenLoai.PRESCRIPTION,
-                prescriptionId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor == null ? null : actor.workstationId(),
-                correlationId(context, actor)));
-    }
-
-    private static UUID correlationId(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        if (actor != null && actor.correlationId() != null) {
-            return actor.correlationId();
-        }
-        if (context != null && context.sessionId() != null) {
-            return context.sessionId();
-        }
-        return UUID.randomUUID();
+        HandlerKiemToanHoTro.appendIndependent(audit, context, actor,
+                KiemToanHanhDongMa.RX_DISPENSED, KiemToanTaiNguyenLoai.PRESCRIPTION, prescriptionId,
+                KiemToanKetQua.SUCCESS, null);
     }
 }

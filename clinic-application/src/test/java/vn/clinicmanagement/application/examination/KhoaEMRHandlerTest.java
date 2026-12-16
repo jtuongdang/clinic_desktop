@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.*;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
@@ -186,6 +186,8 @@ class KhoaEMRHandlerTest {
                 visit = null;
             } else {
                 visit = new LuotKham();
+        visit.setMaCoSo(FACILITY_ID);
+        visit.setMaKhoa(DEPARTMENT_ID);
                 visit.setId(VISIT_ID);
                 visit.setTrangThai(state);
             }
@@ -214,7 +216,7 @@ class KhoaEMRHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements GiaoDichRanhGioi {
+    private static final class TransactionFixture implements TransactionBoundary {
         boolean current;
         int calls;
 
@@ -230,7 +232,7 @@ class KhoaEMRHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteCongKetNoi {
+    private static final class AuditFixture implements KiemToanWriteConnection {
         private final TransactionFixture transactions;
         boolean inTransaction;
         int independentWrites;

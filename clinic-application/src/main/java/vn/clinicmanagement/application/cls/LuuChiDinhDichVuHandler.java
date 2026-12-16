@@ -28,7 +28,7 @@ public final class LuuChiDinhDichVuHandler {
     public static KetQua<SaveOrdersOutcome> save(YeuCauDichVuHandler orderService,
             GetDichVuTheoLuotKhamHandler getServicesByVisit, ToIntFunction<String> lookupServiceId,
             int currentVisitId, int currentDoctorId, PhanQuyenNguCanh context, String doctorNotes,
-            List<DongChiDinh> itemsToSave) {
+            Integer performingRoomId, List<DongChiDinh> itemsToSave) {
         int savedCount = 0;
         List<DichVuYeuCauDuLieu> savedOrders = new ArrayList<>();
         for (DongChiDinh item : itemsToSave) {
@@ -39,7 +39,7 @@ public final class LuuChiDinhDichVuHandler {
             }
             BigDecimal qty = BigDecimal.valueOf(Math.max(1, item.quantity));
             var cmd = new YeuCauDichVuCommand(currentVisitId, resolvedServiceId, qty,
-                    null, doctorNotes, context, null);
+                    performingRoomId, doctorNotes, context, null);
             KetQua<YeuCauDichVuBienNhan> result = orderService.handle(cmd);
             if (result == null || !result.isSuccess()) {
                 String msg = result == null ? "Không nhận được kết quả lưu."
@@ -54,7 +54,7 @@ public final class LuuChiDinhDichVuHandler {
                     orderId, currentVisitId, resolvedServiceId, item.code, item.name,
                     item.serviceType, currentDoctorId, qty,
                     item.unitPriceValue, "DA_CHI_DINH", null, null, null,
-                    null, null, orderedAt, null, null, List.of()));
+                    performingRoomId, null, orderedAt, null, null, List.of()));
             savedCount++;
         }
 

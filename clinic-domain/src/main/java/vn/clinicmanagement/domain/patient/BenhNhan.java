@@ -1,18 +1,23 @@
 package vn.clinicmanagement.domain.patient;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.GioiTinh;
 import vn.clinicmanagement.domain.common.events.BenhNhanDaDangKySuKien;
+import vn.clinicmanagement.domain.common.valueobjects.DiaChi;
+import vn.clinicmanagement.domain.common.valueobjects.DienThoaiSo;
+import vn.clinicmanagement.domain.common.valueobjects.GiayToCccd;
+import vn.clinicmanagement.domain.common.valueobjects.HoTen;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.billing.HoaDon;
+import vn.clinicmanagement.domain.patient.valueobjects.LienHeKhanCap;
 
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 
-public class BenhNhan extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class BenhNhan extends BaseEntity<Integer> implements IAggregateRoot {
     private String ho = "";
     private String ten = "";
     private LocalDate ngaySinh;
@@ -64,6 +69,44 @@ public class BenhNhan extends CoSoThucThe<Integer> implements ITongHopGoc {
     }
 
     public String getHoTen() { return (ho + " " + ten).trim(); }
+
+    public HoTen getHoTenVO() { return new HoTen(ho, ten); }
+
+    public void capNhatHoTen(HoTen hoTen) {
+        HoTen safe = hoTen != null ? hoTen : HoTen.EMPTY;
+        this.ho = safe.ho() != null ? safe.ho() : "";
+        this.ten = safe.ten() != null ? safe.ten() : "";
+    }
+
+    public DiaChi getDiaChiVO() { return new DiaChi(soNhaThonPho, maXa, diaChi); }
+
+    public void capNhatDiaChi(DiaChi diaChiVO) {
+        DiaChi safe = diaChiVO != null ? diaChiVO : DiaChi.EMPTY;
+        this.soNhaThonPho = safe.soNhaThonPho() != null ? safe.soNhaThonPho() : "";
+        this.maXa = safe.maXa();
+        this.diaChi = safe.diaChiDayDu();
+    }
+
+    public GiayToCccd getGiayToCccd() { return new GiayToCccd(soCCCD, ngayCapCCCD, noiCapCCCD); }
+
+    public void capNhatCccd(GiayToCccd cccd) {
+        GiayToCccd safe = cccd != null ? cccd : GiayToCccd.EMPTY;
+        this.soCCCD = safe.soCccd();
+        this.ngayCapCCCD = safe.ngayCap();
+        this.noiCapCCCD = safe.noiCap() != null ? safe.noiCap() : "";
+    }
+
+    public LienHeKhanCap getLienHeKhanCap() { return new LienHeKhanCap(nguoiLienHeTen, nguoiLienHeDienThoai); }
+
+    public void capNhatLienHeKhanCap(LienHeKhanCap lienHe) {
+        LienHeKhanCap safe = lienHe != null ? lienHe : LienHeKhanCap.EMPTY;
+        this.nguoiLienHeTen = safe.ten();
+        this.nguoiLienHeDienThoai = safe.dienThoai();
+    }
+
+    public DienThoaiSo getDienThoaiSo() {
+        return dienThoai == null || dienThoai.isBlank() ? null : new DienThoaiSo(dienThoai);
+    }
 
     public int getTuoi() {
         if (ngaySinh == null) return 0;

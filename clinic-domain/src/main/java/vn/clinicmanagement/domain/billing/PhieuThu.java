@@ -1,10 +1,10 @@
 package vn.clinicmanagement.domain.billing;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-public class PhieuThu extends CoSoThucThe<Integer> {
+public class PhieuThu extends BaseEntity<Integer> {
     private java.util.UUID requestId;
     public java.util.UUID getRequestId() { return requestId; }
     public void setRequestId(java.util.UUID requestId) { this.requestId = requestId; }

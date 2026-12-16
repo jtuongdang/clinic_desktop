@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.reception.BenhNhanSearchMatHang;
 import vn.clinicmanagement.application.reception.TiepDonReadKiemToan;
 
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
@@ -21,10 +21,10 @@ public final class SearchBenhNhanHandler implements QueryHandler<SearchBenhNhanQ
     private final IBenhNhanRepository patients;
     private final IBaoHiemRepository insuranceCards;
     private final PhanQuyenDichVu authorization;
-    private final KiemToanWriteCongKetNoi audit;
+    private final KiemToanWriteConnection audit;
 
     public SearchBenhNhanHandler(IBenhNhanRepository patients, IBaoHiemRepository insuranceCards,
-                                 PhanQuyenDichVu authorization, KiemToanWriteCongKetNoi audit) {
+                                 PhanQuyenDichVu authorization, KiemToanWriteConnection audit) {
         this.patients = patients;
         this.insuranceCards = insuranceCards;
         this.authorization = authorization;

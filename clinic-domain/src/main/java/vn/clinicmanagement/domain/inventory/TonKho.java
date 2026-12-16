@@ -1,9 +1,11 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.inventory.valueobjects.GiaMatHang;
+import vn.clinicmanagement.domain.inventory.valueobjects.ThongTinLoHang;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-public class TonKho extends CoSoThucThe<Integer> {
+public class TonKho extends BaseEntity<Integer> {
     private int maKho;
     private int maItem;
     private String soLo = "";
@@ -25,6 +27,13 @@ public class TonKho extends CoSoThucThe<Integer> {
     public void setSoLuongTon(BigDecimal soLuongTon) { this.soLuongTon = soLuongTon; }
     public BigDecimal getGiaNhap() { return giaNhap; }
     public void setGiaNhap(BigDecimal giaNhap) { this.giaNhap = giaNhap; }
+    public ThongTinLoHang getThongTinLoHang() { return new ThongTinLoHang(soLo, hanSuDung); }
+    public GiaMatHang getGiaVO() { return new GiaMatHang(giaNhap, giaBan); }
+    public boolean daHetHanTai(LocalDate date) { return getThongTinLoHang().daHetHanTai(date); }
+    public boolean conDuTon(BigDecimal yeuCau) {
+        return yeuCau != null && soLuongTon != null && soLuongTon.compareTo(yeuCau) >= 0;
+    }
+
     public BigDecimal getGiaBan() { return giaBan; }
     public void setGiaBan(BigDecimal giaBan) { this.giaBan = giaBan; }
 }

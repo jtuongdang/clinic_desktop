@@ -7,10 +7,10 @@ import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.Prescription
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
 import vn.clinicmanagement.desktop.modules.examination.components.common.ExaminationUiFactory;
-import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewManHinh;
-import vn.clinicmanagement.desktop.modules.examination.components.tabs.DonThuocYeuCauManHinh.PrescribedDraftItem;
+import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewDesktop;
+import vn.clinicmanagement.desktop.modules.examination.components.tabs.DonThuocYeuCauDesktop.PrescribedDraftItem;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -23,29 +23,35 @@ final class DonThuocDraftModel {
 
     private final List<PrescribedDraftItem> items = new ArrayList<>();
 
+    // Thêm hoặc thay thế
     void addOrReplace(PrescribedDraftItem draft) {
         if (draft == null) return;
         items.add(draft);
     }
 
+    // Xóa tại
     void removeAt(int index) {
         if (index >= 0 && index < items.size()) {
             items.remove(index);
         }
     }
 
+    // Xóa trắng
     void clear() {
         items.clear();
     }
 
+    // Kiểm tra xem có phải trống
     boolean isEmpty() {
         return items.isEmpty();
     }
 
+    // Tính kích thước
     int size() {
         return items.size();
     }
 
+    // Dựng trạng thái tóm tắt nội dung chữ
     String buildStatusSummaryText() {
         if (items.isEmpty()) {
             return "";
@@ -55,6 +61,7 @@ final class DonThuocDraftModel {
                 + " " + last.unit + ") | Đã kê: " + items.size() + " thuốc";
     }
 
+    // Tính toán tổng
     BigDecimal calculateTotal() {
         BigDecimal total = BigDecimal.ZERO;
         for (PrescribedDraftItem d : items) {
@@ -63,6 +70,7 @@ final class DonThuocDraftModel {
         return total;
     }
 
+    // Chuyển sang bảng các dòng
     List<Object[]> toTableRows() {
         List<Object[]> rows = new ArrayList<>(items.size());
         int stt = 1;
@@ -83,6 +91,7 @@ final class DonThuocDraftModel {
         return rows;
     }
 
+    // Dựng prescribe lệnh xử lý
     PrescribeThuocCommand buildPrescribeCommand(
             int visitId,
             int doctorId,
@@ -112,7 +121,7 @@ final class DonThuocDraftModel {
                 visitId,
                 doctorId > 0 ? doctorId : (auth != null ? auth.employeeId() : 1),
                 facilityId > 0 ? facilityId : (auth != null ? auth.facilityId() : 1),
-                1,
+                null,
                 "Kê đơn từ bàn khám",
                 advice,
                 true,
@@ -120,6 +129,7 @@ final class DonThuocDraftModel {
                 auth);
     }
 
+    // Dựng in dữ liệu
     PrescriptionData buildPrintData(
             AdminPatientItem patient,
             String diagnosis,

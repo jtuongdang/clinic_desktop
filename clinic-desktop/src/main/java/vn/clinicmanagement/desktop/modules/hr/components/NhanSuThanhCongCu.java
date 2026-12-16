@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
-import vn.clinicmanagement.application.hr.NhanSuReadPort.PayrollPeriodOption;
+import vn.clinicmanagement.application.hr.NhanSuLuongPort.PayrollPeriodOption;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.ViewSection;
 import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocBieuTuong;
@@ -161,19 +161,26 @@ public final class NhanSuThanhCongCu extends JPanel {
         add(right, BorderLayout.EAST);
     }
 
+    // Lấy cbo tháng
     public JComboBox<Integer> getCboMonth() { return cboMonth; }
+    // Lấy cbo năm
     public JComboBox<Integer> getCboYear() { return cboYear; }
+    // Lấy cbo kỳ
     public JComboBox<PayrollPeriodOption> getCboPeriod() { return cboPeriod; }
+    // Lấy cbo khoa bộ lọc
     public JComboBox<String> getCboDeptFilter() { return cboDeptFilter; }
 
+    // Xử lý đang chọn tháng
     public int selectedMonth() {
         return cboMonth.getSelectedItem() instanceof Integer m ? m : LocalDate.now().getMonthValue();
     }
 
+    // Xử lý đang chọn năm
     public int selectedYear() {
         return cboYear.getSelectedItem() instanceof Integer y ? y : LocalDate.now().getYear();
     }
 
+    // Tạo thanh công cụ nút bấm
     private static JButton createToolbarButton(String text, Icon icon, int width) {
         JButton btn = new JButton(text, icon);
         btn.setVerticalTextPosition(SwingConstants.BOTTOM);

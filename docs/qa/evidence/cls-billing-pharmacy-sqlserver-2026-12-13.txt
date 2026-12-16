@@ -1,0 +1,65 @@
+CLS-E2E-01 — Đối soát SQL Server QA ngày 13/12/2026
+
+Môi trường
+- Java 17, chế độ java.awt.headless=true, SQL Server 2022 (16.0.4225.2).
+- Database biệt lập clinic_qa_cls_20261213, áp dụng 34 migration từ dự án.
+- Dữ liệu tổng hợp cho hai cơ sở, gồm khoa khám và khoa thực hiện riêng.
+  Test ghi qua các handler và repository JDBC trong phạm vi phiên có phân công.
+- Hồi quy OPEN-01 dùng database QA riêng clinic_qa_open01_20261213.
+- Cửa sổ Swing, đầu đọc barcode và máy in ở trạng thái CHƯA CHẠY.
+
+Tái hiện trước sửa
+- 4 ca SQL Server, 1 đạt và 3 thất bại.
+- Bác sĩ tạo được chỉ định ngoài khoa cùng cơ sở và chọn được phòng ngoài
+  cơ sở. Nguyên nhân là đường ghi chưa đối chiếu khoa của lượt và cơ sở
+  của phòng thực hiện.
+- Kỹ thuật viên ngoài phạm vi vẫn ghi được bản nháp kết quả. Chốt tiêu hao
+  chỉ chạy khi duyệt và không bao phủ đường lưu nháp.
+- Trả được kết quả khi trạng thái còn DA_CHI_DINH. Câu lệnh cập nhật chưa
+  yêu cầu trạng thái đã duyệt.
+
+Kết quả sau sửa
+- rejectsOrderWritesOutsideCurrentFacilityOrDepartment — PASS. Cùng cơ sở
+  nhưng khác khoa, khác cơ sở và phòng ngoài cơ sở đều bị từ chối.
+- rejectsDraftResultWritesOutsidePerformingDepartmentOrFacility — PASS.
+  Cả lưu nháp và ghi kết quả bị chặn khi sai cơ sở/khoa, sai vai trò hoặc
+  dùng phiên cũ. Không có kết quả được lưu từ các yêu cầu bị chặn.
+- rejectsReleaseBeforeApproval — PASS. Yêu cầu trả quá sớm bị từ chối và
+  chỉ định giữ trạng thái DA_CHI_DINH.
+- specimenBarcodeGroupWritesOnlyLinesBelongingToThePerformingDepartment
+  — PASS. Barcode sai, phạm vi sai và lấy mẫu lặp bị từ chối. Trong ba
+  dòng chung barcode, chỉ hai dòng thuộc khoa được phân công được cập nhật.
+- verifiesCancellationAgainstTheRequestingDepartment — PASS. Phòng thực
+  hiện có thể ở khoa khác cùng cơ sở. Hủy ngoài khoa của lượt bị từ chối.
+  Hủy hợp lệ khôi phục đúng số tiền hóa đơn trước khi thêm chỉ định.
+- reportsPendingConsumptionWithoutDecrementWhenCabinetStockIsInsufficient
+  — PASS. Ca thiếu tồn ghi PENDING và không trừ tủ trực.
+- linksSamplingResultConsumptionPaymentAndDispensingOnOneVisit — PASS.
+  Lưu phòng thực hiện qua handler của form, lấy mẫu, thực hiện, duyệt, ghi
+  tiêu hao và trả kết quả trên một lượt. Duyệt lại với cùng số lượng chỉ có
+  một chứng từ tiêu hao. Trả lặp bị từ chối. Thu lặp cùng yêu cầu chỉ ghi
+  một lần. Nhà thuốc từ chối cấp khi chưa thu hoặc thu thiếu. Sau khi thu
+  đủ, cấp đúng một lần. Yêu cầu hoàn khi không có tiền dư trả NO_REFUND_DUE.
+
+Kết quả truy vấn SQL trực tiếp trên lượt tổng hợp đã cấp thuốc
+visit_status|lab_status|sampled|released|result_lines
+DANG_KHAM|DA_CO_KET_QUA|1|1|1
+
+consumption_status|stock_before|quantity_delta|stock_after
+POSTED|10.0000|-2.0000|8.0000
+
+invoice_total|paid_total|receipt_count|refund_count
+170000.00|170000.00|2|0
+
+prescription_status|stock_issue_status|issued_quantity|stock_remaining
+DA_XUAT_HET|DA_XUAT|2.0000|8.0000
+
+Kết quả Maven
+- Bộ tập trung với clinic.qa.cls.sql=true — 78 ca đạt, 0 thất bại, 0 lỗi,
+  0 bỏ qua. CanLamSangDenCapThuocSqlServerTest chạy đủ 7 ca trên SQL Server.
+- Hồi quy SQL Server OPEN-01 với clinic.qa.open01.sql=true và
+  clinic.print.sql=true — KhamBenhOpen01SqlServerTest 6/6,
+  PhieuDangKyKhamSQLMayChuTest 1/1.
+- Toàn dự án với mvn -o -B -Djava.awt.headless=true clean verify — BUILD
+  SUCCESS. Tổng Surefire 1.460 ca qua 268 báo cáo, 1.402 đạt, 58 bỏ qua,
+  0 thất bại và 0 lỗi. Các ca SQL yêu cầu cờ riêng ở chế độ này.

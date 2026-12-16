@@ -12,11 +12,11 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("ClinicReportPanel UI Preservation Tests")
 class PhongKhamBaoCaoManHinhGiaoDienBaoToanTest {
 
-    private PhongKhamBaoCaoManHinh panel;
+    private PhongKhamBaoCaoDesktop panel;
 
     @BeforeEach
     void setUp() {
-        panel = new PhongKhamBaoCaoManHinh();
+        panel = new PhongKhamBaoCaoDesktop();
     }
 
     @Test

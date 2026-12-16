@@ -11,7 +11,7 @@ import java.awt.event.KeyEvent;
 
 /**
  * Hộp thoại thông báo xác nhận chuyển phòng khám:
- * "EHC - Thông Báo"
+ * "JTuongTech - Thông Báo"
  * Khớp 100% media_1793381484099_6087d085.jpg:
  * - Icon hỏi chấm (?) tròn màu xanh dương
  * - Nội dung:
@@ -26,10 +26,11 @@ public class TransferPhongConfirmHopThoai extends JDialog {
     private boolean confirmed = false;
 
     public TransferPhongConfirmHopThoai(Window owner) {
-        super(owner, "EHC - Thông Báo", ModalityType.APPLICATION_MODAL);
+        super(owner, "JTuongTech - Thông Báo", ModalityType.APPLICATION_MODAL);
         initComponents();
     }
 
+    // Hiển thị xác nhận
     public static boolean showConfirm(Component parent) {
         Window win = parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
         TransferPhongConfirmHopThoai dlg = new TransferPhongConfirmHopThoai(win);
@@ -37,10 +38,12 @@ public class TransferPhongConfirmHopThoai extends JDialog {
         return dlg.isConfirmed();
     }
 
+    // Kiểm tra xem có phải confirmed
     public boolean isConfirmed() {
         return confirmed;
     }
 
+    // Khởi tạo các thành phần giao diện
     private void initComponents() {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(false);
@@ -59,6 +62,7 @@ public class TransferPhongConfirmHopThoai extends JDialog {
 
         // Phím Esc để đóng (Không), phím Enter để chọn Có
         addKeyListener(new KeyAdapter() {
+            // Xử lý khi người dùng nhấn phím
             @Override
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
@@ -160,6 +164,7 @@ public class TransferPhongConfirmHopThoai extends JDialog {
         @Override public int getIconWidth() { return size; }
         @Override public int getIconHeight() { return size; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -196,6 +201,7 @@ public class TransferPhongConfirmHopThoai extends JDialog {
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -215,6 +221,7 @@ public class TransferPhongConfirmHopThoai extends JDialog {
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();

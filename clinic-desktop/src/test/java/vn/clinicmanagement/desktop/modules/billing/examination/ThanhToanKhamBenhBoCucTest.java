@@ -30,9 +30,9 @@ class ThanhToanKhamBenhBoCucTest {
     static HoaDonDuLieu invoice(){return new HoaDonDuLieu(1,"214332",1,2,1,LocalDateTime.now(),n("343300"),n("104100"),n("200000"),BigDecimal.ZERO,BigDecimal.ZERO,"",n("239200"),BigDecimal.ZERO,n("39200"),TrangThaiHoaDon.CHO_THANH_TOAN,"",List.of(),List.of());}
     @Test void geometrySearchGroupsAndContextMenu() throws Exception {
         SwingUtilities.invokeAndWait(()->{
-            com.formdev.flatlaf.FlatLightLaf.setup();var panel=new ThanhToanKhamBenhManHinh(sample());
+            com.formdev.flatlaf.FlatLightLaf.setup();var panel=new ThanhToanKhamBenhDesktop(sample());
             for(int[] size:new int[][]{{1586,962},{1366,736},{1440,824}}){panel.setSize(size[0],size[1]);layout(panel);layout(panel);
-                assertEquals(284*size[0]/1586.0,find(panel,"payment.sidebar").getWidth(),2);assertEquals(64*size[0]/1586.0,find(panel,"payment.toolbar").getHeight(),2);
+                assertEquals(238,find(panel,"payment.sidebar").getWidth(),2);assertEquals(62,find(panel,"payment.toolbar").getHeight(),2);
                 assertEquals(5,panel.getServiceTable().getRowCount());assertEquals(9,panel.getServiceTable().getColumnCount());assertTrue(panel.getServiceTable().getTableHeader().getHeight()>20);
                 panel.getServiceTable().setRowSelectionInterval(4,4);var image=new BufferedImage(size[0],size[1],BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();panel.paint(g);
                 if(size[0]==1586){JPopupMenu popup=panel.getServicePopup();popup.setSize(popup.getPreferredSize());layout(popup);Graphics2D menu=(Graphics2D)g.create();menu.translate(700,244);popup.printAll(menu);menu.dispose();}
@@ -40,7 +40,7 @@ class ThanhToanKhamBenhBoCucTest {
             }
             panel.getSearchField().setText("sieu am");assertEquals(1,panel.getServiceTable().getRowCount());panel.getSearchField().setText("");
             JTree tree=panel.getCostTree();var root=(DefaultMutableTreeNode)tree.getModel().getRoot();var category=(DefaultMutableTreeNode)root.getChildAt(1);tree.setSelectionPath(new TreePath(((DefaultMutableTreeNode)category.getChildAt(1)).getPath()));assertEquals(2,panel.getServiceTable().getRowCount());
-            assertFalse(panel.getServiceTable().isCellEditable(0,0));assertTrue(panel.getServicePopup().getComponentCount()>19);
+            assertFalse(panel.getServiceTable().isCellEditable(0,0));assertEquals(10,panel.getServicePopup().getComponentCount());
             panel.bindData(null);assertEquals(0,panel.getServiceTable().getRowCount());
         });
     }
@@ -57,7 +57,7 @@ class ThanhToanKhamBenhBoCucTest {
                     new Dong(2,at,"XN_CTM","Xét nghiệm máu","Xét nghiệm","Thu phí","Bệnh nhân tự trả",n("42000"),"Lần",BigDecimal.ONE,n("85000"),n("85000"),"Xét nghiệm","Khoa Khám Bệnh","Đặng J Tường",true));
             var inv=new HoaDonDuLieu(1,"VP-2",1,2,1,at,n("185000"),BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,"",n("185000"),n("185000"),BigDecimal.ZERO,TrangThaiHoaDon.DA_THANH_TOAN,"",List.of(),List.of());
             var data=new ThanhToanKhamBenhDuLieu("BN TEST","BN-1","2000","26","Nữ","","",0,"","VP-2",inv,rows,Map.of(),"");
-            var panel=new ThanhToanKhamBenhManHinh(data);
+            var panel=new ThanhToanKhamBenhDesktop(data);
             JTree tree=panel.getCostTree();var root=(DefaultMutableTreeNode)tree.getModel().getRoot();
             var doctorNode=(DefaultMutableTreeNode)root.getChildAt(4);
             assertEquals(2,doctorNode.getChildCount());
@@ -70,7 +70,7 @@ class ThanhToanKhamBenhBoCucTest {
     }
     @Test void contextMenuSwitchesLinePayerBetweenThuPhiBhytAndMienPhi() throws Exception {
         SwingUtilities.invokeAndWait(()->{
-            var panel=new ThanhToanKhamBenhManHinh(sample());
+            var panel=new ThanhToanKhamBenhDesktop(sample());
             panel.getServiceTable().setRowSelectionInterval(0,0);
             assertEquals("Thu phí",panel.getServiceTable().getValueAt(0,5));
             panel.changeSelectedLinePayer("BHYT","Chuyển đối tượng BHYT");

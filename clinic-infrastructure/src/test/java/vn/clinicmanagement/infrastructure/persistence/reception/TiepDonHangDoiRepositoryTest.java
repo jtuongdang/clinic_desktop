@@ -6,10 +6,9 @@ import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -74,10 +73,9 @@ class TiepDonHangDoiRepositoryTest {
     @Test
     void doctorQueueBindsRequestedDateAndExactTeamScopeAndMapsSyntheticRow() throws Exception {
         SyntheticDoctorQueueJdbc jdbc = new SyntheticDoctorQueueJdbc();
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
-        JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections, unitOfWork);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
+        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
+        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
         LocalDate date = LocalDate.of(2026, 11, 6);
 
         List<TiepDonHangDoiMatHang> items = withSyntheticStandaloneConnection(
@@ -94,7 +92,8 @@ class TiepDonHangDoiRepositoryTest {
         assertEquals(5, item.queueNumber());
         assertEquals("05", item.queueNumberDisplay());
         assertEquals("CHO_CLS", item.status());
-        assertEquals(LocalDateTime.of(2026, 11, 6, 8, 30), item.registeredAt());
+        assertEquals(LocalDateTime.of(2026, 11, 5, 8, 30), item.registeredAt());
+        assertEquals(date, item.visitDate());
         assertEquals(TiepDonHangDoiRepository.activeDoctorQueueSql(), jdbc.statement.sql);
         assertEquals(date, jdbc.statement.bindings.get(1));
         assertEquals(3, jdbc.statement.bindings.get(2));
@@ -117,17 +116,15 @@ class TiepDonHangDoiRepositoryTest {
     @Test
     void transactionalRegisterVisitRecordsOneUnitOfWorkChangeAndMapsSyntheticVisit() {
         SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(4, 208);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
-        JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections, unitOfWork);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
+        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
+        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
 
         KetQua<LuotKham> result = transactions.inTransaction(() -> {
             assertTrue(connections.isTransactionActive());
             LuotKham registered = repository.registerVisit(
                     37, 2, 12, 104, " TAI_KHAM ", " Kiem tra dinh ky ", DoiTuongKham.THU_PHI, false, 15);
             assertEquals(0, jdbc.closes);
-            assertEquals(1, unitOfWork.saveChanges());
             return KetQua.success(registered);
         });
 
@@ -142,27 +139,22 @@ class TiepDonHangDoiRepositoryTest {
         assertEquals(0, jdbc.rollbacks);
         assertEquals(1, jdbc.closes);
         assertFalse(connections.isTransactionActive());
-        assertEquals(0, unitOfWork.saveChanges());
     }
 
     @Test
     void standaloneRegisterVisitRecordsZeroUnitOfWorkChangesPreservesAutocommitLeaseAndMapsSyntheticVisit()
             throws Exception {
         SyntheticReceptionJdbc standaloneJdbc = new SyntheticReceptionJdbc(7, 302);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
         JdbcGiaoDichQuanLy transactions = transactionManager(
-                unitOfWork, new SyntheticReceptionJdbc(99, 999).connection);
-        JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections, unitOfWork);
+                new SyntheticReceptionJdbc(99, 999).connection);
+        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
+        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
 
         LuotKham visit = withSyntheticStandaloneConnection(standaloneJdbc.connection, () -> {
             assertFalse(connections.isTransactionActive());
             return repository.registerVisit(
                     41, 3, 18, 205, " KHAM_MOI ", " Kham tong quat ", DoiTuongKham.BHYT, true, 19);
         });
-
-        assertEquals(0, unitOfWork.saveChanges());
-        assertFalse(unitOfWork.saveEntities());
         assertSyntheticVisit(visit, 302, 41, 3, 18, 205, 7, "07",
                 "KHAM_MOI", "Kham tong quat", DoiTuongKham.BHYT, true);
         assertRecordedVisitSql(standaloneJdbc, 41, 3, 18, 205, 7, "07",
@@ -176,10 +168,9 @@ class TiepDonHangDoiRepositoryTest {
     @Test
     void defaultConstructorUsesExplicitClinicZoneClock() {
         SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(1, 100);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
-        JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections, unitOfWork);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
+        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
+        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
 
         assertEquals(TiepDonHangDoiRepository.CLINIC_ZONE, repository.clock().getZone());
     }
@@ -197,12 +188,11 @@ class TiepDonHangDoiRepositoryTest {
             assertFalse(expectedVietnamDate.equals(utcDate));
 
             SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(3, 501);
-            JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-            JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
-            JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
+            JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
+            JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
             Clock utcZonedClock = Clock.fixed(fixedInstant, ZoneId.of("UTC"));
             TiepDonHangDoiRepository repository =
-                    new TiepDonHangDoiRepository(connections, unitOfWork, utcZonedClock);
+                    new TiepDonHangDoiRepository(connections, utcZonedClock);
 
             assertEquals(TiepDonHangDoiRepository.CLINIC_ZONE, repository.clock().getZone());
 
@@ -255,12 +245,11 @@ class TiepDonHangDoiRepositoryTest {
             LocalDateTime expectedVietnamDateTime = LocalDateTime.of(2026, 11, 7, 1, 30, 0);
 
             SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(4, 502);
-            JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-            JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
-            JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
+            JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
+            JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
             Clock utcZonedClock = Clock.fixed(fixedInstant, ZoneId.of("UTC"));
             TiepDonHangDoiRepository repository =
-                    new TiepDonHangDoiRepository(connections, unitOfWork, utcZonedClock);
+                    new TiepDonHangDoiRepository(connections, utcZonedClock);
 
             KetQua<LuotKham> result = transactions.inTransaction(() ->
                     KetQua.success(repository.registerVisit(
@@ -286,10 +275,9 @@ class TiepDonHangDoiRepositoryTest {
     @Test
     void registerVisitWithServiceIdPersistsMaDichVuKham() {
         SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(5, 601);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
-        JdbcKetNoiNhaCungCap connections = new JdbcKetNoiNhaCungCap(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections, unitOfWork);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
+        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
+        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
 
         KetQua<LuotKham> result = transactions.inTransaction(() -> KetQua.success(
                 repository.registerVisit(
@@ -313,9 +301,8 @@ class TiepDonHangDoiRepositoryTest {
     void loiChotGiaRollbackCaLuotDangKy() {
         SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(5, 602);
         jdbc.snapshotRows = 0;
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(uow, jdbc.connection);
-        var repository = new TiepDonHangDoiRepository(new JdbcKetNoiNhaCungCap(transactions), uow);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
+        var repository = new TiepDonHangDoiRepository(new JdbcConnectionProvider(transactions));
         var result = transactions.inTransaction(() -> KetQua.success(repository.registerVisit(
                 55, 1, 1, 12, 11, "Khám bệnh", "", DoiTuongKham.THU_PHI, false, 7)));
         assertTrue(result.isFailure());
@@ -408,12 +395,12 @@ class TiepDonHangDoiRepositoryTest {
             Connection connection, ThrowingSupplier<T> action) throws Exception {
         String syntheticUrl = "jdbc:synthetic:reception-queue-test";
         Driver driver = new SyntheticDriver(syntheticUrl, connection);
-        Field customConnectionField = CoSoDuLieuKetNoi.class.getDeclaredField("CUSTOM_CONNECTION_STRING");
+        Field customConnectionField = SqlConnection.class.getDeclaredField("CUSTOM_CONNECTION_STRING");
         customConnectionField.setAccessible(true);
         String previousConnectionString = (String) customConnectionField.get(null);
         DriverManager.registerDriver(driver);
         try {
-            CoSoDuLieuKetNoi.setConnectionString(syntheticUrl);
+            SqlConnection.setConnectionString(syntheticUrl);
             return action.get();
         } finally {
             customConnectionField.set(null, previousConnectionString);
@@ -422,7 +409,7 @@ class TiepDonHangDoiRepositoryTest {
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
-            JdbcUnitOfWork unitOfWork, Connection connection) {
+            Connection connection) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
@@ -434,9 +421,9 @@ class TiepDonHangDoiRepositoryTest {
                         throw new UnsupportedOperationException(method.getName());
                     });
             Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+                    .getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }
@@ -604,8 +591,12 @@ class TiepDonHangDoiRepositoryTest {
                             default -> throw new SQLException("Unexpected synthetic string column.");
                         };
                         case "getTimestamp" -> "thoiGianTiepNhan".equals(args[0])
-                                ? Timestamp.valueOf(LocalDateTime.of(2026, 11, 6, 8, 30))
+                                ? Timestamp.valueOf(LocalDateTime.of(2026, 11, 5, 8, 30))
                                 : throwUnexpectedColumn();
+                        case "getDate" -> {
+                            assertEquals("ngayKham", args[0]);
+                            yield java.sql.Date.valueOf(LocalDate.of(2026, 11, 6));
+                        }
                         case "close" -> null;
                         case "toString" -> "SyntheticDoctorQueueResultSet";
                         case "hashCode" -> System.identityHashCode(proxy);

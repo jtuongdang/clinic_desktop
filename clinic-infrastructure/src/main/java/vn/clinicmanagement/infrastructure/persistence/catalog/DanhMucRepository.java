@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.catalog;
 
-import vn.clinicmanagement.application.catalog.DanhMucCongKetNoi;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.application.catalog.DanhMucConnection;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -16,12 +16,12 @@ import java.util.Objects;
 /**
  * Repository JDBC cho phân hệ Quản Lý Danh Mục Dùng Chung.
  */
-public final class DanhMucRepository implements DanhMucCongKetNoi {
+public final class DanhMucRepository implements DanhMucConnection {
 
-    private final JdbcKetNoiNhaCungCap connections;
+    private final JdbcConnectionProvider connections;
     private final DecimalFormat currencyFormatter = new DecimalFormat("#,###");
 
-    public DanhMucRepository(JdbcKetNoiNhaCungCap connections) {
+    public DanhMucRepository(JdbcConnectionProvider connections) {
         this.connections = Objects.requireNonNull(connections, "connections");
     }
 

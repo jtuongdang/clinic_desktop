@@ -6,8 +6,7 @@ import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.prescription.ChiTietDonThuoc;
 import vn.clinicmanagement.domain.prescription.DonThuoc;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
@@ -64,10 +63,8 @@ class DonThuocRepositoryTest {
         detailRow.put("itemPrice", new BigDecimal("3357"));
         detailRow.put("itemType", "THUOC");
         jdbc.detailRows = List.of(detailRow);
-
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy tx = transactionManager(uow, jdbc.createConnection());
-        DonThuocRepository repo = new DonThuocRepository(new JdbcKetNoiNhaCungCap(tx), uow);
+        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
+        DonThuocRepository repo = new DonThuocRepository(new JdbcConnectionProvider(tx));
 
         List<DonThuoc> list = tx.inTransaction(() -> KetQua.success(repo.getByLuotKhamId(12)))
                 .getValue().orElseThrow();
@@ -104,10 +101,8 @@ class DonThuocRepositoryTest {
         detail.setDuongDung("Uống");
         detail.setHuongDan("Uống sau ăn");
         rx.setChiTietDonThuocs(List.of(detail));
-
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy tx = transactionManager(uow, jdbc.createConnection());
-        DonThuocRepository repo = new DonThuocRepository(new JdbcKetNoiNhaCungCap(tx), uow);
+        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
+        DonThuocRepository repo = new DonThuocRepository(new JdbcConnectionProvider(tx));
 
         tx.inTransaction(() -> {
             repo.add(rx);
@@ -122,7 +117,7 @@ class DonThuocRepositoryTest {
         assertTrue(jdbc.executedSqls.stream().anyMatch(s -> s.contains("INSERT INTO ChiTietDonThuoc")));
     }
 
-    private static JdbcGiaoDichQuanLy transactionManager(JdbcUnitOfWork unitOfWork, Connection connection) {
+    private static JdbcGiaoDichQuanLy transactionManager(Connection connection) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
@@ -130,9 +125,9 @@ class DonThuocRepositoryTest {
                     supplierType.getClassLoader(),
                     new Class<?>[]{supplierType},
                     (proxy, method, args) -> connection);
-            var constructor = JdbcGiaoDichQuanLy.class.getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+            var constructor = JdbcGiaoDichQuanLy.class.getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }

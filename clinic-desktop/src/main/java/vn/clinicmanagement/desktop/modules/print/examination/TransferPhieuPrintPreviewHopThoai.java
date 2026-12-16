@@ -3,6 +3,8 @@ package vn.clinicmanagement.desktop.modules.print.examination;
 
 import vn.clinicmanagement.desktop.modules.print.billing.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
+import vn.clinicmanagement.desktop.core.docx.DOCXQuanLy;
+import vn.clinicmanagement.desktop.core.docx.DOCXTaiLieu;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -22,28 +24,43 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
 
     public TransferPhieuPrintPreviewHopThoai(Window owner, String patientName, String patientCode, String targetRoom) {
         super(owner, "In - DT_001_A6_Phieukhambent.doc", ModalityType.MODELESS);
-        this.patientName = patientName != null ? patientName : "NGUYỄN ĐÌNH PHONG";
-        this.patientCode = patientCode != null ? patientCode : "22000306";
-        this.targetRoom = targetRoom != null ? targetRoom : "Tầng 2 - A223";
+        this.patientName = patientName != null ? patientName : "";
+        this.patientCode = patientCode != null ? patientCode : "";
+        this.targetRoom = targetRoom != null ? targetRoom : "";
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1100, 720);
         setLocationRelativeTo(owner);
 
-        JPanel mainPanel = createPreviewPanel(patientName, patientCode, targetRoom, () -> {
-            JOptionPane.showMessageDialog(this, "Đang gửi lệnh in tới máy in Microsoft Print to PDF...", "In Phiếu Khám Bệnh", JOptionPane.INFORMATION_MESSAGE);
-        });
+        JPanel mainPanel = createPreviewPanel(patientName, patientCode, targetRoom, null);
 
         setContentPane(mainPanel);
+    }
+
+    // Dựng chuyển phòng khám file Word
+    public static DOCXTaiLieu buildTransferDocx(String patientName, String patientCode, String targetRoom) {
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        DOCXTaiLieu doc = new DOCXTaiLieu();
+        doc.addTwoColumnHeader(
+                facility.upperFacilityName(),
+                "Phiếu chuyển phòng khám",
+                "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
+                "Độc lập - Tự do - Hạnh phúc");
+        doc.addTitle("PHIẾU KHÁM BỆNH / CHUYỂN PHÒNG");
+        doc.addKeyValueParagraph("Họ và tên người bệnh", patientName != null ? patientName : "");
+        doc.addKeyValueParagraph("Mã người bệnh", patientCode != null ? patientCode : "");
+        doc.addKeyValueParagraph("Phòng khám chuyển đến", targetRoom != null ? targetRoom : "");
+        doc.addParagraph("Người bệnh vui lòng mang phiếu này đến đúng phòng khám chỉ định.", false, true, "center", 20);
+        return doc;
     }
 
     /**
      * Tạo Panel hoàn chỉnh cho màn hình xem trước in ấn (dùng cả trong Dialog và Snapshot Render)
      */
     public static JPanel createPreviewPanel(String pName, String pCode, String room, Runnable onPrint) {
-        String name = pName != null ? pName : "NGUYỄN ĐÌNH PHONG";
-        String code = pCode != null ? pCode : "22000306";
-        String targetRoom = room != null ? room : "Tầng 2 - A223";
+        String name = pName != null ? pName : "";
+        String code = pCode != null ? pCode : "";
+        String targetRoom = room != null ? room : "";
 
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBackground(new Color(90, 95, 105));
@@ -67,7 +84,7 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
         btnPrint.setBorder(new LineBorder(new Color(180, 190, 205), 1));
         btnPrint.setFocusPainted(false);
 
-        JLabel lblPrinterIcon = new JLabel(new PrinterBigIcon());
+        JLabel lblPrinterIcon = new JLabel(vn.clinicmanagement.desktop.core.print.PhieuInBieuTuong.printer(28, 28));
         lblPrinterIcon.setHorizontalAlignment(SwingConstants.CENTER);
         JLabel lblPrintText = new JLabel("<html><center>In<br>(Ctrl+P)<br>F1</center></html>");
         lblPrintText.setFont(new Font("Segoe UI", Font.PLAIN, 11));
@@ -192,19 +209,23 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
         JPanel pnlExport = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         pnlExport.setOpaque(false);
 
-        JButton btnPdf = new JButton("Pdf", new PdfMiniIcon());
+        JButton btnPdf = new JButton("Pdf", vn.clinicmanagement.desktop.core.print.PhieuInBieuTuong.pdf(16, 18));
         btnPdf.setFont(new Font("Segoe UI", Font.PLAIN, 10));
         btnPdf.setPreferredSize(new Dimension(58, 38));
         btnPdf.setVerticalTextPosition(SwingConstants.BOTTOM);
         btnPdf.setHorizontalTextPosition(SwingConstants.CENTER);
         btnPdf.setBackground(Color.WHITE);
 
-        JButton btnWord = new JButton("Word", new WordMiniIcon());
+        JButton btnWord = new JButton("Word", vn.clinicmanagement.desktop.core.print.PhieuInBieuTuong.word(16, 18));
         btnWord.setFont(new Font("Segoe UI", Font.PLAIN, 10));
         btnWord.setPreferredSize(new Dimension(58, 38));
         btnWord.setVerticalTextPosition(SwingConstants.BOTTOM);
         btnWord.setHorizontalTextPosition(SwingConstants.CENTER);
         btnWord.setBackground(Color.WHITE);
+        btnWord.addActionListener(e -> DOCXQuanLy.promptAndExportDocument(
+                panel,
+                "DT_001_A6_PhieuKhamBenh_" + code + ".docx",
+                buildTransferDocx(name, code, targetRoom)));
 
         pnlExport.add(btnPdf);
         pnlExport.add(btnWord);
@@ -218,6 +239,12 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
         centerPaperContainer.setBackground(new Color(90, 95, 105));
 
         JPanel paperSlip = createPaperSlip(name, code, targetRoom);
+        btnPrint.addActionListener(e -> {
+            if (onPrint != null) onPrint.run();
+            else vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.printComponent(panel, paperSlip, "PhieuKhamBenh_" + code);
+        });
+        btnPdf.addActionListener(e -> vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.exportComponentAsPdf(
+                panel, paperSlip, "DT_001_A6_PhieuKhamBenh_" + code + ".pdf"));
         centerPaperContainer.add(paperSlip);
         panel.add(centerPaperContainer, BorderLayout.CENTER);
 
@@ -280,12 +307,13 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
         content.setOpaque(false);
 
         // Đầu trang. Sở Y Tế & Bệnh viện
-        JLabel lblHeader1 = new JLabel("SỞ Y TẾ BẮC NINH");
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        JLabel lblHeader1 = new JLabel(facility.upperGoverningBody());
         lblHeader1.setFont(new Font("Times New Roman", Font.PLAIN, 10));
         lblHeader1.setAlignmentX(Component.CENTER_ALIGNMENT);
         lblHeader1.setForeground(navyColor);
 
-        JLabel lblHeader2 = new JLabel("BỆNH VIỆN SẢN NHI");
+        JLabel lblHeader2 = new JLabel(facility.upperFacilityName());
         lblHeader2.setFont(new Font("Times New Roman", Font.BOLD, 11));
         lblHeader2.setAlignmentX(Component.CENTER_ALIGNMENT);
         lblHeader2.setForeground(navyColor);
@@ -393,8 +421,10 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
         return paper;
     }
 
+    // Tạo solid dòng
     private static JComponent createSolidLine(int w, Color color) {
         JComponent comp = new JComponent() {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 g.setColor(color);
@@ -406,8 +436,10 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
         return comp;
     }
 
+    // Tạo dashed dòng
     private static JComponent createDashedLine(int w, Color color) {
         JComponent comp = new JComponent() {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -427,28 +459,6 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
     // ICONS
     // =========================================================================
 
-    private static class PrinterBigIcon implements Icon {
-        @Override public int getIconWidth() { return 24; }
-        @Override public int getIconHeight() { return 22; }
-        @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(new Color(110, 115, 125));
-            // Khay nạp giấy trên
-            g2.fillRect(x + 5, y + 1, 14, 5);
-            // Thân máy
-            g2.fillRoundRect(x + 2, y + 6, 20, 11, 2, 2);
-            // Khay giấy ra dưới
-            g2.setColor(Color.WHITE);
-            g2.fillRect(x + 5, y + 11, 14, 8);
-            g2.setColor(new Color(110, 115, 125));
-            g2.drawRect(x + 5, y + 11, 14, 8);
-            g2.drawLine(x + 7, y + 14, x + 17, y + 14);
-            g2.dispose();
-        }
-    }
-
     private static class BarcodeMiniIcon implements Icon {
         private final int width;
         private final int height;
@@ -456,6 +466,7 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
             this.width = width;
             this.height = height;
         }
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return width; }
         @Override public int getIconHeight() { return height; }
         @Override
@@ -469,38 +480,6 @@ public class TransferPhieuPrintPreviewHopThoai extends JDialog {
                 g2.fillRect(curX, y, bw, height);
                 curX += bw + 1;
             }
-            g2.dispose();
-        }
-    }
-
-    private static class PdfMiniIcon implements Icon {
-        @Override public int getIconWidth() { return 18; }
-        @Override public int getIconHeight() { return 18; }
-        @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(new Color(220, 50, 45));
-            g2.fillRect(x + 2, y + 1, 14, 16);
-            g2.setColor(Color.WHITE);
-            g2.setFont(new Font("Segoe UI", Font.BOLD, 7));
-            g2.drawString("PDF", x + 3, y + 12);
-            g2.dispose();
-        }
-    }
-
-    private static class WordMiniIcon implements Icon {
-        @Override public int getIconWidth() { return 18; }
-        @Override public int getIconHeight() { return 18; }
-        @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(new Color(30, 95, 190));
-            g2.fillRect(x + 2, y + 1, 14, 16);
-            g2.setColor(Color.WHITE);
-            g2.setFont(new Font("Segoe UI", Font.BOLD, 8));
-            g2.drawString("W", x + 5, y + 12);
             g2.dispose();
         }
     }

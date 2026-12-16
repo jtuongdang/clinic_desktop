@@ -6,12 +6,12 @@ import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
 import vn.clinicmanagement.domain.identity.VaiTro;
@@ -41,21 +41,21 @@ public final class CompleteDangNhapPhienHandler
             Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}");
 
     private final INhanVienRepository employees;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi auditWritePort;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection auditWritePort;
     private final Clock clock;
 
     public CompleteDangNhapPhienHandler(
             INhanVienRepository employees,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            TransactionBoundary transactions,
+            KiemToanWriteConnection auditWritePort) {
         this(employees, transactions, auditWritePort, Clock.systemUTC());
     }
 
     public CompleteDangNhapPhienHandler(
             INhanVienRepository employees,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi auditWritePort,
+            TransactionBoundary transactions,
+            KiemToanWriteConnection auditWritePort,
             Clock clock) {
         this.employees = Objects.requireNonNull(employees, "employees");
         this.transactions = Objects.requireNonNull(transactions, "transactions");

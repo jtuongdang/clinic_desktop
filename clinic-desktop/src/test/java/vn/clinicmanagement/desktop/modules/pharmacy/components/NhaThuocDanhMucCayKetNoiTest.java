@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.components;
 
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocDanhMucCayManHinh.CategoryFilter;
+import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocDanhMucCayDesktop.CategoryFilter;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,11 +16,11 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("PharmacyCategoryTreeWiringTest - Kiểm thử Cây Danh Mục Kho Dược (Task 2.2 - HD-INTEG-02)")
 class NhaThuocDanhMucCayKetNoiTest {
 
-    private NhaThuocDanhMucCayManHinh treePanel;
+    private NhaThuocDanhMucCayDesktop treePanel;
 
     @BeforeEach
     void setUp() {
-        treePanel = new NhaThuocDanhMucCayManHinh();
+        treePanel = new NhaThuocDanhMucCayDesktop();
     }
 
     @Test
@@ -29,7 +29,7 @@ class NhaThuocDanhMucCayKetNoiTest {
         assertNotNull(treePanel, "PharmacyCategoryTreePanel không được null");
         assertEquals(318, treePanel.getPreferredSize().width, "Chiều rộng cố định phải là 215px");
         assertEquals(0, treePanel.getSelectedIndex(), "Chỉ số hàng chọn mặc định phải là 0 (Tất cả phiếu)");
-        assertEquals(NhaThuocDanhMucCayManHinh.DEFAULT_WAREHOUSE_TITLE, treePanel.getWarehouseTitle());
+        assertEquals(NhaThuocDanhMucCayDesktop.DEFAULT_WAREHOUSE_TITLE, treePanel.getWarehouseTitle());
         assertNull(treePanel.getWarehouseId(), "Mã kho ban đầu là null khi chưa gán");
 
         // Kiểm tra sự tồn tại của các thành phần giao diện
@@ -67,9 +67,9 @@ class NhaThuocDanhMucCayKetNoiTest {
 
         // Khi truyền null hoặc rỗng, quay về tiêu đề mặc định
         treePanel.setWarehouseTitle("");
-        assertEquals(NhaThuocDanhMucCayManHinh.DEFAULT_WAREHOUSE_TITLE, treePanel.getWarehouseTitle());
+        assertEquals(NhaThuocDanhMucCayDesktop.DEFAULT_WAREHOUSE_TITLE, treePanel.getWarehouseTitle());
         treePanel.setWarehouseTitle(null);
-        assertEquals(NhaThuocDanhMucCayManHinh.DEFAULT_WAREHOUSE_TITLE, treePanel.getWarehouseTitle());
+        assertEquals(NhaThuocDanhMucCayDesktop.DEFAULT_WAREHOUSE_TITLE, treePanel.getWarehouseTitle());
     }
 
     @Test

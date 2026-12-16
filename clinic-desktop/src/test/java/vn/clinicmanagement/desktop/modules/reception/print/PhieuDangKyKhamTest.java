@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.print.reception;
 
-import vn.clinicmanagement.desktop.modules.print.reception.PhieuDangKyKhamManHinh;
+import vn.clinicmanagement.desktop.modules.print.reception.PhieuDangKyKhamDesktop;
 import vn.clinicmanagement.desktop.modules.print.reception.PhieuDangKyKhamPdf;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,9 +25,9 @@ class PhieuDangKyKhamTest {
         assertEquals(new BigDecimal("80000"),sample(new BigDecimal("80000")).total());
     }
     @Test void phamViTrangPhaiHopLe() {
-        assertArrayEquals(new int[]{0,2,3,4},PhieuDangKyKhamManHinh.parsePages("1,3-5,3",5));
+        assertArrayEquals(new int[]{0,2,3,4},PhieuDangKyKhamDesktop.parsePages("1,3-5,3",5));
         for(String invalid:List.of("0","2-1","1-9","a","", "1--2"))
-            assertThrows(IllegalArgumentException.class,()->PhieuDangKyKhamManHinh.parsePages(invalid,5));
+            assertThrows(IllegalArgumentException.class,()->PhieuDangKyKhamDesktop.parsePages(invalid,5));
     }
     @Test void nhieuDichVuTachTrangVaGiayA4VanGiuKhoNoiDungA5(@TempDir Path directory) throws Exception {
         var basic=sample(new BigDecimal("80000"));

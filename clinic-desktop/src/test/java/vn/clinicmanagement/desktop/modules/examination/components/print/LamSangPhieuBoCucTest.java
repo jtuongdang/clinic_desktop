@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.examination.components.print;
 
 import vn.clinicmanagement.desktop.modules.print.examination.ClsMaVach;
 import vn.clinicmanagement.desktop.modules.print.examination.LamSangPhieuTrang;
-import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewManHinh;
+import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewDesktop;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
 import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.OrderItem;
@@ -29,7 +29,7 @@ class LamSangPhieuBoCucTest {
     @Test void matchesReferenceGeometryAndScales() throws Exception {
         SwingUtilities.invokeAndWait(()->{
             com.formdev.flatlaf.FlatLightLaf.setup();
-            var panel=new LamSangYeuCauPrintPreviewManHinh(sample(items()));
+            var panel=new LamSangYeuCauPrintPreviewDesktop(sample(items()));
             for(int[] size:new int[][]{{1586,964},{1366,736},{1440,824}}){panel.setSize(size[0],size[1]);layout(panel);layout(panel);
                 double ratio=size[0]/1586.0;
                 assertEquals(198*ratio,find(panel,"cls.sidebar").getWidth(),2);

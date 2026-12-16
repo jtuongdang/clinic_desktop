@@ -45,9 +45,15 @@ public class BacSiHanhDongThanh extends JPanel {
         btnSearch = createActionButton("Tìm Kiếm", "🔍", false, null);
         btnMedicalRecord = createActionButton("Bệnh Án", "📋", false, null);
         btnService = createActionButton("Dịch Vụ", "🧪", false, null);
+        btnService.setEnabled(false);
+        btnService.setToolTipText("Chức năng này chưa được kết nối ở Bàn bác sĩ.");
         btnMedicine = createActionButton("Thuốc/VT", "💊", false, null);
         btnRegimen = createActionButton("Phác Đồ ĐT", "📝", false, null);
+        btnRegimen.setEnabled(false);
+        btnRegimen.setToolTipText("Chức năng này chưa được kết nối ở Bàn bác sĩ.");
         btnPayment = createActionButton("Thanh Toán", "💳", false, null);
+        btnPayment.setEnabled(false);
+        btnPayment.setToolTipText("Chức năng này chưa được kết nối ở Bàn bác sĩ.");
 
         btnMenu.addActionListener(e -> triggerAction("Menu"));
         btnPrint.addActionListener(e -> triggerAction("In"));
@@ -115,6 +121,7 @@ public class BacSiHanhDongThanh extends JPanel {
         add(bannerPanel, BorderLayout.EAST);
     }
 
+    // Cập nhật bệnh nhân
     public void updatePatient(BenhNhanKhamDuLieu p) {
         if (p == null) {
             lblBannerLine1.setText("Chưa chọn bệnh nhân");
@@ -134,6 +141,7 @@ public class BacSiHanhDongThanh extends JPanel {
         lblBannerBhytRate.setText(p.getBhytRate() != null && !p.getBhytRate().isBlank() ? p.getBhytRate() : "-");
     }
 
+    // Tạo thao tác nút bấm
     private JButton createActionButton(String text, String icon, boolean highlighted, Color bg) {
         JButton btn = new JButton("<html><center>" + icon + "<br><span style='font-size:13px'>" + text + "</span></center></html>");
         btn.setFont(UngDungPhongChu.SMALL);
@@ -155,6 +163,7 @@ public class BacSiHanhDongThanh extends JPanel {
         }
 
         btn.addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 if (!highlighted) {
@@ -162,6 +171,7 @@ public class BacSiHanhDongThanh extends JPanel {
                     btn.setOpaque(true);
                 }
             }
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 if (!highlighted) {
@@ -173,23 +183,34 @@ public class BacSiHanhDongThanh extends JPanel {
         return btn;
     }
 
+    // Kích hoạt thao tác
     private void triggerAction(String action) {
         if (onActionClickListener != null) {
             onActionClickListener.accept(action);
         }
     }
 
+    // Gán khi thao tác bấm chuột bộ lắng nghe sự kiện
     public void setOnActionClickListener(java.util.function.Consumer<String> listener) {
         this.onActionClickListener = listener;
     }
 
+    // Lấy nút menu
     public JButton getBtnMenu() { return btnMenu; }
+    // Lấy nút in
     public JButton getBtnPrint() { return btnPrint; }
+    // Lấy nút làm mới
     public JButton getBtnRefresh() { return btnRefresh; }
+    // Lấy nút tìm kiếm
     public JButton getBtnSearch() { return btnSearch; }
+    // Lấy nút y tế hồ sơ
     public JButton getBtnMedicalRecord() { return btnMedicalRecord; }
+    // Lấy nút dịch vụ
     public JButton getBtnService() { return btnService; }
+    // Lấy nút thuốc
     public JButton getBtnMedicine() { return btnMedicine; }
+    // Lấy nút regimen
     public JButton getBtnRegimen() { return btnRegimen; }
+    // Lấy nút thanh toán
     public JButton getBtnPayment() { return btnPayment; }
 }

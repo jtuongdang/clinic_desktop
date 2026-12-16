@@ -1,7 +1,7 @@
 package vn.clinicmanagement.domain.system;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 
-public class CauHinhTichHop extends CoSoThucThe<Integer> {
+public class CauHinhTichHop extends BaseEntity<Integer> {
     private String maDichVuTichHop = "";
     private String endpoint = "";
     private String apiKey;

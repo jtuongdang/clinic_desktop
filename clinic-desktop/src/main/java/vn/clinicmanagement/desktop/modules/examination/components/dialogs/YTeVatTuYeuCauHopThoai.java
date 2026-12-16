@@ -14,6 +14,6 @@ public class YTeVatTuYeuCauHopThoai extends JDialog {
         setSize(1200, 720);
         setMinimumSize(new Dimension(1000, 620));
         setLocationRelativeTo(owner);
-        setContentPane(new YTeVatTuYeuCauManHinh(this));
+        setContentPane(new YTeVatTuYeuCauDesktop(this));
     }
 }

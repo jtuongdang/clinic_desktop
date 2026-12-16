@@ -1,13 +1,13 @@
 package vn.clinicmanagement.desktop.core.session;
 
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 /**
  * Chuyển trạng thái phiên desktop theo thời gian nhàn rỗi và thời hạn tuyệt đối do đồng hồ điều khiển.
  */
-public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
+public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
     public enum State { ACTIVE, LOCKED_IDLE, LOCKED_ABSOLUTE, LOGGED_OUT }
 
     @FunctionalInterface
@@ -51,7 +51,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
     private final NguoiDungPhien session;
     private final PhienHetGioChinhSach policy;
     private final Clock clock;
-    private final KiemToanWriteCongKetNoi auditWritePort;
+    private final KiemToanWriteConnection auditWritePort;
     private final Executor auditExecutor;
     private final Consumer<String> diagnosticConsumer;
     private final java.util.concurrent.CopyOnWriteArrayList<SessionListener> listeners =
@@ -62,7 +62,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
             NguoiDungPhien session,
             PhienHetGioChinhSach policy,
             Clock clock,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            KiemToanWriteConnection auditWritePort) {
         this(session, policy, clock, auditWritePort, DEFAULT_AUDIT_EXECUTOR, null);
     }
 
@@ -70,7 +70,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
             NguoiDungPhien session,
             PhienHetGioChinhSach policy,
             Clock clock,
-            KiemToanWriteCongKetNoi auditWritePort,
+            KiemToanWriteConnection auditWritePort,
             Executor auditExecutor) {
         this(session, policy, clock, auditWritePort, auditExecutor, null);
     }
@@ -79,7 +79,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
             NguoiDungPhien session,
             PhienHetGioChinhSach policy,
             Clock clock,
-            KiemToanWriteCongKetNoi auditWritePort,
+            KiemToanWriteConnection auditWritePort,
             Executor auditExecutor,
             Consumer<String> diagnosticConsumer) {
         this.session = Objects.requireNonNull(session, "session");
@@ -90,24 +90,28 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         this.diagnosticConsumer = diagnosticConsumer;
     }
 
+    // Xử lý cho hiện tại phiên làm việc
     public static PhienVongDoiDichVu forCurrentSession(
             PhienHetGioChinhSach policy,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            KiemToanWriteConnection auditWritePort) {
         return new PhienVongDoiDichVu(
                 NguoiDungPhien.getInstance(), policy, Clock.systemUTC(), auditWritePort);
     }
 
+    // Thêm phiên làm việc bộ lắng nghe sự kiện
     public void addSessionListener(SessionListener listener) {
         Objects.requireNonNull(listener, "listener");
         listeners.addIfAbsent(listener);
     }
 
+    // Xóa phiên làm việc bộ lắng nghe sự kiện
     public void removeSessionListener(SessionListener listener) {
         if (listener != null) {
             listeners.remove(listener);
         }
     }
 
+    // Thông báo các bộ lắng nghe sự kiện
     private void notifyListeners() {
         for (SessionListener listener : listeners) {
             try {
@@ -122,6 +126,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
     private final java.util.Set<java.util.concurrent.CompletableFuture<Void>> pendingAudits =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    // Bắt đầu phiên làm việc
     public void startSession(DaHoanTatDangNhapPhien completed) {
         Objects.requireNonNull(completed, "completed");
         synchronized (session) {
@@ -139,6 +144,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         evaluate();
     }
 
+    // Xử lý evaluate
     public State evaluate() {
         boolean transitioned = false;
         State result;
@@ -291,10 +297,12 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         return true;
     }
 
+    // Xử lý đăng xuất
     public void logout() {
         clear();
     }
 
+    // Xóa trắng
     public void clear() {
         boolean hadSession;
         HeThongKiemToanNhapLieu logoutEntry = null;
@@ -319,10 +327,12 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         }
     }
 
+    // Xử lý trạng thái
     public State state() {
         return evaluate();
     }
 
+    // Tìm đang hoạt động phiên làm việc
     @Override
     public Optional<ActiveSession> findActiveSession(UUID requestedSessionId) {
         synchronized (session) {
@@ -348,6 +358,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         }
     }
 
+    // Lấy thông tin hiện tại authorization ngữ cảnh
     public Optional<PhanQuyenNguCanh> currentAuthorizationContext() {
         synchronized (session) {
             if (evaluate() != State.ACTIVE) return Optional.empty();
@@ -377,14 +388,17 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         }
     }
 
+    // Xử lý cuối cùng kiểm toán diagnostic
     public String lastAuditDiagnostic() {
         return lastAuditDiagnostic;
     }
 
+    // Xử lý owns phiên làm việc
     private boolean ownsSession() {
         return ownedSessionId != null && ownedSessionId.equals(session.getSessionId());
     }
 
+    // Kiểm tra có tồn tại hợp lệ bounded phiên làm việc
     private boolean hasValidBoundedSession() {
         return ownsSession() && session.isLoggedOn()
                 && session.getSessionId() != null
@@ -397,6 +411,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
                 && session.getAbsoluteExpiresAt() != null;
     }
 
+    // Dựng phiên làm việc kiểm toán entry
     private HeThongKiemToanNhapLieu buildSessionAuditEntry(
             KiemToanHanhDongMa actionCode,
             KiemToanKetQua outcome,
@@ -431,6 +446,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
                 correlationId);
     }
 
+    // Điều phối kiểm toán
     private void dispatchAudit(HeThongKiemToanNhapLieu entry) {
         if (entry == null) return;
         java.util.concurrent.CompletableFuture<Void> pending = new java.util.concurrent.CompletableFuture<>();
@@ -476,6 +492,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         return false;
     }
 
+    // Xử lý báo cáo kiểm toán failure
     private void reportAuditFailure(KiemToanHanhDongMa actionCode) {
         String safeDiagnostic = "Không thể ghi nhật ký phiên làm việc cho sự kiện " + actionCode.name() + ".";
         this.lastAuditDiagnostic = safeDiagnostic;
@@ -489,12 +506,14 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         LOGGER.warning(safeDiagnostic);
     }
 
+    // Chuẩn hóa vai trò mã
     private static String normalizeRoleCode(String roleCode) {
         if (roleCode == null || roleCode.isBlank()) return null;
         String candidate = roleCode.trim().toUpperCase(Locale.ROOT);
         return ROLE_CODE_PATTERN.matcher(candidate).matches() ? candidate : null;
     }
 
+    // Chuẩn hóa workstation mã định danh
     private static String normalizeWorkstationId(String workstationId, String stationId) {
         String raw = (workstationId != null && !workstationId.isBlank()) ? workstationId : stationId;
         if (raw == null || raw.isBlank()) return null;
@@ -502,6 +521,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         return WORKSTATION_ID_PATTERN.matcher(candidate).matches() ? candidate : null;
     }
 
+    // Phân tích hoặc generate correlation mã định danh
     private static UUID parseOrGenerateCorrelationId(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) return UUID.randomUUID();
         try {
@@ -511,6 +531,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienCongKetNoi {
         }
     }
 
+    // Phân tích phiên làm việc mã định danh
     private static UUID parseSessionId(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) return null;
         try {

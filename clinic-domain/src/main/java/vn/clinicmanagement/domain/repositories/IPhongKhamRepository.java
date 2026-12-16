@@ -12,6 +12,7 @@ public interface IPhongKhamRepository {
     Optional<PhongKham> getById(int id);
     default List<PhongKham> getActiveRooms() { return List.of(); }
     default List<PhongKham> getActiveRoomsInScope(int facilityId, int departmentId) { return List.of(); }
+    default List<PhongKham> getActiveRoomsByFacility(int facilityId) { return List.of(); }
     default Optional<PhongKham> getByMaPhong(String maPhong) { return Optional.empty(); }
     default boolean existsByMaPhong(String maPhong) { return false; }
     default List<PhongKham> getAll() { return List.of(); }

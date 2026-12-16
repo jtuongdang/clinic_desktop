@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.reports;
 
 import vn.clinicmanagement.application.reports.BaoCaoMau;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -18,7 +18,7 @@ public final class BaoCaoXemTruocRepository {
         String sql = resolveQuery(report);
         String[] columns;
         List<Object[]> rows = new ArrayList<>();
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
+        try (Connection c = SqlConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setDate(1, java.sql.Date.valueOf(fromDate));
             ps.setDate(2, java.sql.Date.valueOf(toDate.plusDays(1)));

@@ -1,8 +1,8 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.TrangThaiNhaCungCap;
 
-public class NhaCungCap extends CoSoThucThe<Integer> {
+public class NhaCungCap extends BaseEntity<Integer> {
     private String tenNhaCungCap = "";
     private String maSoThue;
     private String soDienThoai;

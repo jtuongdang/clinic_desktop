@@ -25,9 +25,9 @@ class TransferKhoaPhongJdbcTest {
     @Test void versionConflictDoesNotCommitEitherDestinationId(){FakeDb db=new FakeDb();db.conflict=true;run(db,false,false);assertOriginal(db);assertEquals(0,db.commits);assertEquals(1,db.rollbacks);}
     static void assertOriginal(FakeDb db){assertEquals(20,db.row.get("maKhoa"));assertEquals(101,db.row.get("maPhongKham"));assertEquals(7L,db.row.get("version"));assertEquals("Ghi chú cũ",db.row.get("lyDoChuyenTuyen"));}
     static void run(FakeDb db,boolean failAudit,boolean success){
-        var uow=new JdbcUnitOfWork();var tx=new JdbcGiaoDichQuanLy(uow,()->db.connection);var repository=new LuotKhamRepository(new JdbcKetNoiNhaCungCap(tx),uow);
+        var tx=new JdbcGiaoDichQuanLy(()->db.connection);var repository=new LuotKhamRepository(new JdbcConnectionProvider(tx));
         IPhongKhamRepository rooms=proxy(IPhongKhamRepository.class,(p,m,a)->m.getName().equals("getById")?Optional.of(destination()):null);
-        KiemToanWriteCongKetNoi audit=new KiemToanWriteCongKetNoi(){public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry){assertEquals(30,entry.departmentId());if(failAudit)throw new IllegalStateException("Audit failure");}public void appendIndependently(HeThongKiemToanNhapLieu entry){}public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry){}public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry){}};
+        KiemToanWriteConnection audit=new KiemToanWriteConnection(){public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry){assertEquals(30,entry.departmentId());if(failAudit)throw new IllegalStateException("Audit failure");}public void appendIndependently(HeThongKiemToanNhapLieu entry){}public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry){}public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry){}};
         var handler=new TransferLuotKhamHandler(repository,rooms,tx,audit);
         var result=tx.inTransaction(()->{
             var response=handler.handle(new TransferLuotKhamCommand(501,102,TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,"Chuyển khoa",auth()));

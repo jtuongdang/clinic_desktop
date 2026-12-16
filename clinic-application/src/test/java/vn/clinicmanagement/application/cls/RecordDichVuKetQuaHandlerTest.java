@@ -168,7 +168,7 @@ class RecordDichVuKetQuaHandlerTest {
         serviceRepo.save(order);
         var auth = new PhanQuyenNguCanh(30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
         var operation = UUID.randomUUID();
-        var actual = List.of(new vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi.SoLuongThucTe(
+        var actual = List.of(new vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.SoLuongThucTe(
                 1, 2, new java.math.BigDecimal("0.25")));
 
         for (int i = 0; i < 2; i++) {
@@ -211,15 +211,15 @@ class RecordDichVuKetQuaHandlerTest {
     @Test
     void roundingOnlyChangesSuggestedQuantityAndKeepsOriginalStandard() {
         var standard = new java.math.BigDecimal("0.25");
-        var definition = new vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi.CauHinh(
+        var definition = new vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.CauHinh(
                 1, 2, "VT", "Vật tư", "Cái", standard, true);
         assertEquals(java.math.BigDecimal.ONE, definition.suggestedQuantity());
         assertEquals(standard, definition.standardQuantity());
-        assertEquals(standard, new vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi.CauHinh(
+        assertEquals(standard, new vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.CauHinh(
                 1, 2, "VT", "Vật tư", "ml", standard, false).suggestedQuantity());
     }
 
-    private static final class RecordingConsumption implements vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi {
+    private static final class RecordingConsumption implements vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection {
         int calls;
         String status = "POSTED";
         List<SoLuongThucTe> actual;

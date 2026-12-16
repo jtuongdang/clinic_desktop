@@ -2,14 +2,19 @@ package vn.clinicmanagement.application.attendance.record;
 
 import vn.clinicmanagement.application.attendance.ChamCongLoai;
 import vn.clinicmanagement.application.attendance.ChamCongRepository;
+import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChamCong;
-import vn.clinicmanagement.domain.identity.CaTruc;
-import vn.clinicmanagement.domain.identity.ChamCong;
-import vn.clinicmanagement.domain.identity.LichLamViec;
+import vn.clinicmanagement.domain.attendance.CaTruc;
+import vn.clinicmanagement.domain.attendance.ChamCong;
+import vn.clinicmanagement.domain.attendance.LichLamViec;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -29,9 +34,15 @@ public final class RecordChamCongHandler implements CommandHandler<RecordChamCon
     private static final Set<String> PRIVILEGED_ROLES = Set.of("ADMIN", "HR_ADMIN", "MANAGER");
 
     private final ChamCongRepository repository;
+    private final KiemToanWriteConnection auditWritePort;
 
     public RecordChamCongHandler(ChamCongRepository repository) {
+        this(repository, null);
+    }
+
+    public RecordChamCongHandler(ChamCongRepository repository, KiemToanWriteConnection auditWritePort) {
         this.repository = Objects.requireNonNull(repository, "repository");
+        this.auditWritePort = auditWritePort;
     }
 
     @Override
@@ -177,6 +188,23 @@ public final class RecordChamCongHandler implements CommandHandler<RecordChamCon
         }
 
         ChamCong saved = repository.saveAttendance(chamCong);
+        if (auditWritePort != null && auth != null) {
+            HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
+                    auth.employeeId() > 0 ? auth.employeeId() : 1,
+                    auth.roleId() > 0 ? auth.roleId() : 1,
+                    auth.roleCode() != null && !auth.roleCode().isBlank() ? auth.roleCode() : "USER",
+                    auth.facilityId() > 0 ? auth.facilityId() : 1,
+                    auth.departmentId() > 0 ? auth.departmentId() : 1,
+                    KiemToanHanhDongMa.USER_UPDATED,
+                    KiemToanTaiNguyenLoai.EMPLOYEE,
+                    saved.getId(),
+                    KiemToanKetQua.SUCCESS,
+                    null,
+                    java.time.Instant.now(),
+                    "DESKTOP",
+                    java.util.UUID.randomUUID());
+            auditWritePort.appendIndependently(entry);
+        }
 
         RecordChamCongBienNhan receipt = new RecordChamCongBienNhan(
                 saved.getId() != null ? saved.getId() : 0,

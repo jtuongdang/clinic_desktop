@@ -14,13 +14,21 @@ public final class BaoCaoDanhMucMoHinh extends AbstractTableModel {
     private final List<Row> rows=new ArrayList<>();
     private final Set<String> collapsed=new HashSet<>();
     private String keyword="",category="",group="";
+    // Xử lý thay thế
     public void replace(List<BaoCaoMau> values){entries.clear();entries.addAll(values);rebuild();}
+    // Xử lý entries
     public List<BaoCaoMau> entries(){return List.copyOf(entries);}
+    // Xử lý dòng
     public Row row(int index){return rows.get(index);}
+    // Lọc
     public void filter(String keyword,String category,String group){this.keyword=normalize(keyword);this.category=category;this.group=group;rebuild();}
+    // Xử lý mở rộng
     public boolean expanded(Row row){return !keyword.isEmpty()||!collapsed.contains(row.key());}
+    // Bật tắt
     public void toggle(int index){Row row=rows.get(index);if(row.kind()==Kind.REPORT)return;if(!collapsed.add(row.key()))collapsed.remove(row.key());rebuild();}
+    // Xử lý mở rộng tất cả
     public void expandAll(){collapsed.clear();rebuild();}
+    // Xử lý move
     public boolean move(String key,int direction){
         if(direction!=1&&direction!=-1)return false;
         Row selected=rows.stream().filter(r->r.key().equals(key)).findFirst().orElse(null);
@@ -48,13 +56,17 @@ public final class BaoCaoDanhMucMoHinh extends AbstractTableModel {
         }
         entries.clear();entries.addAll(reordered);rebuild();return true;
     }
+    // Thêm dữ liệu giao diện
     public void add(BaoCaoMau entry){entries.add(entry);rebuild();}
+    // Gắn
     public void attach(String key,String path,String file){
         for(int i=0;i<entries.size();i++)if(entries.get(i).key().equals(key)){
             var e=entries.get(i);entries.set(i,new BaoCaoMau(e.key(),e.category(),e.group(),e.name(),file,e.reportId(),path));break;
         }rebuild();
     }
+    // Xử lý vị trí của
     public int indexOf(String key){for(int i=0;i<rows.size();i++)if(rows.get(i).key().equals(key))return i;return -1;}
+    // Dựng lại
     private void rebuild(){
         rows.clear();Map<String,Map<String,List<BaoCaoMau>>> grouped=new LinkedHashMap<>();
         for(var e:entries){
@@ -73,6 +85,7 @@ public final class BaoCaoDanhMucMoHinh extends AbstractTableModel {
             });
         });fireTableDataChanged();
     }
+    // Chuẩn hóa
     public static String normalize(String value){return Normalizer.normalize(value==null?"":value,Normalizer.Form.NFD).replaceAll("\\p{M}+","").replace('đ','d').replace('Đ','D').toLowerCase(Locale.ROOT).strip();}
     @Override public int getRowCount(){return rows.size();}
     @Override public int getColumnCount(){return 3;}

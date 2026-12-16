@@ -1,6 +1,5 @@
 package vn.clinicmanagement.infrastructure.persistence.prescription;
 
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.inventory.MatHang;
@@ -9,8 +8,9 @@ import vn.clinicmanagement.domain.prescription.DonThuoc;
 import vn.clinicmanagement.domain.repositories.IDonThuocRepository;
 import vn.clinicmanagement.domain.repositories.ITieuChuan;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
+import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
@@ -44,16 +44,10 @@ public final class DonThuocRepository implements IDonThuocRepository {
             "LEFT JOIN Item i ON i.id = c.maItem " +
             "WHERE c.isDeleted = 0 AND c.maDonThuoc = ? ORDER BY c.id ASC";
 
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
 
-    public DonThuocRepository(JdbcKetNoiNhaCungCap connections) {
-        this(connections, new JdbcUnitOfWork());
-    }
-
-    public DonThuocRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
+    public DonThuocRepository(JdbcConnectionProvider connections) {
         this.connections = Objects.requireNonNull(connections, "connections");
-        this.unitOfWork = unitOfWork != null ? unitOfWork : new JdbcUnitOfWork();
     }
 
     @Override
@@ -61,7 +55,7 @@ public final class DonThuocRepository implements IDonThuocRepository {
         if (maLuotKham <= 0) return List.of();
         String sql = HEADER_SELECT + " AND maLuotKham = ? ORDER BY ngayKe DESC, id DESC";
         List<DonThuoc> list = new ArrayList<>();
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1, maLuotKham);
             try (ResultSet rs = ps.executeQuery()) {
@@ -81,7 +75,7 @@ public final class DonThuocRepository implements IDonThuocRepository {
     public Optional<DonThuoc> getById(int id) {
         if (id <= 0) return Optional.empty();
         String sql = HEADER_SELECT + " AND id = ?";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
@@ -100,9 +94,21 @@ public final class DonThuocRepository implements IDonThuocRepository {
     @Override
     public void add(DonThuoc entity) {
         if (entity == null) return;
-        String headerSql = "INSERT INTO DonThuoc (maLuotKham, maBacSi, maCoSo, maKhoXuat, ngayKe, trangThai, ghiChu, loiDanDonThuoc, createdBy) "
-                + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) {
+        String headerSql = """
+                INSERT INTO DonThuoc (maLuotKham, maBacSi, maCoSo, maKhoXuat, ngayKe, trangThai, ghiChu, loiDanDonThuoc, createdBy)
+                OUTPUT INSERTED.id, INSERTED.maKhoXuat
+                SELECT input.visit, input.doctor, CONVERT(int,input.facility), COALESCE(CONVERT(int,input.warehouse),central.id),
+                       input.prescribedAt,input.status,input.notes,input.advice,input.actor
+                FROM (VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?))
+                      input(visit,doctor,facility,warehouse,prescribedAt,status,notes,advice,actor)
+                OUTER APPLY (
+                    SELECT TOP(1) k.id FROM dbo.Kho k
+                    WHERE k.maCoSo=CONVERT(int,input.facility) AND k.isDeleted=0 AND k.trangThai='HOAT_DONG'
+                      AND k.loaiKho IN ('KHO_TONG','TONG_HOP')
+                    ORDER BY CASE WHEN k.loaiKho='KHO_TONG' THEN 0 ELSE 1 END,k.id
+                ) central
+                """;
+        try (JdbcConnectionProvider.Lease lease = connections.acquire()) {
             try (PreparedStatement ps = lease.connection().prepareStatement(headerSql)) {
                 ps.setInt(1, entity.getMaLuotKham());
                 ps.setInt(2, entity.getMaBacSi());
@@ -117,6 +123,7 @@ public final class DonThuocRepository implements IDonThuocRepository {
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         entity.setId(rs.getInt(1));
+                        entity.setMaKhoXuat((Integer) rs.getObject(2));
                     }
                 }
             }
@@ -151,7 +158,6 @@ public final class DonThuocRepository implements IDonThuocRepository {
                     }
                 }
             }
-            recordChange();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể lưu đơn thuốc vào CSDL.", ex);
         }
@@ -161,9 +167,9 @@ public final class DonThuocRepository implements IDonThuocRepository {
     public void update(DonThuoc entity) {
         if (entity == null || entity.getId() == null || entity.getId() <= 0) return;
         String sql = "UPDATE DonThuoc SET trangThai = ?, ghiChu = ?, loiDanDonThuoc = ?, ngayCapThuoc = ?, "
-                + "maNguoiCapThuoc = ?, updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
+                + "maNguoiCapThuoc = ?, updatedAt = SYSDATETIME(), updatedBy = ?, maKhoXuat = ?, version = version + 1 "
                 + "WHERE id = ? AND isDeleted = 0";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setString(1, entity.getTrangThai() != null ? entity.getTrangThai().name() : TrangThaiDonThuoc.TAM.name());
             ps.setString(2, entity.getGhiChu());
@@ -171,7 +177,8 @@ public final class DonThuocRepository implements IDonThuocRepository {
             ps.setTimestamp(4, entity.getNgayCapThuoc() != null ? Timestamp.valueOf(entity.getNgayCapThuoc()) : null);
             ps.setObject(5, entity.getMaNguoiCapThuoc(), Types.INTEGER);
             ps.setObject(6, entity.getUpdatedBy(), Types.INTEGER);
-            ps.setInt(7, entity.getId());
+            ps.setObject(7, entity.getMaKhoXuat(), Types.INTEGER);
+            ps.setInt(8, entity.getId());
             ps.executeUpdate();
             if (entity.getChiTietDonThuocs() != null && !entity.getChiTietDonThuocs().isEmpty()) {
                 String detailSql = "UPDATE ChiTietDonThuoc SET soLuongDaXuat = ?, updatedAt = SYSDATETIME(), "
@@ -188,7 +195,6 @@ public final class DonThuocRepository implements IDonThuocRepository {
                     dps.executeBatch();
                 }
             }
-            recordChange();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể cập nhật đơn thuốc #" + entity.getId(), ex);
         }
@@ -200,9 +206,8 @@ public final class DonThuocRepository implements IDonThuocRepository {
     @Override public boolean exists(ITieuChuan<DonThuoc> sp) { return false; }
     @Override public int count(ITieuChuan<DonThuoc> sp) { return 0; }
     @Override public void delete(DonThuoc entity) {}
-    @Override public IUnitOfWork getUnitOfWork() { return unitOfWork; }
 
-    private List<ChiTietDonThuoc> loadDetails(JdbcKetNoiNhaCungCap.Lease lease, int maDonThuoc) throws SQLException {
+    private List<ChiTietDonThuoc> loadDetails(JdbcConnectionProvider.Lease lease, int maDonThuoc) throws SQLException {
         List<ChiTietDonThuoc> details = new ArrayList<>();
         try (PreparedStatement ps = lease.connection().prepareStatement(DETAIL_SELECT)) {
             ps.setInt(1, maDonThuoc);
@@ -263,22 +268,13 @@ public final class DonThuocRepository implements IDonThuocRepository {
         }
         rx.setGhiChu(rs.getString("ghiChu"));
         rx.setLoiDanDonThuoc(rs.getString("loiDanDonThuoc"));
-        Timestamp ngayCap = rs.getTimestamp("ngayCapThuoc");
-        if (ngayCap != null) rx.setNgayCapThuoc(ngayCap.toLocalDateTime());
+        rx.setNgayCapThuoc(ResultSetDocHoTro.localDateTime(rs, "ngayCapThuoc"));
         rx.setMaNguoiCapThuoc((Integer) rs.getObject("maNguoiCapThuoc"));
         rx.setVersion(rs.getLong("version"));
-        Timestamp createdAt = rs.getTimestamp("createdAt");
-        if (createdAt != null) rx.setCreatedAt(createdAt.toLocalDateTime());
+        rx.setCreatedAt(ResultSetDocHoTro.localDateTime(rs, "createdAt"));
         rx.setCreatedBy((Integer) rs.getObject("createdBy"));
-        Timestamp updatedAt = rs.getTimestamp("updatedAt");
-        if (updatedAt != null) rx.setUpdatedAt(updatedAt.toLocalDateTime());
+        rx.setUpdatedAt(ResultSetDocHoTro.localDateTime(rs, "updatedAt"));
         rx.setUpdatedBy((Integer) rs.getObject("updatedBy"));
         return rx;
-    }
-
-    private void recordChange() {
-        if (connections.isTransactionActive()) {
-            unitOfWork.recordChanges(1);
-        }
     }
 }

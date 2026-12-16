@@ -12,7 +12,7 @@ import java.awt.*;
  */
 public class YTeRecordPrintPreviewHopThoai extends JDialog {
 
-    private final YTeRecordPrintPreviewManHinh previewPanel;
+    private final YTeRecordPrintPreviewDesktop previewPanel;
 
     public YTeRecordPrintPreviewHopThoai(Window owner) {
         this(owner, null);
@@ -23,10 +23,11 @@ public class YTeRecordPrintPreviewHopThoai extends JDialog {
         setSize(1200, 840);
         setMinimumSize(new Dimension(1000, 700));
         setLocationRelativeTo(owner);
-        previewPanel = new YTeRecordPrintPreviewManHinh(data);
+        previewPanel = new YTeRecordPrintPreviewDesktop(data);
         setContentPane(previewPanel);
     }
 
+    // Gắn kết dữ liệu
     public void bindData(MedicalRecordData data) {
         previewPanel.bindData(data);
     }

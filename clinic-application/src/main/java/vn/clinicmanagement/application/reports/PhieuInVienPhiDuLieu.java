@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.reports;
 
 import vn.clinicmanagement.application.billing.HoaDonDongDuLieu;
 import vn.clinicmanagement.application.billing.HoaDonDuLieu;
-import vn.clinicmanagement.application.billing.VienPhiManHinhReadCongKetNoi;
+import vn.clinicmanagement.application.billing.VienPhiManHinhReadConnection;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -78,14 +78,15 @@ public final class PhieuInVienPhiDuLieu {
         }
     }
 
-    public static BillingSlipData fromInvoice(HoaDonDuLieu invoice, VienPhiManHinhReadCongKetNoi.ThongTin info) {
+    public static BillingSlipData fromInvoice(HoaDonDuLieu invoice, VienPhiManHinhReadConnection.ThongTin info) {
         List<RawLine> rawLines = new ArrayList<>();
         if (invoice.lines() != null) {
             for (HoaDonDongDuLieu l : invoice.lines()) {
                 BigDecimal q = l.quantity() != null && l.quantity().signum() > 0 ? l.quantity() : BigDecimal.ONE;
                 BigDecimal p = nz(l.unitPrice());
                 String t = safe(l.itemType());
-                rawLines.add(new RawLine(classifyGroup(t, t), safe(l.description()), t.contains("THUOC") ? "Viên" : "Lần", q, p));
+                rawLines.add(new RawLine(classifyGroup(t, t), safe(l.description()), t.contains("THUOC") ? "Viên" : "Lần", q, p,
+                        new Funding(l.payerType(), l.insurancePrice(), l.coverageRate(), l.insuranceAmount(), l.discountAmount(), l.patientAmount())));
             }
         }
         BigDecimal total = nz(invoice.totalAmount());
@@ -100,7 +101,18 @@ public final class PhieuInVienPhiDuLieu {
                 total, bh, pt, "Khoa khám bệnh", "K01", "", "", "", "", "", "", "", true, rows);
     }
 
-    public record RawLine(String group, String name, String unit, BigDecimal qty, BigDecimal price) {}
+    public record Funding(String payer, BigDecimal insurancePrice, int coverage, BigDecimal insurance,
+                          BigDecimal discount, BigDecimal patient) {
+        private boolean coPay() {
+            return nz(insurance).signum() > 0 || "BHYT".equalsIgnoreCase(payer) || "BHYT_DICH_VU".equalsIgnoreCase(payer);
+        }
+    }
+
+    public record RawLine(String group, String name, String unit, BigDecimal qty, BigDecimal price, Funding funding) {
+        public RawLine(String group, String name, String unit, BigDecimal qty, BigDecimal price) {
+            this(group, name, unit, qty, price, null);
+        }
+    }
 
     public static String classifyGroup(String itemType, String serviceType) {
         String s = (itemType + " " + serviceType).toUpperCase(Locale.ROOT);
@@ -116,10 +128,23 @@ public final class PhieuInVienPhiDuLieu {
             String dept, List<RawLine> rawLines,
             BigDecimal totalAmt, BigDecimal bhytAmt, BigDecimal patientAmt, int bhRate) {
         List<CostRow> rows = new ArrayList<>();
-        BigDecimal invRatio = totalAmt.signum() > 0 ? bhytAmt.divide(totalAmt, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO;
-
+        boolean hasFunding = rawLines.stream().anyMatch(line -> line.funding() != null);
+        BigDecimal coPay = BigDecimal.ZERO;
+        BigDecimal selfPay = patientAmt;
+        BigDecimal discount = BigDecimal.ZERO;
+        if (hasFunding) {
+            coPay = rawLines.stream().map(PhieuInVienPhiDuLieu::coPay).reduce(BigDecimal.ZERO, BigDecimal::add);
+            selfPay = patientAmt.subtract(coPay);
+            discount = rawLines.stream().map(PhieuInVienPhiDuLieu::discount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+        BigDecimal invRatio = !hasFunding && totalAmt.signum() > 0
+                ? bhytAmt.divide(totalAmt, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        if (!hasFunding && bhytAmt.signum() > 0) {
+            coPay = patientAmt;
+            selfPay = BigDecimal.ZERO;
+        }
         rows.add(new CostRow(dept, "", "", "", "", "", fmt(totalAmt), "", fmt(bhytAmt), fmt(bhytAmt),
-                fmt(patientAmt.subtract(BigDecimal.ZERO)), "0", fmt(bhytAmt.signum() > 0 ? BigDecimal.ZERO : patientAmt), true, 0));
+                fmt(coPay), fmt(discount), fmt(selfPay), true, 0));
 
         Map<String, List<RawLine>> grouped = new LinkedHashMap<>();
         for (RawLine rl : rawLines) {
@@ -127,34 +152,43 @@ public final class PhieuInVienPhiDuLieu {
         }
 
         for (var entry : grouped.entrySet()) {
-            BigDecimal grpTotal = BigDecimal.ZERO;
-            BigDecimal grpBh = BigDecimal.ZERO;
+            BigDecimal groupTotal = BigDecimal.ZERO, groupInsurance = BigDecimal.ZERO;
+            BigDecimal groupCoPay = BigDecimal.ZERO, groupSelfPay = BigDecimal.ZERO, groupDiscount = BigDecimal.ZERO;
+            List<CostRow> detail = new ArrayList<>();
             for (RawLine l : entry.getValue()) {
-                BigDecimal lineAmt = l.qty.multiply(l.price);
-                grpTotal = grpTotal.add(lineAmt);
-                grpBh = grpBh.add(lineAmt.multiply(invRatio).setScale(0, RoundingMode.HALF_UP));
+                BigDecimal amount = l.qty.multiply(l.price);
+                var funding = l.funding();
+                BigDecimal insurance = funding != null ? nz(funding.insurance())
+                        : amount.multiply(invRatio).setScale(0, RoundingMode.HALF_UP);
+                BigDecimal patient = funding != null ? nz(funding.patient()) : amount.subtract(insurance).max(BigDecimal.ZERO);
+                BigDecimal lineCoPay = coPay(l);
+                BigDecimal lineSelfPay = patient.subtract(lineCoPay);
+                BigDecimal lineDiscount = discount(l);
+                groupTotal = groupTotal.add(amount);
+                groupInsurance = groupInsurance.add(insurance);
+                groupCoPay = groupCoPay.add(lineCoPay);
+                groupSelfPay = groupSelfPay.add(lineSelfPay);
+                groupDiscount = groupDiscount.add(lineDiscount);
+                detail.add(new CostRow(l.name, l.unit, l.qty.stripTrailingZeros().toPlainString(),
+                        fmt(l.price), funding != null ? fmt(funding.insurancePrice()) : bhRate > 0 ? fmt(l.price) : "0",
+                        "100", fmt(amount), String.valueOf(funding == null ? bhRate : funding.coverage()),
+                        fmt(insurance), fmt(insurance), fmt(lineCoPay), fmt(lineDiscount), fmt(lineSelfPay), false, 1));
             }
-            BigDecimal grpPt = grpTotal.subtract(grpBh).max(BigDecimal.ZERO);
-            rows.add(new CostRow(entry.getKey(), "", "", "", "", "", fmt(grpTotal), "", fmt(grpBh), fmt(grpBh),
-                    "0", "0", fmt(grpPt), true, 0));
-
-            for (RawLine l : entry.getValue()) {
-                BigDecimal lineAmt = l.qty.multiply(l.price);
-                BigDecimal lineBh = lineAmt.multiply(invRatio).setScale(0, RoundingMode.HALF_UP);
-                BigDecimal linePt = lineAmt.subtract(lineBh).max(BigDecimal.ZERO);
-                rows.add(new CostRow(
-                        l.name, l.unit, l.qty.stripTrailingZeros().toPlainString(),
-                        fmt(l.price), bhRate > 0 ? fmt(l.price) : "0", "100",
-                        fmt(lineAmt), String.valueOf(bhRate), fmt(lineBh), fmt(lineBh),
-                        "0", "0", fmt(linePt), false, 1));
-            }
+            rows.add(new CostRow(entry.getKey(), "", "", "", "", "", fmt(groupTotal), "", fmt(groupInsurance),
+                    fmt(groupInsurance), fmt(groupCoPay), fmt(groupDiscount), fmt(groupSelfPay), true, 0));
+            rows.addAll(detail);
         }
-
-        BigDecimal totalSelf = bhytAmt.signum() > 0 ? BigDecimal.ZERO : patientAmt;
-        BigDecimal totalCoPay = bhytAmt.signum() > 0 ? patientAmt : BigDecimal.ZERO;
         rows.add(new CostRow("Cộng", "", "", "", "", "", fmt(totalAmt), "", fmt(bhytAmt), fmt(bhytAmt),
-                fmt(totalCoPay), "0", fmt(totalSelf), true, 0));
+                fmt(coPay), fmt(discount), fmt(selfPay), true, 0));
         return rows;
+    }
+
+    private static BigDecimal coPay(RawLine line) {
+        return line.funding() != null && line.funding().coPay() ? nz(line.funding().patient()) : BigDecimal.ZERO;
+    }
+
+    private static BigDecimal discount(RawLine line) {
+        return line.funding() == null ? BigDecimal.ZERO : nz(line.funding().discount());
     }
 
     private static String fmt(BigDecimal value) {

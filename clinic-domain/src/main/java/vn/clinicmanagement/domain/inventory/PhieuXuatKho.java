@@ -1,6 +1,6 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.LoaiXuatKho;
 import vn.clinicmanagement.domain.common.enums.TrangThaiXuatNoiBo;
 import java.math.BigDecimal;
@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public class PhieuXuatKho extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class PhieuXuatKho extends BaseEntity<Integer> implements IAggregateRoot {
     private String soPhieuXuat = "";
     private int maKhoXuat;
     private LoaiXuatKho loaiXuat = LoaiXuatKho.BAN_THUOC;

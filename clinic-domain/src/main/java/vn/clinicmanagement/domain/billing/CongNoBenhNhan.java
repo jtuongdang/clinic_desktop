@@ -1,10 +1,10 @@
 package vn.clinicmanagement.domain.billing;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.TrangThaiCongNo;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-public class CongNoBenhNhan extends CoSoThucThe<Integer> {
+public class CongNoBenhNhan extends BaseEntity<Integer> {
     private int maHoaDon;
     private int maBenhNhan;
     private BigDecimal soTienNo = BigDecimal.ZERO;

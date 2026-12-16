@@ -6,20 +6,15 @@ import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.util.function.Consumer;
 
-/** Menu thả xuống của nút Menu trên màn hình Viện Phí (khớp giao diện EHC HIS). */
+/** Các chức năng đã kết nối trên màn hình Viện Phí. */
 public final class VienPhiMenu extends JPopupMenu {
 
     public enum MucMenu {
-        QUAN_LY_VIEN_PHI("Quản Lý Viện Phí"),
-        CHOT_SO_LIEU_PHIEU_THU("Chốt Số Liệu Phiếu Thu"),
+        TONG_HOP_HOA_DON("Tổng Hợp Hóa Đơn Đã Tải"),
         TUY_CHON("Tùy Chọn"),
         DANH_SACH_PHIEU_THU("Danh Sách Phiếu Thu"),
-        DANH_SACH_SO_THU_TIEN("Danh Sách Sổ Thu Tiền"),
-        CHON_SO_THU_TIEN("Chọn Sổ Thu Tiền"),
         LOC_KHOA_PHONG("Lọc Khoa Phòng"),
-        MAN_HINH_CHO("Màn Hình Chờ"),
-        CAU_HINH_PHAT_LOA("Cấu Hình Phát Loa"),
-        HOA_DON_DIEN_TU("Hóa Đơn Điện Tử");
+        HOA_DON_CON_NO("Danh Sách Hóa Đơn Còn Nợ");
 
         private final String label;
 
@@ -27,12 +22,13 @@ public final class VienPhiMenu extends JPopupMenu {
             this.label = label;
         }
 
+        // Tạo nhãn
         public String label() {
             return label;
         }
     }
 
-    private static final int CHIEU_RONG = 216;
+    private static final int CHIEU_RONG = 270;
     private static final int CHIEU_CAO_DONG = 24;
     private static final Font CHU_MUC = new Font("Arial", Font.PLAIN, 12);
 
@@ -43,44 +39,14 @@ public final class VienPhiMenu extends JPopupMenu {
         setFocusable(true);
         getAccessibleContext().setAccessibleName("Menu Viện Phí");
 
-        addItem(MucMenu.QUAN_LY_VIEN_PHI, null, onSelect);
-        addItem(MucMenu.CHOT_SO_LIEU_PHIEU_THU, null, onSelect);
-
-        addGroup("Cấu Hình");
+        addItem(MucMenu.TONG_HOP_HOA_DON, null, onSelect);
         addItem(MucMenu.TUY_CHON, createGearIcon(), onSelect);
-
-        addGroup("Quản Lý");
         addItem(MucMenu.DANH_SACH_PHIEU_THU, null, onSelect);
-        addItem(MucMenu.DANH_SACH_SO_THU_TIEN, null, onSelect);
-        addItem(MucMenu.CHON_SO_THU_TIEN, null, onSelect);
         addItem(MucMenu.LOC_KHOA_PHONG, null, onSelect);
-        addItem(MucMenu.MAN_HINH_CHO, null, onSelect);
-        addItem(MucMenu.CAU_HINH_PHAT_LOA, null, onSelect);
-
-        addFooterItem(MucMenu.HOA_DON_DIEN_TU, onSelect);
+        addItem(MucMenu.HOA_DON_CON_NO, null, onSelect);
     }
 
-    private void addGroup(String title) {
-        JLabel heading = new JLabel(title) {
-            @Override
-            protected void paintComponent(Graphics graphics) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                g.setPaint(new GradientPaint(0, 0, new Color(248, 248, 244),
-                        0, getHeight(), new Color(230, 230, 224)));
-                g.fillRect(0, 0, getWidth(), getHeight());
-                g.setColor(new Color(216, 216, 208));
-                g.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
-                g.dispose();
-                super.paintComponent(graphics);
-            }
-        };
-        heading.setFont(CHU_MUC.deriveFont(Font.BOLD));
-        heading.setForeground(Color.BLACK);
-        heading.setBorder(new EmptyBorder(0, 10, 0, 6));
-        sizeRow(heading);
-        add(heading);
-    }
-
+    // Thêm mục
     private void addItem(MucMenu itemType, Icon icon, Consumer<MucMenu> callback) {
         JMenuItem item = new JMenuItem(itemType.label(), icon);
         item.setUI(new javax.swing.plaf.basic.BasicMenuItemUI() {
@@ -104,42 +70,7 @@ public final class VienPhiMenu extends JPopupMenu {
         add(item);
     }
 
-    private void addFooterItem(MucMenu itemType, Consumer<MucMenu> callback) {
-        JMenuItem item = new JMenuItem(itemType.label()) {
-            @Override
-            protected void paintComponent(Graphics graphics) {
-                if (!isArmed()) {
-                    Graphics2D g = (Graphics2D) graphics.create();
-                    g.setPaint(new GradientPaint(0, 0, new Color(248, 248, 244),
-                            0, getHeight(), new Color(230, 230, 224)));
-                    g.fillRect(0, 0, getWidth(), getHeight());
-                    g.setColor(new Color(216, 216, 208));
-                    g.drawLine(0, 0, getWidth(), 0);
-                    g.dispose();
-                }
-                super.paintComponent(graphics);
-            }
-        };
-        item.setUI(new javax.swing.plaf.basic.BasicMenuItemUI() {
-            {
-                selectionBackground = new Color(153, 209, 255);
-                selectionForeground = Color.BLACK;
-            }
-        });
-        item.setFont(CHU_MUC.deriveFont(Font.BOLD));
-        item.setForeground(Color.BLACK);
-        item.setOpaque(false);
-        item.setBorder(new EmptyBorder(0, 10, 0, 8));
-        item.setIconTextGap(0);
-        item.addActionListener(e -> {
-            if (callback != null) {
-                callback.accept(itemType);
-            }
-        });
-        sizeRow(item);
-        add(item);
-    }
-
+    // Tính kích thước dòng
     private static void sizeRow(JComponent row) {
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.setPreferredSize(new Dimension(CHIEU_RONG - 2, CHIEU_CAO_DONG));
@@ -147,6 +78,7 @@ public final class VienPhiMenu extends JPopupMenu {
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, CHIEU_CAO_DONG));
     }
 
+    // Tạo gear biểu tượng
     private static Icon createGearIcon() {
         return new Icon() {
             @Override public int getIconWidth() { return 16; }

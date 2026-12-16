@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.reception;
 
 import vn.clinicmanagement.application.reception.*;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import java.sql.*;
 import java.util.*;
 import java.math.BigDecimal;
@@ -9,8 +9,8 @@ import java.time.LocalDateTime;
 
 /** Đọc phiếu trực tiếp bằng JDBC, giới hạn cơ sở/khoa trong chính câu truy vấn. */
 public final class PhieuDangKyKhamRepository implements IPhieuDangKyKhamRepository {
-    private final JdbcKetNoiNhaCungCap connections;
-    public PhieuDangKyKhamRepository(JdbcKetNoiNhaCungCap connections) { this.connections = connections; }
+    private final JdbcConnectionProvider connections;
+    public PhieuDangKyKhamRepository(JdbcConnectionProvider connections) { this.connections = connections; }
     static final String SQL = "SELECT l.id, p.maBenhNhanFormat, c.tenCoSo, c.diaChi facilityAddress, c.dienThoai, "
             + "p.ho + N' ' + p.ten patientName, p.ngaySinh, p.gioiTinh, "
             + "CONCAT(NULLIF(p.soNhaThonPho,''), CASE WHEN NULLIF(p.soNhaThonPho,'') IS NOT NULL AND NULLIF(p.diaChi,'') IS NOT NULL THEN N', ' ELSE N'' END, p.diaChi) patientAddress, "
@@ -28,8 +28,24 @@ public final class PhieuDangKyKhamRepository implements IPhieuDangKyKhamReposito
             + "ORDER BY pt.ngayThu DESC, pt.id DESC) paid "
             + "WHERE l.id=? AND l.maCoSo=? AND l.maKhoa=? AND l.isDeleted=0";
     @Override public Optional<PhieuDangKyKhamDuLieu> getByVisit(int visitId, int facilityId, int departmentId) {
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(SQL)) {
+        return querySlip(SQL, ps -> {
             ps.setInt(1, visitId); ps.setInt(2, facilityId); ps.setInt(3, departmentId);
+        });
+    }
+
+    @Override public Optional<PhieuDangKyKhamDuLieu> getByVisitInFacility(int visitId, int facilityId) {
+        String facilitySql = SQL.replace("WHERE l.id=? AND l.maCoSo=? AND l.maKhoa=? AND l.isDeleted=0",
+                "WHERE l.id=? AND l.maCoSo=? AND l.isDeleted=0");
+        return querySlip(facilitySql, ps -> {
+            ps.setInt(1, visitId); ps.setInt(2, facilityId);
+        });
+    }
+
+    @FunctionalInterface private interface SlipBinder { void bind(PreparedStatement ps) throws SQLException; }
+
+    private Optional<PhieuDangKyKhamDuLieu> querySlip(String sql, SlipBinder binder) {
+        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(sql)) {
+            binder.bind(ps);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return Optional.empty();
                 List<PhieuDangKyKhamDuLieu.DongDichVu> lines = new ArrayList<>();

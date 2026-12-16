@@ -7,9 +7,9 @@ import vn.clinicmanagement.application.attendance.ChamCongTongHopDuLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.domain.identity.CaTruc;
-import vn.clinicmanagement.domain.identity.ChamCong;
-import vn.clinicmanagement.domain.identity.LichLamViec;
+import vn.clinicmanagement.domain.attendance.CaTruc;
+import vn.clinicmanagement.domain.attendance.ChamCong;
+import vn.clinicmanagement.domain.attendance.LichLamViec;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

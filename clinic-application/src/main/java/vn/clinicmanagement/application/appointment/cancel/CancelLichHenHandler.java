@@ -5,12 +5,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.appointment.LichHen;
 import vn.clinicmanagement.domain.repositories.ILichHenRepository;
 
@@ -19,11 +19,11 @@ import java.time.Instant;
 public final class CancelLichHenHandler
         implements CommandHandler<CancelLichHenCommand, CancelLichHenBienNhan> {
     private final ILichHenRepository appointments;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
-    public CancelLichHenHandler(ILichHenRepository appointments, GiaoDichRanhGioi transactions,
-                                    KiemToanWriteCongKetNoi audit) {
+    public CancelLichHenHandler(ILichHenRepository appointments, TransactionBoundary transactions,
+                                    KiemToanWriteConnection audit) {
         this.appointments = appointments;
         this.transactions = transactions;
         this.audit = audit;
@@ -69,29 +69,14 @@ public final class CancelLichHenHandler
     }
 
     private KetQua<CancelLichHenBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        if (context != null && context.isValid()) {
-            audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                    context.employeeId(), context.roleId(), context.roleCode(), context.facilityId(),
-                    context.departmentId(), KiemToanHanhDongMa.AUTH_ACCESS_DENIED, null, null,
-                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN, Instant.now(),
-                    actor == null ? null : actor.workstationId(),
-                    actor == null ? context.sessionId() : actor.correlationId()));
-        } else if (actor != null) {
-            audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                    actor.employeeId(), actor.roleId(), actor.roleCode(), actor.facilityId(),
-                    actor.departmentId(), KiemToanHanhDongMa.AUTH_ACCESS_DENIED, null, null,
-                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN, Instant.now(),
-                    actor.workstationId(), actor.correlationId()));
+        if ((context != null && context.isValid()) || actor != null) {
+            HandlerKiemToanHoTro.appendDenied(audit, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
         }
         return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép hủy lịch hẹn trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, LichHen appointment) {
-        audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                context.employeeId(), context.roleId(), context.roleCode(), context.facilityId(),
-                context.departmentId(), KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.PATIENT,
-                appointment.getMaBenhNhan(), KiemToanKetQua.SUCCESS, null, Instant.now(),
-                actor == null ? null : actor.workstationId(),
-                actor == null ? context.sessionId() : actor.correlationId()));
+        HandlerKiemToanHoTro.appendSuccess(audit, context, actor,
+                KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.PATIENT, appointment.getMaBenhNhan());
     }
 }

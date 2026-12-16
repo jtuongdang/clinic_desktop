@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 public final class PhienKhoaLopPhu extends JPanel {
     public record Credentials(String username, char[] password) {
         public Credentials { password = password.clone(); }
+        // Xóa trắng
         @Override public char[] password() { return password.clone(); }
         public void clear() { Arrays.fill(password, '\0'); }
     }
@@ -57,17 +58,24 @@ public final class PhienKhoaLopPhu extends JPanel {
         logout.addActionListener(e -> onLogout.run());
     }
 
+    // Đặt tiêu điểm vào credentials
     public void focusCredentials() { username.requestFocusInWindow(); }
 
+    // Gán absolute hạn sử dụng
     public void setAbsoluteExpiry(boolean expired) {
         explanation.setText(expired
                 ? "Phiên làm việc đã hết hạn. Xác thực lại để bắt đầu phiên mới."
                 : "Phiên làm việc đã bị khóa do không hoạt động. Xác thực lại để tiếp tục.");
     }
 
+    // Gán thông báo
     public void setMessage(String text) { message.setText(text == null || text.isBlank() ? " " : text); }
+    // Gán busy
     public void setBusy(boolean busy) { unlock.setEnabled(!busy); username.setEnabled(!busy); password.setEnabled(!busy); }
+    // Kiểm tra xem có phải ô nhập blocked
     public boolean isInputBlocked() { return isVisible() && isOpaque(); }
+    // Lấy mở khóa nút bấm
     public JButton getUnlockButton() { return unlock; }
+    // Lấy đăng xuất nút bấm
     public JButton getLogoutButton() { return logout; }
 }

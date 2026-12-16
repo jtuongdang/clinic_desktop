@@ -1,10 +1,10 @@
 package vn.clinicmanagement.domain.billing;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Locale;
 
-public class ChiTietHoaDon extends CoSoThucThe<Integer> {
+public class ChiTietHoaDon extends BaseEntity<Integer> {
     private int maHoaDon;
     private String loaiDoiTuong = "";
     private int maDoiTuong;

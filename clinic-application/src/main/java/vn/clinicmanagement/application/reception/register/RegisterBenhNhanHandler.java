@@ -1,86 +1,75 @@
 package vn.clinicmanagement.application.reception.register;
 
-import vn.clinicmanagement.application.reception.DangKyBienNhan;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiCongKetNoi;
-
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.PhanQuyenYeuCau;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
-import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
-import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
-import vn.clinicmanagement.domain.billing.HoaDon;
-import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
+import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
+import vn.clinicmanagement.application.reception.DangKyBienNhan;
+import vn.clinicmanagement.application.reception.TiepDonHangDoiConnection;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
-import vn.clinicmanagement.domain.common.enums.TrangThaiHoaDon;
-import vn.clinicmanagement.domain.common.enums.TrangThaiCongNo;
-import vn.clinicmanagement.domain.common.valueobjects.NgayKhoang;
-import vn.clinicmanagement.domain.common.valueobjects.DienThoaiSo;
 import vn.clinicmanagement.domain.facility.PhongKham;
 import vn.clinicmanagement.domain.patient.BaoHiem;
 import vn.clinicmanagement.domain.patient.BenhNhan;
 import vn.clinicmanagement.domain.patient.BenhNhanDinhDanhXungDotNgoaiLe;
 import vn.clinicmanagement.domain.repositories.IBaoHiemRepository;
-import vn.clinicmanagement.domain.repositories.IBenhNhanRepository;
 import vn.clinicmanagement.domain.repositories.IBenhNhanCoSoRepository;
+import vn.clinicmanagement.domain.repositories.IBenhNhanRepository;
 import vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
 import vn.clinicmanagement.domain.repositories.IPhongKhamRepository;
 import vn.clinicmanagement.domain.service.DanhMucDichVu;
 
 import java.time.Instant;
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
 public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBenhNhanCommand, DangKyBienNhan> {
     private final IBenhNhanRepository patients;
     private final IBenhNhanCoSoRepository patientFacilities;
     private final IBaoHiemRepository insuranceCards;
     private final IPhongKhamRepository rooms;
-    private final TiepDonHangDoiCongKetNoi receptionQueue;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TiepDonHangDoiConnection receptionQueue;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
     private final PhanQuyenDichVu authorization;
     private final IChiDinhDichVuRepository serviceRepository;
     /** Kho hóa đơn được dùng để lập khoản phí đăng ký trong cùng giao dịch tiếp đón. */
     private final IHoaDonRepository invoiceRepository;
 
     public RegisterBenhNhanHandler(IBenhNhanRepository patients, IBenhNhanCoSoRepository patientFacilities,
-                                  IBaoHiemRepository insuranceCards,
-                                  IPhongKhamRepository rooms, TiepDonHangDoiCongKetNoi receptionQueue,
-                                  GiaoDichRanhGioi transactions, KiemToanWriteCongKetNoi audit,
-                                  PhanQuyenDichVu authorization) {
+                                   IBaoHiemRepository insuranceCards,
+                                   IPhongKhamRepository rooms, TiepDonHangDoiConnection receptionQueue,
+                                   TransactionBoundary transactions, KiemToanWriteConnection audit,
+                                   PhanQuyenDichVu authorization) {
         this(patients, patientFacilities, insuranceCards, rooms, receptionQueue,
                 transactions, audit, authorization, null, null);
     }
 
     public RegisterBenhNhanHandler(IBenhNhanRepository patients, IBenhNhanCoSoRepository patientFacilities,
-                                  IBaoHiemRepository insuranceCards,
-                                  IPhongKhamRepository rooms, TiepDonHangDoiCongKetNoi receptionQueue,
-                                  GiaoDichRanhGioi transactions, KiemToanWriteCongKetNoi audit,
-                                  PhanQuyenDichVu authorization, IChiDinhDichVuRepository serviceRepository) {
+                                   IBaoHiemRepository insuranceCards,
+                                   IPhongKhamRepository rooms, TiepDonHangDoiConnection receptionQueue,
+                                   TransactionBoundary transactions, KiemToanWriteConnection audit,
+                                   PhanQuyenDichVu authorization, IChiDinhDichVuRepository serviceRepository) {
         this(patients, patientFacilities, insuranceCards, rooms, receptionQueue, transactions,
                 audit, authorization, serviceRepository, null);
     }
 
     public RegisterBenhNhanHandler(IBenhNhanRepository patients, IBenhNhanCoSoRepository patientFacilities,
-                                  IBaoHiemRepository insuranceCards, IPhongKhamRepository rooms,
-                                  TiepDonHangDoiCongKetNoi receptionQueue, GiaoDichRanhGioi transactions,
-                                  KiemToanWriteCongKetNoi audit, PhanQuyenDichVu authorization,
-                                  IChiDinhDichVuRepository serviceRepository, IHoaDonRepository invoiceRepository) {
+                                   IBaoHiemRepository insuranceCards, IPhongKhamRepository rooms,
+                                   TiepDonHangDoiConnection receptionQueue, TransactionBoundary transactions,
+                                   KiemToanWriteConnection audit, PhanQuyenDichVu authorization,
+                                   IChiDinhDichVuRepository serviceRepository, IHoaDonRepository invoiceRepository) {
         this.patients = patients;
         this.patientFacilities = patientFacilities;
         this.insuranceCards = insuranceCards;
@@ -95,11 +84,11 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
 
     @Override
     public KetQua<DangKyBienNhan> handle(RegisterBenhNhanCommand command) {
-        String validationError = validate(command);
+        String validationError = RegisterBenhNhanValidator.validate(command);
         if (validationError != null) return KetQua.failure("PATIENT_VALIDATION", validationError);
 
         PhanQuyenNguCanh context = command.authorizationContext();
-        boolean existing = isExistingPatient(command.patient());
+        boolean existing = RegisterBenhNhanValidator.isExistingPatient(command.patient());
         HanhDongQuyen patientAction = existing ? HanhDongQuyen.SUA : HanhDongQuyen.TAO;
         if (!isAuthorized(context, "PATIENT", patientAction)
                 || !isAuthorized(context, "RECEPTION", HanhDongQuyen.TAO)) {
@@ -114,23 +103,26 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                         || room.getKhoa().getCoSo() == null || room.getKhoa().getCoSo().getId() == null) {
                     return KetQua.failure("ROOM_UNAVAILABLE", "Phòng khám không hoạt động hoặc chưa gắn với cơ sở/khoa.");
                 }
+                boolean facilityWideReception = "RECEPTIONIST".equals(context.roleCode())
+                        || "ADMIN".equals(context.roleCode());
                 if (room.getKhoa().getCoSo().getId() != context.facilityId()
-                        || room.getKhoa().getId() != context.departmentId()
-                        || room.getMaKhoa() != context.departmentId()) {
+                        || (!facilityWideReception && (room.getKhoa().getId() != context.departmentId()
+                        || room.getMaKhoa() != context.departmentId()))) {
                     return deny(context, command.auditActorContext(), KiemToanLyDoMa.SCOPE_MISMATCH);
                 }
+                int targetDepartmentId = facilityWideReception ? room.getKhoa().getId() : context.departmentId();
 
                 Integer serviceId = command.serviceId();
                 if (serviceRepository == null) return KetQua.failure("SERVICE_UNAVAILABLE", "Chưa kết nối được danh mục dịch vụ khám. Vui lòng thử tải lại.");
+                DanhMucDichVu resolvedService = null;
                 if (serviceId != null) {
-                    DanhMucDichVu service;
-                    try { service = serviceRepository.getDichVuById(serviceId).orElse(null); }
+                    try { resolvedService = serviceRepository.getDichVuById(serviceId).orElse(null); }
                     catch (RuntimeException error) {
                         UngDungThatBaiChanDoanLoi.logUnexpectedFailure("RECEPTION_VALIDATE_SERVICE", "SERVICE_CATALOG_FAILED",
                                 command.auditActorContext().correlationId().toString(), error);
                         return KetQua.failure("SERVICE_CATALOG_FAILED", "Không thể kiểm tra danh mục dịch vụ khám. Vui lòng bấm Làm Mới và thử lại.");
                     }
-                    if (service == null || !service.isHoatDong() || service.getLoaiDichVu() != LoaiDichVu.KHAM) {
+                    if (resolvedService == null || !resolvedService.isHoatDong() || resolvedService.getLoaiDichVu() != LoaiDichVu.KHAM) {
                         return KetQua.failure("SERVICE_UNAVAILABLE",
                                 "Dịch vụ khám không tồn tại, không đúng loại khám hoặc đã ngừng hoạt động.");
                     }
@@ -142,12 +134,12 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                         return deny(context, command.auditActorContext(), KiemToanLyDoMa.SCOPE_MISMATCH);
                     }
                     patient = scopedPatient.get();
-                    applyPatientForm(patient, command.patient());
+                    RegisterBenhNhanValidator.applyPatientForm(patient, command.patient());
                     patient.setUpdatedBy(command.createdBy());
                     patients.update(patient);
                 } else {
-                    patient.setDienThoai(normalizeOptionalPhone(patient.getDienThoai()));
-                    patient.setNguoiLienHeDienThoai(normalizeOptionalPhone(patient.getNguoiLienHeDienThoai()));
+                    patient.setDienThoai(RegisterBenhNhanValidator.normalizeOptionalPhone(patient.getDienThoai()));
+                    patient.setNguoiLienHeDienThoai(RegisterBenhNhanValidator.normalizeOptionalPhone(patient.getNguoiLienHeDienThoai()));
                     patient.setCreatedBy(command.createdBy());
                     patients.add(patient);
                 }
@@ -158,12 +150,12 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                         KiemToanTaiNguyenLoai.PATIENT, patient.getId());
 
                 BaoHiem submittedCard = command.insurance();
-                if (hasInsuranceNumber(submittedCard)) {
+                if (RegisterBenhNhanValidator.hasInsuranceNumber(submittedCard)) {
                     var currentCard = insuranceCards.getLatestByPatientId(patient.getId());
                     if (currentCard.isPresent()) {
                         BaoHiem card = currentCard.get();
                         if (!hasPositiveId(card.getId())) return invalidStoredId("thẻ BHYT");
-                        applyInsuranceForm(card, submittedCard);
+                        RegisterBenhNhanValidator.applyInsuranceForm(card, submittedCard);
                         card.setUpdatedBy(command.createdBy());
                         insuranceCards.update(card);
                         appendAudit(command.auditActorContext(), context, KiemToanHanhDongMa.INSURANCE_UPDATED,
@@ -178,7 +170,7 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                     }
                 }
 
-                var visit = receptionQueue.registerVisit(patient.getId(), context.facilityId(), context.departmentId(),
+                var visit = receptionQueue.registerVisit(patient.getId(), context.facilityId(), targetDepartmentId,
                         command.roomId(), serviceId, command.registrationType(), command.reason(), command.payerType(),
                         command.priority(), command.createdBy());
                 if (!hasPositiveId(visit.getId())) return invalidStoredId("lượt khám");
@@ -194,8 +186,24 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                             || snapshot.serviceName() == null || snapshot.serviceName().isBlank()) {
                         throw new IllegalStateException("Giá hoặc tên dịch vụ đã chốt không hợp lệ.");
                     }
-                    createRegistrationInvoice(visit.getId(), patient.getId(), context.facilityId(),
-                            snapshot.serviceId(), snapshot.serviceName(), snapshot.unitPrice(), command.createdBy(),
+                    boolean visitIsBhyt = command.payerType() == vn.clinicmanagement.domain.common.enums.DoiTuongKham.BHYT;
+                    int bhytRate = 0;
+                    if (visitIsBhyt) {
+                        if (submittedCard != null && submittedCard.getMucHuong() > 0) {
+                            bhytRate = submittedCard.getMucHuong();
+                        } else {
+                            bhytRate = insuranceCards.getLatestByPatientId(patient.getId())
+                                    .map(BaoHiem::getMucHuong)
+                                    .filter(r -> r > 0)
+                                    .orElse(0);
+                        }
+                    }
+                    java.math.BigDecimal catalogBhytPrice = (resolvedService != null && resolvedService.getGiaBHYT() != null)
+                            ? resolvedService.getGiaBHYT() : java.math.BigDecimal.ZERO;
+                    RegisterBenhNhanVienPhiHelper.createRegistrationInvoice(
+                            invoiceRepository, audit, visit.getId(), patient.getId(), context.facilityId(),
+                            snapshot.serviceId(), snapshot.serviceName(), snapshot.unitPrice(),
+                            catalogBhytPrice, visitIsBhyt, bhytRate, command.createdBy(),
                             command.auditActorContext(), context);
                 }
 
@@ -211,66 +219,6 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
         });
     }
 
-    /** Lập hóa đơn phí khám từ đúng bản chụp dịch vụ đã ghi cùng lượt khám; không tạo phiếu thu tại đây. */
-    private void createRegistrationInvoice(int visitId, int patientId, int facilityId, int serviceId,
-                                           String serviceName, BigDecimal unitPrice, int createdBy,
-                                           vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh auditActor,
-                                           PhanQuyenNguCanh actor) {
-        if (invoiceRepository.getByLuotKham(visitId).isPresent()) {
-            throw new IllegalStateException("Lượt khám đã có hóa đơn; từ chối tạo hóa đơn trùng.");
-        }
-        LocalDateTime now = LocalDateTime.now();
-        BigDecimal total = unitPrice;
-        HoaDon invoice = new HoaDon();
-        invoice.setSoHoaDon("DK" + now.format(DateTimeFormatter.ofPattern("yyMMdd"))
-                + String.format("%08d", visitId));
-        invoice.setMaLuotKham(visitId);
-        invoice.setMaBenhNhan(patientId);
-        invoice.setMaCoSo(facilityId);
-        invoice.setNgayLap(now);
-        invoice.setTongTien(total);
-        // Quyền lợi BHYT được quyết toán ở nghiệp vụ viện phí; khi đăng ký chưa ghi nhận tiền bảo hiểm.
-        invoice.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
-        invoice.setSoTienBenhNhanChiTra(total);
-        invoice.setDaThanhToan(BigDecimal.ZERO);
-        invoice.setSoTienTamUng(BigDecimal.ZERO);
-        invoice.setSoTienGiamGia(BigDecimal.ZERO);
-        invoice.setChietKhauPhanTram(BigDecimal.ZERO);
-        invoice.setLyDoGiamGia("");
-        invoice.setSoTienHoanTra(BigDecimal.ZERO);
-        invoice.setTrangThai(total.signum() == 0 ? TrangThaiHoaDon.DA_THANH_TOAN : TrangThaiHoaDon.CHO_THANH_TOAN);
-        invoice.setGhiChu("Phí dịch vụ khám đã chốt lúc đăng ký; chưa ghi nhận thu tiền.");
-        invoice.setCreatedBy(createdBy);
-
-        ChiTietHoaDon detail = new ChiTietHoaDon();
-        detail.setLoaiDoiTuong("DICH_VU_KHAM");
-        detail.setMaDoiTuong(serviceId);
-        detail.setMoTa(serviceName);
-        detail.setSoLuong(BigDecimal.ONE);
-        detail.setDonGia(unitPrice);
-        invoice.addChiTiet(detail);
-
-        HoaDon saved = invoiceRepository.save(invoice);
-        if (saved == null || saved.getId() == null || saved.getId() <= 0) {
-            throw new IllegalStateException("Không nhận được mã hóa đơn sau khi lưu.");
-        }
-        if (total.signum() > 0) {
-            CongNoBenhNhan debt = new CongNoBenhNhan();
-            debt.setMaHoaDon(saved.getId());
-            debt.setMaBenhNhan(patientId);
-            debt.setSoTienNo(total);
-            debt.setSoTienDaTra(BigDecimal.ZERO);
-            debt.setHanThanhToan(LocalDate.now().plusDays(30));
-            debt.setTrangThai(TrangThaiCongNo.DANG_NO);
-            debt.setCreatedBy(createdBy);
-            invoiceRepository.saveCongNo(debt);
-        }
-        audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                actor.employeeId(), actor.roleId(), actor.roleCode(), actor.facilityId(), actor.departmentId(),
-                KiemToanHanhDongMa.BILL_INVOICE_CREATED, KiemToanTaiNguyenLoai.INVOICE, saved.getId(),
-                KiemToanKetQua.SUCCESS, null, Instant.now(), auditActor.workstationId(), auditActor.correlationId()));
-    }
-
     /** Lỗi định danh của dữ liệu lưu trữ không phải lỗi thiếu trường trên form. */
     private static KetQua<DangKyBienNhan> invalidStoredId(String entity) {
         return KetQua.failure("REGISTRATION_DATA_INVALID", "Dữ liệu " + entity
@@ -279,65 +227,16 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
 
     private static boolean hasPositiveId(Integer id) { return id != null && id > 0; }
 
-    private static void applyPatientForm(BenhNhan patient, BenhNhan form) {
-        // Mã bệnh nhân được cấp khi tạo mới và không thuộc nội dung cập nhật của repository.
-        patient.setHo(form.getHo());
-        patient.setTen(form.getTen());
-        patient.setNgaySinh(form.getNgaySinh());
-        patient.setGioiTinh(form.getGioiTinh());
-        patient.setNoiSinh(form.getNoiSinh());
-        patient.setSoNhaThonPho(form.getSoNhaThonPho());
-        patient.setMaXa(form.getMaXa());
-        patient.setDiaChi(form.getDiaChi());
-        patient.setNgheNghiep(form.getNgheNghiep());
-        patient.setDienThoai(normalizeOptionalPhone(form.getDienThoai()));
-        patient.setEmail(form.getEmail());
-        patient.setDanToc(form.getDanToc());
-        patient.setQuocTich(form.getQuocTich());
-        patient.setSoCCCD(form.getSoCCCD());
-        patient.setNgayCapCCCD(form.getNgayCapCCCD());
-        patient.setNoiCapCCCD(form.getNoiCapCCCD());
-        patient.setNoiLamViec(form.getNoiLamViec());
-    }
-
-    private static void applyInsuranceForm(BaoHiem card, BaoHiem form) {
-        card.setSoBaoHiem(form.getSoBaoHiem());
-        card.setMaNoiSong(form.getMaNoiSong());
-        card.setMaNoiDangKyKCB(form.getMaNoiDangKyKCB());
-        card.setNoiDangKyKCB(form.getNoiDangKyKCB());
-        card.setNgayBatDau(form.getNgayBatDau());
-        card.setNgayHetHan(form.getNgayHetHan());
-        card.setDiaChiThe(form.getDiaChiThe());
-        card.setDungTuyen(form.isDungTuyen());
-        card.setMucHuong(form.getMucHuong());
-        card.setCoGiayKhaiSinh(form.isCoGiayKhaiSinh());
-        card.setKhongGiuThe(form.isKhongGiuThe());
-        card.setMienCungChiTra(form.isMienCungChiTra());
-        card.setNgayMienCungChiTra(form.getNgayMienCungChiTra());
-        card.setNgayDu5NamLienTuc(form.getNgayDu5NamLienTuc());
-    }
-
     private boolean isAuthorized(PhanQuyenNguCanh context, String module, HanhDongQuyen action) {
-        PhanQuyenQuyetDinh decision = authorization.evaluate(new PhanQuyenYeuCau(
-                context, module, action, context.facilityId(), context.departmentId()));
-        return decision.allowed();
+        return HandlerQuyenHoTro.isAuthorized(authorization, context, module, action);
     }
 
-    private KetQua<DangKyBienNhan> deny(PhanQuyenNguCanh context,
-                                             vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh auditActor,
-                                             KiemToanLyDoMa reasonCode) {
-        try {
-            audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                    context.employeeId(), context.roleId(), context.roleCode(), context.facilityId(),
-                    context.departmentId(), KiemToanHanhDongMa.AUTH_ACCESS_DENIED, null, null,
-                    KiemToanKetQua.DENIED, reasonCode, Instant.now(),
-                    auditActor.workstationId(), auditActor.correlationId()));
-        } catch (RuntimeException ignored) {
-            // Yêu cầu vẫn bị từ chối nếu không thể ghi kiểm toán độc lập.
-        }
+    private KetQua<DangKyBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh auditActor,
+                                        KiemToanLyDoMa reasonCode) {
         String code = reasonCode == KiemToanLyDoMa.SCOPE_MISMATCH
                 ? "AUTH_SCOPE_MISMATCH" : "AUTHORIZATION_DENIED";
-        return KetQua.failure(code, "Không được phép thực hiện đăng ký trong phiên hiện tại.");
+        return HandlerQuyenHoTro.deny(audit, context, auditActor, null, null, reasonCode,
+                code, "Không được phép thực hiện đăng ký trong phiên hiện tại.");
     }
 
     private static KetQua<DangKyBienNhan> registrationFailure() {
@@ -345,67 +244,8 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                 "Không thể hoàn tất đăng ký người bệnh. Vui lòng kiểm tra thông tin và thử lại.");
     }
 
-    private void appendAudit(vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh auditActor,
-                             PhanQuyenNguCanh actor, KiemToanHanhDongMa actionCode,
-                             KiemToanTaiNguyenLoai resourceType, Integer resourceId) {
-        audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                actor.employeeId(), actor.roleId(), actor.roleCode(), actor.facilityId(), actor.departmentId(),
-                actionCode, resourceType, resourceId, KiemToanKetQua.SUCCESS, null, Instant.now(),
-                auditActor.workstationId(), auditActor.correlationId()));
-    }
-
-    private static String validate(RegisterBenhNhanCommand command) {
-        if (command == null || command.patient() == null) return "Thiếu dữ liệu người bệnh.";
-        BenhNhan patient = command.patient();
-        if (patient.getHo() == null || patient.getHo().isBlank() || patient.getTen() == null || patient.getTen().isBlank())
-            return "Vui lòng nhập họ và tên người bệnh.";
-        if (patient.getNgaySinh() == null || patient.getNgaySinh().isAfter(LocalDate.now()))
-            return "Ngày sinh không hợp lệ.";
-        if (patient.getGioiTinh() == null) return "Vui lòng chọn giới tính.";
-        if (!isValidOptionalPhone(patient.getDienThoai())
-                || (!isExistingPatient(patient) && !isValidOptionalPhone(patient.getNguoiLienHeDienThoai()))) {
-            return "Số điện thoại người bệnh hoặc liên hệ khẩn cấp không hợp lệ.";
-        }
-        if (command.roomId() <= 0) return "Vui lòng chọn phòng khám.";
-        if (command.serviceId() == null) return "Vui lòng chọn dịch vụ khám trước khi đăng ký.";
-        if (command.serviceId() <= 0) return "Mã dịch vụ khám không hợp lệ.";
-        if (command.registrationType() == null || command.registrationType().isBlank()) return "Vui lòng chọn loại đăng ký khám.";
-        if (command.payerType() == null) return "Vui lòng chọn đối tượng khám.";
-        if (hasInsuranceNumber(command.insurance())) {
-            BaoHiem card = command.insurance();
-            if (card.getNgayHetHan() == null) return "Vui lòng nhập hạn thẻ BHYT.";
-            if (card.getMucHuong() < 0 || card.getMucHuong() > 100) return "Mức hưởng BHYT phải từ 0 đến 100%.";
-            try {
-                // Tiếp đón ghi nhận khoảng thời gian trên thẻ; việc xác định quyền lợi bảo hiểm được xử lý riêng.
-                new NgayKhoang(card.getNgayBatDau(), card.getNgayHetHan());
-            } catch (IllegalArgumentException ignored) {
-                return "Ngày bắt đầu thẻ BHYT phải trước hoặc bằng ngày hết hạn.";
-            }
-        } else if (command.payerType() == DoiTuongKham.BHYT) {
-            return "Đối tượng BHYT cần có số thẻ và hạn thẻ.";
-        }
-        return null;
-    }
-
-    private static boolean isExistingPatient(BenhNhan patient) {
-        return patient.getId() != null && patient.getId() > 0;
-    }
-
-    private static boolean hasInsuranceNumber(BaoHiem insurance) {
-        return insurance != null && insurance.getSoBaoHiem() != null && !insurance.getSoBaoHiem().isBlank();
-    }
-
-    private static boolean isValidOptionalPhone(String value) {
-        if (value == null || value.isBlank()) return true;
-        try {
-            new DienThoaiSo(value);
-            return true;
-        } catch (IllegalArgumentException ignored) {
-            return false;
-        }
-    }
-
-    private static String normalizeOptionalPhone(String value) {
-        return value == null || value.isBlank() ? value : new DienThoaiSo(value).getValue();
+    private void appendAudit(KiemToanTacNhanNguCanh auditActor, PhanQuyenNguCanh actor,
+                             KiemToanHanhDongMa actionCode, KiemToanTaiNguyenLoai resourceType, Integer resourceId) {
+        HandlerKiemToanHoTro.appendSuccess(audit, actor, auditActor, actionCode, resourceType, resourceId);
     }
 }

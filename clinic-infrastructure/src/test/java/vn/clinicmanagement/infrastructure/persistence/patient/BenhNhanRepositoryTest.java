@@ -4,9 +4,8 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.patient.BenhNhan;
 import vn.clinicmanagement.domain.patient.BenhNhanDinhDanhXungDotNgoaiLe;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Proxy;
@@ -78,10 +77,9 @@ class BenhNhanRepositoryTest {
     @Test
     void successfulDeleteAdvancesDatabaseAndEntityVersionsOnce() {
         SyntheticJdbc jdbc = new SyntheticJdbc(7);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
         BenhNhanRepository repository = new BenhNhanRepository(
-                new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
+                new JdbcConnectionProvider(transactions));
         BenhNhan patient = new BenhNhan();
         patient.setId(17);
         patient.setVersion(7L);
@@ -89,7 +87,7 @@ class BenhNhanRepositoryTest {
 
         KetQua<Integer> result = transactions.inTransaction(() -> {
             repository.delete(patient);
-            return KetQua.success(unitOfWork.saveChanges());
+            return KetQua.success(1);
         });
 
         assertTrue(result.isSuccess());
@@ -103,10 +101,9 @@ class BenhNhanRepositoryTest {
     @Test
     void staleDeleteLeavesDatabaseAndEntityStateUnchanged() {
         SyntheticJdbc jdbc = new SyntheticJdbc(9);
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
         BenhNhanRepository repository = new BenhNhanRepository(
-                new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
+                new JdbcConnectionProvider(transactions));
         BenhNhan patient = new BenhNhan();
         patient.setId(17);
         patient.setVersion(8L);
@@ -117,7 +114,7 @@ class BenhNhanRepositoryTest {
                 throw new AssertionError("Expected stale-version conflict.");
             } catch (IllegalStateException conflict) {
                 assertEquals("Hồ sơ đã thay đổi hoặc không còn tồn tại.", conflict.getMessage());
-                return KetQua.success(unitOfWork.saveChanges());
+                return KetQua.success(0);
             }
         });
 
@@ -217,10 +214,9 @@ class BenhNhanRepositoryTest {
     }
 
     private static Persistence persistence(RegistrationJdbc jdbc) {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
         BenhNhanRepository repository = new BenhNhanRepository(
-                new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
+                new JdbcConnectionProvider(transactions));
         return new Persistence(transactions, repository);
     }
 
@@ -335,7 +331,7 @@ class BenhNhanRepositoryTest {
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
-            JdbcUnitOfWork unitOfWork, Connection connection) {
+            Connection connection) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
@@ -344,9 +340,9 @@ class BenhNhanRepositoryTest {
                     new Class<?>[]{supplierType},
                     (proxy, method, args) -> connection);
             Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+                    .getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }

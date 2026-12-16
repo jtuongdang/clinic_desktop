@@ -78,9 +78,9 @@ class NhaThuocBaoCaoMenuTest {
             );
         };
 
-        NhaThuocDispenseManHinh[] screen = new NhaThuocDispenseManHinh[1];
+        NhaThuocDispenseDesktop[] screen = new NhaThuocDispenseDesktop[1];
         SwingUtilities.invokeAndWait(() ->
-                screen[0] = new NhaThuocDispenseManHinh(NhaThuocGhepNoiGoc.createDefault(), null, fakePort));
+                screen[0] = new NhaThuocDispenseDesktop(NhaThuocCompositionRoot.createDefault(), null, fakePort));
 
         NhaThuocBaoCaoHopThoai[] dialogPanel = new NhaThuocBaoCaoHopThoai[1];
         SwingUtilities.invokeAndWait(() ->
@@ -129,9 +129,9 @@ class NhaThuocBaoCaoMenuTest {
             }
         };
 
-        NhaThuocDispenseManHinh[] screen = new NhaThuocDispenseManHinh[1];
+        NhaThuocDispenseDesktop[] screen = new NhaThuocDispenseDesktop[1];
         SwingUtilities.invokeAndWait(() ->
-                screen[0] = new NhaThuocDispenseManHinh(NhaThuocGhepNoiGoc.createDefault(), null, fakePort));
+                screen[0] = new NhaThuocDispenseDesktop(NhaThuocCompositionRoot.createDefault(), null, fakePort));
 
         var loadedPrintData = new AtomicReference<XuatNhapTonPrintData>();
         SwingUtilities.invokeAndWait(() -> {

@@ -4,8 +4,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.cls.DichVuYeuCauDuLieu;
 import vn.clinicmanagement.application.cls.XetNghiemKetQuaDuLieu;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
 
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
@@ -26,7 +26,7 @@ class XetNghiemYeuCauTheManHinhTest {
     @Test
     void initializesEmptyWithoutHardcoded2022MockData() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            XetNghiemYeuCauTheManHinh panel = new XetNghiemYeuCauTheManHinh(null, KhamBenhGhepNoiGoc.createDefault());
+            XetNghiemYeuCauTheDesktop panel = new XetNghiemYeuCauTheDesktop(null, KhamBenhCompositionRoot.createDefault());
             assertEquals("", panel.getHeaderOrderCodeForTest());
             assertEquals(0, panel.getTicketCardCountForTest());
 
@@ -43,7 +43,7 @@ class XetNghiemYeuCauTheManHinhTest {
     void rendersFilteredLabOrdersInFiveColumnsAndClearsWhenVisitHasNone() throws Exception {
         AtomicInteger reportedCount = new AtomicInteger(-1);
         SwingUtilities.invokeAndWait(() -> {
-            XetNghiemYeuCauTheManHinh panel = new XetNghiemYeuCauTheManHinh(null, KhamBenhGhepNoiGoc.createDefault());
+            XetNghiemYeuCauTheDesktop panel = new XetNghiemYeuCauTheDesktop(null, KhamBenhCompositionRoot.createDefault());
             panel.setOnLabOrderCountChanged(reportedCount::set);
             panel.setPatientContext(new AdminPatientItem(
                     "01", "TRẦN MINH KHÔI", "BN260002", "Viện phí", "4",
@@ -73,7 +73,7 @@ class XetNghiemYeuCauTheManHinhTest {
                     )
             );
 
-            List<DichVuYeuCauDuLieu> filtered = XetNghiemYeuCauTheManHinh.filterLabOrders(mixed);
+            List<DichVuYeuCauDuLieu> filtered = XetNghiemYeuCauTheDesktop.filterLabOrders(mixed);
             assertEquals(1, filtered.size());
             panel.applyLoadedOrdersForTest(filtered);
 
@@ -100,7 +100,7 @@ class XetNghiemYeuCauTheManHinhTest {
     @Test
     void resolvesCancelableOrderIdsForWholeGroupAndSingleSelectedRow() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            XetNghiemYeuCauTheManHinh panel = new XetNghiemYeuCauTheManHinh(null, KhamBenhGhepNoiGoc.createDefault());
+            XetNghiemYeuCauTheDesktop panel = new XetNghiemYeuCauTheDesktop(null, KhamBenhCompositionRoot.createDefault());
             List<DichVuYeuCauDuLieu> dayOrders = List.of(
                     new DichVuYeuCauDuLieu(
                             81, 2020, 3, "XN_CTM", "Tổng phân tích tế bào máu", "XET_NGHIEM",

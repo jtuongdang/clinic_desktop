@@ -27,7 +27,20 @@ public record CompleteKhamCommand(
         /** Số ngày nghỉ hưởng BHXH (khi xử trí Cấp giấy tờ). */
         Integer soNgayNghiHuongBHXH,
         PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext) implements Command<CompleteKhamBienNhan> {
+        KiemToanTacNhanNguCanh auditActorContext,
+        Integer targetDepartmentId, String referralDestination, String referralReason) implements Command<CompleteKhamBienNhan> {
+
+    public CompleteKhamCommand(int visitId, int doctorId, KetQuaDieuTri result, HuongXuTri direction,
+            String instructions, LocalDate reexam, LocalDateTime time, HinhThucDieuTri type,
+            String treatment, Integer leaveDays, PhanQuyenNguCanh auth, KiemToanTacNhanNguCanh actor) {
+        this(visitId, doctorId, result, direction, instructions, reexam, time, type, treatment, leaveDays, auth, actor, null, null, null);
+    }
+
+    public CompleteKhamCommand withDestination(Integer departmentId, String destination, String reason) {
+        return new CompleteKhamCommand(visitId, doctorId, ketQuaDieuTri, huongXuTri, loiDanBacSi,
+                ngayHenTaiKham, thoiGianXuTri, hinhThucDieuTri, huongDieuTri, soNgayNghiHuongBHXH,
+                authorizationContext, auditActorContext, departmentId, destination, reason);
+    }
 
     public CompleteKhamCommand(int visitId, int doctorId, PhanQuyenNguCanh authorizationContext) {
         this(visitId, doctorId, null, null, null, null, null, null, null, null, authorizationContext);

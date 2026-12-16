@@ -1,0 +1,63 @@
+OPEN-04 — Đồng bộ mẫu phiếu thu và phiếu hoàn A5 — 12/12/2026
+
+Cơ sở thiết kế
+Phiếu đăng ký khám A5 cung cấp quy ước bảng hai cột viền đen, đầu bảng xám, số tiền bằng chữ và khoảng ký.
+Phiếu thanh toán thuốc cung cấp bố cục tiêu đề canh giữa và mã ở góc trên phải.
+SoTienBangChu được dùng lại. Số tiền in lấy từ chứng từ theo ID và loại phiếu, với cả phần lẻ.
+Ảnh và trang in gọi cùng Printable. Hai PNG 1050 × 1488 được kiểm tra bằng mắt sau khi dựng headless.
+
+Môi trường
+JDK 17, Maven, java.awt.headless=true, SQL Server 2022 container riêng qua loopback.
+Dữ liệu nhân sự, phân công, ma trận quyền và chứng từ được đọc thật bằng JDBC. Phiên kiểm thử mô phỏng.
+DB_URL trỏ vào database clinic_qa_* trên loopback đã áp dụng migration, với DB_USERNAME và DB_PASSWORD của QA.
+DB_CONNECTION_STRING được bỏ trước khi chạy. Test xác thực database qua DB_NAME trước khi ghi fixture.
+
+Lệnh kiểm thử tập trung
+mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true -Dclinic.qa.sql.enabled=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=PhieuTaiChinhInSqlServerTest,BaoCaoPhieuTaiChinhSqlServerTest,PhieuBaoCaoRepositoryTest,BaoCaoQuanLyPhieuTest,PhieuDangKyKhamTest -Dclinic.qa.voucher.evidence="$PWD/docs/qa/evidence/mau-in-a5-dong-bo" -pl clinic-desktop -am test
+
+Đối soát trực tiếp từ SQL Server QA
+QA_DATABASE|SQL_VERSION|APPLIED_MIGRATIONS
+-----------|-----------|------------------
+clinic_qa_voucher_a5_20261212|16.0.4225.2|34
+HOA_DON|LUOT_KHAM|TONG_HOA_DON|MA_BN
+-------|---------|------------|-----
+HD-QA-564E1C|8|500001.00|BN-QA-564E1C
+MA_PHIEU|NGAY_GIO|SO_TIEN|HINH_THUC
+--------|--------|-------|---------
+PT-12|2026-12-12 09:15:20|325000.75|CHUYEN_KHOAN
+PT-13|2026-12-12 09:25:20|175000.25|TIEN_MAT
+HT-12|2026-12-12 10:35:10|45000.50|CHUYEN_KHOAN
+HT-13|2026-12-12 10:45:10|10000.25|TIEN_MAT
+
+Ảnh
+PT-12 — 325.000,75 ₫ — Ba trăm hai mươi lăm nghìn đồng và bảy mươi lăm xu.
+HT-12 — 45.000,50 ₫ — Bốn mươi lăm nghìn đồng và năm mươi xu.
+70c167ebe512ce83ecd015ed11e9e8be734c4d476012649a4c0fd1e28d6124be  docs/qa/evidence/mau-in-a5-dong-bo/mau-phieu-thu-qa.png
+d399844937539f37076897df7fb5eea7315d567007b40017bfe2a524d0f32042  docs/qa/evidence/mau-in-a5-dong-bo/mau-phieu-hoan-qa.png
+
+Kiểm chứng
+Đúng phiếu trên cùng hóa đơn, số tiền bằng số và bằng chữ, thời điểm, người bệnh, khoa, cơ sở, người thu/hoàn, ghi chú/lý do.
+Ảnh giữ một trang, có đầu bảng xám, mực chỉ có sắc độ xám và nằm trong lề. Thử lý do hoàn dài.
+Qua nút xem trên bảng headless, đúng ID theo dòng đã lọc/sắp xếp, worker đọc ngoài EDT.
+Cả hai loại chặn ngoài cơ sở/khoa, chỉ có quyền XEM, thu hồi quyền IN và thay mã phiên.
+Phiếu bị xóa mềm, không tồn tại, sai loại hoặc sai liên kết bị từ chối ở bước đọc dữ liệu.
+
+Kết quả tập trung
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in vn.clinicmanagement.infrastructure.persistence.reports.PhieuBaoCaoRepositoryTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.632 s -- in vn.clinicmanagement.infrastructure.persistence.reports.BaoCaoPhieuTaiChinhSqlServerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.728 s -- in vn.clinicmanagement.desktop.modules.print.reception.PhieuDangKyKhamTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.543 s -- in vn.clinicmanagement.desktop.modules.print.billing.PhieuTaiChinhInSqlServerTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.277 s -- in vn.clinicmanagement.desktop.modules.reports.BaoCaoQuanLyPhieuTest
+[INFO] BUILD SUCCESS
+Tổng 32 đạt, 0 failure, 0 error, 0 bỏ qua.
+
+Hộp thoại in native và máy in vật lý chưa chạy.
+
+Hồi quy toàn dự án
+mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true clean verify
+[INFO] Tests run: 240, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 631, Failures: 0, Errors: 0, Skipped: 0
+[WARNING] Tests run: 184, Failures: 0, Errors: 0, Skipped: 26
+[WARNING] Tests run: 380, Failures: 0, Errors: 0, Skipped: 13
+[INFO] BUILD SUCCESS
+Tổng hồi quy 1.435 test, 1.396 đạt, 39 bỏ qua, 0 failure và 0 error. SQL opt-in đã chạy riêng.

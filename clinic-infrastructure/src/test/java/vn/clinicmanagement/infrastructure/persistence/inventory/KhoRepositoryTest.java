@@ -8,8 +8,7 @@ import vn.clinicmanagement.domain.inventory.Kho;
 import vn.clinicmanagement.domain.inventory.MatHang;
 import vn.clinicmanagement.domain.inventory.TonKho;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
@@ -61,10 +60,8 @@ class KhoRepositoryTest {
         stockRow.put("giaNhap", new BigDecimal("150"));
         stockRow.put("giaBan", new BigDecimal("210"));
         jdbc.tonKhoRows = List.of(stockRow);
-
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy tx = transactionManager(uow, jdbc.createConnection());
-        KhoRepository repo = new KhoRepository(new JdbcKetNoiNhaCungCap(tx), uow);
+        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
+        KhoRepository repo = new KhoRepository(new JdbcConnectionProvider(tx));
 
         List<MatHang> items = tx.inTransaction(() -> KetQua.success(repo.searchItems("Para", true)))
                 .getValue().orElseThrow();
@@ -92,10 +89,8 @@ class KhoRepositoryTest {
         khoRow.put("trangThai", "HOAT_DONG");
         khoRow.put("maNguoiPhuTrach", 2);
         jdbc.khoRows = List.of(khoRow);
-
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy tx = transactionManager(uow, jdbc.createConnection());
-        KhoRepository repo = new KhoRepository(new JdbcKetNoiNhaCungCap(tx), uow);
+        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
+        KhoRepository repo = new KhoRepository(new JdbcConnectionProvider(tx));
 
         Kho kho = tx.inTransaction(() -> KetQua.success(repo.getKhoById(1).orElseThrow()))
                 .getValue().orElseThrow();
@@ -105,7 +100,7 @@ class KhoRepositoryTest {
         assertEquals(1, kho.getMaCoSo());
     }
 
-    private static JdbcGiaoDichQuanLy transactionManager(JdbcUnitOfWork unitOfWork, Connection connection) {
+    private static JdbcGiaoDichQuanLy transactionManager(Connection connection) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
@@ -113,9 +108,9 @@ class KhoRepositoryTest {
                     supplierType.getClassLoader(),
                     new Class<?>[]{supplierType},
                     (proxy, method, args) -> connection);
-            var constructor = JdbcGiaoDichQuanLy.class.getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+            var constructor = JdbcGiaoDichQuanLy.class.getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }

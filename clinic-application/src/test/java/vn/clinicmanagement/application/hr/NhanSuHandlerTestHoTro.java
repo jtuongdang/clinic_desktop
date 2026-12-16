@@ -2,8 +2,7 @@ package vn.clinicmanagement.application.hr;
 
 import org.junit.jupiter.api.BeforeEach;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 import vn.clinicmanagement.domain.repositories.ITieuChuan;
@@ -23,7 +22,7 @@ abstract class NhanSuHandlerTestHoTro {
     protected final NhanSuPhanQuyen authorization = actorId -> authorized && actorId == 7;
     protected final NhanSuKiemToanNhatKy auditLog = (action, actorId, employeeId) ->
             audits.add(new RecordedAudit(action, actorId, employeeId));
-    protected final GiaoDichRanhGioi transactions = new GiaoDichRanhGioi() {
+    protected final TransactionBoundary transactions = new TransactionBoundary() {
         @Override
         public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
             return operation.get();
@@ -86,7 +85,6 @@ abstract class NhanSuHandlerTestHoTro {
             if (index >= 0) data.set(index, entity);
         }
         @Override public void delete(NhanVien entity) { entity.softDelete(7); }
-        @Override public IUnitOfWork getUnitOfWork() { return null; }
         @Override public Optional<NhanVien> getByUsername(String username) {
             return data.stream().filter(e -> e.getUsername().equalsIgnoreCase(username))
                     .filter(e -> !e.isDeleted()).findFirst();

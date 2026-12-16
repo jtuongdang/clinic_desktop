@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.cls.DichVuYeuCauDuLieu;
 import vn.clinicmanagement.application.cls.request.YeuCauDichVuCommand;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop;
 
 import javax.swing.tree.DefaultMutableTreeNode;
 import java.math.BigDecimal;
@@ -16,8 +16,22 @@ import static org.junit.jupiter.api.Assertions.*;
 class DichVuYeuCauManHinhTest {
 
     @Test
+    void preselectsImagingAfterCatalogLoadsAndRestoresNormalDefaultForOtherEntryPoints() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var panel = new DichVuYeuCauDesktop(() -> {}, null, false);
+            panel.preferImagingCategory(true);
+            panel.loadCatalogItems(sampleCatalog());
+            assertEquals(List.of("CDHA_XQ_TIMPHOI"),
+                    panel.getCurrentFilteredServices().stream().map(service -> service.code).toList());
+            panel.preferImagingCategory(false);
+            assertEquals(2, panel.getCurrentFilteredServices().size());
+            assertTrue(panel.getCurrentFilteredServices().stream().allMatch(svc -> "Hóa sinh".equals(svc.category)));
+        });
+    }
+
+    @Test
     void buildsDynamicCategoryTreeAndFiltersByGroupTypeAndSearch() {
-        DichVuYeuCauManHinh panel = new DichVuYeuCauManHinh(() -> {}, null, false);
+        DichVuYeuCauDesktop panel = new DichVuYeuCauDesktop(() -> {}, null, false);
         panel.loadCatalogItems(sampleCatalog());
 
         DefaultMutableTreeNode root = (DefaultMutableTreeNode) panel.getCategoryTree().getModel().getRoot();
@@ -49,10 +63,10 @@ class DichVuYeuCauManHinhTest {
 
     @Test
     void bindsRealPatientContextAndBuildsMultiServiceOrderCommands() {
-        DichVuYeuCauManHinh panel = new DichVuYeuCauManHinh(() -> {}, null, false);
+        DichVuYeuCauDesktop panel = new DichVuYeuCauDesktop(() -> {}, null, false);
         panel.loadCatalogItems(sampleCatalog());
 
-        KhamBenhManHinh.AdminPatientItem patient = new KhamBenhManHinh.AdminPatientItem(
+        KhamBenhDesktop.AdminPatientItem patient = new KhamBenhDesktop.AdminPatientItem(
                 "1", "TRẦN MINH KHÔI", "BN260002", "Viện phí", "4", true,
                 "Nam", "2022", "4 tuổi", "4 tuổi", "2022-10-20",
                 "Phường Võ Cường, TP Bắc Ninh", "Phường Võ Cường, TP Bắc Ninh", "0912345002",
@@ -67,7 +81,7 @@ class DichVuYeuCauManHinhTest {
         assertFalse(panel.getBannerPatientText().contains("NGUYỄN HOÀNG LONG"));
 
         panel.filterServicesByCategory("Tất cả");
-        List<DichVuYeuCauManHinh.ServiceItem> items = panel.getCurrentFilteredServices();
+        List<DichVuYeuCauDesktop.ServiceItem> items = panel.getCurrentFilteredServices();
         panel.toggleServiceSelection(items.get(0));
         panel.toggleServiceSelection(items.get(1));
 
@@ -85,7 +99,7 @@ class DichVuYeuCauManHinhTest {
 
     @Test
     void orderedServicesTabFiltersOutCanceledAndExamFeeRows() {
-        DichVuYeuCauManHinh panel = new DichVuYeuCauManHinh(() -> {}, null, false);
+        DichVuYeuCauDesktop panel = new DichVuYeuCauDesktop(() -> {}, null, false);
         panel.loadCatalogItems(sampleCatalog());
 
         panel.applyOrderedVisitServices(List.of(
@@ -127,7 +141,7 @@ class DichVuYeuCauManHinhTest {
                 null, null, null, null, null,
                 LocalDateTime.of(2026, 11, 18, 23, 38), null, null, List.of());
 
-        List<DichVuYeuCauDuLieu> merged = DichVuYeuCauManHinh.mergeOrdersForPrint(
+        List<DichVuYeuCauDuLieu> merged = DichVuYeuCauDesktop.mergeOrdersForPrint(
                 List.of(persistedOrder),
                 List.of(justSavedCopy, secondOrder));
 
@@ -136,21 +150,21 @@ class DichVuYeuCauManHinhTest {
         assertEquals(56, merged.get(1).orderId());
     }
 
-    private static List<DichVuYeuCauManHinh.ServiceItem> sampleCatalog() {
+    private static List<DichVuYeuCauDesktop.ServiceItem> sampleCatalog() {
         return List.of(
-                new DichVuYeuCauManHinh.ServiceItem(
+                new DichVuYeuCauDesktop.ServiceItem(
                         4, "XET_NGHIEM", "Hóa sinh", "XN_GLUCOSE", "", "Định lượng Glucose máu",
                         0, new BigDecimal("25000"), new BigDecimal("45000"),
                         "25,000", "45,000", "45,000", "45,000", "", "Phòng Xét nghiệm", false),
-                new DichVuYeuCauManHinh.ServiceItem(
+                new DichVuYeuCauDesktop.ServiceItem(
                         18, "XET_NGHIEM", "Hóa sinh", "XN_HS_URE_CRE", "", "Định lượng Ure máu",
                         0, new BigDecimal("21500"), new BigDecimal("40000"),
                         "21,500", "40,000", "40,000", "40,000", "", "Phòng Xét nghiệm", false),
-                new DichVuYeuCauManHinh.ServiceItem(
+                new DichVuYeuCauDesktop.ServiceItem(
                         3, "XET_NGHIEM", "Huyết học", "XN_CTM", "", "Tổng phân tích tế bào máu",
                         0, new BigDecimal("42000"), new BigDecimal("85000"),
                         "42,000", "85,000", "85,000", "85,000", "", "Phòng Xét nghiệm", false),
-                new DichVuYeuCauManHinh.ServiceItem(
+                new DichVuYeuCauDesktop.ServiceItem(
                         5, "CDHA", "X-Quang", "CDHA_XQ_TIMPHOI", "", "Chụp X-quang ngực thẳng",
                         0, new BigDecimal("65000"), new BigDecimal("120000"),
                         "65,000", "120,000", "120,000", "120,000", "", "Phòng CĐHA", false)

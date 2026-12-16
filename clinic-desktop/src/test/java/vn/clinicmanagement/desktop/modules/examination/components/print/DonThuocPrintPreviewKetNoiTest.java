@@ -5,7 +5,7 @@ import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.Prescription
 import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionData;
 
 
-import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewManHinh;
+import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewDesktop;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +32,7 @@ class DonThuocPrintPreviewKetNoiTest {
                 "BS. CK1 Lê Văn Bình"
         );
 
-        DonThuocPrintPreviewManHinh panel = new DonThuocPrintPreviewManHinh(sample);
+        DonThuocPrintPreviewDesktop panel = new DonThuocPrintPreviewDesktop(sample);
         assertNotNull(panel.getBoundData());
         assertEquals("Nguyễn Văn An", panel.getBoundData().patientName());
         assertEquals("BN-2026-9999", panel.getBoundData().patientCode());
@@ -43,7 +43,7 @@ class DonThuocPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Empty state renders cleanly without NPE")
     void emptyStateRendersSafely() {
-        DonThuocPrintPreviewManHinh panel = new DonThuocPrintPreviewManHinh();
+        DonThuocPrintPreviewDesktop panel = new DonThuocPrintPreviewDesktop();
         assertNull(panel.getBoundData());
         assertDoesNotThrow(() -> panel.bindData(null));
     }

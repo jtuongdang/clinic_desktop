@@ -3,8 +3,8 @@ package vn.clinicmanagement.desktop.modules.examination;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.examination.KhamBenhLichSuMatHang;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc.InMemoryExamQueuePort;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot.InMemoryExamQueuePort;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
 
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
@@ -22,29 +22,29 @@ class KhamBenhTrangThaiHangDoiTest {
 
     @Test
     void mapsAllDatabaseVisitStatusesIncludingHoanTatAccurately() {
-        assertEquals("Chờ khám", KhamBenhManHinh.formatVisitStatus("CHO_KHAM"));
-        assertEquals("Đang khám", KhamBenhManHinh.formatVisitStatus("DANG_KHAM"));
-        assertEquals("Chờ cận lâm sàng", KhamBenhManHinh.formatVisitStatus("CHO_CLS"));
-        assertEquals("Đã khám", KhamBenhManHinh.formatVisitStatus("DA_KHAM"));
-        assertEquals("Kết luận", KhamBenhManHinh.formatVisitStatus("KET_LUAN"));
-        assertEquals("Hoàn thành", KhamBenhManHinh.formatVisitStatus("HOAN_THANH"));
-        assertEquals("Hoàn thành", KhamBenhManHinh.formatVisitStatus("HOAN_TAT"));
-        assertEquals("Đã hủy", KhamBenhManHinh.formatVisitStatus("DA_HUY"));
+        assertEquals("Chờ khám", KhamBenhDesktop.formatVisitStatus("CHO_KHAM"));
+        assertEquals("Đang khám", KhamBenhDesktop.formatVisitStatus("DANG_KHAM"));
+        assertEquals("Chờ cận lâm sàng", KhamBenhDesktop.formatVisitStatus("CHO_CLS"));
+        assertEquals("Đã khám", KhamBenhDesktop.formatVisitStatus("DA_KHAM"));
+        assertEquals("Kết luận", KhamBenhDesktop.formatVisitStatus("KET_LUAN"));
+        assertEquals("Hoàn thành", KhamBenhDesktop.formatVisitStatus("HOAN_THANH"));
+        assertEquals("Hoàn thành", KhamBenhDesktop.formatVisitStatus("HOAN_TAT"));
+        assertEquals("Đã hủy", KhamBenhDesktop.formatVisitStatus("DA_HUY"));
 
-        assertFalse(KhamBenhManHinh.isCompletedOrCancelledVisitStatus("CHO_KHAM"));
-        assertFalse(KhamBenhManHinh.isCompletedOrCancelledVisitStatus("DANG_KHAM"));
-        assertFalse(KhamBenhManHinh.isCompletedOrCancelledVisitStatus("CHO_CLS"));
-        assertTrue(KhamBenhManHinh.isCompletedOrCancelledVisitStatus("DA_KHAM"));
-        assertTrue(KhamBenhManHinh.isCompletedOrCancelledVisitStatus("KET_LUAN"));
-        assertTrue(KhamBenhManHinh.isCompletedOrCancelledVisitStatus("HOAN_THANH"));
-        assertTrue(KhamBenhManHinh.isCompletedOrCancelledVisitStatus("HOAN_TAT"));
-        assertTrue(KhamBenhManHinh.isCompletedOrCancelledVisitStatus("DA_HUY"));
+        assertFalse(KhamBenhDesktop.isCompletedOrCancelledVisitStatus("CHO_KHAM"));
+        assertFalse(KhamBenhDesktop.isCompletedOrCancelledVisitStatus("DANG_KHAM"));
+        assertFalse(KhamBenhDesktop.isCompletedOrCancelledVisitStatus("CHO_CLS"));
+        assertTrue(KhamBenhDesktop.isCompletedOrCancelledVisitStatus("DA_KHAM"));
+        assertTrue(KhamBenhDesktop.isCompletedOrCancelledVisitStatus("KET_LUAN"));
+        assertTrue(KhamBenhDesktop.isCompletedOrCancelledVisitStatus("HOAN_THANH"));
+        assertTrue(KhamBenhDesktop.isCompletedOrCancelledVisitStatus("HOAN_TAT"));
+        assertTrue(KhamBenhDesktop.isCompletedOrCancelledVisitStatus("DA_HUY"));
     }
 
     @Test
     void historyTableAndSummaryLabelsReflectRealVisitStatusInsteadOfHardcodedValues() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            KhamBenhManHinh panel = new KhamBenhManHinh(KhamBenhGhepNoiGoc.createDefault());
+            KhamBenhDesktop panel = new KhamBenhDesktop(KhamBenhCompositionRoot.createDefault());
 
             assertFalse(panel.getTabPatientsTextForTest().contains("(29)"),
                     "Queue header count must not use hardcoded (29)");
@@ -88,7 +88,7 @@ class KhamBenhTrangThaiHangDoiTest {
 
     @Test
     void loadsMultiVisitHistoryFromExamQueuePortWithoutDirectSqlInPanel() throws Exception {
-        KhamBenhGhepNoiGoc.Services base = KhamBenhGhepNoiGoc.createDefault();
+        KhamBenhCompositionRoot.Services base = KhamBenhCompositionRoot.createDefault();
         InMemoryExamQueuePort queuePort = (InMemoryExamQueuePort) base.examQueue();
         queuePort.setHistory(2, List.of(
                 new KhamBenhLichSuMatHang(
@@ -101,9 +101,9 @@ class KhamBenhTrangThaiHangDoiTest {
                         "Tái khám", "BHYT", "Khoa Khám Bệnh", "PK Nhi 1", "TE1272710002002")
         ));
 
-        KhamBenhManHinh[] holder = new KhamBenhManHinh[1];
+        KhamBenhDesktop[] holder = new KhamBenhDesktop[1];
         SwingUtilities.invokeAndWait(() -> {
-            holder[0] = new KhamBenhManHinh(base);
+            holder[0] = new KhamBenhDesktop(base);
             AdminPatientItem patient = new AdminPatientItem(
                     "01", "TRẦN MINH KHÔI", "BN260002", "Viện phí", "4",
                     true, "Nam", "2022", "4 tuổi", "4", "2022-10-20",
@@ -129,6 +129,34 @@ class KhamBenhTrangThaiHangDoiTest {
             assertEquals("HOAN_TAT", history.getValueAt(1, 0));
             assertEquals("Hoàn thành", history.getValueAt(1, 8));
             assertEquals("TE1272710002002", history.getValueAt(1, 5));
+        });
+    }
+
+    @Test
+    void emptyQueueClearsTheVisitAndDisplayCodesCannotSelectAnUnrelatedVisit() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            KhamBenhDesktop panel = new KhamBenhDesktop(KhamBenhCompositionRoot.createDefault());
+            assertEquals(0, panel.getTreatmentResolutionTabPanel().getCurrentVisitId());
+
+            AdminPatientItem visit = new AdminPatientItem(
+                    "01", "QA Patient", "BN-17", "Viện phí", "30", true, "Nam",
+                    "1996", "30 tuổi", "30", "", "", "", "", "BA-42",
+                    "", "", "", "", "VP-42", 0, 42, "CHO_KHAM", "Khám bệnh",
+                    "", "", "", "", "", "", "", 0, "");
+            panel.selectPatientForTest(visit);
+            assertEquals(42, panel.getTreatmentResolutionTabPanel().getCurrentVisitId());
+
+            panel.selectPatientForTest(null);
+            assertEquals(0, panel.getTreatmentResolutionTabPanel().getCurrentVisitId());
+            assertEquals(0, panel.getHistoryModelForTest().getRowCount());
+
+            AdminPatientItem noVisit = new AdminPatientItem(
+                    "01", "QA Patient", "BN-17", "Viện phí", "30", true, "Nam",
+                    "1996", "30 tuổi", "30", "", "", "", "", "BA-42",
+                    "", "", "", "", "VP-42", 0, 0, "", "",
+                    "", "", "", "", "", "", "", 0, "");
+            panel.selectPatientForTest(noVisit);
+            assertEquals(0, panel.getTreatmentResolutionTabPanel().getCurrentVisitId());
         });
     }
 

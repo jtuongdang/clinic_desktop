@@ -1,5 +1,10 @@
 package vn.clinicmanagement.application.payroll.calculate;
 
+import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.payroll.TienLuongRepository;
 
 import vn.clinicmanagement.application.common.CommandHandler;
@@ -14,9 +19,15 @@ public final class CalculateTienLuongHandler
         implements CommandHandler<CalculateTienLuongCommand, CalculateTienLuongBienNhan> {
 
     private final TienLuongRepository payrollRepository;
+    private final KiemToanWriteConnection auditWritePort;
 
     public CalculateTienLuongHandler(TienLuongRepository payrollRepository) {
+        this(payrollRepository, null);
+    }
+
+    public CalculateTienLuongHandler(TienLuongRepository payrollRepository, KiemToanWriteConnection auditWritePort) {
         this.payrollRepository = Objects.requireNonNull(payrollRepository, "payrollRepository");
+        this.auditWritePort = auditWritePort;
     }
 
     @Override
@@ -62,6 +73,14 @@ public final class CalculateTienLuongHandler
         BangLuong saved = payrollRepository.savePayroll(payroll);
         if (saved == null) {
             return KetQua.failure("PAYROLL_SAVE_FAILED", "Không thể lưu bảng lương.");
+        }
+        if (auditWritePort != null) {
+            HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
+                    command.employeeId(), 1, "HR", 1, 1,
+                    KiemToanHanhDongMa.USER_UPDATED, KiemToanTaiNguyenLoai.EMPLOYEE,
+                    saved.getId(), KiemToanKetQua.SUCCESS, null,
+                    java.time.Instant.now(), "DESKTOP", java.util.UUID.randomUUID());
+            auditWritePort.appendIndependently(entry);
         }
         return KetQua.success(new CalculateTienLuongBienNhan(
                 saved.getId() != null ? saved.getId() : 0,

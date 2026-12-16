@@ -55,7 +55,19 @@ public interface KhamBenhQueueActionsPort {
             LocalDateTime admittedAt
     ) {}
 
+    record CarryOverResult(
+            int visitId,
+            LocalDate newVisitDate,
+            int newQueueNumber,
+            String newQueueDisplay,
+            boolean alreadyToday
+    ) {}
+
     void callPatientToRoom(int visitId, int facilityId, int actorId);
+
+    default CarryOverResult moveVisitToToday(int visitId, int facilityId, int actorId) {
+        throw new UnsupportedOperationException("Chưa hỗ trợ chuyển lượt khám sang hôm nay.");
+    }
 
     void bookFollowUpAppointment(int visitId, int patientId, int doctorId, int facilityId, LocalDateTime date, String reason);
 
@@ -78,4 +90,12 @@ public interface KhamBenhQueueActionsPort {
     List<InpatientAdmissionRow> listInpatientAdmissions(int facilityId);
 
     void assignInpatientBed(int visitId, String wardName, String bedCode, String note, int actorId);
+
+    default void assignInpatientBed(int visitId, int facilityId, String wardName, String bedCode, String note, int actorId) {
+        assignInpatientBed(visitId, wardName, bedCode, note, actorId);
+    }
+
+    default void releaseInpatientBed(int visitId, int facilityId, int actorId) {
+        throw new UnsupportedOperationException("Chưa hỗ trợ trả giường.");
+    }
 }

@@ -5,14 +5,16 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
+import vn.clinicmanagement.domain.examination.valueobjects.BenhAnLamSang;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
 
 import java.time.Instant;
@@ -23,12 +25,12 @@ import java.util.UUID;
 
 public final class UpdateEMRLamSangRecordHandler implements CommandHandler<UpdateEMRLamSangRecordCommand, UpdateEMRLamSangRecordBienNhan> {
     private final ILuotKhamRepository visitRepository;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
     public UpdateEMRLamSangRecordHandler(ILuotKhamRepository visitRepository,
-                                         GiaoDichRanhGioi transactions,
-                                         KiemToanWriteCongKetNoi audit) {
+                                         TransactionBoundary transactions,
+                                         KiemToanWriteConnection audit) {
         this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.audit = Objects.requireNonNull(audit, "audit");
@@ -53,6 +55,9 @@ public final class UpdateEMRLamSangRecordHandler implements CommandHandler<Updat
             }
 
             LuotKham visit = visitResult.get();
+            if (!HandlerQuyenHoTro.isVisitInScope(context, visit)) {
+                return deny(context, command.auditActorContext());
+            }
             if ("DOCTOR".equals(context.roleCode())
                     && visit.getMaBacSi() != null
                     && visit.getMaBacSi() != command.doctorId()) {
@@ -67,30 +72,17 @@ public final class UpdateEMRLamSangRecordHandler implements CommandHandler<Updat
                 return KetQua.failure("INVALID_STATE", "Chỉ có thể cập nhật bệnh án khi đang khám.");
             }
 
-            if (command.quaTrinhBenhLy() != null) {
-                visit.setQuaTrinhBenhLy(command.quaTrinhBenhLy());
-            }
-            if (command.tienSuBanThan() != null) {
-                visit.setTienSuBanThan(command.tienSuBanThan());
-            }
-            if (command.tienSuGiaDinh() != null) {
-                visit.setTienSuGiaDinh(command.tienSuGiaDinh());
-            }
-            if (command.khamToanThan() != null) {
-                visit.setKhamToanThan(command.khamToanThan());
-            }
-            if (command.khamBoPhan() != null) {
-                visit.setKhamBoPhan(command.khamBoPhan());
-            }
-            if (command.tomTatBenhAn() != null) {
-                visit.setTomTatBenhAn(command.tomTatBenhAn());
-            }
-            if (command.huongDieuTri() != null) {
-                visit.setHuongDieuTri(command.huongDieuTri());
-            }
-            if (command.loiDanBacSi() != null) {
-                visit.setLoiDanBacSi(command.loiDanBacSi());
-            }
+            BenhAnLamSang current = visit.getBenhAnLamSang();
+            visit.capNhatBenhAnLamSang(new BenhAnLamSang(
+                    current.lyDoKham(),
+                    command.quaTrinhBenhLy() != null ? command.quaTrinhBenhLy() : current.quaTrinhBenhLy(),
+                    command.tienSuBanThan() != null ? command.tienSuBanThan() : current.tienSuBanThan(),
+                    command.tienSuGiaDinh() != null ? command.tienSuGiaDinh() : current.tienSuGiaDinh(),
+                    command.khamToanThan() != null ? command.khamToanThan() : current.khamToanThan(),
+                    command.khamBoPhan() != null ? command.khamBoPhan() : current.khamBoPhan(),
+                    command.tomTatBenhAn() != null ? command.tomTatBenhAn() : current.tomTatBenhAn(),
+                    command.huongDieuTri() != null ? command.huongDieuTri() : current.huongDieuTri(),
+                    command.loiDanBacSi() != null ? command.loiDanBacSi() : current.loiDanBacSi()));
 
             visitRepository.update(visit);
             appendSuccessAudit(command.auditActorContext(), context, command.visitId());
@@ -100,51 +92,12 @@ public final class UpdateEMRLamSangRecordHandler implements CommandHandler<Updat
     }
 
     private KetQua<UpdateEMRLamSangRecordBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        boolean validContext = context != null && context.isValid();
-        Integer actorId = null;
-        Integer roleId = null;
-        String roleCode = null;
-        Integer facilityId = null;
-        Integer departmentId = null;
-        if (validContext) {
-            actorId = context.employeeId();
-            roleId = context.roleId();
-            roleCode = context.roleCode();
-            facilityId = context.facilityId();
-            departmentId = context.departmentId();
-        }
-
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                actorId,
-                roleId,
-                roleCode,
-                facilityId,
-                departmentId,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                actor != null ? actor.correlationId() : UUID.randomUUID()));
-        return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép cập nhật bệnh án trong phiên hiện tại.");
+        return HandlerQuyenHoTro.deny(audit, context, actor,
+                "AUTHORIZATION_DENIED", "Không được phép cập nhật bệnh án trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int visitId) {
-        audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode(),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.EMR_UPDATED,
-                KiemToanTaiNguyenLoai.VISIT,
-                visitId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                actor != null ? actor.correlationId() : UUID.randomUUID()));
+        HandlerKiemToanHoTro.appendSuccess(audit, context, actor,
+                KiemToanHanhDongMa.EMR_UPDATED, KiemToanTaiNguyenLoai.VISIT, visitId);
     }
 }

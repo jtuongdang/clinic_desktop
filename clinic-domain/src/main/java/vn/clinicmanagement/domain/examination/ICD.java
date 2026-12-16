@@ -1,7 +1,7 @@
 package vn.clinicmanagement.domain.examination;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 
-public class ICD extends CoSoThucThe<Integer> {
+public class ICD extends BaseEntity<Integer> {
     private String maICD = "";
     private String tenBenh = "";
     private String moTa;

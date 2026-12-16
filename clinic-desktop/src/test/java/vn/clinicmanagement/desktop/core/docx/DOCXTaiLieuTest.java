@@ -82,4 +82,60 @@ class DOCXTaiLieuTest {
         assertFalse(documentXml.contains("\"đặc biệt\""), "Raw unescaped double quotes must not be present");
         assertFalse(documentXml.contains("'lưu ý'"), "Raw unescaped single quotes must not be present");
     }
+
+    @Test
+    void tableAlignmentsHeaderAndSignatureRowRenderInDocumentXml() throws IOException {
+        DOCXTaiLieu doc = new DOCXTaiLieu();
+        doc.addTwoColumnHeader("BỆNH VIỆN EHC", "Số: 001", "CỘNG HÒA XÃ HỘI", "Độc lập");
+        DOCXBang table = new DOCXBang(true);
+        table.setColumnWidthsPercent(20, 80);
+        table.setColumnAlignments("center", "right");
+        table.addRow("STT", "Số tiền");
+        table.addRow("1", "500,000");
+        doc.addTable(table);
+        doc.addSignatureRow(new String[]{"Người lập", "(Ký tên)", "Nguyễn Văn A"});
+
+        byte[] zipBytes = doc.toByteArray();
+        String documentXml = null;
+        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if ("word/document.xml".equals(entry.getName())) {
+                    documentXml = new String(zis.readAllBytes(), StandardCharsets.UTF_8);
+                    break;
+                }
+            }
+        }
+        assertNotNull(documentXml);
+        assertTrue(documentXml.contains("BỆNH VIỆN EHC"));
+        assertTrue(documentXml.contains("<w:jc w:val=\"right\"/>"));
+        assertTrue(documentXml.contains("Nguyễn Văn A"));
+    }
+
+    @Test
+    void tableCanFollowPreviewWithoutAddingBorders() throws IOException {
+        DOCXTaiLieu doc = new DOCXTaiLieu().setPageMarginsMm(8, 8, 8, 8);
+        DOCXBang table = new DOCXBang(false);
+        table.setShowBorders(false);
+        table.addRow("Tên thuốc", "10", "Viên");
+        doc.addTable(table);
+
+        String documentXml = readDocumentXml(doc.toByteArray());
+        assertTrue(documentXml.contains("<w:top w:val=\"nil\"/>"));
+        assertTrue(documentXml.contains("<w:insideH w:val=\"nil\"/>"));
+        assertFalse(documentXml.contains("<w:top w:val=\"single\""));
+        assertTrue(documentXml.contains("w:top=\"454\""));
+    }
+
+    private static String readDocumentXml(byte[] zipBytes) throws IOException {
+        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if ("word/document.xml".equals(entry.getName())) {
+                    return new String(zis.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+        }
+        throw new AssertionError("word/document.xml missing");
+    }
 }

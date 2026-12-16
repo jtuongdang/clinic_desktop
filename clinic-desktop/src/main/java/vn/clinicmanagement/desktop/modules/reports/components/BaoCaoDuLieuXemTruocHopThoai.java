@@ -42,6 +42,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
         loadData();
     }
 
+    // Khởi tạo bố cục các thành phần giao diện
     private void initUI() {
         setSize(980, 620);
         setLocationRelativeTo(getOwner());
@@ -95,6 +96,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
         add(bottom, BorderLayout.SOUTH);
     }
 
+    // Tải dữ liệu từ hệ thống lên giao diện
     private void loadData() {
         LocalDate fromDate;
         LocalDate toDate;
@@ -134,6 +136,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
         }.execute();
     }
 
+    // Xuất file CSV
     private void exportCsv() {
         if (model.getRowCount() == 0) {
             JOptionPane.showMessageDialog(this, "Không có dữ liệu để xuất.", "Xuất Báo Cáo", JOptionPane.INFORMATION_MESSAGE);
@@ -162,6 +165,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
         }
     }
 
+    // Xử lý file CSV ô
     private static String csvCell(String v) {
         if (v.startsWith("=") || v.startsWith("+") || v.startsWith("-") || v.startsWith("@")) v = "'" + v;
         return "\"" + v.replace("\"", "\"\"") + "\"";

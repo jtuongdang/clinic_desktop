@@ -4,9 +4,8 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.LoaiBaoHiem;
 import vn.clinicmanagement.domain.patient.BaoHiem;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Proxy;
@@ -169,7 +168,7 @@ class BaoHiemRepositoryTest {
 
         KetQua<Integer> insertResult = persistence.transactions.inTransaction(() -> {
             persistence.repository.add(card);
-            return KetQua.success(persistence.unitOfWork.saveChanges());
+            return KetQua.success(1);
         });
 
         assertTrue(insertResult.isSuccess());
@@ -247,7 +246,7 @@ class BaoHiemRepositoryTest {
 
         KetQua<Integer> updateResult = persistence.transactions.inTransaction(() -> {
             persistence.repository.update(card);
-            return KetQua.success(persistence.unitOfWork.saveChanges());
+            return KetQua.success(1);
         });
 
         assertTrue(updateResult.isSuccess());
@@ -298,7 +297,7 @@ class BaoHiemRepositoryTest {
                 throw new AssertionError("Expected optimistic lock conflict.");
             } catch (IllegalStateException conflict) {
                 assertEquals("Thẻ BHYT đã thay đổi hoặc không còn tồn tại.", conflict.getMessage());
-                return KetQua.success(persistence.unitOfWork.saveChanges());
+                return KetQua.success(0);
             }
         });
 
@@ -358,15 +357,14 @@ class BaoHiemRepositoryTest {
     }
 
     private static Persistence persistence(SyntheticJdbc jdbc) {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, jdbc.connection);
+        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
         BaoHiemRepository repository = new BaoHiemRepository(
-                new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
-        return new Persistence(transactions, repository, unitOfWork);
+                new JdbcConnectionProvider(transactions));
+        return new Persistence(transactions, repository);
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
-            JdbcUnitOfWork unitOfWork, Connection connection) {
+            Connection connection) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
@@ -375,9 +373,9 @@ class BaoHiemRepositoryTest {
                     new Class<?>[]{supplierType},
                     (proxy, method, args) -> connection);
             Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+                    .getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }
@@ -385,8 +383,7 @@ class BaoHiemRepositoryTest {
 
     private record Persistence(
             JdbcGiaoDichQuanLy transactions,
-            BaoHiemRepository repository,
-            JdbcUnitOfWork unitOfWork) {}
+            BaoHiemRepository repository) {}
 
     private static final class SyntheticJdbc {
         private final Connection connection;

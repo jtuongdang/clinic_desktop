@@ -2,7 +2,7 @@ package vn.clinicmanagement.desktop.modules.print.examination;
 
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.print.examination.ToDieuTriPrintManHinh.TreatmentSheetData;
+import vn.clinicmanagement.desktop.modules.print.examination.ToDieuTriPrintDesktop.TreatmentSheetData;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.font.*;
@@ -38,15 +38,18 @@ public final class ToDieuTriTrangGiay extends JPanel {
         measurePage(); setDisplayScale(1);
         setToolTipText("Tờ điều trị từ dữ liệu lượt khám đã lưu");
     }
+    // Thêm dữ liệu giao diện
     private static void add(List<Paragraph> target,String prefix,String text,Font font) {
         if(text != null && !text.isBlank()) target.add(new Paragraph(prefix,text,font));
     }
+    // Tạo mục
     private void section(String title,List<String> lines,Font font) {
         if(lines == null || lines.isEmpty()) return;
         if(!orders.isEmpty()) orders.add(new Paragraph(""," ",UngDungPhongChu.TO_DIEU_TRI_TEXT));
         orders.add(new Paragraph(title,"",UngDungPhongChu.TO_DIEU_TRI_BOLD));
         for(String line:lines) add(orders,"",line,font);
     }
+    // Xử lý measure trang
     private void measurePage() {
         double patientHeight = paragraph(null,new Paragraph("- Họ tên người bệnh: ",data.patientName(),UngDungPhongChu.TO_DIEU_TRI_BOLD),0,0,478);
         departmentBaseline = 107 + (int)Math.ceil(patientHeight) + 24;
@@ -61,14 +64,18 @@ public final class ToDieuTriTrangGiay extends JPanel {
         bodyHeight = Math.max(372,(int)Math.ceil(Math.max(leftSignature.getMaxY(),rightSignature.getMaxY())+43-(tableY+28)));
         pageHeight = Math.max(HEIGHT,tableY+28+bodyHeight+100);
     }
+    // Gán display scale
     void setDisplayScale(double scale) {
         displayScale = scale;
         setPreferredSize(new Dimension((int)Math.round(WIDTH*scale),(int)Math.round(pageHeight*scale)));
         setMinimumSize(getPreferredSize());setMaximumSize(getPreferredSize());
         revalidate();repaint();
     }
+    // Xử lý ngưỡng tham chiếu chiều cao
     public int referenceHeight() { return pageHeight; }
+    // Xử lý bên trái chữ ký bounds
     public Rectangle2D leftSignatureBounds() { return (Rectangle2D)leftSignature.clone(); }
+    // Xử lý bên phải chữ ký bounds
     public Rectangle2D rightSignatureBounds() { return (Rectangle2D)rightSignature.clone(); }
     @Override protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
@@ -78,42 +85,48 @@ public final class ToDieuTriTrangGiay extends JPanel {
         g.setColor(Color.WHITE);g.fillRect(0,0,WIDTH,pageHeight);
         g.setColor(new Color(160,160,160));g.drawRect(0,0,WIDTH-1,pageHeight-1);
         g.setColor(Color.BLACK);
-        text(g,"SỞ Y TẾ BẮC NINH",49,43,UngDungPhongChu.TO_DIEU_TRI_AGENCY);
-        text(g,"BỆNH VIỆN SẢN NHI",49,71,UngDungPhongChu.TO_DIEU_TRI_AGENCY);
-        centered(g,"TỜ ĐIỀU TRỊ",410,48,UngDungPhongChu.TO_DIEU_TRI_TITLE);
-        centered(g,"Số: "+(data.sheetNumber().isBlank()?"_____":data.sheetNumber()),410,82,UngDungPhongChu.TO_DIEU_TRI_TEXT);
-        text(g,"MS: 3BBV-01",598,43,UngDungPhongChu.TO_DIEU_TRI_BOLD);
-        text(g,"Số vào viện: "+data.visitId(),598,71,UngDungPhongChu.TO_DIEU_TRI_TEXT);
-        paragraph(g,new Paragraph("- Họ tên người bệnh: ",data.patientName(),UngDungPhongChu.TO_DIEU_TRI_BOLD),49,107,478);
-        text(g,"Tuổi: "+data.ageText(),529,125,UngDungPhongChu.TO_DIEU_TRI_TEXT);
-        text(g,data.gender(),727,125,UngDungPhongChu.TO_DIEU_TRI_TEXT);
-        text(g,"- Khoa: "+data.departmentName(),49,departmentBaseline,UngDungPhongChu.TO_DIEU_TRI_TEXT);
-        text(g,"Buồng: "+data.roomName(),438,departmentBaseline,UngDungPhongChu.TO_DIEU_TRI_TEXT);
-        text(g,"Giường: "+data.bedName(),627,departmentBaseline,UngDungPhongChu.TO_DIEU_TRI_TEXT);
-        paragraph(g,new Paragraph("- Chẩn đoán: ",data.diagnosisText(),UngDungPhongChu.TO_DIEU_TRI_TEXT),49,diagnosisTop,744);
-        int tableWidth=DATE_WIDTH+PROGRESS_WIDTH+ORDERS_WIDTH;
-        g.setStroke(new BasicStroke(1.2f));g.drawRect(TABLE_X,tableY,tableWidth,28+bodyHeight);
-        g.drawLine(TABLE_X,tableY+28,TABLE_X+tableWidth,tableY+28);
-        g.drawLine(TABLE_X+DATE_WIDTH,tableY,TABLE_X+DATE_WIDTH,tableY+28+bodyHeight);
-        g.drawLine(TABLE_X+DATE_WIDTH+PROGRESS_WIDTH,tableY,TABLE_X+DATE_WIDTH+PROGRESS_WIDTH,tableY+28+bodyHeight);
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        Font agencyFont = UngDungPhongChu.TO_DIEU_TRI_AGENCY.deriveFont(14f);
+        Font smallBold = UngDungPhongChu.TO_DIEU_TRI_BOLD.deriveFont(15f);
+        Font smallText = UngDungPhongChu.TO_DIEU_TRI_TEXT.deriveFont(15f);
+        text(g, facility.upperGoverningBody(), 44, 38, agencyFont);
+        paragraph(g, new Paragraph("", facility.upperFacilityName(), agencyFont), 44, 46, 260);
+        centered(g, "TỜ ĐIỀU TRỊ", 445, 48, UngDungPhongChu.TO_DIEU_TRI_TITLE.deriveFont(24f));
+        centered(g, "Số: " + (data.sheetNumber().isBlank() ? "_____" : data.sheetNumber()), 445, 76, smallText);
+        text(g, "MS: 3BBV-01", 635, 38, smallBold);
+        text(g, "Số vào viện: " + data.visitId(), 635, 62, smallText);
+        paragraph(g, new Paragraph("- Họ tên người bệnh: ", data.patientName(), UngDungPhongChu.TO_DIEU_TRI_BOLD), 44, 107, 460);
+        text(g, "Tuổi: " + data.ageText(), 525, 125, UngDungPhongChu.TO_DIEU_TRI_TEXT);
+        text(g, data.gender(), 720, 125, UngDungPhongChu.TO_DIEU_TRI_TEXT);
+        text(g, "- Khoa: " + data.departmentName(), 44, departmentBaseline, UngDungPhongChu.TO_DIEU_TRI_TEXT);
+        text(g, "Buồng: " + data.roomName(), 360, departmentBaseline, UngDungPhongChu.TO_DIEU_TRI_TEXT);
+        text(g, "Giường: " + data.bedName(), 655, departmentBaseline, UngDungPhongChu.TO_DIEU_TRI_TEXT);
+        paragraph(g, new Paragraph("- Chẩn đoán: ", data.diagnosisText(), UngDungPhongChu.TO_DIEU_TRI_TEXT), 44, diagnosisTop, 756);
+        int tableWidth = DATE_WIDTH + PROGRESS_WIDTH + ORDERS_WIDTH;
+        g.setStroke(new BasicStroke(1.2f)); g.drawRect(TABLE_X, tableY, tableWidth, 28 + bodyHeight);
+        g.drawLine(TABLE_X, tableY + 28, TABLE_X + tableWidth, tableY + 28);
+        g.drawLine(TABLE_X + DATE_WIDTH, tableY, TABLE_X + DATE_WIDTH, tableY + 28 + bodyHeight);
+        g.drawLine(TABLE_X + DATE_WIDTH + PROGRESS_WIDTH, tableY, TABLE_X + DATE_WIDTH + PROGRESS_WIDTH, tableY + 28 + bodyHeight);
+        centered(g, "NGÀY GIỜ", TABLE_X + DATE_WIDTH / 2, tableY + 20, smallBold);
+        centered(g, "DIỄN BIẾN BỆNH", TABLE_X + DATE_WIDTH + PROGRESS_WIDTH / 2, tableY + 20, smallBold);
+        centered(g, "Y LỆNH", TABLE_X + DATE_WIDTH + PROGRESS_WIDTH + ORDERS_WIDTH / 2, tableY + 20, smallBold);
         paragraph(g,new Paragraph("",data.examDate(),UngDungPhongChu.TO_DIEU_TRI_TEXT),TABLE_X+7,tableY+33,DATE_WIDTH-12);
         renderParagraphs(g,progress,TABLE_X+DATE_WIDTH+8,tableY+34,PROGRESS_WIDTH-16);
         renderParagraphs(g,orders,TABLE_X+DATE_WIDTH+PROGRESS_WIDTH+8,tableY+34,ORDERS_WIDTH-16);
         signature(g,leftSignature);signature(g,rightSignature);
         g.dispose();
     }
+    // Xử lý chữ ký
     private void signature(Graphics2D g,Rectangle2D r) {
-        if(!isPaintingForPrint()) {
-            g.setColor(new Color(45,0,255));g.setStroke(new BasicStroke(1.2f,BasicStroke.CAP_BUTT,BasicStroke.JOIN_MITER,10,new float[]{9,6},0));
-            g.draw(r); centered(g,"Nhấp đúp chuột để ký",(int)r.getCenterX(),(int)r.getY()+44,UngDungPhongChu.TO_DIEU_TRI_UI);
-        }
         g.setColor(Color.BLACK);centered(g,data.doctorName(),(int)r.getCenterX(),(int)r.getMaxY()+33,UngDungPhongChu.TO_DIEU_TRI_BOLD);
     }
+    // Hiển thị paragraphs
     private double renderParagraphs(Graphics2D g,List<Paragraph> paragraphs,double x,double y,int width) {
         double original=y;
         for(Paragraph p:paragraphs)y+=paragraph(g,p,x,y,width);
         return y-original;
     }
+    // Xử lý paragraph
     private double paragraph(Graphics2D g,Paragraph p,double x,double y,int width) {
         String full=p.prefix()+p.text();double initial=y;
         int offset=0;
@@ -134,9 +147,11 @@ public final class ToDieuTriTrangGiay extends JPanel {
         }
         return y-initial;
     }
+    // Xử lý chuỗi hiển thị
     private static void text(Graphics2D g,String value,int x,int baseline,Font font) {
         g.setFont(font);g.drawString(value==null?"":value,x,baseline);
     }
+    // Xử lý căn giữa
     private static void centered(Graphics2D g,String text,int center,int baseline,Font font) {
         g.setFont(font);g.drawString(text,center-g.getFontMetrics().stringWidth(text)/2,baseline);
     }

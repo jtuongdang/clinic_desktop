@@ -1,10 +1,10 @@
 package vn.clinicmanagement.infrastructure.persistence.system;
 
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.StatementGanHoTro;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
 
-public final class JdbcKiemToanRepository implements KiemToanWriteCongKetNoi {
+public final class JdbcKiemToanRepository implements KiemToanWriteConnection {
     private static final String INSERT_SYSTEM_EVENT = "INSERT INTO NhatKyHeThong "
             + "(maNhanVien, hanhDong, chiTiet, ipAddress, version, createdBy, updatedAt, updatedBy, "
             + "isDeleted, deletedAt, deletedBy, maVaiTro, maVaiTroCode, maCoSo, maKhoa, loaiDoiTuong, "
@@ -26,16 +26,13 @@ public final class JdbcKiemToanRepository implements KiemToanWriteCongKetNoi {
             + "maDoiTuong, ketQua, maLyDo, workstationId, correlationId, occurredAtUtc) "
             + "VALUES (?, ?, ?, NULL, 0, NULL, NULL, NULL, 0, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
     private final IndependentConnectionSupplier independentConnections;
 
     public JdbcKiemToanRepository(
-            JdbcKetNoiNhaCungCap connections,
-            JdbcUnitOfWork unitOfWork,
+            JdbcConnectionProvider connections,
             IndependentConnectionSupplier independentConnections) {
         this.connections = Objects.requireNonNull(connections, "connections");
-        this.unitOfWork = Objects.requireNonNull(unitOfWork, "unitOfWork");
         this.independentConnections = Objects.requireNonNull(independentConnections, "independentConnections");
     }
 
@@ -43,9 +40,8 @@ public final class JdbcKiemToanRepository implements KiemToanWriteCongKetNoi {
     public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
         Objects.requireNonNull(entry, "entry");
         requireActiveTransaction();
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) {
+        try (JdbcConnectionProvider.Lease lease = connections.acquire()) {
             insertSystemEvent(lease.connection(), entry);
-            unitOfWork.recordChanges(1);
         } catch (SQLException exception) {
             throw persistenceFailure(exception);
         }
@@ -61,9 +57,8 @@ public final class JdbcKiemToanRepository implements KiemToanWriteCongKetNoi {
     public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
         Objects.requireNonNull(entry, "entry");
         requireActiveTransaction();
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) {
+        try (JdbcConnectionProvider.Lease lease = connections.acquire()) {
             insertMedicalRecordEvent(lease.connection(), entry);
-            unitOfWork.recordChanges(1);
         } catch (SQLException exception) {
             throw persistenceFailure(exception);
         }
@@ -102,7 +97,7 @@ public final class JdbcKiemToanRepository implements KiemToanWriteCongKetNoi {
 
     private void requireIndependentConnection(Connection independentConnection) throws SQLException {
         if (!connections.isTransactionActive()) return;
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) {
+        try (JdbcConnectionProvider.Lease lease = connections.acquire()) {
             if (independentConnection == lease.connection()) {
                 throw new IllegalStateException(
                         "Independent audit append cannot reuse the active transaction connection.");
@@ -166,8 +161,7 @@ public final class JdbcKiemToanRepository implements KiemToanWriteCongKetNoi {
 
     private static void setNullableInteger(PreparedStatement statement, int index, Integer value)
             throws SQLException {
-        if (value == null) statement.setNull(index, Types.INTEGER);
-        else statement.setInt(index, value);
+        StatementGanHoTro.setNullableInt(statement, index, value);
     }
 
     private static void setNullableString(PreparedStatement statement, int index, String value)

@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.examination.components.print;
 import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData;
 
 
-import vn.clinicmanagement.desktop.modules.print.examination.YTeRecordPrintPreviewManHinh;
+import vn.clinicmanagement.desktop.modules.print.examination.YTeRecordPrintPreviewDesktop;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +32,7 @@ class YTeRecordPrintPreviewKetNoiTest {
                 "Kháng sinh, kháng viêm, súc họng"
         );
 
-        YTeRecordPrintPreviewManHinh panel = new YTeRecordPrintPreviewManHinh(record);
+        YTeRecordPrintPreviewDesktop panel = new YTeRecordPrintPreviewDesktop(record);
         assertNotNull(panel.getBoundData());
         assertEquals("Trần Thị Mai", panel.getBoundData().patientName());
         assertEquals("BN-2026-8888", panel.getBoundData().patientCode());
@@ -42,7 +42,7 @@ class YTeRecordPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Empty state renders cleanly without throwing exception")
     void emptyStateRendersSafely() {
-        YTeRecordPrintPreviewManHinh panel = new YTeRecordPrintPreviewManHinh();
+        YTeRecordPrintPreviewDesktop panel = new YTeRecordPrintPreviewDesktop();
         assertNull(panel.getBoundData());
         assertDoesNotThrow(() -> panel.bindData(null));
     }

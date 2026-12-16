@@ -1,16 +1,17 @@
 package vn.clinicmanagement.infrastructure.persistence.reception;
 
 import vn.clinicmanagement.application.reception.PhongKhamPhongHangDoiTongHop;
-import vn.clinicmanagement.application.reception.BacSiHangDoiCongKetNoi;
+import vn.clinicmanagement.application.reception.BacSiHangDoiConnection;
 import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiCongKetNoi;
+import vn.clinicmanagement.application.reception.TiepDonHangDoiConnection;
 import vn.clinicmanagement.application.reception.TiepDonLichSuKhamMatHang;
 import vn.clinicmanagement.application.reception.TiepDonKhamGia;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
+import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -28,20 +29,18 @@ import java.util.Objects;
 import java.util.Optional;
 
 /** Ghi lượt khám mới bằng JDBC và cung cấp mô hình đọc cho hàng đợi tiếp đón. */
-public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi, BacSiHangDoiCongKetNoi {
+public final class TiepDonHangDoiRepository implements TiepDonHangDoiConnection, BacSiHangDoiConnection {
     public static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
     private final Clock clock;
 
-    public TiepDonHangDoiRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
-        this(connections, unitOfWork, Clock.system(CLINIC_ZONE));
+    public TiepDonHangDoiRepository(JdbcConnectionProvider connections) {
+        this(connections, Clock.system(CLINIC_ZONE));
     }
 
-    public TiepDonHangDoiRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork, Clock clock) {
+    public TiepDonHangDoiRepository(JdbcConnectionProvider connections, Clock clock) {
         this.connections = Objects.requireNonNull(connections, "connections");
-        this.unitOfWork = Objects.requireNonNull(unitOfWork, "unitOfWork");
         this.clock = Objects.requireNonNull(clock, "clock").withZone(CLINIC_ZONE);
     }
 
@@ -118,9 +117,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
                     snapshot.setInt(1, visit.getId()); snapshot.setInt(2, createdBy); snapshot.setInt(3, normalizedServiceId);
                     if (snapshot.executeUpdate() != 1) throw new SQLException("Không thể chốt giá dịch vụ khám.");
                 }
-                recordChange();
             }
-            recordChange();
             return visit;
         });
     }
@@ -131,7 +128,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
         if (visitId <= 0 || serviceId <= 0 || !connections.isTransactionActive()) return Optional.empty();
         String sql = "SELECT maLuotKham, maDichVu, tenDichVu, donGia FROM DangKyKhamGia "
                 + "WHERE maLuotKham=? AND maDichVu=?";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1, visitId);
             ps.setInt(2, serviceId);
@@ -149,7 +146,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
     public List<TiepDonHangDoiMatHang> getQueue(LocalDate date, int facilityId, int departmentId) {
         if (facilityId <= 0 || departmentId <= 0) return List.of();
         String sql = scopedQueueSql();
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setObject(1, date);
             ps.setInt(2, facilityId);
@@ -167,13 +164,13 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
         if (start.equals(end)) return getQueue(start, facilityId, departmentId);
         String sql = "SELECT l.id visitId, p.id patientId, p.maBenhNhanFormat patientCode, "
                 + "CONCAT(p.ho, N' ', p.ten) patientName, r.id roomId, r.tenPhong roomName, "
-                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan "
+                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan, l.ngayKham "
                 + "FROM LuotKham l INNER JOIN BenhNhan p ON p.id=l.maBenhNhan "
                 + "LEFT JOIN PhongKham r ON r.id=l.maPhongKham "
                 + "WHERE l.ngayKham>=? AND l.ngayKham<=? AND l.maCoSo=? AND l.maKhoa=? AND l.isDeleted=0 "
                 + "AND l.trangThai<>'DA_HUY' AND p.isDeleted=0 "
                 + "ORDER BY l.ngayKham DESC, l.dnVnTien DESC, l.soThuTu, l.id";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setObject(1, start);
             ps.setObject(2, end);
@@ -187,7 +184,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
     public List<TiepDonHangDoiMatHang> getFacilityBillingQueue(LocalDate date, int facilityId) {
         if (date == null || facilityId <= 0) return List.of();
         String sql = facilityBillingQueueSql();
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setObject(1, date);
             ps.setInt(2, facilityId);
@@ -204,13 +201,13 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
         if (start.equals(end)) return getFacilityBillingQueue(start, facilityId);
         String sql = "SELECT l.id visitId, p.id patientId, p.maBenhNhanFormat patientCode, "
                 + "CONCAT(p.ho, N' ', p.ten) patientName, r.id roomId, r.tenPhong roomName, "
-                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan "
+                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan, l.ngayKham "
                 + "FROM LuotKham l INNER JOIN BenhNhan p ON p.id=l.maBenhNhan "
                 + "LEFT JOIN PhongKham r ON r.id=l.maPhongKham "
                 + "WHERE l.ngayKham>=? AND l.ngayKham<=? AND l.maCoSo=? AND l.isDeleted=0 "
                 + "AND l.trangThai<>'DA_HUY' AND p.isDeleted=0 "
                 + "ORDER BY l.ngayKham DESC, l.dnVnTien DESC, l.soThuTu, l.id";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setObject(1, start);
             ps.setObject(2, end);
@@ -225,7 +222,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
             while (rs.next()) items.add(new TiepDonHangDoiMatHang(rs.getInt("visitId"), rs.getInt("patientId"),
                     rs.getString("patientCode"), rs.getString("patientName"), rs.getInt("roomId"),
                     rs.getString("roomName"), rs.getInt("queueNumber"), rs.getString("queueDisplay"),
-                    rs.getString("trangThai"), localDateTime(rs, "thoiGianTiepNhan")));
+                    rs.getString("trangThai"), localDateTime(rs, "thoiGianTiepNhan"), localDate(rs, "ngayKham")));
             return items;
         }
     }
@@ -234,27 +231,39 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
     public List<TiepDonHangDoiMatHang> getActiveDoctorQueue(LocalDate date, int facilityId, int departmentId) {
         if (date == null || facilityId <= 0 || departmentId <= 0) return List.of();
         String sql = activeDoctorQueueSql();
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setObject(1, date);
             ps.setInt(2, facilityId);
             ps.setInt(3, departmentId);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<TiepDonHangDoiMatHang> items = new ArrayList<>();
-                while (rs.next()) items.add(new TiepDonHangDoiMatHang(rs.getInt("visitId"), rs.getInt("patientId"),
-                        rs.getString("patientCode"), rs.getString("patientName"), rs.getInt("roomId"),
-                        rs.getString("roomName"), rs.getInt("queueNumber"), rs.getString("queueDisplay"),
-                        rs.getString("trangThai"), localDateTime(rs, "thoiGianTiepNhan")));
-                return items;
-            }
+            return readQueueItems(ps);
         } catch (SQLException ex) { throw new IllegalStateException("Không thể đọc hàng đợi bác sĩ.", ex); }
+    }
+
+    @Override
+    public List<TiepDonHangDoiMatHang> getActiveDoctorQueueWithCarryOver(LocalDate date, int facilityId,
+                                                                         int departmentId, int carryOverDays) {
+        if (date == null || facilityId <= 0 || departmentId <= 0) return List.of();
+        if (carryOverDays <= 0) {
+            return getActiveDoctorQueue(date, facilityId, departmentId);
+        }
+        LocalDate fromDate = date.minusDays(carryOverDays);
+        String sql = activeDoctorQueueWithCarryOverSql();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
+             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
+            ps.setObject(1, fromDate);
+            ps.setObject(2, date);
+            ps.setInt(3, facilityId);
+            ps.setInt(4, departmentId);
+            return readQueueItems(ps);
+        } catch (SQLException ex) { throw new IllegalStateException("Không thể đọc hàng đợi bác sĩ kèm lượt tồn đọng.", ex); }
     }
 
     @Override
     public List<PhongKhamPhongHangDoiTongHop> getRoomSummaries(LocalDate date, int facilityId, int departmentId) {
         if (facilityId <= 0 || departmentId <= 0) return List.of();
         String sql = scopedRoomSummariesSql();
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setObject(1, date);
             ps.setInt(2, facilityId);
@@ -272,6 +281,34 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
     }
 
     @Override
+    public List<PhongKhamPhongHangDoiTongHop> getFacilityRoomSummaries(LocalDate date, int facilityId) {
+        if (date == null || facilityId <= 0) return List.of();
+        String sql = "SELECT p.id roomId, p.tenPhong roomName, k.tenKhoa departmentName, "
+                + "COUNT(b.id) registeredCount, SUM(CASE WHEN b.id IS NOT NULL AND l.trangThai='CHO_KHAM' THEN 1 ELSE 0 END) waitingCount, "
+                + "SUM(CASE WHEN b.id IS NOT NULL AND l.trangThai='DANG_KHAM' THEN 1 ELSE 0 END) examiningCount "
+                + "FROM PhongKham p INNER JOIN Khoa k ON k.id=p.maKhoa INNER JOIN CoSo c ON c.id=k.maCoSo "
+                + "LEFT JOIN LuotKham l ON l.maPhongKham=p.id AND l.ngayKham=? AND l.maCoSo=? "
+                + "AND l.isDeleted=0 AND l.trangThai<>'DA_HUY' "
+                + "LEFT JOIN BenhNhan b ON b.id=l.maBenhNhan AND b.isDeleted=0 "
+                + "WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
+                + "AND c.hoatDong=1 AND c.isDeleted=0 AND k.maCoSo=? "
+                + "GROUP BY p.id, p.tenPhong, k.tenKhoa ORDER BY k.tenKhoa, p.tenPhong";
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
+             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
+            ps.setObject(1, date);
+            ps.setInt(2, facilityId);
+            ps.setInt(3, facilityId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<PhongKhamPhongHangDoiTongHop> items = new ArrayList<>();
+                while (rs.next()) items.add(new PhongKhamPhongHangDoiTongHop(rs.getInt("roomId"), rs.getString("roomName"),
+                        rs.getString("departmentName"), rs.getInt("registeredCount"), rs.getInt("waitingCount"),
+                        rs.getInt("examiningCount")));
+                return items;
+            }
+        } catch (SQLException ex) { throw new IllegalStateException("Không thể đọc thống kê phòng khám toàn cơ sở.", ex); }
+    }
+
+    @Override
     public List<TiepDonLichSuKhamMatHang> getPatientVisitHistory(int patientId, int facilityId, int departmentId) {
         if (patientId <= 0 || facilityId <= 0) return List.of();
         String sql = "SELECT l.id visitId, l.maBenhNhan patientId, ISNULL(r.tenPhong, N'') roomName, "
@@ -284,7 +321,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
                 + "LEFT JOIN NhanVien nv ON nv.id = l.maBacSi "
                 + "WHERE l.maBenhNhan = ? AND l.maCoSo = ? AND l.isDeleted = 0 "
                 + "ORDER BY l.thoiGianTiepNhan DESC, l.id DESC";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement ps = lease.connection().prepareStatement(sql)) {
             ps.setInt(1, patientId);
             ps.setInt(2, facilityId);
@@ -316,7 +353,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
     static String scopedQueueSql() {
         return "SELECT l.id visitId, p.id patientId, p.maBenhNhanFormat patientCode, "
                 + "CONCAT(p.ho, N' ', p.ten) patientName, r.id roomId, r.tenPhong roomName, "
-                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan "
+                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan, l.ngayKham "
                 + "FROM LuotKham l INNER JOIN BenhNhan p ON p.id=l.maBenhNhan "
                 + "LEFT JOIN PhongKham r ON r.id=l.maPhongKham "
                 + "WHERE l.ngayKham=? AND l.maCoSo=? AND l.maKhoa=? AND l.isDeleted=0 "
@@ -327,7 +364,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
     static String facilityBillingQueueSql() {
         return "SELECT l.id visitId, p.id patientId, p.maBenhNhanFormat patientCode, "
                 + "CONCAT(p.ho, N' ', p.ten) patientName, r.id roomId, r.tenPhong roomName, "
-                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan "
+                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan, l.ngayKham "
                 + "FROM LuotKham l INNER JOIN BenhNhan p ON p.id=l.maBenhNhan "
                 + "LEFT JOIN PhongKham r ON r.id=l.maPhongKham "
                 + "WHERE l.ngayKham=? AND l.maCoSo=? AND l.isDeleted=0 "
@@ -338,12 +375,23 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
     static String activeDoctorQueueSql() {
         return "SELECT l.id visitId, p.id patientId, p.maBenhNhanFormat patientCode, "
                 + "CONCAT(p.ho, N' ', p.ten) patientName, r.id roomId, r.tenPhong roomName, "
-                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan "
+                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan, l.ngayKham "
                 + "FROM LuotKham l INNER JOIN BenhNhan p ON p.id=l.maBenhNhan "
                 + "LEFT JOIN PhongKham r ON r.id=l.maPhongKham "
                 + "WHERE l.ngayKham=? AND l.maCoSo=? AND l.maKhoa=? AND l.isDeleted=0 "
                 + "AND l.trangThai IN ('CHO_KHAM','DANG_KHAM','CHO_CLS') AND p.isDeleted=0 "
                 + "ORDER BY l.dnVnTien DESC, l.soThuTu, l.id";
+    }
+
+    static String activeDoctorQueueWithCarryOverSql() {
+        return "SELECT l.id visitId, p.id patientId, p.maBenhNhanFormat patientCode, "
+                + "CONCAT(p.ho, N' ', p.ten) patientName, r.id roomId, r.tenPhong roomName, "
+                + "ISNULL(l.soThuTu,0) queueNumber, ISNULL(l.soThuTuDisplay,'') queueDisplay, l.trangThai, l.thoiGianTiepNhan, l.ngayKham "
+                + "FROM LuotKham l INNER JOIN BenhNhan p ON p.id=l.maBenhNhan "
+                + "LEFT JOIN PhongKham r ON r.id=l.maPhongKham "
+                + "WHERE l.ngayKham>=? AND l.ngayKham<=? AND l.maCoSo=? AND l.maKhoa=? AND l.isDeleted=0 "
+                + "AND l.trangThai IN ('CHO_KHAM','DANG_KHAM','CHO_CLS') AND p.isDeleted=0 "
+                + "ORDER BY l.ngayKham DESC, l.dnVnTien DESC, l.soThuTu, l.id";
     }
 
     static String scopedRoomSummariesSql() {
@@ -359,7 +407,7 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
                 + "GROUP BY p.id, p.tenPhong, k.tenKhoa ORDER BY k.tenKhoa, p.tenPhong";
     }
 
-    private int nextQueueNumber(Connection connection, int roomId, LocalDate date) throws SQLException {
+    public static int nextQueueNumber(Connection connection, int roomId, LocalDate date) throws SQLException {
         String sql = "SELECT ISNULL(MAX(soThuTu), 0) + 1 FROM LuotKham WITH (UPDLOCK, HOLDLOCK) "
                 + "WHERE maPhongKham=? AND ngayKham=? AND isDeleted=0";
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
@@ -373,20 +421,15 @@ public final class TiepDonHangDoiRepository implements TiepDonHangDoiCongKetNoi,
     }
 
     private <T> T withConnection(SqlWork<T> work) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) { return work.execute(lease.connection()); }
-        catch (SQLException ex) { throw new IllegalStateException("Lỗi ghi hàng đợi tiếp đón.", ex); }
-    }
-
-    private void recordChange() {
-        if (connections.isTransactionActive()) unitOfWork.recordChanges(1);
+        return JdbcTemplateHoTro.withConnection(connections, work::execute, "Lỗi ghi hàng đợi tiếp đón.");
     }
 
     private static LocalDateTime localDateTime(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column); return value == null ? null : value.toLocalDateTime();
+        return ResultSetDocHoTro.localDateTime(rs, column);
     }
 
     private static LocalDate localDate(ResultSet rs, String column) throws SQLException {
-        java.sql.Date value = rs.getDate(column); return value == null ? null : value.toLocalDate();
+        return ResultSetDocHoTro.localDate(rs, column);
     }
 
     @FunctionalInterface private interface SqlWork<T> { T execute(Connection connection) throws SQLException; }

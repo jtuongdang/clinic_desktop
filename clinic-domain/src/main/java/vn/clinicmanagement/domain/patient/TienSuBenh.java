@@ -1,8 +1,8 @@
 package vn.clinicmanagement.domain.patient;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.LoaiTienSu;
 
-public class TienSuBenh extends CoSoThucThe<Integer> {
+public class TienSuBenh extends BaseEntity<Integer> {
     private int maBenhNhan;
     private LoaiTienSu loaiTienSu = LoaiTienSu.BENH_NEN;
     private String moTa = "";

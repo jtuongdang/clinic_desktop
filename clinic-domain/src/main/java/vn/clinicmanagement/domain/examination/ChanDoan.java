@@ -1,8 +1,8 @@
 package vn.clinicmanagement.domain.examination;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 
-public class ChanDoan extends CoSoThucThe<Integer> {
+public class ChanDoan extends BaseEntity<Integer> {
     private int maLuotKham;
     private Integer maICD;
     private String chanDoanText = "";

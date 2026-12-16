@@ -1,5 +1,6 @@
 package vn.clinicmanagement.application.cls.cancel;
 
+import vn.clinicmanagement.application.cls.PhamViGhiCls;
 import vn.clinicmanagement.application.cls.ClsLuotKhamTrangThaiDongBo;
 import vn.clinicmanagement.application.billing.ClsVienPhiDongBo;
 
@@ -8,11 +9,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository;
@@ -33,13 +35,14 @@ public final class CancelDichVuYeuCauHandler implements CommandHandler<CancelDic
 
     private final IChiDinhDichVuRepository serviceRepository;
     private final ILuotKhamRepository visitRepository;
-    private final GiaoDichRanhGioi transactions;
+    private final TransactionBoundary transactions;
     private final ClsVienPhiDongBo billing;
-    private final KiemToanWriteCongKetNoi auditWritePort;
+    private final KiemToanWriteConnection auditWritePort;
+    private final PhamViGhiCls phamViGhi;
 
     public CancelDichVuYeuCauHandler(
             IChiDinhDichVuRepository serviceRepository,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            KiemToanWriteConnection auditWritePort) {
         this(serviceRepository, ClsLuotKhamTrangThaiDongBo.NOOP_VISIT_REPOSITORY,
                 ClsLuotKhamTrangThaiDongBo.DIRECT_TRANSACTIONS, auditWritePort);
     }
@@ -47,19 +50,26 @@ public final class CancelDichVuYeuCauHandler implements CommandHandler<CancelDic
     public CancelDichVuYeuCauHandler(
             IChiDinhDichVuRepository serviceRepository,
             ILuotKhamRepository visitRepository,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            TransactionBoundary transactions,
+            KiemToanWriteConnection auditWritePort) {
         this(serviceRepository, visitRepository, transactions, auditWritePort, null);
     }
 
     public CancelDichVuYeuCauHandler(IChiDinhDichVuRepository serviceRepository,
-            ILuotKhamRepository visitRepository, GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi auditWritePort, ClsVienPhiDongBo billing) {
+            ILuotKhamRepository visitRepository, TransactionBoundary transactions,
+            KiemToanWriteConnection auditWritePort, ClsVienPhiDongBo billing) {
+        this(serviceRepository, visitRepository, transactions, auditWritePort, billing, null);
+    }
+
+    public CancelDichVuYeuCauHandler(IChiDinhDichVuRepository serviceRepository,
+            ILuotKhamRepository visitRepository, TransactionBoundary transactions,
+            KiemToanWriteConnection auditWritePort, ClsVienPhiDongBo billing, PhamViGhiCls phamViGhi) {
         this.billing = billing;
         this.serviceRepository = Objects.requireNonNull(serviceRepository, "serviceRepository");
         this.visitRepository = visitRepository != null ? visitRepository : ClsLuotKhamTrangThaiDongBo.NOOP_VISIT_REPOSITORY;
         this.transactions = transactions != null ? transactions : ClsLuotKhamTrangThaiDongBo.DIRECT_TRANSACTIONS;
         this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.phamViGhi = phamViGhi;
     }
 
     @Override
@@ -78,6 +88,11 @@ public final class CancelDichVuYeuCauHandler implements CommandHandler<CancelDic
         }
 
         return transactions.inTransaction(() -> {
+            if (phamViGhi != null && !phamViGhi.canCancel(context, command.orderId())) {
+                emitDeniedAudit(context, command.auditActorContext(), "Quyền không được phép hủy chỉ định dịch vụ.");
+                return KetQua.failure("AUTH_ACCESS_DENIED", "Không được ghi chỉ định hoặc kết quả ngoài cơ sở/khoa của phiên.");
+            }
+
             Optional<ChiDinhDichVu> orderOpt = serviceRepository.getById(command.orderId());
             if (orderOpt.isEmpty()) {
                 return KetQua.failure("ORDER_NOT_FOUND", "Không tìm thấy chỉ định dịch vụ.");
@@ -130,55 +145,15 @@ public final class CancelDichVuYeuCauHandler implements CommandHandler<CancelDic
     }
 
     private boolean isAuthorized(PhanQuyenNguCanh context) {
-        if (context == null || !context.isValid()) {
-            return false;
-        }
-        String role = context.roleCode().trim().toUpperCase(Locale.ROOT);
-        return ALLOWED_ROLES.contains(role);
+        return HandlerQuyenHoTro.hasAnyRole(context, ALLOWED_ROLES);
     }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, String reason) {
-        boolean validContext = context != null && context.isValid();
-        auditWritePort.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode().trim().toUpperCase(Locale.ROOT) : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                correlationId(context, actor)));
+        HandlerKiemToanHoTro.appendDenied(auditWritePort, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int orderId) {
-        auditWritePort.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode().trim().toUpperCase(Locale.ROOT),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.SERVICE_CANCELLED,
-                KiemToanTaiNguyenLoai.SERVICE_ORDER,
-                orderId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                correlationId(context, actor)));
-    }
-
-    private UUID correlationId(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        if (actor != null && actor.correlationId() != null) {
-            return actor.correlationId();
-        }
-        if (context != null && context.sessionId() != null) {
-            return context.sessionId();
-        }
-        return UUID.randomUUID();
+        HandlerKiemToanHoTro.appendSuccess(auditWritePort, context, actor,
+                KiemToanHanhDongMa.SERVICE_CANCELLED, KiemToanTaiNguyenLoai.SERVICE_ORDER, orderId);
     }
 }

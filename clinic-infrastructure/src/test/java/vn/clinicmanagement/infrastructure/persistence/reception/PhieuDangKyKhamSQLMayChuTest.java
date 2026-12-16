@@ -13,9 +13,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class PhieuDangKyKhamSQLMayChuTest {
     @Test void giaChotKhongDoiKhiSuaDanhMucVaGioiHanPhamVi() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean("clinic.print.sql"));
-        try(Connection connection=CoSoDuLieuKetNoi.getConnection()) {
+        try(Connection connection=SqlConnection.getConnection()) {
             connection.setAutoCommit(false);
-            JdbcUnitOfWork uow=new JdbcUnitOfWork();var transactions=new JdbcGiaoDichQuanLy(uow);
+            var transactions=new JdbcGiaoDichQuanLy();
             Field field=JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection");field.setAccessible(true);
             @SuppressWarnings("unchecked") ThreadLocal<Connection> current=(ThreadLocal<Connection>)field.get(transactions);
             current.set(connection);
@@ -27,8 +27,8 @@ class PhieuDangKyKhamSQLMayChuTest {
                 String unique=UUID.randomUUID().toString().substring(0,8);
                 int patient=insert(connection,"INSERT INTO BenhNhan (maBenhNhanFormat,ho,ten,ngaySinh,gioiTinh) OUTPUT INSERTED.id VALUES ('TEST-PRINT-"+unique+"',N'Kiểm thử',N'Phiếu','1999-01-01','M')");
                 int service=insert(connection,"INSERT INTO DanhMucDichVu (maDichVu,tenDichVu,loaiDichVu,donGia) OUTPUT INSERTED.id VALUES ('PRINT-"+unique+"',N'Dịch vụ thử nghiệm','KHAM',80000)");
-                var provider=new JdbcKetNoiNhaCungCap(transactions);
-                var visits=new TiepDonHangDoiRepository(provider,uow);
+                var provider=new JdbcConnectionProvider(transactions);
+                var visits=new TiepDonHangDoiRepository(provider);
                 var visit=visits.registerVisit(patient,facility,dept,room,service,"Khám bệnh","Kiểm thử",DoiTuongKham.THU_PHI,false,1);
                 try(PreparedStatement ps=connection.prepareStatement("UPDATE DanhMucDichVu SET donGia=120000,tenDichVu=N'Đã đổi tên thử nghiệm' WHERE id=?")){ps.setInt(1,service);ps.executeUpdate();}
                 var repository=new PhieuDangKyKhamRepository(provider);

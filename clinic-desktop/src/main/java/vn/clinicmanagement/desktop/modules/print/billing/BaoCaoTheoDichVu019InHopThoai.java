@@ -76,6 +76,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         add(buildStatusBar(), BorderLayout.SOUTH);
     }
 
+    // Dựng mô hình dữ liệu
     private static DefaultTableModel buildModel(List<Svc019Row> rows,
                                                 boolean withPatient,
                                                 List<Integer> boldRows) {
@@ -122,6 +123,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         return tm;
     }
 
+    // Dựng bảng
     private static JTable buildTable(DefaultTableModel tm, List<Integer> boldRows) {
         JTable tbl = new JTable(tm);
         tbl.setFont(new Font(Font.SERIF, Font.PLAIN, 12));
@@ -153,6 +155,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         return tbl;
     }
 
+    // Dựng thanh bên
     private JPanel buildSidebar() {
         JPanel side = new JPanel();
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
@@ -264,6 +267,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         return side;
     }
 
+    // Dựng báo cáo area
     private JPanel buildReportArea(LocalDateTime from, LocalDateTime to) {
         JTabbedPane viewTabs = new JTabbedPane();
         viewTabs.setFont(UngDungPhongChu.BODY);
@@ -298,6 +302,8 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         sp.setBorder(new LineBorder(Color.BLACK));
         sp.getViewport().setBackground(Color.WHITE);
         paper.add(sp, BorderLayout.CENTER);
+        paper.add(vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.createReportSignaturePanel(
+                "Người lập biểu", "Kế toán trưởng", "Thủ trưởng đơn vị"), BorderLayout.SOUTH);
 
         GridBagConstraints pgc = new GridBagConstraints();
         pgc.fill = GridBagConstraints.BOTH;
@@ -317,6 +323,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         return wrap;
     }
 
+    // Dựng trạng thái thanh
     private JPanel buildStatusBar() {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(new Color(240, 242, 245));
@@ -353,6 +360,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         return bar;
     }
 
+    // In bảng
     private void printTable() {
         try { table.print(JTable.PrintMode.FIT_WIDTH); }
         catch (PrinterException ex) {
@@ -360,6 +368,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         }
     }
 
+    // Xuất file CSV
     private void exportCsv() {
         JFileChooser picker = new JFileChooser();
         picker.setSelectedFile(new File("BC_019_BaoCaoDoanhThu_DichVu_PhieuThu.csv"));
@@ -381,6 +390,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         }
     }
 
+    // Xử lý side tiêu đề
     private static JLabel sideTitle(String text) {
         JLabel l = new JLabel(text);
         l.setFont(UngDungPhongChu.SMALL_BOLD);
@@ -388,6 +398,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         return l;
     }
 
+    // Xử lý side hộp chọn
     private static JComboBox<String> sideCombo(String[] items) {
         JComboBox<String> cb = new JComboBox<>(items);
         cb.setFont(UngDungPhongChu.SMALL);
@@ -396,6 +407,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         return cb;
     }
 
+    // Xử lý bộ in biểu tượng
     private static Icon printerIcon(int size) {
         return new Icon() {
             @Override public int getIconWidth() { return size; }
@@ -416,6 +428,7 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         };
     }
 
+    // Xử lý doc biểu tượng
     private static Icon docIcon(Color accent) {
         return new Icon() {
             @Override public int getIconWidth() { return 22; }
@@ -434,9 +447,10 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
         };
     }
 
+    // Dựng tiêu đề
     private static String buildTitle() {
         String user = Objects.toString(NguoiDungPhien.getInstance().getFullName(), "").trim();
         if (user.isEmpty()) user = "Quản Trị Hệ Thống";
-        return "EHC - Báo cáo theo dịch vụ (019) - [8032] - BC_019_BaoCaoDoanhThu_DichVu_PhieuThu.xls   --- Người đăng nhập : " + user + " ---";
+        return "JTuongTech - Báo cáo theo dịch vụ (019) - [8032] - BC_019_BaoCaoDoanhThu_DichVu_PhieuThu.xls   --- Người đăng nhập : " + user + " ---";
     }
 }

@@ -1,9 +1,9 @@
 package vn.clinicmanagement.domain.payroll;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import java.math.BigDecimal;
 
-public class CauHinhHoaHongLoaiDichVu extends CoSoThucThe<Integer> {
+public class CauHinhHoaHongLoaiDichVu extends BaseEntity<Integer> {
     private LoaiDichVu loaiDichVu = LoaiDichVu.KHAM;
     private BigDecimal tyLeHoaHong = BigDecimal.ZERO;
     private boolean hoatDong = true;

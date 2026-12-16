@@ -305,7 +305,7 @@ class SearchVaTiepDonHangDoiHandlerTest {
                     }
                     return defaultValue(m.getReturnType());
                 });
-        final TiepDonHangDoiCongKetNoi queue = new TiepDonHangDoiCongKetNoi() {
+        final TiepDonHangDoiConnection queue = new TiepDonHangDoiConnection() {
             @Override public vn.clinicmanagement.domain.examination.LuotKham registerVisit(int p, int f, int d, int r,
                     String t, String reason, vn.clinicmanagement.domain.common.enums.DoiTuongKham payer, boolean priority, int by) { return null; }
             @Override public List<TiepDonHangDoiMatHang> getQueue(LocalDate date, int facility, int department) {
@@ -343,7 +343,7 @@ class SearchVaTiepDonHangDoiHandlerTest {
                 @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int id) { return permissions; }
                 @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
             };
-            authorization = new PhanQuyenDichVu(id -> Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(
+            authorization = new PhanQuyenDichVu(id -> Optional.of(new HoatDongPhienConnection.ActiveSession(
                     SESSION, EMPLOYEE, ROLE, ROLE_CODE, FACILITY, DEPARTMENT, sessionActive, true, true)), employeeRepository, system);
         }
 
@@ -366,7 +366,7 @@ class SearchVaTiepDonHangDoiHandlerTest {
         return null;
     }
 
-    private static final class TestAudit implements KiemToanWriteCongKetNoi {
+    private static final class TestAudit implements KiemToanWriteConnection {
         final List<String> order;
         final List<HeThongKiemToanNhapLieu> entries = new ArrayList<>();
         RuntimeException failure;

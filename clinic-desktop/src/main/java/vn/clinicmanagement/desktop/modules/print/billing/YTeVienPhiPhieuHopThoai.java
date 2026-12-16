@@ -14,7 +14,7 @@ import java.awt.*;
  */
 public class YTeVienPhiPhieuHopThoai extends JDialog {
 
-    private final YTeVienPhiPhieuManHinh billingSlipPanel;
+    private final YTeVienPhiPhieuDesktop billingSlipPanel;
 
     public YTeVienPhiPhieuHopThoai(Window owner) {
         this(owner, null);
@@ -26,14 +26,19 @@ public class YTeVienPhiPhieuHopThoai extends JDialog {
                         ? "Bảng kê chi phí khám bệnh, chữa bệnh (01/KCCB) — " + data.patientName() + " | Mã VP: " + data.feeCode()
                         : "Bảng kê chi phí khám bệnh, chữa bệnh (Mẫu 01/KCCB)",
                 ModalityType.MODELESS);
-        setSize(1180, 840);
-        setMinimumSize(new Dimension(1000, 700));
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int width = Math.min(1260, Math.max(960, (int) Math.round(screen.width * 0.86)));
+        int height = Math.min(860, Math.max(660, (int) Math.round(screen.height * 0.88)));
+        setSize(width, height);
+        setMinimumSize(new Dimension(920, 620));
         setLocationRelativeTo(owner);
-        this.billingSlipPanel = new YTeVienPhiPhieuManHinh(data);
+        this.billingSlipPanel = new YTeVienPhiPhieuDesktop(data);
         setContentPane(billingSlipPanel);
     }
 
-    public YTeVienPhiPhieuManHinh getBillingSlipPanel() {
+    // Lấy viện phí phiếu khung
+    public YTeVienPhiPhieuDesktop getBillingSlipPanel() {
         return billingSlipPanel;
     }
 }

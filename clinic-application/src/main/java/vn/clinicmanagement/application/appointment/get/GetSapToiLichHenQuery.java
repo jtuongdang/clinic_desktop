@@ -21,14 +21,17 @@ public record GetSapToiLichHenQuery(
     }
 
     public GetSapToiLichHenQuery(int patientId) {
+
         this(patientId, null, null);
     }
 
     public PhanQuyenNguCanh authorizationContext() {
+
         return sessionContext;
     }
 
     public KiemToanTacNhanNguCanh auditContext() {
+
         return auditActorContext;
     }
 }

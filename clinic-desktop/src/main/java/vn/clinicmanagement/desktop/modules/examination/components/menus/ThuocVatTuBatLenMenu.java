@@ -42,6 +42,7 @@ public class ThuocVatTuBatLenMenu extends JPopupMenu {
         addMenuItemWithShortcut("Hoàn Trả Vật Tư", null, onSelectAction);
     }
 
+    // Thêm mục phần đầu
     private void addSectionHeader(String title) {
         JLabel lblHeader = new JLabel(title);
         lblHeader.setFont(UngDungPhongChu.SMALL_BOLD);
@@ -57,6 +58,7 @@ public class ThuocVatTuBatLenMenu extends JPopupMenu {
         add(lblHeader);
     }
 
+    // Thêm menu mục với phím tắt
     private void addMenuItemWithShortcut(String title, String shortcut, Consumer<String> onSelectAction) {
         JMenuItem mi = new JMenuItem();
         mi.setLayout(new BorderLayout());
@@ -81,11 +83,13 @@ public class ThuocVatTuBatLenMenu extends JPopupMenu {
         }
 
         mi.addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 mi.setBackground(new Color(220, 235, 250)); // Nền xanh nhạt khi rê chuột
             }
 
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 mi.setBackground(Color.WHITE);
@@ -101,6 +105,7 @@ public class ThuocVatTuBatLenMenu extends JPopupMenu {
         add(mi);
     }
 
+    // Thêm separator
     @Override
     public void addSeparator() {
         JSeparator sep = new JSeparator(SwingConstants.HORIZONTAL);

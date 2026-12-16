@@ -1,9 +1,9 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-public class ChiTietNhapKho extends CoSoThucThe<Integer> {
+public class ChiTietNhapKho extends BaseEntity<Integer> {
     private int maPhieuNhap;
     private int maItem;
     private String soLo = "";

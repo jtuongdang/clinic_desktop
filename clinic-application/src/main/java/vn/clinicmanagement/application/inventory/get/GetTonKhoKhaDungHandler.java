@@ -8,8 +8,8 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -34,9 +34,9 @@ public final class GetTonKhoKhaDungHandler
     private static final Set<String> ALLOWED_ROLES = Set.of("PHARMACIST", "DOCTOR", "ADMIN");
 
     private final IKhoRepository inventoryRepository;
-    private final KiemToanWriteCongKetNoi audit;
+    private final KiemToanWriteConnection audit;
 
-    public GetTonKhoKhaDungHandler(IKhoRepository inventoryRepository, KiemToanWriteCongKetNoi audit) {
+    public GetTonKhoKhaDungHandler(IKhoRepository inventoryRepository, KiemToanWriteConnection audit) {
         this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.audit = Objects.requireNonNull(audit, "audit");
     }
@@ -107,47 +107,12 @@ public final class GetTonKhoKhaDungHandler
     }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        boolean validContext = context != null && context.isValid();
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode().trim().toUpperCase(Locale.ROOT) : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor == null ? null : actor.workstationId(),
-                correlationId(context, actor)));
+        HandlerKiemToanHoTro.appendDenied(audit, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int itemId) {
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode().trim().toUpperCase(Locale.ROOT),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.CATALOG_VIEW,
-                KiemToanTaiNguyenLoai.ITEM,
-                itemId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor == null ? null : actor.workstationId(),
-                correlationId(context, actor)));
-    }
-
-    private UUID correlationId(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        if (actor != null) {
-            return actor.correlationId();
-        }
-        if (context != null && context.sessionId() != null) {
-            return context.sessionId();
-        }
-        return UUID.randomUUID();
+        HandlerKiemToanHoTro.appendIndependent(audit, context, actor,
+                KiemToanHanhDongMa.CATALOG_VIEW, KiemToanTaiNguyenLoai.ITEM, itemId,
+                KiemToanKetQua.SUCCESS, null);
     }
 }

@@ -130,7 +130,7 @@ class NguoiDungPhienNguCanhTest {
                     new Class<?>[]{vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien.class}, method.getParameterTypes());
         }
         for (var constructor : PhienVongDoiDichVu.class.getConstructors()) assertTrue(
-                java.util.List.of(constructor.getParameterTypes()).contains(vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi.class));
+                java.util.List.of(constructor.getParameterTypes()).contains(vn.clinicmanagement.application.audit.KiemToanWriteConnection.class));
     }
 
     @Test

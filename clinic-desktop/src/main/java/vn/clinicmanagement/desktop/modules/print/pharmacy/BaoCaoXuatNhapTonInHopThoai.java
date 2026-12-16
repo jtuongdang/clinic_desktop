@@ -88,13 +88,15 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         add(buildStatusBar(), BorderLayout.SOUTH);
     }
 
+    // Dựng tiêu đề
     private static String buildTitle() {
         String user = NguoiDungPhien.getInstance().getFullName();
-        if (user == null || user.isBlank()) user = "EHC";
-        return "EHC - Báo cáo xuất nhập tồn - [50004] - TH_005_BaoCaoNhapXuatTonThuoc.xls   --- Người đăng nhập : EHC "
+        if (user == null || user.isBlank()) user = "JTuongTech";
+        return "JTuongTech - Báo cáo xuất nhập tồn - [50004] - TH_005_BaoCaoNhapXuatTonThuoc.xls   --- Người đăng nhập : JTuongTech "
                 + user + " ---   --- Version : 2023.2.15.1 ---";
     }
 
+    // Dựng dữ liệu mô hình dữ liệu
     private static DefaultTableModel buildDataModel(List<XuatNhapTonPrintRow> rows) {
         DefaultTableModel tm = new DefaultTableModel(DATA_COLUMNS, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -110,6 +112,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return tm;
     }
 
+    // Dựng thanh bên
     private JPanel buildSidebar() {
         JPanel side = new JPanel();
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
@@ -201,6 +204,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return side;
     }
 
+    // Dựng báo cáo area
     private JComponent buildReportArea() {
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(UngDungPhongChu.BODY);
@@ -220,6 +224,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return tabs;
     }
 
+    // Dựng in sheet
     private JPanel buildPrintSheet() {
         JPanel sheet = new JPanel(new BorderLayout(0, 8));
         sheet.setBackground(Color.WHITE);
@@ -332,9 +337,12 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         centerWrap.add(profitRow, BorderLayout.CENTER);
 
         sheet.add(centerWrap, BorderLayout.CENTER);
+        sheet.add(vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.createReportSignaturePanel(
+                "Thủ kho / Người lập", "Trưởng khoa Dược", "Thủ trưởng đơn vị"), BorderLayout.SOUTH);
         return sheet;
     }
 
+    // Thêm tóm tắt dòng
     private static void addSummaryRow(
             JPanel body, GridBagConstraints g, int rowIdx, String label,
             BigDecimal openAmt, BigDecimal impAmt, BigDecimal expAmt, BigDecimal closeAmt,
@@ -357,6 +365,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         }
     }
 
+    // Thêm dữ liệu dòng
     private static void addDataRow(
             JPanel body, GridBagConstraints g, int rowIdx, int stt,
             XuatNhapTonPrintRow r, Font font, Color line) {
@@ -380,6 +389,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         }
     }
 
+    // Tạo tiêu đề ô
     private static JLabel headerCell(String text, Font font, Color line) {
         JLabel l = new JLabel(text, SwingConstants.CENTER);
         l.setFont(font);
@@ -389,6 +399,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return l;
     }
 
+    // Xử lý dữ liệu ô
     private static JLabel dataCell(String text, int align, Font font, Color bg, Color line) {
         JLabel l = new JLabel(text, align);
         l.setFont(font);
@@ -398,6 +409,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return l;
     }
 
+    // Dựng trạng thái thanh
     private JPanel buildStatusBar() {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(new Color(240, 240, 240));
@@ -427,6 +439,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return bar;
     }
 
+    // In sheet
     private void printSheet() {
         if (GraphicsEnvironment.isHeadless()) return;
         PrinterJob job = PrinterJob.getPrinterJob();
@@ -455,6 +468,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         }
     }
 
+    // Xuất file CSV
     private void exportCsv(String defaultName) {
         if (GraphicsEnvironment.isHeadless()) return;
         JFileChooser chooser = new JFileChooser();
@@ -480,19 +494,23 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         }
     }
 
+    // Xử lý file CSV ô
     private static String csvCell(String s) {
         if (s.startsWith("=") || s.startsWith("+") || s.startsWith("-") || s.startsWith("@")) s = "'" + s;
         return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 
+    // Định dạng
     private static String fmt(BigDecimal val) {
         return MONEY_FMT.format(val == null ? BigDecimal.ZERO : val);
     }
 
+    // Xử lý gạch nối nếu bằng không
     private static String dashIfZero(BigDecimal val) {
         return val == null || val.compareTo(BigDecimal.ZERO) == 0 ? "-" : MONEY_FMT.format(val);
     }
 
+    // Tạo mục nhãn
     private static JLabel sectionLabel(String text) {
         JLabel l = new JLabel(text);
         l.setFont(UngDungPhongChu.BODY_BOLD);
@@ -500,6 +518,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return l;
     }
 
+    // Tạo nhãn chỉ
     private static JLabel labelOnly(String text) {
         JLabel l = new JLabel(text);
         l.setFont(UngDungPhongChu.BODY);
@@ -507,12 +526,14 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return l;
     }
 
+    // Xử lý đầy đủ hộp chọn
     private static JComboBox<String> fullCombo(String[] items) {
         JComboBox<String> c = new JComboBox<>(items);
         c.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
         return c;
     }
 
+    // Xử lý link nhãn
     private static JLabel linkLabel(String text) {
         JLabel l = new JLabel("<html><u>" + text + "</u></html>");
         l.setForeground(LINK_BLUE);
@@ -520,6 +541,7 @@ public final class BaoCaoXuatNhapTonInHopThoai extends JDialog {
         return l;
     }
 
+    // Xuất tile nút bấm
     private static JButton exportTileButton(String label, Color accent) {
         JButton b = new JButton("<html><center><b style='color:rgb(" + accent.getRed() + "," + accent.getGreen() + "," + accent.getBlue()
                 + ")'>" + label.toUpperCase() + "</b><br>" + label + "</center></html>");

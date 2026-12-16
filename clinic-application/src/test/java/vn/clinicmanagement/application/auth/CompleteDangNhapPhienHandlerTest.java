@@ -7,14 +7,14 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
@@ -271,7 +271,7 @@ class CompleteDangNhapPhienHandlerTest {
         }
     }
 
-    private static final class TransactionalAuditProbe implements KiemToanWriteCongKetNoi {
+    private static final class TransactionalAuditProbe implements KiemToanWriteConnection {
         private final AtomicBoolean transactionActive;
         private final AtomicBoolean appendedInTransaction = new AtomicBoolean(false);
         private final List<HeThongKiemToanNhapLieu> transactionalEntries = new ArrayList<>();
@@ -306,7 +306,7 @@ class CompleteDangNhapPhienHandlerTest {
         }
     }
 
-    private static final class RollbackAwareTransactionProbe implements GiaoDichRanhGioi {
+    private static final class RollbackAwareTransactionProbe implements TransactionBoundary {
         private final AtomicInteger calls = new AtomicInteger();
         private final AtomicBoolean active = new AtomicBoolean(false);
         private final AtomicBoolean committed = new AtomicBoolean(false);

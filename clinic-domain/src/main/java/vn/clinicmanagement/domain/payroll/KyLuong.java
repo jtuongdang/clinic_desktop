@@ -1,10 +1,11 @@
 package vn.clinicmanagement.domain.payroll;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.payroll.valueobjects.KyThangNam;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-public class KyLuong extends CoSoThucThe<Integer> {
+public class KyLuong extends BaseEntity<Integer> {
     private String tenKy = "";
     private int thang;
     private int nam;
@@ -26,6 +27,13 @@ public class KyLuong extends CoSoThucThe<Integer> {
     public void setDenNgay(LocalDate denNgay) { this.denNgay = denNgay; }
     public boolean isDaChot() { return daChot; }
     public void setDaChot(boolean daChot) { this.daChot = daChot; }
+    public KyThangNam getKyThangNam() {
+        return new KyThangNam(thang, nam, tuNgay, denNgay);
+    }
+
+    public void chotKy() { this.daChot = true; }
+    public void moLaiKy() { this.daChot = false; }
+
     public List<BangLuong> getBangLuongs() { return bangLuongs; }
     public void setBangLuongs(List<BangLuong> bangLuongs) { this.bangLuongs = bangLuongs; }
 }

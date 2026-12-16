@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.common;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -52,6 +52,7 @@ public class PatientOrderBannerPanel extends JPanel {
         add(lblInsuranceTag, BorderLayout.EAST);
     }
 
+    // Gắn kết bệnh nhân
     public void bindPatient(AdminPatientItem patient) {
         if (patient == null) return;
         String name = ExaminationUiFactory.safeText(patient.name, "Bệnh nhân");
@@ -77,6 +78,7 @@ public class PatientOrderBannerPanel extends JPanel {
                 : "<html><center><font color='#800000'><b>Viện<br>phí</b></font></center></html>");
     }
 
+    // Lấy dòng 1 nội dung chữ
     public String getLine1Text() {
         return lblLine1.getText();
     }

@@ -16,7 +16,7 @@ class TiepDonHanhDongGanKetTest {
     @Test
     void luaChonPhieuTheoIdLuotKhamKeCaKhiSapXepVaTaiLaiBang() throws Exception {
         onEdt(() -> {
-            var panel = new PhongKhamPhongTrangThaiManHinh();
+            var panel = new PhongKhamPhongTrangThaiDesktop();
             var a = new vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang(101, 1, "A", "Cùng tên", 1, "PK 1", 2, "02", "CHO_KHAM", null);
             var b = new vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang(202, 2, "B", "Cùng tên", 1, "PK 1", 1, "01", "CHO_KHAM", null);
             panel.setQueue(java.util.List.of(a, b));

@@ -1,9 +1,9 @@
 package vn.clinicmanagement.domain.service;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.inventory.MatHang;
 import java.math.BigDecimal;
 
-public class DinhMucVatTuDichVu extends CoSoThucThe<Integer> {
+public class DinhMucVatTuDichVu extends BaseEntity<Integer> {
     private int maDichVu;
     private int maItem;
     private BigDecimal soLuongDinhMuc = BigDecimal.ONE;

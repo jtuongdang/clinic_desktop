@@ -1,81 +1,69 @@
 package vn.clinicmanagement.desktop.modules.reports.components;
 
+import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.Loai;
+import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.Phieu;
+import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.TruyVan;
+import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
+import vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuHopThoai;
+import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewHopThoai;
+import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewHopThoai;
+import vn.clinicmanagement.desktop.modules.print.examination.NgoaiTruYTeRecordPrintHopThoai;
+import vn.clinicmanagement.desktop.modules.print.examination.TheoTiepLichHenPrintHopThoai;
+import vn.clinicmanagement.infrastructure.persistence.billing.PhieuInVienPhiRepository;
 import vn.clinicmanagement.infrastructure.persistence.reports.PhieuInLamSangRepository;
 
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadCongKetNoi.Loai;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadCongKetNoi.Phieu;
-import vn.clinicmanagement.desktop.modules.print.billing.*;
-import vn.clinicmanagement.desktop.modules.print.examination.*;
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
+import java.awt.GraphicsEnvironment;
+import java.awt.Window;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 
-import javax.swing.*;
-import java.awt.*;
-
-/**
- * Cầu nối mở đúng mẫu phiếu in xem trước từ một dòng dữ liệu trên màn hình Danh Sách Báo Cáo.
- */
+/** Nạp dữ liệu phiếu trên worker, dựng hộp thoại trên EDT. */
 public final class BaoCaoPhieuInLienKet {
     private BaoCaoPhieuInLienKet() {}
 
-    /** Mở hộp thoại xem trước mẫu phiếu in phù hợp với loại phiếu đang chọn (chạy nền truy vấn CSDL). */
-    public static void openForTicket(Window owner, Phieu ticket) {
-        if (ticket == null || GraphicsEnvironment.isHeadless()) return;
-        new SwingWorker<JDialog, Void>() {
-            private String error;
-            @Override
-            protected JDialog doInBackground() {
-                try {
-                    return buildDialog(owner, ticket);
-                } catch (Exception ex) {
-                    error = ex.getMessage();
-                    return null;
-                }
+    // Mở cho phiếu
+    static void openForTicket(Window owner, Phieu ticket, TruyVan scope, BooleanSupplier stillCurrent) {
+        if (GraphicsEnvironment.isHeadless() || owner == null || !stillCurrent.getAsBoolean()) return;
+        DocDuLieuNen.load(() -> loadPreview(ticket, scope), preview -> {
+            if (owner.isShowing() && stillCurrent.getAsBoolean()) {
+                preview.apply(owner).setVisible(true);
             }
-
-            @Override
-            protected void done() {
-                try {
-                    JDialog dialog = get();
-                    if (dialog != null) {
-                        dialog.setVisible(true);
-                    } else {
-                        JOptionPane.showMessageDialog(owner,
-                                error != null && !error.isBlank()
-                                        ? error
-                                        : "Không tải được mẫu phiếu in cho dòng đã chọn.",
-                                "Không thể mở phiếu in",
-                                JOptionPane.WARNING_MESSAGE);
-                    }
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(owner,
-                            "Không thể mở mẫu phiếu in: " + ex.getMessage(),
-                            "Lỗi mở phiếu in",
-                            JOptionPane.ERROR_MESSAGE);
-                }
+        }, error -> {
+            if (owner.isShowing() && stillCurrent.getAsBoolean()) {
+                JOptionPane.showMessageDialog(owner, "Không tải được phiếu. Kiểm tra dữ liệu và thử lại.",
+                        "Không thể mở phiếu in", JOptionPane.WARNING_MESSAGE);
             }
-        }.execute();
+        });
     }
 
-    private static JDialog buildDialog(Window owner, Phieu ticket) {
+    // Tải xem trước
+    private static Function<Window, JDialog> loadPreview(Phieu ticket, TruyVan scope) {
         return switch (ticket.type()) {
-            case HOA_DON, PHIEU_THU, PHIEU_HOAN_TRA -> {
-                var slip = YTeVienPhiPhieuManHinh.loadFromDatabase(ticket.visitId());
-                if (slip == null) {
-                    throw new IllegalStateException("Chưa tìm thấy dữ liệu hóa đơn / viện phí cho lượt khám #" + ticket.visitId());
-                }
-                yield new YTeVienPhiPhieuHopThoai(owner, slip);
+            case HOA_DON -> {
+                var data = PhieuInVienPhiRepository.load(ticket.visitId(), scope.facilityId(), scope.departmentId());
+                if (data == null) throw new IllegalStateException("Không tìm thấy bảng kê viện phí.");
+                yield owner -> new YTeVienPhiPhieuHopThoai(owner, data);
             }
-            case DON_THUOC -> new DonThuocPrintPreviewHopThoai(owner, PhieuInLamSangRepository.loadPrescriptionData(ticket));
-            case CHI_DINH -> new LamSangYeuCauPrintPreviewHopThoai(owner, PhieuInLamSangRepository.loadClinicalOrderData(ticket));
-            case KHAM_BENH -> new NgoaiTruYTeRecordPrintHopThoai(owner, PhieuInLamSangRepository.loadMedicalRecordData(ticket));
-            case LICH_HEN -> buildAppointmentDialog(owner, ticket);
+            case DON_THUOC -> {
+                var data = PhieuInLamSangRepository.loadPrescriptionData(ticket, scope);
+                yield owner -> new DonThuocPrintPreviewHopThoai(owner, data);
+            }
+            case CHI_DINH -> {
+                var data = PhieuInLamSangRepository.loadClinicalOrderData(ticket, scope);
+                yield owner -> new LamSangYeuCauPrintPreviewHopThoai(owner, data);
+            }
+            case KHAM_BENH -> {
+                var data = PhieuInLamSangRepository.loadMedicalRecordData(ticket, scope);
+                yield owner -> new NgoaiTruYTeRecordPrintHopThoai(owner, data);
+            }
+            case LICH_HEN -> {
+                var data = PhieuInLamSangRepository.loadAppointment(ticket, scope);
+                yield owner -> new TheoTiepLichHenPrintHopThoai(owner, data.code(), data.name(), data.age(), data.gender(),
+                        data.address(), data.appointmentTime(), data.instructions(), data.date(), data.doctor());
+            }
+            case PHIEU_THU, PHIEU_HOAN_TRA -> throw new IllegalArgumentException("Phiếu tài chính sử dụng luồng xem và in riêng.");
         };
     }
-
-    private static JDialog buildAppointmentDialog(Window owner, Phieu ticket) {
-        var data = PhieuInLamSangRepository.loadAppointment(ticket);
-        return new TheoTiepLichHenPrintHopThoai(owner, data.code(), data.name(), data.age(), data.gender(), data.address(),
-                data.appointmentTime(), data.instructions(), data.date(), data.doctor());
-    }
-
-    private static String safe(String s) { return s == null ? "" : s.trim(); }
 }

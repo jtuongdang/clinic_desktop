@@ -1,9 +1,9 @@
 package vn.clinicmanagement.domain.system;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
 
-public class MaTranPhanQuyen extends CoSoThucThe<Integer> {
+public class MaTranPhanQuyen extends BaseEntity<Integer> {
     private int maVaiTro;
     private String phanHe = "";
     private HanhDongQuyen hanhDong = HanhDongQuyen.XEM;

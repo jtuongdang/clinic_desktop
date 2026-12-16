@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.billing;
 
-import vn.clinicmanagement.application.billing.ThanhToanDichVuReadCongKetNoi;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.application.billing.ThanhToanDichVuReadConnection;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
@@ -10,10 +10,10 @@ import java.sql.*;
 import java.util.*;
 
 /** Read-only source metadata and patient insurance lookup, restricted by invoice, visit and facility. */
-public final class ThanhToanDichVuRepository implements ThanhToanDichVuReadCongKetNoi {
-    private final JdbcKetNoiNhaCungCap connections;
+public final class ThanhToanDichVuRepository implements ThanhToanDichVuReadConnection {
+    private final JdbcConnectionProvider connections;
 
-    public ThanhToanDichVuRepository(JdbcKetNoiNhaCungCap connections) {
+    public ThanhToanDichVuRepository(JdbcConnectionProvider connections) {
         this.connections = Objects.requireNonNull(connections);
     }
 

@@ -1,10 +1,10 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.LoaiKho;
 import vn.clinicmanagement.domain.common.enums.TrangThaiKho;
 
-public class Kho extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class Kho extends BaseEntity<Integer> implements IAggregateRoot {
     private int maCoSo;
     private String tenKho = "";
     private LoaiKho loaiKho = LoaiKho.THUOC;

@@ -4,13 +4,13 @@ import vn.clinicmanagement.application.reception.register.RegisterBenhNhanComman
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
@@ -70,12 +70,12 @@ class RegisterBenhNhanTrungLapCCCDTest {
             if (method.equals("getById")) return Optional.of(activeRoom());
             return defaultValue(method);
         });
-        TiepDonHangDoiCongKetNoi queue = proxy(TiepDonHangDoiCongKetNoi.class, (method, args) -> {
+        TiepDonHangDoiConnection queue = proxy(TiepDonHangDoiConnection.class, (method, args) -> {
             if (method.equals("registerVisit")) visitCalls.incrementAndGet();
             return method.equals("getQueue") || method.equals("getRoomSummaries") ? List.of() : defaultValue(method);
         });
         AtomicInteger rollbackCalls = new AtomicInteger();
-        GiaoDichRanhGioi transactions = new GiaoDichRanhGioi() {
+        TransactionBoundary transactions = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
                 KetQua<T> result = operation.get();
@@ -138,14 +138,14 @@ class RegisterBenhNhanTrungLapCCCDTest {
             }
             @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
         };
-        HoatDongPhienCongKetNoi activeSessionPort = id -> Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(
+        HoatDongPhienConnection activeSessionPort = id -> Optional.of(new HoatDongPhienConnection.ActiveSession(
                 id, CONTEXT.employeeId(), CONTEXT.roleId(), CONTEXT.roleCode(),
                 CONTEXT.facilityId(), CONTEXT.departmentId(), true, true, true));
         return new PhanQuyenDichVu(activeSessionPort, employeeRepository, systemRepository);
     }
 
-    private static KiemToanWriteCongKetNoi noOpAudit() {
-        return new KiemToanWriteCongKetNoi() {
+    private static KiemToanWriteConnection noOpAudit() {
+        return new KiemToanWriteConnection() {
             @Override public void appendInCurrentTransaction(vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu entry) {}
             @Override public void appendIndependently(vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu entry) {}
             @Override public void appendMedicalRecordInCurrentTransaction(

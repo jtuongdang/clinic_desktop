@@ -12,7 +12,7 @@ import java.util.function.BiConsumer;
  */
 public class ICDDanhMucLuaChonHopThoai extends JDialog {
 
-    private final ICDDanhMucManHinh panel;
+    private final ICDDanhMucDesktop panel;
 
     public ICDDanhMucLuaChonHopThoai(Window owner, String initialSearch, BiConsumer<String, String> onSelectedCallback) {
         this(owner, initialSearch, null, onSelectedCallback);
@@ -26,14 +26,15 @@ public class ICDDanhMucLuaChonHopThoai extends JDialog {
         super(owner, ModalityType.APPLICATION_MODAL);
         setUndecorated(true);
 
-        panel = new ICDDanhMucManHinh(initialSearch, icdCatalog, onSelectedCallback, this::dispose);
+        panel = new ICDDanhMucDesktop(initialSearch, icdCatalog, onSelectedCallback, this::dispose);
         setContentPane(panel);
 
         pack();
         setLocationRelativeTo(owner);
     }
 
-    public ICDDanhMucManHinh getPanel() {
+    // Lấy khung
+    public ICDDanhMucDesktop getPanel() {
         return panel;
     }
 }

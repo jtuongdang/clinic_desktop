@@ -3,10 +3,10 @@ package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
 import vn.clinicmanagement.desktop.modules.examination.components.common.ExaminationUiFactory;
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.YTeVatTuYeuCauManHinh.SupplyCatalogItem;
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.YTeVatTuYeuCauManHinh.SupplyDraftItem;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.YTeVatTuYeuCauDesktop.SupplyCatalogItem;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.YTeVatTuYeuCauDesktop.SupplyDraftItem;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,6 +22,7 @@ final class VatTuDraftModel {
 
     private final List<SupplyDraftItem> draftItems = new ArrayList<>();
 
+    // Thêm hoặc merge
     void addOrMerge(SupplyCatalogItem item, BigDecimal qty) {
         if (item == null || qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) return;
         for (int i = 0; i < draftItems.size(); i++) {
@@ -50,28 +51,34 @@ final class VatTuDraftModel {
                 item.price()));
     }
 
+    // Xóa tại
     void removeAt(int index) {
         if (index >= 0 && index < draftItems.size()) {
             draftItems.remove(index);
         }
     }
 
+    // Xóa trắng
     void clear() {
         draftItems.clear();
     }
 
+    // Kiểm tra xem có phải trống
     boolean isEmpty() {
         return draftItems.isEmpty();
     }
 
+    // Tính kích thước
     int size() {
         return draftItems.size();
     }
 
+    // Xử lý snapshot
     List<SupplyDraftItem> snapshot() {
         return List.copyOf(draftItems);
     }
 
+    // Dựng trạng thái tóm tắt nội dung chữ
     String buildStatusSummaryText() {
         if (draftItems.isEmpty()) {
             return "Chọn vật tư trong bảng và bấm OK (Ctrl+A) để thêm vào phiếu chỉ định.";
@@ -87,6 +94,7 @@ final class VatTuDraftModel {
         return sb.toString();
     }
 
+    // Tính toán financials
     FinancialSnapshot calculateFinancials(AdminPatientItem patient) {
         BigDecimal total = BigDecimal.ZERO;
         for (SupplyDraftItem d : draftItems) {
@@ -101,6 +109,7 @@ final class VatTuDraftModel {
         return new FinancialSnapshot(total, bhytAmount, total.subtract(bhytAmount));
     }
 
+    // Chuyển sang nháp bảng các dòng
     List<Object[]> toDraftTableRows() {
         List<Object[]> rows = new ArrayList<>(draftItems.size());
         int stt = 1;
@@ -120,6 +129,7 @@ final class VatTuDraftModel {
         return rows;
     }
 
+    // Chuyển sang hàm gọi lại các dòng
     List<Object[]> toCallbackRows() {
         List<Object[]> rows = new ArrayList<>(draftItems.size());
         int stt = 1;
@@ -135,6 +145,7 @@ final class VatTuDraftModel {
         return rows;
     }
 
+    // Dựng prescribe lệnh xử lý
     PrescribeThuocCommand buildPrescribeCommand(int visitId, int doctorId, int facilityId, PhanQuyenNguCanh auth) {
         List<DonThuocMatHangDauVao> items = new ArrayList<>(draftItems.size());
         int warehouseId = 4;

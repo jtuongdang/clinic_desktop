@@ -141,7 +141,7 @@ class GetBacSiHangDoiHandlerTest {
         int requestedDepartment;
         LocalDate requestedDate;
 
-        final BacSiHangDoiCongKetNoi queue = (date, facilityId, departmentId) -> {
+        final BacSiHangDoiConnection queue = (date, facilityId, departmentId) -> {
             order.add("queue");
             queueQueries++;
             requestedDate = date;
@@ -172,7 +172,7 @@ class GetBacSiHangDoiHandlerTest {
                 @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
             };
             authorization = new PhanQuyenDichVu(
-                    sessionId -> Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(
+                    sessionId -> Optional.of(new HoatDongPhienConnection.ActiveSession(
                             SESSION, EMPLOYEE, ROLE, ROLE_CODE, FACILITY, DEPARTMENT, true, true, true)),
                     employees, system);
         }
@@ -189,7 +189,7 @@ class GetBacSiHangDoiHandlerTest {
         }
     }
 
-    private static final class TestAudit implements KiemToanWriteCongKetNoi {
+    private static final class TestAudit implements KiemToanWriteConnection {
         final List<String> order;
         final List<HeThongKiemToanNhapLieu> entries = new ArrayList<>();
         RuntimeException failure;

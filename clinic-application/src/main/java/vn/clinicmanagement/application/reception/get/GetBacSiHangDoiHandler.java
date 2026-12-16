@@ -1,11 +1,11 @@
 package vn.clinicmanagement.application.reception.get;
 
-import vn.clinicmanagement.application.reception.BacSiHangDoiCongKetNoi;
+import vn.clinicmanagement.application.reception.BacSiHangDoiConnection;
 import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
 import vn.clinicmanagement.application.reception.TiepDonReadKiemToan;
 
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
@@ -20,12 +20,12 @@ import java.util.List;
 public final class GetBacSiHangDoiHandler implements QueryHandler<GetBacSiHangDoiQuery, List<TiepDonHangDoiMatHang>> {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    private final BacSiHangDoiCongKetNoi doctorQueue;
+    private final BacSiHangDoiConnection doctorQueue;
     private final PhanQuyenDichVu authorization;
-    private final KiemToanWriteCongKetNoi audit;
+    private final KiemToanWriteConnection audit;
 
-    public GetBacSiHangDoiHandler(BacSiHangDoiCongKetNoi doctorQueue, PhanQuyenDichVu authorization,
-                                 KiemToanWriteCongKetNoi audit) {
+    public GetBacSiHangDoiHandler(BacSiHangDoiConnection doctorQueue, PhanQuyenDichVu authorization,
+                                 KiemToanWriteConnection audit) {
         this.doctorQueue = doctorQueue;
         this.authorization = authorization;
         this.audit = audit;
@@ -41,10 +41,13 @@ public final class GetBacSiHangDoiHandler implements QueryHandler<GetBacSiHangDo
             return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép xem hàng đợi trong phiên hiện tại.");
         }
         try {
-            LocalDate date = query.date() == null ? LocalDate.now(BUSINESS_ZONE) : query.date();
+            LocalDate today = LocalDate.now(BUSINESS_ZONE);
+            LocalDate date = query.date() == null ? today : query.date();
             int facilityId = query.authorizationContext().facilityId();
             int departmentId = query.authorizationContext().departmentId();
-            List<TiepDonHangDoiMatHang> items = doctorQueue.getActiveDoctorQueue(date, facilityId, departmentId);
+            List<TiepDonHangDoiMatHang> items = !date.isBefore(today)
+                    ? doctorQueue.getActiveDoctorQueueWithCarryOver(date, facilityId, departmentId, 7)
+                    : doctorQueue.getActiveDoctorQueue(date, facilityId, departmentId);
             TiepDonReadKiemToan.success(audit, query.auditActorContext(), KiemToanHanhDongMa.PATIENT_VIEW);
             return KetQua.success(items);
         } catch (RuntimeException ex) {

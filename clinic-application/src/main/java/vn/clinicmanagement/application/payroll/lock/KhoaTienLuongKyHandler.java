@@ -1,6 +1,6 @@
 package vn.clinicmanagement.application.payroll.lock;
 
-import vn.clinicmanagement.application.payroll.TienLuongKiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.payroll.TienLuongKiemToanWriteConnection;
 import vn.clinicmanagement.application.payroll.TienLuongKyDaKhoaKiemToan;
 import vn.clinicmanagement.application.payroll.TienLuongRepository;
 
@@ -22,11 +22,11 @@ public final class KhoaTienLuongKyHandler
     private static final String AUDIT_ACTION = "PAYROLL_PERIOD_LOCKED";
 
     private final TienLuongRepository payrollRepository;
-    private final TienLuongKiemToanWriteCongKetNoi auditWritePort;
+    private final TienLuongKiemToanWriteConnection auditWritePort;
 
     public KhoaTienLuongKyHandler(
             TienLuongRepository payrollRepository,
-            TienLuongKiemToanWriteCongKetNoi auditWritePort) {
+            TienLuongKiemToanWriteConnection auditWritePort) {
         this.payrollRepository = Objects.requireNonNull(payrollRepository, "payrollRepository");
         this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }

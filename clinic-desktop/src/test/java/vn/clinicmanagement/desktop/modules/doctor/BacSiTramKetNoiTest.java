@@ -9,25 +9,28 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
+import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.MucLuotKham;
 import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuHandler;
-import vn.clinicmanagement.application.reception.BacSiHangDoiCongKetNoi;
+import vn.clinicmanagement.application.reception.BacSiHangDoiConnection;
 import vn.clinicmanagement.application.reception.get.GetBacSiHangDoiHandler;
 import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
-import vn.clinicmanagement.domain.patient.TienSuBenh;
 import vn.clinicmanagement.domain.repositories.ITienSuBenhRepository;
 
 import javax.swing.*;
 import java.awt.Component;
 import java.awt.Container;
 import java.lang.reflect.InvocationTargetException;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -50,7 +53,7 @@ class BacSiTramKetNoiTest {
     @Test
     @DisplayName("DoctorStationPanel initializes cleanly without hardcoded TEST BN 060 / TEST BN 033 sample data")
     void initializesWithoutHardcodedSampleData() {
-        BacSiTramManHinh panel = new BacSiTramManHinh();
+        BacSiTramDesktop panel = new BacSiTramDesktop();
         assertNotNull(panel);
 
         List<JLabel> labels = descendantsOfType(panel, JLabel.class);
@@ -73,7 +76,7 @@ class BacSiTramKetNoiTest {
                         1, "Phòng Khám Nội 1", 2, "02", "Chờ khám", LocalDateTime.of(2026, 11, 7, 8, 45))
         );
 
-        BacSiHangDoiCongKetNoi mockPort = (date, facilityId, departmentId) -> syntheticQueue;
+        BacSiHangDoiConnection mockPort = (date, facilityId, departmentId) -> syntheticQueue;
         PhanQuyenDichVu mockAuth = createMockAuthzService();
         RecordingAuditPort auditPort = new RecordingAuditPort();
 
@@ -81,8 +84,8 @@ class BacSiTramKetNoiTest {
         ITienSuBenhRepository historyRepo = createMockHistoryRepo();
         GetBenhNhanTienSuHandler historyHandler = new GetBenhNhanTienSuHandler(historyRepo, mockAuth, auditPort);
 
-        BacSiGhepNoiGoc.Services services = new BacSiGhepNoiGoc.Services(queueHandler, historyHandler);
-        BacSiTramManHinh panel = new BacSiTramManHinh(services);
+        BacSiCompositionRoot.Services services = new BacSiCompositionRoot.Services(queueHandler, historyHandler);
+        BacSiTramDesktop panel = new BacSiTramDesktop(services);
 
         runOnEdtAndWait(panel::refreshData);
         // Chờ ngắn để `SwingWorker` chạy nền và EDT cập nhật giao diện.
@@ -114,7 +117,7 @@ class BacSiTramKetNoiTest {
     @Test
     @DisplayName("Handles empty queue gracefully without crashing or showing dummy data")
     void handlesEmptyQueueGracefully() throws Exception {
-        BacSiHangDoiCongKetNoi emptyPort = (date, facilityId, departmentId) -> List.of();
+        BacSiHangDoiConnection emptyPort = (date, facilityId, departmentId) -> List.of();
         PhanQuyenDichVu mockAuth = createMockAuthzService();
         RecordingAuditPort auditPort = new RecordingAuditPort();
 
@@ -122,8 +125,8 @@ class BacSiTramKetNoiTest {
         ITienSuBenhRepository historyRepo = createMockHistoryRepo();
         GetBenhNhanTienSuHandler historyHandler = new GetBenhNhanTienSuHandler(historyRepo, mockAuth, auditPort);
 
-        BacSiGhepNoiGoc.Services services = new BacSiGhepNoiGoc.Services(queueHandler, historyHandler);
-        BacSiTramManHinh panel = new BacSiTramManHinh(services);
+        BacSiCompositionRoot.Services services = new BacSiCompositionRoot.Services(queueHandler, historyHandler);
+        BacSiTramDesktop panel = new BacSiTramDesktop(services);
 
         runOnEdtAndWait(panel::refreshData);
         Thread.sleep(150);
@@ -133,41 +136,93 @@ class BacSiTramKetNoiTest {
     }
 
     @Test
-    @DisplayName("DoctorActionBar buttons switch clinical tabs and trigger actions")
-    void actionBarSwitchesTabsCorrectly() throws Exception {
-        BacSiTramManHinh panel = new BacSiTramManHinh();
-        assertNotNull(panel);
-        vn.clinicmanagement.desktop.modules.doctor.components.BacSiHanhDongThanh bar = panel.getActionBar();
-        assertNotNull(bar);
-        JTabbedPane tabs = panel.getClinicalTabs();
-        assertNotNull(tabs);
-
-        // Click Bệnh Án -> index 0
-        runOnEdtAndWait(() -> bar.getBtnMedicalRecord().doClick());
-        assertEquals(0, tabs.getSelectedIndex());
-
-        // Click Dịch Vụ -> index 1
-        runOnEdtAndWait(() -> bar.getBtnService().doClick());
-        assertEquals(1, tabs.getSelectedIndex());
-
-        // Click Thuốc/VT -> index 2
-        runOnEdtAndWait(() -> bar.getBtnMedicine().doClick());
-        assertEquals(2, tabs.getSelectedIndex());
-
-        // Click Phác Đồ ĐT -> index 3
-        runOnEdtAndWait(() -> bar.getBtnRegimen().doClick());
-        assertEquals(3, tabs.getSelectedIndex());
-
-        // Click Thanh Toán -> index 4
-        runOnEdtAndWait(() -> bar.getBtnPayment().doClick());
-        assertEquals(4, tabs.getSelectedIndex());
-
-        // Click In, Làm mới, Menu (should not throw exceptions in headless mode)
+    void actionBarDoesNotOpenUnrelatedOrUnwiredTabs() throws Exception {
         runOnEdtAndWait(() -> {
-            bar.getBtnPrint().doClick();
-            bar.getBtnRefresh().doClick();
-            bar.getBtnMenu().doClick();
+            BacSiTramDesktop panel = new BacSiTramDesktop();
+            var bar = panel.getActionBar();
+            JTabbedPane tabs = panel.getClinicalTabs();
+
+            for (JButton unavailable : List.of(bar.getBtnService(), bar.getBtnMedicine(),
+                    bar.getBtnRegimen(), bar.getBtnPayment())) {
+                if (unavailable != bar.getBtnMedicine()) assertFalse(unavailable.isEnabled());
+                unavailable.doClick(0);
+                assertEquals(0, tabs.getSelectedIndex());
+            }
+            bar.getBtnMedicalRecord().doClick(0);
+            bar.getBtnPrint().doClick(0);
+            bar.getBtnMenu().doClick(0);
+            assertEquals(0, tabs.getSelectedIndex());
         });
+    }
+
+    @Test
+    void opensExistingSectionsForSelectedVisitAndStopsRoutingWhenScopeChanges() throws Exception {
+        var priorRegistration = LocalDateTime.of(2026, 12, 10, 8, 30);
+        var scheduledDate = LocalDate.of(2026, 12, 12);
+        var queue = List.of(
+                new TiepDonHangDoiMatHang(41, 101, "QA-101", "Bệnh nhân QA",
+                        1, "Phòng QA", 1, "01", "CHO_KHAM", priorRegistration, scheduledDate),
+                new TiepDonHangDoiMatHang(42, 101, "QA-101", "Bệnh nhân QA",
+                        1, "Phòng QA", 2, "02", "DANG_KHAM", priorRegistration, scheduledDate));
+        var auth = createMockAuthzService();
+        var audit = new RecordingAuditPort();
+        var services = new BacSiCompositionRoot.Services(
+                new GetBacSiHangDoiHandler((date, facility, department) -> {
+                    assertEquals(1, facility);
+                    assertEquals(1, department);
+                    return queue;
+                }, auth, audit),
+                new GetBenhNhanTienSuHandler(createMockHistoryRepo(), auth, audit));
+
+        var clock = Clock.systemUTC();
+        var lifecycle = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
+                new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), clock, audit, Runnable::run);
+        lifecycle.startSession(new DaHoanTatDangNhapPhien(1, "qa", "Bác sĩ QA",
+                new DaXacThucNguoiDung.RoleChoice(1, "DOCTOR", "Bác sĩ"),
+                new DaXacThucNguoiDung.WorkScopeChoice(1, "Cơ sở QA", 1, "Khoa QA"),
+                UUID.randomUUID(), clock.instant()));
+
+        List<MucLuotKham> opened = new ArrayList<>();
+        BacSiTramDesktop[] holder = new BacSiTramDesktop[1];
+        runOnEdtAndWait(() -> {
+            holder[0] = new BacSiTramDesktop(services, lifecycle, (patient, section) -> {
+                assertEquals(42, patient.getVisitId());
+                assertEquals(scheduledDate, patient.getVisitDate());
+                opened.add(section);
+            });
+            holder[0].onShow();
+            assertFalse(findVisitButton(holder[0], MucLuotKham.CONG_KHAM).isEnabled());
+        });
+
+        BacSiTramDesktop panel = holder[0];
+        long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+        while (panel.getInFlightWorkersCount() != 0 && System.nanoTime() < deadline) {
+            Thread.sleep(15);
+        }
+        runOnEdtAndWait(() -> {
+            assertEquals(2, panel.getQueueSidebar().getPatients().size());
+            panel.getQueueSidebar().selectPatient(1);
+            panel.getActionBar().getBtnMedicine().doClick(0);
+            assertEquals("Thuốc", panel.getClinicalTabs().getTitleAt(panel.getClinicalTabs().getSelectedIndex()));
+            for (MucLuotKham section : List.of(MucLuotKham.CONG_KHAM, MucLuotKham.THUOC, MucLuotKham.XU_TRI)) {
+                JButton open = findVisitButton(panel, section);
+                assertTrue(open.isEnabled());
+                open.doClick(0);
+            }
+            assertEquals(List.of(MucLuotKham.CONG_KHAM, MucLuotKham.THUOC, MucLuotKham.XU_TRI), opened);
+            lifecycle.clear();
+            findVisitButton(panel, MucLuotKham.CONG_KHAM).doClick(0);
+            assertEquals(3, opened.size());
+            panel.onHide();
+            assertFalse(findVisitButton(panel, MucLuotKham.CONG_KHAM).isEnabled());
+            assertTrue(panel.getQueueSidebar().getPatients().isEmpty());
+        });
+    }
+
+    private static JButton findVisitButton(BacSiTramDesktop panel, MucLuotKham section) {
+        return descendantsOfType(panel, JButton.class).stream()
+                .filter(button -> ("doctor.open." + section.name()).equals(button.getName()))
+                .findFirst().orElseThrow();
     }
 
     private static void runOnEdtAndWait(Runnable action) throws InterruptedException, InvocationTargetException {
@@ -205,7 +260,7 @@ class BacSiTramKetNoiTest {
             @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
         };
         return new PhanQuyenDichVu(
-                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi.ActiveSession(
+                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.HoatDongPhienConnection.ActiveSession(
                         sessionId, 1, 1, "DOCTOR", 1, 1, true, true, true)),
                 employees, system);
     }
@@ -233,7 +288,7 @@ class BacSiTramKetNoiTest {
                 });
     }
 
-    static class RecordingAuditPort implements KiemToanWriteCongKetNoi {
+    static class RecordingAuditPort implements KiemToanWriteConnection {
         @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
         @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
         @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}

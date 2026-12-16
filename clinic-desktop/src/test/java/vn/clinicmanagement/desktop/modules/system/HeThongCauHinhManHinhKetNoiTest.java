@@ -9,6 +9,8 @@ import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -29,7 +31,7 @@ class HeThongCauHinhManHinhKetNoiTest {
         NguoiDungPhien.getInstance().clearSession();
     }
 
-    private void waitForWorkers(HeThongCauHinhManHinh panel) throws InterruptedException {
+    private void waitForWorkers(HeThongCauHinhDesktop panel) throws InterruptedException {
         long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(3);
         while (panel.getInFlightWorkersCount() > 0 && System.currentTimeMillis() < deadline) {
             Thread.sleep(20);
@@ -39,21 +41,28 @@ class HeThongCauHinhManHinhKetNoiTest {
     @Test
     @DisplayName("Panel initializes cleanly in headless environment with default management items")
     void initializesCleanlyInHeadlessEnvironment() {
-        HeThongCauHinhManHinh panel = new HeThongCauHinhManHinh();
+        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop();
         assertNotNull(panel, "Panel instance must not be null");
         assertNotNull(panel.getCategoryList(), "Category list must not be null");
         assertNotNull(panel.getTable(), "Table must not be null");
         assertNotNull(panel.getSearchField(), "Search field must not be null");
 
         assertEquals(1, panel.getCategoryList().getSelectedIndex(), "Default selected category should be Quản Lý Hệ Thống");
-        assertEquals(12, panel.getTable().getRowCount(), "Should contain 12 active management items");
+        Set<String> managementItems = new HashSet<>();
+        for (int row = 0; row < panel.getTable().getRowCount(); row++) {
+            assertTrue(managementItems.add(panel.getTable().getValueAt(row, 0).toString()));
+        }
+        assertEquals(Set.of("Danh Sách Người Dùng", "Danh Sách Phiếu, Báo Cáo", "Danh Sách Cơ Sở Y Tế Phân Tán",
+                "Danh Sách Khoa", "Danh Sách Phòng", "Danh Sách Phòng Lưu Thuốc",
+                "Danh Sách Dịch Vụ Kỹ Thuật", "Danh Sách Thuốc", "Danh Sách Thuốc Bán Lẻ",
+                "Danh Sách Vật Tư", "Danh Sách Hàng Hóa", "Quy Đổi Đơn Vị Tính"), managementItems);
     }
 
     @Test
     @DisplayName("Loads system parameters asynchronously from repository into table")
     void loadsSystemParametersFromRepository() throws InterruptedException {
-        HeThongCauHinhManHinh.InMemorySystemRepository repo = new HeThongCauHinhManHinh.InMemorySystemRepository();
-        HeThongCauHinhManHinh panel = new HeThongCauHinhManHinh(repo);
+        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
+        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
 
         // Switch to Cấu Hình Hệ Thống (Index 0)
         panel.getCategoryList().setSelectedIndex(0);
@@ -82,8 +91,8 @@ class HeThongCauHinhManHinhKetNoiTest {
     @Test
     @DisplayName("Updates and saves system parameter successfully to repository and UI")
     void updatesAndSavesSystemParameter() throws InterruptedException {
-        HeThongCauHinhManHinh.InMemorySystemRepository repo = new HeThongCauHinhManHinh.InMemorySystemRepository();
-        HeThongCauHinhManHinh panel = new HeThongCauHinhManHinh(repo);
+        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
+        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
 
         panel.getCategoryList().setSelectedIndex(0);
         waitForWorkers(panel);
@@ -107,8 +116,8 @@ class HeThongCauHinhManHinhKetNoiTest {
     @Test
     @DisplayName("Switches category to permission matrix view with correct columns and roles")
     void switchesCategoryToPermissionMatrix() throws InterruptedException {
-        HeThongCauHinhManHinh.InMemorySystemRepository repo = new HeThongCauHinhManHinh.InMemorySystemRepository();
-        HeThongCauHinhManHinh panel = new HeThongCauHinhManHinh(repo);
+        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
+        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
 
         // Switch to Công Cụ Quản Trị Hệ Thống (Index 2)
         panel.getCategoryList().setSelectedIndex(2);
@@ -128,17 +137,16 @@ class HeThongCauHinhManHinhKetNoiTest {
     @Test
     @DisplayName("Filters table data realtime via search field")
     void filtersDataRealtimeWithSearchField() {
-        HeThongCauHinhManHinh.InMemorySystemRepository repo = new HeThongCauHinhManHinh.InMemorySystemRepository();
-        HeThongCauHinhManHinh panel = new HeThongCauHinhManHinh(repo);
+        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
+        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
 
-        // Ban đầu ở danh mục 1 với 12 dòng.
         panel.getCategoryList().setSelectedIndex(1);
-        assertEquals(12, panel.getTable().getRowCount());
+        int unfilteredCount = panel.getTable().getRowCount();
 
         // Search for "Thuốc"
         panel.getSearchField().setText("Thuốc");
         int filteredCount = panel.getTable().getRowCount();
-        assertTrue(filteredCount > 0 && filteredCount < 12, "Should filter down to matching items");
+        assertTrue(filteredCount > 0 && filteredCount < unfilteredCount, "Should filter down to matching items");
 
         for (int i = 0; i < filteredCount; i++) {
             String value = panel.getTable().getValueAt(i, 0).toString();
@@ -147,6 +155,41 @@ class HeThongCauHinhManHinhKetNoiTest {
 
         // Clear search
         panel.getSearchField().setText("");
-        assertEquals(12, panel.getTable().getRowCount(), "Should reset to all 12 rows");
+        assertEquals(unfilteredCount, panel.getTable().getRowCount(), "Should restore all management items");
+    }
+
+    @Test
+    @DisplayName("Switches to login, action, and work session monitoring sub-cards cleanly")
+    void switchesToSessionMonitoringSubCards() throws InterruptedException {
+        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
+        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
+
+        panel.getCategoryList().setSelectedIndex(3);
+        waitForWorkers(panel);
+        assertEquals("Mã Hành Động", panel.getTableModel().getColumnName(4));
+
+        panel.getCategoryList().setSelectedIndex(4);
+        waitForWorkers(panel);
+        assertEquals("Loại Tài Nguyên", panel.getTableModel().getColumnName(5));
+
+        panel.getCategoryList().setSelectedIndex(5);
+        waitForWorkers(panel);
+        assertEquals("Loại Phiên", panel.getTableModel().getColumnName(0));
+    }
+
+    @Test
+    @DisplayName("Switches to payroll policy config sub-card with 10 columns matching parameter table layout")
+    void switchesToPayrollPolicyConfigSubCard() throws InterruptedException {
+        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
+        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
+
+        panel.getCategoryList().setSelectedIndex(6);
+        waitForWorkers(panel);
+        DefaultTableModel model = panel.getTableModel();
+        assertEquals(10, model.getColumnCount());
+        assertEquals("Vai Trò", model.getColumnName(0));
+        assertEquals("Khoa", model.getColumnName(1));
+        assertEquals("Đơn Giá Khám (đ)", model.getColumnName(2));
+        assertEquals("BHXH (%)", model.getColumnName(8));
     }
 }

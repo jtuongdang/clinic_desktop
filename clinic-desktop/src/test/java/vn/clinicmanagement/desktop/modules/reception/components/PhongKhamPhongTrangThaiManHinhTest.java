@@ -19,7 +19,7 @@ class PhongKhamPhongTrangThaiManHinhTest {
     @Test
     void setQueueReplacesTheQueueTableRows() throws Exception {
         onEdt(() -> {
-            PhongKhamPhongTrangThaiManHinh panel = new PhongKhamPhongTrangThaiManHinh();
+            PhongKhamPhongTrangThaiDesktop panel = new PhongKhamPhongTrangThaiDesktop();
             panel.setQueue(List.of(
                     new TiepDonHangDoiMatHang(100, 200, "PAT-200", "Synthetic Patient",
                             7, "PK Nhi 1", 12, "012", "Chờ khám",
@@ -41,7 +41,7 @@ class PhongKhamPhongTrangThaiManHinhTest {
     @Test
     void roomSummariesPopulateBothColumnsAndHighlightTheSelectedRoom() throws Exception {
         onEdt(() -> {
-            PhongKhamPhongTrangThaiManHinh panel = new PhongKhamPhongTrangThaiManHinh();
+            PhongKhamPhongTrangThaiDesktop panel = new PhongKhamPhongTrangThaiDesktop();
             panel.setRoomSummaries(List.of(
                     new PhongKhamPhongHangDoiTongHop(1, "PK Nhi 1", "Nhi", 8, 3, 2),
                     new PhongKhamPhongHangDoiTongHop(2, "PK Nhi 2", "Nhi", 5, 1, 3),

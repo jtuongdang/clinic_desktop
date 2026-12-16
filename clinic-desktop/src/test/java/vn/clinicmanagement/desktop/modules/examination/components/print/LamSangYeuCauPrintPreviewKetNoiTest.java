@@ -5,11 +5,11 @@ import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.OrderItem;
 import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
 
 
-import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewManHinh;
+import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewDesktop;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.cls.DichVuYeuCauDuLieu;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop;
 
 import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
@@ -46,7 +46,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
                 ))
         );
 
-        LamSangYeuCauPrintPreviewManHinh panel = new LamSangYeuCauPrintPreviewManHinh(order);
+        LamSangYeuCauPrintPreviewDesktop panel = new LamSangYeuCauPrintPreviewDesktop(order);
         assertNotNull(panel.getBoundData());
         assertEquals("Hoàng Văn Nam", panel.getBoundData().patientName());
         assertEquals("BN-2026-0001", panel.getBoundData().patientCode());
@@ -57,7 +57,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Empty state renders cleanly without NPE")
     void emptyStateRendersSafely() {
-        LamSangYeuCauPrintPreviewManHinh panel = new LamSangYeuCauPrintPreviewManHinh();
+        LamSangYeuCauPrintPreviewDesktop panel = new LamSangYeuCauPrintPreviewDesktop();
         assertNull(panel.getBoundData());
         assertDoesNotThrow(() -> panel.bindData(null));
     }
@@ -65,7 +65,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Maps real patient and visit orders into clinical order print data without hardcoded demo items")
     void mapsVisitOrdersAndPaintsWithoutError() {
-        KhamBenhManHinh.AdminPatientItem patient = new KhamBenhManHinh.AdminPatientItem(
+        KhamBenhDesktop.AdminPatientItem patient = new KhamBenhDesktop.AdminPatientItem(
                 "1", "TRẦN MINH KHÔI", "BN260002", "Viện phí", "4", true,
                 "Nam", "2022", "4 tuổi", "4 tuổi", "2022-10-20",
                 "Phường Võ Cường, TP Bắc Ninh", "Phường Võ Cường, TP Bắc Ninh", "0912345002",
@@ -96,7 +96,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
         );
 
         ClinicalOrderData data =
-                LamSangYeuCauPrintPreviewManHinh.fromVisitOrders(
+                LamSangYeuCauPrintPreviewDesktop.fromVisitOrders(
                         patient, orders, Map.of(4, "Hóa sinh", 5, "X-Quang"));
 
         assertEquals("TRẦN MINH KHÔI", data.patientName());
@@ -106,7 +106,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
         assertEquals("PHÒNG XÉT NGHIỆM - Hóa sinh", data.items().get(0).group());
         assertEquals("PHÒNG CHẨN ĐOÁN HÌNH ẢNH - X-Quang", data.items().get(1).group());
 
-        LamSangYeuCauPrintPreviewManHinh panel = new LamSangYeuCauPrintPreviewManHinh(data);
+        LamSangYeuCauPrintPreviewDesktop panel = new LamSangYeuCauPrintPreviewDesktop(data);
         panel.setSize(1000, 800);
         BufferedImage img = new BufferedImage(1000, 800, BufferedImage.TYPE_INT_ARGB);
         assertDoesNotThrow(() -> panel.paintAll(img.createGraphics()));

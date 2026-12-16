@@ -1,12 +1,11 @@
 package vn.clinicmanagement.application.reports;
 
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuThu;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.inventory.DonDatHang;
 import vn.clinicmanagement.domain.inventory.MatHang;
@@ -132,11 +131,6 @@ public final class BaoCaoTestHoTro {
                 invoices.remove(entity.getId());
             }
         }
-
-        @Override
-        public IUnitOfWork getUnitOfWork() {
-            return null;
-        }
     }
 
     public static class InMemoryVisitRepository implements ILuotKhamRepository {
@@ -208,11 +202,6 @@ public final class BaoCaoTestHoTro {
             if (entity != null && entity.getId() != null) {
                 visits.remove(entity.getId());
             }
-        }
-
-        @Override
-        public IUnitOfWork getUnitOfWork() {
-            return null;
         }
     }
 
@@ -302,15 +291,9 @@ public final class BaoCaoTestHoTro {
 
         @Override
         public Optional<KiemKe> getStocktakeById(int id) { return Optional.empty(); }
-
-        @Override
-        public int saveChanges() { return 1; }
-
-        @Override
-        public boolean saveEntities() { return true; }
     }
 
-    public static class RecordingAuditWritePort implements KiemToanWriteCongKetNoi {
+    public static class RecordingAuditWritePort implements KiemToanWriteConnection {
         public final List<HeThongKiemToanNhapLieu> systemAudits = new ArrayList<>();
         public final List<YTeRecordKiemToanNhapLieu> medicalAudits = new ArrayList<>();
 

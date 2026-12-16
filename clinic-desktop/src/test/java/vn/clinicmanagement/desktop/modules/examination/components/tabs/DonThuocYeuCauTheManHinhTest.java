@@ -6,9 +6,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.prescription.DonThuocDuLieu;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDuLieu;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
-import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewManHinh;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop;
+import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewDesktop;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 
 import java.math.BigDecimal;
@@ -24,12 +24,12 @@ class DonThuocYeuCauTheManHinhTest {
     @Test
     @DisplayName("Applies loaded prescriptions, updates tab item count callback, and builds real print data")
     void appliesLoadedPrescriptionsAndBuildsPrintData() {
-        KhamBenhGhepNoiGoc.Services services = KhamBenhGhepNoiGoc.createDefault();
-        DonThuocYeuCauTheManHinh panel = new DonThuocYeuCauTheManHinh(services);
+        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
+        DonThuocYeuCauTheDesktop panel = new DonThuocYeuCauTheDesktop(services);
 
         AtomicInteger countFromCallback = new AtomicInteger(-1);
         panel.setOnPrescriptionCountChanged(countFromCallback::set);
-        panel.setPatientContext(new KhamBenhManHinh.AdminPatientItem(
+        panel.setPatientContext(new KhamBenhDesktop.AdminPatientItem(
                 "01", "TRẦN MINH KHÔI", "BN260002", "Viện phí", "4", true,
                 "Nam", "2022", "4 tuổi", "4 tuổi", "01/01/2022",
                 "Phường Võ Cường, TP Bắc Ninh", "TP Bắc Ninh", "0912345002", "BA-15",

@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage;
 /** Phiếu chỉ định CLS mở trên toàn bộ vùng màn hình khả dụng. */
 public class LamSangYeuCauPrintPreviewHopThoai extends JDialog {
 
-    private final LamSangYeuCauPrintPreviewManHinh printPreviewPanel;
+    private final LamSangYeuCauPrintPreviewDesktop printPreviewPanel;
 
     public LamSangYeuCauPrintPreviewHopThoai(Window owner) {
         this(owner, null);
@@ -28,10 +28,11 @@ public class LamSangYeuCauPrintPreviewHopThoai extends JDialog {
             @Override public void actionPerformed(java.awt.event.ActionEvent e){dispose();}
         });
 
-        this.printPreviewPanel = new LamSangYeuCauPrintPreviewManHinh(data);
+        this.printPreviewPanel = new LamSangYeuCauPrintPreviewDesktop(data);
         setContentPane(printPreviewPanel);
     }
 
+    // Căn vừa đến monitor
     private void fitToMonitor() {
         GraphicsConfiguration config=getOwner()!=null?getOwner().getGraphicsConfiguration():getGraphicsConfiguration();
         if(config==null)config=GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
@@ -39,17 +40,20 @@ public class LamSangYeuCauPrintPreviewHopThoai extends JDialog {
     }
     @Override public void setVisible(boolean visible){if(visible)fitToMonitor();super.setVisible(visible);}
 
+    // Dựng cửa sổ tiêu đề
     private static String buildWindowTitle(ClinicalOrderData data) {
         String patientSuffix = data != null && data.patientName() != null && !data.patientName().isBlank()
                 ? " - " + data.patientName() + " (" + (data.patientCode() != null ? data.patientCode() : "") + ")"
                 : "";
-        return "EHC - Bệnh Án Điện Tử -- Phiếu Chỉ Định Cận Lâm Sàng" + patientSuffix;
+        return "JTuongTech - Bệnh Án Điện Tử -- Phiếu Chỉ Định Cận Lâm Sàng" + patientSuffix;
     }
 
-    public LamSangYeuCauPrintPreviewManHinh getPrintPreviewPanel() {
+    // Lấy in xem trước khung
+    public LamSangYeuCauPrintPreviewDesktop getPrintPreviewPanel() {
         return printPreviewPanel;
     }
 
+    // Tạo cross biểu tượng hình ảnh
     private static Image createCrossIconImage() {
         BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = img.createGraphics();

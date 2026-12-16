@@ -1,25 +1,23 @@
 package vn.clinicmanagement.infrastructure.persistence;
 
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.function.Supplier;
 
 /** Ranh giới giao dịch JDBC dùng chung cho các lệnh gọi repository trên luồng hiện tại. */
-public final class JdbcGiaoDichQuanLy implements GiaoDichRanhGioi {
-    private final JdbcUnitOfWork unitOfWork;
+public final class JdbcGiaoDichQuanLy implements TransactionBoundary {
     private final ConnectionSupplier connectionSupplier;
     private final ThreadLocal<Connection> currentConnection = new ThreadLocal<>();
     private final ThreadLocal<Boolean> rollbackOnly = ThreadLocal.withInitial(() -> false);
 
-    public JdbcGiaoDichQuanLy(JdbcUnitOfWork unitOfWork) {
-        this(unitOfWork, CoSoDuLieuKetNoi::getConnection);
+    public JdbcGiaoDichQuanLy() {
+        this(SqlConnection::getConnection);
     }
 
-    JdbcGiaoDichQuanLy(JdbcUnitOfWork unitOfWork, ConnectionSupplier connectionSupplier) {
-        this.unitOfWork = unitOfWork;
+    JdbcGiaoDichQuanLy(ConnectionSupplier connectionSupplier) {
         this.connectionSupplier = connectionSupplier;
     }
 
@@ -40,7 +38,6 @@ public final class JdbcGiaoDichQuanLy implements GiaoDichRanhGioi {
             connection.setAutoCommit(false);
             currentConnection.set(connection);
             rollbackOnly.set(false);
-            unitOfWork.beginTransaction();
             KetQua<T> result;
             try {
                 result = operation.get();
@@ -61,7 +58,6 @@ public final class JdbcGiaoDichQuanLy implements GiaoDichRanhGioi {
                 }
                 return result;
             }
-            unitOfWork.saveChanges(); // Các câu lệnh JDBC đã được thực thi; bước này lấy số thay đổi trong `UnitOfWork`.
             connection.commit();
             return result;
         } catch (SQLException | RuntimeException ex) {
@@ -69,7 +65,6 @@ public final class JdbcGiaoDichQuanLy implements GiaoDichRanhGioi {
         } finally {
             currentConnection.remove();
             rollbackOnly.remove();
-            unitOfWork.clear();
         }
     }
 

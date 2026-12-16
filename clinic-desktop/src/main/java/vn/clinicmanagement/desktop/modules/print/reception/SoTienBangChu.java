@@ -5,6 +5,7 @@ import java.util.*;
 public final class SoTienBangChu {
     private SoTienBangChu() { }
     private static final String[] DIGITS = {"không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"};
+    // Đọc
     public static String read(BigDecimal amount) {
         if (amount == null) return "Chưa có đơn giá chốt cho lượt đăng ký";
         if (amount.signum() < 0) throw new IllegalArgumentException("Số tiền không được âm.");
@@ -27,6 +28,7 @@ public final class SoTienBangChu {
         result.setCharAt(0, Character.toUpperCase(result.charAt(0)));
         return result.toString();
     }
+    // Nhóm
     private static String group(int value, boolean full) {
         StringBuilder text = new StringBuilder();
         int hundreds = value / 100, tens = value / 10 % 10, ones = value % 10;

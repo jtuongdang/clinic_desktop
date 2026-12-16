@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.doctor;
 
-import vn.clinicmanagement.desktop.modules.doctor.components.BacSiTienSuManHinh;
+import vn.clinicmanagement.desktop.modules.doctor.components.BacSiTienSuDesktop;
 
 import vn.clinicmanagement.desktop.modules.doctor.components.BacSiHanhDongThanh;
 
@@ -28,11 +28,11 @@ class BacSiTramGiaoDienBaoToanTest {
             "Menu", "In", "Làm mới", "Tìm Kiếm", "Bệnh Án",
             "Dịch Vụ", "Thuốc/VT", "Phác Đồ ĐT", "Thanh Toán");
     private static final List<String> TABS = List.of(
-            "Bệnh Nhân", "Công Khám(1)", "Thuốc(2)", "Xử Trí", "Phản Hồi");
+            "Bệnh Nhân", "Công Khám", "Thuốc", "Xử Trí", "BA Điện Tử");
 
     @Test
     void historyTableKeepsOriginalReadOnlyEightColumnSchema() {
-        BacSiTienSuManHinh historyPanel = new BacSiTienSuManHinh();
+        BacSiTienSuDesktop historyPanel = new BacSiTienSuDesktop();
         List<JTable> tables = descendantsOfType(historyPanel, JTable.class);
 
         assertEquals(1, tables.size());
@@ -56,8 +56,8 @@ class BacSiTramGiaoDienBaoToanTest {
     }
 
     @Test
-    void stationKeepsOriginalHorizontalSplitGeometryAndFiveTabs() {
-        BacSiTramManHinh stationPanel = new BacSiTramManHinh();
+    void stationKeepsHorizontalSplitAndDisablesUnconnectedTabs() {
+        BacSiTramDesktop stationPanel = new BacSiTramDesktop();
         List<JSplitPane> splitPanes = descendantsOfType(stationPanel, JSplitPane.class);
         List<JTabbedPane> tabbedPanes = descendantsOfType(stationPanel, JTabbedPane.class);
 
@@ -72,6 +72,7 @@ class BacSiTramGiaoDienBaoToanTest {
         assertEquals(TABS.size(), tabs.getTabCount());
         for (int index = 0; index < TABS.size(); index++) {
             assertEquals(TABS.get(index), tabs.getTitleAt(index));
+            assertEquals(index == 0, tabs.isEnabledAt(index));
         }
     }
 

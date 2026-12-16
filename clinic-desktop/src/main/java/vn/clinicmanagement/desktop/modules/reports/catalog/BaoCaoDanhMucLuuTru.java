@@ -21,14 +21,17 @@ public final class BaoCaoDanhMucLuuTru {
         this.repository = new BaoCaoDanhMucRepository(path, false);
     }
 
+    // Tải dữ liệu giao diện
     public List<BaoCaoMau> load() throws IOException {
         return repository.load();
     }
 
+    // Lưu dữ liệu giao diện
     public void save(List<BaoCaoMau> entries) throws IOException {
         repository.save(entries);
     }
 
+    // Xử lý defaults
     public static List<BaoCaoMau> defaults() throws IOException {
         return BaoCaoDanhMucRepository.defaults();
     }

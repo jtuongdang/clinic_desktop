@@ -10,29 +10,30 @@ import java.awt.image.BufferedImage;
 
 /**
  * Cửa sổ Dialog Xem và In Đơn Thuốc (EHC EMR Print Station).
- * Tiêu đề: "EHC - Bệnh Án Điện Tử  --- Người đăng nhập: henvv --  --- Version: 2022.8.11.1 ---  -- BC505 DONTHUOC2614 - Đơn Thuốc"
+ * Tiêu đề: "JTuongTech - Bệnh Án Điện Tử  --- Người đăng nhập: henvv --  --- Version: 2022.8.11.1 ---  -- BC505 DONTHUOC2614 - Đơn Thuốc"
  * Kích hoạt khi bác sĩ nhấn [🖨 Đơn Thuốc (F3)] trên tab Thuốc.
  * Khớp 100% media_1793381314310_56e47612.jpg.
  */
 public class DonThuocPrintPreviewHopThoai extends JDialog {
 
-    private final DonThuocPrintPreviewManHinh previewPanel;
+    private final DonThuocPrintPreviewDesktop previewPanel;
 
     public DonThuocPrintPreviewHopThoai(Window owner) {
         this(owner, null);
     }
 
     public DonThuocPrintPreviewHopThoai(Window owner, PrescriptionData data) {
-        super(owner, "EHC - Bệnh Án Điện Tử  ---  BC305-DONTHUOCN16 - Đơn Thuốc", ModalityType.MODELESS);
+        super(owner, "JTuongTech - Bệnh Án Điện Tử  ---  BC305-DONTHUOCN16 - Đơn Thuốc", ModalityType.MODELESS);
 
         setIconImage(createCrossIconImage());
         setMinimumSize(new Dimension(900, 620));
         openMaximizedOnOwnerScreen(owner);
 
-        previewPanel = new DonThuocPrintPreviewManHinh(data);
+        previewPanel = new DonThuocPrintPreviewDesktop(data);
         setContentPane(previewPanel);
     }
 
+    // Mở maximized khi chủ sở hữu màn hình
     private void openMaximizedOnOwnerScreen(Window owner) {
         GraphicsConfiguration configuration = owner != null
                 ? owner.getGraphicsConfiguration()
@@ -46,10 +47,12 @@ public class DonThuocPrintPreviewHopThoai extends JDialog {
         setBounds(bounds);
     }
 
+    // Gắn kết dữ liệu
     public void bindData(PrescriptionData data) {
         previewPanel.bindData(data);
     }
 
+    // Tạo cross biểu tượng hình ảnh
     private static Image createCrossIconImage() {
         BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = img.createGraphics();

@@ -1,13 +1,20 @@
 package vn.clinicmanagement.application.facility.create;
 
+import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.facility.PhongKham;
 import vn.clinicmanagement.domain.repositories.IPhongKhamRepository;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Xử lý lệnh tạo mới phòng khám / buồng kỹ thuật (FAC-01).
@@ -15,15 +22,24 @@ import java.util.Objects;
  */
 public final class CreatePhongHandler implements CommandHandler<CreatePhongCommand, CreatePhongBienNhan> {
     private final IPhongKhamRepository phongKhamRepository;
-    private final GiaoDichRanhGioi transactionBoundary;
+    private final TransactionBoundary transactionBoundary;
+    private final KiemToanWriteConnection auditWritePort;
 
     public CreatePhongHandler(IPhongKhamRepository phongKhamRepository) {
-        this(phongKhamRepository, null);
+        this(phongKhamRepository, null, null);
     }
 
-    public CreatePhongHandler(IPhongKhamRepository phongKhamRepository, GiaoDichRanhGioi transactionBoundary) {
+    public CreatePhongHandler(IPhongKhamRepository phongKhamRepository, TransactionBoundary transactionBoundary) {
+        this(phongKhamRepository, transactionBoundary, null);
+    }
+
+    public CreatePhongHandler(
+            IPhongKhamRepository phongKhamRepository,
+            TransactionBoundary transactionBoundary,
+            KiemToanWriteConnection auditWritePort) {
         this.phongKhamRepository = Objects.requireNonNull(phongKhamRepository, "phongKhamRepository");
         this.transactionBoundary = transactionBoundary;
+        this.auditWritePort = auditWritePort;
     }
 
     @Override
@@ -84,6 +100,13 @@ public final class CreatePhongHandler implements CommandHandler<CreatePhongComma
                                                             String maPhong, String tenPhong) {
         phongKhamRepository.add(room);
         int generatedId = room.getId() != null && room.getId() > 0 ? room.getId() : 1;
+        if (auditWritePort != null) {
+            HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
+                    1, 1, command.getCurrentUserRole(), command.getMaCoSo(), command.getMaKhoa(),
+                    KiemToanHanhDongMa.SYSTEM_PARAM_UPDATED, KiemToanTaiNguyenLoai.SYSTEM_PARAMETER,
+                    generatedId, KiemToanKetQua.SUCCESS, null, Instant.now(), "DESKTOP", UUID.randomUUID());
+            auditWritePort.appendIndependently(entry);
+        }
 
         CreatePhongBienNhan receipt = new CreatePhongBienNhan(
                 generatedId,

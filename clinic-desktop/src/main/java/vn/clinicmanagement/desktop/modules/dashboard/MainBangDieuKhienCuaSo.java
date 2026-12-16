@@ -1,31 +1,32 @@
 package vn.clinicmanagement.desktop.modules.dashboard;
 
 import vn.clinicmanagement.desktop.core.components.ThanhBangNut;
-import vn.clinicmanagement.desktop.core.components.TrangThaiThanhManHinh;
+import vn.clinicmanagement.desktop.core.components.TrangThaiThanhDesktop;
 import vn.clinicmanagement.desktop.core.config.GiaoDienHangSo;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.PhienKhoaLopPhu;
-import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
-import vn.clinicmanagement.desktop.modules.auth.XacThucGhepNoiGoc;
+import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
+import vn.clinicmanagement.desktop.modules.auth.XacThucCompositionRoot;
 import vn.clinicmanagement.desktop.modules.auth.DangNhapBieuMau;
+import vn.clinicmanagement.desktop.core.diagnostics.DevUiInspector;
 import vn.clinicmanagement.desktop.core.diagnostics.MayTinhTacVuNenChanDoanLoi;
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungCommand;
 import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
 import java.awt.event.*;
 import java.util.Set;
 import java.util.Objects;
-import vn.clinicmanagement.desktop.modules.billing.VienPhiHoaDonManHinh;
-import vn.clinicmanagement.desktop.modules.catalog.DanhMucManHinh;
-import vn.clinicmanagement.desktop.modules.doctor.BacSiTramManHinh;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
-import vn.clinicmanagement.desktop.modules.home.TrangChuChaoMungManHinh;
-import vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangGhepNoiGoc;
-import vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangYeuCauManHinh;
-import vn.clinicmanagement.desktop.modules.pharmacy.NhaThuocDispenseManHinh;
-import vn.clinicmanagement.desktop.modules.reception.TiepDonManHinh;
-import vn.clinicmanagement.desktop.modules.reception.TiepDonGhepNoiGoc;
-import vn.clinicmanagement.desktop.modules.reports.PhongKhamBaoCaoManHinh;
-import vn.clinicmanagement.desktop.modules.system.HeThongCauHinhManHinh;
+import vn.clinicmanagement.desktop.modules.billing.VienPhiHoaDonDesktop;
+import vn.clinicmanagement.desktop.modules.catalog.DanhMucDesktop;
+import vn.clinicmanagement.desktop.modules.doctor.BacSiTramDesktop;
+import vn.clinicmanagement.desktop.modules.doctor.BacSiCompositionRoot;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop;
+import vn.clinicmanagement.desktop.modules.home.TrangChuChaoMungDesktop;
+import vn.clinicmanagement.desktop.modules.paraclinical.ChanDoanHinhAnhDesktop;
+import vn.clinicmanagement.desktop.modules.pharmacy.NhaThuocDispenseDesktop;
+import vn.clinicmanagement.desktop.modules.reception.TiepDonDesktop;
+import vn.clinicmanagement.desktop.modules.reception.TiepDonCompositionRoot;
+import vn.clinicmanagement.desktop.modules.reports.PhongKhamBaoCaoDesktop;
+import vn.clinicmanagement.desktop.modules.system.HeThongCauHinhDesktop;
 
 import javax.swing.*;
 import java.awt.*;
@@ -72,9 +73,9 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         this.isDoctor = "DOCTOR".equals(completed.role().code());
 
         if (isDoctor) {
-            setTitle("PHẦN MỀM QUẢN LÝ BỆNH VIỆN - 2018.10.5.1 - BUILD: 10/2018");
+            setTitle("PHẦN MỀM QUẢN LÝ PHÒNG KHÁM JTUONGTECH - 2026.1.0");
         } else {
-            setTitle("PHẦN MỀM QUẢN LÝ BỆNH VIỆN - 2021.1.15.1 - 2021 - PC : DESKTOP-E64DCHT");
+            setTitle("PHẦN MỀM QUẢN LÝ PHÒNG KHÁM JTUONGTECH - 2026.1.0");
         }
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -101,7 +102,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         tabStripPanel.setPreferredSize(new Dimension(Integer.MAX_VALUE, 26));
         bottomContainer.add(tabStripPanel, BorderLayout.NORTH);
 
-        TrangThaiThanhManHinh statusBar = new TrangThaiThanhManHinh();
+        TrangThaiThanhDesktop statusBar = new TrangThaiThanhDesktop();
         bottomContainer.add(statusBar, BorderLayout.SOUTH);
 
         rootPanel.add(bottomContainer, BorderLayout.SOUTH);
@@ -122,7 +123,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         });
 
         // 1. Mặc định mở Trang Chủ
-        openGuarded("home", TrangChuChaoMungManHinh::new);
+        openGuarded("home", TrangChuChaoMungDesktop::new);
 
         lockOverlay = new PhienKhoaLopPhu(this::reauthenticate, () -> requestClose(false));
         setGlassPane(lockOverlay);
@@ -144,7 +145,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
                 AWTEvent.KEY_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(lockKeys);
         addWindowListener(new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent e) { requestClose(true); }
+            @Override public void windowClosing(WindowEvent e) { requestCloseOrLogout(); }
         });
         sessionMonitor.start();
         updateSessionLock();
@@ -159,7 +160,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         ribbon.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, GiaoDienHangSo.COLOR_BORDER));
 
         ThanhBangNut btnHome = guardedButton("Trang Chủ", "🏠", "home",
-                k -> openGuarded("home", TrangChuChaoMungManHinh::new));
+                k -> openGuarded("home", TrangChuChaoMungDesktop::new));
         ribbonButtons.put("home", btnHome);
 
         ThanhBangNut btnManage = guardedButton("Quản Lý", "🛡", "management", null);
@@ -171,50 +172,42 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         btnReception.setPopupMenu(buildReceptionPopupMenu());
         ribbonButtons.put("reception", btnReception);
 
-        // Nút "Điều Trị" (Mặc định chọn nổi bật viền cam cho Bác sĩ)
-        ThanhBangNut btnTreatment = guardedButton("Điều Trị", "👨‍⚕️", "treatment",
-                k -> openGuarded("treatment", BacSiTramManHinh::new));
-        btnTreatment.setSelected(true);
-        ribbonButtons.put("treatment", btnTreatment);
+        // Nút "Khám Bệnh" dùng chung màn hình khám bệnh đầy đủ (KhamBenhDesktop) với Admin
+        ThanhBangNut btnExam = guardedButton("Khám Bệnh", "🩺", "examination",
+                k -> openGuarded("examination", this::createExaminationView));
+        ribbonButtons.put("examination", btnExam);
 
         ThanhBangNut btnSystem = guardedButton("Hệ Thống", "⚙️", "system",
-                k -> openGuarded("system", HeThongCauHinhManHinh::new));
+                k -> openGuarded("system", HeThongCauHinhDesktop::new));
         ribbonButtons.put("system", btnSystem);
 
         ThanhBangNut btnCatalog = guardedButton("Danh Mục", "📑", "catalog",
-                k -> openGuarded("catalog", DanhMucManHinh::new));
+                k -> openGuarded("catalog", DanhMucDesktop::new));
         ribbonButtons.put("catalog", btnCatalog);
 
-        ThanhBangNut btnUser = guardedButton("Người Dùng", "👥", "user", k -> {
-            JOptionPane.showMessageDialog(this,
-                    formatDoctorUserInfo(loginSession),
-                    "Thông Tin Bác Sĩ Điều Trị", JOptionPane.INFORMATION_MESSAGE);
-        });
+        ThanhBangNut btnUser = guardedButton("Người Dùng", "👥", "user",
+                k -> openGuarded("user", vn.clinicmanagement.desktop.modules.hr.NhanSuDesktop::new));
 
         ThanhBangNut btnHelp = guardedButton("Trợ Giúp", "❓", "help", k -> {
             JOptionPane.showMessageDialog(this,
-                    "Hướng dẫn sử dụng bàn khám Bác sĩ EHC:\n" +
+                    "Hướng dẫn sử dụng bàn khám Bác sĩ JTuongTech:\n" +
                     "- Chọn bệnh nhân từ hàng đợi bên trái để nạp bệnh án\n" +
                     "- Nhấn [In], [Dịch vụ], [Thuốc/VT] để xử trí lâm sàng\n" +
-                    "- Nhấn [Phác đồ ĐT] để xem hướng dẫn điều trị chuẩn Bộ Y Tế",
+                    "- Nhấn [Thanh Toán] để kiểm tra bảng kê viện phí lượt khám",
                     "Trợ Giúp Khám Bệnh", JOptionPane.INFORMATION_MESSAGE);
         });
 
-        ThanhBangNut btnExit = guardedButton("Kết Thúc", "❌", "exit", k -> {
-            requestClose(true);
-        });
+        ThanhBangNut btnExit = guardedButton("Đăng Xuất", "❌", "exit", null);
+        btnExit.setPopupMenu(buildExitPopupMenu());
 
         ribbon.add(btnHome);
-        ribbon.add(btnManage);
         ribbon.add(btnReception);
-        ribbon.add(btnTreatment);
+        ribbon.add(btnExam);
         ribbon.add(btnSystem);
         ribbon.add(btnCatalog);
         ribbon.add(btnUser);
         ribbon.add(btnHelp);
-        ribbon.add(btnExit);
-
-        return ribbon;
+        return buildRibbonContainer(ribbon, btnExit);
     }
 
     /**
@@ -239,9 +232,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
                 "Đăng Ký Khám Bệnh",
                 "Danh Sách Đón Tiếp",
                 "Danh Sách Bệnh Nhân",
-                "Màn Hình Chờ Tổng Hợp",
-                "Kiosk Đăng Ký Khám",
-                "Kiosk Đánh Giá Chất Lượng"
+                "Màn Hình Chờ Tổng Hợp"
         };
 
         for (String title : items) {
@@ -258,28 +249,16 @@ public class MainBangDieuKhienCuaSo extends JFrame {
                 if (!canNavigate("reception")) return;
                 switch (title) {
                     case "Đăng Ký Khám Bệnh":
+                        openGuarded("reception", () -> new TiepDonDesktop(new TiepDonCompositionRoot(sessionLifecycle), sessionLifecycle));
+                        break;
                     case "Danh Sách Đón Tiếp":
-                        openGuarded("reception", () -> new TiepDonManHinh(new TiepDonGhepNoiGoc(sessionLifecycle), sessionLifecycle));
+                        openGuarded("reception", vn.clinicmanagement.desktop.modules.reception.TiepDonDanhSachDesktop::new);
                         break;
                     case "Danh Sách Bệnh Nhân":
-                        openGuarded("examination", KhamBenhManHinh::new);
+                        openGuarded("reception", vn.clinicmanagement.desktop.modules.reception.TiepDonDanhBaBenhNhanDesktop::new);
                         break;
                     case "Màn Hình Chờ Tổng Hợp":
-                        openGuarded("reception", () -> new TiepDonManHinh(new TiepDonGhepNoiGoc(sessionLifecycle), sessionLifecycle));
-                        break;
-                    case "Kiosk Đăng Ký Khám":
-                        JOptionPane.showMessageDialog(this,
-                                "Mô phỏng Giao Diện Kiosk Tự Động Tiếp Đón & Lấy Số Thứ Tự (EHC Smart Kiosk)\n" +
-                                "- Người bệnh quét thẻ BHYT hoặc CCCD gắn chip\n" +
-                                "- Hệ thống tự động phân luồng phòng khám và in phiếu STT.",
-                                "Kiosk Đăng Ký Khám Bệnh", JOptionPane.INFORMATION_MESSAGE);
-                        break;
-                    case "Kiosk Đánh Giá Chất Lượng":
-                        JOptionPane.showMessageDialog(this,
-                                "Mô phỏng Giao Diện Kiosk Đánh Giá Hài Lòng Của Người Bệnh (Chuẩn Bộ Y Tế)\n" +
-                                "- 5 mức đánh giá (Rất hài lòng, Hài lòng, Bình thường, Không hài lòng, Rất bức xúc)\n" +
-                                "- Dữ liệu kết nối trực tiếp cổng báo cáo giám đốc bệnh viện.",
-                                "Kiosk Đánh Giá Chất Lượng", JOptionPane.INFORMATION_MESSAGE);
+                        openGuarded("reception", vn.clinicmanagement.desktop.modules.reception.TiepDonManHinhChoTongHop::new);
                         break;
                 }
             });
@@ -290,6 +269,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         return menu;
     }
 
+    // Dựng management bật lên menu
     private JPopupMenu buildManagementPopupMenu() {
         JPopupMenu menu = new JPopupMenu();
         menu.setBackground(Color.WHITE);
@@ -309,13 +289,13 @@ public class MainBangDieuKhienCuaSo extends JFrame {
             mi.setBorder(BorderFactory.createEmptyBorder(5, 28, 5, 16));
             if ("Quản Lý Doanh Thu".equals(title)) {
                 mi.addActionListener(e -> openGuarded("management",
-                        vn.clinicmanagement.desktop.modules.billing.QuanLyDoanhThuManHinh::new));
+                        vn.clinicmanagement.desktop.modules.billing.revenue.QuanLyDoanhThuDesktop::new));
             } else if ("Quản Lý Phòng Khám".equals(title)) {
                 mi.addActionListener(e -> openGuarded("management",
-                        vn.clinicmanagement.desktop.modules.billing.QuanLyPhongKhamManHinh::new));
+                        vn.clinicmanagement.desktop.modules.billing.revenue.QuanLyPhongKhamDesktop::new));
             } else if ("Quản Lý Nhân Sự".equals(title)) {
                 mi.addActionListener(e -> openGuarded("user",
-                        vn.clinicmanagement.desktop.modules.hr.NhanSuManHinh::new));
+                        vn.clinicmanagement.desktop.modules.hr.NhanSuDesktop::new));
             } else {
                 mi.addActionListener(e -> JOptionPane.showMessageDialog(
                         this,
@@ -338,7 +318,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         ribbon.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, GiaoDienHangSo.COLOR_BORDER));
 
         ThanhBangNut btnHome = guardedButton("Trang Chủ", "🏠", "home",
-                k -> openGuarded("home", TrangChuChaoMungManHinh::new));
+                k -> openGuarded("home", TrangChuChaoMungDesktop::new));
         ribbonButtons.put("home", btnHome);
 
         ThanhBangNut btnManage = guardedButton("Quản Lý", "🛡", "management", null);
@@ -350,38 +330,36 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         ribbonButtons.put("reception", btnReception);
 
         ThanhBangNut btnExam = guardedButton("Khám Bệnh", "🩺", "examination",
-                k -> openGuarded("examination", KhamBenhManHinh::new));
+                k -> openGuarded("examination", this::createExaminationView));
         ribbonButtons.put("examination", btnExam);
 
         ThanhBangNut btnBilling = guardedButton("Thu Ngân", "💳", "billing",
                 k -> openGuarded("billing", () -> {
-                    TiepDonGhepNoiGoc reception = new TiepDonGhepNoiGoc(sessionLifecycle);
-                    return new VienPhiHoaDonManHinh(reception.getBillingServices(), sessionLifecycle,
+                    TiepDonCompositionRoot reception = new TiepDonCompositionRoot(sessionLifecycle);
+                    return new VienPhiHoaDonDesktop(reception.getBillingServices(), sessionLifecycle,
                             reception.getBillingQueueRepository());
                 }));
         ribbonButtons.put("billing", btnBilling);
 
-        ThanhBangNut btnLab = guardedButton("CĐHA Và Thăm Dò", "🩻", "paraclinical",
-                k -> openGuarded("paraclinical", () -> new CanLamSangYeuCauManHinh(
-                        CanLamSangGhepNoiGoc.createProduction(sessionLifecycle))));
-        ribbonButtons.put("paraclinical", btnLab);
-
         ThanhBangNut btnSpecimen = guardedButton("Lấy Mẫu Bệnh Phẩm", "🧪", "specimen",
-                k -> openGuarded("specimen", () -> new vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemManHinh(
-                        CanLamSangGhepNoiGoc.createProduction(sessionLifecycle))));
+                k -> openGuarded("specimen", () -> vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemDesktop.createLive(sessionLifecycle)));
         ribbonButtons.put("specimen", btnSpecimen);
 
         ThanhBangNut btnLabOrders = guardedButton("Xét Nghiệm", "🔬", "lab",
-                k -> openGuarded("lab", () -> new vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemKetQuaManHinh(
-                        CanLamSangGhepNoiGoc.createProduction(sessionLifecycle))));
+                k -> openGuarded("lab", () -> vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemKetQuaDesktop.createLive(sessionLifecycle)));
         ribbonButtons.put("lab", btnLabOrders);
 
+        ThanhBangNut btnImaging = guardedButton("CĐHA & Thăm Dò", "📷", "paraclinical",
+                k -> openGuarded("paraclinical", () -> new vn.clinicmanagement.desktop.modules.paraclinical.ChanDoanHinhAnhDesktop(
+                        vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangCompositionRoot.createProduction(sessionLifecycle))));
+        ribbonButtons.put("paraclinical", btnImaging);
+
         ThanhBangNut btnPharmacy = guardedButton("Nhà Thuốc", "💊", "pharmacy",
-                k -> openGuarded("pharmacy", NhaThuocDispenseManHinh::new));
+                k -> openGuarded("pharmacy", NhaThuocDispenseDesktop::new));
         ribbonButtons.put("pharmacy", btnPharmacy);
 
         ThanhBangNut btnCabinet = guardedButton("Tủ Trực Vật Tư", "🗄", "cabinet",
-                k -> openGuarded("cabinet", () -> new vn.clinicmanagement.desktop.modules.inventory.TuTrucVatTuManHinh(sessionLifecycle)));
+                k -> openGuarded("cabinet", () -> new vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuDesktop(sessionLifecycle)));
         ribbonButtons.put("cabinet", btnCabinet);
 
         ThanhBangNut btnReport = guardedButton("Báo Cáo", "📊", "reports",
@@ -389,58 +367,87 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         ribbonButtons.put("reports", btnReport);
 
         ThanhBangNut btnSystem = guardedButton("Hệ Thống", "⚙️", "system",
-                k -> openGuarded("system", HeThongCauHinhManHinh::new));
+                k -> openGuarded("system", HeThongCauHinhDesktop::new));
         ribbonButtons.put("system", btnSystem);
 
         ThanhBangNut btnCatalog = guardedButton("Danh Mục", "📑", "catalog",
-                k -> openGuarded("catalog", DanhMucManHinh::new));
+                k -> openGuarded("catalog", DanhMucDesktop::new));
         ribbonButtons.put("catalog", btnCatalog);
 
         ThanhBangNut btnUser = guardedButton("Người Dùng", "👤", "user",
-                k -> openGuarded("user", vn.clinicmanagement.desktop.modules.hr.NhanSuManHinh::new));
+                k -> openGuarded("user", vn.clinicmanagement.desktop.modules.hr.NhanSuDesktop::new));
 
-        ThanhBangNut btnExit = guardedButton("Kết Thúc", "🚪", "exit", k -> {
-            requestClose(true);
-        });
+        ThanhBangNut btnExit = guardedButton("Đăng Xuất", "🚪", "exit", null);
+        btnExit.setPopupMenu(buildExitPopupMenu());
 
         ribbon.add(btnHome);
         ribbon.add(btnManage);
         ribbon.add(btnReception);
         ribbon.add(btnExam);
         ribbon.add(btnBilling);
-        ribbon.add(btnLab);
         ribbon.add(btnSpecimen);
         ribbon.add(btnLabOrders);
+        ribbon.add(btnImaging);
         ribbon.add(btnPharmacy);
         ribbon.add(btnCabinet);
         ribbon.add(btnReport);
         ribbon.add(btnSystem);
         ribbon.add(btnCatalog);
         ribbon.add(btnUser);
-        ribbon.add(btnExit);
-
-        return ribbon;
+        return buildRibbonContainer(ribbon, btnExit);
     }
 
+    // Giữ nút đăng xuất luôn hiện; các phân hệ cuộn ngang khi cửa sổ không đủ rộng.
+    static JPanel buildRibbonContainer(JPanel ribbon, ThanhBangNut exitButton) {
+        JPanel container = new JPanel(new BorderLayout());
+        container.setBackground(GiaoDienHangSo.COLOR_MENU_BG);
+        container.setBorder(ribbon.getBorder());
+        ribbon.setBorder(null);
+
+        JScrollPane modules = new JScrollPane(ribbon,
+                JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        modules.setBorder(null);
+        modules.setViewportBorder(null);
+        modules.getViewport().setBackground(GiaoDienHangSo.COLOR_MENU_BG);
+        modules.getHorizontalScrollBar().setUnitIncrement(32);
+        // Dành đủ chiều cao cho cả hàng nút và thanh cuộn, tránh FlowLayout xuống hàng bị cắt.
+        modules.setPreferredSize(new Dimension(ribbon.getPreferredSize().width,
+                ribbon.getPreferredSize().height + modules.getHorizontalScrollBar().getPreferredSize().height));
+        container.add(modules, BorderLayout.CENTER);
+
+        JPanel accountActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 1, 1));
+        accountActions.setOpaque(false);
+        accountActions.add(exitButton);
+        exitButton.setToolTipText("Đăng xuất tài khoản hoặc thoát phần mềm");
+        container.add(accountActions, BorderLayout.EAST);
+        return container;
+    }
+
+    // Kiểm tra có được phép navigate
     private boolean canNavigate(String key) {
         return !closing && sessionLifecycle.evaluate() == PhienVongDoiDichVu.State.ACTIVE
                 && navigation.canOpen(key);
     }
 
+    // Định dạng bác sĩ người dùng thông tin
     static String formatDoctorUserInfo(DaHoanTatDangNhapPhien loginSession) {
         return "Bác sĩ đang khám: " + loginSession.fullName() + "\n" +
-                "Cơ sở: " + loginSession.workScope().facilityName() + "\n" +
+                "Cơ sở: " + vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn
+                        .forFacility(loginSession.workScope().facilityId()).facilityName() + "\n" +
                 "Khoa phòng: " + loginSession.workScope().departmentName() + "\n" +
                 "Vai trò: " + loginSession.role().name();
     }
 
+    // Định dạng nhân viên người dùng thông tin
     static String formatStaffUserInfo(DaHoanTatDangNhapPhien loginSession) {
         return "Thông tin người dùng: " + loginSession.fullName() + "\n" +
-                "Cơ sở: " + loginSession.workScope().facilityName() + "\n" +
+                "Cơ sở: " + vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn
+                        .forFacility(loginSession.workScope().facilityId()).facilityName() + "\n" +
                 "Khoa phòng: " + loginSession.workScope().departmentName() + "\n" +
                 "Vai trò: " + loginSession.role().name();
     }
 
+    // Đồng bộ ribbon các nút bấm cho phiên làm việc trạng thái
     static void syncRibbonButtonsForSessionState(PhienVongDoiDichVu sessionLifecycle,
                                                  BangDieuKhienDieuHuongChinhSach navigation,
                                                  Map<String, ThanhBangNut> ribbonButtons) {
@@ -451,6 +458,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         }
     }
 
+    // Đồng bộ khóa lớp phủ cho phiên làm việc trạng thái
     static void syncLockOverlayForSessionState(PhienVongDoiDichVu.State state,
                                               PhienKhoaLopPhu lockOverlay) {
         if (state == PhienVongDoiDichVu.State.ACTIVE) {
@@ -463,24 +471,50 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         if (newlyLocked) lockOverlay.focusCredentials();
     }
 
+    // Xử lý guarded nút bấm
     private ThanhBangNut guardedButton(String title, String icon, String key,
                                         java.util.function.Consumer<String> action) {
         ThanhBangNut button = new ThanhBangNut(title, icon, key, action == null ? null : selected -> {
             if ("exit".equals(key) || canNavigate(key)) action.accept(selected);
         });
         button.setEnabled("exit".equals(key) || canNavigate(key));
+        button.setVisible("exit".equals(key) || navigation.canOpen(key));
         ribbonButtons.putIfAbsent(key, button);
         return button;
     }
 
+    // Mở báo cáo các phiếu
     private void openReportTickets() {
-        openGuarded("reports", vn.clinicmanagement.desktop.modules.reports.DanhSachBaoCaoManHinh::new);
+        openGuarded("reports", () -> vn.clinicmanagement.desktop.modules.reports.DanhSachBaoCaoDesktop.createLive(sessionLifecycle));
     }
 
-    private void openGuarded(String key, java.util.function.Supplier<CoSoManHinhManHinh> factory) {
+    // Tạo khám bệnh khung hiển thị
+    private KhamBenhDesktop createExaminationView() {
+        return new KhamBenhDesktop(
+                vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot.createProduction(sessionLifecycle),
+                new TiepDonCompositionRoot(sessionLifecycle).getPrintSlipHandler(),
+                vn.clinicmanagement.desktop.modules.examination.BenhAnDienTuGhepNoi.create(sessionLifecycle));
+    }
+
+    // Mở khám bệnh lượt khám
+    private void openExaminationVisit(int visitId, java.time.LocalDate date, KhamBenhDesktop.MucLuotKham section) {
+        if (!canNavigate("examination")) return;
+        if (workspaceManager.isViewOpen("examination")) {
+            workspaceManager.activateView("examination");
+        } else {
+            workspaceManager.openView(createExaminationView());
+        }
+        if (workspaceManager.getActiveView() instanceof KhamBenhDesktop examination) {
+            examination.openVisit(visitId, date, section);
+        }
+    }
+
+    // Mở guarded
+    private void openGuarded(String key, java.util.function.Supplier<CoSoManHinhDesktop> factory) {
         if (canNavigate(key)) workspaceManager.openView(factory.get());
     }
 
+    // Xử lý belongs đến tổng quan
     private boolean belongsToDashboard(Component component) {
         Window window = component instanceof Window w ? w : SwingUtilities.getWindowAncestor(component);
         while (window != null) {
@@ -490,6 +524,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         return false;
     }
 
+    // Cập nhật phiên làm việc khóa
     private void updateSessionLock() {
         if (closing) return;
         PhienVongDoiDichVu.State state = sessionLifecycle.evaluate();
@@ -502,6 +537,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         syncLockOverlayForSessionState(state, lockOverlay);
     }
 
+    // Xử lý reauthenticate
     private void reauthenticate(PhienKhoaLopPhu.Credentials credentials) {
         if (closing || reauthenticationWorker != null) { credentials.clear(); return; }
         lockOverlay.setBusy(true);
@@ -511,7 +547,7 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         credentials.clear();
         reauthenticationWorker = new SwingWorker<>() {
             @Override protected Boolean doInBackground() {
-                var result = XacThucGhepNoiGoc.createHandler().handle(command);
+                var result = XacThucCompositionRoot.createHandler().handle(command);
                 return sessionLifecycle.reauthenticate(result.isSuccess() ? result.valueOrThrow() : null);
             }
             @Override protected void done() {
@@ -534,6 +570,78 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         reauthenticationWorker.execute();
     }
 
+    // Tạo menu đăng xuất hoặc thoát phần mềm cho nút Đăng Xuất
+    private JPopupMenu buildExitPopupMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        menu.setBackground(Color.WHITE);
+        menu.setBorder(BorderFactory.createLineBorder(new Color(145, 155, 170), 1));
+
+        JMenuItem accountInfo = new JMenuItem(
+                "Đang đăng nhập: " + loginSession.fullName() + " (" + loginSession.username() + ")");
+        accountInfo.setFont(vn.clinicmanagement.desktop.core.config.UngDungPhongChu.SMALL);
+        accountInfo.setEnabled(false);
+        accountInfo.setBackground(new Color(245, 248, 252));
+        menu.add(accountInfo);
+        menu.addSeparator();
+
+        JMenuItem miLogout = new JMenuItem("Đăng Xuất (Đăng nhập lại)");
+        miLogout.setFont(vn.clinicmanagement.desktop.core.config.UngDungPhongChu.BODY);
+        miLogout.setBackground(Color.WHITE);
+        miLogout.addActionListener(e -> requestLogout());
+        menu.add(miLogout);
+
+        JMenuItem miExit = new JMenuItem("Thoát Phần Mềm");
+        miExit.setFont(vn.clinicmanagement.desktop.core.config.UngDungPhongChu.BODY);
+        miExit.setForeground(new Color(180, 35, 24));
+        miExit.setBackground(Color.WHITE);
+        miExit.addActionListener(e -> requestClose(true));
+        menu.add(miExit);
+
+        return menu;
+    }
+
+    // Hỏi xác nhận đăng xuất và quay lại màn hình đăng nhập
+    private void requestLogout() {
+        if (closing) return;
+        closingPrompt = true;
+        int answer;
+        try {
+            answer = JOptionPane.showConfirmDialog(this,
+                    "Bạn muốn đăng xuất khỏi tài khoản " + loginSession.fullName()
+                            + " và quay lại màn hình đăng nhập?\nCác bản nháp chưa lưu sẽ bị bỏ.",
+                    "Xác nhận đăng xuất", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        } finally {
+            closingPrompt = false;
+        }
+        if (answer == JOptionPane.YES_OPTION) closeWorkspace(false);
+    }
+
+    // Hỏi chọn đăng xuất hoặc thoát phần mềm khi bấm nút đóng cửa sổ
+    private void requestCloseOrLogout() {
+        if (closing) return;
+        closingPrompt = true;
+        int choice;
+        try {
+            Object[] options = {"Đăng Xuất", "Thoát Phần Mềm", "Hủy"};
+            choice = JOptionPane.showOptionDialog(this,
+                    "Bạn muốn đăng xuất để đăng nhập tài khoản khác hay thoát hẳn phần mềm?\nCác bản nháp chưa lưu sẽ bị bỏ.",
+                    "Kết Thúc Phiên Làm Việc",
+                    JOptionPane.YES_NO_CANCEL_OPTION,
+                    JOptionPane.QUESTION_MESSAGE,
+                    null,
+                    options,
+                    options[0]);
+        } finally {
+            closingPrompt = false;
+        }
+        if (choice == 0) {
+            closeWorkspace(false);
+        } else if (choice == 1) {
+            closeWorkspace(true);
+        }
+    }
+
+    // Xử lý request đóng
     private void requestClose(boolean exit) {
         if (closing) return;
         closingPrompt = true;
@@ -545,9 +653,11 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         if (answer == JOptionPane.YES_OPTION) closeWorkspace(exit);
     }
 
+    // Đóng workspace
     private void closeWorkspace(boolean exit) {
         if (closing) return;
         closing = true;
+        DevUiInspector.deactivate();
         sessionMonitor.stop();
         Toolkit.getDefaultToolkit().removeAWTEventListener(activityMonitor);
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(lockKeys);
@@ -564,8 +674,14 @@ public class MainBangDieuKhienCuaSo extends JFrame {
                 return null;
             }
             @Override protected void done() {
-                if (exit) System.exit(0);
-                else new DangNhapBieuMau().setVisible(true);
+                if (exit) {
+                    System.exit(0);
+                } else {
+                    DangNhapBieuMau loginForm = new DangNhapBieuMau();
+                    loginForm.setVisible(true);
+                    loginForm.toFront();
+                    loginForm.requestFocus();
+                }
             }
         }.execute();
     }
@@ -590,30 +706,36 @@ public class MainBangDieuKhienCuaSo extends JFrame {
             this.lifecycle = lifecycle;
             this.navigation = navigation;
         }
+        // Xử lý allowed
         private boolean allowed(String key) {
             return !disposed && lifecycle.evaluate() == PhienVongDoiDichVu.State.ACTIVE && navigation.canOpen(key);
         }
-        private static final Set<Class<? extends CoSoManHinhManHinh>> APPROVED_VIEWS = Set.of(
-                TrangChuChaoMungManHinh.class,
-                TiepDonManHinh.class,
-                BacSiTramManHinh.class,
-                KhamBenhManHinh.class,
-                VienPhiHoaDonManHinh.class,
-                vn.clinicmanagement.desktop.modules.billing.QuanLyDoanhThuManHinh.class,
-                vn.clinicmanagement.desktop.modules.billing.QuanLyPhongKhamManHinh.class,
-                PhongKhamBaoCaoManHinh.class,
-                vn.clinicmanagement.desktop.modules.reports.DanhSachBaoCaoManHinh.class,
-                HeThongCauHinhManHinh.class,
-                DanhMucManHinh.class,
-                NhaThuocDispenseManHinh.class,
-                vn.clinicmanagement.desktop.modules.inventory.TuTrucVatTuManHinh.class,
-                CanLamSangYeuCauManHinh.class,
-                vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemManHinh.class,
-                vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemKetQuaManHinh.class,
-                vn.clinicmanagement.desktop.modules.hr.NhanSuManHinh.class
+        private static final Set<Class<? extends CoSoManHinhDesktop>> APPROVED_VIEWS = Set.of(
+                TrangChuChaoMungDesktop.class,
+                TiepDonDesktop.class,
+                vn.clinicmanagement.desktop.modules.reception.TiepDonDanhSachDesktop.class,
+                vn.clinicmanagement.desktop.modules.reception.TiepDonDanhBaBenhNhanDesktop.class,
+                vn.clinicmanagement.desktop.modules.reception.TiepDonManHinhChoTongHop.class,
+                BacSiTramDesktop.class,
+                KhamBenhDesktop.class,
+                VienPhiHoaDonDesktop.class,
+                vn.clinicmanagement.desktop.modules.billing.revenue.QuanLyDoanhThuDesktop.class,
+                vn.clinicmanagement.desktop.modules.billing.revenue.QuanLyPhongKhamDesktop.class,
+                PhongKhamBaoCaoDesktop.class,
+                vn.clinicmanagement.desktop.modules.reports.DanhSachBaoCaoDesktop.class,
+                vn.clinicmanagement.desktop.modules.reports.DanhMucMauBaoCaoDesktop.class,
+                HeThongCauHinhDesktop.class,
+                DanhMucDesktop.class,
+                vn.clinicmanagement.desktop.modules.system.services.DanhSachDichVuKyThuatDesktop.class,
+                NhaThuocDispenseDesktop.class,
+                vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuDesktop.class,
+                ChanDoanHinhAnhDesktop.class,
+                vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemDesktop.class,
+                vn.clinicmanagement.desktop.modules.paraclinical.XetNghiemKetQuaDesktop.class,
+                vn.clinicmanagement.desktop.modules.hr.NhanSuDesktop.class
         );
 
-        @Override public void openView(CoSoManHinhManHinh view) {
+        @Override public void openView(CoSoManHinhDesktop view) {
             if (view != null && APPROVED_VIEWS.contains(view.getClass()) && allowed(view.getViewKey())) {
                 super.openView(view);
             }
@@ -624,15 +746,17 @@ public class MainBangDieuKhienCuaSo extends JFrame {
         @Override public void closeView(String key) {
             if (allowed(key)) super.closeView(key);
         }
+        // Xử lý dispose views
         void disposeViews() {
             disposed = true;
             for (Component component : center.getComponents()) {
-                if (component instanceof CoSoManHinhManHinh view) view.onHide();
+                if (component instanceof CoSoManHinhDesktop view) view.onHide();
             }
             center.removeAll();
             tabs.removeAll();
         }
     }
 
+    // Lấy workspace bộ quản lý
     public KhongGianLamViecQuanLy getWorkspaceManager() { return workspaceManager; }
 }

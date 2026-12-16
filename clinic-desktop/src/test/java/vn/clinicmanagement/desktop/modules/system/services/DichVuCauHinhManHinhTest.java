@@ -44,34 +44,75 @@ class DichVuCauHinhManHinhTest {
         public KetQua<DichVuCauHinh> saveDetail(DichVuCauHinh value,PhanQuyenNguCanh actor){assertEquals("ADMIN",actor.roleCode());writes++;last=value;
             return conflict?KetQua.failure("CONFLICT","Dịch vụ đã được người khác sửa."):KetQua.success(new DichVuCauHinh(value.id(),value.version()+1,value.values()));}
     }
-    static DichVuCauHinhManHinh panel(Source source,Consumer<DichVuCauHinh> saved)throws Exception{
-        var box=new DichVuCauHinhManHinh[1];SwingUtilities.invokeAndWait(()->box[0]=new DichVuCauHinhManHinh(DichVuHang.from(source.original),source,saved));
+    static DichVuCauHinhDesktop panel(Source source,Consumer<DichVuCauHinh> saved)throws Exception{
+        var box=new DichVuCauHinhDesktop[1];SwingUtilities.invokeAndWait(()->box[0]=new DichVuCauHinhDesktop(DichVuHang.from(source.original),source,saved));
         await(()->source.failLoad?box[0].status.getText().startsWith("Không tải"):box[0].save.isEnabled());return box[0];
     }
     @Test void renderReferenceAndKeepEveryFieldAccessibleAtSmallerScreen()throws Exception{
         var panel=panel(new Source(),v->{});
         SwingUtilities.invokeAndWait(()->{
-            panel.setSize(1586,959);layout(panel);layout(panel);
+            panel.setSize(1440,820);layout(panel);layout(panel);
             assertEquals(6,panel.tabs.getTabCount());assertEquals("Thông Tin Dịch Vụ",panel.tabs.getTitleAt(0));
             assertEquals("21,500",((JTextField)panel.fields.get("insurancePrice")).getText());
-            assertEquals(151,panel.fields.get("code").getWidth(),1);assertEquals(618,panel.fields.get("name").getWidth(),1);
+            assertTrue(panel.fields.get("name").getWidth()>panel.fields.get("code").getWidth()*2);
             assertTrue(((JCheckBox)panel.fields.get("skipTimeOverlapCheck")).isSelected());assertFalse(panel.isDirty());
             assertEquals(22,panel.fields.values().stream().filter(c->c instanceof JCheckBox).count());
-            render(panel,"/tmp/clinic-service-config-preview.png");
-            for(int[] size:new int[][]{{1440,820},{1200,700}}){panel.setSize(size[0],size[1]);layout(panel);layout(panel);
-                for(var c:panel.form.positions.keySet())assertTrue(c.getX()+c.getWidth()<=panel.form.getWidth()+1,c.getName());
+            for(int i=0;i<panel.tabs.getTabCount();i++){
+                panel.tabs.setSelectedIndex(i);layout(panel);layout(panel);
+                render(panel,"/tmp/clinic-service-config-tab-"+i+".png");
+                assertCompactTextFields((Container)panel.tabs.getComponentAt(i));
+            }
+            panel.tabs.setSelectedIndex(0);
+            for(int[] size:new int[][]{{1586,959},{1440,820},{1200,700}}){panel.setSize(size[0],size[1]);layout(panel);layout(panel);
+                for(var c:panel.fields.values()){
+                    if(!c.isShowing()&&c.getParent()==null)continue;
+                    if(SwingUtilities.isDescendingFrom(c,panel.form)){
+                        var bounds=SwingUtilities.convertRectangle(c.getParent(),c.getBounds(),panel.form);
+                        assertTrue(bounds.x+bounds.width<=panel.form.getWidth()+1,c.getName());
+                        assertTrue(bounds.width>0&&bounds.height>0,c.getName());
+                    }
+                }
                 assertTrue(panel.save.getWidth()>0);assertTrue(panel.form.getPreferredSize().height>0);
             }
             panel.dispose();
         });
     }
+    private static void assertCompactTextFields(Container root){
+        for(var c:root.getComponents()){
+            if(c instanceof JTextField tf&&tf.getWidth()>0){
+                assertTrue(tf.getHeight()<=34,"Text field stretched vertically: "+tf.getName()+" height="+tf.getHeight());
+            } else if(c instanceof Container child) assertCompactTextFields(child);
+        }
+    }
     @Test void savePreservesUnknownSettingsAndCorrectServiceVersion()throws Exception{
         Source source=new Source();AtomicReference<DichVuCauHinh> saved=new AtomicReference<>();var panel=panel(source,saved::set);
         SwingUtilities.invokeAndWait(()->{((JTextField)panel.fields.get("name")).setText("Urê đã cập nhật");((JTextField)panel.fields.get("servicePrice")).setText("39,000");
-            ((JCheckBox)panel.fields.get("allowDiscount")).setSelected(true);assertTrue(panel.isDirty());panel.save.doClick();assertFalse(panel.save.isEnabled());});
+            ((JCheckBox)panel.fields.get("noSeparateResult")).setSelected(true);assertTrue(panel.isDirty());panel.save.doClick();assertFalse(panel.save.isEnabled());});
         await(()->saved.get()!=null);
         SwingUtilities.invokeAndWait(()->{assertEquals(1,source.last.id());assertEquals(7,source.last.version());assertEquals("preserve me",source.last.value("unseenSetting"));
-            assertEquals("true",source.last.value("allowDiscount"));assertEquals(8,saved.get().version());assertFalse(panel.isDirty());assertEquals(1,source.writes);panel.dispose();});
+            assertEquals("true",source.last.value("noSeparateResult"));assertEquals(8,saved.get().version());assertFalse(panel.isDirty());assertEquals(1,source.writes);panel.dispose();});
+    }
+    @Test void unavailableSettingsStayVisibleDimAndLockedAcrossEveryTabAndAfterSave()throws Exception{
+        Source source=new Source();var panel=panel(source,v->{});
+        SwingUtilities.invokeAndWait(()->{
+            assertEquals(6,panel.tabs.getTabCount());
+            for(String key:List.of("executionRooms","serviceStages","consumedDrugs","allowDiscount","requireResultImages","skipTimeOverlapCheck","priceBasis")){
+                var field=panel.fields.get(key);assertNotNull(field);assertFalse(field.isEnabled(),key);
+                if(field instanceof javax.swing.text.JTextComponent input){assertFalse(input.isEditable());assertEquals(new Color(225,228,232),input.getBackground());}
+            }
+            panel.pickers.forEach((key,button)->assertEquals(key.equals("consumedMaterials"),button.isEnabled(),key));
+            assertTrue(panel.fields.get("name").isEnabled());assertTrue(panel.fields.get("blockCancellation").isEnabled());
+            assertTrue(panel.fields.get("noSeparateResult").isEnabled());
+            ((JTextField)panel.fields.get("executionRooms")).setText("must not overwrite stored value");
+            ((JCheckBox)panel.fields.get("skipTimeOverlapCheck")).setSelected(false);
+            assertEquals(source.original.value("executionRooms"),panel.snapshotValues().get("executionRooms"));
+            assertEquals("true",panel.snapshotValues().get("skipTimeOverlapCheck"));
+            ((JTextField)panel.fields.get("name")).setText("Updated");panel.save();
+        });
+        await(()->panel.save.isEnabled());SwingUtilities.invokeAndWait(()->{
+            assertFalse(panel.fields.get("executionRooms").isEnabled());assertFalse(panel.pickers.get("executionRooms").isEnabled());
+            assertEquals(source.original.value("executionRooms"),source.last.value("executionRooms"));panel.dispose();
+        });
     }
     @Test void invalidPriceDoesNotWriteAndConflictKeepsDraft()throws Exception{
         Source source=new Source();source.conflict=true;var panel=panel(source,v->fail("Conflict must not notify success"));
@@ -84,7 +125,7 @@ class DichVuCauHinhManHinhTest {
     }
     @Test void doubleClickUsesClickedServiceAndSaveUpdatesThatCatalogRow()throws Exception{
         Source source=new Source();AtomicReference<DichVuHang> opened=new AtomicReference<>();AtomicReference<Consumer<DichVuCauHinh>> callback=new AtomicReference<>();
-        var list=new DanhSachDichVuKyThuatManHinh(source,new DichVuThuTuLuuTru(directory.resolve("order.xml")),(item,saved)->{opened.set(item);callback.set(saved);});
+        var list=new DanhSachDichVuKyThuatDesktop(source,new DichVuThuTuLuuTru(directory.resolve("order.xml")),(item,saved)->{opened.set(item);callback.set(saved);});
         SwingUtilities.invokeAndWait(()->list.refreshData());await(()->list.getCatalogModel().entries().size()==1);
         SwingUtilities.invokeAndWait(()->{list.setSize(1586,960);layout(list);var table=list.getCatalogUi().table;int row=list.getCatalogModel().indexOf("1");Rectangle bounds=table.getCellRect(row,2,true);
             var event=new MouseEvent(table,MouseEvent.MOUSE_CLICKED,System.currentTimeMillis(),0,bounds.x+8,bounds.y+4,2,false,MouseEvent.BUTTON1);

@@ -1,6 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.reception;
 
 import vn.clinicmanagement.application.reception.PhieuDangKyKhamDuLieu;
+import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import java.awt.*;
 import java.awt.print.*;
 import java.awt.image.BufferedImage;
@@ -14,15 +15,21 @@ public final class PhieuDangKyKhamTrang implements Printable {
     public static final int WIDTH = 821, HEIGHT = 1166;
     private final PhieuDangKyKhamDuLieu data;
     public PhieuDangKyKhamTrang(PhieuDangKyKhamDuLieu data) { this.data = Objects.requireNonNull(data); }
+    // Xử lý dữ liệu
     public PhieuDangKyKhamDuLieu data() { return data; }
+    // Xử lý trang số lượng
     public int pageCount() { return Math.max(1, (data.services().size() + 5) / 6); }
+    // Lấy giá trị an toàn
     private static String safe(String value) { return value == null ? "" : value; }
-    private static Font font(int style, int size) { return new Font("Serif", style, size); }
+    // Xử lý phông chữ
+    private static Font font(int style, int size) { return UngDungPhongChu.printFont(style, size); }
+    // Căn vừa
     private static void fit(Graphics2D g, String text, int x, int y, int width, int style, int size, boolean center) {
         text = safe(text); Font f = font(style, size); int actual = g.getFontMetrics(f).stringWidth(text);
         if (actual > width) f = f.deriveFont(java.awt.geom.AffineTransform.getScaleInstance(width / (double) actual, 1));
         g.setFont(f); g.drawString(text, center ? x + (width - g.getFontMetrics().stringWidth(text)) / 2 : x, y);
     }
+    // Bọc giao diện
     private static List<String> wrap(Graphics2D g, String value, int width) {
         List<String> lines = new ArrayList<>(); String current = "";
         for (String word : safe(value).split("\\s+")) {
@@ -32,10 +39,12 @@ public final class PhieuDangKyKhamTrang implements Printable {
         if (!current.isEmpty()) lines.add(current);
         return lines;
     }
+    // Xử lý tiền
     public static String money(java.math.BigDecimal value) {
         if (value == null) return "Chưa chốt giá";
         return new DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols.getInstance(Locale.US)).format(value);
     }
+    // Vẽ hiển thị thành phần trên giao diện
     public void paint(Graphics2D original, int page) {
         Graphics2D g = (Graphics2D) original.create();
         try {
@@ -83,6 +92,7 @@ public final class PhieuDangKyKhamTrang implements Printable {
             }
         } finally { g.dispose(); }
     }
+    // Xử lý hình ảnh
     public BufferedImage image(int page, int width) {
         BufferedImage image = new BufferedImage(width, (int)Math.round(width * HEIGHT / (double)WIDTH), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics(); g.scale(width / (double)WIDTH, width / (double)WIDTH); paint(g, page); g.dispose(); return image;

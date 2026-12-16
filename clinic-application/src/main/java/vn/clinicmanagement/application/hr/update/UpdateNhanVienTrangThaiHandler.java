@@ -6,7 +6,7 @@ import vn.clinicmanagement.application.hr.NhanSuPhanQuyen;
 
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 
@@ -15,10 +15,10 @@ public final class UpdateNhanVienTrangThaiHandler implements
     private final INhanVienRepository employees;
     private final NhanSuPhanQuyen authorization;
     private final NhanSuKiemToanNhatKy auditLog;
-    private final GiaoDichRanhGioi transactions;
+    private final TransactionBoundary transactions;
 
     public UpdateNhanVienTrangThaiHandler(INhanVienRepository employees, NhanSuPhanQuyen authorization,
-                                       NhanSuKiemToanNhatKy auditLog, GiaoDichRanhGioi transactions) {
+                                       NhanSuKiemToanNhatKy auditLog, TransactionBoundary transactions) {
         this.employees = employees;
         this.authorization = authorization;
         this.auditLog = auditLog;
@@ -38,7 +38,8 @@ public final class UpdateNhanVienTrangThaiHandler implements
             if (employee == null || employee.isDeleted()) {
                 return KetQua.failure("HR_EMPLOYEE_NOT_FOUND", "Không tìm thấy nhân viên.");
             }
-            employee.setHoatDong(command.active());
+            if (command.active()) employee.moKhoaTaiKhoan();
+            else employee.khoaTaiKhoan();
             employee.markAsUpdated(command.actorId());
             employees.update(employee);
             NhanSuKiemToanHanhDong action = command.active()

@@ -1,9 +1,9 @@
 package vn.clinicmanagement.domain.facility;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Khoa extends CoSoThucThe<Integer> {
+public class Khoa extends BaseEntity<Integer> {
     private int maCoSo;
     private String tenKhoa = "";
     private String moTa;

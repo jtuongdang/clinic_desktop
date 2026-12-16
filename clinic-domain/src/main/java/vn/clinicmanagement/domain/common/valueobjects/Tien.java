@@ -6,10 +6,13 @@ import java.math.RoundingMode;
 import java.util.Objects;
 
 public final class Tien implements Serializable, Comparable<Tien> {
+    // Đơn vị VND
     public static final String CURRENCY_VND = "VND";
+    // Giá trị tiền tệ mặc định là 0 VND
     public static final Tien ZERO = new Tien(BigDecimal.ZERO);
-
+    // Giá trị tiền tệ
     private final BigDecimal amount;
+    // Đơn vị tiền tệ, mặc định là VND STRING;
     private final String currency;
 
     public Tien(BigDecimal amount) {

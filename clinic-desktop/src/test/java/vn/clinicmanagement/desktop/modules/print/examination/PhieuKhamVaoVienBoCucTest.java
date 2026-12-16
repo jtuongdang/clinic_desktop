@@ -1,0 +1,119 @@
+package vn.clinicmanagement.desktop.modules.print.examination;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.io.TempDir;
+import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
+import vn.clinicmanagement.desktop.modules.print.examination.PhieuKhamVaoVienPrintDesktop.AdmissionFormData;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.font.TextLayout;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PhieuKhamVaoVienBoCucTest {
+    @TempDir Path directory;
+
+    @BeforeEach void facility() {
+        ThongTinCoSoIn.setOverrideForTests(new ThongTinCoSoIn.FacilityInfo(
+                "SỞ Y TẾ BẮC NINH", "BỆNH VIỆN SẢN NHI BẮC NINH", "", "", ""));
+    }
+
+    @AfterEach void clearFacility() { ThongTinCoSoIn.setOverrideForTests(null); }
+
+    @Test void normalFormUsesFullPageWidthWithoutOverlappingText() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var preview = new PhieuKhamVaoVienPrintDesktop(data("Đau họng, sốt nhẹ 2 ngày", ""));
+            var pages = preview.getPrintablePages();
+            assertEquals(1, pages.size());
+            assertEquals(new Dimension(750, 1061), pages.get(0).getPreferredSize());
+            String text = pages.get(0).getAccessibleContext().getAccessibleDescription();
+            assertTrue(text.contains("PHIẾU KHÁM BỆNH VÀO VIỆN"));
+            assertTrue(text.contains("07/05/1988"));
+            assertTrue(text.contains("DƯƠNG TUẤN NAM"));
+            assertTrue(text.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
+            for (var page : pages) assertTextBounds(page);
+            var image = new BufferedImage(750, 1061, BufferedImage.TYPE_INT_RGB);
+            var graphics = image.createGraphics();
+            pages.get(0).printAll(graphics);
+            graphics.dispose();
+            int darkPixels = 0;
+            for (int y=0; y<image.getHeight(); y++) {
+                for (int x=0; x<image.getWidth(); x++) if ((image.getRGB(x,y)&0xffffff)<0x808080) darkPixels++;
+            }
+            assertTrue(darkPixels>5000, "Printed page must contain visible text");
+            try { javax.imageio.ImageIO.write(image, "png", directory.resolve("phieu-vao-vien.png").toFile()); }
+            catch (Exception ex) { throw new RuntimeException(ex); }
+        });
+    }
+
+    @Test void longClinicalNarrativeContinuesOnA4PagesAndExportsEveryPage() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String narrative = "Diễn biến cần theo dõi và ghi nhận đầy đủ. ".repeat(250) + "KẾT_THÚC_BỆNH_SỬ";
+            var pages = new PhieuKhamVaoVienPrintDesktop(data(narrative, narrative)).getPrintablePages();
+            assertTrue(pages.size()>1);
+            String text = String.join("", pages.stream().map(p -> p.getAccessibleContext().getAccessibleDescription()).toList());
+            assertEquals(2, text.split("KẾT_THÚC_BỆNH_SỬ", -1).length-1);
+            for (var page : pages) {
+                assertEquals(new Dimension(750, 1061), page.getPreferredSize());
+                assertTextBounds(page);
+            }
+            try {
+                var target = directory.resolve("phieu-vao-vien.pdf");
+                PhieuInKhungHoTro.writePagesPdf(pages, false, false, target);
+                String pdf = Files.readString(target, StandardCharsets.ISO_8859_1);
+                assertTrue(pdf.startsWith("%PDF-1.4"));
+                assertEquals(pages.size(), pdf.split("/Type /Page ", -1).length-1);
+            } catch (Exception ex) { throw new RuntimeException(ex); }
+        });
+    }
+
+    static AdmissionFormData data(String progress, String examination) {
+        return new AdmissionFormData("BN26-0011", "DƯƠNG TUẤN NAM", "07051988", "38", "Nam",
+                "Nhân viên", "Kinh", "Việt Nam", "Vĩnh Long", "", "Viện phí", "", "", "",
+                "91", "PK Tai Mũi Họng", "08 giờ 50 phút, Ngày 15 tháng 12 năm 2026", "",
+                "Đau họng, sốt nhẹ 2 ngày", progress, "Chưa ghi nhận", "Chưa ghi nhận", examination,
+                "Họng đỏ", "80", "37.5", "120/80", "18", "65", "22.5", "",
+                "Viêm họng thanh quản cấp", "Theo dõi", "Khoa Khám Bệnh");
+    }
+
+    private static Object value(Object target, String name) throws Exception {
+        var method = target.getClass().getDeclaredMethod(name);
+        method.setAccessible(true);
+        return method.invoke(target);
+    }
+
+    // Assert the rendered text geometry, including column collisions from the original form.
+    private static void assertTextBounds(JComponent page) {
+        try {
+            var field = page.getClass().getDeclaredField("blocks");
+            field.setAccessible(true);
+            List<Rectangle2D> rectangles = new ArrayList<>();
+            for (Object position : (List<?>)field.get(page)) {
+                float y = (Float)value(position, "y");
+                Object block = value(position, "block");
+                for (Object text : (List<?>)value(block, "text")) {
+                    TextLayout layout = (TextLayout)value(text, "layout");
+                    Rectangle2D bounds = layout.getBounds();
+                    if (bounds.isEmpty()) continue;
+                    var translated = new Rectangle2D.Double(32+(Float)value(text,"x")+bounds.getX(),
+                            y+(Float)value(text,"baseline")+bounds.getY(), bounds.getWidth(), bounds.getHeight());
+                    assertTrue(translated.getMinX()>=30 && translated.getMaxX()<=720, translated.toString());
+                    assertTrue(translated.getMinY()>=30 && translated.getMaxY()<=1022, translated.toString());
+                    for (var prior : rectangles) assertFalse(prior.intersects(translated), "Overlapping text " + translated);
+                    rectangles.add(translated);
+                }
+            }
+        } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+        catch (Exception ex) { throw new RuntimeException(ex); }
+    }
+}

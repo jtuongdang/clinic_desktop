@@ -107,27 +107,31 @@ BEGIN
     VALUES ('THUOC006', N'Oresol 245mg', 'THUOC', N'Glucose + Muối khoáng', N'245mg', N'Gói', 2800, 4000, 1, 0);
 END;
 
--- Tồn kho cho các thuốc mới tại Kho 1 (Kho Ngoại Trú)
+-- Tồn kho cho các thuốc mới tại Kho Tổng.
+DECLARE @central INT = (SELECT TOP (1) id FROM dbo.Kho
+    WHERE maCoSo=1 AND loaiKho IN ('KHO_TONG','TONG_HOP')
+      AND trangThai='HOAT_DONG' AND isDeleted=0 ORDER BY id);
+IF @central IS NULL THROW 51020, N'Không tìm thấy Kho Tổng đang hoạt động.', 1;
 DECLARE @item4Id INT = (SELECT id FROM Item WHERE maItem = 'THUOC004');
 DECLARE @item5Id INT = (SELECT id FROM Item WHERE maItem = 'THUOC005');
 DECLARE @item6Id INT = (SELECT id FROM Item WHERE maItem = 'THUOC006');
 
-IF @item4Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TonKho WHERE maItem = @item4Id AND maKho = 1)
+IF @item4Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TonKho WHERE maItem = @item4Id AND maKho = @central)
 BEGIN
     INSERT INTO TonKho (maKho, maItem, soLo, hanSuDung, soLuongTon, giaNhap, giaBan, isDeleted)
-    VALUES (1, @item4Id, 'AMOX-2026A', '2028-10-15', 1200.0, 2500.0, 3500.0, 0);
+    VALUES (@central, @item4Id, 'AMOX-2026A', '2028-10-15', 1200.0, 2500.0, 3500.0, 0);
 END;
 
-IF @item5Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TonKho WHERE maItem = @item5Id AND maKho = 1)
+IF @item5Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TonKho WHERE maItem = @item5Id AND maKho = @central)
 BEGIN
     INSERT INTO TonKho (maKho, maItem, soLo, hanSuDung, soLuongTon, giaNhap, giaBan, isDeleted)
-    VALUES (1, @item5Id, 'CEF-2026B', '2028-12-31', 800.0, 6000.0, 8500.0, 0);
+    VALUES (@central, @item5Id, 'CEF-2026B', '2028-12-31', 800.0, 6000.0, 8500.0, 0);
 END;
 
-IF @item6Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TonKho WHERE maItem = @item6Id AND maKho = 1)
+IF @item6Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TonKho WHERE maItem = @item6Id AND maKho = @central)
 BEGIN
     INSERT INTO TonKho (maKho, maItem, soLo, hanSuDung, soLuongTon, giaNhap, giaBan, isDeleted)
-    VALUES (1, @item6Id, 'ORE-2026C', '2029-06-30', 2500.0, 2800.0, 4000.0, 0);
+    VALUES (@central, @item6Id, 'ORE-2026C', '2029-06-30', 2500.0, 2800.0, 4000.0, 0);
 END;
 
 -- 6. TẠO HÀNG ĐỢI KHÁM MẪU (LuotKham) CHO PHÒNG KHÁM 1 VÀ 2 HÔM NAY

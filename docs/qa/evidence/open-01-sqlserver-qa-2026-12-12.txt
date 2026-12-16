@@ -1,0 +1,81 @@
+QA – OPEN-01 – SQL Server headless – 12/12/2026
+
+Môi trường
+JDK 17, Maven offline, SQL Server 2022 trong container dùng riêng cho OPEN-01.
+Database clinic_qa_open01_20261212 nạp đầy đủ migration. Fixture được tạo trong
+KhamBenhOpen01SqlServerTest, với chốt chỉ ghi vào database prefix clinic_qa_open01_.
+Phiên được tạo headless với bác sĩ tổng hợp. Vai trò DOCTOR, quyền và phân công
+cơ sở/khoa lấy từ SQL Server. Không mở cửa sổ Swing.
+
+Lệnh suite SQL headless (DB_URL, DB_USERNAME, DB_PASSWORD trỏ database QA)
+mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true \
+    -Dclinic.qa.open01.sql=true -Dclinic.print.sql=true -Dsurefire.failIfNoSpecifiedTests=false \
+    -Dtest=KhamBenhOpen01SqlServerTest,PhieuDangKyKhamSQLMayChuTest,GetDichVuTheoLuotKhamHandlerTest,KhamBenhMoLuotKhamTest,BacSiTramKetNoiTest,DichVuYeuCauKetNoiTest,ChanDoanHinhAnhTheManHinhTest,TiepDonHangDoiRepositoryTest,CanLamSangGhepNoiGocTest \
+    -pl clinic-desktop -am test
+
+Baseline, trước khi sửa
+[ERROR]   KhamBenhOpen01SqlServerTest.rejectsFeeAndImagingOutsideChosenFacilityOrDepartment:229 Chỉ định ngoài cơ sở hoặc khoa phải bị từ chối ==> expected: <true> but was: <false>
+[ERROR]   KhamBenhOpen01SqlServerTest.showsSameVerificationAsReceptionAndClearsNotesForOlderVisit:203 expected: <Đã đối chiếu CCCD / VNeID> but was: <Chưa xác thực>
+CĐHA dùng bộ đọc theo ID lượt, chưa kiểm tra phạm vi. Khám Bệnh bây giờ dùng
+truy vấn JDBC theo cơ sở, phân công, khoa và bác sĩ của lượt.
+Đón Tiếp đọc cột soThe không tồn tại. Đổi thành soBaoHiem và xử lý lỗi tải
+để trạng thái “Chưa xác thực” chỉ hiển thị khi dữ liệu xác thực thực sự còn trống.
+
+Kết quả hiển thị, use case và các trường hợp từ chối
+- Công khám: tên/phòng và đơn giá đã chốt khớp bảng Swing. Lượt cũ hiện “Chưa chốt giá”.
+- CĐHA: hai dòng đúng loại, loại DA_HUY và xét nghiệm. Kết luận X-quang, giá lưu
+  310.000 đồng và trạng thái kết quả khớp. Tạo chỉ định 320.000 đồng, đúng một dòng
+  phí. Hủy chỉ định chuyển DA_HUY và còn 0 dòng phí có hiệu lực.
+- Xác thực: lưu trạng thái đã đối chiếu và ghi chú trong Đón Tiếp, đọc lại đúng cả
+  ở Đón Tiếp và tab chỉ đọc của Khám Bệnh. BHYT lấy theo ngày hết hạn, kể cả có
+  thẻ cũ được thêm sau. Lượt cũ trống ghi chú.
+- Phạm vi: phiếu giá và CLS từ chối lượt khác khoa hoặc cơ sở. Đổi phạm vi hợp lệ
+  cho phép mở lượt tương ứng. Bàn bác sĩ dùng ID lượt và ngày khám lưu trong DB.
+  Thử mở lượt ngoài phạm vi sau khi đã xem lượt hợp lệ, trang đích xóa dữ liệu cũ.
+
+Đối soát trực tiếp bằng SQL trên bản fixture của lượt test cuối
+qa_db|sql_version|migrations
+-----|-----------|----------
+clinic_qa_open01_20261212|16.0.4225.2|34
+qa_department|visit_count|different_registration_date|verified_visits
+-------------|-----------|---------------------------|---------------
+Khoa QA A1|2|2|1
+Khoa QA A2|1|1|0
+Khoa QA B1|1|1|0
+saved_fee|catalog_fee|quantity|saved_total
+---------|-----------|--------|-----------
+124500.00|300000.00|2.00|249000.0000
+service_type|order_status|row_count
+------------|------------|---------
+CDHA|DA_CHI_DINH|1
+CDHA|DA_CO_KET_QUA|1
+CDHA|DA_HUY|2
+CHAN_DOAN_HINH_ANH|DA_CHI_DINH|2
+XET_NGHIEM|DA_CHI_DINH|1
+
+Retest và hồi quy tập trung – 37/37 đạt, gồm 7 ca SQL Server
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.037 s -- in vn.clinicmanagement.application.cls.GetDichVuTheoLuotKhamHandlerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.328 s -- in vn.clinicmanagement.infrastructure.persistence.reception.PhieuDangKyKhamSQLMayChuTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in vn.clinicmanagement.infrastructure.persistence.reception.TiepDonHangDoiRepositoryTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.042 s -- in vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangGhepNoiGocTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.075 s -- in vn.clinicmanagement.desktop.modules.doctor.BacSiTramKetNoiTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in vn.clinicmanagement.desktop.modules.examination.components.tabs.ChanDoanHinhAnhTheManHinhTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.324 s -- in vn.clinicmanagement.desktop.modules.examination.components.dialogs.DichVuYeuCauKetNoiTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.507 s -- in vn.clinicmanagement.desktop.modules.examination.KhamBenhMoLuotKhamTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.373 s -- in vn.clinicmanagement.desktop.modules.examination.KhamBenhOpen01SqlServerTest
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-12T12:36:59+07:00
+
+Hồi quy toàn dự án – mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true clean verify
+Lượt hồi quy mặc định dùng loopback cổng 1. Các test SQL opt-in đạt ở lượt riêng.
+Kết quả Surefire XML
+Module                     Tổng    Đạt   Failures   Errors   Skipped
+clinic-domain               240    240          0        0         0
+clinic-application          631    631          0        0         0
+clinic-infrastructure       184    158          0        0        26
+clinic-desktop              390    371          0        0        19
+TOTAL                      1445   1400          0        0        45
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-12T12:38:07+07:00
+
+git diff --check: đạt.

@@ -48,6 +48,7 @@ public final class DangKyKhamNhapLieuNgoaiLe extends IllegalArgumentException {
             field.selectAll();
             if (field.getClientProperty("reception.validationListener") == null) {
                 field.getDocument().addDocumentListener(new DocumentListener() {
+                    // Xóa trắng
                     private void clear() { clearInput(field); }
                     @Override public void insertUpdate(DocumentEvent e) { clear(); }
                     @Override public void removeUpdate(DocumentEvent e) { clear(); }

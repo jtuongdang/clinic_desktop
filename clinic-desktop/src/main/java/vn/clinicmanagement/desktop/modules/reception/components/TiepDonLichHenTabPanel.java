@@ -3,9 +3,12 @@ package vn.clinicmanagement.desktop.modules.reception.components;
 import vn.clinicmanagement.infrastructure.persistence.reception.LichHenTiepDonRepository;
 
 import vn.clinicmanagement.application.appointment.LichHenTiepDonDuLieu.LichHen;
+import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
+import vn.clinicmanagement.domain.facility.PhongKham;
+import vn.clinicmanagement.domain.service.DanhMucDichVu;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -19,14 +22,18 @@ import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -37,7 +44,8 @@ import java.util.regex.Pattern;
  */
 public final class TiepDonLichHenTabPanel extends JPanel {
 
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     public record AppointmentDetail(
@@ -63,6 +71,18 @@ public final class TiepDonLichHenTabPanel extends JPanel {
     private Consumer<AppointmentDetail> onSelectListener;
     private Runnable onCheckedInCallback;
     private Runnable onNewRequestedCallback;
+    private long loadGeneration;
+    private boolean actionPending;
+    private Supplier<List<PhongKham>> checkInRooms = List::of;
+    private Supplier<List<DanhMucDichVu>> checkInServices = List::of;
+
+    private record RoomChoice(int id, int departmentId, String label) {
+        @Override public String toString() { return label; }
+    }
+
+    private record ServiceChoice(int id, String label) {
+        @Override public String toString() { return label; }
+    }
 
     public TiepDonLichHenTabPanel() {
         super(new BorderLayout());
@@ -169,8 +189,9 @@ public final class TiepDonLichHenTabPanel extends JPanel {
         // Menu chuột phải trực tiếp trên từng dòng lịch hẹn
         buildContextMenu();
         table.addMouseListener(new MouseAdapter() {
+            // Thực hiện nếu đủ điều kiện hiện bật lên
             private void maybeShowPopup(MouseEvent e) {
-                if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                if (e.isPopupTrigger()) {
                     int row = table.rowAtPoint(e.getPoint());
                     if (row >= 0) {
                         table.setRowSelectionInterval(row, row);
@@ -187,6 +208,7 @@ public final class TiepDonLichHenTabPanel extends JPanel {
         add(sp, BorderLayout.CENTER);
     }
 
+    // Dựng ngữ cảnh menu
     private void buildContextMenu() {
         JMenuItem miEdit = menuItem("Sửa lịch hẹn (Nạp lên form)", e -> {
             AppointmentDetail d = selectedRow();
@@ -209,6 +231,7 @@ public final class TiepDonLichHenTabPanel extends JPanel {
         contextMenu.add(miNew);
     }
 
+    // Tạo menu mục
     private static JMenuItem menuItem(String text, java.awt.event.ActionListener listener) {
         JMenuItem item = new JMenuItem(text);
         item.setFont(UngDungPhongChu.TIEP_DON);
@@ -216,29 +239,46 @@ public final class TiepDonLichHenTabPanel extends JPanel {
         return item;
     }
 
+    // Gán khi chọn bộ lắng nghe sự kiện
     public void setOnSelectListener(Consumer<AppointmentDetail> listener) { this.onSelectListener = listener; }
+    // Gán kiểm tra trong danh mục
+    public void setCheckInCatalog(Supplier<List<PhongKham>> rooms, Supplier<List<DanhMucDichVu>> services) {
+        checkInRooms = Objects.requireNonNull(rooms);
+        checkInServices = Objects.requireNonNull(services);
+    }
+
+    // Gán khi checked trong hàm gọi lại
     public void setOnCheckedInCallback(Runnable callback) { this.onCheckedInCallback = callback; }
+    // Gán khi mới requested hàm gọi lại
     public void setOnNewRequestedCallback(Runnable callback) { this.onNewRequestedCallback = callback; }
+    // Lấy bảng mô hình dữ liệu
     public DefaultTableModel getTableModel() { return model; }
+    // Lấy bảng
     public JTable getTable() { return table; }
+    // Lấy ngữ cảnh menu
     public JPopupMenu getContextMenu() { return contextMenu; }
+    // Gán thông tin nội dung chữ
     public void setInfoText(String text) { lblInfo.setText(text); }
+    // Thêm dòng dữ liệu cho xem trước
     public void addRowDataForPreview(AppointmentDetail detail, Object[] tableRow) {
         rowsData.add(detail);
         model.addRow(tableRow);
     }
 
+    // Tạo nhãn
     private static JLabel label(String text) {
         JLabel l = new JLabel(text);
         l.setFont(UngDungPhongChu.TIEP_DON);
         return l;
     }
 
+    // Áp dụng tìm kiếm
     private void applySearch() {
         String kw = txtSearch.getText() == null ? "" : txtSearch.getText().trim();
         sorter.setRowFilter(kw.isEmpty() ? null : RowFilter.regexFilter("(?i)" + Pattern.quote(kw)));
     }
 
+    // Xử lý đang chọn dòng
     private AppointmentDetail selectedRow() {
         int vr = table.getSelectedRow();
         if (vr < 0) return null;
@@ -246,12 +286,27 @@ public final class TiepDonLichHenTabPanel extends JPanel {
         return mr >= 0 && mr < rowsData.size() ? rowsData.get(mr) : null;
     }
 
+    // Tải lịch hẹn bất đồng bộ
     public void loadAppointmentsAsync() {
-        LocalDate from, to;
+        long generation = ++loadGeneration;
+        var auth = KhamBenhPhienNguCanh.current();
+        if (auth == null) {
+            rowsData.clear();
+            model.setRowCount(0);
+            lblInfo.setText("Phiên làm việc không hợp lệ.");
+            return;
+        }
+        LocalDate from;
+        LocalDate to;
         try {
             from = LocalDate.parse(txtFrom.getText().trim(), DATE_FMT);
             to = LocalDate.parse(txtTo.getText().trim(), DATE_FMT);
-        } catch (Exception ex) {
+        } catch (DateTimeParseException ex) {
+            lblInfo.setText("Nhập ngày hợp lệ theo dạng dd/MM/yyyy.");
+            return;
+        }
+        if (to.isBefore(from)) {
+            lblInfo.setText("Đến ngày không được trước từ ngày.");
             return;
         }
         String statusFilter = Objects.toString(cboStatus.getSelectedItem(), "Tất cả");
@@ -262,7 +317,8 @@ public final class TiepDonLichHenTabPanel extends JPanel {
             @Override protected List<Object[]> doInBackground() throws Exception {
                 List<Object[]> result = new ArrayList<>();
                 int stt = 1;
-                for (LichHen row : LichHenTiepDonRepository.load(from, to, "Tất cả".equals(statusFilter) ? null : statusFilter)) {
+                for (LichHen row : LichHenTiepDonRepository.load(from, to,
+                        "Tất cả".equals(statusFilter) ? null : statusFilter, auth.facilityId())) {
                     String noteDisplay = row.cancellationNote().isBlank()
                             ? row.reason() : row.reason() + " [Hủy: " + row.cancellationNote() + "]";
                     loaded.add(new AppointmentDetail(
@@ -276,6 +332,7 @@ public final class TiepDonLichHenTabPanel extends JPanel {
                 return result;
             }
             @Override protected void done() {
+                if (generation != loadGeneration || !auth.equals(KhamBenhPhienNguCanh.current())) return;
                 try {
                     List<Object[]> rows = get();
                     rowsData.clear();
@@ -283,64 +340,148 @@ public final class TiepDonLichHenTabPanel extends JPanel {
                     model.setRowCount(0);
                     for (Object[] r : rows) model.addRow(r);
                     lblInfo.setText(rows.size() + " lịch hẹn · Click chọn: nạp lên form · Chuột phải: thao tác");
-                } catch (Exception ex) {
-                    lblInfo.setText("Chưa kết nối CSDL lịch hẹn");
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    rowsData.clear();
+                    model.setRowCount(0);
+                    lblInfo.setText("Không tải được lịch hẹn. Hãy thử lại.");
                 }
             }
         }.execute();
     }
 
+    // Xác nhận đang chọn
     private void confirmSelected() {
         AppointmentDetail row = selectedRow();
-        if (row == null) return;
+        var auth = appointmentActor(row);
+        if (auth == null) return;
         if (!"CHO_XAC_NHAN".equals(row.status())) {
-            JOptionPane.showMessageDialog(this, "Chỉ xác nhận được lịch hẹn đang ở trạng thái CHO_XAC_NHAN.");
+            JOptionPane.showMessageDialog(this, "Chỉ xác nhận được lịch hẹn đang chờ xác nhận.");
             return;
         }
-        try {
-            LichHenTiepDonRepository.confirm(row.id());
-            loadAppointmentsAsync();
-        } catch (Exception ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE); }
+        runAppointmentAction(auth, "Không xác nhận được lịch hẹn", () -> {
+            LichHenTiepDonRepository.confirm(row.id(), auth.facilityId(), auth.employeeId());
+            return null;
+        }, ignored -> {});
     }
 
+    // Hủy đang chọn
     private void cancelSelected() {
         AppointmentDetail row = selectedRow();
-        if (row == null) return;
-        if ("HOAN_THANH".equals(row.status()) || "DA_HUY".equals(row.status())) {
-            JOptionPane.showMessageDialog(this, "Lịch hẹn đã hoàn thành hoặc đã hủy trước đó.");
+        var auth = appointmentActor(row);
+        if (auth == null || !canChange(row)) return;
+        String note = JOptionPane.showInputDialog(this, "Nhập lý do hủy lịch hẹn #" + row.id() + ":",
+                "Hủy Lịch Hẹn", JOptionPane.QUESTION_MESSAGE);
+        if (note == null) return;
+        if (note.isBlank()) {
+            JOptionPane.showMessageDialog(this, "Lý do hủy lịch hẹn không được để trống.");
             return;
         }
-        String note = JOptionPane.showInputDialog(this, "Nhập lý do hủy lịch hẹn #" + row.id() + ":", "Hủy Lịch Hẹn", JOptionPane.QUESTION_MESSAGE);
-        if (note == null) return;
-        try {
-            LichHenTiepDonRepository.cancel(row.id(), note.trim());
-            loadAppointmentsAsync();
-        } catch (Exception ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE); }
+        runAppointmentAction(auth, "Không hủy được lịch hẹn", () -> {
+            LichHenTiepDonRepository.cancel(row.id(), auth.facilityId(), auth.employeeId(), note);
+            return null;
+        }, ignored -> {});
     }
 
+    // Kiểm tra trong đang chọn
     private void checkInSelected() {
         AppointmentDetail row = selectedRow();
-        if (row == null) return;
-        if ("HOAN_THANH".equals(row.status()) || "DA_HUY".equals(row.status())) {
-            JOptionPane.showMessageDialog(this, "Lịch hẹn này không thể tiếp đón (trạng thái: " + row.status() + ").");
+        var auth = appointmentActor(row);
+        if (auth == null || !canChange(row)) return;
+        RoomChoice[] rooms = checkInRooms.get().stream()
+                .filter(room -> room.isHoatDong() && room.getId() != null && room.getId() > 0
+                        && (row.deptId() == 0 || room.getMaKhoa() == row.deptId()))
+                .map(room -> new RoomChoice(room.getId(), room.getMaKhoa(),
+                        room.getTenPhong() + " (#" + room.getId() + ")"))
+                .toArray(RoomChoice[]::new);
+        ServiceChoice[] services = checkInServices.get().stream()
+                .filter(service -> service.isHoatDong() && service.getId() != null && service.getId() > 0)
+                .map(service -> new ServiceChoice(service.getId(),
+                        service.getMaDichVu() + " - " + service.getTenDichVu()))
+                .toArray(ServiceChoice[]::new);
+        if (rooms.length == 0 || services.length == 0) {
+            lblInfo.setText("Chưa có phòng hoặc dịch vụ khám phù hợp. Kiểm tra danh mục và làm mới.");
             return;
         }
-        if (JOptionPane.showConfirmDialog(this, "Tiếp đón ngay bệnh nhân \"" + row.fullName() + "\" từ lịch hẹn #" + row.id() + "?", "Tiếp Đón Từ Lịch Hẹn", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
+        JComboBox<RoomChoice> roomInput = new JComboBox<>(rooms);
+        JComboBox<ServiceChoice> serviceInput = new JComboBox<>(services);
+        roomInput.setSelectedIndex(-1);
+        serviceInput.setSelectedIndex(-1);
+        JPanel form = new JPanel(new GridLayout(0, 1, 4, 4));
+        form.add(new JLabel(row.fullName() + " · Lịch hẹn #" + row.id()));
+        form.add(new JLabel("Phòng khám"));
+        form.add(roomInput);
+        form.add(new JLabel("Dịch vụ khám thu phí"));
+        form.add(serviceInput);
+        int answer = JOptionPane.showConfirmDialog(this, form, "Tiếp Đón Từ Lịch Hẹn", JOptionPane.OK_CANCEL_OPTION);
+        if (answer != JOptionPane.OK_OPTION) return;
+        RoomChoice room = (RoomChoice) roomInput.getSelectedItem();
+        ServiceChoice service = (ServiceChoice) serviceInput.getSelectedItem();
+        if (room == null || service == null) {
+            lblInfo.setText("Vui lòng chọn phòng khám và dịch vụ trước khi tiếp đón.");
             return;
+        }
 
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        runAppointmentAction(auth, "Không tiếp đón được từ lịch hẹn",
+                () -> LichHenTiepDonRepository.checkIn(row.id(), row.patientId(), row.doctorId(),
+                        auth.facilityId(), room.departmentId(), room.id(), service.id(), row.reason(), auth.employeeId(), today),
+                receipt -> {
+                    JOptionPane.showMessageDialog(this, "Đã tiếp đón vào hàng đợi (Lượt khám #"
+                            + receipt.visitId() + ", STT " + receipt.queueNumber() + ").",
+                            "Tiếp Đón Thành Công", JOptionPane.INFORMATION_MESSAGE);
+                    if (onCheckedInCallback != null) onCheckedInCallback.run();
+                });
+    }
+
+    // Xử lý lịch hẹn actor
+    private PhanQuyenNguCanh appointmentActor(AppointmentDetail row) {
+        if (row == null || actionPending) return null;
         var auth = KhamBenhPhienNguCanh.current();
-        int empId = auth != null ? auth.employeeId() : 1;
-        LocalDate today = LocalDate.now();
-        try {
-            var result = LichHenTiepDonRepository.checkIn(row.id(), row.patientId(), row.doctorId(),
-                    row.facilityId(), row.deptId(), row.reason(), empId, today);
-            int visitId = result.visitId();
-            int nextQueue = result.queueNumber();
-            JOptionPane.showMessageDialog(this, "Đã tiếp đón thành công vào hàng đợi (Lượt khám #" + visitId + ", STT " + nextQueue + ").", "Tiếp Đón Thành Công", JOptionPane.INFORMATION_MESSAGE);
-            loadAppointmentsAsync();
-            if (onCheckedInCallback != null) onCheckedInCallback.run();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Không tiếp đón được từ lịch hẹn: " + ex.getMessage(), "Lỗi tiếp đón", JOptionPane.ERROR_MESSAGE);
+        if (auth == null || row.facilityId() != auth.facilityId()
+                || (!"RECEPTIONIST".equals(auth.roleCode()) && !"ADMIN".equals(auth.roleCode()))) {
+            lblInfo.setText("Phiên hiện tại không có quyền thao tác lịch hẹn này.");
+            return null;
         }
+        return auth;
+    }
+
+    // Kiểm tra có được phép change
+    private boolean canChange(AppointmentDetail row) {
+        if ("CHO_XAC_NHAN".equals(row.status()) || "DA_XAC_NHAN".equals(row.status())) {
+            return true;
+        }
+        JOptionPane.showMessageDialog(this, "Lịch hẹn không còn ở trạng thái chờ tiếp đón.");
+        return false;
+    }
+
+    // Chạy lịch hẹn thao tác
+    private <T> void runAppointmentAction(PhanQuyenNguCanh auth, String failureMessage,
+                                          Callable<T> action, Consumer<T> onSuccess) {
+        if (actionPending || !auth.equals(KhamBenhPhienNguCanh.current())) return;
+        actionPending = true;
+        new SwingWorker<T, Void>() {
+            @Override protected T doInBackground() throws Exception {
+                return action.call();
+            }
+
+            @Override protected void done() {
+                try {
+                    if (!auth.equals(KhamBenhPhienNguCanh.current())) return;
+                    onSuccess.accept(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    String detail = ex.getCause() instanceof IllegalStateException ? ex.getCause().getMessage()
+                            : "Kiểm tra kết nối rồi thử lại.";
+                    JOptionPane.showMessageDialog(TiepDonLichHenTabPanel.this, detail, failureMessage,
+                            JOptionPane.ERROR_MESSAGE);
+                } finally {
+                    actionPending = false;
+                    if (auth.equals(KhamBenhPhienNguCanh.current())) loadAppointmentsAsync();
+                }
+            }
+        }.execute();
     }
 }

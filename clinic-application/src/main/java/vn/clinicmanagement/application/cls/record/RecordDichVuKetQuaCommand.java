@@ -17,7 +17,7 @@ public record RecordDichVuKetQuaCommand(
         List<XetNghiemKetQuaMatHangDauVao> resultItems,
         PhanQuyenNguCanh sessionContext,
         KiemToanTacNhanNguCanh auditActorContext,
-        List<vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi.SoLuongThucTe> actualConsumption,
+        List<vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.SoLuongThucTe> actualConsumption,
         UUID consumptionOperationKey,
         boolean approveFinal
 ) implements Command<RecordDichVuKetQuaBienNhan> {
@@ -29,9 +29,12 @@ public record RecordDichVuKetQuaCommand(
     public RecordDichVuKetQuaCommand(int orderId,String resultSummary,String conclusion,String imageAttachmentUrls,
                                      List<XetNghiemKetQuaMatHangDauVao> resultItems,PhanQuyenNguCanh sessionContext,
                                      KiemToanTacNhanNguCanh auditActorContext,
-                                     List<vn.clinicmanagement.application.inventory.TieuHaoDichVuCongKetNoi.SoLuongThucTe> actualConsumption,
+                                     List<vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.SoLuongThucTe> actualConsumption,
                                      UUID consumptionOperationKey){
         this(orderId,resultSummary,conclusion,imageAttachmentUrls,resultItems,sessionContext,auditActorContext,actualConsumption,consumptionOperationKey,true);
     }
-    public RecordDichVuKetQuaCommand { actualConsumption=actualConsumption==null?List.of():List.copyOf(actualConsumption);consumptionOperationKey=consumptionOperationKey==null?UUID.randomUUID():consumptionOperationKey; }
+    public RecordDichVuKetQuaCommand {
+        actualConsumption=actualConsumption==null?List.of():List.copyOf(actualConsumption);
+        consumptionOperationKey=consumptionOperationKey==null?UUID.randomUUID():consumptionOperationKey;
+    }
 }

@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.billing;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -13,7 +13,7 @@ public final class HoaDonDieuChinhRepository {
     public static String checkInsuranceCard(int patientId) {
         String sql = "SELECT TOP 1 soBaoHiem, mucHuong, ngayBatDau, ngayHetHan, maNoiDangKyKCB, noiDangKyKCB, dungTuyen, mienCungChiTra "
                 + "FROM dbo.BaoHiem WHERE maBenhNhan = ? AND isDeleted = 0 ORDER BY ngayHetHan DESC, id DESC";
-        try (var conn = CoSoDuLieuKetNoi.getConnection();
+        try (var conn = SqlConnection.getConnection();
              var ps = conn.prepareStatement(sql)) {
             ps.setInt(1, patientId);
             try (var rs = ps.executeQuery()) {
@@ -44,7 +44,7 @@ public final class HoaDonDieuChinhRepository {
     public static void cancelInvoiceLine(int invoiceId, int lineId, int employeeId) {
         String softDelete = "UPDATE dbo.ChiTietHoaDon SET isDeleted = 1, deletedAt = SYSDATETIME(), deletedBy = ? "
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
-        try (var conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (var conn = SqlConnection.getConnection()) {
             conn.setAutoCommit(false);
             try (var ps = conn.prepareStatement(softDelete)) {
                 ps.setInt(1, employeeId);
@@ -68,7 +68,7 @@ public final class HoaDonDieuChinhRepository {
                 + "    soTienBenhNhan = CASE WHEN (soLuong * donGia - ISNULL(soTienBHYT,0) - ?) < 0 THEN 0 ELSE (soLuong * donGia - ISNULL(soTienBHYT,0) - ?) END, "
                 + "    updatedAt = SYSDATETIME(), updatedBy = ? "
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
-        try (var conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (var conn = SqlConnection.getConnection()) {
             conn.setAutoCommit(false);
             try (var ps = conn.prepareStatement(updateLine)) {
                 ps.setBigDecimal(1, discountAmount);
@@ -96,7 +96,7 @@ public final class HoaDonDieuChinhRepository {
                 + "                          ELSE (soLuong * ? - ISNULL(soTienBHYT,0) - ISNULL(soTienMienGiam,0)) END, "
                 + "    updatedAt = SYSDATETIME(), updatedBy = ? "
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
-        try (var conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (var conn = SqlConnection.getConnection()) {
             conn.setAutoCommit(false);
             try (var ps = conn.prepareStatement(updateLine)) {
                 ps.setBigDecimal(1, newPrice);
@@ -116,7 +116,7 @@ public final class HoaDonDieuChinhRepository {
 
     /** Tính toán lại tổng chi phí hóa đơn từ các dòng ChiTietHoaDon hiện hành. */
     public static void recalculateInvoice(int invoiceId, int employeeId) {
-        try (var conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (var conn = SqlConnection.getConnection()) {
             conn.setAutoCommit(false);
             recalculateInvoiceTotals(conn, invoiceId, employeeId);
             conn.commit();
@@ -133,7 +133,7 @@ public final class HoaDonDieuChinhRepository {
                 + "  AND (idBanGhi = ? OR moTa LIKE ?) "
                 + "ORDER BY createdAt DESC, id DESC";
         List<Object[]> rows = new ArrayList<>();
-        try (var conn = CoSoDuLieuKetNoi.getConnection();
+        try (var conn = SqlConnection.getConnection();
              var ps = conn.prepareStatement(sql)) {
             ps.setInt(1, invoiceId);
             ps.setString(2, "%" + invoiceId + "%");

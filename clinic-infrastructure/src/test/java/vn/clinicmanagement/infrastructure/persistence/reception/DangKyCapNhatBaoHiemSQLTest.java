@@ -25,9 +25,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class DangKyCapNhatBaoHiemSQLTest {
     @Test void capNhatHoSoVaTheBhytGhiAuditVaDangKyThanhCong() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean("clinic.registration.sql"));
-        try(Connection connection=CoSoDuLieuKetNoi.getConnection()) {
+        try(Connection connection=SqlConnection.getConnection()) {
             connection.setAutoCommit(false);
-            var uow=new JdbcUnitOfWork();var transactions=new JdbcGiaoDichQuanLy(uow);
+            var transactions=new JdbcGiaoDichQuanLy();
             Field currentField=JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection");currentField.setAccessible(true);
             @SuppressWarnings("unchecked") ThreadLocal<Connection> current=(ThreadLocal<Connection>)currentField.get(transactions);
             current.set(connection);
@@ -49,14 +49,14 @@ class DangKyCapNhatBaoHiemSQLTest {
                     public List<MaTranPhanQuyen> getMatrixByRoleId(int id){return List.of(grant(roleId,"PATIENT",HanhDongQuyen.SUA),grant(roleId,"RECEPTION",HanhDongQuyen.TAO));}
                     public Optional<String> getSystemParameterValue(String key){return Optional.empty();}
                 };
-                var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(session,employeeId,roleId,"RECEPTIONIST",facility,department,true,true,true)),employees,system);
-                var connections=new JdbcKetNoiNhaCungCap(transactions);
-                var patients=new BenhNhanRepository(connections,uow);var cards=new BaoHiemRepository(connections,uow);
+                var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienConnection.ActiveSession(session,employeeId,roleId,"RECEPTIONIST",facility,department,true,true,true)),employees,system);
+                var connections=new JdbcConnectionProvider(transactions);
+                var patients=new BenhNhanRepository(connections);var cards=new BaoHiemRepository(connections);
                 var patient=patients.getByIdInScope(patientId,facility,department).orElseThrow();
                 var card=cards.getLatestByPatientId(patientId).orElseThrow();assertTrue(card.getId()>0);
-                var audit=new JdbcKiemToanRepository(connections,uow,CoSoDuLieuKetNoi::getConnection);
-                var handler=new RegisterBenhNhanHandler(patients,new BenhNhanCoSoRepository(connections,uow),cards,
-                        new PhongKhamRepository(connections),new TiepDonHangDoiRepository(connections,uow),transactions,audit,auth,new ChiDinhDichVuRepository(connections,uow));
+                var audit=new JdbcKiemToanRepository(connections,SqlConnection::getConnection);
+                var handler=new RegisterBenhNhanHandler(patients,new BenhNhanCoSoRepository(connections),cards,
+                        new PhongKhamRepository(connections),new TiepDonHangDoiRepository(connections),transactions,audit,auth,new ChiDinhDichVuRepository(connections));
                 var result=handler.handle(new RegisterBenhNhanCommand(patient,card,room,serviceId,"Khám bệnh","SQL rollback verification",DoiTuongKham.THU_PHI,false,employeeId,context,actor));
                 assertTrue(result.isSuccess(),()->result.getError().map(e->e.code()).orElse("No result"));
                 int visit=result.valueOrThrow().visitId();assertTrue(visit>0);

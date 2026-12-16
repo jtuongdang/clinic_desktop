@@ -36,7 +36,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     @Test
     void extractsRegistrationCommandAndBindsDemographicsAndInsurance() throws Exception {
         RegisterBenhNhanCommand command = onEdt(() -> {
-            BenhNhanDangKyBieuMauManHinh panel = createPanelWithRoom();
+            BenhNhanDangKyBieuMauDesktop panel = createPanelWithRoom();
             BenhNhan patient = syntheticPatient();
             BaoHiem insurance = syntheticInsurance();
             panel.selectPatient(patient, insurance);
@@ -80,7 +80,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     @Test
     void rejectsImpossibleInsuranceStartAndEndDates() throws Exception {
         onEdt(() -> {
-            BenhNhanDangKyBieuMauManHinh panel = createPanelWithRoom();
+            BenhNhanDangKyBieuMauDesktop panel = createPanelWithRoom();
             panel.selectPatient(syntheticPatient(), syntheticInsurance());
 
             editInsuranceDate(panel, 0, "31", "04", "2026");
@@ -98,7 +98,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     @Test
     void mapsOtherGenderAndLegacyComboValuesAndAcceptsExplicitEdits() throws Exception {
         onEdt(() -> {
-            BenhNhanDangKyBieuMauManHinh panel = createPanelWithRoom();
+            BenhNhanDangKyBieuMauDesktop panel = createPanelWithRoom();
             BenhNhan patient = syntheticPatient();
             patient.setGioiTinh(GioiTinh.O);
             patient.setDanToc("Legacy ethnicity");
@@ -152,7 +152,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     @Test
     void switchingPatientsPreservesUnsetCombosAndClearsPreviouslyLoadedInsurance() throws Exception {
         onEdt(() -> {
-            BenhNhanDangKyBieuMauManHinh panel = createPanelWithRoom();
+            BenhNhanDangKyBieuMauDesktop panel = createPanelWithRoom();
             BenhNhan first = syntheticPatient();
             first.setGioiTinh(GioiTinh.O);
             first.setDanToc("Legacy ethnicity");
@@ -186,7 +186,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     @Test
     void enterInEitherSearchFieldInvokesTheSharedSearchCallback() throws Exception {
         List<String> searchTerms = onEdt(() -> {
-            BenhNhanDangKyBieuMauManHinh panel = new BenhNhanDangKyBieuMauManHinh();
+            BenhNhanDangKyBieuMauDesktop panel = new BenhNhanDangKyBieuMauDesktop();
             List<String> terms = new ArrayList<>();
             panel.setOnSearch((phone, cccd) -> terms.add(phone + "|" + cccd));
             List<JTextField> fields = findTextFields(panel);
@@ -218,7 +218,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     @Test
     void selectingLegacyResidenceCodeAddsAndSelectsOptionAndSwitchingAwayRemovesIt() throws Exception {
         onEdt(() -> {
-            BenhNhanDangKyBieuMauManHinh panel = createPanelWithRoom();
+            BenhNhanDangKyBieuMauDesktop panel = createPanelWithRoom();
 
             BenhNhan patientWithLegacy = syntheticPatient();
             BaoHiem insuranceWithLegacy = syntheticInsurance();
@@ -260,7 +260,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     @Test
     void dynamicallySetsClinicalServicesFromDatabase() throws Exception {
         onEdt(() -> {
-            BenhNhanDangKyBieuMauManHinh panel = createPanelWithRoom();
+            BenhNhanDangKyBieuMauDesktop panel = createPanelWithRoom();
 
             DanhMucDichVu dv1 = new DanhMucDichVu();
             dv1.setId(1);
@@ -279,7 +279,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
 
             assertEquals(2, panel.getClinicalServices().size());
             assertArrayEquals(new String[]{"Khám Nhi chuyên khoa", "Khám Nội tổng quát"},
-                    BenhNhanDangKyBieuMauManHinh.clinicalServiceChooserLabels(panel.getClinicalServices()));
+                    BenhNhanDangKyBieuMauDesktop.clinicalServiceChooserLabels(panel.getClinicalServices()));
             assertEquals("Khám Nhi chuyên khoa", panel.getChooserService().getText());
 
             RegisterBenhNhanCommand defaultCommand = panel.toRegisterCommand(AUTHORIZATION, AUDIT);
@@ -299,8 +299,8 @@ class BenhNhanDangKyBieuMauManHinhTest {
         });
     }
 
-    private static BenhNhanDangKyBieuMauManHinh createPanelWithRoom() {
-        BenhNhanDangKyBieuMauManHinh panel = new BenhNhanDangKyBieuMauManHinh();
+    private static BenhNhanDangKyBieuMauDesktop createPanelWithRoom() {
+        BenhNhanDangKyBieuMauDesktop panel = new BenhNhanDangKyBieuMauDesktop();
         PhongKham room = new PhongKham();
         room.setId(7);
         room.setTenPhong("PK Nhi 1");
@@ -357,7 +357,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     }
 
     private static void editInsuranceDate(Container panel, int index, String day, String month, String year) {
-        var date = findComponents(panel, TiepDonNgayNhapManHinh.class).get(index);
+        var date = findComponents(panel, TiepDonNgayNhapDesktop.class).get(index);
         List<JTextField> fields = findTextFields(date);
         fields.get(0).setText(day); fields.get(1).setText(month); fields.get(2).setText(year);
     }

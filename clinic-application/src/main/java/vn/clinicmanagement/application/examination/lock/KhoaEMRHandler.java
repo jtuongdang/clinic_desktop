@@ -5,12 +5,13 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.common.exceptions.EMRDaKhoaNgoaiLe;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -23,12 +24,12 @@ import java.util.UUID;
 
 public final class KhoaEMRHandler implements CommandHandler<KhoaEMRCommand, KhoaEMRBienNhan> {
     private final ILuotKhamRepository visitRepository;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
     public KhoaEMRHandler(ILuotKhamRepository visitRepository,
-                          GiaoDichRanhGioi transactions,
-                          KiemToanWriteCongKetNoi audit) {
+                          TransactionBoundary transactions,
+                          KiemToanWriteConnection audit) {
         this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.audit = Objects.requireNonNull(audit, "audit");
@@ -54,6 +55,9 @@ public final class KhoaEMRHandler implements CommandHandler<KhoaEMRCommand, Khoa
             }
 
             LuotKham visit = visitResult.get();
+            if (!HandlerQuyenHoTro.isVisitInScope(context, visit)) {
+                return deny(context, command.auditActorContext());
+            }
             if (visit.getTrangThai() != TrangThaiLuotKham.HOAN_THANH) {
                 return KetQua.failure("INVALID_STATE", "Chỉ có thể khóa bệnh án khi lượt khám đã hoàn thành.");
             }
@@ -77,38 +81,12 @@ public final class KhoaEMRHandler implements CommandHandler<KhoaEMRCommand, Khoa
     }
 
     private KetQua<KhoaEMRBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        boolean validContext = context != null && context.isValid();
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode() : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                actor != null ? actor.correlationId() : UUID.randomUUID()));
-        return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép khóa bệnh án trong phiên hiện tại.");
+        return HandlerQuyenHoTro.deny(audit, context, actor,
+                "AUTHORIZATION_DENIED", "Không được phép khóa bệnh án trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int visitId) {
-        audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode(),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.EMR_LOCKED,
-                KiemToanTaiNguyenLoai.VISIT,
-                visitId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                actor != null ? actor.correlationId() : UUID.randomUUID()));
+        HandlerKiemToanHoTro.appendSuccess(audit, context, actor,
+                KiemToanHanhDongMa.EMR_LOCKED, KiemToanTaiNguyenLoai.VISIT, visitId);
     }
 }

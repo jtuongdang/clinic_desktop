@@ -1,9 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.billing;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -20,7 +19,11 @@ public final class PhieuInVienPhiRepository {
     private static final DateTimeFormatter TIME_FULL_FMT = DateTimeFormatter.ofPattern("HH 'giờ' mm 'phút, ngày' dd / MM / yyyy");
 
     public static BillingSlipData load(int visitId) {
-        try (Connection c = CoSoDuLieuKetNoi.getConnection()) {
+        return load(visitId, null, null);
+    }
+
+    public static BillingSlipData load(int visitId, Integer facilityId, Integer departmentId) {
+        try (Connection c = SqlConnection.getConnection()) {
             String visitSql = "SELECT lk.id, lk.maBenhNhan, lk.thoiGianTiepNhan, lk.thoiGianKetThucKham, lk.doiTuongKham, "
                     + "bn.maBenhNhanFormat, bn.ho + ' ' + bn.ten AS hoTen, bn.ngaySinh, bn.gioiTinh, bn.diaChi, "
                     + "ISNULL(k.tenKhoa, N'Khoa khám bệnh') AS tenKhoa, "
@@ -30,12 +33,17 @@ public final class PhieuInVienPhiRepository {
                     + "JOIN dbo.BenhNhan bn ON lk.maBenhNhan = bn.id "
                     + "LEFT JOIN dbo.Khoa k ON lk.maKhoa = k.id "
                     + "LEFT JOIN dbo.PhongKham pk ON lk.maPhongKham = pk.id "
-                    + "WHERE lk.id = ? AND lk.isDeleted = 0";
+                    + "WHERE lk.id = ? AND lk.isDeleted = 0 AND bn.isDeleted = 0"
+                    + (facilityId == null ? "" : " AND lk.maCoSo = ?")
+                    + (departmentId == null ? "" : " AND lk.maKhoa = ?");
             int patientId = 0;
             String pName = "", pCode = "", pBirth = "", pAge = "", pGender = "", pAddr = "", subject = "VIEN_PHI";
             String dept = "Khoa khám bệnh", deptCode = "K01", arrText = "", endText = "";
             try (PreparedStatement ps = c.prepareStatement(visitSql)) {
                 ps.setInt(1, visitId);
+                int parameter = 2;
+                if (facilityId != null) ps.setInt(parameter++, facilityId);
+                if (departmentId != null) ps.setInt(parameter, departmentId);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) return null;
                     patientId = rs.getInt("maBenhNhan");
@@ -122,8 +130,10 @@ public final class PhieuInVienPhiRepository {
             BigDecimal patientAmt = BigDecimal.ZERO;
             List<RawLine> rawLines = new ArrayList<>();
 
-            String invSql = "SELECT TOP 1 id, tongTien, soTienBaoHiemChiTra, soTienBenhNhanChiTra "
-                    + "FROM dbo.HoaDon WHERE maLuotKham = ? AND isDeleted = 0 AND trangThai <> 'DA_HUY' ORDER BY id DESC";
+            String invSql = "SELECT TOP 1 h.id, h.tongTien, h.soTienBaoHiemChiTra, h.soTienBenhNhanChiTra "
+                    + "FROM dbo.HoaDon h JOIN dbo.LuotKham l ON l.id=h.maLuotKham AND l.maCoSo=h.maCoSo "
+                    + "AND l.maBenhNhan=h.maBenhNhan AND l.isDeleted=0 "
+                    + "WHERE h.maLuotKham = ? AND h.isDeleted = 0 AND h.trangThai <> 'DA_HUY' ORDER BY h.id DESC";
             int invoiceId = 0;
             try (PreparedStatement ps = c.prepareStatement(invSql)) {
                 ps.setInt(1, visitId);
@@ -138,7 +148,8 @@ public final class PhieuInVienPhiRepository {
             }
 
             if (invoiceId > 0) {
-                String invLineSql = "SELECT ct.loaiDoiTuong, ct.moTa, ct.soLuong, ct.donGia, dv.loaiDichVu "
+                String invLineSql = "SELECT ct.loaiDoiTuong, ct.moTa, ct.soLuong, ct.donGia, dv.loaiDichVu, "
+                        + "ct.doiTuongThanhToan, ct.giaBHYT, ct.tyLeHuong, ct.soTienBHYT, ct.soTienMienGiam, ct.soTienBenhNhan "
                         + "FROM dbo.ChiTietHoaDon ct "
                         + "LEFT JOIN dbo.ChiDinhDichVu cd ON ct.loaiDoiTuong IN ('DICH_VU','DICH_VU_CLS','CLS','KHAM','DICH_VU_KHAM') AND ct.maDoiTuong = cd.id "
                         + "LEFT JOIN dbo.DanhMucDichVu dv ON cd.maDichVu = dv.id "
@@ -153,13 +164,16 @@ public final class PhieuInVienPhiRepository {
                             BigDecimal qty = nz(rs.getBigDecimal("soLuong"));
                             if (qty.signum() <= 0) qty = BigDecimal.ONE;
                             BigDecimal price = nz(rs.getBigDecimal("donGia"));
-                            rawLines.add(new RawLine(classifyGroup(itemType, svcType), safe(rs.getString("moTa")), unit, qty, price));
+                            rawLines.add(new RawLine(classifyGroup(itemType, svcType), safe(rs.getString("moTa")), unit, qty, price,
+                                    new Funding(rs.getString("doiTuongThanhToan"), rs.getBigDecimal("giaBHYT"),
+                                            rs.getInt("tyLeHuong"), rs.getBigDecimal("soTienBHYT"),
+                                            rs.getBigDecimal("soTienMienGiam"), rs.getBigDecimal("soTienBenhNhan"))));
                         }
                     }
                 }
             }
 
-            if (rawLines.isEmpty()) {
+            if (invoiceId == 0) {
                 // Chưa lập hóa đơn → tổng hợp từ chỉ định dịch vụ và đơn thuốc hiện tại
                 String svcSql = "SELECT dv.loaiDichVu, dv.tenDichVu, N'Lần' AS dvt, cd.soLuong, cd.donGia "
                         + "FROM dbo.ChiDinhDichVu cd JOIN dbo.DanhMucDichVu dv ON cd.maDichVu = dv.id "
@@ -195,10 +209,7 @@ public final class PhieuInVienPhiRepository {
                 for (RawLine rl : rawLines) {
                     totalAmt = totalAmt.add(rl.qty().multiply(rl.price()));
                 }
-                if (!bhytNo.isEmpty() && mucHuong > 0) {
-                    bhytAmt = totalAmt.multiply(BigDecimal.valueOf(mucHuong)).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
-                }
-                patientAmt = totalAmt.subtract(bhytAmt).max(BigDecimal.ZERO);
+                patientAmt = totalAmt;
             }
 
             List<CostRow> rows = buildGroupedCostRows(dept, rawLines, totalAmt, bhytAmt, patientAmt,

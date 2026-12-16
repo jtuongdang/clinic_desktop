@@ -45,10 +45,10 @@ class ThucPhamChucNangKetNoiTest {
             }
         };
 
-        KhamBenhManHinh[] screen = new KhamBenhManHinh[1];
+        KhamBenhDesktop[] screen = new KhamBenhDesktop[1];
         ChiDinhThucPhamChucNangHopThoai[] panel = new ChiDinhThucPhamChucNangHopThoai[1];
         SwingUtilities.invokeAndWait(() -> {
-            screen[0] = new KhamBenhManHinh(KhamBenhGhepNoiGoc.createDefault());
+            screen[0] = new KhamBenhDesktop(KhamBenhCompositionRoot.createDefault());
             screen[0].setTpcnReportPort(fakePort);
             panel[0] = screen[0].createFunctionalFoodPanel();
         });

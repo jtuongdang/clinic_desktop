@@ -1,10 +1,10 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.LoaiGiaoDichKho;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-public class KhoGiaoDich extends CoSoThucThe<Integer> {
+public class KhoGiaoDich extends BaseEntity<Integer> {
     private int maKho;
     private int maItem;
     private int maTonKho;

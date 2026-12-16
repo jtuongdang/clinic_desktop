@@ -1,13 +1,13 @@
 package vn.clinicmanagement.desktop.modules.examination.components;
 
-import vn.clinicmanagement.desktop.modules.examination.components.tabs.DonThuocYeuCauTheManHinh;
-import vn.clinicmanagement.desktop.modules.examination.components.tabs.VatTuYeuCauTheManHinh;
+import vn.clinicmanagement.desktop.modules.examination.components.tabs.DonThuocYeuCauTheDesktop;
+import vn.clinicmanagement.desktop.modules.examination.components.tabs.VatTuYeuCauTheDesktop;
 
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ReopenYTeRecordManHinh.ReopenRecordRequest;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ReopenYTeRecordDesktop.ReopenRecordRequest;
 
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ReopenYTeRecordManHinh;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ReopenYTeRecordDesktop;
 
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.YTeVatTuYeuCauManHinh;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.YTeVatTuYeuCauDesktop;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -16,8 +16,8 @@ import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.prescription.DonThuocDuLieu;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDuLieu;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.inventory.MatHang;
@@ -69,10 +69,10 @@ class VatTuVaReopenKetNoiTest {
     }
 
     @Test
-    @DisplayName("VatTuYeuCauTheManHinh: Khởi tạo và nạp phiếu vật tư thật từ DonThuocDuLieu")
+    @DisplayName("VatTuYeuCauTheDesktop: Khởi tạo và nạp phiếu vật tư thật từ DonThuocDuLieu")
     void testSuppliesOrderTabPanelPatientAndRealDataBinding() {
         AdminPatientItem patient = createTestPatient();
-        VatTuYeuCauTheManHinh panel = new VatTuYeuCauTheManHinh(patient);
+        VatTuYeuCauTheDesktop panel = new VatTuYeuCauTheDesktop(patient);
         panel.setSuppressDialogs(true);
 
         AtomicInteger supplyCount = new AtomicInteger(-1);
@@ -114,8 +114,8 @@ class VatTuVaReopenKetNoiTest {
         assertEquals("2", panel.getTableModel().getValueAt(0, 4));
         assertDoesNotThrow(panel::executePrint);
 
-        // Ngược lại, DonThuocYeuCauTheManHinh phải lọc bỏ phiếu VAT_TU
-        DonThuocYeuCauTheManHinh drugTab = new DonThuocYeuCauTheManHinh(KhamBenhGhepNoiGoc.createDefault());
+        // Ngược lại, DonThuocYeuCauTheDesktop phải lọc bỏ phiếu VAT_TU
+        DonThuocYeuCauTheDesktop drugTab = new DonThuocYeuCauTheDesktop(KhamBenhCompositionRoot.createDefault());
         AtomicInteger drugCount = new AtomicInteger(-1);
         drugTab.setOnPrescriptionCountChanged(drugCount::set);
         drugTab.applyLoadedPrescriptions(List.of(rxDrugOnly, rxSupply));
@@ -123,10 +123,10 @@ class VatTuVaReopenKetNoiTest {
     }
 
     @Test
-    @DisplayName("VatTuYeuCauTheManHinh: Hủy phiếu cập nhật trạng thái và dòng bảng")
+    @DisplayName("VatTuYeuCauTheDesktop: Hủy phiếu cập nhật trạng thái và dòng bảng")
     void testSuppliesOrderTabPanelCancelFlow() {
         AdminPatientItem patient = createTestPatient();
-        VatTuYeuCauTheManHinh panel = new VatTuYeuCauTheManHinh(patient);
+        VatTuYeuCauTheDesktop panel = new VatTuYeuCauTheDesktop(patient);
         panel.setSuppressDialogs(true);
 
         List<Object[]> rows = new java.util.ArrayList<>();
@@ -145,9 +145,9 @@ class VatTuVaReopenKetNoiTest {
     }
 
     @Test
-    @DisplayName("YTeVatTuYeuCauManHinh: Nạp danh mục VAT_TU từ IKhoRepository, thêm nháp và tạo PrescribeThuocCommand")
+    @DisplayName("YTeVatTuYeuCauDesktop: Nạp danh mục VAT_TU từ IKhoRepository, thêm nháp và tạo PrescribeThuocCommand")
     void testMedicalSuppliesOrderPanelCatalogDraftAndCommand() {
-        KhamBenhGhepNoiGoc.Services services = KhamBenhGhepNoiGoc.createDefault();
+        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
         MatHang syringe = new MatHang();
         syringe.setId(16);
         syringe.setMaItem("VT001");
@@ -178,7 +178,7 @@ class VatTuVaReopenKetNoiTest {
         services.inventoryRepository().saveItem(drug);
 
         AdminPatientItem patient = createTestPatient();
-        YTeVatTuYeuCauManHinh orderPanel = new YTeVatTuYeuCauManHinh(() -> {}, services);
+        YTeVatTuYeuCauDesktop orderPanel = new YTeVatTuYeuCauDesktop(() -> {}, services);
         orderPanel.setSuppressDialogs(true);
         orderPanel.setVisitContext(105, 2, 1);
         orderPanel.setPatient(patient);
@@ -206,24 +206,24 @@ class VatTuVaReopenKetNoiTest {
         assertEquals(0, cmd.items().get(0).soLuongKe().compareTo(new BigDecimal("3")));
 
         AtomicBoolean closed = new AtomicBoolean(false);
-        YTeVatTuYeuCauManHinh closeOrderPanel = new YTeVatTuYeuCauManHinh(() -> closed.set(true), services);
+        YTeVatTuYeuCauDesktop closeOrderPanel = new YTeVatTuYeuCauDesktop(() -> closed.set(true), services);
         closeOrderPanel.setSuppressDialogs(true);
         closeOrderPanel.getBtnClose().doClick();
         assertTrue(closed.get(), "Bấm Đóng phải quay lại màn hình Khám Bệnh mà không cần lưu");
     }
 
     @Test
-    @DisplayName("Đấu nối callback nội bộ giữa YTeVatTuYeuCauManHinh và VatTuYeuCauTheManHinh")
+    @DisplayName("Đấu nối callback nội bộ giữa YTeVatTuYeuCauDesktop và VatTuYeuCauTheDesktop")
     void testSuppliesWiringEndToEndFallback() {
         AdminPatientItem patient = createTestPatient();
-        VatTuYeuCauTheManHinh tabPanel = new VatTuYeuCauTheManHinh(patient);
+        VatTuYeuCauTheDesktop tabPanel = new VatTuYeuCauTheDesktop(patient);
         tabPanel.setSuppressDialogs(true);
 
-        YTeVatTuYeuCauManHinh orderPanel = new YTeVatTuYeuCauManHinh();
+        YTeVatTuYeuCauDesktop orderPanel = new YTeVatTuYeuCauDesktop();
         orderPanel.setSuppressDialogs(true);
         orderPanel.setPatient(patient);
         orderPanel.loadSupplyCatalogItems(List.of(
-                new YTeVatTuYeuCauManHinh.SupplyCatalogItem(
+                new YTeVatTuYeuCauDesktop.SupplyCatalogItem(
                         16, "VT001", "Bơm tiêm sử dụng một lần 5ml", "Cái", "Vật tư tiêu hao",
                         4, "Kho Vật Tư Y Tế", new BigDecimal("1000"), new BigDecimal("735"))));
         orderPanel.setOnSuppliesSavedCallback(tabPanel::setSupplies);
@@ -245,7 +245,7 @@ class VatTuVaReopenKetNoiTest {
         AtomicReference<ReopenRecordRequest> requestRef = new AtomicReference<>();
         AtomicBoolean closedRef = new AtomicBoolean(false);
 
-        ReopenYTeRecordManHinh reopenPanel = new ReopenYTeRecordManHinh(
+        ReopenYTeRecordDesktop reopenPanel = new ReopenYTeRecordDesktop(
                 patient,
                 requestRef::set,
                 () -> closedRef.set(true)

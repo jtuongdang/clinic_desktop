@@ -4,18 +4,15 @@ import java.sql.*;
 import java.time.*;
 import java.util.*;
 import vn.clinicmanagement.domain.examination.*;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.common.enums.*;
 import vn.clinicmanagement.domain.repositories.*;
 import vn.clinicmanagement.infrastructure.persistence.*;
 
 /** Đọc và lưu lượt khám trong giao dịch JDBC; kiểm tra phiên bản để tránh ghi đè hồ sơ. */
 public final class LuotKhamRepository implements ILuotKhamRepository {
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
-    public LuotKhamRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
+    private final JdbcConnectionProvider connections;
+    public LuotKhamRepository(JdbcConnectionProvider connections) {
         this.connections = Objects.requireNonNull(connections);
-        this.unitOfWork = Objects.requireNonNull(unitOfWork);
     }
     @Override public Optional<LuotKham> getById(int id) {
         return query(true, "id=?", id).stream().findFirst();
@@ -34,7 +31,6 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
         List<LuotKham> rows = find(spec);
         return new PhanTrangKetQua<>(rows.stream().skip((long)(page-1)*size).limit(size).toList(), rows.size(), page, size);
     }
-    @Override public IUnitOfWork getUnitOfWork() { return unitOfWork; }
     @Override public void add(LuotKham visit) {
         throw new UnsupportedOperationException("Tạo lượt khám qua nghiệp vụ đăng ký tiếp đón.");
     }
@@ -105,7 +101,9 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
 
     private LuotKham map(ResultSet rs) throws SQLException {
         LuotKham v=new LuotKham(); v.setId(rs.getInt("id")); v.setVersion(rs.getLong("version"));
-        v.setEmrLocked(rs.getBoolean("emrLocked"));
+        var lockedAt = rs.getTimestamp("emrLockedAt");
+        v.restoreEmrLock(rs.getBoolean("emrLocked"), rs.getString("emrSignature"),
+                lockedAt != null ? lockedAt.toLocalDateTime() : null, rs.getObject("emrLockedBy", Integer.class));
         v.setMaBenhNhan(rs.getInt("maBenhNhan"));
         v.setMaBacSi((Integer)rs.getObject("maBacSi"));
         v.setMaCoSo(rs.getInt("maCoSo"));
@@ -136,7 +134,7 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
     }
     @Override public void update(LuotKham v) {
         if (!connections.isTransactionActive()) throw new IllegalStateException("Lưu lượt khám phải nằm trong giao dịch.");
-        String sql="UPDATE LuotKham SET maBacSi=?,maKhoa=?,maPhongKham=?,hinhThucDieuTri=?,trangThai=?,thoiGianBatDauKham=?,thoiGianKetThucKham=?,quaTrinhBenhLy=?,tienSuBanThan=?,tienSuGiaDinh=?,khamToanThan=?,khamBoPhan=?,tomTatBenhAn=?,huongDieuTri=?,loiDanBacSi=?,ketQuaDieuTri=?,huongXuTri=?,ngayHenTaiKham=?,soNgayNghiHuongBHXH=?,lyDoChuyenTuyen=?,version=version+1,updatedAt=GETDATE() WHERE id=? AND version=? AND isDeleted=0";
+        String sql="UPDATE LuotKham SET maBacSi=?,maKhoa=?,maPhongKham=?,hinhThucDieuTri=?,trangThai=?,thoiGianBatDauKham=?,thoiGianKetThucKham=?,quaTrinhBenhLy=?,tienSuBanThan=?,tienSuGiaDinh=?,khamToanThan=?,khamBoPhan=?,tomTatBenhAn=?,huongDieuTri=?,loiDanBacSi=?,ketQuaDieuTri=?,huongXuTri=?,ngayHenTaiKham=?,soNgayNghiHuongBHXH=?,lyDoChuyenTuyen=?,emrLocked=?,emrSignature=?,emrLockedAt=?,emrLockedBy=?,version=version+1,updatedAt=GETDATE() WHERE id=? AND version=? AND isDeleted=0";
         try(var lease=connections.acquire(); var ps=lease.connection().prepareStatement(sql)) {
             int i=1;
             ps.setObject(i++, v.getMaBacSi());
@@ -159,10 +157,13 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
             ps.setObject(i++, v.getNgayHenTaiKham());
             ps.setObject(i++, v.getSoNgayNghiHuongBHXH());
             ps.setString(i++, v.getLyDoChuyenTuyen());
+            ps.setBoolean(i++, v.isEmrLocked());
+            ps.setString(i++, v.getEmrSignature());
+            ps.setObject(i++, v.getEmrLockedAt());
+            ps.setObject(i++, v.getEmrLockedBy());
             ps.setInt(i++,v.getId()); ps.setLong(i,v.getVersion());
             int changed=ps.executeUpdate();
             if(changed!=1) throw new IllegalStateException("Hồ sơ đã được thay đổi bởi người khác. Hãy tải lại.");
-            unitOfWork.recordChanges(changed);
             for(ChanDoan d:v.getChanDoans()) {
                 boolean insert=d.getId()==null;
                 String diagnosisSql=insert
@@ -174,7 +175,6 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
                     q.setBoolean(j++,d.isLaChinh()); q.setString(j++,d.getLoaiChanDoan());
                     if(!insert){q.setInt(j++,d.getId());q.setInt(j,v.getId());}
                     if(q.executeUpdate()!=1)throw new IllegalStateException("Không thể lưu chẩn đoán.");
-                    unitOfWork.recordChanges(1);
                 }
             }
             insertNewVitalSigns(lease.connection(), v);
@@ -212,13 +212,12 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
                     }
                     vitalSigns.setId(rows.getInt(1));
                 }
-                unitOfWork.recordChanges(1);
             }
         }
     }
 
     public static String[] loadClinicalNotes(int visitId, int facilityId, int departmentId) throws SQLException {
-        try (var connection = vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi.getConnection();
+        try (var connection = vn.clinicmanagement.infrastructure.persistence.SqlConnection.getConnection();
              var query = connection.prepareStatement(
                      "SELECT quaTrinhBenhLy,tomTatBenhAn,huongDieuTri " +
                      "FROM LuotKham WHERE id=? AND maCoSo=? AND maKhoa=? AND isDeleted=0")) {

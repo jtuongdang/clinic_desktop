@@ -7,7 +7,7 @@ import vn.clinicmanagement.application.hr.NhanVienVaiTroPhanCong;
 
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 
@@ -19,11 +19,11 @@ public final class AssignNhanVienVaiTroHandler implements
     private final NhanVienVaiTroPhanCong roleAssignments;
     private final NhanSuPhanQuyen authorization;
     private final NhanSuKiemToanNhatKy auditLog;
-    private final GiaoDichRanhGioi transactions;
+    private final TransactionBoundary transactions;
 
     public AssignNhanVienVaiTroHandler(INhanVienRepository employees, NhanVienVaiTroPhanCong roleAssignments,
                                       NhanSuPhanQuyen authorization, NhanSuKiemToanNhatKy auditLog,
-                                      GiaoDichRanhGioi transactions) {
+                                      TransactionBoundary transactions) {
         this.employees = employees;
         this.roleAssignments = roleAssignments;
         this.authorization = authorization;

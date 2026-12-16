@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.inventory;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.sql.*;
 import java.time.format.DateTimeFormatter;
@@ -16,7 +16,7 @@ public final class NhaThuocPhieuDocRepository {
 
     public static List<Phieu> load() {
         List<Phieu> list = new ArrayList<>();
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
             // 1. PhieuNhapKho

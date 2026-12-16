@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Hộp thoại Chọn Phòng Khám Chuyển Đến:
- * "EHC - Chuyển Phòng Khám  --- Người đăng nhập: hienvv --  --- Version: 2022.3.11.1"
+ * "JTuongTech - Chuyển Phòng Khám  --- Người đăng nhập: hienvv --  --- Version: 2022.3.11.1"
  * Khớp 100% media_1793381550077_6c743cbd.jpg
  */
 public class TransferPhongSelectHopThoai extends JDialog {
@@ -39,7 +39,7 @@ public class TransferPhongSelectHopThoai extends JDialog {
     private final JComboBox<String> cboRoom;
 
     public TransferPhongSelectHopThoai(Window owner) {
-        super(owner, "EHC - Chuyển Phòng Khám  --- Người đăng nhập: hienvv --  --- Version: 2022.3.11.1", ModalityType.APPLICATION_MODAL);
+        super(owner, "JTuongTech - Chuyển Phòng Khám  --- Người đăng nhập: hienvv --  --- Version: 2022.3.11.1", ModalityType.APPLICATION_MODAL);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(false);
 
@@ -90,6 +90,7 @@ public class TransferPhongSelectHopThoai extends JDialog {
         setLocationRelativeTo(owner);
     }
 
+    // Chọn phòng khám
     public static PhongKham selectRoom(Component parent, List<PhongKham> activeRooms) {
         if (activeRooms == null || activeRooms.isEmpty()) return null;
         List<PhongKham> options = activeRooms.stream()
@@ -104,6 +105,7 @@ public class TransferPhongSelectHopThoai extends JDialog {
         return dlg.getSelectedRoom() == null ? null : roomAt(options, dlg.cboRoom.getSelectedIndex());
     }
 
+    // Chuyển phòng khám mô hình dữ liệu
     static DefaultComboBoxModel<String> transferRoomModel(List<PhongKham> rooms) {
         DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();
         for (PhongKham room : rooms) {
@@ -112,10 +114,12 @@ public class TransferPhongSelectHopThoai extends JDialog {
         }
         return model;
     }
+    // Xử lý phòng khám tại
     static PhongKham roomAt(List<PhongKham> rooms, int index) {
         return index >= 0 && index < rooms.size() ? rooms.get(index) : null;
     }
 
+    // Chọn phòng khám
     public static String selectRoom(Component parent) {
         Window win = parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
         TransferPhongSelectHopThoai dlg = new TransferPhongSelectHopThoai(win);
@@ -123,6 +127,7 @@ public class TransferPhongSelectHopThoai extends JDialog {
         return dlg.getSelectedRoom();
     }
 
+    // Lấy đang chọn phòng khám
     public String getSelectedRoom() {
         return selectedRoom;
     }

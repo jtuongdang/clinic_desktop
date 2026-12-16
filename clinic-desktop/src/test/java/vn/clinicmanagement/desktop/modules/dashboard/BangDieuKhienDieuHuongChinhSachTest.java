@@ -5,10 +5,10 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.*;
 import vn.clinicmanagement.application.auth.*;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
-import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
+import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.components.ThanhBangNut;
 import vn.clinicmanagement.desktop.core.session.*;
-import vn.clinicmanagement.desktop.modules.home.TrangChuChaoMungManHinh;
+import vn.clinicmanagement.desktop.modules.home.TrangChuChaoMungDesktop;
 
 import javax.swing.*;
 import java.awt.*;
@@ -24,7 +24,10 @@ class BangDieuKhienDieuHuongChinhSachTest {
         System.setProperty("java.awt.headless", "true");
     }
 
-    @AfterEach void clear() { NguoiDungPhien.getInstance().clearSession(); }
+    @AfterEach void clear() {
+        NguoiDungPhien.getInstance().clearSession();
+        vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.setOverrideForTests(null);
+    }
 
     @Test void routesAreAuthorizedAccordingToRoleGrantsAndDeniedWithoutGrants() {
         var adminPolicy = new BangDieuKhienDieuHuongChinhSach(Set.of("HOME", "SYSTEM", "CATALOG"));
@@ -47,9 +50,13 @@ class BangDieuKhienDieuHuongChinhSachTest {
         assertTrue(emptyPolicy.canOpen("help"));
         assertTrue(emptyPolicy.canOpen("exit"));
 
-        var receptionPolicy = new BangDieuKhienDieuHuongChinhSach(Set.of("HOME", "RECEPTION"));
+        var receptionPolicy = new BangDieuKhienDieuHuongChinhSach(Set.of("HOME", "RECEPTION", "PATIENT", "CATALOG", "APPOINTMENT"));
         assertTrue(receptionPolicy.canOpen("home"));
         assertTrue(receptionPolicy.canOpen("reception"));
+        assertFalse(receptionPolicy.canOpen("hr"));
+        assertFalse(receptionPolicy.canOpen("catalog"));
+        assertFalse(receptionPolicy.canOpen("examination"));
+        assertFalse(receptionPolicy.canOpen("management"));
         assertFalse(receptionPolicy.canOpen("treatment"));
         assertFalse(receptionPolicy.canOpen("billing"));
         assertFalse(receptionPolicy.canOpen("pharmacy"));
@@ -58,7 +65,7 @@ class BangDieuKhienDieuHuongChinhSachTest {
 
     @Test void directOpenRetainedTabAndImpersonatedHomePanelAreGuarded() throws Exception {
         // Tải trước ảnh chào mừng bên ngoài Swing, giống tác vụ đăng nhập thực tế.
-        Class.forName(TrangChuChaoMungManHinh.class.getName());
+        Class.forName(TrangChuChaoMungDesktop.class.getName());
         var lifecycle = lifecycle();
         SwingUtilities.invokeAndWait(() -> {
             CardLayout cards = new CardLayout();
@@ -66,16 +73,16 @@ class BangDieuKhienDieuHuongChinhSachTest {
             JPanel tabs = new JPanel();
             var workspace = new MainBangDieuKhienCuaSo.GuardedWorkspace(center, cards, tabs, lifecycle,
                     new BangDieuKhienDieuHuongChinhSach(Set.of("HOME", "EMR", "RECEPTION")));
-            workspace.openView(new CoSoManHinhManHinh("HOME", "Impersonated", "") {
+            workspace.openView(new CoSoManHinhDesktop("HOME", "Impersonated", "") {
                 @Override public void refreshData() { fail("No foreign panel should activate"); }
             });
             assertEquals(0, center.getComponentCount());
-            TrangChuChaoMungManHinh home = new TrangChuChaoMungManHinh();
+            TrangChuChaoMungDesktop home = new TrangChuChaoMungDesktop();
             workspace.openView(home);
             assertEquals(1, center.getComponentCount());
             assertEquals(1, tabs.getComponentCount());
             lifecycle.clear();
-            workspace.openView(new TrangChuChaoMungManHinh());
+            workspace.openView(new TrangChuChaoMungDesktop());
             workspace.activateView("HOME");
             assertEquals(1, center.getComponentCount());
             workspace.disposeViews();
@@ -98,6 +105,9 @@ class BangDieuKhienDieuHuongChinhSachTest {
                 new DaXacThucNguoiDung.RoleChoice(42, "DOCTOR", "Bác sĩ"),
                 new DaXacThucNguoiDung.WorkScopeChoice(11, "Cơ sở tổng hợp", 21, "Khoa tổng hợp"),
                 UUID.randomUUID(), Instant.parse("2026-01-01T00:00:00Z"));
+        vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.setOverrideForTests(
+                new vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.FacilityInfo(
+                        "", "Cơ sở tổng hợp", "", "", ""));
         NguoiDungPhien.getInstance().clearSession();
 
         assertEquals("Bác sĩ đang khám: Synthetic employee\n" +
@@ -118,7 +128,7 @@ class BangDieuKhienDieuHuongChinhSachTest {
         var scope = new DaXacThucNguoiDung.WorkScopeChoice(11, "Cơ sở tổng hợp", 21, "Khoa tổng hợp");
         var lifecycle = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), clock,
-                new KiemToanWriteCongKetNoi() {
+                new KiemToanWriteConnection() {
                     @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { fail("Unexpected transactional audit"); }
                     @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
                     @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) { fail("Unexpected medical audit"); }
@@ -187,7 +197,7 @@ class BangDieuKhienDieuHuongChinhSachTest {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
         var lifecycle = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), Clock.fixed(now, ZoneOffset.UTC),
-                new KiemToanWriteCongKetNoi() {
+                new KiemToanWriteConnection() {
                     @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { fail("No transactional session audit"); }
                     @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
                     @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }

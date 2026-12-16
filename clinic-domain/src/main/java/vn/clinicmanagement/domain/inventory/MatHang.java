@@ -1,14 +1,17 @@
 package vn.clinicmanagement.domain.inventory;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
+import vn.clinicmanagement.domain.inventory.valueobjects.GiaMatHang;
+import vn.clinicmanagement.domain.inventory.valueobjects.NguongTonKho;
+import vn.clinicmanagement.domain.inventory.valueobjects.ThongTinDuocLy;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-public class MatHang extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class MatHang extends BaseEntity<Integer> implements IAggregateRoot {
     private String maItem = "";
     private String tenItem = "";
     private LoaiMatHang loaiItem = LoaiMatHang.THUOC;
@@ -23,6 +26,7 @@ public class MatHang extends CoSoThucThe<Integer> implements ITongHopGoc {
     private boolean hoatDong = true;
 
     // Bổ sung chuẩn Dược lâm sàng & BHYT
+    private boolean thuocBHYT = false;
     private String dangBaoChe = "";
     private String nuocSanXuat = "";
     private String hangSanXuat = "";
@@ -57,6 +61,8 @@ public class MatHang extends CoSoThucThe<Integer> implements ITongHopGoc {
     public void setTonToiDa(BigDecimal tonToiDa) { this.tonToiDa = tonToiDa; }
     public boolean isHoatDong() { return hoatDong; }
     public void setHoatDong(boolean hoatDong) { this.hoatDong = hoatDong; }
+    public boolean isThuocBHYT() { return thuocBHYT; }
+    public void setThuocBHYT(boolean thuocBHYT) { this.thuocBHYT = thuocBHYT; }
 
     public String getDangBaoChe() { return dangBaoChe; }
     public void setDangBaoChe(String dangBaoChe) { this.dangBaoChe = dangBaoChe; }
@@ -69,6 +75,41 @@ public class MatHang extends CoSoThucThe<Integer> implements ITongHopGoc {
 
     public List<DonViTinhQuyDoi> getDonViTinhQuyDois() { return donViTinhQuyDois; }
     public void setDonViTinhQuyDois(List<DonViTinhQuyDoi> donViTinhQuyDois) { this.donViTinhQuyDois = donViTinhQuyDois; }
+    public GiaMatHang getGiaMacDinhVO() {
+        return new GiaMatHang(giaNhapMacDinh, giaBanMacDinh);
+    }
+
+    public void capNhatGiaMacDinh(GiaMatHang gia) {
+        GiaMatHang safe = gia != null ? gia : GiaMatHang.ZERO;
+        this.giaNhapMacDinh = safe.giaNhap();
+        this.giaBanMacDinh = safe.giaBan();
+    }
+
+    public NguongTonKho getNguongTonKho() {
+        return new NguongTonKho(tonToiThieu, tonToiDa);
+    }
+
+    public void capNhatNguongTonKho(NguongTonKho nguong) {
+        if (nguong == null) return;
+        this.tonToiThieu = nguong.tonToiThieu();
+        this.tonToiDa = nguong.tonToiDa();
+    }
+
+    public ThongTinDuocLy getThongTinDuocLy() {
+        return new ThongTinDuocLy(hoatChat, hamLuong, dangBaoChe, quyCachDongGoi, soDangKy, hangSanXuat, nuocSanXuat);
+    }
+
+    public void capNhatThongTinDuocLy(ThongTinDuocLy info) {
+        ThongTinDuocLy safe = info != null ? info : ThongTinDuocLy.EMPTY;
+        this.hoatChat = safe.hoatChat();
+        this.hamLuong = safe.hamLuong();
+        this.dangBaoChe = safe.dangBaoChe() != null ? safe.dangBaoChe() : "";
+        this.quyCachDongGoi = safe.quyCachDongGoi();
+        this.soDangKy = safe.soDangKy() != null ? safe.soDangKy() : "";
+        this.hangSanXuat = safe.hangSanXuat() != null ? safe.hangSanXuat() : "";
+        this.nuocSanXuat = safe.nuocSanXuat() != null ? safe.nuocSanXuat() : "";
+    }
+
     public List<TonKho> getTonKhos() { return tonKhos; }
     public void setTonKhos(List<TonKho> tonKhos) { this.tonKhos = tonKhos; }
 }

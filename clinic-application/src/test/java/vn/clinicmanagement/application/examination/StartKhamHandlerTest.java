@@ -11,12 +11,12 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
@@ -50,7 +50,7 @@ class StartKhamHandlerTest {
     private final List<HeThongKiemToanNhapLieu> transactionalAudits = new ArrayList<>();
     private final List<HeThongKiemToanNhapLieu> independentAudits = new ArrayList<>();
     private ILuotKhamRepository visitRepository;
-    private GiaoDichRanhGioi transactionBoundary;
+    private TransactionBoundary transactionBoundary;
     private StartKhamHandler handler;
 
     @BeforeEach
@@ -74,14 +74,14 @@ class StartKhamHandlerTest {
             }
             return null;
         });
-        transactionBoundary = new GiaoDichRanhGioi() {
+        transactionBoundary = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 transactionCalls.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteCongKetNoi audit = new KiemToanWriteCongKetNoi() {
+        KiemToanWriteConnection audit = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
                 transactionalAudits.add(entry);
@@ -233,6 +233,8 @@ class StartKhamHandlerTest {
 
     private static LuotKham createVisit(TrangThaiLuotKham state) {
         LuotKham result = new LuotKham();
+        result.setMaCoSo(FACILITY_ID);
+        result.setMaKhoa(DEPARTMENT_ID);
         result.setId(VISIT_ID);
         result.setTrangThai(state);
         return result;

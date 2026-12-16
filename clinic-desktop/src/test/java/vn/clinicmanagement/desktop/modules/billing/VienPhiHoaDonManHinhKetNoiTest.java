@@ -5,7 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
@@ -46,16 +46,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class VienPhiHoaDonManHinhKetNoiTest {
 
-    private VienPhiGhepNoiGoc.InMemoryInvoiceRepository invoiceRepo;
-    private VienPhiGhepNoiGoc.InMemoryVisitRepository visitRepo;
+    private VienPhiCompositionRoot.InMemoryInvoiceRepository invoiceRepo;
+    private VienPhiCompositionRoot.InMemoryVisitRepository visitRepo;
     private RecordingAuditPort auditPort;
-    private VienPhiGhepNoiGoc.Services services;
+    private VienPhiCompositionRoot.Services services;
 
     @BeforeEach
     void setUp() {
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("CASHIER");
-        invoiceRepo = new VienPhiGhepNoiGoc.InMemoryInvoiceRepository();
-        visitRepo = new VienPhiGhepNoiGoc.InMemoryVisitRepository();
+        invoiceRepo = new VienPhiCompositionRoot.InMemoryInvoiceRepository();
+        visitRepo = new VienPhiCompositionRoot.InMemoryVisitRepository();
         auditPort = new RecordingAuditPort();
 
         CreateHoaDonHandler createInvoice = new CreateHoaDonHandler(invoiceRepo, visitRepo, auditPort);
@@ -63,7 +63,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         RecordThanhToanHandler recordPayment = new RecordThanhToanHandler(invoiceRepo, auditPort);
         GetBenhNhanCongNoHandler patientDebt = new GetBenhNhanCongNoHandler(invoiceRepo, auditPort);
 
-        services = new VienPhiGhepNoiGoc.Services(createInvoice, getInvoiceByVisit, recordPayment, patientDebt);
+        services = new VienPhiCompositionRoot.Services(createInvoice, getInvoiceByVisit, recordPayment, patientDebt);
     }
 
     @AfterEach
@@ -72,16 +72,69 @@ class VienPhiHoaDonManHinhKetNoiTest {
     }
 
     @Test
+    void departmentFilterCombinesWithPatientSearchAndSurvivesReload() throws Exception {
+        for (int id : List.of(1, 2, 3)) {
+            var invoice = new HoaDon();
+            invoice.setId(id);
+            invoice.setSoHoaDon("HD-KHOA-" + id);
+            invoice.setMaLuotKham(id);
+            invoice.setMaBenhNhan(id);
+            invoice.setMaCoSo(1);
+            invoice.setTongTien(BigDecimal.TEN);
+            invoice.setSoTienBenhNhanChiTra(BigDecimal.TEN);
+            invoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+            invoiceRepo.save(invoice);
+        }
+        var screenServices = services.withScreenRead((visitId, facilityId) -> {
+            if (visitId == 3) return java.util.Optional.empty();
+            return java.util.Optional.of(new vn.clinicmanagement.application.billing.VienPhiManHinhReadConnection.ThongTin(
+                    "BN" + visitId, visitId == 1 ? "NGUYỄN AN" : "TRẦN BÌNH", LocalDate.of(1990, 1, 1),
+                    "M", "", "", visitId == 1 ? "Khoa Dược" : "Khoa Khám Bệnh", "Phòng 1",
+                    "THU_PHI", "DANG_KHAM", LocalDateTime.now(), null, java.util.Map.of()));
+        });
+        var holder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> {
+            holder[0] = new VienPhiHoaDonDesktop(screenServices);
+            holder[0].setVisitIds(List.of(1, 2, 3));
+        });
+        var panel = holder[0];
+        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(() -> {
+            assertEquals(3, panel.getDisplayedInvoices().size());
+            panel.setDepartmentFilter("Khoa Dược");
+            assertEquals(1, panel.getDisplayedInvoices().size());
+            assertEquals(1, panel.getDisplayedInvoices().get(0).visitId());
+            panel.getTxtSearch().setText("NGUYỄN AN");
+            panel.setDepartmentFilter("Khoa Khám Bệnh");
+            assertEquals("NGUYỄN AN", panel.getTxtSearch().getText());
+            assertTrue(panel.getDisplayedInvoices().isEmpty());
+            panel.setDepartmentFilter("Khoa Dược");
+            assertEquals(1, panel.getDisplayedInvoices().size());
+            panel.setVisitIds(List.of(1, 2, 3));
+        });
+        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(() -> {
+            assertEquals(1, panel.getDisplayedInvoices().size());
+            panel.getTxtSearch().setText("");
+            panel.setDepartmentFilter("Khoa Khám Bệnh");
+            assertEquals(1, panel.getDisplayedInvoices().size());
+            assertEquals(2, panel.getDisplayedInvoices().get(0).visitId());
+            panel.setDepartmentFilter("");
+            assertEquals(3, panel.getDisplayedInvoices().size());
+        });
+    }
+
+    @Test
     @DisplayName("BillingCompositionRoot assembles billing handlers cleanly")
     void billingCompositionRootAssemblesBillingHandlersCleanly() {
-        VienPhiGhepNoiGoc root = new VienPhiGhepNoiGoc(invoiceRepo, visitRepo, auditPort);
+        VienPhiCompositionRoot root = new VienPhiCompositionRoot(invoiceRepo, visitRepo, auditPort);
         assertNotNull(root.getCreateInvoiceHandler());
         assertNotNull(root.getGetInvoiceByVisitHandler());
         assertNotNull(root.getRecordPaymentHandler());
         assertNotNull(root.getGetPatientDebtHandler());
         assertNotNull(root.getServices());
 
-        VienPhiGhepNoiGoc.Services defaultServices = VienPhiGhepNoiGoc.createDefault();
+        VienPhiCompositionRoot.Services defaultServices = VienPhiCompositionRoot.createDefault();
         assertNotNull(defaultServices);
         assertNotNull(defaultServices.createInvoice());
         assertNotNull(defaultServices.getInvoiceByVisit());
@@ -92,9 +145,9 @@ class VienPhiHoaDonManHinhKetNoiTest {
     @Test
     @DisplayName("BillingInvoicePanel initializes cleanly without hardcoded sample strings HD26-0001 to HD26-0004")
     void initializesWithoutHardcodedSampleData() throws Exception {
-        VienPhiHoaDonManHinh[] panelHolder = new VienPhiHoaDonManHinh[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonManHinh());
-        VienPhiHoaDonManHinh panel = panelHolder[0];
+        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop());
+        VienPhiHoaDonDesktop panel = panelHolder[0];
         assertNotNull(panel);
 
         // Kiểm tra tất cả text trong các JLabel của panel
@@ -186,9 +239,9 @@ class VienPhiHoaDonManHinhKetNoiTest {
 
         invoiceRepo.save(invoice);
 
-        VienPhiHoaDonManHinh[] panelHolder = new VienPhiHoaDonManHinh[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonManHinh(services));
-        VienPhiHoaDonManHinh panel = panelHolder[0];
+        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services));
+        VienPhiHoaDonDesktop panel = panelHolder[0];
 
         // Tải hóa đơn theo lượt khám 101
         runOnEdtAndWait(() -> panel.loadInvoiceByVisit(visitId));
@@ -246,9 +299,9 @@ class VienPhiHoaDonManHinhKetNoiTest {
 
         invoiceRepo.save(invoice);
 
-        VienPhiHoaDonManHinh[] panelHolder = new VienPhiHoaDonManHinh[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonManHinh(services));
-        VienPhiHoaDonManHinh panel = panelHolder[0];
+        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services));
+        VienPhiHoaDonDesktop panel = panelHolder[0];
 
         runOnEdtAndWait(() -> panel.loadInvoiceByVisit(visitId));
         waitForSwingWorkers(panel, 1000);
@@ -306,13 +359,13 @@ class VienPhiHoaDonManHinhKetNoiTest {
 
         invoiceRepo.save(invoice);
 
-        VienPhiHoaDonManHinh[] panelHolder = new VienPhiHoaDonManHinh[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonManHinh(services) {
+        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services) {
             @Override protected BigDecimal requestPaymentAmount(BigDecimal remaining) {
                 return remaining.min(new BigDecimal("150000"));
             }
         });
-        VienPhiHoaDonManHinh panel = panelHolder[0];
+        VienPhiHoaDonDesktop panel = panelHolder[0];
 
         runOnEdtAndWait(() -> panel.loadInvoiceByVisit(visitId));
         waitForSwingWorkers(panel, 1000);
@@ -354,9 +407,9 @@ class VienPhiHoaDonManHinhKetNoiTest {
         debt.setTrangThai(TrangThaiCongNo.DANG_NO);
         invoiceRepo.saveCongNo(debt);
 
-        VienPhiHoaDonManHinh[] panelHolder = new VienPhiHoaDonManHinh[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonManHinh(services));
-        VienPhiHoaDonManHinh panel = panelHolder[0];
+        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services));
+        VienPhiHoaDonDesktop panel = panelHolder[0];
 
         runOnEdtAndWait(() -> panel.loadPatientDebt(patientId));
         waitForSwingWorkers(panel, 1000);
@@ -370,9 +423,9 @@ class VienPhiHoaDonManHinhKetNoiTest {
     @Test
     @DisplayName("Handles empty visit gracefully without crashing or showing dummy data")
     void handlesEmptyStateGracefully() throws Exception {
-        VienPhiHoaDonManHinh[] panelHolder = new VienPhiHoaDonManHinh[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonManHinh(services));
-        VienPhiHoaDonManHinh panel = panelHolder[0];
+        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services));
+        VienPhiHoaDonDesktop panel = panelHolder[0];
 
         runOnEdtAndWait(() -> panel.loadInvoiceByVisit(999999));
         waitForSwingWorkers(panel, 1000);
@@ -425,8 +478,8 @@ class VienPhiHoaDonManHinhKetNoiTest {
                 UUID.randomUUID(),
                 java.time.Instant.now()));
 
-        vn.clinicmanagement.application.reception.TiepDonHangDoiCongKetNoi facilityQueuePort =
-                new vn.clinicmanagement.application.reception.TiepDonHangDoiCongKetNoi() {
+        vn.clinicmanagement.application.reception.TiepDonHangDoiConnection facilityQueuePort =
+                new vn.clinicmanagement.application.reception.TiepDonHangDoiConnection() {
                     @Override
                     public LuotKham registerVisit(int pId, int fId, int dId, int rId, String rt, String rs,
                                                   vn.clinicmanagement.domain.common.enums.DoiTuongKham pt, boolean pr, int cb) {
@@ -455,9 +508,9 @@ class VienPhiHoaDonManHinhKetNoiTest {
                     }
                 };
 
-        VienPhiHoaDonManHinh[] panelHolder = new VienPhiHoaDonManHinh[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonManHinh(services, null, facilityQueuePort));
-        VienPhiHoaDonManHinh panel = panelHolder[0];
+        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services, null, facilityQueuePort));
+        VienPhiHoaDonDesktop panel = panelHolder[0];
 
         runOnEdtAndWait(panel::onShow);
         waitForSwingWorkers(panel, 1000);
@@ -518,16 +571,16 @@ class VienPhiHoaDonManHinhKetNoiTest {
 
         var servicesWithScreenRead = services.withScreenRead((visitId, facilityId) -> {
             if (visitId == 501) {
-                return java.util.Optional.of(new vn.clinicmanagement.application.billing.VienPhiManHinhReadCongKetNoi.ThongTin(
+                return java.util.Optional.of(new vn.clinicmanagement.application.billing.VienPhiManHinhReadConnection.ThongTin(
                         "BN501", "NGUYỄN VĂN A", LocalDate.of(1995, 1, 1), "M", "Bắc Ninh", "0900000001",
                         "Khoa Khám Bệnh", "PK 1", "THU_PHI", "DANG_KHAM", LocalDateTime.now(), null, java.util.Map.of()));
             }
             return java.util.Optional.empty(); // Mô phỏng thiếu metadata cho visit 502
         });
 
-        VienPhiHoaDonManHinh[] holder = new VienPhiHoaDonManHinh[1];
-        runOnEdtAndWait(() -> holder[0] = new VienPhiHoaDonManHinh(servicesWithScreenRead));
-        VienPhiHoaDonManHinh panel = holder[0];
+        VienPhiHoaDonDesktop[] holder = new VienPhiHoaDonDesktop[1];
+        runOnEdtAndWait(() -> holder[0] = new VienPhiHoaDonDesktop(servicesWithScreenRead));
+        VienPhiHoaDonDesktop panel = holder[0];
 
         runOnEdtAndWait(() -> panel.setVisitIds(List.of(501, 502)));
         waitForSwingWorkers(panel, 1000);
@@ -566,7 +619,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         }
     }
 
-    private static void waitForSwingWorkers(VienPhiHoaDonManHinh panel, int timeoutMs) throws InterruptedException, InvocationTargetException {
+    private static void waitForSwingWorkers(VienPhiHoaDonDesktop panel, int timeoutMs) throws InterruptedException, InvocationTargetException {
         long start = System.currentTimeMillis();
         Thread.sleep(40);
         while (panel.getInFlightWorkersCount() > 0 && System.currentTimeMillis() - start < timeoutMs) {
@@ -591,7 +644,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         return matches;
     }
 
-    private static class RecordingAuditPort implements KiemToanWriteCongKetNoi {
+    private static class RecordingAuditPort implements KiemToanWriteConnection {
         final List<HeThongKiemToanNhapLieu> systemEntries = new ArrayList<>();
 
         @Override

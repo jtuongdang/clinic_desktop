@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.inventory;
 import org.junit.jupiter.api.*;
 import vn.clinicmanagement.infrastructure.persistence.*;
-import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadCongKetNoi.Thuoc;
+import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadConnection.Thuoc;
 import java.sql.*;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class DanhMucThuocSQLTest {
  @Test void metadataMigrationScopeAndVersionAreVerifiedWithRollback()throws Exception{
   Assumptions.assumeTrue(Boolean.getBoolean("clinic.pharmacy.sql"));
-  try(var c=CoSoDuLieuKetNoi.getConnection()){
-   c.setAutoCommit(false);var uow=new JdbcUnitOfWork();var tx=new JdbcGiaoDichQuanLy(uow);
+  try(var c=SqlConnection.getConnection()){
+   c.setAutoCommit(false);var tx=new JdbcGiaoDichQuanLy();
    var field=JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection");field.setAccessible(true);
    @SuppressWarnings("unchecked") ThreadLocal<Connection> current=(ThreadLocal<Connection>)field.get(tx);current.set(c);
    try{
@@ -20,7 +20,7 @@ class DanhMucThuocSQLTest {
     int facility,warehouse,employee;try(var stmt=c.createStatement();var rs=stmt.executeQuery("SELECT TOP 1 id,maCoSo,(SELECT TOP 1 id FROM NhanVien WHERE isDeleted=0) employee FROM Kho WHERE isDeleted=0")){assertTrue(rs.next());warehouse=rs.getInt(1);facility=rs.getInt(2);employee=rs.getInt(3);}
     String code="DIR-"+UUID.randomUUID().toString().substring(0,8);int id;
     try(var ps=c.prepareStatement("INSERT INTO Item(maItem,tenItem,loaiItem,donViCoBan,nhomThuoc,thuocBHYT) OUTPUT INSERTED.id VALUES (?,N'Thuốc kiểm thử','THUOC',N'Viên',N'Thuốc Hô Hấp',NULL)")){ps.setString(1,code);try(var rs=ps.executeQuery()){assertTrue(rs.next());id=rs.getInt(1);}}
-    var repo=new NhaThuocDanhSachRepository(new JdbcKetNoiNhaCungCap(tx));
+    var repo=new NhaThuocDanhSachRepository(new JdbcConnectionProvider(tx));
     var drug=repo.getDrugDirectory(facility,warehouse).stream().filter(d->d.id()==id).findFirst().orElseThrow();
     assertNull(drug.insured());assertEquals("Thuốc Hô Hấp",drug.group());
     assertTrue(repo.getDrugDirectory(99999999,null).isEmpty());assertTrue(repo.getDrugDirectory(facility,99999999).isEmpty());

@@ -2,24 +2,24 @@ package vn.clinicmanagement.application.attendance.adjust;
 
 import vn.clinicmanagement.application.attendance.ChamCongKiemToanNhapLieu;
 import vn.clinicmanagement.application.attendance.ChamCongRepository;
-import vn.clinicmanagement.application.attendance.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.attendance.KiemToanWriteConnection;
 
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChamCong;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDieuChinhChamCong;
-import vn.clinicmanagement.domain.identity.CaTruc;
-import vn.clinicmanagement.domain.identity.ChamCong;
-import vn.clinicmanagement.domain.identity.DieuChinhChamCong;
-import vn.clinicmanagement.domain.identity.LichLamViec;
+import vn.clinicmanagement.domain.attendance.CaTruc;
+import vn.clinicmanagement.domain.attendance.ChamCong;
+import vn.clinicmanagement.domain.attendance.DieuChinhChamCong;
+import vn.clinicmanagement.domain.attendance.LichLamViec;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Locale;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -33,15 +33,15 @@ public final class AdjustChamCongHandler implements CommandHandler<AdjustChamCon
     private static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "HR_ADMIN");
 
     private final ChamCongRepository repository;
-    private final KiemToanWriteCongKetNoi auditWritePort;
+    private final KiemToanWriteConnection auditWritePort;
 
-    public AdjustChamCongHandler(ChamCongRepository repository, KiemToanWriteCongKetNoi auditWritePort) {
+    public AdjustChamCongHandler(ChamCongRepository repository, KiemToanWriteConnection auditWritePort) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }
 
-    public AdjustChamCongHandler(ChamCongRepository repository, vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi systemAuditPort) {
-        this(repository, new KiemToanWriteCongKetNoi() {
+    public AdjustChamCongHandler(ChamCongRepository repository, vn.clinicmanagement.application.audit.KiemToanWriteConnection systemAuditPort) {
+        this(repository, new KiemToanWriteConnection() {
             @Override
             public void recordAudit(ChamCongKiemToanNhapLieu entry) {
                 // Adapter cho system audit port nếu được truyền vào
@@ -182,7 +182,6 @@ public final class AdjustChamCongHandler implements CommandHandler<AdjustChamCon
     }
 
     private boolean isRoleAllowed(String roleCode) {
-        if (roleCode == null) return false;
-        return ALLOWED_ROLES.contains(roleCode.trim().toUpperCase(Locale.ROOT));
+        return HandlerQuyenHoTro.isRoleAllowed(roleCode, ALLOWED_ROLES);
     }
 }

@@ -5,8 +5,9 @@ import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
 import vn.clinicmanagement.domain.repositories.IHeThongRepository;
 import vn.clinicmanagement.domain.system.MaTranPhanQuyen;
 import vn.clinicmanagement.domain.system.ThamSoHeThong;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
+import vn.clinicmanagement.infrastructure.persistence.support.StatementGanHoTro;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -18,12 +19,10 @@ import java.util.List;
 import java.util.Optional;
 
 public final class HeThongRepository implements IHeThongRepository {
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
 
-    public HeThongRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
+    public HeThongRepository(JdbcConnectionProvider connections) {
         this.connections = connections;
-        this.unitOfWork = unitOfWork;
     }
 
     @Override
@@ -31,7 +30,7 @@ public final class HeThongRepository implements IHeThongRepository {
         String sql = "SELECT id, maVaiTro, phanHe, hanhDong, phamViDuLieu, duocPhep, "
                 + "version, createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy "
                 + "FROM MaTranPhanQuyen WHERE maVaiTro=? AND isDeleted=0";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement statement = lease.connection().prepareStatement(sql)) {
             statement.setInt(1, roleId);
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -69,7 +68,7 @@ public final class HeThongRepository implements IHeThongRepository {
     @Override
     public Optional<String> getSystemParameterValue(String key) {
         String sql = "SELECT giaTri FROM ThamSoHeThong WHERE maThamSo=? AND isDeleted=0";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement statement = lease.connection().prepareStatement(sql)) {
             statement.setString(1, key);
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -84,7 +83,7 @@ public final class HeThongRepository implements IHeThongRepository {
     public List<ThamSoHeThong> getAllSystemParameters() {
         String sql = "SELECT id, maThamSo, tenThamSo, giaTri, moTa, version, createdAt, updatedAt "
                 + "FROM ThamSoHeThong WHERE isDeleted=0 ORDER BY maThamSo";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
+        try (JdbcConnectionProvider.Lease lease = connections.acquire();
              PreparedStatement statement = lease.connection().prepareStatement(sql);
              ResultSet resultSet = statement.executeQuery()) {
             List<ThamSoHeThong> list = new ArrayList<>();
@@ -109,18 +108,32 @@ public final class HeThongRepository implements IHeThongRepository {
     @Override
     public void updateSystemParameter(String key, String value, Integer updatedBy) {
         String sql = "UPDATE ThamSoHeThong SET giaTri=?, updatedAt=GETDATE(), updatedBy=? WHERE maThamSo=? AND isDeleted=0";
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
-             PreparedStatement statement = lease.connection().prepareStatement(sql)) {
+        JdbcTemplateHoTro.executeUpdate(connections, sql, statement -> {
             statement.setString(1, value);
-            if (updatedBy != null) {
-                statement.setInt(2, updatedBy);
-            } else {
-                statement.setNull(2, java.sql.Types.INTEGER);
-            }
+            StatementGanHoTro.setNullableInt(statement, 2, updatedBy);
             statement.setString(3, key);
-            statement.executeUpdate();
-        } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi cập nhật tham số hệ thống.", ex);
-        }
+        }, "Lỗi cập nhật tham số hệ thống.");
+    }
+
+    @Override
+    public Optional<String> getFacilityName(int facilityId) {
+        if (facilityId <= 0) return Optional.empty();
+        String sql = "SELECT tenCoSo FROM dbo.CoSo WHERE id=? AND isDeleted=0 AND hoatDong=1";
+        return JdbcTemplateHoTro.queryOne(connections, sql, statement -> statement.setInt(1, facilityId),
+                resultSet -> resultSet.getString("tenCoSo"), "Lỗi truy cập tên cơ sở.");
+    }
+
+    @Override
+    public void updateFacilityName(int facilityId, String name, Integer updatedBy) {
+        if (facilityId <= 0) throw new IllegalArgumentException("Mã cơ sở phải lớn hơn 0.");
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("Tên cơ sở không được để trống.");
+        String sql = "UPDATE dbo.CoSo SET tenCoSo=?, updatedAt=SYSDATETIME(), updatedBy=?, version=version+1 "
+                + "WHERE id=? AND isDeleted=0 AND hoatDong=1";
+        int updated = JdbcTemplateHoTro.executeUpdate(connections, sql, statement -> {
+            statement.setString(1, name.trim());
+            StatementGanHoTro.setNullableInt(statement, 2, updatedBy);
+            statement.setInt(3, facilityId);
+        }, "Lỗi cập nhật tên cơ sở.");
+        if (updated != 1) throw new IllegalStateException("Cơ sở không tồn tại hoặc không còn hoạt động.");
     }
 }

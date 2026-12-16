@@ -2,14 +2,14 @@ package vn.clinicmanagement.desktop.core.session;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
@@ -207,13 +207,13 @@ class PhienVongDoiDichVuTest {
         java.util.UUID activeId = java.util.UUID.fromString(session.getSessionId());
         clock.advance(Duration.ofMinutes(15));
 
-        HoatDongPhienCongKetNoi.ActiveSession locked = lifecycle.findActiveSession(activeId).orElseThrow();
+        HoatDongPhienConnection.ActiveSession locked = lifecycle.findActiveSession(activeId).orElseThrow();
         assertFalse(locked.active());
         assertFalse(locked.unlocked());
         assertTrue(locked.notExpired());
 
         clock.advance(Duration.ofHours(12).minusMinutes(15));
-        HoatDongPhienCongKetNoi.ActiveSession expired = lifecycle.findActiveSession(activeId).orElseThrow();
+        HoatDongPhienConnection.ActiveSession expired = lifecycle.findActiveSession(activeId).orElseThrow();
         assertFalse(expired.active());
         assertFalse(expired.unlocked());
         assertFalse(expired.notExpired());
@@ -256,7 +256,7 @@ class PhienVongDoiDichVuTest {
         AtomicBoolean auditRanOnEdt = new AtomicBoolean(true);
         AtomicReference<HeThongKiemToanNhapLieu> capturedEntry = new AtomicReference<>();
 
-        KiemToanWriteCongKetNoi blockingAuditPort = new KiemToanWriteCongKetNoi() {
+        KiemToanWriteConnection blockingAuditPort = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
                 throw new AssertionError("Session transitions must use appendIndependently");
@@ -480,7 +480,7 @@ class PhienVongDoiDichVuTest {
         return new DaXacThucNguoiDung(id, "synthetic." + id, "Nhân viên mẫu", roles, scopes);
     }
 
-    private static class AuditRecorder implements KiemToanWriteCongKetNoi {
+    private static class AuditRecorder implements KiemToanWriteConnection {
         private final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
         private RuntimeException failure;
 

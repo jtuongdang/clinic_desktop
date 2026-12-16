@@ -1,5 +1,6 @@
 package vn.clinicmanagement.desktop.core.docx;
 
+import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.patient.BenhNhan;
 import vn.clinicmanagement.domain.prescription.ChiTietDonThuoc;
@@ -28,8 +29,10 @@ public class DOCXExportDichVu {
         DOCXTaiLieu doc = new DOCXTaiLieu();
 
         // 1. Header cơ sở khám chữa bệnh
-        doc.addParagraph(clinicName != null ? clinicName.toUpperCase() : "PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC", true, false, "left", 22);
-        doc.addParagraph("Khoa Khám Bệnh - Bàn Khám Bác Sĩ", false, true, "left", 20);
+        ThongTinCoSoIn.FacilityInfo facility = ThongTinCoSoIn.current();
+        String effectiveClinic = facility.upperFacilityName();
+        doc.addParagraph(effectiveClinic, true, false, "left", 22);
+        doc.addParagraph(facility.subHeader(), false, true, "left", 20);
         doc.addParagraph("--------------------------------------------------------------------------------", false, false, "center", 18);
 
         // 2. Tiêu đề đơn thuốc
@@ -38,21 +41,21 @@ public class DOCXExportDichVu {
         doc.addParagraph("", false, false, "left", 14);
 
         // 3. Thông tin hành chính bệnh nhân
-        String fullName = (patient != null) ? patient.getHoTen() : "Nguyễn Văn A";
-        String ageStr = (patient != null) ? String.valueOf(patient.getTuoi()) : "30";
-        String genderStr = (patient != null && patient.getGioiTinh() != null) ? patient.getGioiTinh().getDescription() : "Nam";
+        String fullName = (patient != null && patient.getHoTen() != null) ? patient.getHoTen() : "---";
+        String ageStr = (patient != null) ? String.valueOf(patient.getTuoi()) : "---";
+        String genderStr = (patient != null && patient.getGioiTinh() != null) ? patient.getGioiTinh().getDescription() : "---";
         String address = (patient != null && patient.getDiaChi() != null) ? patient.getDiaChi() : "---";
         String cccd = (patient != null && patient.getSoCCCD() != null) ? patient.getSoCCCD() : "---";
-        String bnCode = (patient != null && patient.getMaBenhNhanFormat() != null && !patient.getMaBenhNhanFormat().isBlank()) 
-                ? patient.getMaBenhNhanFormat() : ("BN-" + (patient != null ? patient.getId() : "001"));
+        String bnCode = (patient != null && patient.getMaBenhNhanFormat() != null && !patient.getMaBenhNhanFormat().isBlank())
+                ? patient.getMaBenhNhanFormat() : (patient != null ? "BN-" + patient.getId() : "---");
 
         doc.addKeyValueParagraph("Họ và tên người bệnh", fullName + "    |    Mã BN: " + bnCode);
-        doc.addKeyValueParagraph("Tuổi", ageStr + " tuổi    |    Giới tính: " + genderStr);
+        doc.addKeyValueParagraph("Tuổi", (patient != null ? ageStr + " tuổi" : "---") + "    |    Giới tính: " + genderStr);
         doc.addKeyValueParagraph("Số CCCD/Định danh", cccd);
         doc.addKeyValueParagraph("Địa chỉ", address);
 
-        String diagnosis = (visit != null && !visit.getChanDoans().isEmpty()) 
-                ? visit.getChanDoans().get(0).getChanDoanText() : "Chẩn đoán xác định";
+        String diagnosis = (visit != null && !visit.getChanDoans().isEmpty())
+                ? visit.getChanDoans().get(0).getChanDoanText() : "---";
         doc.addKeyValueParagraph("Chẩn đoán", diagnosis);
         doc.addParagraph("", false, false, "left", 14);
 
@@ -81,8 +84,7 @@ public class DOCXExportDichVu {
                 table.addRow(String.valueOf(i + 1), itemName, donVi, qty, cachDung);
             }
         } else {
-            table.addRow("1", "Paracetamol 500mg", "Viên", "10", "Uống khi sốt > 38.5 độ");
-            table.addRow("2", "Amoxicillin 500mg", "Viên", "14", "Uống ngày 2 lần, mỗi lần 1 viên sau ăn");
+            table.addRow("---", "Chưa có thuốc chỉ định", "---", "0", "---");
         }
         doc.addTable(table);
         doc.addParagraph("", false, false, "left", 14);
@@ -110,41 +112,44 @@ public class DOCXExportDichVu {
     public DOCXTaiLieu buildOutpatientMedicalRecordDocx(BenhNhan patient, LuotKham visit, String clinicName, String doctorName) {
         DOCXTaiLieu doc = new DOCXTaiLieu();
 
-        doc.addParagraph(clinicName != null ? clinicName.toUpperCase() : "PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC", true, false, "left", 22);
+        String effectiveClinic = ThongTinCoSoIn.current().upperFacilityName();
+        doc.addParagraph(effectiveClinic, true, false, "left", 22);
         doc.addTitle("BỆNH ÁN NGOẠI TRÚ");
         doc.addParagraph("(Mẫu số 01/BV - Ban hành theo quy định Bộ Y Tế)", false, true, "center", 20);
         doc.addParagraph("", false, false, "left", 14);
 
         // I. Phần Hành Chính
         doc.addHeading1("I. HÀNH CHÍNH");
-        doc.addKeyValueParagraph("1. Họ và tên người bệnh", patient != null ? patient.getHoTen().toUpperCase() : "NGUYỄN VĂN A");
+        String patientName = (patient != null && patient.getHoTen() != null && !patient.getHoTen().isBlank())
+                ? patient.getHoTen().toUpperCase() : "---";
+        doc.addKeyValueParagraph("1. Họ và tên người bệnh", patientName);
         doc.addKeyValueParagraph("2. Ngày sinh", (patient != null && patient.getNgaySinh() != null) ? patient.getNgaySinh().format(DATE_FMT) : "---");
         doc.addKeyValueParagraph("3. Giới tính", (patient != null && patient.getGioiTinh() != null) ? patient.getGioiTinh().getDescription() : "---");
-        doc.addKeyValueParagraph("4. Dân tộc", patient != null ? patient.getDanToc() : "Kinh");
-        doc.addKeyValueParagraph("5. Nghề nghiệp", patient != null ? patient.getNgheNghiep() : "---");
-        doc.addKeyValueParagraph("6. Địa chỉ", patient != null ? patient.getDiaChi() : "---");
-        doc.addKeyValueParagraph("7. Đối tượng", visit != null ? visit.getDoiTuongKham().getDescription() : "Viện phí");
+        doc.addKeyValueParagraph("4. Dân tộc", (patient != null && patient.getDanToc() != null) ? patient.getDanToc() : "---");
+        doc.addKeyValueParagraph("5. Nghề nghiệp", (patient != null && patient.getNgheNghiep() != null) ? patient.getNgheNghiep() : "---");
+        doc.addKeyValueParagraph("6. Địa chỉ", (patient != null && patient.getDiaChi() != null) ? patient.getDiaChi() : "---");
+        doc.addKeyValueParagraph("7. Đối tượng", (visit != null && visit.getDoiTuongKham() != null) ? visit.getDoiTuongKham().getDescription() : "---");
 
         // II. Lý Do Đến Khám & Bệnh Sử
         doc.addHeading1("II. LÝ DO ĐẾN KHÁM VÀ BỆNH SỬ");
-        doc.addKeyValueParagraph("1. Lý do vào viện", visit != null ? visit.getLyDoKham() : "");
-        doc.addKeyValueParagraph("2. Quá trình bệnh lý", (visit != null && !visit.getQuaTrinhBenhLy().isBlank()) ? visit.getQuaTrinhBenhLy() : "Khởi phát bệnh 2 ngày trước, triệu chứng tăng dần.");
-        doc.addKeyValueParagraph("3. Tiền sử bản thân", (visit != null && !visit.getTienSuBanThan().isBlank()) ? visit.getTienSuBanThan() : "Chưa phát hiện bệnh mạn tính.");
-        doc.addKeyValueParagraph("4. Tiền sử gia đình", (visit != null && !visit.getTienSuGiaDinh().isBlank()) ? visit.getTienSuGiaDinh() : "Khỏe mạnh.");
+        doc.addKeyValueParagraph("1. Lý do vào viện", (visit != null && visit.getLyDoKham() != null) ? visit.getLyDoKham() : "");
+        doc.addKeyValueParagraph("2. Quá trình bệnh lý", nonBlankOrDefault(visit != null ? visit.getQuaTrinhBenhLy() : null, "---"));
+        doc.addKeyValueParagraph("3. Tiền sử bản thân", nonBlankOrDefault(visit != null ? visit.getTienSuBanThan() : null, "---"));
+        doc.addKeyValueParagraph("4. Tiền sử gia đình", nonBlankOrDefault(visit != null ? visit.getTienSuGiaDinh() : null, "---"));
 
         // III. Khám Bệnh
         doc.addHeading1("III. KHÁM BỆNH");
-        doc.addKeyValueParagraph("1. Khám toàn thân", (visit != null && !visit.getKhamToanThan().isBlank()) ? visit.getKhamToanThan() : "Bệnh nhân tỉnh táo, tiếp xúc tốt, da niêm mạc hồng hào.");
-        doc.addKeyValueParagraph("2. Khám các bộ phận", (visit != null && !visit.getKhamBoPhan().isBlank()) ? visit.getKhamBoPhan() : "Tim đều, phổi trong không rale, bụng mềm.");
-        doc.addKeyValueParagraph("3. Tóm tắt bệnh án", (visit != null && !visit.getTomTatBenhAn().isBlank()) ? visit.getTomTatBenhAn() : "Bệnh nhân nam vào viện vì triệu chứng điển hình.");
+        doc.addKeyValueParagraph("1. Khám toàn thân", nonBlankOrDefault(visit != null ? visit.getKhamToanThan() : null, "---"));
+        doc.addKeyValueParagraph("2. Khám các bộ phận", nonBlankOrDefault(visit != null ? visit.getKhamBoPhan() : null, "---"));
+        doc.addKeyValueParagraph("3. Tóm tắt bệnh án", nonBlankOrDefault(visit != null ? visit.getTomTatBenhAn() : null, "---"));
 
         // IV. Chẩn Đoán & Điều Trị
         doc.addHeading1("IV. CHẨN ĐOÁN VÀ ĐIỀU TRỊ");
-        String diagnosis = (visit != null && !visit.getChanDoans().isEmpty()) ? visit.getChanDoans().get(0).getChanDoanText() : "Chẩn đoán xác định";
+        String diagnosis = (visit != null && !visit.getChanDoans().isEmpty()) ? visit.getChanDoans().get(0).getChanDoanText() : "---";
         doc.addKeyValueParagraph("1. Chẩn đoán xác định", diagnosis);
-        doc.addKeyValueParagraph("2. Hướng điều trị", (visit != null && !visit.getHuongDieuTri().isBlank()) ? visit.getHuongDieuTri() : "Điều trị ngoại trú theo đơn thuốc.");
-        doc.addKeyValueParagraph("3. Kết quả điều trị", (visit != null && visit.getKetQuaDieuTri() != null) ? visit.getKetQuaDieuTri().getDescription() : "Đỡ / Giảm");
-        doc.addKeyValueParagraph("4. Hướng xử trí", (visit != null && visit.getHuongXuTri() != null) ? visit.getHuongXuTri().getDescription() : "Cho về toa");
+        doc.addKeyValueParagraph("2. Hướng điều trị", nonBlankOrDefault(visit != null ? visit.getHuongDieuTri() : null, "---"));
+        doc.addKeyValueParagraph("3. Kết quả điều trị", (visit != null && visit.getKetQuaDieuTri() != null) ? visit.getKetQuaDieuTri().getDescription() : "---");
+        doc.addKeyValueParagraph("4. Hướng xử trí", (visit != null && visit.getHuongXuTri() != null) ? visit.getHuongXuTri().getDescription() : "---");
 
         // Chữ ký
         doc.addParagraph("\n", false, false, "left", 14);
@@ -159,7 +164,8 @@ public class DOCXExportDichVu {
      */
     public DOCXTaiLieu buildAppointmentSlipDocx(BenhNhan patient, LuotKham visit, String clinicName, String doctorName) {
         DOCXTaiLieu doc = new DOCXTaiLieu();
-        doc.addParagraph(clinicName != null ? clinicName.toUpperCase() : "PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC", true, false, "left", 22);
+        String effectiveClinic = ThongTinCoSoIn.current().upperFacilityName();
+        doc.addParagraph(effectiveClinic, true, false, "left", 22);
         doc.addTitle("GIẤY HẸN KHÁM LẠI");
         doc.addParagraph("", false, false, "left", 14);
 
@@ -176,5 +182,10 @@ public class DOCXExportDichVu {
 
         doc.addParagraph("\n\nLưu ý: Bệnh nhân vui lòng mang theo Giấy hẹn này và Đơn thuốc khi đi tái khám.", false, true, "center", 20);
         return doc;
+    }
+
+    // Xử lý không trống hoặc mặc định
+    private static String nonBlankOrDefault(String value, String fallback) {
+        return (value != null && !value.isBlank()) ? value : fallback;
     }
 }

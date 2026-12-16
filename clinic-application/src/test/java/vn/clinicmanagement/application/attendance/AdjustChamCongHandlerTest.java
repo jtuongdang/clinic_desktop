@@ -11,10 +11,10 @@ import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChamCong;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDieuChinhChamCong;
-import vn.clinicmanagement.domain.identity.CaTruc;
-import vn.clinicmanagement.domain.identity.ChamCong;
-import vn.clinicmanagement.domain.identity.DieuChinhChamCong;
-import vn.clinicmanagement.domain.identity.LichLamViec;
+import vn.clinicmanagement.domain.attendance.CaTruc;
+import vn.clinicmanagement.domain.attendance.ChamCong;
+import vn.clinicmanagement.domain.attendance.DieuChinhChamCong;
+import vn.clinicmanagement.domain.attendance.LichLamViec;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AdjustChamCongHandlerTest {
 
     private InBoNhoChamCongRepository repository;
-    private GhiNhanChamCongKiemToanCongKetNoi auditPort;
+    private GhiNhanChamCongKiemToanConnection auditPort;
     private AdjustChamCongHandler handler;
 
     private ChamCong existingAttendance;
@@ -38,7 +38,7 @@ class AdjustChamCongHandlerTest {
     @BeforeEach
     void setUp() {
         repository = new InBoNhoChamCongRepository();
-        auditPort = new GhiNhanChamCongKiemToanCongKetNoi();
+        auditPort = new GhiNhanChamCongKiemToanConnection();
         handler = new AdjustChamCongHandler(repository, auditPort);
 
         // Tạo ca và lịch

@@ -47,8 +47,8 @@ class GetPhieuDangKyKhamHandlerTest {
             var employees=(INhanVienRepository)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{INhanVienRepository.class},(p,m,a)->switch(m.getName()){
                 case "getById"->Optional.of(employee);case "getAssignedRoles"->List.of(role);case "getAssignedWorkScopes"->List.of(new NhanVienWorkPhamVi(3,"TEST",4,"TEST"));default->throw new UnsupportedOperationException();});
             IHeThongRepository system=new IHeThongRepository(){public List<MaTranPhanQuyen> getMatrixByRoleId(int id){return grants;}public Optional<String> getSystemParameterValue(String key){return Optional.empty();}};
-            var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienCongKetNoi.ActiveSession(session,1,2,"RECEPTIONIST",3,4,active,true,true)),employees,system);
-            var audit=(KiemToanWriteCongKetNoi)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{KiemToanWriteCongKetNoi.class},(p,m,a)->{if(auditFails)throw new IllegalStateException("synthetic audit failure");return null;});
+            var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienConnection.ActiveSession(session,1,2,"RECEPTIONIST",3,4,active,true,true)),employees,system);
+            var audit=(KiemToanWriteConnection)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{KiemToanWriteConnection.class},(p,m,a)->{if(auditFails)throw new IllegalStateException("synthetic audit failure");return null;});
             return new GetPhieuDangKyKhamHandler((visit,facility,dept)->{reads++;request=List.of(visit,facility,dept);return present?Optional.of(new PhieuDangKyKhamDuLieu(visit,"TEST","","","","",null,"","","",null,null,null,List.of())):Optional.empty();},auth,audit);
         }
     }

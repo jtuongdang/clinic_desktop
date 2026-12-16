@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.service;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.math.BigDecimal;
 import java.sql.*;
@@ -14,9 +14,60 @@ public final class DichVuChiDinhDocRepository {
     public record ChiDinh(int id, String patient, String service, String doctor, String status, boolean hasInvoice,
                            String invoiceStatus, BigDecimal remaining) {}
 
+    public record ImagingInfo(String patientCode, String gender, java.time.LocalDate birthDate,
+            String address, String subject, String diagnosis, String orderCode, String barcode,
+            java.time.LocalDateTime orderedAt, java.time.LocalDateTime performedAt,
+            java.time.LocalDateTime releasedAt, String department, String room, String performer,
+            BigDecimal quantity, String summary, String conclusion) {}
+
+    public static java.util.Map<Integer, ImagingInfo> loadImagingInfo(int facilityId) throws SQLException {
+        String sql = """
+                SELECT cd.id, bn.maBenhNhanFormat, bn.gioiTinh, bn.ngaySinh, bn.diaChi,
+                       lk.doiTuongKham, COALESCE(diag.chanDoanText, lk.lyDoKham) AS diagnosis,
+                       cd.maPhieuChiDinh, cd.soBarcode, cd.thoiGianChiDinh,
+                       cd.thoiGianThucHien, cd.thoiGianTraKetQua, k.tenKhoa,
+                       p.tenPhong, CONCAT(nv.ho, N' ', nv.ten) AS performer,
+                       cd.soLuong, cd.ketQua, cd.ketLuan
+                FROM dbo.ChiDinhDichVu cd
+                JOIN dbo.DanhMucDichVu dv ON dv.id=cd.maDichVu
+                JOIN dbo.LuotKham lk ON lk.id=cd.maLuotKham
+                JOIN dbo.BenhNhan bn ON bn.id=lk.maBenhNhan AND bn.isDeleted=0
+                LEFT JOIN dbo.Khoa k ON k.id=lk.maKhoa
+                LEFT JOIN dbo.PhongKham p ON p.id=cd.maPhongThucHien
+                LEFT JOIN dbo.NhanVien nv ON nv.id=cd.bacSiThucHien
+                OUTER APPLY (SELECT TOP 1 d.chanDoanText FROM dbo.ChanDoan d
+                             WHERE d.maLuotKham=lk.id AND d.isDeleted=0
+                             ORDER BY d.laChinh DESC, d.id DESC) diag
+                WHERE cd.isDeleted=0 AND lk.isDeleted=0 AND lk.maCoSo=?
+                  AND dv.loaiDichVu IN ('CDHA','CHAN_DOAN_HINH_ANH','DICH_VU_KY_THUAT')
+                """;
+        var result = new java.util.HashMap<Integer, ImagingInfo>();
+        try (var c = SqlConnection.getConnection(); var ps = c.prepareStatement(sql)) {
+            ps.setInt(1, facilityId);
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    var birth = rs.getDate("ngaySinh");
+                    var ordered = rs.getTimestamp("thoiGianChiDinh");
+                    var performed = rs.getTimestamp("thoiGianThucHien");
+                    var released = rs.getTimestamp("thoiGianTraKetQua");
+                    result.put(rs.getInt("id"), new ImagingInfo(rs.getString("maBenhNhanFormat"),
+                            rs.getString("gioiTinh"), birth == null ? null : birth.toLocalDate(),
+                            rs.getString("diaChi"), rs.getString("doiTuongKham"), rs.getString("diagnosis"),
+                            rs.getString("maPhieuChiDinh"), rs.getString("soBarcode"),
+                            ordered == null ? null : ordered.toLocalDateTime(),
+                            performed == null ? null : performed.toLocalDateTime(),
+                            released == null ? null : released.toLocalDateTime(), rs.getString("tenKhoa"),
+                            rs.getString("tenPhong"), rs.getString("performer"), rs.getBigDecimal("soLuong"),
+                            rs.getString("ketQua"), rs.getString("ketLuan")));
+                }
+            }
+        }
+        return result;
+    }
+
     public static List<DichVu> loadCatalog() throws SQLException {
         List<DichVu> catalog = new ArrayList<>();
-        try (var connection = CoSoDuLieuKetNoi.getConnection();
+        try (var connection = SqlConnection.getConnection();
              var statement = connection.prepareStatement(
                      "SELECT id, maDichVu, tenDichVu, loaiDichVu, " +
                      "COALESCE(NULLIF(LTRIM(RTRIM(nhomDichVu)), ''), N'Khác') AS nhomDichVu, " +
@@ -40,7 +91,7 @@ public final class DichVuChiDinhDocRepository {
         if (serviceCode == null || serviceCode.isBlank()) {
             return 0;
         }
-        try (var connection = CoSoDuLieuKetNoi.getConnection();
+        try (var connection = SqlConnection.getConnection();
              var ps = connection.prepareStatement(
                      "SELECT id FROM DanhMucDichVu WHERE maDichVu=? AND hoatDong=1 AND isDeleted=0")) {
             ps.setString(1, serviceCode);
@@ -56,7 +107,7 @@ public final class DichVuChiDinhDocRepository {
 
     public static List<ChiDinh> loadOrders(int facilityId) throws SQLException {
         List<ChiDinh> orders = new ArrayList<>();
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "SELECT cd.id, bn.ho + ' ' + bn.ten AS tenBenhNhan, dv.tenDichVu, " +
                      "       ISNULL(nv.ho + ' ' + nv.ten, N'Bác sĩ điều trị') AS bacSiChiDinh, cd.trangThai, " +

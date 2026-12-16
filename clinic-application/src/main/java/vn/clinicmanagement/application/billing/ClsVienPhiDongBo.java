@@ -24,6 +24,11 @@ public final class ClsVienPhiDongBo {
     }
 
     public KetQua<HoaDon> addCharge(ChiDinhDichVu order, String description, int employeeId, int facilityId) {
+        return addCharge(order, description, BigDecimal.ZERO, false, 0, employeeId, facilityId);
+    }
+
+    public KetQua<HoaDon> addCharge(ChiDinhDichVu order, String description, BigDecimal catalogBhytPrice,
+                                    boolean visitIsBhyt, int bhytRate, int employeeId, int facilityId) {
         var found = editableInvoice(order.getMaLuotKham(), facilityId);
         if (found.isFailure()) return found;
         HoaDon invoice = found.valueOrThrow();
@@ -40,9 +45,28 @@ public final class ClsVienPhiDongBo {
         line.setSoLuong(order.getSoLuong());
         line.setDonGia(order.getDonGia());
         line.setCreatedBy(employeeId);
+        int effectiveRate = resolveCoverageRate(invoice, visitIsBhyt, bhytRate);
+        if (visitIsBhyt && effectiveRate > 0 && catalogBhytPrice != null && catalogBhytPrice.signum() > 0) {
+            line.applyPayerRule("BHYT", order.getDonGia(), catalogBhytPrice, effectiveRate);
+        } else {
+            line.applyPayerRule("THU_PHI", order.getDonGia(), BigDecimal.ZERO, 0);
+        }
         invoice.addChiTiet(line);
         persist(invoice, employeeId);
         return KetQua.success(invoice);
+    }
+
+    private static int resolveCoverageRate(HoaDon invoice, boolean visitIsBhyt, int requestedRate) {
+        if (!visitIsBhyt) return 0;
+        if (requestedRate > 0) return requestedRate;
+        if (invoice != null && invoice.getChiTietHoaDons() != null) {
+            for (ChiTietHoaDon existing : invoice.getChiTietHoaDons()) {
+                if (existing != null && !existing.isDeleted() && existing.getTyLeHuong() > 0) {
+                    return existing.getTyLeHuong();
+                }
+            }
+        }
+        return 80;
     }
 
     public KetQua<HoaDon> cancelCharge(ChiDinhDichVu order, int employeeId, int facilityId) {

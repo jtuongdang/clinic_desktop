@@ -1,8 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.system;
 
 import vn.clinicmanagement.application.audit.KiemToanNhatKyDuLieu;
-import vn.clinicmanagement.application.audit.KiemToanReadCongKetNoi;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanReadConnection;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -14,9 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * JDBC implementation of {@link KiemToanReadCongKetNoi} querying {@code dbo.NhatKyHeThong}.
+ * JDBC implementation of {@link KiemToanReadConnection} querying {@code dbo.NhatKyHeThong}.
  */
-public final class JdbcKiemToanReadRepository implements KiemToanReadCongKetNoi {
+public final class JdbcKiemToanReadRepository implements KiemToanReadConnection {
 
     @FunctionalInterface
     public interface ConnectionSupplier {
@@ -26,11 +26,11 @@ public final class JdbcKiemToanReadRepository implements KiemToanReadCongKetNoi 
     private final ConnectionSupplier connectionSupplier;
 
     public JdbcKiemToanReadRepository() {
-        this(CoSoDuLieuKetNoi::getConnection);
+        this(SqlConnection::getConnection);
     }
 
     public JdbcKiemToanReadRepository(ConnectionSupplier connectionSupplier) {
-        this.connectionSupplier = connectionSupplier != null ? connectionSupplier : CoSoDuLieuKetNoi::getConnection;
+        this.connectionSupplier = connectionSupplier != null ? connectionSupplier : SqlConnection::getConnection;
     }
 
     @Override

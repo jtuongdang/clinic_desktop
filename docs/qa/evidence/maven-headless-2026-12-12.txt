@@ -1,0 +1,32 @@
+12/12/2026 · Regression các mục OPEN-01 đến OPEN-04
+JDK 17 · Maven reactor · java.awt.headless=true
+Không mở giao diện và không kết nối SQL Server.
+
+Lệnh chạy
+env -u DB_CONNECTION_STRING \
+  DB_URL='jdbc:sqlserver://127.0.0.1:1;databaseName=clinic_qa_unavailable;loginTimeout=1;connectRetryCount=0' \
+  JAVA_HOME=$(/usr/libexec/java_home -v 17) \
+  mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true clean verify
+
+Tổng hợp theo module
+Domain | Tests 240 | Failures 0 | Errors 0 | Skipped 0
+Application | Tests 631 | Failures 0 | Errors 0 | Skipped 0
+Infrastructure | Tests 173 | Failures 0 | Errors 0 | Skipped 15
+Desktop | Tests 371 | Failures 0 | Errors 0 | Skipped 6
+
+Tổng số 1415. Đã chạy và đạt 1394. Bỏ qua 21.
+[INFO] BUILD SUCCESS
+
+Các lớp được đối chiếu
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.079 s -- in vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNenTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.096 s -- in vn.clinicmanagement.desktop.modules.doctor.BacSiTramGiaoDienBaoToanTest
+[WARNING] Tests run: 5, Failures: 0, Errors: 0, Skipped: 4, Time elapsed: 0.008 s -- in vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangKetQuaNhapLieuHopThoaiTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in vn.clinicmanagement.infrastructure.persistence.reception.LichHenTiepDonRepositoryTest
+[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 2, Time elapsed: 0 s -- in vn.clinicmanagement.infrastructure.persistence.LichHenChamCongSQLMayChuTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.844 s -- in vn.clinicmanagement.desktop.modules.reports.BaoCaoQuanLyPhieuTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.224 s -- in vn.clinicmanagement.desktop.modules.reports.BaoCaoThongKeBoCucTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.784 s -- in vn.clinicmanagement.desktop.modules.reports.PhongKhamBaoCaoManHinhKetNoiTest
+
+4 test cần JDialog native của CLS được báo SKIPPED trong headless.
+Các assertion mới ở test JDBC của lịch hẹn đã biên dịch và cần SQL Server QA để chạy.
+Test CSV ghi vào thư mục tạm; test điều khiển Swing tạo component mà không mở cửa sổ.

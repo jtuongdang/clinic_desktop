@@ -2,7 +2,7 @@ package vn.clinicmanagement.desktop.modules.system.services;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import vn.clinicmanagement.desktop.modules.system.HeThongCauHinhManHinh;
+import vn.clinicmanagement.desktop.modules.system.HeThongCauHinhDesktop;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.service.DanhMucDichVu;
 import javax.swing.*;
@@ -20,7 +20,7 @@ class DanhSachDichVuKyThuatTest {
     @Test void systemOpensServiceScreenByItemNameAfterFiltering()throws Exception {
         SwingUtilities.invokeAndWait(()->{
             AtomicInteger calls=new AtomicInteger();
-            var parent=new HeThongCauHinhManHinh(new HeThongCauHinhManHinh.InMemorySystemRepository(),calls::incrementAndGet);
+            var parent=new HeThongCauHinhDesktop(new HeThongCauHinhDesktop.InMemorySystemRepository(),calls::incrementAndGet);
             parent.getSearchField().setText("Dịch Vụ Kỹ Thuật");assertEquals(1,parent.getTable().getRowCount());
             parent.getTable().setRowSelectionInterval(0,0);
             parent.getTable().getActionMap().get("openManagementItem").actionPerformed(new ActionEvent(parent,0,"open"));
@@ -29,7 +29,7 @@ class DanhSachDichVuKyThuatTest {
     }
     @Test void keepsReferenceProportionsAndSevenReadableHeaders()throws Exception {
         SwingUtilities.invokeAndWait(()->{
-            var panel=new DanhSachDichVuKyThuatManHinh(List::of,new DichVuThuTuLuuTru(directory.resolve("order.xml")));
+            var panel=new DanhSachDichVuKyThuatDesktop(List::of,new DichVuThuTuLuuTru(directory.resolve("order.xml")));
             var ui=panel.getCatalogUi();
             for(int[]size:new int[][]{{1586,960},{1366,720},{1440,824}}){
                 panel.setSize(size[0],size[1]);layout(panel);double scale=size[0]/1586.0;
@@ -64,7 +64,7 @@ class DanhSachDichVuKyThuatTest {
         assertEquals(List.of(second,first),store.apply(List.of(first,second)));assertEquals(new BigDecimal("25000"),model.entries().get(0).servicePrice());
     }
     @Test void loadsActualCountsAsynchronouslyAndClearsOldRowsOnReadFailure()throws Exception {
-        AtomicInteger invocation=new AtomicInteger();var panel=new DanhSachDichVuKyThuatManHinh(()->{
+        AtomicInteger invocation=new AtomicInteger();var panel=new DanhSachDichVuKyThuatDesktop(()->{
             if(invocation.incrementAndGet()>1)throw new IllegalStateException("synthetic failure");return List.of(item(1,"XN1","Hóa sinh","Urê"));
         },new DichVuThuTuLuuTru(directory.resolve("order.xml")));
         CountDownLatch loaded=new CountDownLatch(1),cleared=new CountDownLatch(1);

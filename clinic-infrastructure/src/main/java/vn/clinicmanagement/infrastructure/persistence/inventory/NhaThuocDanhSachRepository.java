@@ -1,12 +1,17 @@
 package vn.clinicmanagement.infrastructure.persistence.inventory;
-import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadCongKetNoi;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadConnection;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
-public final class NhaThuocDanhSachRepository implements NhaThuocDanhSachReadCongKetNoi {
- private final JdbcKetNoiNhaCungCap connections;
- public NhaThuocDanhSachRepository(JdbcKetNoiNhaCungCap connections){this.connections=Objects.requireNonNull(connections);}
+public final class NhaThuocDanhSachRepository implements NhaThuocDanhSachReadConnection {
+ private static final String CENTRAL_FOR_ORDER = "OUTER APPLY (SELECT TOP(1) destination.id,destination.tenKho FROM dbo.Kho destination "
+  +"WHERE destination.maCoSo=d.maCoSo AND destination.isDeleted=0 AND destination.trangThai='HOAT_DONG' "
+  +"AND destination.loaiKho IN ('KHO_TONG','TONG_HOP') ORDER BY CASE WHEN destination.loaiKho='KHO_TONG' THEN 0 ELSE 1 END,destination.id) central ";
+ private static final String ORDER_WAREHOUSE_JOIN = "LEFT JOIN dbo.Kho k ON k.id=d.maKhoXuat AND k.maCoSo=d.maCoSo "
+  +"AND (d.trangThai IN ('DA_XUAT_HET','HUY') OR (k.isDeleted=0 AND k.trangThai='HOAT_DONG')) ";
+ private final JdbcConnectionProvider connections;
+ public NhaThuocDanhSachRepository(JdbcConnectionProvider connections){this.connections=Objects.requireNonNull(connections);}
  public List<Phieu> getTickets(int facilityId,LocalDateTime from,LocalDateTime to){
   return getTickets(facilityId,from,to,NgayLoc.NGAY_NHAP_XUAT);
  }
@@ -181,15 +186,15 @@ public final class NhaThuocDanhSachRepository implements NhaThuocDanhSachReadCon
    case NGAY_NHAP_XUAT -> "d.ngayKe>=? AND d.ngayKe<?";
    case TONG_HOP -> "((d.ngayKe>=? AND d.ngayKe<?) OR (d.createdAt>=? AND d.createdAt<?))";
   };
-  String sql="SELECT d.id,CONCAT('DT-',d.id) code,d.trangThai,d.createdAt,d.ngayKe,d.maKhoXuat,"
-   +"ISNULL(k.tenKho,N'Kho Thuốc Ngoại Trú') warehouse,"
+  String sql="SELECT d.id,CONCAT('DT-',d.id) code,d.trangThai,d.createdAt,d.ngayKe,COALESCE(k.id,central.id) maKhoXuat,"
+   +"COALESCE(k.tenKho,central.tenKho,N'Chưa có Kho Tổng') warehouse,"
    +"LTRIM(RTRIM(CONCAT(ISNULL(bn.ho,N''),N' ',ISNULL(bn.ten,N'')))) patientName,"
    +"LTRIM(RTRIM(CONCAT(ISNULL(bs.ho,N''),N' ',ISNULL(bs.ten,N'')))) doctorName,"
    +"CONCAT('LK-',d.maLuotKham) visitCode,"
    +"ISNULL((SELECT SUM(c.soLuongKe*c.donGiaKe) FROM ChiTietDonThuoc c WHERE c.maDonThuoc=d.id AND c.isDeleted=0),0) totalAmount,"
    +"CASE WHEN EXISTS(SELECT 1 FROM HoaDon h WHERE h.maLuotKham=d.maLuotKham AND h.isDeleted=0 AND h.trangThai<>'DA_HUY' AND h.daThanhToan>=h.soTienBenhNhanChiTra) THEN 1 ELSE 0 END isPaid "
    +"FROM DonThuoc d JOIN LuotKham lk ON lk.id=d.maLuotKham JOIN BenhNhan bn ON bn.id=lk.maBenhNhan "
-   +"LEFT JOIN NhanVien bs ON bs.id=d.maBacSi LEFT JOIN Kho k ON k.id=d.maKhoXuat "
+   +"LEFT JOIN NhanVien bs ON bs.id=d.maBacSi "+ORDER_WAREHOUSE_JOIN+CENTRAL_FOR_ORDER
    +"WHERE d.maCoSo=? AND d.isDeleted=0 AND "+dateFilter+" "
    +"AND NOT EXISTS(SELECT 1 FROM PhieuXuatKho px WHERE px.maDonThuoc=d.id AND px.isDeleted=0) "
    +"ORDER BY d.ngayKe DESC,d.id DESC";
@@ -259,7 +264,7 @@ public final class NhaThuocDanhSachRepository implements NhaThuocDanhSachReadCon
 
  private Optional<PhieuChiTietDayDu> loadPrescriptionFullDetail(Connection c,int id,int facilityId)throws SQLException{
   String hSql="SELECT d.id,CONCAT('DT-',d.id) code,d.trangThai,d.createdAt,d.ngayKe,d.ngayCapThuoc,"
-   +"ISNULL(d.maKhoXuat,1) whId,ISNULL(k.tenKho,N'Kho Thuốc Ngoại Trú') warehouse,"
+   +"COALESCE(k.id,central.id) whId,COALESCE(k.tenKho,central.tenKho,N'Chưa có Kho Tổng') warehouse,"
    +"LTRIM(RTRIM(CONCAT(ISNULL(bn.ho,N''),N' ',ISNULL(bn.ten,N'')))) patientName,"
    +"LTRIM(RTRIM(CONCAT(ISNULL(bs.ho,N''),N' ',ISNULL(bs.ten,N'')))) doctorName,"
    +"LTRIM(RTRIM(CONCAT(ISNULL(nc.ho,N''),N' ',ISNULL(nc.ten,N'')))) dispenserName,"
@@ -269,7 +274,7 @@ public final class NhaThuocDanhSachRepository implements NhaThuocDanhSachReadCon
    +"(SELECT TOP 1 LTRIM(RTRIM(CONCAT(ISNULL(nv.ho,N''),N' ',ISNULL(nv.ten,N'')))) FROM HoaDon h JOIN PhieuThu pt ON pt.maHoaDon=h.id JOIN NhanVien nv ON nv.id=pt.nguoiThu WHERE h.maLuotKham=d.maLuotKham AND h.isDeleted=0 AND pt.isDeleted=0 ORDER BY pt.id DESC) paidBy "
    +"FROM DonThuoc d JOIN LuotKham lk ON lk.id=d.maLuotKham JOIN BenhNhan bn ON bn.id=lk.maBenhNhan "
    +"LEFT JOIN NhanVien bs ON bs.id=d.maBacSi LEFT JOIN NhanVien nc ON nc.id=d.maNguoiCapThuoc "
-   +"LEFT JOIN Kho k ON k.id=d.maKhoXuat WHERE d.id=? AND d.maCoSo=? AND d.isDeleted=0";
+   +ORDER_WAREHOUSE_JOIN+CENTRAL_FOR_ORDER+"WHERE d.id=? AND d.maCoSo=? AND d.isDeleted=0";
   try(var ps=c.prepareStatement(hSql)){
    ps.setInt(1,id);ps.setInt(2,facilityId);
    try(var rs=ps.executeQuery()){
@@ -306,9 +311,11 @@ public final class NhaThuocDanhSachRepository implements NhaThuocDanhSachReadCon
 
  private Optional<PhieuChiTietDayDu> loadIssueFullDetail(Connection c,int id,int facilityId)throws SQLException{
   String hSql="SELECT p.id,p.soPhieuXuat code,CASE WHEN p.isDeleted=1 THEN 'DA_HUY' ELSE p.trangThaiNoiBo END status,"
-   +"p.createdAt,p.ngayXuat,p.tongTien,k.id whId,k.tenKho warehouse,p.maDonThuoc,ISNULL(p.tenKhachLe,N'') guestName,"
+   +"p.createdAt,p.ngayXuat,p.tongTien,k.id whId,k.tenKho warehouse,p.maDonThuoc,"
+   +"CASE WHEN p.loaiXuat='CHUYEN_KHO' THEN ISNULL(d.tenKho,N'') ELSE ISNULL(p.tenKhachLe,N'') END guestName,"
    +"LTRIM(RTRIM(CONCAT(ISNULL(nv.ho,N''),N' ',ISNULL(nv.ten,N'')))) actorName "
-   +"FROM PhieuXuatKho p JOIN Kho k ON k.id=p.maKhoXuat LEFT JOIN NhanVien nv ON nv.id=p.createdBy "
+   +"FROM PhieuXuatKho p JOIN Kho k ON k.id=p.maKhoXuat LEFT JOIN Kho d ON d.id=p.maKhoNhan AND d.maCoSo=k.maCoSo "
+   +"LEFT JOIN NhanVien nv ON nv.id=p.createdBy "
    +"WHERE p.id=? AND k.maCoSo=?";
   try(var ps=c.prepareStatement(hSql)){
    ps.setInt(1,id);ps.setInt(2,facilityId);
@@ -328,6 +335,21 @@ public final class NhaThuocDanhSachRepository implements NhaThuocDanhSachReadCon
        text(lrs,"donViCoBan"),money(lrs,"stock"),money(lrs,"soLuong"),money(lrs,"soLuong"),
        money(lrs,"donGia"),money(lrs,"amt"),text(lrs,"soDangKy"),text(lrs,"soLo"),exp==null?null:exp.toLocalDate()));
      }}
+    }
+    if(lines.isEmpty()){
+     String cabSql="SELECT i.maItem,i.tenItem,ISNULL(i.hoatChat,N'') hoatChat,i.donViCoBan,"
+      +"ISNULL((SELECT SUM(tk.soLuongTon) FROM TonKho tk WHERE tk.maKho=? AND tk.maItem=d.maItem AND tk.isDeleted=0 AND tk.hanSuDung>=CAST(GETDATE() AS DATE)),0) stock,"
+      +"d.soLuongYeuCau,ISNULL(d.soLuongDuyet,0) soLuongDuyet,ISNULL(i.giaNhapMacDinh,0) donGia,"
+      +"ISNULL(d.soLuongYeuCau,0)*ISNULL(i.giaNhapMacDinh,0) amt,ISNULL(i.soDangKy,N'') soDangKy "
+      +"FROM dbo.TuTrucChuyenKhoDong d JOIN Item i ON i.id=d.maItem WHERE d.maPhieuXuat=? ORDER BY d.id";
+     try(var cps=c.prepareStatement(cabSql)){
+      cps.setInt(1,whId);cps.setInt(2,id);
+      try(var crs=cps.executeQuery()){while(crs.next()){
+       lines.add(new PhieuChiTietDongDayDu(text(crs,"maItem"),text(crs,"tenItem"),text(crs,"hoatChat"),
+        text(crs,"donViCoBan"),money(crs,"stock"),money(crs,"soLuongYeuCau"),money(crs,"soLuongDuyet"),
+        money(crs,"donGia"),money(crs,"amt"),text(crs,"soDangKy"),"",null));
+      }}
+     }
     }
     var total=money(rs,"tongTien");
     String target=text(rs,"guestName");

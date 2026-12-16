@@ -8,12 +8,12 @@ import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
 import vn.clinicmanagement.domain.identity.VaiTro;
@@ -42,16 +42,16 @@ public final class AuthenticateNguoiDungHandler implements CommandHandler<Authen
     private final INhanVienRepository employees;
     private final TaiKhoanDangNhapGioiHanTanSuatLuuTru throttleStore;
     private final MatKhauBoBam passwordHasher;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi auditWritePort;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection auditWritePort;
     private final Clock clock;
 
     public AuthenticateNguoiDungHandler(
             INhanVienRepository employees,
             TaiKhoanDangNhapGioiHanTanSuatLuuTru throttleStore,
             MatKhauBoBam passwordHasher,
-            GiaoDichRanhGioi transactions,
-            KiemToanWriteCongKetNoi auditWritePort,
+            TransactionBoundary transactions,
+            KiemToanWriteConnection auditWritePort,
             Clock clock) {
         this.employees = Objects.requireNonNull(employees, "employees");
         this.throttleStore = Objects.requireNonNull(throttleStore, "throttleStore");

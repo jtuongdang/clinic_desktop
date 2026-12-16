@@ -1,11 +1,11 @@
 package vn.clinicmanagement.infrastructure.persistence.billing;
-import vn.clinicmanagement.application.billing.VienPhiManHinhReadCongKetNoi;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.application.billing.VienPhiManHinhReadConnection;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import java.sql.*;
 import java.util.*;
-public final class VienPhiManHinhRepository implements VienPhiManHinhReadCongKetNoi {
- private final JdbcKetNoiNhaCungCap connections;
- public VienPhiManHinhRepository(JdbcKetNoiNhaCungCap connections){this.connections=connections;}
+public final class VienPhiManHinhRepository implements VienPhiManHinhReadConnection {
+ private final JdbcConnectionProvider connections;
+ public VienPhiManHinhRepository(JdbcConnectionProvider connections){this.connections=connections;}
  public Optional<ThongTin> getByVisit(int visitId,int facilityId){
   String sql="SELECT p.maBenhNhanFormat,p.ho+N' '+p.ten patientName,p.ngaySinh,p.gioiTinh,p.diaChi,p.dienThoai,k.tenKhoa,r.tenPhong,l.doiTuongKham,l.hinhThucDieuTri,l.loaiDangKyKham,l.trangThai,l.thoiGianTiepNhan,l.thoiGianKetThucKham,"
    +"ISNULL(cs.tenCoSo,N'') facilityName,"

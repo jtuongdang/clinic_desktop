@@ -12,7 +12,7 @@ class KhamBenhPhimTatCheTest {
 
     @Test
     void headlessModeUsesControlMaskWithoutCallingPlatformProvider() {
-        int shortcutMask = KhamBenhManHinh.resolveShortcutMask(true,
+        int shortcutMask = KhamBenhDesktop.resolveShortcutMask(true,
                 () -> {
                     throw new AssertionError("platform provider should not be called");
                 });
@@ -24,14 +24,14 @@ class KhamBenhPhimTatCheTest {
     void nonHeadlessModeUsesPlatformMask() {
         int platformMask = InputEvent.META_DOWN_MASK;
 
-        int shortcutMask = KhamBenhManHinh.resolveShortcutMask(false, () -> platformMask);
+        int shortcutMask = KhamBenhDesktop.resolveShortcutMask(false, () -> platformMask);
 
         assertEquals(platformMask, shortcutMask);
     }
 
     @Test
     void runtimeExceptionUsesControlMaskFallback() {
-        int shortcutMask = KhamBenhManHinh.resolveShortcutMask(false,
+        int shortcutMask = KhamBenhDesktop.resolveShortcutMask(false,
                 () -> {
                     throw new IllegalStateException("synthetic platform failure");
                 });
@@ -44,7 +44,7 @@ class KhamBenhPhimTatCheTest {
         AssertionError expectedFailure = new AssertionError("synthetic fatal platform failure");
 
         AssertionError actualFailure = assertThrows(AssertionError.class,
-                () -> KhamBenhManHinh.resolveShortcutMask(false, () -> {
+                () -> KhamBenhDesktop.resolveShortcutMask(false, () -> {
                     throw expectedFailure;
                 }));
 

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
@@ -22,7 +22,7 @@ import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuer
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
 import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiCongKetNoi;
+import vn.clinicmanagement.application.reception.TiepDonHangDoiConnection;
 import vn.clinicmanagement.application.reception.TiepDonHangDoiAnhChup;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
@@ -90,7 +90,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
 
         // Bộ phân quyền giả luôn cho phép trong bài kiểm thử.
         PhanQuyenDichVu permissiveAuthz = new PhanQuyenDichVu(
-                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi.ActiveSession(
+                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.HoatDongPhienConnection.ActiveSession(
                         sessionId, 101, 10, "RECEPTIONIST", 1, 2, true, true, true)),
                 createFakeEmployeeRepository(),
                 new FakeSystemRepository()
@@ -114,7 +114,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
     @Test
     void registrationFormKeepsTemplateHeightWithoutDraggableDivider() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            var panel = new TiepDonManHinh(queueHandler, roomsHandler, null, null, lifecycle);
+            var panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
             assertEquals(216, panel.getFormPanel().getPreferredSize().height);
             assertNull(findComponent(panel, JSplitPane.class));
             panel.destroy();
@@ -125,7 +125,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
     void activeSessionFormIsEditable() throws Exception {
         startSession();
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonManHinh panel = new TiepDonManHinh(queueHandler, roomsHandler, null, null, lifecycle);
+            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
             assertTrue(panel.isFormEditable(), "Form inputs must be editable when session is active");
             panel.destroy();
         });
@@ -137,7 +137,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
         CountDownLatch latch = new CountDownLatch(1);
 
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonManHinh panel = new TiepDonManHinh(queueHandler, roomsHandler, null, null, lifecycle);
+            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
             assertTrue(panel.isFormEditable());
 
             // Advance clock past idle timeout (15 minutes)
@@ -162,7 +162,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
         CountDownLatch latch = new CountDownLatch(1);
 
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonManHinh panel = new TiepDonManHinh(queueHandler, roomsHandler, null, null, lifecycle);
+            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
             assertTrue(panel.isFormEditable());
 
             // Clear session to simulate logout
@@ -208,7 +208,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
         CountDownLatch latch = new CountDownLatch(1);
 
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonManHinh panel = new TiepDonManHinh(queueHandler, roomsHandler, null, null, lifecycle);
+            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
             panel.refreshData();
 
             // Chờ callback `done()` của tác vụ nền trên EDT.
@@ -253,7 +253,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
     void destroyUnregistersListenerAndCancelsInFlightWorkers() throws Exception {
         startSession();
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonManHinh panel = new TiepDonManHinh(queueHandler, roomsHandler, null, null, lifecycle);
+            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
             panel.refreshData();
             panel.destroy();
 
@@ -303,14 +303,14 @@ class TiepDonManHinhPhienBoLangNgheTest {
         @Override public Instant instant() { return instant; }
     }
 
-    private static final class TestAuditPort implements KiemToanWriteCongKetNoi {
+    private static final class TestAuditPort implements KiemToanWriteConnection {
         @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
         @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
         @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
         @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
     }
 
-    private static final class FakeQueuePort implements TiepDonHangDoiCongKetNoi {
+    private static final class FakeQueuePort implements TiepDonHangDoiConnection {
         final List<TiepDonHangDoiMatHang> queueItems = new ArrayList<>();
         final List<PhongKhamPhongHangDoiTongHop> roomSummaries = new ArrayList<>();
 

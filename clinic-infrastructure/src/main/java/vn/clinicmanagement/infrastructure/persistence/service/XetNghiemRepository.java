@@ -1,11 +1,15 @@
 package vn.clinicmanagement.infrastructure.persistence.service;
 
-import vn.clinicmanagement.application.cls.record.LuuKetQuaXetNghiemHandler;
+import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.cls.PhamViGhiCls;
+import vn.clinicmanagement.application.common.KetQua;
 
 import vn.clinicmanagement.application.cls.PhieuXetNghiem;
 import vn.clinicmanagement.application.cls.PhieuXetNghiem.DongXetNghiem;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import java.sql.*;
 import java.math.BigDecimal;
 import java.time.*;
@@ -13,15 +17,22 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /** Existing laboratory queue query shared by the two distinct screens, upgraded for V20 specimen workflow. */
-public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.TrangThaiMau {
+public final class XetNghiemRepository {
     private final boolean databaseBacked;
+    private final JdbcConnectionProvider connections;
+    private final JdbcGiaoDichQuanLy transactions;
+    private final PhamViGhiCls writeScope;
 
-    public XetNghiemRepository(boolean databaseBacked) {
+    public XetNghiemRepository(boolean databaseBacked, JdbcConnectionProvider connections,
+                               JdbcGiaoDichQuanLy transactions, PhamViGhiCls writeScope) {
         this.databaseBacked = databaseBacked;
+        this.connections = Objects.requireNonNull(connections);
+        this.transactions = Objects.requireNonNull(transactions);
+        this.writeScope = Objects.requireNonNull(writeScope);
     }
 
-    public List<PhieuXetNghiem> load(int facilityId, LocalDate start, LocalDate end, int dateTypeIdx) {
-        if (!databaseBacked) {
+    public List<PhieuXetNghiem> load(PhanQuyenNguCanh context, LocalDate start, LocalDate end, int dateTypeIdx) {
+        if (!databaseBacked || context == null || !context.isValid()) {
             return List.of();
         }
         String dateCol = switch (dateTypeIdx) {
@@ -29,6 +40,13 @@ public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.Tran
             case 2 -> "COALESCE(cd.thoiGianTraKetQua, cd.thoiGianChiDinh)";
             default -> "cd.thoiGianChiDinh";
         };
+        String role = context.roleCode() != null ? context.roleCode().trim() : "";
+        boolean facilityWideLab = "ADMIN".equalsIgnoreCase(role);
+        String deptClause = facilityWideLab
+                ? ""
+                : "AND (cd.maPhongThucHien IS NULL AND lk.maKhoa=? OR EXISTS ("
+                + "    SELECT 1 FROM dbo.PhongKham rp JOIN dbo.Khoa rk ON rk.id=rp.maKhoa "
+                + "    WHERE rp.id=cd.maPhongThucHien AND rp.isDeleted=0 AND rk.isDeleted=0 AND rk.maCoSo=lk.maCoSo AND rk.id=?)) ";
         String sql = "SELECT cd.id, cd.maLuotKham, cd.soLuong, cd.trangThai, cd.ketQua, cd.ketLuan, "
                 + "cd.thoiGianChiDinh, cd.thoiGianThucHien, cd.thoiGianTraKetQua, "
                 + "cd.maPhieuChiDinh, cd.soBarcode, cd.thoiGianBatDauLayMau, cd.thoiGianKetThucLayMau, "
@@ -64,7 +82,8 @@ public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.Tran
                 + "             THEN icd.maICD + N'-' + c2.chanDoanText ELSE c2.chanDoanText END AS chanDoanDisplay "
                 + "             FROM dbo.ChanDoan c2 LEFT JOIN dbo.ICD icd ON icd.id = c2.maICD "
                 + "             WHERE c2.maLuotKham = lk.id AND c2.isDeleted = 0 ORDER BY c2.laChinh DESC, c2.id DESC) diag "
-                + "WHERE cd.isDeleted = 0 AND lk.maCoSo = ? "
+                + "WHERE cd.isDeleted = 0 AND lk.isDeleted=0 AND lk.maCoSo = ? "
+                + deptClause
                 + "AND " + dateCol + " >= ? AND " + dateCol + " < ? "
                 + "ORDER BY CASE WHEN cd.trangThai IN ('CHO_THUC_HIEN', 'DA_CHI_DINH') THEN 0 "
                 + "              WHEN cd.trangThai IN ('DA_LAY_MAU', 'DANG_THUC_HIEN', 'CHO_KET_QUA') THEN 1 "
@@ -72,11 +91,16 @@ public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.Tran
                 + "cd.thoiGianChiDinh DESC, cd.id ASC";
 
         Map<String, PhieuXetNghiem> grouped = new LinkedHashMap<>();
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
+        try (Connection c = SqlConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            ps.setTimestamp(2, Timestamp.valueOf(start.atStartOfDay()));
-            ps.setTimestamp(3, Timestamp.valueOf(end.plusDays(1).atStartOfDay()));
+            int p = 1;
+            ps.setInt(p++, context.facilityId());
+            if (!facilityWideLab) {
+                ps.setInt(p++, context.departmentId());
+                ps.setInt(p++, context.departmentId());
+            }
+            ps.setTimestamp(p++, Timestamp.valueOf(start.atStartOfDay()));
+            ps.setTimestamp(p++, Timestamp.valueOf(end.plusDays(1).atStartOfDay()));
             try (ResultSet rs = ps.executeQuery()) {
                 DateTimeFormatter codeDay = DateTimeFormatter.ofPattern("yyMMdd");
                 while (rs.next()) {
@@ -160,8 +184,8 @@ public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.Tran
         return new ArrayList<>(grouped.values());
     }
 
-    public List<PhieuXetNghiem> loadCollectedForLab(int facilityId, LocalDate start, LocalDate end, int dateTypeIdx) {
-        return load(facilityId, start, end, dateTypeIdx).stream()
+    public List<PhieuXetNghiem> loadCollectedForLab(PhanQuyenNguCanh context, LocalDate start, LocalDate end, int dateTypeIdx) {
+        return load(context, start, end, dateTypeIdx).stream()
                 .filter(p -> p.statusEnum().isVisibleInLabWorkspace())
                 .toList();
     }
@@ -202,170 +226,120 @@ public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.Tran
         return TrangThaiChiDinhDichVu.CHO_THUC_HIEN;
     }
 
-    public boolean markExecuting(int visitId, String barcode, int orderId, int employeeId) {
-        if (!databaseBacked) {
-            return true;
-        }
-        String sql = "UPDATE dbo.ChiDinhDichVu "
-                + "SET trangThai = ?, "
-                + "    thoiGianThucHien = SYSDATETIME(), "
-                + "    thoiGianBatDauLayMau = COALESCE(thoiGianBatDauLayMau, SYSDATETIME()), "
-                + "    thoiGianKetThucLayMau = COALESCE(thoiGianKetThucLayMau, SYSDATETIME()), "
-                + "    nguoiLayMau = COALESCE(nguoiLayMau, ?), "
-                + "    bacSiThucHien = ?, "
-                + "    updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
-                + "WHERE maLuotKham = ? AND (soBarcode = ? OR id = ?) AND isDeleted = 0 AND trangThai = ?";
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, TrangThaiChiDinhDichVu.DANG_THUC_HIEN.name());
-            ps.setInt(2, employeeId);
-            ps.setInt(3, employeeId);
-            ps.setInt(4, employeeId);
-            ps.setInt(5, visitId);
-            ps.setString(6, barcode);
-            ps.setInt(7, orderId);
-            ps.setString(8, TrangThaiChiDinhDichVu.DA_LAY_MAU.name());
-            return ps.executeUpdate() >= 1;
-        } catch (SQLException ex) {
-            return false;
+    public boolean markSampleCollected(int visitId, String barcode, int orderId, PhanQuyenNguCanh context) {
+        return transition(context, visitId, barcode, orderId, Transition.COLLECT);
+    }
+
+    public boolean markExecuting(int visitId, String barcode, int orderId, PhanQuyenNguCanh context) {
+        return transition(context, visitId, barcode, orderId, Transition.START);
+    }
+
+    public boolean cancelExecution(int visitId, String barcode, int orderId, PhanQuyenNguCanh context) {
+        return transition(context, visitId, barcode, orderId, Transition.CANCEL_EXECUTION);
+    }
+
+    public boolean releaseApprovedResult(int visitId, String barcode, int orderId, PhanQuyenNguCanh context) {
+        return transition(context, visitId, barcode, orderId, Transition.RELEASE);
+    }
+
+    public boolean unapproveToExecuting(int visitId, String barcode, int orderId, PhanQuyenNguCanh context) {
+        return transition(context, visitId, barcode, orderId, Transition.REOPEN);
+    }
+
+    private enum Transition {
+        COLLECT("DA_LAY_MAU", "DA_CHI_DINH", "CHO_THUC_HIEN", """
+                thoiGianBatDauLayMau=COALESCE(o.thoiGianBatDauLayMau,SYSDATETIME()),
+                thoiGianKetThucLayMau=SYSDATETIME(),nguoiLayMau=a.id
+                """),
+        START("DANG_THUC_HIEN", "DA_LAY_MAU", "DA_LAY_MAU", "thoiGianThucHien=SYSDATETIME(),bacSiThucHien=a.id"),
+        CANCEL_EXECUTION("DA_LAY_MAU", "DANG_THUC_HIEN", "DANG_THUC_HIEN", "thoiGianThucHien=NULL,thoiGianTraKetQua=NULL"),
+        RELEASE("DA_CO_KET_QUA", "DA_DUYET_KET_QUA", "DA_DUYET_KET_QUA", "thoiGianTraKetQua=SYSDATETIME()"),
+        REOPEN("DANG_THUC_HIEN", "DA_DUYET_KET_QUA", "DA_CO_KET_QUA", "thoiGianTraKetQua=NULL");
+
+        private final String status;
+        private final String prior;
+        private final String alternatePrior;
+        private final String dates;
+
+        Transition(String status, String prior, String alternatePrior, String dates) {
+            this.status = status;
+            this.prior = prior;
+            this.alternatePrior = alternatePrior;
+            this.dates = dates;
         }
     }
 
-    public boolean cancelExecution(int visitId, String barcode, int orderId, int employeeId) {
-        if (!databaseBacked) {
-            return true;
-        }
-        String sql = "UPDATE dbo.ChiDinhDichVu "
-                + "SET trangThai = ?, "
-                + "    thoiGianThucHien = NULL, "
-                + "    thoiGianTraKetQua = NULL, "
-                + "    updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
-                + "WHERE maLuotKham = ? AND (soBarcode = ? OR id = ?) AND isDeleted = 0 AND trangThai <> ?";
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, TrangThaiChiDinhDichVu.DA_LAY_MAU.name());
-            ps.setInt(2, employeeId);
-            ps.setInt(3, visitId);
-            ps.setString(4, barcode);
-            ps.setInt(5, orderId);
-            ps.setString(6, TrangThaiChiDinhDichVu.DA_HUY.name());
-            return ps.executeUpdate() >= 1;
-        } catch (SQLException ex) {
-            return false;
-        }
-    }
-
-    @Override
-    public void keepExecutingStatusAfterDraftSave(int orderId, int employeeId) {
-        if (!databaseBacked || orderId <= 0) {
-            return;
-        }
-        String sql = "UPDATE dbo.ChiDinhDichVu "
-                + "SET trangThai = ?, "
-                + "    thoiGianTraKetQua = NULL, "
-                + "    thoiGianBatDauLayMau = COALESCE(thoiGianBatDauLayMau, thoiGianThucHien, SYSDATETIME()), "
-                + "    thoiGianKetThucLayMau = COALESCE(thoiGianKetThucLayMau, SYSDATETIME()), "
-                + "    nguoiLayMau = COALESCE(nguoiLayMau, bacSiThucHien, ?) "
-                + "WHERE id = ? AND isDeleted = 0";
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, TrangThaiChiDinhDichVu.DANG_THUC_HIEN.name());
-            ps.setInt(2, employeeId);
-            ps.setInt(3, orderId);
-            ps.executeUpdate();
-        } catch (SQLException ignored) {}
-    }
-
-    @Override
-    public void markApprovedStatusAfterApprove(int orderId, int employeeId) {
-        if (!databaseBacked || orderId <= 0) {
-            return;
-        }
-        String sql = "UPDATE dbo.ChiDinhDichVu "
-                + "SET trangThai = ?, "
-                + "    thoiGianThucHien = COALESCE(thoiGianThucHien, SYSDATETIME()), "
-                + "    thoiGianTraKetQua = NULL, "
-                + "    thoiGianBatDauLayMau = COALESCE(thoiGianBatDauLayMau, thoiGianThucHien, SYSDATETIME()), "
-                + "    thoiGianKetThucLayMau = COALESCE(thoiGianKetThucLayMau, SYSDATETIME()), "
-                + "    nguoiLayMau = COALESCE(nguoiLayMau, bacSiThucHien, ?) "
-                + "WHERE id = ? AND isDeleted = 0";
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, TrangThaiChiDinhDichVu.DA_DUYET_KET_QUA.name());
-            ps.setInt(2, employeeId);
-            ps.setInt(3, orderId);
-            ps.executeUpdate();
-        } catch (SQLException ignored) {}
-    }
-
-    public boolean releaseApprovedResult(int visitId, String barcode, int orderId, int employeeId) {
-        if (!databaseBacked) {
-            return true;
-        }
-        String sql = "UPDATE dbo.ChiDinhDichVu "
-                + "SET trangThai = ?, "
-                + "    thoiGianTraKetQua = SYSDATETIME(), "
-                + "    bacSiThucHien = COALESCE(bacSiThucHien, ?), "
-                + "    updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
-                + "WHERE maLuotKham = ? AND (soBarcode = ? OR id = ?) AND isDeleted = 0 AND trangThai <> ?";
-        String visitSyncSql = "UPDATE dbo.LuotKham "
-                + "SET trangThai = 'DANG_KHAM', updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
-                + "WHERE id = ? AND isDeleted = 0 AND trangThai = 'CHO_CLS' "
-                + "AND NOT EXISTS ("
-                + "    SELECT 1 FROM dbo.ChiDinhDichVu cd2 "
-                + "    JOIN dbo.DanhMucDichVu dv2 ON dv2.id = cd2.maDichVu "
-                + "    WHERE cd2.maLuotKham = ? AND cd2.isDeleted = 0 "
-                + "    AND dv2.loaiDichVu NOT IN ('KHAM_BENH', 'KHAM') "
-                + "    AND cd2.trangThai NOT IN (?, ?)"
-                + ")";
-        try (Connection c = CoSoDuLieuKetNoi.getConnection()) {
-            int updated;
-            try (PreparedStatement ps = c.prepareStatement(sql)) {
-                ps.setString(1, TrangThaiChiDinhDichVu.DA_CO_KET_QUA.name());
-                ps.setInt(2, employeeId);
-                ps.setInt(3, employeeId);
-                ps.setInt(4, visitId);
-                ps.setString(5, barcode);
-                ps.setInt(6, orderId);
-                ps.setString(7, TrangThaiChiDinhDichVu.DA_HUY.name());
-                updated = ps.executeUpdate();
+    private boolean transition(PhanQuyenNguCanh context, int visitId, String barcode, int orderId,
+                               Transition change) {
+        if (!databaseBacked || context == null || !context.isValid() || visitId <= 0 || orderId <= 0) return false;
+        return transactions.inTransaction(() -> {
+            if (!writeScope.canRecord(context, orderId)) {
+                return KetQua.failure("AUTH_ACCESS_DENIED", "Phiếu xét nghiệm ngoài phạm vi của phiên.");
             }
-            if (updated >= 1) {
-                try (PreparedStatement ps2 = c.prepareStatement(visitSyncSql)) {
-                    ps2.setInt(1, employeeId);
-                    ps2.setInt(2, visitId);
-                    ps2.setInt(3, visitId);
-                    ps2.setString(4, TrangThaiChiDinhDichVu.DA_CO_KET_QUA.name());
-                    ps2.setString(5, TrangThaiChiDinhDichVu.DA_HUY.name());
-                    ps2.executeUpdate();
-                } catch (SQLException ignored) {}
+            String role = context.roleCode() != null ? context.roleCode().trim() : "";
+            boolean facilityWideLab = "ADMIN".equalsIgnoreCase(role);
+            String deptScopeClause = facilityWideLab ? "" : " AND COALESCE(p.maKhoa,v.maKhoa)=? ";
+            // Barcode của chỉ định gốc xác định nhóm mẫu. Chỉ ADMIN có phạm vi toàn cơ sở; các dòng chung barcode vẫn phải thuộc khoa thực hiện.
+            String sql = """
+                    UPDATE o SET trangThai=?,updatedAt=SYSDATETIME(),updatedBy=a.id,version=o.version+1,%s
+                    FROM dbo.ChiDinhDichVu o
+                    JOIN dbo.ChiDinhDichVu anchor ON anchor.maLuotKham=o.maLuotKham
+                         AND (o.id=anchor.id OR (NULLIF(anchor.soBarcode,'') IS NOT NULL AND o.soBarcode=anchor.soBarcode))
+                    JOIN dbo.LuotKham v ON v.id=o.maLuotKham
+                    JOIN dbo.DanhMucDichVu d ON d.id=o.maDichVu AND d.loaiDichVu='XET_NGHIEM'
+                    LEFT JOIN dbo.PhongKham p ON p.id=o.maPhongThucHien
+                    LEFT JOIN dbo.Khoa k ON k.id=p.maKhoa
+                    CROSS JOIN (SELECT CAST(? AS INT) id) a
+                    WHERE anchor.id=? AND o.maLuotKham=? AND (NULLIF(anchor.soBarcode,'') IS NULL OR anchor.soBarcode=?)
+                      AND anchor.isDeleted=0 AND o.isDeleted=0 AND v.isDeleted=0 AND v.maCoSo=?
+                      %s
+                      AND (o.maPhongThucHien IS NULL OR (k.maCoSo=v.maCoSo AND p.isDeleted=0 AND k.isDeleted=0))
+                      AND o.trangThai IN (?,?)
+                    """.formatted(change.dates, deptScopeClause);
+            try (var lease = connections.acquire(); var statement = lease.connection().prepareStatement(sql)) {
+                int p = 1;
+                statement.setString(p++, change.status);
+                statement.setInt(p++, context.employeeId());
+                statement.setInt(p++, orderId);
+                statement.setInt(p++, visitId);
+                statement.setString(p++, barcode);
+                statement.setInt(p++, context.facilityId());
+                if (!facilityWideLab) {
+                    statement.setInt(p++, context.departmentId());
+                }
+                statement.setString(p++, change.prior);
+                statement.setString(p++, change.alternatePrior);
+                if (statement.executeUpdate() == 0) {
+                    return KetQua.failure("INVALID_STATE", "Trạng thái phiếu đã thay đổi hoặc mã mẫu không khớp.");
+                }
+                if (change == Transition.RELEASE || change == Transition.REOPEN) {
+                    synchronizeVisit(lease.connection(), visitId, context.employeeId(), change == Transition.REOPEN);
+                }
+                return KetQua.success(Boolean.TRUE);
+            } catch (SQLException ex) {
+                throw new IllegalStateException("Không cập nhật được trạng thái mẫu xét nghiệm.", ex);
             }
-            return updated >= 1;
-        } catch (SQLException ex) {
-            return false;
-        }
+        }).isSuccess();
     }
 
-    public boolean unapproveToExecuting(int visitId, String barcode, int orderId, int employeeId) {
-        if (!databaseBacked) {
-            return true;
-        }
-        String sql = "UPDATE dbo.ChiDinhDichVu "
-                + "SET trangThai = ?, "
-                + "    thoiGianTraKetQua = NULL, "
-                + "    updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
-                + "WHERE maLuotKham = ? AND (soBarcode = ? OR id = ?) AND isDeleted = 0 AND trangThai <> ?";
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, TrangThaiChiDinhDichVu.DANG_THUC_HIEN.name());
-            ps.setInt(2, employeeId);
-            ps.setInt(3, visitId);
-            ps.setString(4, barcode);
-            ps.setInt(5, orderId);
-            ps.setString(6, TrangThaiChiDinhDichVu.DA_HUY.name());
-            return ps.executeUpdate() >= 1;
-        } catch (SQLException ex) {
-            return false;
+    private static void synchronizeVisit(Connection c, int visitId, int employeeId, boolean reopening)
+            throws SQLException {
+        String sql = reopening ? """
+                UPDATE dbo.LuotKham SET trangThai='CHO_CLS',updatedAt=SYSDATETIME(),updatedBy=?,version=version+1
+                WHERE id=? AND isDeleted=0 AND trangThai='DANG_KHAM'
+                """ : """
+                UPDATE dbo.LuotKham SET trangThai='DANG_KHAM',updatedAt=SYSDATETIME(),updatedBy=?,version=version+1
+                WHERE id=? AND isDeleted=0 AND trangThai='CHO_CLS'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM dbo.ChiDinhDichVu o JOIN dbo.DanhMucDichVu d ON d.id=o.maDichVu
+                      WHERE o.maLuotKham=LuotKham.id AND o.isDeleted=0 AND d.loaiDichVu NOT IN ('KHAM_BENH','KHAM')
+                        AND o.trangThai NOT IN ('DA_CO_KET_QUA','DA_HUY')
+                  )
+                """;
+        try (var ps = c.prepareStatement(sql)) {
+            ps.setInt(1, employeeId);
+            ps.setInt(2, visitId);
+            ps.executeUpdate();
         }
     }
 
@@ -401,7 +375,7 @@ public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.Tran
                 + "ORDER BY cd.thoiGianChiDinh ASC, cd.id ASC, ct.id ASC";
         List<LichSuKetQuaDong> rows = new ArrayList<>();
         DateTimeFormatter codeDay = DateTimeFormatter.ofPattern("yyMMdd");
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
+        try (Connection c = SqlConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, facilityId);
             ps.setString(2, patientCode.trim());
@@ -431,24 +405,6 @@ public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.Tran
         return rows;
     }
 
-    @Override
-    public void ensureSpecimenTimestampsOnResult(int orderId, int employeeId) {
-        if (!databaseBacked || orderId <= 0) {
-            return;
-        }
-        String sql = "UPDATE dbo.ChiDinhDichVu "
-                + "SET thoiGianBatDauLayMau = COALESCE(thoiGianBatDauLayMau, thoiGianThucHien, SYSDATETIME()), "
-                + "    thoiGianKetThucLayMau = COALESCE(thoiGianKetThucLayMau, thoiGianTraKetQua, SYSDATETIME()), "
-                + "    nguoiLayMau = COALESCE(nguoiLayMau, bacSiThucHien, ?) "
-                + "WHERE id = ? AND isDeleted = 0";
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, employeeId);
-            ps.setInt(2, orderId);
-            ps.executeUpdate();
-        } catch (SQLException ignored) {}
-    }
-
     private static String str(ResultSet rs, String col) throws SQLException {
         return Objects.toString(rs.getString(col), "").trim();
     }
@@ -461,31 +417,5 @@ public final class XetNghiemRepository implements LuuKetQuaXetNghiemHandler.Tran
     private static LocalDateTime ts(ResultSet rs, String col) throws SQLException {
         Timestamp t = rs.getTimestamp(col);
         return t != null ? t.toLocalDateTime() : null;
-    }
-
-    public boolean markSampleCollected(int visitId, String barcode, int orderId, int employeeId) throws SQLException {
-        String sql = "UPDATE dbo.ChiDinhDichVu "
-                + "SET trangThai = ?, "
-                + "    thoiGianThucHien = SYSDATETIME(), "
-                + "    thoiGianBatDauLayMau = COALESCE(thoiGianBatDauLayMau, SYSDATETIME()), "
-                + "    thoiGianKetThucLayMau = DATEADD(MINUTE, 2, SYSDATETIME()), "
-                + "    nguoiLayMau = ?, "
-                + "    bacSiThucHien = ?, "
-                + "    updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
-                + "WHERE maLuotKham = ? AND (soBarcode = ? OR id = ?) AND isDeleted = 0 "
-                + "AND trangThai IN (?, ?)";
-        try (Connection c = CoSoDuLieuKetNoi.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, TrangThaiChiDinhDichVu.DA_LAY_MAU.name());
-            ps.setInt(2, employeeId);
-            ps.setInt(3, employeeId);
-            ps.setInt(4, employeeId);
-            ps.setInt(5, visitId);
-            ps.setString(6, barcode);
-            ps.setInt(7, orderId);
-            ps.setString(8, TrangThaiChiDinhDichVu.CHO_THUC_HIEN.name());
-            ps.setString(9, TrangThaiChiDinhDichVu.DA_CHI_DINH.name());
-            return ps.executeUpdate() >= 1;
-        }
     }
 }

@@ -2,7 +2,7 @@ package vn.clinicmanagement.infrastructure.persistence.reports;
 
 import vn.clinicmanagement.application.reports.BaoCaoMau;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.io.*;
 import java.nio.file.*;
@@ -47,7 +47,7 @@ public final class BaoCaoDanhMucRepository {
     }
 
     private List<BaoCaoMau> loadFromDatabase() throws SQLException, IOException {
-        try (Connection c = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection c = SqlConnection.getConnection()) {
             ensureTableAndSeed(c);
             List<BaoCaoMau> rows = new ArrayList<>();
             String sql = "SELECT reportKey, danhMuc, nhomBaoCao, tenBaoCao, tenTepTin, maBaoCao, duongDanMau "
@@ -71,7 +71,7 @@ public final class BaoCaoDanhMucRepository {
     }
 
     private void saveToDatabase(List<BaoCaoMau> entries) throws SQLException, IOException {
-        try (Connection c = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection c = SqlConnection.getConnection()) {
             ensureTableAndSeed(c);
             c.setAutoCommit(false);
             try {

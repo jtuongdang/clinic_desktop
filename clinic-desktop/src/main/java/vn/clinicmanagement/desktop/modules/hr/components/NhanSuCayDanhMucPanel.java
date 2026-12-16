@@ -105,18 +105,22 @@ public final class NhanSuCayDanhMucPanel extends JPanel {
         add(summary, BorderLayout.SOUTH);
     }
 
+    // Gán tổng employees
     public void setTotalEmployees(int count) {
         lblTotalEmp.setText(String.valueOf(count));
     }
 
+    // Gán đang hoạt động employees
     public void setActiveEmployees(long count) {
         lblActiveEmp.setText(String.valueOf(count));
     }
 
+    // Gán chấm công số lượng
     public void setAttendanceCount(int count) {
         lblAttendanceCount.setText(String.valueOf(count));
     }
 
+    // Gán tổng bảng lương nội dung chữ
     public void setTotalPayrollText(String text) {
         lblTotalPayroll.setText(text);
     }

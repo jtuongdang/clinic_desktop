@@ -3,6 +3,7 @@ package vn.clinicmanagement.application.audit;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Du lieu kiem toan gan voi benh an cua mot luot kham */
 public record YTeRecordKiemToanNhapLieu(
         int visitId,
         int actorEmployeeId,

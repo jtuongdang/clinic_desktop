@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class XuatLeSQLTest {
     @Test void retailTicketAndStockCommitOrRollbackTogether() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean("clinic.pharmacy.sql"));
-        try(var db=CoSoDuLieuKetNoi.getConnection()){
+        try(var db=SqlConnection.getConnection()){
             db.setAutoCommit(false);
             try {
                 if(scalar(db,"SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID('dbo.PhieuXuatKho') AND name='tenKhachLe'")==0)
@@ -34,8 +34,8 @@ class XuatLeSQLTest {
                     if(m.getName().equals("rollback") && a==null){db.rollback(start[0]);return null;}
                     try{return m.invoke(db,a);}catch(InvocationTargetException ex){throw ex.getCause();}
                 });
-                var tx=new JdbcGiaoDichQuanLy(new JdbcUnitOfWork(),()->{start[0]=db.setSavepoint();return scoped;});
-                var repo=new XuatLeRepository(new JdbcKetNoiNhaCungCap(tx),tx);
+                var tx=new JdbcGiaoDichQuanLy(()->{start[0]=db.setSavepoint();return scoped;});
+                var repo=new XuatLeRepository(new JdbcConnectionProvider(tx),tx);
                 var auth=new PhanQuyenNguCanh(1,1,"PHARMACIST",facility,1,UUID.randomUUID());
                 var rows=tx.inTransaction(()->vn.clinicmanagement.application.common.KetQua.success(repo.lots(wh,auth))).valueOrThrow();
                 Lot a=rows.stream().filter(l->l.id()==first).findFirst().orElseThrow();

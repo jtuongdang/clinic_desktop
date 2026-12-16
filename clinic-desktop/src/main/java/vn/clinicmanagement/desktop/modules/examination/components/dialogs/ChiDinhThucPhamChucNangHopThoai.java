@@ -7,7 +7,7 @@ import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.Function
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.print.examination.PhieuTuVanThucPhamChucNangInHopThoai;
 
@@ -30,7 +30,7 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
 
     private static final DecimalFormat MONEY_FMT = new DecimalFormat("#,##0");
 
-    private final KhamBenhGhepNoiGoc.Services services;
+    private final KhamBenhCompositionRoot.Services services;
     private final NhaThuocBaoCaoReadPort reportPort;
     private final int visitId;
     private final int doctorId;
@@ -53,7 +53,7 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
     private final JLabel lblStatus = new JLabel("Đang tải danh mục thực phẩm chức năng...");
 
     public ChiDinhThucPhamChucNangHopThoai(
-            KhamBenhGhepNoiGoc.Services services,
+            KhamBenhCompositionRoot.Services services,
             NhaThuocBaoCaoReadPort reportPort,
             int visitId,
             int doctorId,
@@ -77,6 +77,7 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         add(buildFooter(), BorderLayout.SOUTH);
 
         cboItems.setRenderer(new DefaultListCellRenderer() {
+            // Hiển thị từng dòng trong danh sách
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
@@ -91,14 +92,17 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         loadItems();
     }
 
+    // Lấy cbo các mục
     public JComboBox<FunctionalFoodItem> getCboItems() {
         return cboItems;
     }
 
+    // Lấy tbl đang chọn
     public JTable getTblSelected() {
         return tblSelected;
     }
 
+    // Dựng phần đầu
     private JPanel buildHeader() {
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.setOpaque(false);
@@ -112,6 +116,7 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         return p;
     }
 
+    // Dựng ở giữa
     private JPanel buildCenter() {
         JPanel center = new JPanel(new BorderLayout(0, 8));
         center.setOpaque(false);
@@ -157,6 +162,7 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         return center;
     }
 
+    // Dựng phần chân
     private JPanel buildFooter() {
         JPanel footer = new JPanel(new BorderLayout(8, 0));
         footer.setOpaque(false);
@@ -178,6 +184,7 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         return footer;
     }
 
+    // Tải các mục
     private void loadItems() {
         var auth = KhamBenhPhienNguCanh.current();
         if (reportPort == null || auth == null) {
@@ -185,11 +192,13 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
             return;
         }
         new SwingWorker<List<FunctionalFoodItem>, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<FunctionalFoodItem> doInBackground() {
                 return reportPort.listFunctionalFoodItems(auth.facilityId());
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try {
@@ -208,6 +217,7 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         }.execute();
     }
 
+    // Thêm nháp dòng
     private void addDraftLine() {
         if (!(cboItems.getSelectedItem() instanceof FunctionalFoodItem item)) {
             return;
@@ -228,6 +238,7 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         });
     }
 
+    // Lưu consultation
     private void saveConsultation() {
         if (draftLines.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Vui lòng thêm ít nhất 1 sản phẩm thực phẩm chức năng.", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -244,12 +255,14 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
                 "Tư vấn Thực phẩm chức năng", txtAdvice.getText().trim(), true,
                 List.copyOf(draftLines), auth);
         new SwingWorker<String, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected String doInBackground() {
-                var res = KhamBenhGhepNoiGoc.prescribeWithAutoStart(services, cmd);
+                var res = KhamBenhCompositionRoot.prescribeWithAutoStart(services, cmd);
                 return res.isSuccess() ? null : res.getError().map(e -> e.message()).orElse("Không thể lưu chỉ định TPCN.");
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try {
@@ -267,15 +280,18 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         }.execute();
     }
 
+    // Mở in xem trước
     private void openPrintPreview() {
         var auth = KhamBenhPhienNguCanh.current();
         if (reportPort == null || auth == null) return;
         new SwingWorker<FunctionalFoodConsultData, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected FunctionalFoodConsultData doInBackground() {
                 return reportPort.getFunctionalFoodConsultation(visitId, auth.facilityId());
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try {
@@ -296,17 +312,20 @@ public final class ChiDinhThucPhamChucNangHopThoai extends JPanel {
         }.execute();
     }
 
+    // Mở tóm tắt báo cáo
     private void openSummaryReport() {
         var auth = KhamBenhPhienNguCanh.current();
         if (reportPort == null || auth == null) return;
         LocalDateTime from = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         LocalDateTime to = LocalDateTime.of(LocalDate.now(), LocalTime.of(23, 59)).plusMinutes(1);
         new SwingWorker<BaoCaoKetQua, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected BaoCaoKetQua doInBackground() {
                 return reportPort.getFunctionalFoodReport(auth.facilityId(), from, to);
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try {

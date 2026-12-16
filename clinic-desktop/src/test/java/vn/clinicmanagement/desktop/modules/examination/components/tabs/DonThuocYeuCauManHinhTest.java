@@ -4,8 +4,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.inventory.MatHang;
 import vn.clinicmanagement.domain.inventory.TonKho;
@@ -23,7 +23,7 @@ class DonThuocYeuCauManHinhTest {
     @Test
     @DisplayName("Loads real catalog items from IKhoRepository, drafts items on OK, and builds exact PrescribeThuocCommand")
     void loadsCatalogFromRepositoryDraftsAndBuildsCommand() {
-        KhamBenhGhepNoiGoc.Services services = KhamBenhGhepNoiGoc.createDefault();
+        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
         MatHang gastro = new MatHang();
         gastro.setId(42);
         gastro.setMaItem("THUOC004");
@@ -43,9 +43,9 @@ class DonThuocYeuCauManHinhTest {
         gastro.setTonKhos(List.of(tk));
         services.inventoryRepository().saveItem(gastro);
 
-        DonThuocYeuCauManHinh panel = new DonThuocYeuCauManHinh(() -> {}, services);
+        DonThuocYeuCauDesktop panel = new DonThuocYeuCauDesktop(() -> {}, services);
         panel.setVisitContext(15, 2, 1);
-        panel.setPatientContext(new KhamBenhManHinh.AdminPatientItem(
+        panel.setPatientContext(new KhamBenhDesktop.AdminPatientItem(
                 "01", "TRẦN MINH KHÔI", "BN260002", "Viện phí", "4", true,
                 "Nam", "2022", "4 tuổi", "4 tuổi", "01/01/2022",
                 "TP Bắc Ninh", "TP Bắc Ninh", "0912345002", "BA-15",
@@ -74,7 +74,7 @@ class DonThuocYeuCauManHinhTest {
         assertEquals("0", panel.getTienDonText());
 
         java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
-        DonThuocYeuCauManHinh closePanel = new DonThuocYeuCauManHinh(() -> closed.set(true), services);
+        DonThuocYeuCauDesktop closePanel = new DonThuocYeuCauDesktop(() -> closed.set(true), services);
         closePanel.closeWithoutSaving();
         assertTrue(closed.get(), "Nút Đóng phải gọi onCloseCallback quay lại màn hình Khám Bệnh");
     }
@@ -82,8 +82,8 @@ class DonThuocYeuCauManHinhTest {
     @Test
     @DisplayName("ICD selector loads catalog from examQueue and syncs selected code, name, and ICD id")
     void icdSelectorLoadsCatalogAndSyncsSelection() {
-        KhamBenhGhepNoiGoc.Services services = KhamBenhGhepNoiGoc.createDefault();
-        DonThuocYeuCauManHinh panel = new DonThuocYeuCauManHinh(() -> {}, services, false);
+        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
+        DonThuocYeuCauDesktop panel = new DonThuocYeuCauDesktop(() -> {}, services, false);
 
         var selector = panel.getIcdSelector();
         assertNotNull(selector);

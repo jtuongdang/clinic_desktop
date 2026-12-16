@@ -8,19 +8,20 @@ import vn.clinicmanagement.application.cls.get.GetDichVuTheoLuotKhamQuery;
 import vn.clinicmanagement.application.prescription.get.GetDonThuocTheoLuotKhamQuery;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
-import vn.clinicmanagement.desktop.modules.print.examination.ToDieuTriPrintManHinh.TreatmentSheetData;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.print.examination.ToDieuTriPrintDesktop.TreatmentSheetData;
 import java.util.*;
 
 /** Compose the document from persisted visit and existing protected order queries. */
 public final class ToDieuTriDuLieuNap {
     private ToDieuTriDuLieuNap() {}
-    public static TreatmentSheetData load(KhamBenhGhepNoiGoc.Services services,AdminPatientItem patient,PhanQuyenNguCanh auth) {
+    // Tải dữ liệu giao diện
+    public static TreatmentSheetData load(KhamBenhCompositionRoot.Services services,AdminPatientItem patient,PhanQuyenNguCanh auth) {
         if(auth==null||!auth.isValid())throw new IllegalStateException("Phiên không hợp lệ.");
         var visit=services.examQueue().getVisitDetail(patient.visitId).orElseThrow();
         if(visit.getMaCoSo()!=auth.facilityId()||visit.getMaKhoa()!=auth.departmentId())throw new IllegalStateException("Lượt khám ngoài phạm vi.");
-        TreatmentSheetData base=ToDieuTriPrintManHinh.fromVisit(visit,patient);
+        TreatmentSheetData base=ToDieuTriPrintDesktop.fromVisit(visit,patient);
         var prescriptions=services.getPrescriptionByVisit().handle(new GetDonThuocTheoLuotKhamQuery(patient.visitId,auth));
         KiemToanTacNhanNguCanh actor=new KiemToanTacNhanNguCanh(auth.employeeId(),auth.roleId(),auth.roleCode(),auth.facilityId(),auth.departmentId(),"DESKTOP",UUID.randomUUID());
         var orders=services.getServicesByVisit().handle(new GetDichVuTheoLuotKhamQuery(patient.visitId,auth,actor));
@@ -45,5 +46,6 @@ public final class ToDieuTriDuLieuNap {
                 base.departmentName(),base.roomName(),base.bedName(),base.diagnosisText(),base.examDate(),base.reasonText(),base.diseaseProgress(),base.personalHistory(),base.familyHistory(),
                 base.treatmentMethod(),meds,supplies,cls,base.doctorName(),base.birthYear(),base.insuranceNumber(),base.insuranceRate(),base.insuranceRemaining());
     }
+    // Lấy giá trị an toàn
     private static String safe(String text){return text==null?"":text.trim();}
 }

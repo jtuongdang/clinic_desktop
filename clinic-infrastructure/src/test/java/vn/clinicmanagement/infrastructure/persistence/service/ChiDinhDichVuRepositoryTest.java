@@ -8,8 +8,7 @@ import vn.clinicmanagement.domain.service.ChiDinhDichVu;
 import vn.clinicmanagement.domain.service.ChiTietKetQuaXetNghiem;
 import vn.clinicmanagement.domain.service.DanhMucDichVu;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
@@ -52,11 +51,9 @@ class ChiDinhDichVuRepositoryTest {
                         "moTa", "Khám nội"
                 )
         );
-
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy tx = transactionManager(uow, jdbc.createConnection());
-        JdbcKetNoiNhaCungCap connProvider = new JdbcKetNoiNhaCungCap(tx);
-        ChiDinhDichVuRepository repo = new ChiDinhDichVuRepository(connProvider, uow);
+        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
+        JdbcConnectionProvider connProvider = new JdbcConnectionProvider(tx);
+        ChiDinhDichVuRepository repo = new ChiDinhDichVuRepository(connProvider);
 
         List<DanhMucDichVu> list = tx.inTransaction(() -> KetQua.success(repo.searchDichVu("", LoaiDichVu.KHAM)))
                 .getValue().orElseThrow();
@@ -87,11 +84,9 @@ class ChiDinhDichVuRepositoryTest {
                         "moTa", "Đường huyết"
                 )
         );
-
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy tx = transactionManager(uow, jdbc.createConnection());
-        JdbcKetNoiNhaCungCap connProvider = new JdbcKetNoiNhaCungCap(tx);
-        ChiDinhDichVuRepository repo = new ChiDinhDichVuRepository(connProvider, uow);
+        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
+        JdbcConnectionProvider connProvider = new JdbcConnectionProvider(tx);
+        ChiDinhDichVuRepository repo = new ChiDinhDichVuRepository(connProvider);
 
         List<DanhMucDichVu> list = tx.inTransaction(() -> KetQua.success(repo.searchDichVu("Hóa sinh", LoaiDichVu.XET_NGHIEM)))
                 .getValue().orElseThrow();
@@ -105,11 +100,9 @@ class ChiDinhDichVuRepositoryTest {
     void saveInsertsServiceOrderAndAssignsGeneratedId() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
         jdbc.rows = List.of(Map.of("1", 505));
-
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy tx = transactionManager(uow, jdbc.createConnection());
-        JdbcKetNoiNhaCungCap connProvider = new JdbcKetNoiNhaCungCap(tx);
-        ChiDinhDichVuRepository repo = new ChiDinhDichVuRepository(connProvider, uow);
+        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
+        JdbcConnectionProvider connProvider = new JdbcConnectionProvider(tx);
+        ChiDinhDichVuRepository repo = new ChiDinhDichVuRepository(connProvider);
 
         ChiDinhDichVu order = new ChiDinhDichVu();
         order.setMaLuotKham(2020);
@@ -148,11 +141,9 @@ class ChiDinhDichVuRepositoryTest {
                         Map.entry("version", 0L)
                 )
         );
-
-        JdbcUnitOfWork uow = new JdbcUnitOfWork();
-        JdbcGiaoDichQuanLy tx = transactionManager(uow, jdbc.createConnection());
-        JdbcKetNoiNhaCungCap connProvider = new JdbcKetNoiNhaCungCap(tx);
-        ChiDinhDichVuRepository repo = new ChiDinhDichVuRepository(connProvider, uow);
+        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
+        JdbcConnectionProvider connProvider = new JdbcConnectionProvider(tx);
+        ChiDinhDichVuRepository repo = new ChiDinhDichVuRepository(connProvider);
 
         List<ChiDinhDichVu> orders = tx.inTransaction(() -> KetQua.success(repo.getByLuotKham(2020)))
                 .getValue().orElseThrow();
@@ -181,7 +172,7 @@ class ChiDinhDichVuRepositoryTest {
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
-            JdbcUnitOfWork unitOfWork, Connection connection) {
+            Connection connection) {
         try {
             Class<?> supplierType = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
@@ -190,9 +181,9 @@ class ChiDinhDichVuRepositoryTest {
                     new Class<?>[]{supplierType},
                     (proxy, method, args) -> connection);
             java.lang.reflect.Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(JdbcUnitOfWork.class, supplierType);
+                    .getDeclaredConstructor(supplierType);
             constructor.setAccessible(true);
-            return constructor.newInstance(unitOfWork, supplier);
+            return constructor.newInstance(supplier);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }

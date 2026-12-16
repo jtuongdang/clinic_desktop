@@ -1,14 +1,13 @@
 package vn.clinicmanagement.infrastructure.persistence.patient;
 
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.common.enums.GioiTinh;
 import vn.clinicmanagement.domain.patient.BenhNhan;
 import vn.clinicmanagement.domain.patient.BenhNhanDinhDanhXungDotNgoaiLe;
 import vn.clinicmanagement.domain.repositories.IBenhNhanRepository;
 import vn.clinicmanagement.domain.repositories.ITieuChuan;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -35,12 +34,10 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
             + "danToc, quocTich, maTinh, maHuyen, maXa, nguoiLienHeTen, nguoiLienHeDienThoai, version, "
             + "createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy FROM BenhNhan";
 
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
 
-    public BenhNhanRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
+    public BenhNhanRepository(JdbcConnectionProvider connections) {
         this.connections = connections;
-        this.unitOfWork = unitOfWork;
     }
 
     @Override
@@ -172,7 +169,6 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
                     patient.setId(rs.getInt(1));
                 }
             }
-            recordChange();
             return null;
         });
     }
@@ -194,7 +190,6 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
             }
             patient.setVersion((patient.getVersion() == null ? 0L : patient.getVersion()) + 1);
             patient.setUpdatedAt(LocalDateTime.now());
-            recordChange();
             return null;
         });
     }
@@ -214,34 +209,21 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
             patient.setVersion((patient.getVersion() == null ? 0L : patient.getVersion()) + 1);
             patient.setDeleted(true);
             patient.setDeletedAt(LocalDateTime.now());
-            recordChange();
             return null;
         });
     }
 
-    @Override
-    public IUnitOfWork getUnitOfWork() { return unitOfWork; }
-
-    private Optional<BenhNhan> queryOne(String sql, SqlBinder binder) { return queryMany(sql, binder).stream().findFirst(); }
+    private Optional<BenhNhan> queryOne(String sql, SqlBinder binder) {
+        return JdbcTemplateHoTro.queryOne(connections, sql, binder::bind, BenhNhanRepository::mapPatient, "Lỗi truy cập dữ liệu bệnh nhân.");
+    }
 
     private List<BenhNhan> queryMany(String sql, SqlBinder binder) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            binder.bind(ps);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<BenhNhan> rows = new ArrayList<>();
-                while (rs.next()) rows.add(mapPatient(rs));
-                return rows;
-            }
-        } catch (SQLException ex) { throw persistenceFailure(ex); }
+        return JdbcTemplateHoTro.queryList(connections, sql, binder::bind, BenhNhanRepository::mapPatient, "Lỗi truy cập dữ liệu bệnh nhân.");
     }
 
     private <T> T withConnection(SqlWork<T> work) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) { return work.execute(lease.connection()); }
-        catch (SQLException ex) { throw persistenceFailure(ex); }
+        return JdbcTemplateHoTro.withConnection(connections, work::execute, "Lỗi truy cập dữ liệu bệnh nhân.");
     }
-
-    private void recordChange() { if (connections.isTransactionActive()) unitOfWork.recordChanges(1); }
 
     private static BenhNhan mapPatient(ResultSet rs) throws SQLException {
         BenhNhan patient = new BenhNhan();

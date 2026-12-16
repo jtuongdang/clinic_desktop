@@ -41,18 +41,21 @@ public class DuoiThe extends JPanel {
         updateStyles();
 
         MouseAdapter ma = new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 isHovered = true;
                 repaint();
             }
 
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 isHovered = false;
                 repaint();
             }
 
+            // Xử lý khi người dùng giữ chuột
             @Override
             public void mousePressed(MouseEvent e) {
                 if (e.getSource() == lblClose) {
@@ -68,14 +71,17 @@ public class DuoiThe extends JPanel {
         lblClose.addMouseListener(ma);
     }
 
+    // Lấy khung hiển thị khóa
     public String getViewKey() { return viewKey; }
 
+    // Gán đang chọn
     public void setSelected(boolean b) {
         this.isSelected = b;
         updateStyles();
         repaint();
     }
 
+    // Cập nhật styles
     private void updateStyles() {
         lblText.setFont(UngDungPhongChu.SMALL);
         if (isSelected) {
@@ -87,6 +93,7 @@ public class DuoiThe extends JPanel {
         }
     }
 
+    // Vẽ giao diện thành phần
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();

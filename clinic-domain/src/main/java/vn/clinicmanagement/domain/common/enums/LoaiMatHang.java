@@ -2,7 +2,8 @@ package vn.clinicmanagement.domain.common.enums;
 
 public enum LoaiMatHang {
     THUOC(1, "Thuốc"),
-    VAT_TU(2, "Vật tư y tế");
+    VAT_TU(2, "Vật tư y tế"),
+    HOA_CHAT(3, "Hóa chất");
 
     private final int value;
     private final String description;

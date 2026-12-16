@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * Cung cấp thông tin cơ sở y tế đồng nhất cho toàn bộ phiếu in và xuất DOCX,
- * ưu tiên đọc từ phiên làm việc (NguoiDungPhien), bảng dbo.CoSo và dbo.ThamSoHeThong.
+ * lấy tên cơ sở từ dbo.CoSo và các thông tin tiêu đề khác từ dbo.ThamSoHeThong.
  */
 public final class ThongTinCoSoIn {
 
@@ -20,10 +20,12 @@ public final class ThongTinCoSoIn {
             String address,
             String phone,
             String subHeader) {
+        // Xử lý in hoa cơ sở tên
         public String upperFacilityName() {
             return facilityName == null ? "" : facilityName.toUpperCase(Locale.ROOT);
         }
 
+        // Xử lý in hoa cơ quan chủ quản phần nội dung
         public String upperGoverningBody() {
             return governingBody == null ? "" : governingBody.toUpperCase(Locale.ROOT);
         }
@@ -35,15 +37,18 @@ public final class ThongTinCoSoIn {
 
     private ThongTinCoSoIn() {}
 
+    // Xóa trắng bộ nhớ đệm
     public static void clearCache() {
         cachedFacilityId = Integer.MIN_VALUE;
         cachedInfo = null;
     }
 
+    // Gán override cho tests
     public static void setOverrideForTests(FacilityInfo info) {
         testOverride = info;
     }
 
+    // Lấy thông tin hiện tại
     public static FacilityInfo current() {
         FacilityInfo override = testOverride;
         if (override != null) {
@@ -61,8 +66,15 @@ public final class ThongTinCoSoIn {
         return loaded;
     }
 
+    public static FacilityInfo forFacility(int facilityId) {
+        FacilityInfo override = testOverride;
+        if (override != null) return override;
+        var data = ThongTinCoSoInRepository.load(facilityId);
+        return resolveFromValues("", data.name(), data.address(), data.phone(), data.parameters());
+    }
+
+    // Xác định từ các giá trị
     static FacilityInfo resolveFromValues(
-            String sessionFacilityName,
             String sessionDeptName,
             String dbFacilityName,
             String dbAddress,
@@ -71,9 +83,7 @@ public final class ThongTinCoSoIn {
         Map<String, String> safeParams = params != null ? params : Map.of();
 
         String facilityName = firstNonBlank(
-                safeParams.get("CLINIC_NAME"),
                 dbFacilityName,
-                sessionFacilityName,
                 "");
         String address = firstNonBlank(dbAddress, "");
         String phone = firstNonBlank(safeParams.get("HOTLINE"), dbPhone, "");
@@ -86,10 +96,10 @@ public final class ThongTinCoSoIn {
         return new FacilityInfo(governingBody, facilityName, address, phone, subHeader);
     }
 
+    // Tải từ phiên làm việc và database
     private static FacilityInfo loadFromSessionAndDatabase(NguoiDungPhien session) {
         var data = ThongTinCoSoInRepository.load(session.getFacilityId());
         return resolveFromValues(
-                session.getFacilityName(),
                 session.getDepartmentName(),
                 data.name(),
                 data.address(),
@@ -97,6 +107,7 @@ public final class ThongTinCoSoIn {
                 data.parameters());
     }
 
+    // Xử lý đầu tiên không trống
     private static String firstNonBlank(String... values) {
         if (values == null) return "";
         for (String v : values) {

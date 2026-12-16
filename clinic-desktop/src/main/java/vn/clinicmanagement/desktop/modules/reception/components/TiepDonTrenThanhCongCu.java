@@ -99,6 +99,7 @@ public class TiepDonTrenThanhCongCu extends JPanel {
         callBox.add(lblCallText);
 
         callBox.addMouseListener(new MouseAdapter() {
+            // Xử lý khi người dùng giữ chuột
             @Override
             public void mousePressed(MouseEvent e) {
                 JOptionPane.showMessageDialog(TiepDonTrenThanhCongCu.this,
@@ -119,14 +120,17 @@ public class TiepDonTrenThanhCongCu extends JPanel {
     /** Mở cùng màn hình in với nút F3 ở chân trang. */
     public void setOnPrint(Runnable listener) { this.onPrint = listener; }
 
+    // Gán khi làm mới
     public void setOnRefresh(Runnable listener) {
         this.onRefresh = listener;
     }
 
+    // Gán khi mới
     public void setOnNew(Runnable listener) {
         this.onNew = listener;
     }
 
+    // Tạo thao tác nút bấm
     private JButton createActionButton(String title, Icon icon) {
         JButton btn = new JButton(title, TiepDonKieuMau.icon(icon, 26, 25));
         btn.setVerticalTextPosition(SwingConstants.BOTTOM);
@@ -141,6 +145,7 @@ public class TiepDonTrenThanhCongCu extends JPanel {
         btn.setMargin(new Insets(0, 6, 0, 6));
 
         btn.addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 btn.setBorder(BorderFactory.createCompoundBorder(
@@ -149,6 +154,7 @@ public class TiepDonTrenThanhCongCu extends JPanel {
                 ));
             }
 
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 btn.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));

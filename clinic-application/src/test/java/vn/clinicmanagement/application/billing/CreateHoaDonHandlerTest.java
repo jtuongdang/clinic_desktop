@@ -11,7 +11,7 @@ import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
@@ -20,7 +20,6 @@ import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuThu;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.common.enums.TrangThaiHoaDon;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -367,11 +366,6 @@ class CreateHoaDonHandlerTest {
         public void delete(HoaDon entity) {
             if (entity.getId() != null) invoices.remove(entity.getId());
         }
-
-        @Override
-        public IUnitOfWork getUnitOfWork() {
-            return null;
-        }
     }
 
     static class InMemoryVisitRepo implements ILuotKhamRepository {
@@ -435,14 +429,9 @@ class CreateHoaDonHandlerTest {
         public void delete(LuotKham entity) {
             visits.remove(entity.getId());
         }
-
-        @Override
-        public IUnitOfWork getUnitOfWork() {
-            return null;
-        }
     }
 
-    static class RecordingAuditPort implements KiemToanWriteCongKetNoi {
+    static class RecordingAuditPort implements KiemToanWriteConnection {
         final List<HeThongKiemToanNhapLieu> systemEntries = new ArrayList<>();
         final List<YTeRecordKiemToanNhapLieu> emrEntries = new ArrayList<>();
 

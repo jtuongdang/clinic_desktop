@@ -8,8 +8,9 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -26,19 +27,31 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 
 public final class GetDichVuTheoLuotKhamHandler implements QueryHandler<GetDichVuTheoLuotKhamQuery, List<DichVuYeuCauDuLieu>> {
 
     private static final Set<String> ALLOWED_ROLES = Set.of("DOCTOR", "LAB_TECH", "RECEPTIONIST", "ADMIN");
 
     private final IChiDinhDichVuRepository serviceRepository;
-    private final KiemToanWriteCongKetNoi auditWritePort;
+    private final KiemToanWriteConnection auditWritePort;
+    private final BiFunction<Integer, PhanQuyenNguCanh, Optional<List<ChiDinhDichVu>>> readOrders;
 
     public GetDichVuTheoLuotKhamHandler(
             IChiDinhDichVuRepository serviceRepository,
-            KiemToanWriteCongKetNoi auditWritePort) {
+            KiemToanWriteConnection auditWritePort) {
+        this(serviceRepository, auditWritePort,
+                (visitId, context) -> Optional.of(serviceRepository.getByLuotKham(visitId)));
+    }
+
+    /** Bộ đọc theo phạm vi trả Optional.empty() khi phiên không được đọc lượt. */
+    public GetDichVuTheoLuotKhamHandler(
+            IChiDinhDichVuRepository serviceRepository,
+            KiemToanWriteConnection auditWritePort,
+            BiFunction<Integer, PhanQuyenNguCanh, Optional<List<ChiDinhDichVu>>> readOrders) {
         this.serviceRepository = Objects.requireNonNull(serviceRepository, "serviceRepository");
         this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.readOrders = Objects.requireNonNull(readOrders, "readOrders");
     }
 
     @Override
@@ -52,14 +65,18 @@ public final class GetDichVuTheoLuotKhamHandler implements QueryHandler<GetDichV
 
         PhanQuyenNguCanh context = query.sessionContext();
         if (!isAuthorized(context)) {
-            emitDeniedAudit(context, query.auditActorContext(), "Quyền không được phép xem chỉ định dịch vụ.");
+            emitDeniedAudit(context, query.auditActorContext());
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền tra cứu dịch vụ kỹ thuật/cận lâm sàng trong phiên hiện tại.");
         }
 
-        List<ChiDinhDichVu> orders = serviceRepository.getByLuotKham(query.visitId());
+        var orders = readOrders.apply(query.visitId(), context);
+        if (orders.isEmpty()) {
+            emitDeniedAudit(context, query.auditActorContext());
+            return KetQua.failure("AUTH_ACCESS_DENIED", "Lượt khám không có trong phạm vi được phép đọc chỉ định.");
+        }
         List<DichVuYeuCauDuLieu> dtos = new ArrayList<>();
 
-        for (ChiDinhDichVu order : orders) {
+        for (ChiDinhDichVu order : orders.orElseThrow()) {
             if (order == null) continue;
             int orderId = order.getId() != null ? order.getId() : 0;
             Optional<DanhMucDichVu> catalogOpt = serviceRepository.getDichVuById(order.getMaDichVu());
@@ -108,55 +125,16 @@ public final class GetDichVuTheoLuotKhamHandler implements QueryHandler<GetDichV
     }
 
     private boolean isAuthorized(PhanQuyenNguCanh context) {
-        if (context == null || !context.isValid()) {
-            return false;
-        }
-        String role = context.roleCode().trim().toUpperCase(Locale.ROOT);
-        return ALLOWED_ROLES.contains(role);
+        return HandlerQuyenHoTro.hasAnyRole(context, ALLOWED_ROLES);
     }
 
-    private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, String reason) {
-        boolean validContext = context != null && context.isValid();
-        auditWritePort.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode().trim().toUpperCase(Locale.ROOT) : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                correlationId(context, actor)));
+    private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
+        HandlerKiemToanHoTro.appendDenied(auditWritePort, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int visitId) {
-        auditWritePort.appendIndependently(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode().trim().toUpperCase(Locale.ROOT),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.PATIENT_VIEW,
-                KiemToanTaiNguyenLoai.SERVICE_ORDER,
-                visitId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor != null ? actor.workstationId() : null,
-                correlationId(context, actor)));
-    }
-
-    private UUID correlationId(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        if (actor != null && actor.correlationId() != null) {
-            return actor.correlationId();
-        }
-        if (context != null && context.sessionId() != null) {
-            return context.sessionId();
-        }
-        return UUID.randomUUID();
+        HandlerKiemToanHoTro.appendIndependent(auditWritePort, context, actor,
+                KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.SERVICE_ORDER, visitId,
+                KiemToanKetQua.SUCCESS, null);
     }
 }

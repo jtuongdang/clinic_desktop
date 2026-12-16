@@ -1,10 +1,13 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
 import vn.clinicmanagement.application.hr.NhanSuReadPort;
-import vn.clinicmanagement.application.hr.NhanSuReadPort.*;
+import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
+import vn.clinicmanagement.application.hr.NhanSuHoSoPort.*;
+import vn.clinicmanagement.application.hr.NhanSuLichChamCongPort.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.desktop.modules.hr.CaTrucQuanLyHopThoai;
+import vn.clinicmanagement.desktop.modules.hr.dialogs.CaTrucQuanLyHopThoai;
 import vn.clinicmanagement.desktop.modules.print.hr.PhieuLuongInHopThoai;
 
 import javax.swing.*;
@@ -19,6 +22,7 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
@@ -41,6 +45,10 @@ public final class NhanSuLichChamCongPanel {
     private final JTable tblAttendance = createStyledTable(attModel);
     private final JPanel schedulesView;
     private final JPanel attendanceView;
+
+    private boolean scheduleOptionsLoading;
+
+    private record ScheduleOptions(List<ShiftOption> shifts, List<DepartmentOption> departments, List<RoomOption> rooms) {}
 
     private List<ScheduleRow> allSchedules = List.of();
     private List<AttendanceRow> allAttendance = List.of();
@@ -73,8 +81,10 @@ public final class NhanSuLichChamCongPanel {
         initInteractions();
     }
 
+    // Khởi tạo interactions
     private void initInteractions() {
         tblSchedules.addMouseListener(new java.awt.event.MouseAdapter() {
+            // Xử lý khi người dùng nhấn chuột
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
@@ -105,6 +115,7 @@ public final class NhanSuLichChamCongPanel {
         addMenuItem(attMenu, "Điều Chỉnh Giờ Check-in / Check-out", this::openAdjustAttendanceDialog);
         tblAttendance.setComponentPopupMenu(attMenu);
         tblAttendance.addMouseListener(new java.awt.event.MouseAdapter() {
+            // Xử lý khi người dùng nhấn chuột
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
@@ -114,11 +125,16 @@ public final class NhanSuLichChamCongPanel {
         });
     }
 
+    // Lấy schedules khung hiển thị
     public JPanel getSchedulesView() { return schedulesView; }
+    // Lấy chấm công khung hiển thị
     public JPanel getAttendanceView() { return attendanceView; }
+    // Lấy tbl schedules
     public JTable getTblSchedules() { return tblSchedules; }
+    // Lấy tbl chấm công
     public JTable getTblAttendance() { return tblAttendance; }
 
+    // Tải schedules
     public void loadSchedules(int month, int year, String kw, String dept) {
         this.matrixMonth = month;
         this.matrixYear = year;
@@ -139,6 +155,7 @@ public final class NhanSuLichChamCongPanel {
         }.execute();
     }
 
+    // Tải chấm công
     public void loadAttendance(int month, int year, String kw, String dept) {
         this.matrixMonth = month;
         this.matrixYear = year;
@@ -160,6 +177,7 @@ public final class NhanSuLichChamCongPanel {
         }.execute();
     }
 
+    // Hiển thị schedules
     public void renderSchedules(int m, int y, String kw, String selectedDept) {
         this.matrixMonth = m;
         this.matrixYear = y;
@@ -224,6 +242,7 @@ public final class NhanSuLichChamCongPanel {
         configureMatrixTable(tblSchedules, days, 1, false);
     }
 
+    // Hiển thị chấm công
     public void renderAttendance(int m, int y, String kw, String selectedDept) {
         this.matrixMonth = m;
         this.matrixYear = y;
@@ -290,6 +309,7 @@ public final class NhanSuLichChamCongPanel {
         configureMatrixTable(tblAttendance, days, 3, true);
     }
 
+    // Ghi nhận chấm công
     public void recordAttendance(Integer targetEmployeeId, boolean checkOut) {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
@@ -314,15 +334,46 @@ public final class NhanSuLichChamCongPanel {
         }.execute();
     }
 
+    // Mở lịch làm việc hộp thoại cho
     public void openScheduleDialogFor(Integer preselectEmployeeId, LocalDate preselectDate) {
-        if (GraphicsEnvironment.isHeadless()) return;
+        openScheduleDialogFor(preselectEmployeeId, preselectDate, schedulesView::isShowing);
+    }
+
+    // Mở lịch làm việc hộp thoại cho
+    public void openScheduleDialogFor(Integer preselectEmployeeId, LocalDate preselectDate,
+                                      BooleanSupplier requestViewActive) {
+        if (GraphicsEnvironment.isHeadless() || scheduleOptionsLoading || !requestViewActive.getAsBoolean()) return;
         var auth = KhamBenhPhienNguCanh.current();
-        if (auth == null) return;
-        List<EmployeeRow> allEmployees = employeesSupplier.get();
-        List<ShiftOption> shifts = readPort.listShifts();
-        List<DepartmentOption> depts = readPort.listDepartments(auth.facilityId());
-        List<RoomOption> rooms = readPort.listRooms(auth.facilityId());
-        if (allEmployees.isEmpty() || shifts.isEmpty()) {
+        Window owner = SwingUtilities.getWindowAncestor(schedulesView);
+        if (auth == null || owner == null) return;
+        List<EmployeeRow> employees = List.copyOf(employeesSupplier.get());
+        scheduleOptionsLoading = true;
+        if (onStatus != null) onStatus.accept("Đang tải danh mục xếp lịch…");
+        DocDuLieuNen.load(() -> new ScheduleOptions(readPort.listShifts(),
+                readPort.listDepartments(auth.facilityId()), readPort.listRooms(auth.facilityId())),
+                options -> {
+                    try {
+                        if (requestViewActive.getAsBoolean() && owner == SwingUtilities.getWindowAncestor(schedulesView)
+                                && auth.equals(KhamBenhPhienNguCanh.current())) {
+                            if (onStatus != null) onStatus.accept("Đã tải danh mục xếp lịch.");
+                            showScheduleDialog(auth, employees, options, preselectEmployeeId, preselectDate);
+                        }
+                    } finally {
+                        scheduleOptionsLoading = false;
+                    }
+                }, error -> {
+                    scheduleOptionsLoading = false;
+                    if (requestViewActive.getAsBoolean() && owner == SwingUtilities.getWindowAncestor(schedulesView)
+                            && auth.equals(KhamBenhPhienNguCanh.current()) && onStatus != null) {
+                        onStatus.accept("Không tải được danh mục xếp lịch. Vui lòng thử lại.");
+                    }
+                });
+    }
+
+    // Hiển thị lịch làm việc hộp thoại
+    private void showScheduleDialog(PhanQuyenNguCanh auth, List<EmployeeRow> allEmployees, ScheduleOptions options,
+                                    Integer preselectEmployeeId, LocalDate preselectDate) {
+        if (allEmployees.isEmpty() || options.shifts().isEmpty()) {
             JOptionPane.showMessageDialog(schedulesView, "Cần có danh sách nhân viên và ca trực hoạt động.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -339,13 +390,13 @@ public final class NhanSuLichChamCongPanel {
                 if (e.id() == preselectEmployeeId) { cboEmp.setSelectedItem(e); break; }
             }
         }
-        JComboBox<ShiftOption> cboShift = new JComboBox<>(shifts.toArray(new ShiftOption[0]));
+        JComboBox<ShiftOption> cboShift = new JComboBox<>(options.shifts().toArray(new ShiftOption[0]));
         JComboBox<DepartmentOption> cboDept = new JComboBox<>();
         cboDept.addItem(new DepartmentOption(0, "(Không chọn khoa)"));
-        for (DepartmentOption d : depts) cboDept.addItem(d);
+        for (DepartmentOption d : options.departments()) cboDept.addItem(d);
         JComboBox<RoomOption> cboRoom = new JComboBox<>();
         cboRoom.addItem(new RoomOption(0, 0, "(Không chọn phòng)"));
-        for (RoomOption r : rooms) cboRoom.addItem(r);
+        for (RoomOption r : options.rooms()) cboRoom.addItem(r);
         LocalDate baseDate = preselectDate != null ? preselectDate : LocalDate.now();
         JTextField txtFromDate = new JTextField(baseDate.format(DATE_FMT), 12);
         JTextField txtToDate = new JTextField(baseDate.format(DATE_FMT), 12);
@@ -363,6 +414,7 @@ public final class NhanSuLichChamCongPanel {
         form.add(new JLabel("")); form.add(chkSkipSun);
 
         if (JOptionPane.showConfirmDialog(schedulesView, form, "Xếp Lịch Làm Việc / Hàng Loạt", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        if (!auth.equals(KhamBenhPhienNguCanh.current())) return;
         try {
             LocalDate fromDate = LocalDate.parse(txtFromDate.getText().trim(), DATE_FMT);
             LocalDate toDate = LocalDate.parse(txtToDate.getText().trim(), DATE_FMT);
@@ -373,12 +425,13 @@ public final class NhanSuLichChamCongPanel {
             Integer deptId = dept != null && dept.id() > 0 ? dept.id() : null;
             Integer roomId = room != null && room.id() > 0 ? room.id() : null;
             boolean skipSun = chkSkipSun.isSelected();
+            String note = txtNote.getText().trim();
             new SwingWorker<Integer, Void>() {
                 private String error;
                 @Override protected Integer doInBackground() {
                     try {
                         return readPort.createScheduleBatch(emp.id(), shift.id(), auth.facilityId(), deptId, roomId,
-                                fromDate, toDate, skipSun, txtNote.getText().trim(), auth.employeeId());
+                                fromDate, toDate, skipSun, note, auth.employeeId());
                     } catch (Exception ex) {
                         error = ex.getMessage();
                         return 0;
@@ -401,6 +454,7 @@ public final class NhanSuLichChamCongPanel {
         }
     }
 
+    // Mở ca trực bộ quản lý
     public void openShiftManager() {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
@@ -408,6 +462,7 @@ public final class NhanSuLichChamCongPanel {
         CaTrucQuanLyHopThoai.showDialog(schedulesView, readPort, auth.employeeId());
     }
 
+    // In matrix
     public void printMatrix(boolean isAttendance) {
         if (GraphicsEnvironment.isHeadless()) return;
         JTable target = isAttendance ? tblAttendance : tblSchedules;
@@ -417,6 +472,7 @@ public final class NhanSuLichChamCongPanel {
         PhieuLuongInHopThoai.showTablePrintDialog(SwingUtilities.getWindowAncestor(target), title, subtitle, target);
     }
 
+    // Xóa đang chọn lịch làm việc
     public void deleteSelectedSchedule() {
         if (GraphicsEnvironment.isHeadless()) return;
         int row = tblSchedules.getSelectedRow();
@@ -433,6 +489,7 @@ public final class NhanSuLichChamCongPanel {
         deleteScheduleRow(s);
     }
 
+    // Xóa lịch làm việc dòng
     private void deleteScheduleRow(ScheduleRow s) {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
@@ -456,6 +513,7 @@ public final class NhanSuLichChamCongPanel {
         }.execute();
     }
 
+    // Mở adjust chấm công hộp thoại
     public void openAdjustAttendanceDialog() {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
@@ -504,6 +562,7 @@ public final class NhanSuLichChamCongPanel {
         }
     }
 
+    // Bọc giao diện matrix với legend
     private JPanel wrapMatrixWithLegend(JTable tbl, String legendText) {
         JPanel p = new JPanel(new BorderLayout());
         p.setBackground(Color.WHITE);
@@ -520,6 +579,7 @@ public final class NhanSuLichChamCongPanel {
         return p;
     }
 
+    // Cấu hình matrix bảng
     private void configureMatrixTable(JTable tbl, int days, int summaryCols, boolean isAttendance) {
         tbl.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         tbl.setCellSelectionEnabled(true);
@@ -534,6 +594,7 @@ public final class NhanSuLichChamCongPanel {
         for (int d = 1; d <= days; d++) cm.getColumn(2 + d).setPreferredWidth(32);
         for (int s = 0; s < summaryCols; s++) cm.getColumn(3 + days + s).setPreferredWidth(68);
         var renderer = new DefaultTableCellRenderer() {
+            // Hiển thị nội dung từng ô trong bảng
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
@@ -576,6 +637,7 @@ public final class NhanSuLichChamCongPanel {
         for (int c = 0; c < cm.getColumnCount(); c++) cm.getColumn(c).setCellRenderer(renderer);
     }
 
+    // Áp dụng matrix nhãn trạng thái colors
     private static void applyMatrixBadgeColors(JLabel lbl, String badge, boolean isAttendance) {
         if (isAttendance) {
             switch (badge) {
@@ -595,6 +657,7 @@ public final class NhanSuLichChamCongPanel {
         }
     }
 
+    // Xử lý ca trực nhãn trạng thái
     private static String shiftBadge(String shiftName) {
         if (shiftName == null) return "Ca";
         String low = shiftName.toLowerCase(Locale.ROOT);
@@ -605,6 +668,7 @@ public final class NhanSuLichChamCongPanel {
         return shiftName.length() > 3 ? shiftName.substring(0, 3) : shiftName;
     }
 
+    // Xử lý chấm công nhãn trạng thái
     private static String attendanceBadge(String status) {
         if (status == null) return "✓";
         return switch (status) {

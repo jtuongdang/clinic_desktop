@@ -7,7 +7,7 @@ import vn.clinicmanagement.application.hr.NhanVienMatKhauBoBam;
 
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 
@@ -19,11 +19,11 @@ public final class CreateNhanVienHandler
     private final NhanVienMatKhauBoBam passwordHasher;
     private final NhanSuPhanQuyen authorization;
     private final NhanSuKiemToanNhatKy auditLog;
-    private final GiaoDichRanhGioi transactions;
+    private final TransactionBoundary transactions;
 
     public CreateNhanVienHandler(INhanVienRepository employees, NhanVienMatKhauBoBam passwordHasher,
                                  NhanSuPhanQuyen authorization, NhanSuKiemToanNhatKy auditLog,
-                                 GiaoDichRanhGioi transactions) {
+                                 TransactionBoundary transactions) {
         this.employees = employees;
         this.passwordHasher = passwordHasher;
         this.authorization = authorization;

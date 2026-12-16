@@ -1,8 +1,7 @@
 package vn.clinicmanagement.application.cls;
 
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -25,7 +24,7 @@ import java.util.function.Supplier;
  */
 public final class ClsLuotKhamTrangThaiDongBo {
 
-    public static final GiaoDichRanhGioi DIRECT_TRANSACTIONS = new GiaoDichRanhGioi() {
+    public static final TransactionBoundary DIRECT_TRANSACTIONS = new TransactionBoundary() {
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
             return operation.get();
@@ -33,10 +32,6 @@ public final class ClsLuotKhamTrangThaiDongBo {
     };
 
     public static final ILuotKhamRepository NOOP_VISIT_REPOSITORY = new ILuotKhamRepository() {
-        private final IUnitOfWork uow = new IUnitOfWork() {
-            @Override public int saveChanges() { return 1; }
-            @Override public boolean saveEntities() { return true; }
-        };
         @Override public Optional<LuotKham> getById(int id) { return Optional.empty(); }
         @Override public List<LuotKham> getAll() { return List.of(); }
         @Override public PhanTrangKetQua<LuotKham> getPaged(int p, int s, ITieuChuan<LuotKham> sp) { return new PhanTrangKetQua<>(List.of(), 0, p, s); }
@@ -46,7 +41,6 @@ public final class ClsLuotKhamTrangThaiDongBo {
         @Override public void add(LuotKham entity) {}
         @Override public void update(LuotKham entity) {}
         @Override public void delete(LuotKham entity) {}
-        @Override public IUnitOfWork getUnitOfWork() { return uow; }
         @Override public List<LuotKham> getVisitsByDoctor(int b, LocalDate d) { return List.of(); }
         @Override public int getNextQueueNumber(int c, int k, LocalDate d) { return 1; }
     };

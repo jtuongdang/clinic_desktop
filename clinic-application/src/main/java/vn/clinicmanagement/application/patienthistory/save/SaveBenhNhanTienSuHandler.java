@@ -6,8 +6,9 @@ import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.PhanQuyenYeuCau;
@@ -15,7 +16,7 @@ import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.LoaiTienSu;
 import vn.clinicmanagement.domain.patient.BenhNhan;
@@ -35,12 +36,12 @@ public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhN
     private final ITienSuBenhRepository histories;
     private final IBenhNhanRepository patients;
     private final PhanQuyenDichVu authorization;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
     public SaveBenhNhanTienSuHandler(ITienSuBenhRepository histories, IBenhNhanRepository patients,
-                                     PhanQuyenDichVu authorization, GiaoDichRanhGioi transactions,
-                                     KiemToanWriteCongKetNoi audit) {
+                                     PhanQuyenDichVu authorization, TransactionBoundary transactions,
+                                     KiemToanWriteConnection audit) {
         this.histories = histories;
         this.patients = patients;
         this.authorization = authorization;
@@ -55,7 +56,7 @@ public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhN
         PhanQuyenNguCanh context = command.authorizationContext();
         KiemToanTacNhanNguCanh actor = command.auditActorContext();
         if (histories == null || patients == null || authorization == null || transactions == null || audit == null
-                || !isDoctor(context) || !sameActor(context, actor)) return denied();
+                || !isClinicalRole(context) || !sameActor(context, actor)) return denied();
         try {
             PhanQuyenQuyetDinh decision = authorization.evaluate(new PhanQuyenYeuCau(
                     context, "PATIENT", HanhDongQuyen.XEM, context.facilityId(), context.departmentId()));
@@ -82,7 +83,7 @@ public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhN
                             command.historyId(), command.patientId(), context.facilityId(), context.departmentId());
                     if (existing == null || existing.isEmpty()) return denied();
                     history = existing.get();
-                    if (history.getId() == null || history.getId() != command.historyId()
+                    if (!Objects.equals(history.getId(), command.historyId())
                             || history.getMaBenhNhan() != command.patientId() || history.isDeleted()
                             || !history.hasExactOwnershipScope(context.facilityId(), context.departmentId())
                             || history.getVersion() == null || !history.getVersion().equals(command.expectedVersion())) {
@@ -96,10 +97,8 @@ public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhN
                 else if (!histories.update(history, command.expectedVersion())) {
                     return KetQua.failure("PATIENT_HISTORY_CONFLICT", "Tiền sử đã thay đổi hoặc không còn khả dụng.");
                 }
-                audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                        actor.employeeId(), actor.roleId(), actor.roleCode(), actor.facilityId(), actor.departmentId(),
-                        KiemToanHanhDongMa.PATIENT_UPDATED, KiemToanTaiNguyenLoai.PATIENT, command.patientId(),
-                        KiemToanKetQua.SUCCESS, null, Instant.now(), actor.workstationId(), actor.correlationId()));
+                HandlerKiemToanHoTro.appendSuccess(audit, actor,
+                        KiemToanHanhDongMa.PATIENT_UPDATED, KiemToanTaiNguyenLoai.PATIENT, command.patientId());
                 return KetQua.success(new BenhNhanTienSuBienNhan(command.patientId(), history.getId(),
                         history.getVersion() == null ? 0L : history.getVersion()));
             } catch (RuntimeException exception) {
@@ -130,14 +129,12 @@ public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhN
         return category == LoaiTienSu.BENH_NEN || category == LoaiTienSu.DI_UNG || category == LoaiTienSu.PHAU_THUAT;
     }
 
-    private static boolean isDoctor(PhanQuyenNguCanh context) {
-        return context != null && context.isValid() && "DOCTOR".equals(context.roleCode());
+    private static boolean isClinicalRole(PhanQuyenNguCanh context) {
+        return context != null && context.isValid() && ("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()));
     }
 
     private static boolean sameActor(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return actor != null && context.employeeId() == actor.employeeId() && context.roleId() == actor.roleId()
-                && Objects.equals(context.roleCode(), actor.roleCode())
-                && context.facilityId() == actor.facilityId() && context.departmentId() == actor.departmentId();
+        return HandlerQuyenHoTro.isSameActor(context, actor);
     }
 
     private static KetQua<BenhNhanTienSuBienNhan> denied() {

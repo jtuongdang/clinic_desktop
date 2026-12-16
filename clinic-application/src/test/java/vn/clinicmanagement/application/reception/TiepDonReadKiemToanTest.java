@@ -5,7 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.HoatDongPhienCongKetNoi;
+import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh.ReasonCode;
@@ -451,8 +451,8 @@ class TiepDonReadKiemToanTest {
     }
 
     private PhanQuyenDichVu createAuthorizationService(boolean grantAllowed, boolean grantPresent) {
-        HoatDongPhienCongKetNoi sessionPort = sessionId -> Optional.of(
-                new HoatDongPhienCongKetNoi.ActiveSession(
+        HoatDongPhienConnection sessionPort = sessionId -> Optional.of(
+                new HoatDongPhienConnection.ActiveSession(
                         sessionId, EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, true, true, true
                 )
         );
@@ -508,7 +508,7 @@ class TiepDonReadKiemToanTest {
         return new PhanQuyenDichVu(sessionPort, employeeRepo, systemRepo);
     }
 
-    private static class TestAuditWritePort implements KiemToanWriteCongKetNoi {
+    private static class TestAuditWritePort implements KiemToanWriteConnection {
         private final List<HeThongKiemToanNhapLieu> currentTxEntries = new ArrayList<>();
         private final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
         private final List<YTeRecordKiemToanNhapLieu> medicalRecordTxEntries = new ArrayList<>();

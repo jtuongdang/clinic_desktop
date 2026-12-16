@@ -7,12 +7,13 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.appointment.LichHen;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLichHen;
 import vn.clinicmanagement.domain.repositories.ILichHenRepository;
@@ -21,11 +22,11 @@ import java.time.Instant;
 
 public final class BookLichHenHandler implements CommandHandler<BookLichHenCommand, LichHenBienNhan> {
     private final ILichHenRepository appointments;
-    private final GiaoDichRanhGioi transactions;
-    private final KiemToanWriteCongKetNoi audit;
+    private final TransactionBoundary transactions;
+    private final KiemToanWriteConnection audit;
 
-    public BookLichHenHandler(ILichHenRepository appointments, GiaoDichRanhGioi transactions,
-                                  KiemToanWriteCongKetNoi audit) {
+    public BookLichHenHandler(ILichHenRepository appointments, TransactionBoundary transactions,
+                                  KiemToanWriteConnection audit) {
         this.appointments = appointments;
         this.transactions = transactions;
         this.audit = audit;
@@ -64,32 +65,20 @@ public final class BookLichHenHandler implements CommandHandler<BookLichHenComma
     }
 
     private static boolean isAuthorized(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int facilityId) {
-        return context != null && context.isValid()
+        return HandlerQuyenHoTro.isSameActor(context, actor)
                 && (context.roleCode().equals("RECEPTIONIST") || context.roleCode().equals("ADMIN"))
-                && context.facilityId() == facilityId
-                && actor != null
-                && actor.employeeId() == context.employeeId()
-                && actor.roleId() == context.roleId()
-                && actor.roleCode().equals(context.roleCode())
-                && actor.facilityId() == context.facilityId()
-                && actor.departmentId() == context.departmentId();
+                && context.facilityId() == facilityId;
     }
 
     private KetQua<LichHenBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
         if (context != null && context.isValid() && actor != null) {
-            audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                    context.employeeId(), context.roleId(), context.roleCode(), context.facilityId(),
-                    context.departmentId(), KiemToanHanhDongMa.AUTH_ACCESS_DENIED, null, null,
-                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN, Instant.now(),
-                    actor.workstationId(), actor.correlationId()));
+            HandlerKiemToanHoTro.appendDenied(audit, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
         }
         return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép đặt lịch trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int patientId) {
-        audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                context.employeeId(), context.roleId(), context.roleCode(), context.facilityId(),
-                context.departmentId(), KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.PATIENT, patientId,
-                KiemToanKetQua.SUCCESS, null, Instant.now(), actor.workstationId(), actor.correlationId()));
+        HandlerKiemToanHoTro.appendSuccess(audit, context, actor,
+                KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.PATIENT, patientId);
     }
 }

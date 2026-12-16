@@ -19,6 +19,7 @@ public final class LayMauBoCuc extends JPanel {
         setOpaque(false);
     }
 
+    // Đặt vị trí
     public void place(Component component, int x, int y, int width, int height) {
         positions.put(component, new Rectangle(x, y, width, height));
         add(component);

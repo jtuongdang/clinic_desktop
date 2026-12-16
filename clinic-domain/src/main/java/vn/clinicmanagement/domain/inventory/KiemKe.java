@@ -1,12 +1,12 @@
 package vn.clinicmanagement.domain.inventory;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.TrangThaiKiemKe;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public class KiemKe extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class KiemKe extends BaseEntity<Integer> implements IAggregateRoot {
     private int maKho;
     private LocalDateTime ngayKiemKe = LocalDateTime.now();
     private TrangThaiKiemKe trangThai = TrangThaiKiemKe.MOI_TAO;

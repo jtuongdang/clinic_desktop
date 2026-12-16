@@ -20,15 +20,60 @@ public interface NhapNhaCungCap {
         @Override public String toString() { return name; }
     }
 
+    record UnitOption(String unit, BigDecimal ratio, BigDecimal sellPrice, boolean baseUnit) {
+        public UnitOption {
+            unit = unit != null ? unit.trim() : "";
+            ratio = ratio != null && ratio.signum() > 0 ? ratio : BigDecimal.ONE;
+            sellPrice = sellPrice != null ? sellPrice : BigDecimal.ZERO;
+        }
+
+        @Override public String toString() {
+            if (baseUnit || ratio.compareTo(BigDecimal.ONE) == 0) {
+                return unit;
+            }
+            return unit + " (×" + ratio.stripTrailingZeros().toPlainString() + ")";
+        }
+    }
+
     record DrugOption(int id, String code, String name, String unit, String concentration,
                       String strength, String country, String maker, String registration,
-                      String group, BigDecimal defaultCost, BigDecimal defaultPrice) {
+                      String group, BigDecimal defaultCost, BigDecimal defaultPrice,
+                      List<UnitOption> units) {
+        public DrugOption {
+            units = units != null ? List.copyOf(units) : List.of();
+        }
+
+        public DrugOption(int id, String code, String name, String unit, String concentration,
+                          String strength, String country, String maker, String registration,
+                          String group, BigDecimal defaultCost, BigDecimal defaultPrice) {
+            this(id, code, name, unit, concentration, strength, country, maker, registration,
+                    group, defaultCost, defaultPrice,
+                    List.of(new UnitOption(unit, BigDecimal.ONE, defaultPrice, true)));
+        }
+
+        public List<UnitOption> availableUnits() {
+            if (!units.isEmpty()) return units;
+            return List.of(new UnitOption(unit, BigDecimal.ONE, defaultPrice, true));
+        }
+
         @Override public String toString() { return name; }
     }
 
     record ReceiptLine(int itemId, String itemCode, String itemName, String unit, String batch,
                        LocalDate expiry, BigDecimal quantity, BigDecimal unitCost,
-                       BigDecimal vatPercent, BigDecimal discountPercent, BigDecimal sellPrice) {
+                       BigDecimal vatPercent, BigDecimal discountPercent, BigDecimal sellPrice,
+                       BigDecimal conversionRatio) {
+        public ReceiptLine {
+            conversionRatio = conversionRatio != null ? conversionRatio : BigDecimal.ONE;
+        }
+
+        public ReceiptLine(int itemId, String itemCode, String itemName, String unit, String batch,
+                           LocalDate expiry, BigDecimal quantity, BigDecimal unitCost,
+                           BigDecimal vatPercent, BigDecimal discountPercent, BigDecimal sellPrice) {
+            this(itemId, itemCode, itemName, unit, batch, expiry, quantity, unitCost,
+                    vatPercent, discountPercent, sellPrice, BigDecimal.ONE);
+        }
+
         public BigDecimal realUnitCost() {
             BigDecimal base = unitCost != null ? unitCost : BigDecimal.ZERO;
             BigDecimal vat = vatPercent != null ? vatPercent : BigDecimal.ZERO;
@@ -42,6 +87,22 @@ public interface NhapNhaCungCap {
         public BigDecimal amount() {
             BigDecimal qty = quantity != null ? quantity : BigDecimal.ZERO;
             return qty.multiply(realUnitCost()).setScale(2, RoundingMode.HALF_UP);
+        }
+
+        public BigDecimal baseQuantity() {
+            BigDecimal qty = quantity != null ? quantity : BigDecimal.ZERO;
+            BigDecimal ratio = conversionRatio != null && conversionRatio.signum() > 0 ? conversionRatio : BigDecimal.ONE;
+            return qty.multiply(ratio).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().scale() < 0
+                    ? qty.multiply(ratio).setScale(0, RoundingMode.HALF_UP)
+                    : qty.multiply(ratio).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros();
+        }
+
+        public BigDecimal baseRealUnitCost() {
+            BigDecimal ratio = conversionRatio != null && conversionRatio.signum() > 0 ? conversionRatio : BigDecimal.ONE;
+            if (ratio.compareTo(BigDecimal.ONE) == 0) {
+                return realUnitCost();
+            }
+            return realUnitCost().divide(ratio, 2, RoundingMode.HALF_UP);
         }
     }
 
@@ -75,6 +136,9 @@ public interface NhapNhaCungCap {
                 }
                 if (line.quantity() == null || line.quantity().signum() <= 0) {
                     throw new IllegalArgumentException("Số lượng nhập phải lớn hơn 0.");
+                }
+                if (line.conversionRatio() == null || line.conversionRatio().signum() <= 0) {
+                    throw new IllegalArgumentException("Tỷ lệ quy đổi đơn vị phải lớn hơn 0.");
                 }
                 if (line.unitCost() == null || line.unitCost().signum() < 0
                         || line.sellPrice() == null || line.sellPrice().signum() < 0) {

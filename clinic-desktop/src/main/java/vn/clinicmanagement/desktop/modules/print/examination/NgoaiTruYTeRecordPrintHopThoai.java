@@ -10,13 +10,13 @@ import java.awt.image.BufferedImage;
 
 /**
  * Cửa sổ Dialog Xem và In Bệnh Án Ngoại Trú (EHC EMR Print Station).
- * Tiêu đề: "EHC - Bệnh án điện tử  --- Người đăng nhập: bennv --  --- Version: 2022.3.11.1 ---  -- BC11-MVJ17690 - Bệnh án khám khám bệnh viện"
+ * Tiêu đề: "JTuongTech - Bệnh án điện tử  --- Người đăng nhập: bennv --  --- Version: 2022.3.11.1 ---  -- BC11-MVJ17690 - Bệnh án khám khám bệnh viện"
  * Kích hoạt khi bác sĩ nhấn [🖨 In Bệnh Án] trên tab Bệnh Án.
  * Khớp 100% media_1793381212647_7bcb9750.jpg.
  */
 public class NgoaiTruYTeRecordPrintHopThoai extends JDialog {
 
-    private final NgoaiTruYTeRecordPrintManHinh previewPanel;
+    private final NgoaiTruYTeRecordPrintDesktop previewPanel;
 
     public NgoaiTruYTeRecordPrintHopThoai(Window owner) {
         this(owner, null);
@@ -32,14 +32,16 @@ public class NgoaiTruYTeRecordPrintHopThoai extends JDialog {
         setMinimumSize(new Dimension(1000, 700));
         setLocationRelativeTo(owner);
 
-        previewPanel = new NgoaiTruYTeRecordPrintManHinh(data);
+        previewPanel = new NgoaiTruYTeRecordPrintDesktop(data);
         setContentPane(previewPanel);
     }
 
+    // Gắn kết dữ liệu
     public void bindData(MedicalRecordData data) {
         previewPanel.bindData(data);
     }
 
+    // Tạo cross biểu tượng hình ảnh
     private static Image createCrossIconImage() {
         BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = img.createGraphics();

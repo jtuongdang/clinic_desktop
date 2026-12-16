@@ -1,7 +1,9 @@
 package vn.clinicmanagement.domain.billing;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.billing.valueobjects.ThongTinHoaDonDienTu;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
+import vn.clinicmanagement.domain.common.valueobjects.Tien;
 import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;
 import vn.clinicmanagement.domain.common.enums.TrangThaiHoaDon;
 import vn.clinicmanagement.domain.common.events.HoaDonDaTaoSuKien;
@@ -15,7 +17,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public class HoaDon extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class HoaDon extends BaseEntity<Integer> implements IAggregateRoot {
     private String soHoaDon = "";
     private int maLuotKham;
     private int maBenhNhan;
@@ -268,6 +270,20 @@ public class HoaDon extends CoSoThucThe<Integer> implements ITongHopGoc {
     public void setPhieuHoanTras(List<PhieuHoanTra> phieuHoanTras) {
         this.phieuHoanTras = phieuHoanTras != null ? phieuHoanTras : new ArrayList<>();
     }
+    public ThongTinHoaDonDienTu getThongTinHddt() {
+        return new ThongTinHoaDonDienTu(soHoaDonDienTu, maTraCuuHddt);
+    }
+
+    public void capNhatThongTinHddt(ThongTinHoaDonDienTu hddt) {
+        ThongTinHoaDonDienTu safe = hddt != null ? hddt : ThongTinHoaDonDienTu.EMPTY;
+        this.soHoaDonDienTu = safe.soHoaDonDienTu() != null ? safe.soHoaDonDienTu() : "";
+        this.maTraCuuHddt = safe.maTraCuuHddt() != null ? safe.maTraCuuHddt() : "";
+    }
+
+    public Tien getTongTienVO() {
+        return new Tien(tongTien != null ? tongTien : BigDecimal.ZERO);
+    }
+
     public CongNoBenhNhan getCongNoBenhNhan() { return congNoBenhNhan; }
     public void setCongNoBenhNhan(CongNoBenhNhan congNoBenhNhan) { this.congNoBenhNhan = congNoBenhNhan; }
 }

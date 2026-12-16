@@ -14,4 +14,12 @@ public interface IHeThongRepository {
 
     default void updateSystemParameter(String key, String value, Integer updatedBy) {
     }
+
+    default Optional<String> getFacilityName(int facilityId) {
+        return getSystemParameterValue("CLINIC_NAME");
+    }
+
+    default void updateFacilityName(int facilityId, String name, Integer updatedBy) {
+        updateSystemParameter("CLINIC_NAME", name, updatedBy);
+    }
 }

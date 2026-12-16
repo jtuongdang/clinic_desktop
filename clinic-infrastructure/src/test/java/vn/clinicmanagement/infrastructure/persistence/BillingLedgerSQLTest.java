@@ -16,10 +16,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class BillingLedgerSQLTest {
     @Test void migrationLedgerIdentityConcurrencyAndImmutableReceipts() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean("clinic.billing.sql"));
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             connection.setAutoCommit(false);
-            var uow = new JdbcUnitOfWork();
-            var transactions = new JdbcGiaoDichQuanLy(uow);
+            var transactions = new JdbcGiaoDichQuanLy();
             var field = JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection"); field.setAccessible(true);
             @SuppressWarnings("unchecked") ThreadLocal<Connection> current = (ThreadLocal<Connection>) field.get(transactions);
             current.set(connection);
@@ -36,13 +35,13 @@ class BillingLedgerSQLTest {
                 }
                 String unique=UUID.randomUUID().toString().substring(0,8);
                 int patient=insert(connection,"INSERT INTO BenhNhan(maBenhNhanFormat,ho,ten,ngaySinh,gioiTinh) OUTPUT INSERTED.id VALUES('BILL-"+unique+"',N'Test',N'Billing','1999-01-01','M')");
-                var provider=new JdbcKetNoiNhaCungCap(transactions);
-                var visits=new vn.clinicmanagement.infrastructure.persistence.reception.TiepDonHangDoiRepository(provider,uow);
+                var provider=new JdbcConnectionProvider(transactions);
+                var visits=new vn.clinicmanagement.infrastructure.persistence.reception.TiepDonHangDoiRepository(provider);
                 var visit=visits.registerVisit(patient,facility,department,room,"Khám bệnh","",DoiTuongKham.THU_PHI,false,employee);
                 var screen=new vn.clinicmanagement.infrastructure.persistence.billing.VienPhiManHinhRepository(provider);
                 assertEquals("BILL-"+unique,screen.getByVisit(visit.getId(),facility).orElseThrow().patientCode());
                 assertTrue(screen.getByVisit(visit.getId(),facility+10000).isEmpty());
-                var repo=new HoaDonRepository(provider,uow);
+                var repo=new HoaDonRepository(provider);
                 var billing=new ClsVienPhiDongBo(repo);
                 var invoice=new HoaDon(); invoice.setSoHoaDon("TEST-BILL-"+unique); invoice.setMaLuotKham(visit.getId());
                 invoice.setMaBenhNhan(patient);invoice.setMaCoSo(facility);

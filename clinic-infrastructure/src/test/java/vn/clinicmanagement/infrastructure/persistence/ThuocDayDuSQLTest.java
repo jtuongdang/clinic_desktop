@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ThuocDayDuSQLTest {
  @Test void fullDrugAndExtensionPersistTogetherAndFailuresRollback()throws Exception{
   Assumptions.assumeTrue(Boolean.getBoolean("clinic.pharmacy.sql"));
-  try(Connection real=CoSoDuLieuKetNoi.getConnection()){
+  try(Connection real=SqlConnection.getConnection()){
    real.setAutoCommit(false);
    try{
     try(var ps=real.prepareStatement("SELECT COL_LENGTH('dbo.Item','thongTinThuoc')");var rs=ps.executeQuery()){
@@ -32,9 +32,9 @@ class ThuocDayDuSQLTest {
      if(method.getName().equals("rollback")&&(args==null||args.length==0)){real.rollback(point[0]);return null;}
      try{return method.invoke(real,args);}catch(InvocationTargetException ex){throw ex.getCause();}
     });
-    var uow=new JdbcUnitOfWork();var tx=new JdbcGiaoDichQuanLy(uow,()->{point[0]=real.setSavepoint();return proxy;});var provider=new JdbcKetNoiNhaCungCap(tx);
-    var inventory=new KhoRepository(provider,uow);var details=new NhaThuocDanhSachRepository(provider);
-    var audit=new JdbcKiemToanRepository(provider,uow,()->{throw new SQLException("Independent audit must not be used.");});
+    var tx=new JdbcGiaoDichQuanLy(()->{point[0]=real.setSavepoint();return proxy;});var provider=new JdbcConnectionProvider(tx);
+    var inventory=new KhoRepository(provider);var details=new NhaThuocDanhSachRepository(provider);
+    var audit=new JdbcKiemToanRepository(provider,()->{throw new SQLException("Independent audit must not be used.");});
     var auth=new PhanQuyenNguCanh(employee,role,"PHARMACIST",facility,department,UUID.randomUUID());
     String code="FULL-"+UUID.randomUUID().toString().substring(0,8);
     Map<String,String> values=new LinkedHashMap<>(Map.of("maThuoc",code,"tenThuoc","Thuốc kiểm thử đầy đủ","donViTinh","Viên","giaMua","10000","giaBan","25000","maThuocBHYT","BHYT-FULL","nhomBHYT","Trong danh mục BHYT","loaiDichVu","Thuốc viên","keDon","true","huongDan","Thông tin kiểm thử"));
@@ -46,12 +46,15 @@ class ThuocDayDuSQLTest {
     Map<String,String> edited=new LinkedHashMap<>(fullVals);edited.put("tenThuoc","Thuốc kiểm thử đã sửa");edited.put("giaBan","30000");
     assertTrue(handler.handleUpdate(id,edited,auth).isSuccess());
     assertEquals("Thuốc kiểm thử đã sửa",tx.inTransaction(()->KetQua.success(details.getDrugFullValues(id,facility))).valueOrThrow().get("tenThuoc"));
+    var unspecified=new LinkedHashMap<>(edited);unspecified.put("maThuoc",code+"-UNKNOWN");unspecified.put("nhomBHYT","Chưa xác định");
+    var unknownResult=handler.handle(unspecified,auth);assertTrue(unknownResult.isSuccess(),unknownResult.getError().map(Object::toString).orElse(""));
+    assertEquals("Chưa xác định",tx.inTransaction(()->KetQua.success(details.getDrugFullValues(unknownResult.valueOrThrow().itemId(),facility))).valueOrThrow().get("nhomBHYT"));
     tx.inTransaction(()->{details.setDrugActive(id,false,facility,employee);return KetQua.success(null);});
     assertEquals("true",tx.inTransaction(()->KetQua.success(details.getDrugFullValues(id,facility))).valueOrThrow().get("khoa"));
     assertNotNull(tx.inTransaction(()->KetQua.success(details.getStockCard(id,facility,null))).valueOrThrow());
     assertTrue(tx.inTransaction(()->KetQua.success(details.getDrugForm(id,99999999))).valueOrThrow().isEmpty());
     assertEquals("DUPLICATE_CODE",handler.handle(values,auth).getErrorCode().orElseThrow());
-    NhaThuocDanhSachReadCongKetNoi broken=new NhaThuocDanhSachReadCongKetNoi(){
+    NhaThuocDanhSachReadConnection broken=new NhaThuocDanhSachReadConnection(){
      public List<Phieu> getTickets(int f,LocalDateTime a,LocalDateTime b){return List.of();}public Bang getList(DanhSach t,int f,Integer w,LocalDateTime a,LocalDateTime b){return new Bang(List.of(),List.of());}
      public void saveDrugForm(Thuoc drug,Map<String,String> fields,int f,int e){throw new IllegalStateException("Failure after core item insert");}
     };

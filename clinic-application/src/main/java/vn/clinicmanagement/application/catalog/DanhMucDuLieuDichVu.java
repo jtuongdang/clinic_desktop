@@ -46,13 +46,13 @@ public final class DanhMucDuLieuDichVu {
     private final CreateMatHangHandler createItem;
     private final CreatePhongHandler createRoom;
     private final Consumer<DanhMucDichVu> addLocalService;
-    private final DanhMucCongKetNoi catalogPort;
+    private final DanhMucConnection catalogPort;
     private final DecimalFormat currencyFormatter = new DecimalFormat("#,###");
     private final Map<String, IcdRecord> inMemoryIcdStore = new ConcurrentHashMap<>();
 
     public DanhMucDuLieuDichVu(IChiDinhDichVuRepository services, IKhoRepository inventory,
                               IPhongKhamRepository rooms, CreateMatHangHandler createItem,
-                              CreatePhongHandler createRoom, DanhMucCongKetNoi catalogPort,
+                              CreatePhongHandler createRoom, DanhMucConnection catalogPort,
                               Consumer<DanhMucDichVu> addLocalService) {
         this.services = services;
         this.inventory = inventory;

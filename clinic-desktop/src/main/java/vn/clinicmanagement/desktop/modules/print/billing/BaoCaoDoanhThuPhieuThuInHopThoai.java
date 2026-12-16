@@ -83,6 +83,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
     private final LocalDateTime to;
     private final DefaultTableModel model;
     private final JTable table;
+    private final JTable previewTable;
     private final JLabel zoomLabel = new JLabel("100%");
 
     public BaoCaoDoanhThuPhieuThuInHopThoai(Window owner,
@@ -114,12 +115,14 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
 
         this.model = buildModel();
         this.table = buildTable();
+        this.previewTable = buildTable();
 
         add(buildLeftSidebar(), BorderLayout.WEST);
         add(buildRightReportArea(), BorderLayout.CENTER);
         add(buildBottomStatusBar(), BorderLayout.SOUTH);
     }
 
+    // Dựng mô hình dữ liệu
     private DefaultTableModel buildModel() {
         DefaultTableModel tm = new DefaultTableModel(COLUMNS, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
@@ -168,6 +171,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         return tm;
     }
 
+    // Chuyển sang dòng array
     private static Object[] toRowArray(int stt, ReceiptPrintRow r) {
         return new Object[]{
                 stt,
@@ -193,6 +197,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         };
     }
 
+    // Dựng bảng
     private JTable buildTable() {
         JTable t = new JTable(model);
         t.setFont(UngDungPhongChu.BODY);
@@ -233,6 +238,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         return t;
     }
 
+    // Dựng bên trái thanh bên
     private JPanel buildLeftSidebar() {
         JPanel side = new JPanel();
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
@@ -350,6 +356,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         return side;
     }
 
+    // Dựng bên phải báo cáo area
     private JPanel buildRightReportArea() {
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setBackground(Color.WHITE);
@@ -357,16 +364,17 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         JTabbedPane viewTabs = new JTabbedPane();
         viewTabs.setFont(UngDungPhongChu.BODY);
 
-        JPanel sheet = buildSheetPanel();
-        viewTabs.addTab("Bản In", sheet);
-        viewTabs.addTab("Dữ Liệu", buildSheetPanel());
-        viewTabs.setSelectedIndex(1);
+        // Mỗi thẻ cần bảng riêng; dùng lại cùng JTable sẽ chuyển nó khỏi thẻ Bản In.
+        viewTabs.addTab("Bản In", buildSheetPanel(previewTable));
+        viewTabs.addTab("Dữ Liệu", buildSheetPanel(table));
+        viewTabs.setSelectedIndex(0);
 
         wrap.add(viewTabs, BorderLayout.CENTER);
         return wrap;
     }
 
-    private JPanel buildSheetPanel() {
+    // Dựng sheet khung
+    private JPanel buildSheetPanel(JTable sheetTable) {
         JPanel sheet = new JPanel(new BorderLayout());
         sheet.setBackground(Color.WHITE);
 
@@ -389,7 +397,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         titleBox.add(t2);
         sheet.add(titleBox, BorderLayout.NORTH);
 
-        JScrollPane sp = new JScrollPane(table,
+        JScrollPane sp = new JScrollPane(sheetTable,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         sp.setBorder(new LineBorder(new Color(180, 185, 192)));
@@ -407,11 +415,17 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
                 new LineBorder(new Color(180, 185, 192)),
                 new EmptyBorder(2, 8, 2, 8)));
         sheetTabBar.add(sTab);
-        sheet.add(sheetTabBar, BorderLayout.SOUTH);
+        JPanel southWrap = new JPanel(new BorderLayout());
+        southWrap.setBackground(Color.WHITE);
+        southWrap.add(vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.createReportSignaturePanel(
+                "Người lập biểu", "Kế toán trưởng", "Thủ trưởng đơn vị"), BorderLayout.CENTER);
+        southWrap.add(sheetTabBar, BorderLayout.SOUTH);
+        sheet.add(southWrap, BorderLayout.SOUTH);
 
         return sheet;
     }
 
+    // Dựng phía dưới trạng thái thanh
     private JPanel buildBottomStatusBar() {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(new Color(240, 242, 245));
@@ -443,6 +457,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
             int z = slider.getValue();
             zoomLabel.setText(z + "%");
             table.setRowHeight(Math.max(18, 24 * z / 100));
+            previewTable.setRowHeight(Math.max(18, 24 * z / 100));
         });
         right.add(zoomLabel);
         right.add(slider);
@@ -450,6 +465,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         return bar;
     }
 
+    // In bảng
     private void printTable() {
         try {
             table.print(JTable.PrintMode.FIT_WIDTH);
@@ -458,6 +474,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         }
     }
 
+    // Xuất file Excel file CSV
     private void exportExcelCsv() {
         JFileChooser picker = new JFileChooser();
         picker.setSelectedFile(new File("BC_008_BaoCaoDoanhThu_PhieuThu.csv"));
@@ -479,13 +496,16 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         }
     }
 
+    // Xử lý nz
     private static BigDecimal nz(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
 
+    // Định dạng gạch nối
     private static String fmtDash(BigDecimal v) {
         if (v == null || v.compareTo(BigDecimal.ZERO) == 0) return "-";
         return MONEY_FMT.format(v);
     }
 
+    // Tạo mục tiêu đề
     private static JLabel sectionTitle(String text) {
         JLabel l = new JLabel(text);
         l.setFont(UngDungPhongChu.SMALL_BOLD);
@@ -493,6 +513,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         return l;
     }
 
+    // Xử lý hộp chọn
     private static JComboBox<String> combo(String[] items) {
         JComboBox<String> cb = new JComboBox<>(items);
         cb.setFont(UngDungPhongChu.SMALL);
@@ -501,6 +522,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         return cb;
     }
 
+    // Xử lý bộ in biểu tượng
     private static Icon printerIcon(int size) {
         return new Icon() {
             @Override public int getIconWidth() { return size; }
@@ -521,6 +543,7 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         };
     }
 
+    // Xử lý doc biểu tượng
     private static Icon docIcon(Color accent) {
         return new Icon() {
             @Override public int getIconWidth() { return 22; }
@@ -539,9 +562,10 @@ public final class BaoCaoDoanhThuPhieuThuInHopThoai extends JDialog {
         };
     }
 
+    // Dựng tiêu đề
     private static String buildTitle() {
         String user = Objects.toString(NguoiDungPhien.getInstance().getFullName(), "").trim();
         if (user.isEmpty()) user = "Quản Trị Hệ Thống";
-        return "EHC - Báo cáo doanh thu theo phiếu thu - [8018] - BC_008_BaoCaoDoanhThu_PhieuThu.xls   --- Người đăng nhập : " + user + " ---";
+        return "JTuongTech - Báo cáo doanh thu theo phiếu thu - [8018] - BC_008_BaoCaoDoanhThu_PhieuThu.xls   --- Người đăng nhập : " + user + " ---";
     }
 }

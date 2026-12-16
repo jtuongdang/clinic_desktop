@@ -26,10 +26,12 @@ public record ThanhToanKhamBenhDuLieu(String patientName,String patientCode,Stri
                     unitPrice,amount,category,department,doctor,confirmed,"THU_PHI",unitPrice,BigDecimal.ZERO,BigDecimal.ZERO,amount);
         }
     }
-    public static List<Dong> mapRows(HoaDonDuLieu invoice,Map<Integer,ThanhToanDichVuReadCongKetNoi.NguonDong> sources){
+    // Ánh xạ các dòng
+    public static List<Dong> mapRows(HoaDonDuLieu invoice,Map<Integer,ThanhToanDichVuReadConnection.NguonDong> sources){
         return mapRows(invoice,sources,"");
     }
-    public static List<Dong> mapRows(HoaDonDuLieu invoice,Map<Integer,ThanhToanDichVuReadCongKetNoi.NguonDong> sources,String visitSubject){
+    // Ánh xạ các dòng
+    public static List<Dong> mapRows(HoaDonDuLieu invoice,Map<Integer,ThanhToanDichVuReadConnection.NguonDong> sources,String visitSubject){
         if(invoice==null||invoice.lines()==null)return List.of();List<Dong> rows=new ArrayList<>();
         boolean selfPay=List.of("THU_PHI","VIEN_PHI","THU PHÍ","VIỆN PHÍ").contains(safe(visitSubject).toUpperCase(Locale.ROOT));
         boolean paid = invoice.status() == vn.clinicmanagement.domain.common.enums.TrangThaiHoaDon.DA_THANH_TOAN;
@@ -76,6 +78,7 @@ public record ThanhToanKhamBenhDuLieu(String patientName,String patientCode,Stri
                     zero(line.insuranceAmount()),zero(line.discountAmount()),zero(line.patientAmount())));
         }return List.copyOf(rows);
     }
+    // Xử lý nhóm danh mục
     static String category(String type){return switch(safe(type).toUpperCase(Locale.ROOT)){
         case "KHAM","KHAM_BENH","DICH_VU_KHAM"->"Thăm khám";
         case "XET_NGHIEM"->"Xét nghiệm";
@@ -85,6 +88,8 @@ public record ThanhToanKhamBenhDuLieu(String patientName,String patientCode,Stri
         case "VAT_TU"->"Vật tư";
         case "PHAU_THUAT","THU_THUAT"->"Phẫu thuật";
         default->"Dịch vụ khác";};}
+    // Lấy giá trị an toàn
     static String safe(String s){return s==null?"":s.trim();}
+    // Xử lý bằng không
     static BigDecimal zero(BigDecimal n){return n==null?BigDecimal.ZERO:n;}
 }

@@ -11,7 +11,7 @@ import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
@@ -233,7 +233,6 @@ class YeuCauDichVuHandlerTest {
         @Override public int count(ITieuChuan<ChiDinhDichVu> specification) { return orders.size(); }
         @Override public void add(ChiDinhDichVu entity) { save(entity); }
         @Override public void update(ChiDinhDichVu entity) { save(entity); }
-        @Override public vn.clinicmanagement.domain.common.IUnitOfWork getUnitOfWork() { return null; }
     }
 
     static class InMemoryVisitRepo implements ILuotKhamRepository {
@@ -247,13 +246,12 @@ class YeuCauDichVuHandlerTest {
         @Override public PhanTrangKetQua<LuotKham> getPaged(int pageIndex, int pageSize, ITieuChuan<LuotKham> spec) { return null; }
         @Override public boolean exists(ITieuChuan<LuotKham> spec) { return false; }
         @Override public int count(ITieuChuan<LuotKham> spec) { return storage.size(); }
-        @Override public vn.clinicmanagement.domain.common.IUnitOfWork getUnitOfWork() { return null; }
         @Override public List<LuotKham> getVisitsByDoctor(int maBacSi, java.time.LocalDate date) { return List.of(); }
         @Override public int getNextQueueNumber(int maCoSo, int maKhoa, java.time.LocalDate date) { return 1; }
         public void save(LuotKham entity) { storage.put(entity.getId(), entity); }
     }
 
-    static class RecordingAuditPort implements KiemToanWriteCongKetNoi {
+    static class RecordingAuditPort implements KiemToanWriteConnection {
         List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
         List<HeThongKiemToanNhapLieu> transactionEntries = new ArrayList<>();
         @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { transactionEntries.add(entry); }

@@ -13,13 +13,16 @@ public record DichVuHang(int id,String code,String equivalent,String name,String
         category=category==null||category.isBlank()?"Chuyên khoa":category;
         group=group==null||group.isBlank()?category:group;
     }
+    // Xử lý khóa
     public String key(){return String.valueOf(id);}
+    // Tạo từ
     public static DichVuHang from(vn.clinicmanagement.application.catalog.DichVuCauHinh value){
         return new DichVuHang(value.id(),value.value("code"),value.value("insuranceCode"),value.value("name"),value.value("unit"),
                 vn.clinicmanagement.application.catalog.DichVuCauHinh.number(value.value("insurancePrice")),
                 vn.clinicmanagement.application.catalog.DichVuCauHinh.number(value.value("hospitalPrice")),
                 vn.clinicmanagement.application.catalog.DichVuCauHinh.number(value.value("servicePrice")),value.value("category"),value.value("group"));
     }
+    // Tạo từ
     public static DichVuHang from(DanhMucDichVu item){
         LoaiDichVu type=item.getLoaiDichVu();
         String category=type==LoaiDichVu.KHAM?"Khám bệnh":type==LoaiDichVu.XET_NGHIEM?"Xét nghiệm":type==LoaiDichVu.CHAN_DOAN_HINH_ANH?"Chẩn đoán hình ảnh":"Chuyên khoa";

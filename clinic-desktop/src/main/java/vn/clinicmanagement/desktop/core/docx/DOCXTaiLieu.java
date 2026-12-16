@@ -17,6 +17,14 @@ public class DOCXTaiLieu {
 
     private final StringBuilder bodyXml = new StringBuilder();
     private String defaultFont = "Times New Roman";
+    // Preview sheets in the desktop application reserve about 10 mm around A4.
+    private int pageWidthTwips = 11906;
+    private int pageHeightTwips = 16838;
+    private boolean pageLandscape;
+    private int marginTopTwips = 567;
+    private int marginRightTwips = 567;
+    private int marginBottomTwips = 567;
+    private int marginLeftTwips = 567;
 
     public DOCXTaiLieu() {}
 
@@ -24,6 +32,33 @@ public class DOCXTaiLieu {
         if (defaultFont != null && !defaultFont.isBlank()) {
             this.defaultFont = defaultFont;
         }
+    }
+
+    /** Sets the physical page size used by Word, in millimetres. */
+    public DOCXTaiLieu setPageSizeMm(double widthMm, double heightMm) {
+        if (widthMm <= 0 || heightMm <= 0) {
+            throw new IllegalArgumentException("Page dimensions must be positive");
+        }
+        pageWidthTwips = mmToTwips(widthMm);
+        pageHeightTwips = mmToTwips(heightMm);
+        pageLandscape = widthMm > heightMm;
+        return this;
+    }
+
+    /** Sets page margins in millimetres, in top/right/bottom/left order. */
+    public DOCXTaiLieu setPageMarginsMm(double topMm, double rightMm, double bottomMm, double leftMm) {
+        if (topMm < 0 || rightMm < 0 || bottomMm < 0 || leftMm < 0) {
+            throw new IllegalArgumentException("Page margins cannot be negative");
+        }
+        marginTopTwips = mmToTwips(topMm);
+        marginRightTwips = mmToTwips(rightMm);
+        marginBottomTwips = mmToTwips(bottomMm);
+        marginLeftTwips = mmToTwips(leftMm);
+        return this;
+    }
+
+    private static int mmToTwips(double millimetres) {
+        return (int) Math.round(millimetres * 1440.0 / 25.4);
     }
 
     /**
@@ -70,7 +105,7 @@ public class DOCXTaiLieu {
 
         bodyXml.append("<w:r>");
         bodyXml.append("<w:rPr>");
-        bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\"/>");
+        bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\" w:cs=\"").append(escapeXml(defaultFont)).append("\"/>");
         if (bold) bodyXml.append("<w:b/>");
         if (italic) bodyXml.append("<w:i/>");
         if (sizeHalfPt > 0) bodyXml.append("<w:sz w:val=\"").append(sizeHalfPt).append("\"/>");
@@ -90,13 +125,13 @@ public class DOCXTaiLieu {
         
         // Label Run (Bold)
         bodyXml.append("<w:r><w:rPr>");
-        bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\"/>");
+        bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\" w:cs=\"").append(escapeXml(defaultFont)).append("\"/>");
         bodyXml.append("<w:b/><w:sz w:val=\"26\"/>");
         bodyXml.append("</w:rPr><w:t xml:space=\"preserve\">").append(escapeXml(label)).append(": </w:t></w:r>");
 
         // Run giá trị (bình thường).
         bodyXml.append("<w:r><w:rPr>");
-        bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\"/>");
+        bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\" w:cs=\"").append(escapeXml(defaultFont)).append("\"/>");
         bodyXml.append("<w:sz w:val=\"26\"/>");
         bodyXml.append("</w:rPr><w:t xml:space=\"preserve\">").append(escapeXml(value != null ? value : "")).append("</w:t></w:r>");
 
@@ -114,18 +149,12 @@ public class DOCXTaiLieu {
         // Table properties
         bodyXml.append("<w:tblPr>");
         bodyXml.append("<w:tblW w:w=\"5000\" w:type=\"pct\"/>");
-        bodyXml.append("<w:tblBorders>");
-        bodyXml.append("<w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CCCCCC\"/>");
-        bodyXml.append("<w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CCCCCC\"/>");
-        bodyXml.append("<w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CCCCCC\"/>");
-        bodyXml.append("<w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CCCCCC\"/>");
-        bodyXml.append("<w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"EEEEEE\"/>");
-        bodyXml.append("<w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"EEEEEE\"/>");
-        bodyXml.append("</w:tblBorders>");
+        appendTableBorders(table.isShowBorders());
         bodyXml.append("</w:tblPr>");
 
         List<List<String>> rows = table.getRows();
         List<Integer> colWidths = table.getColumnWidthsPercent();
+        List<String> colAligns = table.getColumnAlignments();
         int numCols = rows.get(0).size();
 
         for (int r = 0; r < rows.size(); r++) {
@@ -136,6 +165,7 @@ public class DOCXTaiLieu {
             for (int c = 0; c < rowData.size(); c++) {
                 int pct = (colWidths.size() > c) ? (colWidths.get(c) * 50) : (5000 / Math.max(1, numCols));
                 String cellText = rowData.get(c);
+                String cellAlign = isHeader ? "center" : (colAligns.size() > c ? colAligns.get(c) : "left");
 
                 bodyXml.append("<w:tc>");
                 bodyXml.append("<w:tcPr>");
@@ -148,13 +178,13 @@ public class DOCXTaiLieu {
                 // Đoạn văn bên trong ô.
                 bodyXml.append("<w:p>");
                 bodyXml.append("<w:pPr>");
-                if (isHeader) {
-                    bodyXml.append("<w:jc w:val=\"center\"/>");
+                if (cellAlign != null && !cellAlign.isBlank() && !"left".equals(cellAlign)) {
+                    bodyXml.append("<w:jc w:val=\"").append(escapeXml(cellAlign)).append("\"/>");
                 }
                 bodyXml.append("<w:spacing w:after=\"40\" w:before=\"40\"/>");
                 bodyXml.append("</w:pPr>");
                 bodyXml.append("<w:r><w:rPr>");
-                bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\"/>");
+                bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\" w:cs=\"").append(escapeXml(defaultFont)).append("\"/>");
                 if (isHeader) {
                     bodyXml.append("<w:b/>");
                 }
@@ -169,6 +199,136 @@ public class DOCXTaiLieu {
 
         bodyXml.append("</w:tbl>");
         return this;
+    }
+
+    private void appendTableBorders(boolean showBorders) {
+        bodyXml.append("<w:tblBorders>");
+        if (showBorders) {
+            bodyXml.append("<w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CCCCCC\"/>");
+            bodyXml.append("<w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CCCCCC\"/>");
+            bodyXml.append("<w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CCCCCC\"/>");
+            bodyXml.append("<w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CCCCCC\"/>");
+            bodyXml.append("<w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"EEEEEE\"/>");
+            bodyXml.append("<w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"EEEEEE\"/>");
+        } else {
+            bodyXml.append("<w:top w:val=\"nil\"/><w:left w:val=\"nil\"/><w:bottom w:val=\"nil\"/>");
+            bodyXml.append("<w:right w:val=\"nil\"/><w:insideH w:val=\"nil\"/><w:insideV w:val=\"nil\"/>");
+        }
+        bodyXml.append("</w:tblBorders>");
+    }
+
+    /** Adds a prescription medicine as a bold line and an indented italic instruction line. */
+    public DOCXTaiLieu addPrescriptionMedicineItem(int number, String name, String quantity, String unit, String instructions) {
+        bodyXml.append("<w:p><w:pPr><w:tabs>")
+                .append("<w:tab w:val=\"right\" w:pos=\"9700\"/><w:tab w:val=\"right\" w:pos=\"10950\"/>")
+                .append("</w:tabs><w:spacing w:before=\"80\" w:after=\"0\"/></w:pPr>");
+        appendRun(String.format("%d.    %s", number, nullToEmpty(name)), true, false, 26);
+        appendTabRun();
+        appendRun(nullToEmpty(quantity), true, false, 26);
+        appendTabRun();
+        appendRun(nullToEmpty(unit), true, false, 26);
+        bodyXml.append("</w:p>");
+
+        bodyXml.append("<w:p><w:pPr><w:ind w:left=\"640\"/><w:spacing w:before=\"0\" w:after=\"180\"/></w:pPr>");
+        appendRun(nullToEmpty(instructions), false, true, 24);
+        bodyXml.append("</w:p>");
+        return this;
+    }
+
+    private void appendTabRun() {
+        bodyXml.append("<w:r><w:rPr><w:rFonts w:ascii=\"").append(escapeXml(defaultFont))
+                .append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\" w:cs=\"")
+                .append(escapeXml(defaultFont)).append("\"/></w:rPr><w:tab/></w:r>");
+    }
+
+    private void appendRun(String text, boolean bold, boolean italic, int sizeHalfPt) {
+        bodyXml.append("<w:r><w:rPr><w:rFonts w:ascii=\"").append(escapeXml(defaultFont))
+                .append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\" w:cs=\"")
+                .append(escapeXml(defaultFont)).append("\"/>");
+        if (bold) bodyXml.append("<w:b/>");
+        if (italic) bodyXml.append("<w:i/>");
+        if (sizeHalfPt > 0) bodyXml.append("<w:sz w:val=\"").append(sizeHalfPt).append("\"/>");
+        bodyXml.append("</w:rPr><w:t xml:space=\"preserve\">").append(escapeXml(text)).append("</w:t></w:r>");
+    }
+
+    private static String nullToEmpty(String text) {
+        return text == null ? "" : text;
+    }
+
+    /**
+     * Thêm khối tiêu đề hành chính 2 cột không viền (trái: đơn vị, phải: quốc hiệu hoặc mã phiếu).
+     */
+    public DOCXTaiLieu addTwoColumnHeader(String leftTop, String leftSub, String rightTop, String rightSub) {
+        bodyXml.append("<w:tbl>");
+        bodyXml.append("<w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/>");
+        bodyXml.append("<w:tblBorders>");
+        bodyXml.append("<w:top w:val=\"none\"/><w:left w:val=\"none\"/><w:bottom w:val=\"none\"/>");
+        bodyXml.append("<w:right w:val=\"none\"/><w:insideH w:val=\"none\"/><w:insideV w:val=\"none\"/>");
+        bodyXml.append("</w:tblBorders></w:tblPr>");
+        bodyXml.append("<w:tr>");
+        appendBorderlessHeaderCell(leftTop, leftSub, "left");
+        appendBorderlessHeaderCell(rightTop, rightSub, "right");
+        bodyXml.append("</w:tr></w:tbl>");
+        return this;
+    }
+
+    // Thêm borderless phần đầu ô
+    private void appendBorderlessHeaderCell(String topLine, String subLine, String align) {
+        bodyXml.append("<w:tc><w:tcPr><w:tcW w:w=\"2500\" w:type=\"pct\"/></w:tcPr>");
+        appendCellParagraph(topLine != null ? topLine : "", true, false, align, 22);
+        if (subLine != null && !subLine.isBlank()) {
+            appendCellParagraph(subLine, false, true, align, 20);
+        }
+        bodyXml.append("</w:tc>");
+    }
+
+    /**
+     * Thêm khối chữ ký nhiều cột không viền ở cuối phiếu in.
+     * Mỗi cặp phần tử trong columns là {chức danh, ghi chú ký tên}.
+     */
+    public DOCXTaiLieu addSignatureRow(String[]... columns) {
+        if (columns == null || columns.length == 0) return this;
+        int colPct = 5000 / columns.length;
+        bodyXml.append("<w:tbl>");
+        bodyXml.append("<w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/>");
+        bodyXml.append("<w:tblBorders>");
+        bodyXml.append("<w:top w:val=\"none\"/><w:left w:val=\"none\"/><w:bottom w:val=\"none\"/>");
+        bodyXml.append("<w:right w:val=\"none\"/><w:insideH w:val=\"none\"/><w:insideV w:val=\"none\"/>");
+        bodyXml.append("</w:tblBorders></w:tblPr>");
+        bodyXml.append("<w:tr>");
+        for (String[] col : columns) {
+            String title = (col != null && col.length > 0 && col[0] != null) ? col[0] : "";
+            String sub = (col != null && col.length > 1 && col[1] != null) ? col[1] : "";
+            String signer = (col != null && col.length > 2 && col[2] != null) ? col[2] : "";
+            bodyXml.append("<w:tc><w:tcPr><w:tcW w:w=\"").append(colPct).append("\" w:type=\"pct\"/></w:tcPr>");
+            appendCellParagraph(title, true, false, "center", 22);
+            if (!sub.isBlank()) {
+                appendCellParagraph(sub, false, true, "center", 20);
+            }
+            appendCellParagraph("", false, false, "center", 20);
+            appendCellParagraph("", false, false, "center", 20);
+            if (!signer.isBlank()) {
+                appendCellParagraph(signer, true, false, "center", 22);
+            }
+            bodyXml.append("</w:tc>");
+        }
+        bodyXml.append("</w:tr></w:tbl>");
+        return this;
+    }
+
+    // Thêm ô paragraph
+    private void appendCellParagraph(String text, boolean bold, boolean italic, String align, int sizeHalfPt) {
+        bodyXml.append("<w:p><w:pPr>");
+        if (align != null && !align.isBlank()) {
+            bodyXml.append("<w:jc w:val=\"").append(escapeXml(align)).append("\"/>");
+        }
+        bodyXml.append("<w:spacing w:before=\"20\" w:after=\"20\"/>");
+        bodyXml.append("</w:pPr><w:r><w:rPr>");
+        bodyXml.append("<w:rFonts w:ascii=\"").append(escapeXml(defaultFont)).append("\" w:hAnsi=\"").append(escapeXml(defaultFont)).append("\" w:cs=\"").append(escapeXml(defaultFont)).append("\"/>");
+        if (bold) bodyXml.append("<w:b/>");
+        if (italic) bodyXml.append("<w:i/>");
+        if (sizeHalfPt > 0) bodyXml.append("<w:sz w:val=\"").append(sizeHalfPt).append("\"/>");
+        bodyXml.append("</w:rPr><w:t xml:space=\"preserve\">").append(escapeXml(text)).append("</w:t></w:r></w:p>");
     }
 
     /**
@@ -215,6 +375,7 @@ public class DOCXTaiLieu {
         }
     }
 
+    // Ghi zip entry
     private void writeZipEntry(ZipOutputStream zos, String entryName, String content) throws IOException {
         ZipEntry entry = new ZipEntry(entryName);
         zos.putNextEntry(entry);
@@ -223,19 +384,23 @@ public class DOCXTaiLieu {
         zos.closeEntry();
     }
 
+    // Lấy document dữ liệu XML
     private String getDocumentXml() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
                 + "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\n"
                 + "  <w:body>\n"
                 + bodyXml
                 + "    <w:sectPr>\n"
-                + "      <w:pgSz w:w=\"11906\" w:h=\"16838\"/>\n" // A4: 210mm x 297mm
-                + "      <w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\"/>\n" // 20mm margins
+                + "      <w:pgSz w:w=\"" + pageWidthTwips + "\" w:h=\"" + pageHeightTwips + "\""
+                + (pageLandscape ? " w:orient=\"landscape\"" : "") + "/>\n"
+                + "      <w:pgMar w:top=\"" + marginTopTwips + "\" w:right=\"" + marginRightTwips
+                + "\" w:bottom=\"" + marginBottomTwips + "\" w:left=\"" + marginLeftTwips + "\"/>\n"
                 + "    </w:sectPr>\n"
                 + "  </w:body>\n"
                 + "</w:document>";
     }
 
+    // Lấy nội dung types dữ liệu XML
     private String getContentTypesXml() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
                 + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n"
@@ -246,6 +411,7 @@ public class DOCXTaiLieu {
                 + "</Types>";
     }
 
+    // Lấy rels dữ liệu XML
     private String getRelsXml() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
                 + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n"
@@ -253,6 +419,7 @@ public class DOCXTaiLieu {
                 + "</Relationships>";
     }
 
+    // Lấy document rels dữ liệu XML
     private String getDocumentRelsXml() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
                 + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n"
@@ -260,13 +427,14 @@ public class DOCXTaiLieu {
                 + "</Relationships>";
     }
 
+    // Lấy styles dữ liệu XML
     private String getStylesXml() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
                 + "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\n"
                 + "  <w:docDefaults>\n"
                 + "    <w:rPrDefault>\n"
                 + "      <w:rPr>\n"
-                + "        <w:rFonts w:ascii=\"" + escapeXml(defaultFont) + "\" w:hAnsi=\"" + escapeXml(defaultFont) + "\"/>\n"
+                + "        <w:rFonts w:ascii=\"" + escapeXml(defaultFont) + "\" w:hAnsi=\"" + escapeXml(defaultFont) + "\" w:cs=\"" + escapeXml(defaultFont) + "\"/>\n"
                 + "        <w:sz w:val=\"26\"/>\n"
                 + "      </w:rPr>\n"
                 + "    </w:rPrDefault>\n"
@@ -274,6 +442,7 @@ public class DOCXTaiLieu {
                 + "</w:styles>";
     }
 
+    // Xử lý ký tự dữ liệu XML
     private String escapeXml(String text) {
         if (text == null) return "";
         return text.replace("&", "&amp;")

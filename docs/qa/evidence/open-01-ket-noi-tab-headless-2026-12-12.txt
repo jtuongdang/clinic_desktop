@@ -1,0 +1,45 @@
+QA – OPEN-01 – Nối lại tab bằng chức năng hiện có – 12/12/2026
+
+Phạm vi: JDK 17, Maven headless và fixture tổng hợp. Bộ test chạy với DB_URL trỏ
+loopback cổng 1 để cách ly. Không mở cửa sổ Swing, máy in hoặc SQL Server live.
+
+Tái hiện và retest
+- Bàn bác sĩ từng gán Dịch Vụ tới tab theo index 1. Assertion cũ chờ index 1
+  tiếp tục được chọn sau khi nối Công Khám. Test mới kiểm tra nút chưa có luồng
+  bị khóa và Thuốc/VT mở đúng mục Thuốc của Bàn bác sĩ.
+- Hai lượt QA dùng chung mã bệnh nhân. Nhấn ba nút điều hướng trên EDT nhận ID 42
+  và ngày khám 12/12 dù tiếp nhận 10/12. Bấm sau khi xóa phiên không gọi callback.
+- Khám Bệnh nhận lượt 42, đọc công khám quyền XEM ngoài EDT và hiển thị 2 x 124,500
+  = 249,000. Đổi sang lượt 41 bị từ chối đọc công khám, bảng giá được xóa.
+- Hai lượt dùng dữ liệu đối chiếu riêng. Lượt 42 hiển thị trạng thái và ghi chú đã lưu,
+  lượt 41 chưa xác thực. Thiếu lượt trong danh sách tải về xóa dữ liệu người cũ.
+- CĐHA mở màn chỉ định CLS và quay lại đúng tab. Ca danh mục kiểm tra chọn sẵn
+  CĐHA sau khi nạp dữ liệu. Bộ lọc lấy CDHA và CHAN_DOAN_HINH_ANH chưa hủy.
+- JDBC mô phỏng đối chiếu bind ngày, cơ sở, khoa và đọc trường ngayKham tách
+  khỏi thoiGianTiepNhan. Cửa sổ/hộp thoại native và SQL Server live chưa chạy.
+
+Kết quả suite tập trung – 40 đạt, 0 lỗi, 0 bỏ qua
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.036 s -- in vn.clinicmanagement.application.cls.GetDichVuTheoLuotKhamHandlerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in vn.clinicmanagement.application.reception.GetPhieuDangKyKhamHandlerTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.136 s -- in vn.clinicmanagement.infrastructure.persistence.reception.TiepDonHangDoiRepositoryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.435 s -- in vn.clinicmanagement.desktop.modules.doctor.BacSiTramGiaoDienBaoToanTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.641 s -- in vn.clinicmanagement.desktop.modules.doctor.BacSiTramKetNoiTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.630 s -- in vn.clinicmanagement.desktop.modules.examination.KhamBenhTrangThaiHangDoiTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in vn.clinicmanagement.desktop.modules.examination.components.tabs.ChanDoanHinhAnhTheManHinhTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.050 s -- in vn.clinicmanagement.desktop.modules.examination.components.dialogs.DichVuYeuCauManHinhTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.748 s -- in vn.clinicmanagement.desktop.modules.examination.components.dialogs.DichVuYeuCauKetNoiTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.122 s -- in vn.clinicmanagement.desktop.modules.examination.KhamBenhMoLuotKhamTest
+[INFO] BUILD SUCCESS
+
+Hồi quy toàn dự án – mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true clean verify
+Tổng hợp từ báo cáo Surefire XML
+Module                     Tổng    Đạt   Failures   Errors   Skipped
+clinic-domain               240    240          0        0         0
+clinic-application          631    631          0        0         0
+clinic-infrastructure       184    158          0        0        26
+clinic-desktop              384    371          0        0        13
+Tổng                      1.439  1.400          0        0        39
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-12T12:20:50+07:00
+
+git diff --check: đạt.

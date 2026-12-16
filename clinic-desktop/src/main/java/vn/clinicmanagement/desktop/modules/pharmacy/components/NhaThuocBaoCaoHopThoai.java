@@ -111,6 +111,7 @@ public final class NhaThuocBaoCaoHopThoai extends JPanel {
 
         // Table
         model = new DefaultTableModel() {
+            // Kiểm tra ô trong bảng có cho phép sửa không
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -148,14 +149,17 @@ public final class NhaThuocBaoCaoHopThoai extends JPanel {
         loadData();
     }
 
+    // Lấy bảng
     public JTable getTable() {
         return table;
     }
 
+    // Lấy lbl tóm tắt
     public JLabel getLblSummary() {
         return lblSummary;
     }
 
+    // Tải dữ liệu từ hệ thống lên giao diện
     public void loadData() {
         var auth = KhamBenhPhienNguCanh.current();
         if (reportRead == null || auth == null || !ALLOWED_ROLES.contains(auth.roleCode())) {
@@ -165,6 +169,7 @@ public final class NhaThuocBaoCaoHopThoai extends JPanel {
         lblStatus.setText("Đang tải dữ liệu từ CSDL...");
         lblSummary.setText("");
         new SwingWorker<BaoCaoKetQua, Void>() {
+            // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected BaoCaoKetQua doInBackground() {
                 if (reportType == LoaiBaoCao.XUAT_NHAP_TON && xuatNhapTonOptions != null) {
@@ -173,6 +178,7 @@ public final class NhaThuocBaoCaoHopThoai extends JPanel {
                 return reportRead.getReport(reportType, auth.facilityId(), warehouseId, from, to);
             }
 
+            // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 var current = KhamBenhPhienNguCanh.current();
@@ -196,6 +202,7 @@ public final class NhaThuocBaoCaoHopThoai extends JPanel {
         }.execute();
     }
 
+    // In báo cáo
     private void printReport() {
         if (GraphicsEnvironment.isHeadless()) {
             return;
@@ -212,6 +219,7 @@ public final class NhaThuocBaoCaoHopThoai extends JPanel {
         }
     }
 
+    // Xuất file CSV
     private void exportCsv() {
         if (GraphicsEnvironment.isHeadless()) {
             return;
@@ -245,6 +253,7 @@ public final class NhaThuocBaoCaoHopThoai extends JPanel {
         }
     }
 
+    // Tạo thao tác nút bấm
     private static JButton createActionButton(String text) {
         JButton btn = new JButton(text);
         btn.setFont(UngDungPhongChu.BODY_BOLD);
@@ -261,6 +270,7 @@ public final class NhaThuocBaoCaoHopThoai extends JPanel {
     private static final class NumberAwareRenderer extends DefaultTableCellRenderer {
         private final NumberFormat numberFormat = NumberFormat.getNumberInstance(Locale.US);
 
+        // Hiển thị nội dung từng ô trong bảng
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             Component comp = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);

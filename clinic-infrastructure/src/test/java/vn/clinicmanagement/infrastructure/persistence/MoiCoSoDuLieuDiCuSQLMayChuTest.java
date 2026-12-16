@@ -56,10 +56,10 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
         String credentialValue = requiredProperty(properties, "db." + "password");
         String selectedUrl = selectDatabase(baseUrl, databaseName);
 
-        CoSoDuLieuKetNoi.setConnectionString("");
-        CoSoDuLieuKetNoi.configure(selectedUrl, username, credentialValue);
+        SqlConnection.setConnectionString("");
+        SqlConnection.configure(selectedUrl, username, credentialValue);
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             assertEquals(
                     databaseName,
                     queryString(connection, "SELECT DB_NAME()"),
@@ -77,11 +77,11 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
         }
 
         runMigrationsThroughV8();
+        assertV8SeedSnapshot();
         assertLegacyDuplicatePreflightAndRetry();
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
-            assertEquals(
-                    List.of(
+        try (Connection connection = SqlConnection.getConnection()) {
+            List<String> expectedPrefix = List.of(
                             "V1__Initial_Clinic_Schema.sql",
                             "V2__Seed_Initial_Data.sql",
                             "V3__Repair_Demo_Account_Passwords.sql",
@@ -95,10 +95,13 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                             "V11__Add_Account_Login_Throttle.sql",
                             "V12__Add_Reception_Price_Snapshot.sql",
                             "V13__Repair_Nonpositive_Reception_Ids.sql"
-                    ),
-                    queryMigrationRecords(connection),
-                    "All V1-V13 migrations must be recorded as successful"
-            );
+                    );
+            List<String> installed = queryMigrationRecords(connection);
+            assertTrue(installed.size() >= expectedPrefix.size(), "Missing historical migrations");
+            assertEquals(expectedPrefix, installed.subList(0, expectedPrefix.size()),
+                    "All V1-V13 migrations must be recorded in version order");
+            assertTrue(installed.contains("V39__Grant_Scoped_Doctor_EMR_Print.sql"),
+                    "Retry must continue through the current migrations");
 
             assertEquals(1, queryInt(
                     connection,
@@ -124,17 +127,6 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                             + "AND i.is_unique = 1"
             ), "V4 must create the unique index on the computed active CCCD key");
 
-            assertSeedCount(connection, "CoSo", 1);
-            assertSeedCount(connection, "Khoa", 5);
-            assertSeedCount(connection, "PhongKham", 8);
-            assertSeedCount(connection, "VaiTro", 6);
-            assertSeedCount(connection, "ChucVu", 5);
-            assertSeedCount(connection, "ICD", 7);
-            assertSeedCount(connection, "DanhMucDichVu", 6);
-            assertSeedCount(connection, "Kho", 3);
-            assertSeedCount(connection, "Item", 3);
-            assertSeedCount(connection, "TonKho", 3);
-            assertSeedCount(connection, "MaTranPhanQuyen", 57);
             assertEquals(
                     2,
                     queryInt(connection,
@@ -201,7 +193,6 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                     ),
                     "The absolute timeout parameter must retain its approved default"
             );
-            assertSeedCount(connection, "ThamSoHeThong", 6);
             assertEquals(
                     22,
                     queryInt(
@@ -240,6 +231,30 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                     "Each append-only trigger must reject both UPDATE and DELETE"
             );
 
+            assertTrue(queryActiveGrants(connection).containsAll(DaDuyetQuyenCapQuyenDiCuTest.approvedGrants()),
+                    "Later migrations must retain the grants seeded by V8");
+            assertAppendOnlyTriggersRejectPayloadChangesAndDeletion(connection);
+        } catch (SQLException exception) {
+            throw new AssertionError(
+                    "Could not verify the SQL Server migration results; connection details were suppressed"
+            );
+        }
+    }
+
+    private static void assertV8SeedSnapshot() throws Exception {
+        try (Connection connection = SqlConnection.getConnection()) {
+            assertMinimumSeedCount(connection, "CoSo", 1);
+            assertMinimumSeedCount(connection, "Khoa", 5);
+            assertMinimumSeedCount(connection, "PhongKham", 8);
+            assertMinimumSeedCount(connection, "VaiTro", 6);
+            assertMinimumSeedCount(connection, "ChucVu", 5);
+            assertMinimumSeedCount(connection, "ICD", 7);
+            assertMinimumSeedCount(connection, "DanhMucDichVu", 6);
+            assertMinimumSeedCount(connection, "Kho", 3);
+            assertMinimumSeedCount(connection, "Item", 3);
+            assertMinimumSeedCount(connection, "TonKho", 3);
+            assertSeedCount(connection, "MaTranPhanQuyen", 57);
+            assertMinimumSeedCount(connection, "ThamSoHeThong", 6);
             Set<DaDuyetQuyenCapQuyenDiCuTest.GrantKey> grantsBeforeReplay =
                     queryActiveGrants(connection);
             assertEquals(DaDuyetQuyenCapQuyenDiCuTest.approvedGrants(), grantsBeforeReplay,
@@ -263,12 +278,6 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                     readMigrationScript("migrations/V8__Seed_Approved_Permission_Grants.sql"));
             assertEquals(grantsBeforeReplay, queryActiveGrants(connection),
                     "Replaying V8 must leave existing permission rows unchanged");
-
-            assertAppendOnlyTriggersRejectPayloadChangesAndDeletion(connection);
-        } catch (SQLException exception) {
-            throw new AssertionError(
-                    "Could not verify the SQL Server migration results; connection details were suppressed"
-            );
         }
     }
 
@@ -284,7 +293,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                 "V8__Seed_Approved_Permission_Grants.sql"
         );
 
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+        try (Connection connection = SqlConnection.getConnection();
              Statement statement = connection.createStatement()) {
             connection.setAutoCommit(false);
             statement.execute("CREATE TABLE __schema_migrations ("
@@ -316,7 +325,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
         int secondLinkId = -1;
         int legacyHistoryId = -1;
         try {
-            try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+            try (Connection connection = SqlConnection.getConnection()) {
                 try (PreparedStatement statement = connection.prepareStatement(
                         "INSERT INTO CoSo (tenCoSo) OUTPUT INSERTED.id VALUES (?)")) {
                     statement.setString(1, "Synthetic PAT-V9 preflight " + syntheticSuffix);
@@ -358,7 +367,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
 
             assertFalse(runMigrationsWithoutConsoleOutput(),
                     "The real migration runner must fail V9 when active legacy duplicates exist");
-            try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+            try (Connection connection = SqlConnection.getConnection()) {
                 assertEquals(0, queryInt(connection,
                                 "SELECT COUNT(*) FROM __schema_migrations "
                                         + "WHERE script_name = 'V9__Enforce_Active_Patient_Facility_Uniqueness.sql' "
@@ -372,14 +381,14 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                         "A failed V9 preflight must preserve both generated duplicate rows");
             }
 
-            try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+            try (Connection connection = SqlConnection.getConnection();
                  PreparedStatement statement = connection.prepareStatement(
                          "UPDATE BenhNhanCoSo SET isDeleted = 1 WHERE id = ? AND isDeleted = 0")) {
                 statement.setInt(1, secondLinkId);
                 assertEquals(1, statement.executeUpdate(),
                         "Only the second generated duplicate link should be soft-deleted for retry");
             }
-            try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+            try (Connection connection = SqlConnection.getConnection();
                  PreparedStatement statement = connection.prepareStatement(
                          "INSERT INTO TienSuBenh (maBenhNhan, loaiTienSu, moTa) "
                                  + "OUTPUT INSERTED.id VALUES (?, 'BENH_NEN', 'Synthetic legacy history')")) {
@@ -391,7 +400,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             }
             assertTrue(runMigrationsWithoutConsoleOutput(),
                     "The real migration runner must apply V9-V11 after the synthetic duplicate is resolved");
-            try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+            try (Connection connection = SqlConnection.getConnection()) {
                 assertEquals(0, queryInt(connection,
                                 "SELECT COUNT(*) FROM TienSuBenh WHERE id = " + legacyHistoryId
                                         + " AND (maCoSo IS NOT NULL OR maKhoa IS NOT NULL)"),
@@ -401,7 +410,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             }
         } finally {
             if (legacyHistoryId > 0) {
-                try (Connection connection = CoSoDuLieuKetNoi.getConnection();
+                try (Connection connection = SqlConnection.getConnection();
                      PreparedStatement statement = connection.prepareStatement(
                              "DELETE FROM TienSuBenh WHERE id = ?")) {
                     statement.setInt(1, legacyHistoryId);
@@ -555,7 +564,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
 
     private static void cleanupSyntheticPatientFacilityFixture(
             int patientId, int facilityId, int firstLinkId, int secondLinkId) throws SQLException {
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             try (PreparedStatement statement = connection.prepareStatement(
                     "DELETE FROM BenhNhanCoSo WHERE id IN (?, ?)")) {
                 if (firstLinkId > 0) statement.setInt(1, firstLinkId);
@@ -791,6 +800,12 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             if (input == null) throw new AssertionError("Missing migration script: " + resourcePath);
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    private static void assertMinimumSeedCount(Connection connection, String tableName, int minimum)
+            throws SQLException {
+        assertTrue(queryInt(connection, "SELECT COUNT(*) FROM " + tableName) >= minimum,
+                "Missing baseline seed rows in " + tableName);
     }
 
     private static void assertSeedCount(Connection connection, String tableName, int expectedCount)

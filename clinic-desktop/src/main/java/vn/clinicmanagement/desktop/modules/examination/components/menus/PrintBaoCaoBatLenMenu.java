@@ -11,10 +11,9 @@ import java.util.function.Consumer;
 
 /**
  * Menu xổ xuống (Dropdown Menu) khi nhấn nút "In ▾" trên thanh công cụ khám bệnh.
- * Khớp 100% chi tiết trong ảnh chụp mẫu với 3 phân nhóm:
- * - Phiếu (9 mục)
+ * Chỉ giữ các mẫu phiếu/bệnh án đã có bản in thật kết nối CSDL:
+ * - Phiếu (7 mục)
  * - Bệnh Án (1 mục)
- * - Báo Cáo (11 mục)
  */
 public class PrintBaoCaoBatLenMenu extends JPopupMenu {
 
@@ -22,37 +21,22 @@ public class PrintBaoCaoBatLenMenu extends JPopupMenu {
         setBackground(Color.WHITE);
         setBorder(BorderFactory.createLineBorder(new Color(135, 148, 165), 1));
 
-        // --- NHÓM 1: PHIẾU (9 mục) ---
+        // --- NHÓM 1: PHIẾU (7 mục) ---
         addSectionHeader("Phiếu");
         addReportItem("Đăng Ký Khám Bệnh, Chữa Bệnh", onSelectPrintAction);
-        addReportItem("Phiếu Chỉ Định Dịch Vụ (Tất Cả Dịch Vụ)", onSelectPrintAction);
-        addReportItem("Phiếu Chỉ Định Dịch Vụ (Chưa Thanh Toán)", onSelectPrintAction);
+        addReportItem("Phiếu Khám Bệnh", onSelectPrintAction);
+        addReportItem("Phiếu Hẹn Tái Khám", onSelectPrintAction);
         addReportItem("Phiếu Chỉ Định Cận Lâm Sàng", onSelectPrintAction);
-        addReportItem("Phiếu Hướng Dẫn Thực Hiện Cận Lâm Sàng", onSelectPrintAction);
+        addReportItem("Phiếu Tổng Hợp Kết Quả CLS", onSelectPrintAction);
         addReportItem("Phiếu Điều Trị", onSelectPrintAction);
         addReportItem("Phiếu Thanh Toán Viện Phí Ngoại Trú", onSelectPrintAction);
-        addReportItem("Phiếu Thanh Toán Bhyt Ngoại Trú", onSelectPrintAction);
-        addReportItem("Phiếu Tổng Hợp Kết Quả CLS", onSelectPrintAction);
 
         // --- NHÓM 2: BỆNH ÁN (1 mục) ---
         addSectionHeader("Bệnh Án");
         addReportItem("Bệnh Án Khám Bệnh", onSelectPrintAction);
-
-        // --- NHÓM 3: BÁO CÁO (11 mục) ---
-        addSectionHeader("Báo Cáo");
-        addReportItem("Sổ Khám Bệnh", onSelectPrintAction);
-        addReportItem("Báo Cáo Hoạt Động Điều Trị Ngoại Trú", onSelectPrintAction);
-        addReportItem("Phiếu Điều Trị Nội Trú", onSelectPrintAction);
-        addReportItem("Phiếu Khám Bệnh", onSelectPrintAction);
-        addReportItem("Phiếu Chỉ Định Cận Lâm Sàng (Covid Gộp)", onSelectPrintAction);
-        addReportItem("Phiếu Công Khai Thuốc, Vật Tư, Dịch Vụ (Xã)", onSelectPrintAction);
-        addReportItem("Giấy Ra Viện (Cho Bn Trực Viện)", onSelectPrintAction);
-        addReportItem("Báo Cáo Số Lượng Dịch Vụ", onSelectPrintAction);
-        addReportItem("Phiếu Đăng Ký Dịch Vụ Yêu Cầu Nhiều Lần", onSelectPrintAction);
-        addReportItem("Phiếu Đăng Ký Dịch Vụ Yêu Cầu 1 Lần", onSelectPrintAction);
-        addReportItem("Phiếu Chỉ Định Chung Test", onSelectPrintAction);
     }
 
+    // Thêm mục phần đầu
     private void addSectionHeader(String title) {
         JLabel lblHeader = new JLabel(title);
         lblHeader.setFont(UngDungPhongChu.SMALL_BOLD);
@@ -65,6 +49,7 @@ public class PrintBaoCaoBatLenMenu extends JPopupMenu {
         add(lblHeader);
     }
 
+    // Thêm báo cáo mục
     private void addReportItem(String title, Consumer<String> onSelectPrintAction) {
         JMenuItem mi = new JMenuItem(title);
         mi.setFont(UngDungPhongChu.BODY);
@@ -75,11 +60,13 @@ public class PrintBaoCaoBatLenMenu extends JPopupMenu {
         mi.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
         mi.addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 mi.setBackground(new Color(220, 235, 250)); // Nền xanh nhạt khi rê chuột
             }
 
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 mi.setBackground(Color.WHITE);

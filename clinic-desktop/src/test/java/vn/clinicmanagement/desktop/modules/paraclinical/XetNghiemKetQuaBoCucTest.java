@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class XetNghiemKetQuaBoCucTest {
     @Test void preservesReferenceRegionsAtLaptopAndReferenceSizes() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            var view = new XetNghiemKetQuaManHinh();
+            var view = new XetNghiemKetQuaDesktop();
             var ui = (XetNghiemKetQuaBoCuc) read(view, "ui");
             for (int[] size : new int[][]{{1586,888},{1366,680},{1440,760}}) {
                 view.setSize(size[0],size[1]); layout(view);
@@ -28,13 +28,13 @@ class XetNghiemKetQuaBoCucTest {
                 assertEquals(JTable.AUTO_RESIZE_OFF,ui.results.getAutoResizeMode());
             }
             assertEquals("lab",view.getViewKey());
-            assertEquals("specimen",new XetNghiemManHinh().getViewKey());
+            assertEquals("specimen",new XetNghiemDesktop().getViewKey());
             view.onHide();
         });
     }
     @Test void searchClearAndCancelledSelectionKeepActionsBoundToCurrentOrder() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            var view = new XetNghiemKetQuaManHinh();
+            var view = new XetNghiemKetQuaDesktop();
             var ui = (XetNghiemKetQuaBoCuc)read(view,"ui");
             @SuppressWarnings("unchecked") List<PhieuXetNghiem> orders = (List<PhieuXetNghiem>)read(view,"orders");
             orders.add(order(1,"BỆNH NHÂN TỔNG HỢP A","DA_LAY_MAU"));

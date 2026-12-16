@@ -26,4 +26,11 @@ class DOCXQuanLyTest {
         assertFalse(message.contains("/var/data/clinic"));
         assertFalse(message.contains("Permission denied"));
     }
+
+    @Test
+    void normalizeDocxFileNameSanitizesAndAppendsExtension() {
+        assertEquals("Phieu_Nhap_01.docx", DOCXQuanLy.normalizeDocxFileName("Phieu Nhap/01"));
+        assertEquals("DonThuoc.docx", DOCXQuanLy.normalizeDocxFileName("DonThuoc.docx"));
+        assertEquals("TaiLieu.docx", DOCXQuanLy.normalizeDocxFileName("   "));
+    }
 }

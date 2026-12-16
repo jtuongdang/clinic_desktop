@@ -12,21 +12,20 @@ class LuotKhamRepositorySQLTest {
     @Test void readWriteRollback() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(Boolean.getBoolean("clinic.examination.sql"),
                 "Bật clinic.examination.sql để chạy với SQL Server đã chuẩn bị dữ liệu.");
-        try (Connection connection = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection connection = SqlConnection.getConnection()) {
             connection.setAutoCommit(false);
             int id;
             try (var statement = connection.createStatement();
                  var result = statement.executeQuery("SELECT TOP 1 id FROM LuotKham WHERE isDeleted=0 AND id>0 ORDER BY id DESC")) {
                 assertTrue(result.next()); id = result.getInt(1);
             }
-            var unitOfWork = new JdbcUnitOfWork();
-            var transactions = new JdbcGiaoDichQuanLy(unitOfWork);
+            var transactions = new JdbcGiaoDichQuanLy();
             Field field = JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection");
             field.setAccessible(true);
             @SuppressWarnings("unchecked") ThreadLocal<Connection> current = (ThreadLocal<Connection>) field.get(transactions);
             current.set(connection);
             try {
-                var repo = new LuotKhamRepository(new JdbcKetNoiNhaCungCap(transactions), unitOfWork);
+                var repo = new LuotKhamRepository(new JdbcConnectionProvider(transactions));
                 var visit = repo.getById(id).orElseThrow();
                 String original = visit.getQuaTrinhBenhLy();
                 String marker = "ROLLBACK-" + UUID.randomUUID();

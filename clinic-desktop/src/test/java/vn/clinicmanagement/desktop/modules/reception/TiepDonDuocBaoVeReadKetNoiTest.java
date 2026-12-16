@@ -15,10 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TiepDonDuocBaoVeReadKetNoiTest {
     @Test
     void receptionPanelRoutesProtectedReadsThroughApplicationHandlers() throws IOException {
-        Path moduleSourcePath = Path.of("src/main/java/vn/clinicmanagement/desktop/modules/reception/TiepDonManHinh.java");
+        Path moduleSourcePath = Path.of("src/main/java/vn/clinicmanagement/desktop/modules/reception/TiepDonDesktop.java");
         Path sourcePath = Files.exists(moduleSourcePath)
                 ? moduleSourcePath
-                : Path.of("clinic-desktop/src/main/java/vn/clinicmanagement/desktop/modules/reception/TiepDonManHinh.java");
+                : Path.of("clinic-desktop/src/main/java/vn/clinicmanagement/desktop/modules/reception/TiepDonDesktop.java");
         String source = Files.readString(sourcePath);
 
         assertFalse(source.contains("services.rooms().getActiveRooms()"));

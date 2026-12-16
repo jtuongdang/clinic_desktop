@@ -20,7 +20,7 @@ class JdbcGiaoDichQuanLyTest {
     @Test
     void commitsSuccessfulResultWithoutRollback() {
         SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(new JdbcUnitOfWork(), synthetic);
+        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
 
         KetQua<String> result = transactions.inTransaction(() -> KetQua.success("synthetic-success"));
 
@@ -33,7 +33,7 @@ class JdbcGiaoDichQuanLyTest {
     @Test
     void rollsBackFailedResult() {
         SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(new JdbcUnitOfWork(), synthetic);
+        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
 
         KetQua<String> result = transactions.inTransaction(
                 () -> KetQua.failure("SYNTHETIC_FAILURE", "Synthetic operation failure"));
@@ -47,7 +47,7 @@ class JdbcGiaoDichQuanLyTest {
     @Test
     void rollsBackNullResultAndReturnsFailure() {
         SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(new JdbcUnitOfWork(), synthetic);
+        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
 
         KetQua<String> result = transactions.inTransaction(() -> null);
 
@@ -59,14 +59,12 @@ class JdbcGiaoDichQuanLyTest {
 
     @Test
     void rollsBackOuterRuntimeFailureAndReturnsSafeFailure() {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
         SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, synthetic);
-        JdbcKetNoiNhaCungCap provider = new JdbcKetNoiNhaCungCap(transactions);
+        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
+        JdbcConnectionProvider provider = new JdbcConnectionProvider(transactions);
 
         KetQua<String> result = transactions.inTransaction(() -> {
             assertTrue(provider.isTransactionActive());
-            unitOfWork.recordChanges(1);
             throw new IllegalStateException("Synthetic runtime detail");
         });
 
@@ -78,18 +76,15 @@ class JdbcGiaoDichQuanLyTest {
         assertEquals(1, synthetic.closes);
         assertNull(transactions.currentConnection());
         assertFalse(provider.isTransactionActive());
-        assertEquals(0, unitOfWork.saveChanges());
     }
 
     @Test
     void returnsSafeFailureAndCleansUpWhenRollbackThrowsSqlException() {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
         SyntheticConnection synthetic = new SyntheticConnection(false, true);
-        JdbcGiaoDichQuanLy transactions = transactionManager(unitOfWork, synthetic);
-        JdbcKetNoiNhaCungCap provider = new JdbcKetNoiNhaCungCap(transactions);
+        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
+        JdbcConnectionProvider provider = new JdbcConnectionProvider(transactions);
 
         KetQua<String> result = transactions.inTransaction(() -> {
-            unitOfWork.recordChanges(1);
             throw new IllegalStateException("Synthetic runtime detail");
         });
 
@@ -102,13 +97,12 @@ class JdbcGiaoDichQuanLyTest {
         assertEquals(1, synthetic.closes);
         assertNull(transactions.currentConnection());
         assertFalse(provider.isTransactionActive());
-        assertEquals(0, unitOfWork.saveChanges());
     }
 
     @Test
     void rollsBackWhenNestedFailureIsIgnoredBySuccessfulOuterOperation() {
         SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(new JdbcUnitOfWork(), synthetic);
+        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
 
         KetQua<String> result = transactions.inTransaction(() -> {
             transactions.inTransaction(
@@ -125,7 +119,7 @@ class JdbcGiaoDichQuanLyTest {
     @Test
     void marksTransactionRollbackOnlyAfterNestedRuntimeFailure() {
         SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(new JdbcUnitOfWork(), synthetic);
+        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
 
         KetQua<String> result = transactions.inTransaction(() -> {
             KetQua<String> nested = transactions.inTransaction(() -> {
@@ -143,38 +137,32 @@ class JdbcGiaoDichQuanLyTest {
 
     @Test
     void clearsConnectionAndUnitOfWorkStateBetweenSequentialTransactions() {
-        JdbcUnitOfWork unitOfWork = new JdbcUnitOfWork();
         SyntheticConnection first = new SyntheticConnection();
         SyntheticConnection second = new SyntheticConnection();
         AtomicInteger connectionIndex = new AtomicInteger();
         List<SyntheticConnection> connections = List.of(first, second);
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy(
-                unitOfWork, () -> connections.get(connectionIndex.getAndIncrement()).connection);
-        JdbcKetNoiNhaCungCap provider = new JdbcKetNoiNhaCungCap(transactions);
+        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy(() -> connections.get(connectionIndex.getAndIncrement()).connection);
+        JdbcConnectionProvider provider = new JdbcConnectionProvider(transactions);
 
         KetQua<String> firstResult = transactions.inTransaction(() -> {
             assertTrue(provider.isTransactionActive());
-            try (JdbcKetNoiNhaCungCap.Lease lease = provider.acquire()) {
+            try (JdbcConnectionProvider.Lease lease = provider.acquire()) {
                 assertSame(first.connection, lease.connection());
             } catch (SQLException exception) {
                 throw new AssertionError(exception);
             }
-            unitOfWork.recordChanges(2);
             return KetQua.success("synthetic-first");
         });
         assertTrue(firstResult.isSuccess());
         assertFalse(provider.isTransactionActive());
-        assertEquals(0, unitOfWork.saveChanges());
 
         KetQua<String> secondResult = transactions.inTransaction(() -> {
             assertTrue(provider.isTransactionActive());
-            assertEquals(0, unitOfWork.saveChanges());
-            try (JdbcKetNoiNhaCungCap.Lease lease = provider.acquire()) {
+            try (JdbcConnectionProvider.Lease lease = provider.acquire()) {
                 assertSame(second.connection, lease.connection());
             } catch (SQLException exception) {
                 throw new AssertionError(exception);
             }
-            unitOfWork.recordChanges(3);
             return KetQua.success("synthetic-second");
         });
 
@@ -183,13 +171,12 @@ class JdbcGiaoDichQuanLyTest {
         assertNotSame(first.connection, second.connection);
         assertEquals(1, first.commits);
         assertEquals(1, second.commits);
-        assertEquals(0, unitOfWork.saveChanges());
     }
 
     @Test
     void returnsSafeFailureAndCleansUpWhenConnectionSetupThrowsSqlException() {
         SyntheticConnection synthetic = new SyntheticConnection(true);
-        JdbcGiaoDichQuanLy transactions = transactionManager(new JdbcUnitOfWork(), synthetic);
+        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
 
         KetQua<String> result = transactions.inTransaction(() -> KetQua.success("unused"));
 
@@ -203,8 +190,8 @@ class JdbcGiaoDichQuanLyTest {
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
-            JdbcUnitOfWork unitOfWork, SyntheticConnection synthetic) {
-        return new JdbcGiaoDichQuanLy(unitOfWork, () -> synthetic.connection);
+            SyntheticConnection synthetic) {
+        return new JdbcGiaoDichQuanLy(() -> synthetic.connection);
     }
 
     private static final class SyntheticConnection {

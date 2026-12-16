@@ -11,6 +11,7 @@ import java.util.zip.DeflaterOutputStream;
 /** PDF trang ảnh 300 dpi: dùng đúng bộ vẽ của bản xem trước và giữ nguyên dấu tiếng Việt. */
 public final class PhieuDangKyKhamPdf {
     private PhieuDangKyKhamPdf() { }
+    // Ghi
     public static void write(PhieuDangKyKhamTrang document, Path destination, int[] pages,
                              double paperWidth, double paperHeight) throws IOException {
         java.awt.print.Paper paper = new java.awt.print.Paper();
@@ -18,10 +19,12 @@ public final class PhieuDangKyKhamPdf {
         java.awt.print.PageFormat format = new java.awt.print.PageFormat(); format.setPaper(paper);
         write(document, destination, pages, format);
     }
+    // Ghi
     public static void write(PhieuDangKyKhamTrang document, Path destination, int[] pages,
                              java.awt.print.PageFormat format) throws IOException {
         write(document, document.pageCount(), destination, pages, format);
     }
+    // Ghi
     public static void write(java.awt.print.Printable document, int pageCount, Path destination, int[] pages,
                              java.awt.print.PageFormat format) throws IOException {
         double paperWidth = format.getWidth(), paperHeight = format.getHeight();
@@ -69,12 +72,15 @@ public final class PhieuDangKyKhamPdf {
             Files.move(temp, destination, StandardCopyOption.REPLACE_EXISTING);
         } finally { Files.deleteIfExists(temp); }
     }
+    // Xử lý object
     private static void object(ByteArrayOutputStream out, List<Integer> offsets, int id, String body) throws IOException {
         offsets.add(out.size()); put(out, id + " 0 obj\n" + body + "\nendobj\n");
     }
+    // Xử lý luồng dữ liệu
     private static void stream(ByteArrayOutputStream out, List<Integer> offsets, int id, String dictionary, byte[] content) throws IOException {
         offsets.add(out.size()); put(out, id + " 0 obj\n<< " + dictionary + " /Length " + content.length + " >>\nstream\n");
         out.write(content); put(out, "\nendstream\nendobj\n");
     }
+    // Đưa vào
     private static void put(ByteArrayOutputStream out, String text) throws IOException { out.write(text.getBytes(StandardCharsets.ISO_8859_1)); }
 }

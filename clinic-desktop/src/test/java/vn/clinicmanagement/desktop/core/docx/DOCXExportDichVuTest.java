@@ -1,10 +1,12 @@
 package vn.clinicmanagement.desktop.core.docx;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.GioiTinh;
 import vn.clinicmanagement.domain.common.enums.HuongXuTri;
@@ -39,7 +41,18 @@ class DOCXExportDichVuTest {
 
     @BeforeEach
     void setUp() {
+        ThongTinCoSoIn.setOverrideForTests(new ThongTinCoSoIn.FacilityInfo(
+                "SỞ Y TẾ TỈNH BẮC NINH",
+                "BỆNH VIỆN SẢN NHI BẮC NINH",
+                "",
+                "",
+                "Khoa Khám Bệnh"));
         exportService = new DOCXExportDichVu();
+    }
+
+    @AfterEach
+    void tearDown() {
+        ThongTinCoSoIn.setOverrideForTests(null);
     }
 
     private byte[] exportToBytes(DOCXTaiLieu doc) throws IOException {
@@ -110,14 +123,12 @@ class DOCXExportDichVuTest {
             byte[] bytes = exportToBytes(doc);
             String xml = assertValidZipAndExtractDocumentXml(bytes);
 
-            assertTrue(xml.contains("PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("ĐƠN THUỐC ĐIỆN TỬ"));
-            assertTrue(xml.contains("Nguyễn Văn A"));
-            assertTrue(xml.contains("Nam"));
-            assertTrue(xml.contains("Paracetamol 500mg"));
-            assertTrue(xml.contains("Amoxicillin 500mg"));
+            assertTrue(xml.contains("Chưa có thuốc chỉ định"));
             assertTrue(xml.contains("BS. Điều Trị"));
-            assertTrue(xml.contains("Chẩn đoán xác định"));
+            assertFalse(xml.contains("Nguyễn Văn A"));
+            assertFalse(xml.contains("Paracetamol 500mg"));
         }
 
         @Test
@@ -129,7 +140,7 @@ class DOCXExportDichVuTest {
             String xml = assertValidZipAndExtractDocumentXml(file);
 
             assertTrue(xml.contains("ĐƠN THUỐC ĐIỆN TỬ"));
-            assertTrue(xml.contains("PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
         }
 
         @Test
@@ -180,7 +191,7 @@ class DOCXExportDichVuTest {
             byte[] bytes = exportToBytes(doc);
             String xml = assertValidZipAndExtractDocumentXml(bytes);
 
-            assertTrue(xml.contains("PHÒNG KHÁM ĐA KHOA AN BÌNH"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("Trần Văn Bình"));
             assertTrue(xml.contains("BN-2026-00101"));
             assertTrue(xml.contains("079085001234"));
@@ -208,7 +219,7 @@ class DOCXExportDichVuTest {
             File file = exportToFile(doc, tempDir, "prescription_custom.docx");
 
             String xml = assertValidZipAndExtractDocumentXml(file);
-            assertTrue(xml.contains("BỆNH VIỆN SÀI GÒN"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("Lê Thị Lan"));
             assertTrue(xml.contains("BS. Minh"));
         }
@@ -227,12 +238,11 @@ class DOCXExportDichVuTest {
             byte[] bytes = exportToBytes(doc);
             String xml = assertValidZipAndExtractDocumentXml(bytes);
 
-            assertTrue(xml.contains("PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("BỆNH ÁN NGOẠI TRÚ"));
-            assertTrue(xml.contains("NGUYỄN VĂN A"));
-            assertTrue(xml.contains("Viện phí"));
+            assertTrue(xml.contains("---"));
             assertTrue(xml.contains("BS. Điều Trị"));
-            assertTrue(xml.contains("Chẩn đoán xác định"));
+            assertFalse(xml.contains("NGUYỄN VĂN A"));
         }
 
         @Test
@@ -244,7 +254,7 @@ class DOCXExportDichVuTest {
             String xml = assertValidZipAndExtractDocumentXml(file);
 
             assertTrue(xml.contains("BỆNH ÁN NGOẠI TRÚ"));
-            assertTrue(xml.contains("PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
         }
 
         @Test
@@ -283,7 +293,7 @@ class DOCXExportDichVuTest {
             byte[] bytes = exportToBytes(doc);
             String xml = assertValidZipAndExtractDocumentXml(bytes);
 
-            assertTrue(xml.contains("BỆNH VIỆN EHC SÀI GÒN"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("NGUYỄN THỊ MAI"));
             assertTrue(xml.contains("15/08/1992"));
             assertTrue(xml.contains("Nữ"));
@@ -312,7 +322,7 @@ class DOCXExportDichVuTest {
             File file = exportToFile(doc, tempDir, "emr_record.docx");
 
             String xml = assertValidZipAndExtractDocumentXml(file);
-            assertTrue(xml.contains("PHÒNG KHÁM X"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("HOÀNG VĂN NAM"));
             assertTrue(xml.contains("Khám tổng quát"));
         }
@@ -331,7 +341,7 @@ class DOCXExportDichVuTest {
             byte[] bytes = exportToBytes(doc);
             String xml = assertValidZipAndExtractDocumentXml(bytes);
 
-            assertTrue(xml.contains("PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("GIẤY HẸN KHÁM LẠI"));
             assertTrue(xml.contains("Sau 07 ngày"));
             assertTrue(xml.contains("BS. Chuyên Khoa"));
@@ -346,7 +356,7 @@ class DOCXExportDichVuTest {
             String xml = assertValidZipAndExtractDocumentXml(file);
 
             assertTrue(xml.contains("GIẤY HẸN KHÁM LẠI"));
-            assertTrue(xml.contains("PHÒNG KHÁM ĐA KHOA QUỐC TẾ EHC"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
         }
 
         @Test
@@ -369,7 +379,7 @@ class DOCXExportDichVuTest {
             byte[] bytes = exportToBytes(doc);
             String xml = assertValidZipAndExtractDocumentXml(bytes);
 
-            assertTrue(xml.contains("PHÒNG KHÁM TÂN ĐỊNH"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("Phạm Thanh Hùng"));
             assertTrue(xml.contains("01/12/1980"));
             assertTrue(xml.contains("0901234567"));
@@ -392,7 +402,7 @@ class DOCXExportDichVuTest {
             File file = exportToFile(doc, tempDir, "appointment_slip_populated.docx");
 
             String xml = assertValidZipAndExtractDocumentXml(file);
-            assertTrue(xml.contains("PHÒNG KHÁM Á CHÂU"));
+            assertTrue(xml.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             assertTrue(xml.contains("Đỗ Văn Tùng"));
             assertTrue(xml.contains("15/12/2026"));
             assertTrue(xml.contains("BS. Nam"));

@@ -1,7 +1,7 @@
 package vn.clinicmanagement.domain.system;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.domain.common.CoSoThucThe;
+import vn.clinicmanagement.domain.common.BaseEntity;
 
 import java.util.function.Supplier;
 
@@ -20,8 +20,8 @@ class KiemToanThucTheBatBienTest {
         assertLifecycleMutationRejected(NhatKyHoSoBenhAn::new);
     }
 
-    private static void assertLifecycleMutationRejected(Supplier<? extends CoSoThucThe<Integer>> factory) {
-        CoSoThucThe<Integer> entity = factory.get();
+    private static void assertLifecycleMutationRejected(Supplier<? extends BaseEntity<Integer>> factory) {
+        BaseEntity<Integer> entity = factory.get();
 
         assertThrows(UnsupportedOperationException.class, () -> entity.markAsUpdated(1));
         assertThrows(UnsupportedOperationException.class, () -> entity.softDelete(1));

@@ -48,6 +48,7 @@ public final class IcdDiagnosisSelectorSupport {
         wireComboInteractions(btnBrowseCode, btnBrowseName);
     }
 
+    // Tải danh mục
     public void loadCatalog(List<ICD> items) {
         if (items != icdCatalog) {
             List<ICD> next = new ArrayList<>();
@@ -71,6 +72,7 @@ public final class IcdDiagnosisSelectorSupport {
         }
     }
 
+    // Dựng lại hộp chọn các mục
     private void rebuildComboItems() {
         cboCode.removeAllItems();
         cboName.removeAllItems();
@@ -82,6 +84,7 @@ public final class IcdDiagnosisSelectorSupport {
         }
     }
 
+    // Kết nối hộp chọn interactions
     private void wireComboInteractions(JButton btnBrowseCode, JButton btnBrowseName) {
         cboCode.addActionListener(e -> {
             if (updatingProgrammatically || !"comboBoxChanged".equals(e.getActionCommand())) return;
@@ -112,6 +115,7 @@ public final class IcdDiagnosisSelectorSupport {
         }
     }
 
+    // Gắn tìm kiếm bộ lọc
     private void attachSearchFilter(JComboBox<String> combo, boolean byCode) {
         Component editorComp = combo.getEditor().getEditorComponent();
         if (!(editorComp instanceof JTextField tf)) return;
@@ -120,6 +124,7 @@ public final class IcdDiagnosisSelectorSupport {
             @Override public void removeUpdate(DocumentEvent e) { onType(); }
             @Override public void changedUpdate(DocumentEvent e) { onType(); }
 
+            // Xử lý sự kiện loại
             private void onType() {
                 if (updatingProgrammatically || icdCatalog.isEmpty()) return;
                 SwingUtilities.invokeLater(() -> {
@@ -156,12 +161,14 @@ public final class IcdDiagnosisSelectorSupport {
         });
     }
 
+    // Mở lookup hộp thoại
     public void openLookupDialog(String initialQuery) {
         Window owner = ownerAnchor != null ? SwingUtilities.getWindowAncestor(ownerAnchor) : null;
         String seed = initialQuery == null ? "" : initialQuery.trim();
         new ICDDanhMucLuaChonHopThoai(owner, seed, icdCatalog, this::applyIcd).setVisible(true);
     }
 
+    // Áp dụng mã bệnh ICD
     public void applyIcd(String code, String name) {
         updatingProgrammatically = true;
         try {
@@ -173,6 +180,7 @@ public final class IcdDiagnosisSelectorSupport {
         }
     }
 
+    // Gán chẩn đoán
     public void setDiagnosis(String diagnosisDisplay) {
         String diag = safe(diagnosisDisplay);
         if (diag.isEmpty()) {
@@ -197,6 +205,7 @@ public final class IcdDiagnosisSelectorSupport {
         }
     }
 
+    // Lấy đang chọn mã bệnh ICD mã định danh
     public Integer getSelectedIcdId() {
         ICD byCode = findByCode(getEditorText(cboCode));
         if (byCode != null) return byCode.getId();
@@ -204,12 +213,14 @@ public final class IcdDiagnosisSelectorSupport {
         return byName != null ? byName.getId() : null;
     }
 
+    // Lấy chẩn đoán nội dung chữ chỉ
     public String getDiagnosisTextOnly() {
         String name = getEditorText(cboName);
         if (!name.isEmpty()) return name;
         return getEditorText(cboCode);
     }
 
+    // Lấy chẩn đoán display
     public String getDiagnosisDisplay() {
         String code = getEditorText(cboCode);
         String name = getEditorText(cboName);
@@ -217,10 +228,12 @@ public final class IcdDiagnosisSelectorSupport {
         return !name.isEmpty() ? name : code;
     }
 
+    // Lấy mã bệnh ICD danh mục
     public List<ICD> getIcdCatalog() {
         return List.copyOf(icdCatalog);
     }
 
+    // Tìm theo mã
     private ICD findByCode(String code) {
         if (code == null || code.isBlank()) return null;
         String q = code.trim();
@@ -230,6 +243,7 @@ public final class IcdDiagnosisSelectorSupport {
         return null;
     }
 
+    // Tìm theo tên
     private ICD findByName(String name) {
         if (name == null || name.isBlank()) return null;
         String q = name.trim();
@@ -239,12 +253,14 @@ public final class IcdDiagnosisSelectorSupport {
         return null;
     }
 
+    // Lấy bộ sửa ô nội dung chữ
     private static String getEditorText(JComboBox<String> combo) {
         if (combo == null) return "";
         Object val = combo.isEditable() ? combo.getEditor().getItem() : combo.getSelectedItem();
         return val == null ? "" : val.toString().trim();
     }
 
+    // Gán bộ sửa ô nội dung chữ
     private static void setEditorText(JComboBox<String> combo, String text) {
         if (combo == null) return;
         combo.setSelectedItem(text);
@@ -253,12 +269,14 @@ public final class IcdDiagnosisSelectorSupport {
         }
     }
 
+    // Chuẩn hóa
     private static String normalize(String text) {
         if (text == null) return "";
         String nfd = Normalizer.normalize(text.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
         return nfd.replaceAll("\\p{InCombiningDiacriticalMarks}+", "").replace('đ', 'd');
     }
 
+    // Lấy giá trị an toàn
     private static String safe(String val) {
         return val == null ? "" : val.trim();
     }

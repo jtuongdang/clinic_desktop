@@ -28,8 +28,10 @@ public final class NhaThuocBaoCaoMenu extends JPopupMenu {
         }
     }
 
+    // Thêm nhóm
     private void addGroup(String title) {
         JLabel heading = new JLabel(title) {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
@@ -49,6 +51,7 @@ public final class NhaThuocBaoCaoMenu extends JPopupMenu {
         add(heading);
     }
 
+    // Thêm mục
     private void addItem(LoaiBaoCao type, Consumer<LoaiBaoCao> callback) {
         JMenuItem item = new JMenuItem(type.title());
         item.setUI(new javax.swing.plaf.basic.BasicMenuItemUI() {
@@ -72,6 +75,7 @@ public final class NhaThuocBaoCaoMenu extends JPopupMenu {
         add(item);
     }
 
+    // Tính kích thước dòng
     private static void sizeRow(JComponent row) {
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.setPreferredSize(new Dimension(CHIEU_RONG - 2, CHIEU_CAO_DONG));

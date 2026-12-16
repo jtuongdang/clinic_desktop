@@ -2,7 +2,12 @@ package vn.clinicmanagement.desktop.modules.print.hr;
 
 
 import vn.clinicmanagement.desktop.modules.hr.*;
-import vn.clinicmanagement.application.hr.NhanSuReadPort.PayrollRow;
+import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
+import vn.clinicmanagement.desktop.core.docx.DOCXBang;
+import vn.clinicmanagement.desktop.core.docx.DOCXQuanLy;
+import vn.clinicmanagement.desktop.core.docx.DOCXTaiLieu;
+import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.application.hr.NhanSuLuongPort.PayrollRow;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -22,12 +27,14 @@ import java.util.List;
  */
 public final class PhieuLuongInHopThoai extends JDialog {
     private static final DecimalFormat MONEY_FMT = new DecimalFormat("#,##0");
-    private static final Font SERIF_TITLE = new Font("Serif", Font.BOLD, 18);
-    private static final Font SERIF_SUB = new Font("Serif", Font.BOLD, 12);
-    private static final Font SERIF_BODY = new Font("Serif", Font.PLAIN, 12);
-    private static final Font SERIF_BOLD = new Font("Serif", Font.BOLD, 12);
+    private static final Font SERIF_TITLE = UngDungPhongChu.printFont(Font.BOLD, 18);
+    private static final Font SERIF_SUB = UngDungPhongChu.printFont(Font.BOLD, 12);
+    private static final Font SERIF_BODY = UngDungPhongChu.printFont(Font.PLAIN, 12);
+    private static final Font SERIF_BOLD = UngDungPhongChu.printFont(Font.BOLD, 12);
 
     private final JPanel paper;
+    private java.util.function.Supplier<DOCXTaiLieu> docxSupplier;
+    private String docxFileName = "PhieuLuong.docx";
 
     private PhieuLuongInHopThoai(Window owner, PayrollRow row, String periodName, int attDays, BigDecimal attHours) {
         this(owner,
@@ -35,6 +42,8 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 "  Xem trước bản in — Phiếu Lương Cá Nhân (Khổ A4/A5)",
                 "In Phiếu Lương",
                 940, 740);
+        this.docxFileName = "PhieuLuong_" + row.maNhanVien() + ".docx";
+        this.docxSupplier = () -> buildPayslipDocx(row, periodName, attDays, attHours);
         initPaper(buildPaperSheet(row, periodName, attDays, attHours));
     }
 
@@ -44,6 +53,8 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 "  Xem trước bản in — Bảng Tổng Hợp Thanh Toán Lương Toàn Kỳ (Khổ A4 Ngang)",
                 "In Bảng Lương Toàn Kỳ",
                 1080, 760);
+        this.docxFileName = "BangTongHopLuong_" + periodName + ".docx";
+        this.docxSupplier = () -> buildPeriodSummaryDocx(periodName, rows);
         initPaper(buildPeriodSummarySheet(periodName, rows));
     }
 
@@ -53,6 +64,8 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 "  Xem trước bản in — " + title + " (Khổ A4 Ngang)",
                 "In Bảng",
                 1120, 760);
+        this.docxFileName = title + ".docx";
+        this.docxSupplier = () -> buildGenericTableDocx(title, subtitle, sourceTable);
         initPaper(buildGenericTableSheet(title, subtitle, sourceTable));
     }
 
@@ -61,60 +74,133 @@ public final class PhieuLuongInHopThoai extends JDialog {
         this.paper = new JPanel(new BorderLayout());
         setSize(w, h);
         setMinimumSize(new Dimension(780, 580));
-        if (!GraphicsEnvironment.isHeadless()) {
-            setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
-        } else {
-            setLocationRelativeTo(owner);
-        }
+        PhieuInKhungHoTro.maximizeToScreen(this, owner);
         setLayout(new BorderLayout());
 
-        // Top print-preview toolbar (matching YTeVienPhiPhieuManHinh)
-        JPanel toolbar = new JPanel(new BorderLayout());
-        toolbar.setBackground(new Color(238, 241, 245));
-        toolbar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(195, 205, 218)));
-        toolbar.setPreferredSize(new Dimension(100, 42));
-
-        JLabel lblHint = new JLabel(hintText);
-        lblHint.setFont(new Font("Tahoma", Font.BOLD, 12));
-        lblHint.setForeground(new Color(40, 55, 75));
-        toolbar.add(lblHint, BorderLayout.WEST);
-
-        JPanel btnGroup = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
-        btnGroup.setOpaque(false);
-        JButton btnPrint = new JButton(printBtnText);
-        btnPrint.setFont(new Font("Tahoma", Font.BOLD, 12));
-        btnPrint.setForeground(new Color(18, 92, 166));
-        btnPrint.setFocusPainted(false);
-        btnPrint.addActionListener(e -> printPaper());
-
-        JButton btnClose = new JButton("Đóng");
-        btnClose.setFont(new Font("Tahoma", Font.PLAIN, 12));
-        btnClose.setFocusPainted(false);
-        btnClose.addActionListener(e -> dispose());
-
-        btnGroup.add(btnPrint);
-        btnGroup.add(btnClose);
-        toolbar.add(btnGroup, BorderLayout.EAST);
-        add(toolbar, BorderLayout.NORTH);
+        add(PhieuInKhungHoTro.createPreviewToolbar(hintText, printBtnText, this::printPaper, this::exportWord, this::dispose), BorderLayout.NORTH);
     }
 
+    // Xuất file Word
+    private void exportWord() {
+        if (docxSupplier == null) return;
+        DOCXQuanLy.promptAndExportDocument(this, docxFileName, docxSupplier.get());
+    }
+
+    // Dựng payslip file Word
+    static DOCXTaiLieu buildPayslipDocx(PayrollRow r, String periodName, int attDays, BigDecimal attHours) {
+        var facility = PhieuInKhungHoTro.class != null ? vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current() : null;
+        DOCXTaiLieu doc = new DOCXTaiLieu().setPageSizeMm(297, 210);
+        doc.addTwoColumnHeader(
+                facility.upperFacilityName(),
+                "Phòng Tài Chính - Kế Toán & Nhân Sự",
+                "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
+                "Độc lập - Tự do - Hạnh phúc");
+        doc.addTitle("PHIẾU THANH TOÁN LƯƠNG NHÂN VIÊN");
+        doc.addParagraph("Kỳ lương: " + (periodName != null ? periodName : ""), false, true, "center", 22);
+        doc.addKeyValueParagraph("Mã nhân viên", r.maNhanVien() + "    |    Họ và tên: " + r.fullName());
+        doc.addKeyValueParagraph("Chức vụ", r.positionName().isBlank() ? "Nhân viên" : r.positionName());
+        doc.addKeyValueParagraph("Ngày công trong kỳ", attDays + " ngày (" + attHours + " giờ)    |    Hệ số: " + r.factor());
+
+        BigDecimal basePart = r.baseSalary().multiply(r.factor());
+        BigDecimal gross = basePart.add(r.allowance()).add(r.examCommission());
+        DOCXBang table = new DOCXBang(true);
+        table.setColumnWidthsPercent(8, 48, 22, 22);
+        table.setColumnAlignments("center", "left", "left", "right");
+        table.addRow("STT", "Nội dung khoản thu nhập / khấu trừ", "Diễn giải", "Số tiền (VNĐ)");
+        table.addRow("1", "Lương theo hệ số (" + MONEY_FMT.format(r.baseSalary()) + " x " + r.factor() + ")", "Thu nhập chính", MONEY_FMT.format(basePart));
+        table.addRow("2", "Phụ cấp chức vụ / chuyên môn / ăn trưa", "Phụ cấp cố định", MONEY_FMT.format(r.allowance()));
+        table.addRow("3", "Thù lao khám bệnh & hoa hồng chuyên môn", "Theo lượt thực hiện", MONEY_FMT.format(r.examCommission()));
+        table.addRow("", "TỔNG THU NHẬP (A)", "", MONEY_FMT.format(gross));
+        table.addRow("4", "Khấu trừ đi muộn / về sớm / khác", "Khoản trừ trong kỳ", "-" + MONEY_FMT.format(r.deduction()));
+        table.addRow("", "THỰC LĨNH (B)", "", MONEY_FMT.format(r.netSalary()) + " đ");
+        doc.addTable(table);
+
+        doc.addSignatureRow(
+                new String[]{"NGƯỜI LẬP PHIẾU", "(Ký, ghi rõ họ tên)"},
+                new String[]{"KẾ TOÁN TRƯỞNG", "(Ký, ghi rõ họ tên)"},
+                new String[]{"NGƯỜI NHẬN LƯƠNG", "(Ký, ghi rõ họ tên)", r.fullName()});
+        return doc;
+    }
+
+    // Dựng kỳ tóm tắt file Word
+    static DOCXTaiLieu buildPeriodSummaryDocx(String periodName, List<PayrollRow> rows) {
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        DOCXTaiLieu doc = new DOCXTaiLieu().setPageSizeMm(297, 210);
+        doc.addTwoColumnHeader(
+                facility.upperFacilityName(),
+                "Phòng Tài Chính - Kế Toán & Nhân Sự",
+                "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
+                "Độc lập - Tự do - Hạnh phúc");
+        doc.addTitle("BẢNG TỔNG HỢP THANH TOÁN LƯƠNG");
+        doc.addParagraph("Kỳ lương: " + (periodName != null ? periodName : ""), false, true, "center", 22);
+        DOCXBang table = new DOCXBang(true);
+        table.setColumnWidthsPercent(6, 12, 24, 16, 14, 14, 14);
+        table.setColumnAlignments("center", "left", "left", "right", "right", "right", "right");
+        table.addRow("STT", "Mã NV", "Họ và tên", "Lương CB", "Phụ cấp", "Khấu trừ", "Thực lĩnh");
+        BigDecimal totalNet = BigDecimal.ZERO;
+        for (int i = 0; i < rows.size(); i++) {
+            PayrollRow r = rows.get(i);
+            totalNet = totalNet.add(r.netSalary());
+            table.addRow(
+                    String.valueOf(i + 1),
+                    r.maNhanVien(),
+                    r.fullName(),
+                    MONEY_FMT.format(r.baseSalary()),
+                    MONEY_FMT.format(r.allowance()),
+                    MONEY_FMT.format(r.deduction()),
+                    MONEY_FMT.format(r.netSalary()));
+        }
+        table.addRow("", "", "TỔNG CỘNG (" + rows.size() + " nhân viên)", "", "", "", MONEY_FMT.format(totalNet) + " đ");
+        doc.addTable(table);
+        return doc;
+    }
+
+    // Dựng generic bảng file Word
+    static DOCXTaiLieu buildGenericTableDocx(String title, String subtitle, JTable sourceTable) {
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        DOCXTaiLieu doc = new DOCXTaiLieu().setPageSizeMm(297, 210);
+        doc.addTwoColumnHeader(
+                facility.upperFacilityName(),
+                "Phòng Tài Chính - Kế Toán & Nhân Sự",
+                "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
+                "Độc lập - Tự do - Hạnh phúc");
+        doc.addTitle(title != null ? title : "BẢNG BÁO CÁO");
+        if (subtitle != null && !subtitle.isBlank()) {
+            doc.addParagraph(subtitle, false, true, "center", 22);
+        }
+        if (sourceTable != null && sourceTable.getColumnCount() > 0) {
+            DOCXBang table = new DOCXBang(true);
+            int cols = sourceTable.getColumnCount();
+            String[] headers = new String[cols];
+            for (int c = 0; c < cols; c++) {
+                headers[c] = sourceTable.getColumnName(c);
+            }
+            table.addRow(headers);
+            for (int r = 0; r < sourceTable.getRowCount(); r++) {
+                String[] rowVals = new String[cols];
+                for (int c = 0; c < cols; c++) {
+                    Object val = sourceTable.getValueAt(r, c);
+                    rowVals[c] = val != null ? String.valueOf(val) : "";
+                }
+                table.addRow(rowVals);
+            }
+            doc.addTable(table);
+        }
+        return doc;
+    }
+
+    // Khởi tạo paper
     private void initPaper(JPanel sheet) {
         paper.removeAll();
         paper.setOpaque(false);
         paper.add(sheet, BorderLayout.CENTER);
-        JPanel sheetHost = new JPanel(new FlowLayout(FlowLayout.CENTER, 24, 24));
-        sheetHost.setBackground(new Color(105, 110, 115));
-        sheetHost.add(paper);
-
-        JScrollPane scroll = new JScrollPane(sheetHost);
-        scroll.getViewport().setBackground(new Color(105, 110, 115));
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        scroll.setBorder(null);
-        add(scroll, BorderLayout.CENTER);
+        add(PhieuInKhungHoTro.wrapPaperViewport(paper), BorderLayout.CENTER);
     }
 
+    // Dựng paper sheet
     private JPanel buildPaperSheet(PayrollRow r, String periodName, int attDays, BigDecimal attHours) {
         JPanel sheet = new JPanel(new BorderLayout(0, 12)) {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -141,9 +227,10 @@ public final class PhieuLuongInHopThoai extends JDialog {
         JPanel orgLeft = new JPanel();
         orgLeft.setLayout(new BoxLayout(orgLeft, BoxLayout.Y_AXIS));
         orgLeft.setOpaque(false);
-        JLabel lDept = new JLabel("SỞ Y TẾ TỈNH BẮC NINH");
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        JLabel lDept = new JLabel(facility.upperGoverningBody());
         lDept.setFont(SERIF_BODY);
-        JLabel lHosp = new JLabel("BỆNH VIỆN SẢN NHI BẮC NINH");
+        JLabel lHosp = new JLabel(facility.upperFacilityName());
         lHosp.setFont(SERIF_SUB);
         JLabel lAddr = new JLabel("Phòng Tài Chính - Kế Toán & Nhân Sự");
         lAddr.setFont(SERIF_BODY.deriveFont(Font.ITALIC, 11f));
@@ -278,6 +365,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
         return sheet;
     }
 
+    // Hiển thị thông báo thông tin dòng
     private static JPanel infoLine(String label, String value) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
@@ -290,6 +378,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
         return p;
     }
 
+    // Tạo vùng ký tên hộp
     private static JPanel signBox(String title, String sub) {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
@@ -306,47 +395,34 @@ public final class PhieuLuongInHopThoai extends JDialog {
         return p;
     }
 
+    // In paper
     private void printPaper() {
-        PrinterJob job = PrinterJob.getPrinterJob();
-        job.setJobName("PhieuLuong_" + getTitle());
-        job.setPrintable((graphics, pageFormat, pageIndex) -> {
-            if (pageIndex > 0) return Printable.NO_SUCH_PAGE;
-            Graphics2D g2 = (Graphics2D) graphics;
-            g2.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
-            double scaleX = pageFormat.getImageableWidth() / paper.getWidth();
-            double scaleY = pageFormat.getImageableHeight() / paper.getHeight();
-            double scale = Math.min(1.0, Math.min(scaleX, scaleY));
-            g2.scale(scale, scale);
-            paper.printAll(g2);
-            return Printable.PAGE_EXISTS;
-        });
-        if (job.printDialog()) {
-            try {
-                job.print();
-            } catch (PrinterException ex) {
-                JOptionPane.showMessageDialog(this, "Lỗi in phiếu lương: " + ex.getMessage(), "Lỗi in", JOptionPane.ERROR_MESSAGE);
-            }
-        }
+        PhieuInKhungHoTro.printComponent(this, paper, "PhieuLuong_" + getTitle());
     }
 
+    // Hiển thị hộp thoại
     public static void showDialog(Window owner, PayrollRow row, String periodName, int attDays, BigDecimal attHours) {
         new PhieuLuongInHopThoai(owner, row, periodName, attDays, attHours).setVisible(true);
     }
 
+    // Hiển thị kỳ tóm tắt hộp thoại
     public static void showPeriodSummaryDialog(Window owner, String periodName, List<PayrollRow> rows) {
         new PhieuLuongInHopThoai(owner, periodName, rows).setVisible(true);
     }
 
+    // Hiển thị bảng in hộp thoại
     public static void showTablePrintDialog(Window owner, String title, String subtitle, JTable sourceTable) {
         new PhieuLuongInHopThoai(owner, title, subtitle, sourceTable).setVisible(true);
     }
 
+    // Dựng generic bảng sheet
     private JPanel buildGenericTableSheet(String title, String subtitle, JTable sourceTable) {
         int rowsCount = sourceTable.getRowCount();
         int colsCount = sourceTable.getColumnCount();
         int sheetHeight = Math.max(620, 290 + rowsCount * 24);
         int sheetWidth = Math.max(980, colsCount > 15 ? 1140 : 980);
         JPanel sheet = new JPanel(new BorderLayout(0, 12)) {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -370,9 +446,10 @@ public final class PhieuLuongInHopThoai extends JDialog {
         JPanel orgLeft = new JPanel();
         orgLeft.setLayout(new BoxLayout(orgLeft, BoxLayout.Y_AXIS));
         orgLeft.setOpaque(false);
-        JLabel lDept = new JLabel("SỞ Y TẾ TỈNH BẮC NINH");
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        JLabel lDept = new JLabel(facility.upperGoverningBody());
         lDept.setFont(SERIF_BODY);
-        JLabel lHosp = new JLabel("BỆNH VIỆN SẢN NHI BẮC NINH");
+        JLabel lHosp = new JLabel(facility.upperFacilityName());
         lHosp.setFont(SERIF_SUB);
         orgLeft.add(lDept);
         orgLeft.add(lHosp);
@@ -464,9 +541,11 @@ public final class PhieuLuongInHopThoai extends JDialog {
         return sheet;
     }
 
+    // Dựng kỳ tóm tắt sheet
     private JPanel buildPeriodSummarySheet(String periodName, List<PayrollRow> rows) {
         int rowHeight = Math.max(620, 320 + rows.size() * 28);
         JPanel sheet = new JPanel(new BorderLayout(0, 12)) {
+            // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -491,9 +570,10 @@ public final class PhieuLuongInHopThoai extends JDialog {
         JPanel orgLeft = new JPanel();
         orgLeft.setLayout(new BoxLayout(orgLeft, BoxLayout.Y_AXIS));
         orgLeft.setOpaque(false);
-        JLabel lDept = new JLabel("SỞ Y TẾ TỈNH BẮC NINH");
+        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        JLabel lDept = new JLabel(facility.upperGoverningBody());
         lDept.setFont(SERIF_BODY);
-        JLabel lHosp = new JLabel("BỆNH VIỆN SẢN NHI BẮC NINH");
+        JLabel lHosp = new JLabel(facility.upperFacilityName());
         lHosp.setFont(SERIF_SUB);
         JLabel lAddr = new JLabel("Phòng Tài Chính - Kế Toán & Nhân Sự");
         lAddr.setFont(SERIF_BODY.deriveFont(Font.ITALIC, 11f));

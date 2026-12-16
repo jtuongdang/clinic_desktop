@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.system;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -33,7 +33,7 @@ public final class HeThongGiamSatChiTietRepository {
         }
         if (id <= 0) return "";
 
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection()) {
+        try (Connection conn = SqlConnection.getConnection()) {
             return switch (resourceType.trim().toUpperCase()) {
                 case "VISIT" -> loadVisitSummary(conn, id);
                 case "PATIENT" -> loadPatientSummary(conn, id);

@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.dashboard;
 
-import vn.clinicmanagement.desktop.core.base.CoSoManHinhManHinh;
+import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.components.DuoiThe;
 
 import javax.swing.*;
@@ -22,7 +22,7 @@ public class KhongGianLamViecQuanLy {
     private final CardLayout cardLayout;
     private final JPanel tabStripPanel;
 
-    private final Map<String, CoSoManHinhManHinh> openViews = new LinkedHashMap<>();
+    private final Map<String, CoSoManHinhDesktop> openViews = new LinkedHashMap<>();
     private final Map<String, DuoiThe> openTabs = new LinkedHashMap<>();
     private String currentViewId = null;
     private Consumer<String> onTabActivatedListener;
@@ -33,6 +33,7 @@ public class KhongGianLamViecQuanLy {
         this.tabStripPanel = tabStripPanel;
     }
 
+    // Gán khi thẻ activated bộ lắng nghe sự kiện
     public void setOnTabActivatedListener(Consumer<String> listener) {
         this.onTabActivatedListener = listener;
     }
@@ -40,7 +41,7 @@ public class KhongGianLamViecQuanLy {
     /**
      * Mở một form/view nghiệp vụ bất kỳ
      */
-    public void openView(CoSoManHinhManHinh view) {
+    public void openView(CoSoManHinhDesktop view) {
         if (view == null) return;
         String id = view.getViewKey();
 
@@ -80,7 +81,7 @@ public class KhongGianLamViecQuanLy {
 
         // Báo onHide cho view trước đó nếu có
         if (currentViewId != null && !currentViewId.equals(viewId)) {
-            CoSoManHinhManHinh prev = openViews.get(currentViewId);
+            CoSoManHinhDesktop prev = openViews.get(currentViewId);
             if (prev != null) prev.onHide();
         }
 
@@ -93,7 +94,7 @@ public class KhongGianLamViecQuanLy {
         }
 
         // Báo onShow cho view được active
-        CoSoManHinhManHinh active = openViews.get(viewId);
+        CoSoManHinhDesktop active = openViews.get(viewId);
         if (active != null) {
             active.onShow();
         }
@@ -112,7 +113,7 @@ public class KhongGianLamViecQuanLy {
             return; // Trang chủ mặc định không đóng
         }
 
-        CoSoManHinhManHinh view = openViews.get(viewId);
+        CoSoManHinhDesktop view = openViews.get(viewId);
         if (view == null) return;
 
         if (!view.canClose()) {
@@ -134,15 +135,19 @@ public class KhongGianLamViecQuanLy {
 
         // Nếu vừa đóng tab đang active, active tab gần nhất hoặc Home
         if (viewId.equals(currentViewId)) {
-            String nextId = openViews.keySet().stream().reduce((first, second) -> second).orElse("home");
+            String nextId = openViews.keySet().stream().reduce((first, second)
+                    -> second).orElse("home");
             activateView(nextId);
         }
     }
 
-    public CoSoManHinhManHinh getActiveView() {
+    // Lấy đang hoạt động khung hiển thị
+    public CoSoManHinhDesktop getActiveView() {
+
         return currentViewId != null ? openViews.get(currentViewId) : null;
     }
 
+    // Kiểm tra xem có phải khung hiển thị mở
     public boolean isViewOpen(String viewId) {
         return openViews.containsKey(viewId);
     }

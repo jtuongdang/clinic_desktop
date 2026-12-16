@@ -5,15 +5,13 @@ import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuHoanTra;
 import vn.clinicmanagement.domain.billing.PhieuThu;
-import vn.clinicmanagement.domain.common.IUnitOfWork;
-import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;
-import vn.clinicmanagement.domain.common.enums.TrangThaiCongNo;
 import vn.clinicmanagement.domain.common.enums.TrangThaiHoaDon;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
 import vn.clinicmanagement.domain.repositories.ITieuChuan;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
+import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -39,20 +37,13 @@ public final class HoaDonRepository implements IHoaDonRepository {
             + "doiTuongThanhToan, giaBHYT, tyLeHuong, soTienBHYT, soTienMienGiam, soTienBenhNhan, "
             + "version, createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy "
             + "FROM ChiTietHoaDon";
-    private static final String RECEIPT_COLUMNS = "SELECT id, maHoaDon, soTien, ngayThu, phuongThuc, nguoiThu, ghiChu, requestId, "
-            + "version, createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy FROM PhieuThu";
-    private static final String REFUND_COLUMNS = "SELECT id, maHoaDon, soTien, ngayHoan, phuongThuc, nguoiHoan, lyDo, requestId, "
-            + "version, createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy FROM PhieuHoanTra";
-    private static final String DEBT_COLUMNS = "SELECT id, maHoaDon, maBenhNhan, soTienNo, soTienDaTra, hanThanhToan, "
-            + "trangThai, version, createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy "
-            + "FROM CongNoBenhNhan";
 
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
+    private final SoThuHoanCongNoJdbc ledger;
 
-    public HoaDonRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
+    public HoaDonRepository(JdbcConnectionProvider connections) {
         this.connections = Objects.requireNonNull(connections, "connections");
-        this.unitOfWork = Objects.requireNonNull(unitOfWork, "unitOfWork");
+        this.ledger = new SoThuHoanCongNoJdbc(this.connections);
     }
 
     @Override
@@ -104,84 +95,18 @@ public final class HoaDonRepository implements IHoaDonRepository {
             if (invoice.getId() == null) insertInvoice(connection, invoice);
             else updateInvoice(connection, invoice);
             saveLines(connection, invoice);
-            recordChange(invoice.getChiTietHoaDons().size() + 1);
             return null;
         });
         return invoice;
     }
 
-    @Override
-    public void savePhieuThu(PhieuThu receipt) {
-        Objects.requireNonNull(receipt, "receipt");
-        if (receipt.getMaHoaDon() <= 0 || receipt.getNguoiThu() <= 0 || receipt.getSoTien() == null
-                || receipt.getSoTien().signum() <= 0 || receipt.getPhuongThuc() == null) {
-            throw new IllegalArgumentException("Receipt invoice, cashier, amount, and method are required.");
-        }
-        withConnection(connection -> {
-            if (receipt.getId() != null) throw new IllegalArgumentException("Phiếu thu đã ghi nhận không được sửa.");
-            insertReceipt(connection, receipt);
-            recordChange(1);
-            return null;
-        });
-    }
-
-    @Override
-    public List<PhieuThu> getPhieuThuByHoaDon(int maHoaDon) {
-        if (maHoaDon <= 0) return List.of();
-        return queryReceipts(RECEIPT_COLUMNS + " WHERE maHoaDon=? AND isDeleted=0 ORDER BY ngayThu, id",
-                ps -> ps.setInt(1, maHoaDon));
-    }
-
-    @Override
-    public void savePhieuHoanTra(PhieuHoanTra refund) {
-        Objects.requireNonNull(refund, "refund");
-        if (refund.getMaHoaDon() <= 0 || refund.getNguoiHoan() <= 0 || refund.getSoTien() == null
-                || refund.getSoTien().signum() <= 0 || refund.getPhuongThuc() == null) {
-            throw new IllegalArgumentException("Refund invoice, cashier, amount, and method are required.");
-        }
-        withConnection(connection -> {
-            if (refund.getId() != null) throw new IllegalArgumentException("Phiếu hoàn trả đã ghi nhận không được sửa.");
-            insertRefund(connection, refund);
-            recordChange(1);
-            return null;
-        });
-    }
-
-    @Override
-    public List<PhieuHoanTra> getPhieuHoanTraByHoaDon(int maHoaDon) {
-        if (maHoaDon <= 0) return List.of();
-        return queryRefunds(REFUND_COLUMNS + " WHERE maHoaDon=? AND isDeleted=0 ORDER BY ngayHoan, id",
-                ps -> ps.setInt(1, maHoaDon));
-    }
-
-    @Override
-    public void saveCongNo(CongNoBenhNhan debt) {
-        Objects.requireNonNull(debt, "debt");
-        if (debt.getMaHoaDon() <= 0 || debt.getMaBenhNhan() <= 0 || debt.getSoTienNo() == null
-                || debt.getSoTienDaTra() == null || debt.getHanThanhToan() == null || debt.getTrangThai() == null) {
-            throw new IllegalArgumentException("Debt invoice, patient, amounts, due date, and status are required.");
-        }
-        withConnection(connection -> {
-            if (debt.getId() == null) insertDebt(connection, debt);
-            else updateDebt(connection, debt);
-            recordChange(1);
-            return null;
-        });
-    }
-
-    @Override
-    public Optional<CongNoBenhNhan> getCongNoByHoaDon(int maHoaDon) {
-        if (maHoaDon <= 0) return Optional.empty();
-        return queryDebts(DEBT_COLUMNS + " WHERE maHoaDon=? AND isDeleted=0 ORDER BY id DESC",
-                ps -> ps.setInt(1, maHoaDon)).stream().findFirst();
-    }
-
-    @Override
-    public List<CongNoBenhNhan> getCongNoByBenhNhan(int maBenhNhan) {
-        if (maBenhNhan <= 0) return List.of();
-        return queryDebts(DEBT_COLUMNS + " WHERE maBenhNhan=? AND isDeleted=0 ORDER BY hanThanhToan, id",
-                ps -> ps.setInt(1, maBenhNhan));
-    }
+    @Override public void savePhieuThu(PhieuThu receipt) { ledger.savePhieuThu(receipt); }
+    @Override public List<PhieuThu> getPhieuThuByHoaDon(int maHoaDon) { return ledger.getPhieuThuByHoaDon(maHoaDon); }
+    @Override public void savePhieuHoanTra(PhieuHoanTra refund) { ledger.savePhieuHoanTra(refund); }
+    @Override public List<PhieuHoanTra> getPhieuHoanTraByHoaDon(int maHoaDon) { return ledger.getPhieuHoanTraByHoaDon(maHoaDon); }
+    @Override public void saveCongNo(CongNoBenhNhan debt) { ledger.saveCongNo(debt); }
+    @Override public Optional<CongNoBenhNhan> getCongNoByHoaDon(int maHoaDon) { return ledger.getCongNoByHoaDon(maHoaDon); }
+    @Override public List<CongNoBenhNhan> getCongNoByBenhNhan(int maBenhNhan) { return ledger.getCongNoByBenhNhan(maBenhNhan); }
 
     @Override
     public List<HoaDon> getAll() {
@@ -241,14 +166,8 @@ public final class HoaDonRepository implements IHoaDonRepository {
             invoice.setDeleted(true);
             invoice.setDeletedAt(LocalDateTime.now());
             invoice.setVersion(version(invoice) + 1);
-            recordChange(1);
             return null;
         });
-    }
-
-    @Override
-    public IUnitOfWork getUnitOfWork() {
-        return unitOfWork;
     }
 
     private Optional<HoaDon> queryOne(String sql, SqlBinder binder) {
@@ -270,30 +189,9 @@ public final class HoaDonRepository implements IHoaDonRepository {
         return query(sql, binder, HoaDonRepository::mapLine);
     }
 
-    private List<PhieuThu> queryReceipts(String sql, SqlBinder binder) {
-        return query(sql, binder, HoaDonRepository::mapReceipt);
-    }
-
-    private List<PhieuHoanTra> queryRefunds(String sql, SqlBinder binder) {
-        return query(sql, binder, HoaDonRepository::mapRefund);
-    }
-
-    private List<CongNoBenhNhan> queryDebts(String sql, SqlBinder binder) {
-        return query(sql, binder, HoaDonRepository::mapDebt);
-    }
-
     private <T> List<T> query(String sql, SqlBinder binder, RowMapper<T> mapper) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            binder.bind(ps);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<T> rows = new ArrayList<>();
-                while (rs.next()) rows.add(mapper.map(rs));
-                return rows;
-            }
-        } catch (SQLException exception) {
-            throw persistenceFailure(exception);
-        }
+        return JdbcTemplateHoTro.queryList(connections, sql, binder::bind, mapper::map,
+                "Không thể lưu hoặc truy vấn dữ liệu hóa đơn.");
     }
 
     private void insertInvoice(Connection connection, HoaDon invoice) throws SQLException {
@@ -416,71 +314,6 @@ public final class HoaDonRepository implements IHoaDonRepository {
         }
     }
 
-    private static void insertRefund(Connection connection, PhieuHoanTra refund) throws SQLException {
-        String sql = "INSERT INTO PhieuHoanTra (maHoaDon, soTien, ngayHoan, phuongThuc, nguoiHoan, lyDo, createdBy, requestId) "
-                + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setInt(1, refund.getMaHoaDon());
-            ps.setBigDecimal(2, refund.getSoTien());
-            ps.setTimestamp(3, timestamp(refund.getNgayHoan()));
-            ps.setString(4, refund.getPhuongThuc().name());
-            ps.setInt(5, refund.getNguoiHoan());
-            ps.setString(6, refund.getLyDo());
-            ps.setObject(7, refund.getCreatedBy(), Types.INTEGER);
-            ps.setString(8, refund.getRequestId() != null ? refund.getRequestId().toString() : null);
-            setGeneratedId(ps, refund::setId, "Refund");
-        }
-    }
-
-    private static void insertReceipt(Connection connection, PhieuThu receipt) throws SQLException {
-        String sql = "INSERT INTO PhieuThu (maHoaDon, soTien, ngayThu, phuongThuc, nguoiThu, ghiChu, createdBy, requestId) "
-                + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setInt(1, receipt.getMaHoaDon());
-            ps.setBigDecimal(2, receipt.getSoTien());
-            ps.setTimestamp(3, timestamp(receipt.getNgayThu()));
-            ps.setString(4, receipt.getPhuongThuc().name());
-            ps.setInt(5, receipt.getNguoiThu());
-            ps.setString(6, receipt.getGhiChu());
-            ps.setObject(7, receipt.getCreatedBy(), Types.INTEGER);
-            ps.setString(8, receipt.getRequestId() != null ? receipt.getRequestId().toString() : null);
-            setGeneratedId(ps, receipt::setId, "Receipt");
-        }
-    }
-
-    private static void insertDebt(Connection connection, CongNoBenhNhan debt) throws SQLException {
-        String sql = "INSERT INTO CongNoBenhNhan (maHoaDon, maBenhNhan, soTienNo, soTienDaTra, hanThanhToan, "
-                + "trangThai, createdBy) OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setInt(1, debt.getMaHoaDon());
-            ps.setInt(2, debt.getMaBenhNhan());
-            ps.setBigDecimal(3, debt.getSoTienNo());
-            ps.setBigDecimal(4, debt.getSoTienDaTra());
-            ps.setObject(5, debt.getHanThanhToan());
-            ps.setString(6, debt.getTrangThai().name());
-            ps.setObject(7, debt.getCreatedBy(), Types.INTEGER);
-            setGeneratedId(ps, debt::setId, "Debt");
-        }
-    }
-
-    private static void updateDebt(Connection connection, CongNoBenhNhan debt) throws SQLException {
-        String sql = "UPDATE CongNoBenhNhan SET maBenhNhan=?, soTienNo=?, soTienDaTra=?, hanThanhToan=?, "
-                + "trangThai=?, updatedBy=?, updatedAt=SYSUTCDATETIME(), version=version+1 "
-                + "WHERE id=? AND version=? AND isDeleted=0";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setInt(1, debt.getMaBenhNhan());
-            ps.setBigDecimal(2, debt.getSoTienNo());
-            ps.setBigDecimal(3, debt.getSoTienDaTra());
-            ps.setObject(4, debt.getHanThanhToan());
-            ps.setString(5, debt.getTrangThai().name());
-            ps.setObject(6, debt.getUpdatedBy(), Types.INTEGER);
-            ps.setInt(7, debt.getId());
-            ps.setLong(8, version(debt));
-            if (ps.executeUpdate() != 1) throw new IllegalStateException("Debt changed or no longer exists.");
-            debt.setVersion(version(debt) + 1);
-        }
-    }
-
     private static void setGeneratedId(PreparedStatement ps, IdSetter setter, String recordName) throws SQLException {
         try (ResultSet rs = ps.executeQuery()) {
             if (!rs.next()) throw new SQLException(recordName + " insert returned no identity.");
@@ -488,16 +321,8 @@ public final class HoaDonRepository implements IHoaDonRepository {
         }
     }
 
-    private void recordChange(int rows) {
-        if (connections.isTransactionActive()) unitOfWork.recordChanges(rows);
-    }
-
     private <T> T withConnection(SqlWork<T> work) {
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) {
-            return work.execute(lease.connection());
-        } catch (SQLException exception) {
-            throw persistenceFailure(exception);
-        }
+        return JdbcTemplateHoTro.withConnection(connections, work::execute, "Không thể lưu hoặc truy vấn dữ liệu hóa đơn.");
     }
 
     private static HoaDon mapInvoice(ResultSet rs) throws SQLException {
@@ -507,7 +332,7 @@ public final class HoaDonRepository implements IHoaDonRepository {
         invoice.setMaLuotKham(rs.getInt("maLuotKham"));
         invoice.setMaBenhNhan(rs.getInt("maBenhNhan"));
         invoice.setMaCoSo(rs.getInt("maCoSo"));
-        invoice.setNgayLap(localDateTime(rs, "ngayLap"));
+        invoice.setNgayLap(ResultSetDocHoTro.localDateTime(rs, "ngayLap"));
         invoice.setTongTien(rs.getBigDecimal("tongTien"));
         invoice.setSoTienBaoHiemChiTra(rs.getBigDecimal("soTienBaoHiemChiTra"));
         invoice.setSoTienBenhNhanChiTra(rs.getBigDecimal("soTienBenhNhanChiTra"));
@@ -519,9 +344,9 @@ public final class HoaDonRepository implements IHoaDonRepository {
         invoice.setSoTienHoanTra(rs.getBigDecimal("soTienHoanTra"));
         invoice.setSoHoaDonDienTu(rs.getString("soHoaDonDienTu"));
         invoice.setMaTraCuuHddt(rs.getString("maTraCuuHddt"));
-        invoice.setTrangThai(enumValue(TrangThaiHoaDon.class, rs.getString("trangThai")));
+        invoice.setTrangThai(ResultSetDocHoTro.enumValue(rs, "trangThai", TrangThaiHoaDon.class, null));
         invoice.setGhiChu(rs.getString("ghiChu"));
-        mapAudit(rs, invoice);
+        ResultSetDocHoTro.mapBaseAudit(rs, invoice);
         return invoice;
     }
 
@@ -540,86 +365,16 @@ public final class HoaDonRepository implements IHoaDonRepository {
         line.setSoTienBHYT(rs.getBigDecimal("soTienBHYT"));
         line.setSoTienMienGiam(rs.getBigDecimal("soTienMienGiam"));
         line.setSoTienBenhNhan(rs.getBigDecimal("soTienBenhNhan"));
-        mapAudit(rs, line);
+        ResultSetDocHoTro.mapBaseAudit(rs, line);
         return line;
-    }
-
-    private static PhieuThu mapReceipt(ResultSet rs) throws SQLException {
-        PhieuThu receipt = new PhieuThu();
-        receipt.setId(rs.getInt("id"));
-        receipt.setMaHoaDon(rs.getInt("maHoaDon"));
-        receipt.setSoTien(rs.getBigDecimal("soTien"));
-        receipt.setNgayThu(localDateTime(rs, "ngayThu"));
-        receipt.setPhuongThuc(enumValue(PhuongThucThanhToan.class, rs.getString("phuongThuc")));
-        receipt.setNguoiThu(rs.getInt("nguoiThu"));
-        receipt.setGhiChu(rs.getString("ghiChu"));
-        String requestId = rs.getString("requestId");
-        if (requestId != null) receipt.setRequestId(java.util.UUID.fromString(requestId));
-        mapAudit(rs, receipt);
-        return receipt;
-    }
-
-    private static PhieuHoanTra mapRefund(ResultSet rs) throws SQLException {
-        PhieuHoanTra refund = new PhieuHoanTra();
-        refund.setId(rs.getInt("id"));
-        refund.setMaHoaDon(rs.getInt("maHoaDon"));
-        refund.setSoTien(rs.getBigDecimal("soTien"));
-        refund.setNgayHoan(localDateTime(rs, "ngayHoan"));
-        refund.setPhuongThuc(enumValue(PhuongThucThanhToan.class, rs.getString("phuongThuc")));
-        refund.setNguoiHoan(rs.getInt("nguoiHoan"));
-        refund.setLyDo(rs.getString("lyDo"));
-        String requestId = rs.getString("requestId");
-        if (requestId != null) refund.setRequestId(java.util.UUID.fromString(requestId));
-        mapAudit(rs, refund);
-        return refund;
-    }
-
-    private static CongNoBenhNhan mapDebt(ResultSet rs) throws SQLException {
-        CongNoBenhNhan debt = new CongNoBenhNhan();
-        debt.setId(rs.getInt("id"));
-        debt.setMaHoaDon(rs.getInt("maHoaDon"));
-        debt.setMaBenhNhan(rs.getInt("maBenhNhan"));
-        debt.setSoTienNo(rs.getBigDecimal("soTienNo"));
-        debt.setSoTienDaTra(rs.getBigDecimal("soTienDaTra"));
-        java.sql.Date dueDate = rs.getDate("hanThanhToan");
-        debt.setHanThanhToan(dueDate == null ? null : dueDate.toLocalDate());
-        debt.setTrangThai(enumValue(TrangThaiCongNo.class, rs.getString("trangThai")));
-        mapAudit(rs, debt);
-        return debt;
-    }
-
-    private static void mapAudit(ResultSet rs, vn.clinicmanagement.domain.common.CoSoThucThe<Integer> entity)
-            throws SQLException {
-        entity.setVersion(rs.getLong("version"));
-        entity.setCreatedAt(localDateTime(rs, "createdAt"));
-        entity.setCreatedBy((Integer) rs.getObject("createdBy"));
-        entity.setUpdatedAt(localDateTime(rs, "updatedAt"));
-        entity.setUpdatedBy((Integer) rs.getObject("updatedBy"));
-        entity.setDeleted(rs.getBoolean("isDeleted"));
-        entity.setDeletedAt(localDateTime(rs, "deletedAt"));
-        entity.setDeletedBy((Integer) rs.getObject("deletedBy"));
-    }
-
-    private static <E extends Enum<E>> E enumValue(Class<E> type, String value) {
-        if (value == null) return null;
-        return Enum.valueOf(type, value.trim().toUpperCase(Locale.ROOT));
-    }
-
-    private static LocalDateTime localDateTime(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column);
-        return value == null ? null : value.toLocalDateTime();
     }
 
     private static Timestamp timestamp(LocalDateTime value) {
         return value == null ? null : Timestamp.valueOf(value);
     }
 
-    private static long version(vn.clinicmanagement.domain.common.CoSoThucThe<Integer> entity) {
+    private static long version(vn.clinicmanagement.domain.common.BaseEntity<Integer> entity) {
         return entity.getVersion() == null ? 0L : entity.getVersion();
-    }
-
-    private static RuntimeException persistenceFailure(SQLException exception) {
-        return new IllegalStateException("Không thể lưu hoặc truy vấn dữ liệu hóa đơn.", exception);
     }
 
     @FunctionalInterface private interface SqlBinder {

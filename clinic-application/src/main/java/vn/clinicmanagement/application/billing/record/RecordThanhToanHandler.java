@@ -5,12 +5,14 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerNguCanhHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.GiaoDichRanhGioi;
+import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuThu;
@@ -35,20 +37,15 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
     private static final Set<String> ALLOWED_ROLES = Set.of("CASHIER", "ADMIN");
 
     private final IHoaDonRepository invoiceRepository;
-    private final KiemToanWriteCongKetNoi auditWritePort;
-    private final GiaoDichRanhGioi transactions;
+    private final KiemToanWriteConnection auditWritePort;
+    private final TransactionBoundary transactions;
 
-    public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, KiemToanWriteCongKetNoi auditWritePort) {
-        this(invoiceRepository, auditWritePort, new GiaoDichRanhGioi() {
-            @Override
-            public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
-                return operation.get();
-            }
-        });
+    public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort) {
+        this(invoiceRepository, auditWritePort, HandlerNguCanhHoTro.directTransaction());
     }
 
-    public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, KiemToanWriteCongKetNoi auditWritePort,
-                                 GiaoDichRanhGioi transactions) {
+    public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort,
+                                 TransactionBoundary transactions) {
         this.invoiceRepository = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
         this.transactions = Objects.requireNonNull(transactions, "transactions");
@@ -66,9 +63,10 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
 
         // 1. Phân quyền vai trò
         PhanQuyenNguCanh auth = command.authorizationContext();
-        if (auth == null || !auth.isValid() || !isRoleAllowed(auth.roleCode())) {
-            logAudit(command.auditActorContext(), command.invoiceId(),
-                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN, "Không có quyền thu viện phí.");
+        if (!HandlerQuyenHoTro.hasAnyRole(auth, ALLOWED_ROLES)) {
+            HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
+                    KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED, KiemToanTaiNguyenLoai.INVOICE, command.invoiceId(),
+                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền thu viện phí.");
         }
 
@@ -153,9 +151,9 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
                 invoiceRepository, hoaDon, auth.employeeId(), command.debtDueDate());
 
         // 7. Ghi nhật ký kiểm toán
-        logAudit(command.auditActorContext(), command.invoiceId(),
-                KiemToanKetQua.SUCCESS, null,
-                String.format("Thu tiền viện phí %s VNĐ bằng %s thành công.", command.amount().toPlainString(), method.getDescription()));
+        HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
+                KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED, KiemToanTaiNguyenLoai.INVOICE, command.invoiceId(),
+                KiemToanKetQua.SUCCESS, null);
 
         int receiptId = latestReceipt != null && latestReceipt.getId() != null ? latestReceipt.getId() : 0;
         RecordThanhToanBienNhan receipt = new RecordThanhToanBienNhan(
@@ -170,33 +168,5 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
         );
 
         return KetQua.success(receipt);
-    }
-
-    private boolean isRoleAllowed(String roleCode) {
-        if (roleCode == null) return false;
-        return ALLOWED_ROLES.contains(roleCode.trim().toUpperCase(Locale.ROOT));
-    }
-
-    private void logAudit(KiemToanTacNhanNguCanh actor, int invoiceId, KiemToanKetQua outcome, KiemToanLyDoMa reason, String note) {
-        if (actor == null) return;
-        KiemToanTaiNguyenLoai resourceType = invoiceId > 0 ? KiemToanTaiNguyenLoai.INVOICE : null;
-        Integer resourceId = invoiceId > 0 ? invoiceId : null;
-        HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
-                actor.employeeId(),
-                actor.roleId(),
-                actor.roleCode() != null ? actor.roleCode().trim().toUpperCase(Locale.ROOT) : null,
-                actor.facilityId(),
-                actor.departmentId(),
-                KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED,
-                resourceType,
-                resourceId,
-                outcome,
-                reason,
-                Instant.now(),
-                actor.workstationId(),
-                actor.correlationId()
-        );
-        if (outcome == KiemToanKetQua.SUCCESS) auditWritePort.appendInCurrentTransaction(entry);
-        else auditWritePort.appendIndependently(entry);
     }
 }

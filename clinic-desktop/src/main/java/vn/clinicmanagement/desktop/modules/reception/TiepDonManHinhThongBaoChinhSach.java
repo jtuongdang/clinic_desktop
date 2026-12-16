@@ -60,10 +60,12 @@ public final class TiepDonManHinhThongBaoChinhSach {
         return "Số CCCD " + masked + " đã tồn tại trong hệ thống. Bạn có muốn tìm kiếm hồ sơ bệnh nhân hiện có không?";
     }
 
+    // Chuyển sang người dùng thông báo
     public static String toUserMessage(String errorCode) {
         return toUserMessage(errorCode, null);
     }
 
+    // Chuyển sang người dùng thông báo
     public static String toUserMessage(String errorCode, String detailOrIdentifier) {
         if (errorCode == null || errorCode.isBlank()) {
             return MSG_DEFAULT_ERROR;
@@ -106,6 +108,7 @@ public final class TiepDonManHinhThongBaoChinhSach {
         };
     }
 
+    // Chuyển sang người dùng thông báo
     public static String toUserMessage(KetQua<?> result) {
         if (result == null || result.isSuccess()) {
             return "";
@@ -115,6 +118,7 @@ public final class TiepDonManHinhThongBaoChinhSach {
                 .orElse(MSG_DEFAULT_ERROR);
     }
 
+    // Làm sạch validation thông báo
     private static String sanitizeValidationMessage(String raw) {
         if (!isSafeMessage(raw)) {
             return "Thông tin đăng ký không hợp lệ. Vui lòng kiểm tra lại.";
@@ -122,6 +126,7 @@ public final class TiepDonManHinhThongBaoChinhSach {
         return raw;
     }
 
+    // Kiểm tra xem có phải safe thông báo
     static boolean isSafeMessage(String text) {
         if (text == null) return false;
         String lower = text.toLowerCase(Locale.ROOT);

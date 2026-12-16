@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.inventory;
 
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuKetNoi;
+import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.math.BigDecimal;
 import java.sql.*;
@@ -20,7 +20,7 @@ public final class QuyDoiDonViRepository {
                 + "WHERE q.isDeleted = 0 AND i.isDeleted = 0 "
                 + "ORDER BY i.maItem, q.tyLeQuyDoi";
         List<Conversion> rows = new ArrayList<>();
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -33,7 +33,7 @@ public final class QuyDoiDonViRepository {
 
     public static List<Item> loadItems() throws SQLException {
         List<Item> items = new ArrayList<>();
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement("SELECT id, maItem, tenItem, ISNULL(donViCoBan, N'') AS dv FROM dbo.Item WHERE isDeleted = 0 AND hoatDong = 1 ORDER BY maItem");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -45,7 +45,7 @@ public final class QuyDoiDonViRepository {
 
     public static void add(int itemId, String unit, BigDecimal ratio, BigDecimal price, int empId) throws SQLException {
         String sql = "INSERT INTO dbo.DonViTinhQuyDoi (maItem, tenDonVi, tyLeQuyDoi, giaBan, createdAt, createdBy, isDeleted) VALUES (?, ?, ?, ?, SYSDATETIME(), ?, 0)";
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, itemId);
             ps.setString(2, unit);
@@ -57,7 +57,7 @@ public final class QuyDoiDonViRepository {
     }
 
     public static void delete(int id) throws SQLException {
-        try (Connection conn = CoSoDuLieuKetNoi.getConnection();
+        try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement("UPDATE dbo.DonViTinhQuyDoi SET isDeleted = 1, deletedAt = SYSDATETIME() WHERE id = ?")) {
             ps.setInt(1, id);
             ps.executeUpdate();

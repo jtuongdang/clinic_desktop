@@ -3,7 +3,7 @@ import org.junit.jupiter.api.*;
 import vn.clinicmanagement.desktop.modules.pharmacy.components.*;
 import vn.clinicmanagement.desktop.modules.print.pharmacy.*;
 import vn.clinicmanagement.desktop.core.session.*;
-import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadCongKetNoi;
+import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadConnection;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -17,23 +17,23 @@ class NhaThuocDanhSachMenuTest {
  static {System.setProperty("java.awt.headless","true");}
  @AfterEach void logout(){NguoiDungPhien.getInstance().clearSession();}
  @Test void menuMatchesReferenceAndDispatchesAllThreeLists(){
-  var selected=new AtomicReference<NhaThuocDanhSachReadCongKetNoi.DanhSach>();var menu=new NhaThuocDanhSachMenu(selected::set);
+  var selected=new AtomicReference<NhaThuocDanhSachReadConnection.DanhSach>();var menu=new NhaThuocDanhSachMenu(selected::set);
   assertEquals(3,menu.getComponentCount());
   String[] titles={"Danh Sách Thuốc Trong Kho","Danh Sách Phiếu Xuất Lẻ","Dự Trù Thuốc"};
-  for(int i=0;i<3;i++){var item=(JMenuItem)menu.getComponent(i);assertEquals(titles[i],item.getText());item.doClick();assertEquals(NhaThuocDanhSachReadCongKetNoi.DanhSach.values()[i],selected.get());}
+  for(int i=0;i<3;i++){var item=(JMenuItem)menu.getComponent(i);assertEquals(titles[i],item.getText());item.doClick();assertEquals(NhaThuocDanhSachReadConnection.DanhSach.values()[i],selected.get());}
  }
  @Test void liveRowsDriveCountsStatusAndListViewsWithoutSampleFallback()throws Exception{
   PhienThuNganKiemThu.login("PHARMACIST");
   var now=LocalDateTime.now();
-  var read=new NhaThuocDanhSachReadCongKetNoi(){
+  var read=new NhaThuocDanhSachReadConnection(){
    public List<Phieu> getTickets(int facility,LocalDateTime from,LocalDateTime to){assertEquals(1,facility);return List.of(
     new Phieu(11,"NHAP_KHO","TEST-NHAP","HOAN_THANH",now,now,null,"",1,"Kho kiểm thử","","Nhập nhà cung cấp",new BigDecimal("100000")),
     new Phieu(12,"XUAT_KHO","TEST-HUY","DA_XUAT",now,now,now,"Người hủy thử nghiệm",1,"Kho kiểm thử","","BAN_THUOC",new BigDecimal("50000")));}
    public List<Thuoc> getDrugDirectory(int facility,Integer warehouse){return List.of(new Thuoc(1,0,"TEST-THUOC","","Thuốc kiểm thử","","","","","Viên","",null,"","Kho kiểm thử","",null,BigDecimal.TEN));}
    public Bang getList(DanhSach type,int facility,Integer warehouse,LocalDateTime from,LocalDateTime to){return new Bang(List.of("Tên thuốc","Tồn kho"),List.of(List.of("Thuốc kiểm thử",BigDecimal.TEN)));}
   };
-  NhaThuocDispenseManHinh[] panel=new NhaThuocDispenseManHinh[1];
-  SwingUtilities.invokeAndWait(()->panel[0]=new NhaThuocDispenseManHinh(NhaThuocGhepNoiGoc.createDefault(),read));
+  NhaThuocDispenseDesktop[] panel=new NhaThuocDispenseDesktop[1];
+  SwingUtilities.invokeAndWait(()->panel[0]=new NhaThuocDispenseDesktop(NhaThuocCompositionRoot.createDefault(),read));
   await(()->panel[0].getTablePanel().getAllTickets().size()==2);
   SwingUtilities.invokeAndWait(()->{assertEquals(2,panel[0].getTreePanel().getAllCount());panel[0].getTablePanel().filterStatus("CANCELLED");assertEquals(1,panel[0].getTablePanel().getDisplayedRows().size());assertEquals("TEST-HUY",panel[0].getTablePanel().getDisplayedRows().get(0).code);panel[0].getTreePanel().selectRow(0);});
   SwingUtilities.invokeAndWait(()->{
@@ -43,7 +43,7 @@ class NhaThuocDanhSachMenuTest {
    panel[0].getTreePanel().selectRow(3);assertEquals(0,panel[0].getTablePanel().getDisplayedRows().size());
    panel[0].getTreePanel().selectRow(0);
   });
-  JPanel[] stock=new JPanel[1];SwingUtilities.invokeAndWait(()->stock[0]=panel[0].createListPanel(NhaThuocDanhSachReadCongKetNoi.DanhSach.THUOC_TRONG_KHO));
+  JPanel[] stock=new JPanel[1];SwingUtilities.invokeAndWait(()->stock[0]=panel[0].createListPanel(NhaThuocDanhSachReadConnection.DanhSach.THUOC_TRONG_KHO));
   await(()->find(stock[0],JTable.class).getRowCount()==1);
   SwingUtilities.invokeAndWait(()->{
    assertEquals("TEST-THUOC",find(stock[0],JTable.class).getValueAt(0,0));

@@ -8,7 +8,7 @@ class TiepDonNgayNhapManHinhTest {
     @Test void dongBoNhapNapVaXoaNgay() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JTextField model = new JTextField();
-            TiepDonNgayNhapManHinh view = new TiepDonNgayNhapManHinh(model);
+            TiepDonNgayNhapDesktop view = new TiepDonNgayNhapDesktop(model);
             JTextField day = (JTextField) view.getComponent(0);
             JTextField month = (JTextField) view.getComponent(1);
             JTextField year = (JTextField) view.getComponent(2);

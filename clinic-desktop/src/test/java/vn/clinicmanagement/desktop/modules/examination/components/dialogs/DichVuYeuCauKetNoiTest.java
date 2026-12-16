@@ -2,8 +2,8 @@ package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhGhepNoiGoc;
-import vn.clinicmanagement.desktop.modules.examination.components.tabs.XetNghiemYeuCauTheManHinh;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
+import vn.clinicmanagement.desktop.modules.examination.components.tabs.XetNghiemYeuCauTheDesktop;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -14,8 +14,8 @@ class DichVuYeuCauKetNoiTest {
     @Test
     @DisplayName("ServiceOrderPanel initializes cleanly with default services and context")
     void serviceOrderPanelInitializesCleanly() {
-        KhamBenhGhepNoiGoc.Services services = KhamBenhGhepNoiGoc.createDefault();
-        DichVuYeuCauManHinh panel = new DichVuYeuCauManHinh(() -> {}, services);
+        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
+        DichVuYeuCauDesktop panel = new DichVuYeuCauDesktop(() -> {}, services);
         assertNotNull(panel, "ServiceOrderPanel must not be null");
         assertDoesNotThrow(() -> panel.setVisitContext(10, 2, 1));
     }
@@ -23,8 +23,8 @@ class DichVuYeuCauKetNoiTest {
     @Test
     @DisplayName("LabOrderTabPanel initializes cleanly and accepts visit context")
     void labOrderTabPanelInitializesCleanly() {
-        KhamBenhGhepNoiGoc.Services services = KhamBenhGhepNoiGoc.createDefault();
-        XetNghiemYeuCauTheManHinh panel = new XetNghiemYeuCauTheManHinh(() -> {}, services);
+        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
+        XetNghiemYeuCauTheDesktop panel = new XetNghiemYeuCauTheDesktop(() -> {}, services);
         assertNotNull(panel, "LabOrderTabPanel must not be null");
         assertDoesNotThrow(() -> panel.loadServicesForVisit(10));
     }

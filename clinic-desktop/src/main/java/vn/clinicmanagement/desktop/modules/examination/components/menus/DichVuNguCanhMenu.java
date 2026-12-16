@@ -64,6 +64,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
         add(miDelete);
     }
 
+    // Tạo menu mục
     private JMenuItem createMenuItem(String text, Icon icon, boolean hasSubmenu, Runnable action) {
         JMenuItem item = new JMenuItem(text, icon);
         item.setFont(UngDungPhongChu.SMALL);
@@ -78,6 +79,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
         }
 
         item.addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 if ("Xóa Dịch Vụ".equals(text)) {
@@ -87,6 +89,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
                     item.setBackground(new Color(225, 238, 252)); // Nền xanh nhạt chuẩn EHC
                 }
             }
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 item.setBackground(Color.WHITE);
@@ -106,6 +109,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     // =========================================================================
 
     public static class ToothIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -121,6 +125,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class AcupunctureIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -135,6 +140,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class PyramidIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -150,6 +156,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class UserDocIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -164,6 +171,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class EditNumberIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -178,6 +186,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class PriceKeyIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -193,6 +202,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class CalculatorIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -211,6 +221,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class NoteChatIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -226,6 +237,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class LockIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override
@@ -240,6 +252,7 @@ public class DichVuNguCanhMenu extends JPopupMenu {
     }
 
     public static class RedCrossMiniIcon implements Icon {
+        // Vẽ biểu tượng trên giao diện
         @Override public int getIconWidth() { return 14; }
         @Override public int getIconHeight() { return 14; }
         @Override

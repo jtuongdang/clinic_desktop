@@ -29,11 +29,13 @@ public final class ExaminationUiFactory {
 
     private ExaminationUiFactory() {}
 
+    // Tạo styled chỉ định thẻ khung
     public static JTabbedPane createStyledOrderTabbedPane(boolean roundedStyle) {
         JTabbedPane tp = new JTabbedPane();
         tp.setFont(UngDungPhongChu.BODY_BOLD);
         tp.setBackground(roundedStyle ? new Color(214, 228, 245) : new Color(235, 240, 248));
         tp.setUI(new BasicTabbedPaneUI() {
+            // Cài đặt defaults
             @Override
             protected void installDefaults() {
                 super.installDefaults();
@@ -44,6 +46,7 @@ public final class ExaminationUiFactory {
                 }
             }
 
+            // Vẽ thẻ area
             @Override
             protected void paintTabArea(Graphics g, int tabPlacement, int selectedIndex) {
                 if (roundedStyle) {
@@ -53,6 +56,7 @@ public final class ExaminationUiFactory {
                 super.paintTabArea(g, tabPlacement, selectedIndex);
             }
 
+            // Vẽ thẻ nền
             @Override
             protected void paintTabBackground(Graphics g, int tabPlacement, int tabIndex, int x, int y, int w, int h, boolean isSelected) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -67,6 +71,7 @@ public final class ExaminationUiFactory {
                 g2.dispose();
             }
 
+            // Vẽ thẻ đường viền
             @Override
             protected void paintTabBorder(Graphics g, int tabPlacement, int tabIndex, int x, int y, int w, int h, boolean isSelected) {
                 if (roundedStyle) {
@@ -78,6 +83,7 @@ public final class ExaminationUiFactory {
                 }
             }
 
+            // Vẽ nội dung đường viền
             @Override
             protected void paintContentBorder(Graphics g, int tabPlacement, int selectedIndex) {
                 if (roundedStyle) {
@@ -89,12 +95,14 @@ public final class ExaminationUiFactory {
                 }
             }
 
+            // Vẽ tiêu điểm chỉ số xét nghiệm
             @Override
             protected void paintFocusIndicator(Graphics g, int tabPlacement, Rectangle[] rects, int tabIndex, Rectangle iconRect, Rectangle textRect, boolean isSelected) {}
         });
         return tp;
     }
 
+    // Tạo thanh công cụ nút bấm
     public static JButton createToolbarButton(String text, String iconType, boolean hasDropdownArrow, boolean verticalText) {
         String labelText = hasDropdownArrow ? text + " ▾" : text;
         JButton btn = new JButton(labelText, new ExaminationOrderIcons.SuppliesToolbarIcon(iconType));
@@ -114,12 +122,14 @@ public final class ExaminationUiFactory {
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         Color hoverBg = verticalText ? new Color(228, 236, 248) : new Color(230, 238, 250);
         btn.addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 btn.setBackground(hoverBg);
                 btn.setOpaque(true);
             }
 
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 btn.setOpaque(false);
@@ -128,6 +138,7 @@ public final class ExaminationUiFactory {
         return btn;
     }
 
+    // Tạo phần chân nút bấm
     public static JButton createFooterButton(String text, Icon icon, int width, Color textColor) {
         JButton btn = new JButton(text, icon);
         btn.setFont(UngDungPhongChu.BODY_BOLD);
@@ -142,6 +153,7 @@ public final class ExaminationUiFactory {
         return btn;
     }
 
+    // Tạo mini browse nút bấm
     public static JButton createMiniBrowseButton(int width, int height) {
         JButton btn = new JButton("...");
         btn.setFont(UngDungPhongChu.SMALL_BOLD);
@@ -154,6 +166,7 @@ public final class ExaminationUiFactory {
         return btn;
     }
 
+    // Tạo chỉ số hộp
     public static JPanel createMetricBox(String title, JLabel valLabel) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         p.setOpaque(false);
@@ -165,6 +178,7 @@ public final class ExaminationUiFactory {
         return p;
     }
 
+    // Tạo chỉ số nhãn
     public static JPanel createMetricLabel(String title, String val, Color valColor) {
         JLabel lblVal = new JLabel(val);
         lblVal.setFont(UngDungPhongChu.BODY_BOLD);
@@ -172,6 +186,7 @@ public final class ExaminationUiFactory {
         return createMetricBox(title, lblVal);
     }
 
+    // Xử lý mở rộng tất cả nodes
     public static void expandAllNodes(JTree tree, int startingIndex, int rowCount) {
         for (int i = startingIndex; i < rowCount; ++i) {
             tree.expandRow(i);
@@ -181,10 +196,12 @@ public final class ExaminationUiFactory {
         }
     }
 
+    // Định dạng tiền
     public static String formatMoney(BigDecimal value) {
         return MONEY_FORMAT.format(value != null ? value : BigDecimal.ZERO);
     }
 
+    // Phân tích decimal safe
     public static BigDecimal parseDecimalSafe(String raw) {
         if (raw == null || raw.isBlank()) return BigDecimal.ZERO;
         try {
@@ -194,6 +211,7 @@ public final class ExaminationUiFactory {
         }
     }
 
+    // Lấy giá trị an toàn nội dung chữ
     public static String safeText(String val, String fallback) {
         return val != null && !val.isBlank() ? val.trim() : fallback;
     }

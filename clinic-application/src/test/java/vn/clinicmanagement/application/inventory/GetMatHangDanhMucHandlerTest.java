@@ -132,7 +132,7 @@ class GetMatHangDanhMucHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteCongKetNoi {
+    private static final class AuditFixture implements KiemToanWriteConnection {
         int independentWrites;
         HeThongKiemToanNhapLieu entry;
 

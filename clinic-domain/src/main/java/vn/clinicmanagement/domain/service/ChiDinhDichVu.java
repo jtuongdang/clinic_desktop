@@ -1,14 +1,16 @@
 package vn.clinicmanagement.domain.service;
 
-import vn.clinicmanagement.domain.common.CoSoThucThe;
-import vn.clinicmanagement.domain.common.ITongHopGoc;
+import vn.clinicmanagement.domain.common.BaseEntity;
+import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
+import vn.clinicmanagement.domain.common.valueobjects.Tien;
 import vn.clinicmanagement.domain.examination.LuotKham;
+import vn.clinicmanagement.domain.service.valueobjects.KetQuaCanLamSang;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-public class ChiDinhDichVu extends CoSoThucThe<Integer> implements ITongHopGoc {
+public class ChiDinhDichVu extends BaseEntity<Integer> implements IAggregateRoot {
     private int maLuotKham;
     private int maDichVu;
     private int maBacSiChiDinh;
@@ -63,6 +65,31 @@ public class ChiDinhDichVu extends CoSoThucThe<Integer> implements ITongHopGoc {
 
     public LuotKham getLuotKham() { return luotKham; }
     public void setLuotKham(LuotKham luotKham) { this.luotKham = luotKham; }
+    public KetQuaCanLamSang getKetQuaCanLamSang() {
+        return new KetQuaCanLamSang(ketQua, ketLuan, danhSachHinhAnhUrl);
+    }
+
+    public void capNhatKetQuaCanLamSang(KetQuaCanLamSang kq) {
+        KetQuaCanLamSang safe = kq != null ? kq : KetQuaCanLamSang.EMPTY;
+        this.ketQua = safe.ketQua();
+        this.ketLuan = safe.ketLuan();
+        this.danhSachHinhAnhUrl = safe.danhSachHinhAnhUrl() != null ? safe.danhSachHinhAnhUrl() : "";
+    }
+
+    public Tien getThanhTienVO() {
+        BigDecimal qty = soLuong != null ? soLuong : BigDecimal.ONE;
+        BigDecimal price = donGia != null ? donGia : BigDecimal.ZERO;
+        return new Tien(qty.multiply(price));
+    }
+
+    public boolean coTheHuy() {
+        return trangThai == TrangThaiChiDinhDichVu.DA_CHI_DINH || trangThai == TrangThaiChiDinhDichVu.CHO_THUC_HIEN;
+    }
+
+    public boolean daHoanThanh() {
+        return trangThai != null && (trangThai.isResultReleased() || trangThai.isApproved());
+    }
+
     public DanhMucDichVu getDanhMucDichVu() { return danhMucDichVu; }
     public void setDanhMucDichVu(DanhMucDichVu danhMucDichVu) { this.danhMucDichVu = danhMucDichVu; }
 }

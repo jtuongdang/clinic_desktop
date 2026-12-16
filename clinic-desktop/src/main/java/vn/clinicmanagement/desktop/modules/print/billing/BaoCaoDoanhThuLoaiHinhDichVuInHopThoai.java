@@ -80,6 +80,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         add(buildStatusBar(), BorderLayout.SOUTH);
     }
 
+    // Dựng mô hình dữ liệu
     private static DefaultTableModel buildModel(List<ServiceRow> rows,
                                                 boolean groupByDate,
                                                 boolean groupByRoom,
@@ -170,6 +171,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         return tm;
     }
 
+    // Dựng bảng
     private static JTable buildTable(DefaultTableModel tm, List<Integer> boldRows) {
         JTable tbl = new JTable(tm);
         tbl.setFont(new Font(Font.SERIF, Font.PLAIN, 12));
@@ -201,6 +203,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         return tbl;
     }
 
+    // Dựng thanh bên
     private JPanel buildSidebar() {
         JPanel side = new JPanel();
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
@@ -312,6 +315,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         return side;
     }
 
+    // Dựng báo cáo area
     private JPanel buildReportArea(LocalDateTime from, LocalDateTime to) {
         JTabbedPane viewTabs = new JTabbedPane();
         viewTabs.setFont(UngDungPhongChu.BODY);
@@ -345,6 +349,8 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         spPrint.setBorder(new LineBorder(Color.BLACK));
         spPrint.getViewport().setBackground(Color.WHITE);
         paper.add(spPrint, BorderLayout.CENTER);
+        paper.add(vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.createReportSignaturePanel(
+                "Người lập biểu", "Kế toán trưởng", "Thủ trưởng đơn vị"), BorderLayout.SOUTH);
         printBg.add(paper, BorderLayout.CENTER);
 
         JTable dataTbl = buildTable(model, List.of());
@@ -359,6 +365,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         return wrap;
     }
 
+    // Dựng trạng thái thanh
     private JPanel buildStatusBar() {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(new Color(240, 242, 245));
@@ -395,6 +402,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         return bar;
     }
 
+    // In bảng
     private void printTable() {
         try { table.print(JTable.PrintMode.FIT_WIDTH); }
         catch (PrinterException ex) {
@@ -402,6 +410,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         }
     }
 
+    // Xuất file CSV
     private void exportCsv() {
         JFileChooser picker = new JFileChooser();
         picker.setSelectedFile(new File("BC_007_BaoCaoDoanhThu_DichVu.csv"));
@@ -423,11 +432,13 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         }
     }
 
+    // Định dạng gạch nối
     private static String fmtDash(BigDecimal v) {
         if (v == null || v.compareTo(BigDecimal.ZERO) == 0) return "-";
         return MONEY_FMT.format(v);
     }
 
+    // Xử lý side tiêu đề
     private static JLabel sideTitle(String text) {
         JLabel l = new JLabel(text);
         l.setFont(UngDungPhongChu.SMALL_BOLD);
@@ -435,6 +446,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         return l;
     }
 
+    // Xử lý side hộp chọn
     private static JComboBox<String> sideCombo(String[] items) {
         JComboBox<String> cb = new JComboBox<>(items);
         cb.setFont(UngDungPhongChu.SMALL);
@@ -443,6 +455,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         return cb;
     }
 
+    // Xử lý bộ in biểu tượng
     private static Icon printerIcon(int size) {
         return new Icon() {
             @Override public int getIconWidth() { return size; }
@@ -463,6 +476,7 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         };
     }
 
+    // Xử lý doc biểu tượng
     private static Icon docIcon(Color accent) {
         return new Icon() {
             @Override public int getIconWidth() { return 22; }
@@ -481,9 +495,10 @@ public final class BaoCaoDoanhThuLoaiHinhDichVuInHopThoai extends JDialog {
         };
     }
 
+    // Dựng tiêu đề
     private static String buildTitle() {
         String user = Objects.toString(NguoiDungPhien.getInstance().getFullName(), "").trim();
         if (user.isEmpty()) user = "Quản Trị Hệ Thống";
-        return "EHC - Báo cáo doanh thu theo loại hình dịch vụ - [8017] - BC_007_BaoCaoDoanhThu_DichVu.xls   --- Người đăng nhập : " + user + " ---";
+        return "JTuongTech - Báo cáo doanh thu theo loại hình dịch vụ - [8017] - BC_007_BaoCaoDoanhThu_DichVu.xls   --- Người đăng nhập : " + user + " ---";
     }
 }

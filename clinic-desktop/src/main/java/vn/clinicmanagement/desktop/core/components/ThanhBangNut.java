@@ -4,6 +4,8 @@ import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
@@ -35,45 +37,53 @@ public class ThanhBangNut extends JButton {
         setMargin(new Insets(2, 4, 2, 4));
 
         addMouseListener(new MouseAdapter() {
+            // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 isHovered = true;
                 repaint();
             }
 
+            // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
                 isHovered = false;
                 repaint();
             }
-
-            @Override
-            public void mousePressed(MouseEvent e) {
-                if (popupMenu != null) {
-                    popupMenu.show(ThanhBangNut.this, 0, getHeight());
-                } else if (onClickAction != null) {
-                    onClickAction.accept(viewKey);
-                }
+        });
+        addActionListener(event -> {
+            if (popupMenu != null) {
+                popupMenu.show(this, 0, getHeight());
+            } else if (onClickAction != null) {
+                onClickAction.accept(viewKey);
             }
+        });
+        addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent event) { repaint(); }
+            @Override public void focusLost(FocusEvent event) { repaint(); }
         });
     }
 
+    // Gán bật lên menu
     public void setPopupMenu(JPopupMenu menu) {
         this.popupMenu = menu;
         if (menu != null) {
             menu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+                // Hiển thị menu bật lên menu will become hiển thị
                 @Override
                 public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
                     isSelected = true;
                     repaint();
                 }
 
+                // Hiển thị menu bật lên menu will become invisible
                 @Override
                 public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
                     isSelected = false;
                     repaint();
                 }
 
+                // Hiển thị menu bật lên menu canceled
                 @Override
                 public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
                     isSelected = false;
@@ -83,20 +93,24 @@ public class ThanhBangNut extends JButton {
         }
     }
 
+    // Lấy khung hiển thị khóa
     public String getViewKey() { return viewKey; }
 
+    // Gán đang chọn
     @Override
     public void setSelected(boolean b) {
         this.isSelected = b;
         repaint();
     }
 
+    // Trả về kích thước hiển thị mặc định
     @Override
     public Dimension getPreferredSize() {
         Dimension d = super.getPreferredSize();
         return new Dimension(d.width + 4, 26);
     }
 
+    // Vẽ giao diện thành phần
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
@@ -121,6 +135,11 @@ public class ThanhBangNut extends JButton {
             g2.draw(new RoundRectangle2D.Float(1, 1, w - 3, h - 3, 4, 4));
         }
 
+        if (isFocusOwner()) {
+            g2.setColor(new Color(25, 93, 159));
+            g2.drawRoundRect(2, 2, w - 5, h - 5, 4, 4);
+        }
+
         g2.dispose();
         super.paintComponent(g);
     }
@@ -135,6 +154,7 @@ public class ThanhBangNut extends JButton {
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
 
+        // Vẽ biểu tượng trên giao diện
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();

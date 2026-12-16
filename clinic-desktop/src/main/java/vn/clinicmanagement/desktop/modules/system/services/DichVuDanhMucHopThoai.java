@@ -7,10 +7,10 @@ import java.awt.event.*;
 
 /** Owned maximized dialog; closes with its System screen rather than creating a new app frame. */
 public final class DichVuDanhMucHopThoai extends JDialog {
-    private final DanhSachDichVuKyThuatManHinh screen;
+    private final DanhSachDichVuKyThuatDesktop screen;
     public DichVuDanhMucHopThoai(Window owner){
-        super(owner,"EHC - Danh Sách Dịch Vụ — Người dùng nhập: "+java.util.Objects.toString(NguoiDungPhien.getInstance().getFullName(),""),ModalityType.APPLICATION_MODAL);
-        screen=new DanhSachDichVuKyThuatManHinh();setContentPane(screen);setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        super(owner,"JTuongTech - Danh Sách Dịch Vụ — Người dùng nhập: "+java.util.Objects.toString(NguoiDungPhien.getInstance().getFullName(),""),ModalityType.APPLICATION_MODAL);
+        screen=new DanhSachDichVuKyThuatDesktop();setContentPane(screen);setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         GraphicsConfiguration config=owner!=null?owner.getGraphicsConfiguration():getGraphicsConfiguration();
         if(config==null)config=GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
         Rectangle area=config.getBounds();Insets insets=Toolkit.getDefaultToolkit().getScreenInsets(config);

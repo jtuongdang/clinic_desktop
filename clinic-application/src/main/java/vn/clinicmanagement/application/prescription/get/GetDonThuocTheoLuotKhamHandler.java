@@ -8,8 +8,9 @@ import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteCongKetNoi;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -36,12 +37,12 @@ public final class GetDonThuocTheoLuotKhamHandler
 
     private final IDonThuocRepository prescriptionRepository;
     private final ILuotKhamRepository visitRepository;
-    private final KiemToanWriteCongKetNoi audit;
+    private final KiemToanWriteConnection audit;
 
     public GetDonThuocTheoLuotKhamHandler(
             IDonThuocRepository prescriptionRepository,
             ILuotKhamRepository visitRepository,
-            KiemToanWriteCongKetNoi audit) {
+            KiemToanWriteConnection audit) {
         this.prescriptionRepository = Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
         this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
         this.audit = Objects.requireNonNull(audit, "audit");
@@ -72,52 +73,17 @@ public final class GetDonThuocTheoLuotKhamHandler
     }
 
     private boolean isAuthorized(PhanQuyenNguCanh context) {
-        return context != null && context.isValid() && ALLOWED_ROLES.contains(context.roleCode());
+        return HandlerQuyenHoTro.hasAnyRole(context, ALLOWED_ROLES);
     }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        boolean validContext = context != null && context.isValid();
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode() : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
-                KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
-                null,
-                null,
-                KiemToanKetQua.DENIED,
-                KiemToanLyDoMa.AUTH_FORBIDDEN,
-                Instant.now(),
-                actor == null ? null : actor.workstationId(),
-                correlationId(context, actor)));
+        HandlerKiemToanHoTro.appendDenied(audit, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int visitId) {
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode(),
-                context.facilityId(),
-                context.departmentId(),
-                KiemToanHanhDongMa.EMR_VIEW,
-                KiemToanTaiNguyenLoai.PRESCRIPTION,
-                visitId,
-                KiemToanKetQua.SUCCESS,
-                null,
-                Instant.now(),
-                actor == null ? null : actor.workstationId(),
-                correlationId(context, actor)));
-    }
-
-    private UUID correlationId(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        if (actor != null) {
-            return actor.correlationId();
-        }
-        if (context != null && context.sessionId() != null) {
-            return context.sessionId();
-        }
-        return UUID.randomUUID();
+        HandlerKiemToanHoTro.appendIndependent(audit, context, actor,
+                KiemToanHanhDongMa.EMR_VIEW, KiemToanTaiNguyenLoai.PRESCRIPTION, visitId,
+                KiemToanKetQua.SUCCESS, null);
     }
 
     private DonThuocDuLieu toDto(DonThuoc prescription) {

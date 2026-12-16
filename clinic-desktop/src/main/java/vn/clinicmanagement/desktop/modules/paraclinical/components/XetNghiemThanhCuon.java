@@ -7,6 +7,7 @@ import java.awt.*;
 
 /** Square scrollbar artwork matching the laboratory reference on every OS. */
 final class XetNghiemThanhCuon extends BasicScrollBarUI {
+    // Cài đặt
     static void install(JScrollPane pane) {
         pane.getHorizontalScrollBar().setUI(new XetNghiemThanhCuon());
         pane.getVerticalScrollBar().setUI(new XetNghiemThanhCuon());
@@ -14,6 +15,7 @@ final class XetNghiemThanhCuon extends BasicScrollBarUI {
     @Override protected void configureScrollBarColors() {
         trackColor = new Color(239, 239, 239); thumbColor = new Color(190, 190, 190);
     }
+    // Xử lý arrow
     @Override protected JButton createDecreaseButton(int orientation) { return arrow(orientation); }
     @Override protected JButton createIncreaseButton(int orientation) { return arrow(orientation); }
     private JButton arrow(int direction) {

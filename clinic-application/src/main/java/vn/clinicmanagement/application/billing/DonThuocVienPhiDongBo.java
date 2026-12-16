@@ -29,6 +29,12 @@ public final class DonThuocVienPhiDongBo {
 
     /** Đẩy các dòng thuốc trong đơn sang hóa đơn lượt khám (idempotent theo maDonThuoc). */
     public KetQua<HoaDon> syncPrescriptionCharges(DonThuoc prescription, int employeeId, int facilityId) {
+        return syncPrescriptionCharges(prescription, false, 0, employeeId, facilityId);
+    }
+
+    /** Đẩy các dòng thuốc/vật tư sang hóa đơn và tự áp BHYT nếu lượt khám BHYT và mặt hàng được cấu hình BHYT. */
+    public KetQua<HoaDon> syncPrescriptionCharges(DonThuoc prescription, boolean visitIsBhyt, int bhytRate,
+                                                  int employeeId, int facilityId) {
         if (prescription == null || prescription.getId() == null || prescription.getId() <= 0) {
             throw new IllegalStateException("Đơn thuốc phải được lưu trước khi ghi nhận chi phí viện phí.");
         }
@@ -45,6 +51,7 @@ public final class DonThuocVienPhiDongBo {
             return KetQua.success(invoice);
         }
 
+        int effectiveRate = resolveCoverageRate(invoice, visitIsBhyt, bhytRate);
         boolean added = false;
         for (ChiTietDonThuoc detail : details) {
             if (detail == null || detail.isDeleted()) continue;
@@ -65,6 +72,12 @@ public final class DonThuocVienPhiDongBo {
             line.setSoLuong(qty);
             line.setDonGia(unitPrice);
             line.setCreatedBy(employeeId);
+            boolean itemSupportsBhyt = detail.getItem() != null && detail.getItem().isThuocBHYT();
+            if (visitIsBhyt && itemSupportsBhyt && effectiveRate > 0 && unitPrice.signum() > 0) {
+                line.applyPayerRule("BHYT", unitPrice, unitPrice, effectiveRate);
+            } else {
+                line.applyPayerRule("THU_PHI", unitPrice, BigDecimal.ZERO, 0);
+            }
             invoice.addChiTiet(line);
             added = true;
         }
@@ -72,6 +85,19 @@ public final class DonThuocVienPhiDongBo {
             persist(invoice, employeeId);
         }
         return KetQua.success(invoice);
+    }
+
+    private static int resolveCoverageRate(HoaDon invoice, boolean visitIsBhyt, int requestedRate) {
+        if (!visitIsBhyt) return 0;
+        if (requestedRate > 0) return requestedRate;
+        if (invoice != null && invoice.getChiTietHoaDons() != null) {
+            for (ChiTietHoaDon existing : invoice.getChiTietHoaDons()) {
+                if (existing != null && !existing.isDeleted() && existing.getTyLeHuong() > 0) {
+                    return existing.getTyLeHuong();
+                }
+            }
+        }
+        return 80;
     }
 
     /** Gỡ các dòng thuốc của đơn khỏi hóa đơn lượt khám khi bác sĩ hủy đơn. */

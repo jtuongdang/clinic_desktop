@@ -1,7 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.inventory;
 
 import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
@@ -22,9 +23,9 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
 
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter D_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private final JdbcKetNoiNhaCungCap connections;
+    private final JdbcConnectionProvider connections;
 
-    public NhaThuocBaoCaoRepository(JdbcKetNoiNhaCungCap connections) {
+    public NhaThuocBaoCaoRepository(JdbcConnectionProvider connections) {
         this.connections = Objects.requireNonNull(connections, "connections");
     }
 
@@ -46,367 +47,53 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
     }
 
     @Override
-    public BaoCaoKetQua getXuatNhapTonReport(
-            int facilityId,
-            Integer warehouseId,
-            LocalDateTime from,
-            LocalDateTime to,
-            XuatNhapTonOptions options
-    ) {
-        XuatNhapTonOptions opts = options != null ? options : XuatNhapTonOptions.defaults();
-        List<Integer> whIds = !opts.warehouseIds().isEmpty()
-                ? opts.warehouseIds()
-                : (warehouseId != null ? List.of(warehouseId) : List.of());
+    public BaoCaoKetQua getXuatNhapTonReport(int facilityId, Integer warehouseId, LocalDateTime from,
+                                           LocalDateTime to, XuatNhapTonOptions options) {
+        return xuatNhapTonTable(facilityId, warehouseId, from, to,
+                options == null ? XuatNhapTonOptions.defaults() : options, false);
+    }
 
-        String whFilter = whIds.isEmpty()
-                ? ""
-                : " AND k.id IN (" + String.join(",", whIds.stream().map(id -> "?").toList()) + ") ";
-        String actorFilterSql = opts.onlyCurrentUser() && opts.currentUserId() != null
-                ? " AND p.createdBy = ? "
-                : (!opts.actorFilter().isBlank() ? " AND LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N'')))) LIKE ? " : "");
-        String supplierFilterSql = !opts.supplierFilter().isBlank()
-                ? " AND ISNULL(ncc.tenNhaCungCap, N'') LIKE ? "
-                : "";
-        String sourceFilterSql = !opts.sourceFilter().isBlank()
-                ? " AND ISNULL(p.trangThai, N'') LIKE ? "
-                : "";
-        String itemActiveSql = opts.includeLockedItems() ? "" : " AND i.hoatDong = 1 ";
-
-        String groupExpr = switch (opts.groupBy()) {
-            case "ITEM_TYPE" -> "ISNULL(i.loaiItem, N'')";
-            case "PHARMACY_GROUP" -> "ISNULL(i.nhomThuoc, N'')";
-            case "WAREHOUSE" -> "ISNULL(ton.tenKho, N'')";
-            case "SUPPLIER" -> "ISNULL(nhap.nccName, N'')";
-            case "IMPORTER" -> "ISNULL(nhap.actorName, N'')";
-            case "EXPORTER" -> "ISNULL(xuat.actorName, N'')";
-            default -> "N''";
-        };
-        String groupColLabel = switch (opts.groupBy()) {
+    private BaoCaoKetQua xuatNhapTonTable(int facility, Integer warehouse, LocalDateTime from, LocalDateTime to,
+                                         XuatNhapTonOptions options, boolean drugsOnly) {
+        var warehouses = XuatNhapTonBaoCaoJdbc.warehouses(warehouse, options);
+        var lines = new XuatNhapTonBaoCaoJdbc(connections).load(facility, warehouses, from, to, options, drugsOnly);
+        boolean showGroup = !"NONE".equals(options.groupBy());
+        boolean showBatch = XuatNhapTonBaoCaoJdbc.byBatch(options);
+        List<String> columns = new ArrayList<>();
+        if (showGroup) columns.add(switch (options.groupBy()) {
             case "ITEM_TYPE" -> "Loại thuốc, vật tư";
             case "PHARMACY_GROUP" -> "Nhóm dược lý";
-            case "WAREHOUSE" -> "Phòng lưu / Kho";
-            case "SUPPLIER" -> "Nhà cung cấp";
-            case "IMPORTER" -> "Người nhập";
-            case "EXPORTER" -> "Người xuất";
+            case "WAREHOUSE" -> "Kho";
             default -> "Nhóm dữ liệu";
-        };
+        });
+        columns.addAll(List.of("Mã thuốc", "Tên thuốc / Vật tư", "ĐVT"));
+        if (showBatch) columns.addAll(List.of("Số lô", "Hạn dùng", "Đơn giá"));
+        columns.addAll(List.of("Nhập kỳ", "Xuất kỳ", "Tồn cuối kỳ", "Giá trị tồn cuối kỳ"));
 
-        String havingSql = switch (opts.printFilter()) {
-            case "WITH_MOVEMENT" -> "(ISNULL(nhap.slNhap, 0) > 0 OR ISNULL(xuat.slXuat, 0) > 0)";
-            case "STOCK_GT_ZERO" -> "ISNULL(ton.slTon, 0) > 0";
-            case "STOCK_ZERO" -> "ISNULL(ton.slTon, 0) <= 0";
-            default -> "(ISNULL(nhap.slNhap, 0) > 0 OR ISNULL(xuat.slXuat, 0) > 0 OR ISNULL(ton.slTon, 0) > 0)";
-        };
-
-        String orderSql = switch (opts.sortBy()) {
-            case "CODE" -> "ORDER BY i.maItem ASC";
-            case "STOCK_VALUE_DESC" -> "ORDER BY giaTriTon DESC, i.tenItem ASC";
-            case "STOCK_QTY_DESC" -> "ORDER BY slTon DESC, i.tenItem ASC";
-            default -> "ORDER BY nhomDuLieu ASC, i.tenItem ASC";
-        };
-
-        String sql = """
-                SELECT %s AS nhomDuLieu,
-                       i.maItem, i.tenItem, i.donViCoBan,
-                       ISNULL(ton.soLo, N'') soLo, ton.hanSuDung, ISNULL(ton.giaNhap, 0) donGia,
-                       ISNULL(nhap.slNhap, 0) slNhap,
-                       ISNULL(xuat.slXuat, 0) slXuat,
-                       ISNULL(ton.slTon, 0) slTon,
-                       ISNULL(ton.giaTriTon, 0) giaTriTon
-                FROM Item i
-                LEFT JOIN (
-                    SELECT c.maItem,
-                           SUM(c.soLuong) slNhap,
-                           MAX(ISNULL(ncc.tenNhaCungCap, N'')) nccName,
-                           MAX(LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N''))))) actorName
-                    FROM ChiTietNhapKho c
-                    JOIN PhieuNhapKho p ON p.id = c.maPhieuNhap
-                    JOIN Kho k ON k.id = p.maKho
-                    LEFT JOIN NhaCungCap ncc ON ncc.id = p.maNhaCungCap
-                    LEFT JOIN NhanVien nv ON nv.id = p.createdBy
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
-                      AND p.ngayNhap >= ? AND p.ngayNhap < ? %s %s %s %s
-                    GROUP BY c.maItem
-                ) nhap ON nhap.maItem = i.id
-                LEFT JOIN (
-                    SELECT c.maItem,
-                           SUM(c.soLuong) slXuat,
-                           MAX(LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N''))))) actorName
-                    FROM ChiTietXuatKho c
-                    JOIN PhieuXuatKho p ON p.id = c.maPhieuXuat
-                    JOIN Kho k ON k.id = p.maKhoXuat
-                    LEFT JOIN NhanVien nv ON nv.id = p.createdBy
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
-                      AND p.ngayXuat >= ? AND p.ngayXuat < ? %s %s
-                    GROUP BY c.maItem
-                ) xuat ON xuat.maItem = i.id
-                LEFT JOIN (
-                    SELECT t.maItem,
-                           %s,
-                           SUM(t.soLuongTon) slTon,
-                           SUM(t.soLuongTon * ISNULL(t.giaNhap, 0)) giaTriTon
-                    FROM TonKho t
-                    JOIN Kho k ON k.id = t.maKho
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND t.isDeleted = 0 %s
-                    GROUP BY t.maItem %s
-                ) ton ON ton.maItem = i.id
-                WHERE i.isDeleted = 0 AND i.loaiItem IN ('THUOC', 'VAT_TU') %s
-                  AND %s
-                %s
-                """.formatted(
-                groupExpr,
-                whFilter, actorFilterSql, supplierFilterSql, sourceFilterSql,
-                whFilter, actorFilterSql,
-                opts.mergeSameBatchPriceExpiry()
-                        ? "MAX(k.tenKho) tenKho, t.soLo, t.hanSuDung, ISNULL(t.giaNhap, 0) giaNhap"
-                        : "MAX(k.tenKho) tenKho, MAX(t.soLo) soLo, MIN(t.hanSuDung) hanSuDung, AVG(ISNULL(t.giaNhap, 0)) giaNhap",
-                whFilter,
-                opts.mergeSameBatchPriceExpiry() ? ", t.soLo, t.hanSuDung, ISNULL(t.giaNhap, 0)" : "",
-                itemActiveSql,
-                havingSql,
-                orderSql
-        );
-
-        boolean showGroup = !"NONE".equals(opts.groupBy());
-        boolean showBatch = opts.mergeSameBatchPriceExpiry() || !opts.mergeSameCode();
-        List<String> cols = new ArrayList<>();
-        if (showGroup) cols.add(groupColLabel);
-        cols.add("Mã thuốc");
-        cols.add("Tên thuốc / Vật tư");
-        cols.add("ĐVT");
-        if (showBatch) {
-            cols.add("Số lô");
-            cols.add("Hạn dùng");
-            cols.add("Đơn giá");
+        List<List<Object>> rows = new ArrayList<>();
+        BigDecimal value = BigDecimal.ZERO;
+        for (var line : lines) {
+            var data = line.data();
+            List<Object> cells = new ArrayList<>();
+            if (showGroup) cells.add(data.groupName());
+            cells.addAll(List.of(data.itemCode(), data.itemName(), data.unit()));
+            if (showBatch) cells.addAll(List.of(line.batch(), data.expiryDate(), data.importPrice()));
+            cells.addAll(List.of(data.importQty(), data.exportQty(), data.closingQty(), data.closingAmount()));
+            rows.add(cells);
+            value = value.add(data.closingAmount());
         }
-        cols.add("Nhập kỳ");
-        cols.add("Xuất kỳ");
-        cols.add("Tồn hiện tại");
-        cols.add("Giá trị tồn");
-        int sumColIdx = cols.size() - 1;
-
-        return runQuery(LoaiBaoCao.XUAT_NHAP_TON.title(), List.copyOf(cols), sql, ps -> {
-            Timestamp f = Timestamp.valueOf(from);
-            Timestamp t = Timestamp.valueOf(to);
-            int idx = 1;
-            // nhap subquery
-            ps.setInt(idx++, facilityId);
-            ps.setTimestamp(idx++, f);
-            ps.setTimestamp(idx++, t);
-            for (int whId : whIds) ps.setInt(idx++, whId);
-            if (opts.onlyCurrentUser() && opts.currentUserId() != null) ps.setInt(idx++, opts.currentUserId());
-            else if (!opts.actorFilter().isBlank()) ps.setString(idx++, "%" + opts.actorFilter() + "%");
-            if (!opts.supplierFilter().isBlank()) ps.setString(idx++, "%" + opts.supplierFilter() + "%");
-            if (!opts.sourceFilter().isBlank()) ps.setString(idx++, "%" + opts.sourceFilter() + "%");
-            // xuat subquery
-            ps.setInt(idx++, facilityId);
-            ps.setTimestamp(idx++, f);
-            ps.setTimestamp(idx++, t);
-            for (int whId : whIds) ps.setInt(idx++, whId);
-            if (opts.onlyCurrentUser() && opts.currentUserId() != null) ps.setInt(idx++, opts.currentUserId());
-            else if (!opts.actorFilter().isBlank()) ps.setString(idx++, "%" + opts.actorFilter() + "%");
-            // ton subquery
-            ps.setInt(idx++, facilityId);
-            for (int whId : whIds) ps.setInt(idx++, whId);
-        }, rs -> {
-            List<Object> row = new ArrayList<>();
-            if (showGroup) row.add(text(rs, "nhomDuLieu"));
-            row.add(text(rs, "maItem"));
-            row.add(text(rs, "tenItem"));
-            row.add(text(rs, "donViCoBan"));
-            if (showBatch) {
-                row.add(text(rs, "soLo"));
-                row.add(formatDate(rs, "hanSuDung"));
-                row.add(money(rs, "donGia"));
-            }
-            row.add(money(rs, "slNhap"));
-            row.add(money(rs, "slXuat"));
-            row.add(money(rs, "slTon"));
-            row.add(money(rs, "giaTriTon"));
-            return row;
-        }, sumColIdx, "Tổng giá trị tồn");
+        return new BaoCaoKetQua(LoaiBaoCao.XUAT_NHAP_TON.title(), columns, rows,
+                "Tổng giá trị tồn cuối kỳ: " + NumberFormat.getNumberInstance(Locale.US).format(value));
     }
 
     @Override
-    public XuatNhapTonPrintData getXuatNhapTonPrintData(
-            int facilityId,
-            Integer warehouseId,
-            LocalDateTime from,
-            LocalDateTime to,
-            XuatNhapTonOptions options
-    ) {
-        XuatNhapTonOptions opts = options != null ? options : XuatNhapTonOptions.defaults();
-        List<Integer> whIds = !opts.warehouseIds().isEmpty()
-                ? opts.warehouseIds()
-                : (warehouseId != null ? List.of(warehouseId) : List.of());
-
-        String whName = resolveWarehouseName(facilityId, whIds);
-        String whFilter = whIds.isEmpty()
-                ? ""
-                : " AND k.id IN (" + String.join(",", whIds.stream().map(id -> "?").toList()) + ") ";
-        String actorFilterSql = opts.onlyCurrentUser() && opts.currentUserId() != null
-                ? " AND p.createdBy = ? "
-                : (!opts.actorFilter().isBlank() ? " AND LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N'')))) LIKE ? " : "");
-        String supplierFilterSql = !opts.supplierFilter().isBlank()
-                ? " AND ISNULL(ncc.tenNhaCungCap, N'') LIKE ? "
-                : "";
-        String sourceFilterSql = !opts.sourceFilter().isBlank()
-                ? " AND ISNULL(p.trangThai, N'') LIKE ? "
-                : "";
-        String itemActiveSql = opts.includeLockedItems() ? "" : " AND i.hoatDong = 1 ";
-
-        String groupExpr = switch (opts.groupBy()) {
-            case "ITEM_TYPE" -> "ISNULL(NULLIF(i.loaiItem, N''), N'(Khác)')";
-            case "PHARMACY_GROUP" -> "ISNULL(NULLIF(i.nhomThuoc, N''), N'(Chưa phân nhóm)')";
-            case "WAREHOUSE" -> "ISNULL(NULLIF(ton.tenKho, N''), N'(Chưa xác định kho)')";
-            case "SUPPLIER" -> "ISNULL(NULLIF(nhap.nccName, N''), N'(Không có NCC)')";
-            case "IMPORTER" -> "ISNULL(NULLIF(nhap.actorName, N''), N'(Chưa xác định)')";
-            case "EXPORTER" -> "ISNULL(NULLIF(xuat.actorName, N''), N'(Chưa xác định)')";
-            default -> "N'(Không nhóm dữ liệu)'";
-        };
-
-        String havingSql = switch (opts.printFilter()) {
-            case "WITH_MOVEMENT" -> "(ISNULL(nhap.slNhap, 0) > 0 OR ISNULL(xuat.slXuat, 0) > 0)";
-            case "STOCK_GT_ZERO" -> "ISNULL(ton.slTon, 0) > 0";
-            case "STOCK_ZERO" -> "ISNULL(ton.slTon, 0) <= 0";
-            default -> "(ISNULL(nhap.slNhap, 0) > 0 OR ISNULL(xuat.slXuat, 0) > 0 OR ISNULL(ton.slTon, 0) > 0)";
-        };
-
-        String orderSql = switch (opts.sortBy()) {
-            case "CODE" -> "ORDER BY nhomDuLieu ASC, i.maItem ASC";
-            case "STOCK_VALUE_DESC" -> "ORDER BY nhomDuLieu ASC, giaTriTon DESC, i.tenItem ASC";
-            case "STOCK_QTY_DESC" -> "ORDER BY nhomDuLieu ASC, slTon DESC, i.tenItem ASC";
-            default -> "ORDER BY nhomDuLieu ASC, i.tenItem ASC";
-        };
-
-        String sql = """
-                SELECT %s AS nhomDuLieu,
-                       i.maItem, i.tenItem, ISNULL(i.hamLuong, N'') hamLuong, ISNULL(i.hoatChat, N'') hoatChat,
-                       i.donViCoBan, ton.hanSuDung,
-                       ISNULL(ton.giaNhap, 0) giaNhap, ISNULL(ton.giaBan, 0) giaXuất,
-                       ISNULL(nhap.slNhap, 0) slNhap, ISNULL(nhap.ttNhap, 0) ttNhap,
-                       ISNULL(xuat.slXuat, 0) slXuat, ISNULL(xuat.ttXuat, 0) ttXuat,
-                       ISNULL(ton.slTon, 0) slTon, ISNULL(ton.giaTriTon, 0) giaTriTon
-                FROM Item i
-                LEFT JOIN (
-                    SELECT c.maItem,
-                           SUM(c.soLuong) slNhap,
-                           SUM(c.soLuong * ISNULL(c.giaNhap, 0)) ttNhap,
-                           MAX(ISNULL(ncc.tenNhaCungCap, N'')) nccName,
-                           MAX(LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N''))))) actorName
-                    FROM ChiTietNhapKho c
-                    JOIN PhieuNhapKho p ON p.id = c.maPhieuNhap
-                    JOIN Kho k ON k.id = p.maKho
-                    LEFT JOIN NhaCungCap ncc ON ncc.id = p.maNhaCungCap
-                    LEFT JOIN NhanVien nv ON nv.id = p.createdBy
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
-                      AND p.ngayNhap >= ? AND p.ngayNhap < ? %s %s %s %s
-                    GROUP BY c.maItem
-                ) nhap ON nhap.maItem = i.id
-                LEFT JOIN (
-                    SELECT c.maItem,
-                           SUM(c.soLuong) slXuat,
-                           SUM(ISNULL(c.thanhTienBanLe, c.soLuong * ISNULL(c.donGia, 0))) ttXuat,
-                           MAX(LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N''))))) actorName
-                    FROM ChiTietXuatKho c
-                    JOIN PhieuXuatKho p ON p.id = c.maPhieuXuat
-                    JOIN Kho k ON k.id = p.maKhoXuat
-                    LEFT JOIN NhanVien nv ON nv.id = p.createdBy
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
-                      AND p.ngayXuat >= ? AND p.ngayXuat < ? %s %s
-                    GROUP BY c.maItem
-                ) xuat ON xuat.maItem = i.id
-                LEFT JOIN (
-                    SELECT t.maItem,
-                           %s,
-                           SUM(t.soLuongTon) slTon,
-                           SUM(t.soLuongTon * ISNULL(t.giaNhap, 0)) giaTriTon
-                    FROM TonKho t
-                    JOIN Kho k ON k.id = t.maKho
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND t.isDeleted = 0 %s
-                    GROUP BY t.maItem %s
-                ) ton ON ton.maItem = i.id
-                WHERE i.isDeleted = 0 AND i.loaiItem IN ('THUOC', 'VAT_TU') %s
-                  AND %s
-                %s
-                """.formatted(
-                groupExpr,
-                whFilter, actorFilterSql, supplierFilterSql, sourceFilterSql,
-                whFilter, actorFilterSql,
-                opts.mergeSameBatchPriceExpiry()
-                        ? "MAX(k.tenKho) tenKho, t.hanSuDung, ISNULL(t.giaNhap, 0) giaNhap, MAX(ISNULL(t.giaBan, 0)) giaBan"
-                        : "MAX(k.tenKho) tenKho, MIN(t.hanSuDung) hanSuDung, AVG(ISNULL(t.giaNhap, 0)) giaNhap, AVG(ISNULL(t.giaBan, 0)) giaBan",
-                whFilter,
-                opts.mergeSameBatchPriceExpiry() ? ", t.soLo, t.hanSuDung, ISNULL(t.giaNhap, 0)" : "",
-                itemActiveSql,
-                havingSql,
-                orderSql
-        ).replace("giaXuất", "giaXuat");
-
-        List<XuatNhapTonPrintRow> rows = new ArrayList<>();
-        DateTimeFormatter hsdFmt = DateTimeFormatter.ofPattern("dd-MM-yyyy");
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            Timestamp f = Timestamp.valueOf(from);
-            Timestamp t = Timestamp.valueOf(to);
-            int idx = 1;
-            ps.setInt(idx++, facilityId);
-            ps.setTimestamp(idx++, f);
-            ps.setTimestamp(idx++, t);
-            for (int whId : whIds) ps.setInt(idx++, whId);
-            if (opts.onlyCurrentUser() && opts.currentUserId() != null) ps.setInt(idx++, opts.currentUserId());
-            else if (!opts.actorFilter().isBlank()) ps.setString(idx++, "%" + opts.actorFilter() + "%");
-            if (!opts.supplierFilter().isBlank()) ps.setString(idx++, "%" + opts.supplierFilter() + "%");
-            if (!opts.sourceFilter().isBlank()) ps.setString(idx++, "%" + opts.sourceFilter() + "%");
-
-            ps.setInt(idx++, facilityId);
-            ps.setTimestamp(idx++, f);
-            ps.setTimestamp(idx++, t);
-            for (int whId : whIds) ps.setInt(idx++, whId);
-            if (opts.onlyCurrentUser() && opts.currentUserId() != null) ps.setInt(idx++, opts.currentUserId());
-            else if (!opts.actorFilter().isBlank()) ps.setString(idx++, "%" + opts.actorFilter() + "%");
-
-            ps.setInt(idx++, facilityId);
-            for (int whId : whIds) ps.setInt(idx++, whId);
-
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    BigDecimal impPrice = money(rs, "giaNhap");
-                    BigDecimal expPrice = money(rs, "giaXuat");
-                    BigDecimal impQty = money(rs, "slNhap");
-                    BigDecimal impAmt = money(rs, "ttNhap");
-                    BigDecimal expQty = money(rs, "slXuat");
-                    BigDecimal expAmt = money(rs, "ttXuat");
-                    BigDecimal closeQty = money(rs, "slTon");
-                    BigDecimal closeAmt = money(rs, "giaTriTon");
-                    BigDecimal openQty = closeQty.subtract(impQty).add(expQty).max(BigDecimal.ZERO);
-                    BigDecimal openAmt = openQty.multiply(impPrice);
-                    var hsd = rs.getDate("hanSuDung");
-                    rows.add(new XuatNhapTonPrintRow(
-                            text(rs, "nhomDuLieu"),
-                            text(rs, "maItem"),
-                            text(rs, "tenItem"),
-                            text(rs, "hamLuong"),
-                            text(rs, "hoatChat"),
-                            text(rs, "donViCoBan"),
-                            hsd == null ? "" : hsd.toLocalDate().format(hsdFmt),
-                            impPrice,
-                            expPrice,
-                            openQty,
-                            openAmt,
-                            impQty,
-                            impAmt,
-                            expQty,
-                            expAmt,
-                            closeQty,
-                            closeAmt
-                    ));
-                }
-            }
-        } catch (SQLException ex) {
-            throw new IllegalStateException("Không thể tải dữ liệu in báo cáo xuất nhập tồn.", ex);
-        }
-        return new XuatNhapTonPrintData(whName, rows);
+    public XuatNhapTonPrintData getXuatNhapTonPrintData(int facilityId, Integer warehouseId, LocalDateTime from,
+                                                      LocalDateTime to, XuatNhapTonOptions options) {
+        var opts = options != null ? options : XuatNhapTonOptions.defaults();
+        var warehouses = XuatNhapTonBaoCaoJdbc.warehouses(warehouseId, opts);
+        var rows = new XuatNhapTonBaoCaoJdbc(connections).load(facilityId, warehouses, from, to, opts, false)
+                .stream().map(XuatNhapTonBaoCaoJdbc.Line::data).toList();
+        return new XuatNhapTonPrintData(resolveWarehouseName(facilityId, warehouses), rows);
     }
 
     private String resolveWarehouseName(int facilityId, List<Integer> whIds) {
@@ -457,65 +144,11 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
         return List.copyOf(items);
     }
 
-    private BaoCaoKetQua loadXuatNhapTon(LoaiBaoCao type, int facilityId, Integer warehouseId, LocalDateTime from, LocalDateTime to) {
-        String sql = """
-                SELECT i.maItem, i.tenItem, i.donViCoBan,
-                       ISNULL(nhap.slNhap, 0) slNhap,
-                       ISNULL(xuat.slXuat, 0) slXuat,
-                       ISNULL(ton.slTon, 0) slTon,
-                       ISNULL(ton.giaTriTon, 0) giaTriTon
-                FROM Item i
-                LEFT JOIN (
-                    SELECT c.maItem, SUM(c.soLuong) slNhap
-                    FROM ChiTietNhapKho c
-                    JOIN PhieuNhapKho p ON p.id = c.maPhieuNhap
-                    JOIN Kho k ON k.id = p.maKho
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
-                      AND (? IS NULL OR k.id = ?) AND p.ngayNhap >= ? AND p.ngayNhap < ?
-                    GROUP BY c.maItem
-                ) nhap ON nhap.maItem = i.id
-                LEFT JOIN (
-                    SELECT c.maItem, SUM(c.soLuong) slXuat
-                    FROM ChiTietXuatKho c
-                    JOIN PhieuXuatKho p ON p.id = c.maPhieuXuat
-                    JOIN Kho k ON k.id = p.maKhoXuat
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
-                      AND (? IS NULL OR k.id = ?) AND p.ngayXuat >= ? AND p.ngayXuat < ?
-                    GROUP BY c.maItem
-                ) xuat ON xuat.maItem = i.id
-                LEFT JOIN (
-                    SELECT t.maItem, SUM(t.soLuongTon) slTon, SUM(t.soLuongTon * ISNULL(t.giaNhap, 0)) giaTriTon
-                    FROM TonKho t
-                    JOIN Kho k ON k.id = t.maKho
-                    WHERE k.maCoSo = ? AND k.isDeleted = 0 AND t.isDeleted = 0 AND (? IS NULL OR k.id = ?)
-                    GROUP BY t.maItem
-                ) ton ON ton.maItem = i.id
-                WHERE i.isDeleted = 0 AND i.loaiItem = 'THUOC'
-                  AND (ISNULL(nhap.slNhap, 0) > 0 OR ISNULL(xuat.slXuat, 0) > 0 OR ISNULL(ton.slTon, 0) > 0)
-                ORDER BY i.tenItem
-                """;
-        List<String> cols = List.of("Mã thuốc", "Tên thuốc", "ĐVT", "Nhập kỳ", "Xuất kỳ", "Tồn hiện tại", "Giá trị tồn");
-        return runQuery(type.title(), cols, sql, ps -> {
-            Timestamp f = Timestamp.valueOf(from);
-            Timestamp t = Timestamp.valueOf(to);
-            int idx = 1;
-            ps.setInt(idx++, facilityId);
-            ps.setObject(idx++, warehouseId, Types.INTEGER);
-            ps.setObject(idx++, warehouseId, Types.INTEGER);
-            ps.setTimestamp(idx++, f);
-            ps.setTimestamp(idx++, t);
-            ps.setInt(idx++, facilityId);
-            ps.setObject(idx++, warehouseId, Types.INTEGER);
-            ps.setObject(idx++, warehouseId, Types.INTEGER);
-            ps.setTimestamp(idx++, f);
-            ps.setTimestamp(idx++, t);
-            ps.setInt(idx++, facilityId);
-            ps.setObject(idx++, warehouseId, Types.INTEGER);
-            ps.setObject(idx, warehouseId, Types.INTEGER);
-        }, rs -> List.of(
-                text(rs, "maItem"), text(rs, "tenItem"), text(rs, "donViCoBan"),
-                money(rs, "slNhap"), money(rs, "slXuat"), money(rs, "slTon"), money(rs, "giaTriTon")
-        ), 6, "Tổng giá trị tồn");
+    private BaoCaoKetQua loadXuatNhapTon(LoaiBaoCao type, int facility, Integer warehouse,
+                                         LocalDateTime from, LocalDateTime to) {
+        var options = new XuatNhapTonOptions("NONE", "CODE", true, false,
+                true, "ALL", false, null, List.of(), "", "", "");
+        return xuatNhapTonTable(facility, warehouse, from, to, options, true);
     }
 
     private BaoCaoKetQua loadDoanhThuNhaThuoc(LoaiBaoCao type, int facilityId, Integer warehouseId, LocalDateTime from, LocalDateTime to) {
@@ -524,6 +157,7 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
                 FROM PhieuXuatKho p
                 JOIN Kho k ON k.id = p.maKhoXuat
                 WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0
+                  AND p.trangThaiNoiBo IN ('DA_XUAT', 'DA_NHAN')
                   AND p.loaiXuat IN ('BAN_THUOC', 'XUAT_LE')
                   AND (? IS NULL OR k.id = ?) AND p.ngayXuat >= ? AND p.ngayXuat < ?
                 ORDER BY p.ngayXuat DESC, p.id DESC
@@ -547,6 +181,7 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
                 JOIN Item i ON i.id = c.maItem
                 LEFT JOIN TonKho t ON t.id = c.maTonKho
                 WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
+                  AND p.trangThaiNoiBo IN ('DA_XUAT', 'DA_NHAN')
                   AND p.loaiXuat IN ('BAN_THUOC', 'XUAT_LE')
                   AND (? IS NULL OR k.id = ?) AND p.ngayXuat >= ? AND p.ngayXuat < ?
                 GROUP BY i.maItem, i.tenItem, i.donViCoBan
@@ -566,6 +201,7 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
                   FROM PhieuXuatKho p
                   JOIN Kho k ON k.id = p.maKhoXuat
                   WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0
+                    AND p.trangThaiNoiBo IN ('DA_XUAT', 'DA_NHAN')
                     AND p.loaiXuat IN ('TRA_NCC', 'HOAN_TRA', 'XUAT_TRA')
                     AND (? IS NULL OR k.id = ?) AND p.ngayXuat >= ? AND p.ngayXuat < ?
                   ORDER BY p.ngayXuat DESC, p.id DESC
@@ -593,6 +229,7 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
                 JOIN Kho k ON k.id = p.maKho
                 LEFT JOIN NhaCungCap ncc ON ncc.id = p.maNhaCungCap
                 WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0
+                  AND p.trangThai IN ('DA_NHAP', 'HOAN_THANH')
                   AND (? IS NULL OR k.id = ?) AND p.ngayNhap >= ? AND p.ngayNhap < ?
                 ORDER BY p.ngayNhap DESC, p.id DESC
                 """;
@@ -613,6 +250,7 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
                 JOIN Item i ON i.id = c.maItem
                 LEFT JOIN NhaCungCap ncc ON ncc.id = p.maNhaCungCap
                 WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
+                  AND p.trangThai IN ('DA_NHAP', 'HOAN_THANH')
                   AND (? IS NULL OR k.id = ?) AND p.ngayNhap >= ? AND p.ngayNhap < ?
                 ORDER BY p.ngayNhap DESC, p.id DESC, c.id
                 """;
@@ -635,6 +273,7 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
                 JOIN Kho k ON k.id = p.maKhoXuat
                 LEFT JOIN NhanVien nv ON nv.id = p.createdBy
                 WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0
+                  AND p.trangThaiNoiBo IN ('DA_XUAT', 'DA_NHAN')
                   AND (? IS NULL OR k.id = ?) AND p.ngayXuat >= ? AND p.ngayXuat < ?
                 ORDER BY p.ngayXuat DESC, p.id DESC
                 """;
@@ -654,6 +293,7 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
                 JOIN Kho k ON k.id = p.maKhoXuat
                 JOIN Item i ON i.id = c.maItem
                 WHERE k.maCoSo = ? AND k.isDeleted = 0 AND p.isDeleted = 0 AND c.isDeleted = 0
+                  AND p.trangThaiNoiBo IN ('DA_XUAT', 'DA_NHAN')
                   AND p.loaiXuat IN ('BAN_THUOC', 'XUAT_LE')
                   AND (? IS NULL OR k.id = ?) AND p.ngayXuat >= ? AND p.ngayXuat < ?
                 ORDER BY p.ngayXuat DESC, p.id DESC, c.id
@@ -753,171 +393,31 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
     }
 
     private static String text(ResultSet rs, String col) throws SQLException {
-        String value = rs.getString(col);
-        return value == null ? "" : value;
+        return ResultSetDocHoTro.text(rs, col);
     }
 
     private static BigDecimal money(ResultSet rs, String col) throws SQLException {
-        BigDecimal value = rs.getBigDecimal(col);
-        return value == null ? BigDecimal.ZERO : value;
+        return ResultSetDocHoTro.money(rs, col);
     }
 
     private static String formatTs(ResultSet rs, String col) throws SQLException {
-        Timestamp ts = rs.getTimestamp(col);
-        return ts == null ? "" : ts.toLocalDateTime().format(DT_FMT);
+        LocalDateTime dt = ResultSetDocHoTro.localDateTime(rs, col);
+        return dt == null ? "" : dt.format(DT_FMT);
     }
 
     @Override
     public List<FunctionalFoodItem> listFunctionalFoodItems(int facilityId) {
-        String sql = """
-                SELECT i.id, i.maItem, i.tenItem, ISNULL(i.donViCoBan, N'') donViCoBan,
-                       ISNULL(i.quyCachDongGoi, N'') quyCachDongGoi,
-                       ISNULL(i.giaBanMacDinh, 0) giaBanMacDinh,
-                       ISNULL((SELECT SUM(t.soLuongTon)
-                               FROM TonKho t
-                               JOIN Kho k ON k.id = t.maKho
-                               WHERE t.maItem = i.id AND k.maCoSo = ? AND k.isDeleted = 0
-                                 AND t.isDeleted = 0 AND t.hanSuDung >= CAST(GETDATE() AS DATE)), 0) stock
-                FROM Item i
-                WHERE i.isDeleted = 0 AND i.hoatDong = 1
-                  AND (i.nhomThuoc = N'Thực phẩm chức năng' OR i.thongTinThuoc LIKE N'%<entry key="thucPhamChucNang">true</entry>%')
-                ORDER BY i.tenItem
-                """;
-        List<FunctionalFoodItem> items = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    items.add(new FunctionalFoodItem(
-                            rs.getInt("id"),
-                            text(rs, "maItem"),
-                            text(rs, "tenItem"),
-                            text(rs, "donViCoBan"),
-                            text(rs, "quyCachDongGoi"),
-                            money(rs, "giaBanMacDinh"),
-                            money(rs, "stock")
-                    ));
-                }
-            }
-        } catch (SQLException ex) {
-            throw new IllegalStateException("Không thể tải danh mục thực phẩm chức năng.", ex);
-        }
-        return List.copyOf(items);
+        return new ThucPhamChucNangBaoCaoQuery(connections).listFunctionalFoodItems(facilityId);
     }
 
     @Override
     public FunctionalFoodConsultData getFunctionalFoodConsultation(int visitId, int facilityId) {
-        String headerSql = """
-                SELECT TOP 1 l.id, l.maLuotKham, b.maBenhNhan, b.ho + N' ' + b.ten AS patientName,
-                       ISNULL(b.gioiTinh, N'') gioiTinh,
-                       LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N'')))) AS doctorName,
-                       d.id AS donId, d.ngayKe, ISNULL(d.loiDanDonThuoc, N'') loiDan
-                FROM DonThuoc d
-                JOIN LuotKham l ON l.id = d.maLuotKham
-                JOIN BenhNhan b ON b.id = l.maBenhNhan
-                LEFT JOIN NhanVien nv ON nv.id = d.maBacSi
-                WHERE d.maLuotKham = ? AND d.maCoSo = ? AND d.isDeleted = 0
-                  AND (d.ghiChu = N'Tư vấn Thực phẩm chức năng'
-                       OR EXISTS (SELECT 1 FROM ChiTietDonThuoc ct JOIN Item i ON i.id = ct.maItem
-                                  WHERE ct.maDonThuoc = d.id AND ct.isDeleted = 0
-                                    AND (i.nhomThuoc = N'Thực phẩm chức năng' OR i.thongTinThuoc LIKE N'%<entry key="thucPhamChucNang">true</entry>%')))
-                ORDER BY d.id DESC
-                """;
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(headerSql)) {
-            ps.setInt(1, visitId);
-            ps.setInt(2, facilityId);
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next()) return null;
-                int donId = rs.getInt("donId");
-                String lineSql = """
-                        SELECT i.maItem, i.tenItem, ISNULL(i.donViCoBan, N'') donViCoBan,
-                               ct.soLuongKe, ISNULL(ct.donGiaKe, 0) donGiaKe,
-                               (ct.soLuongKe * ISNULL(ct.donGiaKe, 0)) thanhTien,
-                               ISNULL(ct.lieuDung, N'') lieuDung,
-                               ISNULL(ct.tanSuat, N'') tanSuat,
-                               ISNULL(ct.huongDan, N'') huongDan
-                        FROM ChiTietDonThuoc ct
-                        JOIN Item i ON i.id = ct.maItem
-                        WHERE ct.maDonThuoc = ? AND ct.isDeleted = 0
-                          AND (i.nhomThuoc = N'Thực phẩm chức năng' OR i.thongTinThuoc LIKE N'%<entry key="thucPhamChucNang">true</entry>%')
-                        ORDER BY ct.id
-                        """;
-                List<FunctionalFoodConsultLine> lines = new ArrayList<>();
-                try (var lps = lease.connection().prepareStatement(lineSql)) {
-                    lps.setInt(1, donId);
-                    try (var lrs = lps.executeQuery()) {
-                        while (lrs.next()) {
-                            lines.add(new FunctionalFoodConsultLine(
-                                    text(lrs, "maItem"),
-                                    text(lrs, "tenItem"),
-                                    text(lrs, "donViCoBan"),
-                                    money(lrs, "soLuongKe"),
-                                    money(lrs, "donGiaKe"),
-                                    money(lrs, "thanhTien"),
-                                    text(lrs, "lieuDung"),
-                                    text(lrs, "tanSuat"),
-                                    text(lrs, "huongDan")
-                            ));
-                        }
-                    }
-                }
-                Timestamp ngayKe = rs.getTimestamp("ngayKe");
-                return new FunctionalFoodConsultData(
-                        rs.getInt("id"),
-                        text(rs, "maLuotKham"),
-                        text(rs, "maBenhNhan"),
-                        text(rs, "patientName"),
-                        text(rs, "gioiTinh"),
-                        text(rs, "doctorName"),
-                        ngayKe == null ? LocalDateTime.now() : ngayKe.toLocalDateTime(),
-                        text(rs, "loiDan"),
-                        lines
-                );
-            }
-        } catch (SQLException ex) {
-            throw new IllegalStateException("Không thể tải phiếu tư vấn thực phẩm chức năng.", ex);
-        }
+        return new ThucPhamChucNangBaoCaoQuery(connections).getFunctionalFoodConsultation(visitId, facilityId);
     }
 
     @Override
     public BaoCaoKetQua getFunctionalFoodReport(int facilityId, LocalDateTime from, LocalDateTime to) {
-        String sql = """
-                SELECT d.ngayKe, l.maLuotKham, b.ho + N' ' + b.ten AS patientName,
-                       LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N'')))) AS doctorName,
-                       i.maItem, i.tenItem, ISNULL(i.donViCoBan, N'') donViCoBan,
-                       ct.soLuongKe, ISNULL(ct.donGiaKe, 0) donGiaKe,
-                       (ct.soLuongKe * ISNULL(ct.donGiaKe, 0)) thanhTien
-                FROM ChiTietDonThuoc ct
-                JOIN DonThuoc d ON d.id = ct.maDonThuoc
-                JOIN Item i ON i.id = ct.maItem
-                JOIN LuotKham l ON l.id = d.maLuotKham
-                JOIN BenhNhan b ON b.id = l.maBenhNhan
-                LEFT JOIN NhanVien nv ON nv.id = d.maBacSi
-                WHERE d.maCoSo = ? AND d.isDeleted = 0 AND ct.isDeleted = 0
-                  AND d.ngayKe >= ? AND d.ngayKe < ?
-                  AND (i.nhomThuoc = N'Thực phẩm chức năng' OR i.thongTinThuoc LIKE N'%<entry key="thucPhamChucNang">true</entry>%')
-                ORDER BY d.ngayKe DESC, ct.id DESC
-                """;
-        List<String> cols = List.of("Ngày kê", "Mã lượt khám", "Bệnh nhân", "Bác sĩ tư vấn",
-                "Mã TPCN", "Tên thực phẩm chức năng", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền");
-        return runQuery("Báo Cáo Thống Kê Thực Phẩm Chức Năng", cols, sql, ps -> {
-            ps.setInt(1, facilityId);
-            ps.setTimestamp(2, Timestamp.valueOf(from));
-            ps.setTimestamp(3, Timestamp.valueOf(to));
-        }, rs -> List.of(
-                formatTs(rs, "ngayKe"),
-                text(rs, "maLuotKham"),
-                text(rs, "patientName"),
-                text(rs, "doctorName"),
-                text(rs, "maItem"),
-                text(rs, "tenItem"),
-                text(rs, "donViCoBan"),
-                money(rs, "soLuongKe"),
-                money(rs, "donGiaKe"),
-                money(rs, "thanhTien")
-        ), 9, "Tổng giá trị tư vấn TPCN");
+        return new ThucPhamChucNangBaoCaoQuery(connections).getFunctionalFoodReport(facilityId, from, to);
     }
 
     private static String formatDate(ResultSet rs, String col) throws SQLException {

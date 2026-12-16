@@ -47,6 +47,7 @@ public class BacSiHangDoiThanhBen extends JPanel {
         // 2. Bảng hàng đợi bệnh nhân
         String[] qCols = {"Tên Bệnh Nhân", "STT"};
         queueTableModel = new DefaultTableModel(qCols, 0) {
+            // Kiểm tra ô trong bảng có cho phép sửa không
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -69,6 +70,7 @@ public class BacSiHangDoiThanhBen extends JPanel {
             private BenhNhanKhamDuLieu item;
             private boolean selected;
             private final JComponent comp = new JComponent() {
+                // Vẽ giao diện thành phần
                 @Override
                 protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
@@ -86,6 +88,7 @@ public class BacSiHangDoiThanhBen extends JPanel {
                     g2.dispose();
                 }
             };
+            // Hiển thị nội dung từng ô trong bảng
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
                 this.item = value instanceof BenhNhanKhamDuLieu ? (BenhNhanKhamDuLieu) value : null;
@@ -97,6 +100,7 @@ public class BacSiHangDoiThanhBen extends JPanel {
         // Cột số lượng / badge
         patientQueueTable.getColumnModel().getColumn(1).setMaxWidth(30);
         patientQueueTable.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
+            // Hiển thị nội dung từng ô trong bảng
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
@@ -141,6 +145,7 @@ public class BacSiHangDoiThanhBen extends JPanel {
         add(leftFooter, BorderLayout.SOUTH);
     }
 
+    // Tạo hộp chọn hộp
     private JPanel createDropdownBox(String text, Color textColor, boolean bold) {
         JPanel box = new JPanel(new BorderLayout());
         box.setBackground(Color.WHITE);
@@ -165,10 +170,12 @@ public class BacSiHangDoiThanhBen extends JPanel {
         return box;
     }
 
+    // Gán khi bệnh nhân đang chọn bộ lắng nghe sự kiện
     public void setOnPatientSelectedListener(Consumer<BenhNhanKhamDuLieu> listener) {
         this.onPatientSelected = listener;
     }
 
+    // Gán danh sách bệnh nhân
     public void setPatients(List<BenhNhanKhamDuLieu> newPatients) {
         this.patients.clear();
         if (newPatients != null) {
@@ -188,10 +195,12 @@ public class BacSiHangDoiThanhBen extends JPanel {
         }
     }
 
+    // Lấy danh sách bệnh nhân
     public List<BenhNhanKhamDuLieu> getPatients() {
         return List.copyOf(patients);
     }
 
+    // Chọn bệnh nhân
     public void selectPatient(int index) {
         if (index >= 0 && index < patients.size()) {
             patientQueueTable.setRowSelectionInterval(index, index);

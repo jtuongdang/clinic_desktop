@@ -1,8 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.patient;
 
 import vn.clinicmanagement.domain.repositories.IBenhNhanCoSoRepository;
-import vn.clinicmanagement.infrastructure.persistence.JdbcKetNoiNhaCungCap;
-import vn.clinicmanagement.infrastructure.persistence.JdbcUnitOfWork;
+import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -17,12 +16,10 @@ public final class BenhNhanCoSoRepository implements IBenhNhanCoSoRepository {
     private static final String INSERT_LINK_SQL = "INSERT INTO BenhNhanCoSo (maBenhNhan, maCoSo, createdBy) "
             + "VALUES (?, ?, ?)";
 
-    private final JdbcKetNoiNhaCungCap connections;
-    private final JdbcUnitOfWork unitOfWork;
+    private final JdbcConnectionProvider connections;
 
-    public BenhNhanCoSoRepository(JdbcKetNoiNhaCungCap connections, JdbcUnitOfWork unitOfWork) {
+    public BenhNhanCoSoRepository(JdbcConnectionProvider connections) {
         this.connections = connections;
-        this.unitOfWork = unitOfWork;
     }
 
     @Override
@@ -34,11 +31,10 @@ public final class BenhNhanCoSoRepository implements IBenhNhanCoSoRepository {
             throw new IllegalArgumentException("Patient, facility, and actor identifiers must be positive.");
         }
 
-        try (JdbcKetNoiNhaCungCap.Lease lease = connections.acquire()) {
+        try (JdbcConnectionProvider.Lease lease = connections.acquire()) {
             Connection connection = lease.connection();
             if (hasActiveLink(connection, patientId, facilityId)) return false;
             insertLink(connection, patientId, facilityId, createdBy);
-            unitOfWork.recordChanges(1);
             return true;
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể lưu liên kết người bệnh với cơ sở.", ex);

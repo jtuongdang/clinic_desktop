@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.examination.components.tabs.DonThuocYeuCauManHinh.MedicineSearchItem;
+import vn.clinicmanagement.desktop.modules.examination.components.tabs.DonThuocYeuCauDesktop.MedicineSearchItem;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -49,6 +49,7 @@ final class DonThuocAutocompleteSupport {
         suggestList.setFont(UngDungPhongChu.SMALL);
         suggestList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         suggestList.setCellRenderer(new DefaultListCellRenderer() {
+            // Hiển thị từng dòng trong danh sách
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
                 JLabel l = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
@@ -74,6 +75,7 @@ final class DonThuocAutocompleteSupport {
         attachListeners(btnBrowseDrug);
     }
 
+    // Gắn các bộ lắng nghe sự kiện
     private void attachListeners(JButton btnBrowseDrug) {
         txtDrugName.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { onQueryChanged(); }
@@ -82,6 +84,7 @@ final class DonThuocAutocompleteSupport {
         });
 
         txtDrugName.addKeyListener(new KeyAdapter() {
+            // Xử lý khi người dùng nhấn phím
             @Override
             public void keyPressed(KeyEvent e) {
                 if (!suggestPopup.isShowing()) {
@@ -118,6 +121,7 @@ final class DonThuocAutocompleteSupport {
         });
 
         suggestList.addMouseListener(new MouseAdapter() {
+            // Xử lý khi người dùng nhấn chuột
             @Override
             public void mouseClicked(MouseEvent e) {
                 MedicineSearchItem item = suggestList.getSelectedValue();
@@ -132,6 +136,7 @@ final class DonThuocAutocompleteSupport {
         }
     }
 
+    // Hiển thị tất cả
     void showAll() {
         suggestListModel.clear();
         for (MedicineSearchItem item : allMedicines) {
@@ -145,6 +150,7 @@ final class DonThuocAutocompleteSupport {
         }
     }
 
+    // Gán thuốc nội dung chữ programmatically
     void setDrugTextProgrammatically(String text) {
         settingTextProgrammatically = true;
         try {
@@ -154,12 +160,14 @@ final class DonThuocAutocompleteSupport {
         }
     }
 
+    // Ẩn bật lên
     void hidePopup() {
         if (suggestPopup.isShowing()) {
             suggestPopup.setVisible(false);
         }
     }
 
+    // Đổ dữ liệu vào cho tìm kiếm minh họa
     void populateForSearchDemo(String query) {
         settingTextProgrammatically = true;
         try {
@@ -180,10 +188,12 @@ final class DonThuocAutocompleteSupport {
         }
     }
 
+    // Lấy suggest bật lên
     JPopupMenu getSuggestPopup() {
         return suggestPopup;
     }
 
+    // Xử lý sự kiện truy vấn thay đổi
     private void onQueryChanged() {
         if (settingTextProgrammatically) return;
         SwingUtilities.invokeLater(() -> {
@@ -215,6 +225,7 @@ final class DonThuocAutocompleteSupport {
         });
     }
 
+    // Lọc medicines
     private List<MedicineSearchItem> filterMedicines(String query) {
         String cleanQuery = removeAccents(query.trim().toLowerCase());
         List<MedicineSearchItem> result = new ArrayList<>();
@@ -228,6 +239,7 @@ final class DonThuocAutocompleteSupport {
         return result;
     }
 
+    // Xóa accents
     private static String removeAccents(String text) {
         if (text == null) return "";
         String normalized = Normalizer.normalize(text, Normalizer.Form.NFD);

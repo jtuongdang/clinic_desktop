@@ -10,6 +10,10 @@ import java.util.List;
  */
 public interface IKhoBaoCaoDuLieuNguon {
     List<TonKho> getBatches(Integer warehouseId);
+    default List<TonKho> getBatches(Integer warehouseId, Integer facilityId) {
+        return getBatches(warehouseId);
+    }
+
     MatHang getItemById(int itemId);
     List<MatHang> getAllItems();
 }

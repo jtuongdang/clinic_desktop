@@ -1,0 +1,67 @@
+OPEN-04 — Mẫu in riêng phiếu thu và phiếu hoàn — 12/12/2026
+
+Môi trường
+JDK 17, Maven và java.awt.headless=true. Không tạo cửa sổ Swing.
+SQL Server 2022 qua loopback trong container QA riêng.
+Lớp phân quyền và repository nhân sự, phân công và chứng từ chạy thật qua JDBC.
+Tác nhân kiểm thử dùng phiên mô phỏng; mọi dữ liệu chứng từ, bệnh nhân và cơ sở dùng cho ảnh đều là fixture QA.
+
+Lệnh tái chạy
+Dùng DB_URL trỏ vào database clinic_qa_* trên loopback, DB_USERNAME và DB_PASSWORD dành cho QA.
+Đã chạy CLI migration trước khi nạp fixture. DB_CONNECTION_STRING không được đặt.
+mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true -Dclinic.qa.sql.enabled=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=PhieuTaiChinhInSqlServerTest,BaoCaoPhieuTaiChinhSqlServerTest,PhieuBaoCaoRepositoryTest,BaoCaoQuanLyPhieuTest -Dclinic.qa.voucher.evidence="$PWD/docs/qa/evidence" -pl clinic-desktop -am test
+
+Đối soát SQL trực tiếp từ fixture của lượt đạt cuối
+QA_DATABASE|SQL_VERSION|APPLIED_MIGRATIONS
+-----------|-----------|------------------
+clinic_qa_voucher_print_20261212|16.0.4225.2|34
+HOA_DON|LUOT_KHAM|TONG_HOA_DON|MA_BN
+-------|---------|------------|-----
+HD-QA-D4800C|26|500001.00|BN-QA-D4800C
+MA_PHIEU|NGAY_GIO|SO_TIEN|HINH_THUC
+--------|--------|-------|---------
+PT-40|2026-12-12 09:15:20|325000.75|CHUYEN_KHOAN
+PT-41|2026-12-12 09:25:20|175000.25|TIEN_MAT
+HT-40|2026-12-12 10:35:10|45000.50|CHUYEN_KHOAN
+HT-41|2026-12-12 10:45:10|10000.25|TIEN_MAT
+
+Ảnh đầu ra
+mau-phieu-thu-qa.png — nguồn SQL PT-40, 325.000,75 ₫.
+mau-phieu-hoan-qa.png — nguồn SQL HT-40, 45.000,50 ₫.
+PNG 1050 × 1488, dựng từ chính Printable của ứng dụng trên giấy A5 dọc.
+Test kiểm tra trang đầu có nội dung, không có trang kế tiếp và mực nằm trong lề.
+Đã xem lại nội dung và phân vùng tiêu đề, số tiền, chi tiết và khu vực ký của hai mẫu.
+04752448015541da1177693372ef624025a133ee839375ce496a03346c38c3b3  docs/qa/evidence/mau-phieu-thu-qa.png
+624710533110c4b4d1f939534b8acf64329a144dc5a9093960f7c8119346105f  docs/qa/evidence/mau-phieu-hoan-qa.png
+
+Ca mới của PhieuTaiChinhInSqlServerTest
+1. Phiếu thu đợt 1 và 2 đối chiếu đúng số phiếu, nguồn tiền, ngày giờ, bệnh nhân, hóa đơn, lượt khám, khoa, cơ sở, thu ngân và ghi chú.
+2. Hai khoản hoàn giữ đúng lý do và số tiền. Bố cục không vượt lề khi lý do dài.
+3. ADMIN có đủ quyền tại khoa khác hoặc cơ sở khác không xem/in được mã phiếu ngoài phạm vi.
+4. Quyền XEM cho phép xem riêng cả hai loại, thiếu IN bị từ chối khi chuẩn bị in.
+5. Đổi mã phiên hoặc thu hồi quyền IN sau khi xem, chuẩn bị in bị chặn. Quyền thử nghiệm được khôi phục sau ca.
+6. Phiếu xóa mềm, sai liên kết bệnh nhân, ID không tồn tại và sai loại đều bị chặn.
+7. Kích hoạt nút Xem Phiếu In của bảng headless sau khi lọc phiếu thu và sắp xếp phiếu hoàn. Đọc đúng ID qua JDBC ngoài EDT.
+
+Retest
+Lượt đầu có sáu ca mới đạt. Khi bổ sung ca kích hoạt nút, fixture danh mục thiếu category bắt buộc và lỗi trước thao tác.
+Đã thêm category "Viện phí" cho fixture, chạy lại toàn bộ bộ kiểm thử tập trung.
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.059 s -- in vn.clinicmanagement.infrastructure.persistence.reports.PhieuBaoCaoRepositoryTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.416 s -- in vn.clinicmanagement.infrastructure.persistence.reports.BaoCaoPhieuTaiChinhSqlServerTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.162 s -- in vn.clinicmanagement.desktop.modules.print.billing.PhieuTaiChinhInSqlServerTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.340 s -- in vn.clinicmanagement.desktop.modules.reports.BaoCaoQuanLyPhieuTest
+[INFO] BUILD SUCCESS
+Tổng tập trung 28 đạt, 0 lỗi, 0 bỏ qua.
+
+Hồi quy
+mvn -o -B -Daether.syncContext.named.factory=noop -Djava.awt.headless=true clean verify
+Theo thứ tự Domain, Application, Infrastructure, Desktop.
+[INFO] Tests run: 240, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 631, Failures: 0, Errors: 0, Skipped: 0
+[WARNING] Tests run: 184, Failures: 0, Errors: 0, Skipped: 26
+[WARNING] Tests run: 380, Failures: 0, Errors: 0, Skipped: 13
+[INFO] BUILD SUCCESS
+Tổng hồi quy 1.435 test, 1.396 đạt, 39 bỏ qua, 0 failure và 0 error.
+Các ca SQL opt-in chạy riêng trong bộ tập trung.
+
+Hộp thoại in native, hủy lệnh từ hộp thoại và máy in vật lý chưa chạy.

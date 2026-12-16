@@ -6,8 +6,10 @@ import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.util.function.Consumer;
 
-/** Menu tạo phiếu nhà thuốc, chia nhóm và thứ tự theo ảnh thiết kế. */
+/** Các loại phiếu có luồng xử lý tại kho nhà thuốc. */
 public final class NhaThuocTaoPhieuMenu extends JPopupMenu {
+    public static final String NHAP_NCC = "Nhập Thuốc Từ Nhà Cung Cấp";
+    public static final String XUAT_LE = "Xuất Thuốc Cho Khách Hàng";
     private static final int CHIEU_RONG = 246;
     private static final int CHIEU_CAO_DONG = 19;
     private static final Font CHU_MUC = new Font("Arial", Font.PLAIN, 12);
@@ -19,23 +21,9 @@ public final class NhaThuocTaoPhieuMenu extends JPopupMenu {
         setFocusable(true);
         getAccessibleContext().setAccessibleName("Tạo phiếu nhà thuốc");
         addGroup("Nhà Cung Cấp");
-        addItem("Nhập Thuốc Từ Nhà Cung Cấp", khiChonLoaiPhieu);
-        addItem("Xuất Trả Thuốc Cho Nhà Cung Cấp", khiChonLoaiPhieu);
-        addGroup("Kho Tổng");
-        addItem("Nhập Thuốc/Vật Tư Từ Kho Tổng", khiChonLoaiPhieu);
-        addItem("Xuất Trả Thuốc/Vật Tư Cho Kho Tổng", khiChonLoaiPhieu);
-        addGroup("Kho Khác");
-        addItem("Nhập Từ Kho Khác", khiChonLoaiPhieu);
-        addItem("Xuất Trả Thuốc đến Kho Khác", khiChonLoaiPhieu);
+        addItem(NHAP_NCC, khiChonLoaiPhieu);
         addGroup("Khách Hàng");
-        addItem("Xuất Thuốc Cho Khách Hàng", khiChonLoaiPhieu);
-        addItem("Nhập Trả Thuốc Từ Khách Hàng", khiChonLoaiPhieu);
-        addGroup("Kho Nhà Thuốc");
-        addItem("Nhập Bù", khiChonLoaiPhieu);
-        addItem("Xuất Thanh Lý", khiChonLoaiPhieu);
-        addItem("Xuất Kiểm Nghiệm", khiChonLoaiPhieu);
-        addItem("Xuất Hủy (Mất/Hỏng/Vỡ)", khiChonLoaiPhieu);
-        addItem("Xuất Khác", khiChonLoaiPhieu);
+        addItem(XUAT_LE, khiChonLoaiPhieu);
     }
 
     /** Tiêu đề nhóm là nhãn, không thể chọn như một loại phiếu. */
@@ -74,6 +62,7 @@ public final class NhaThuocTaoPhieuMenu extends JPopupMenu {
         add(item);
     }
 
+    // Tính kích thước dòng
     private static void sizeRow(JComponent row) {
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.setPreferredSize(new Dimension(CHIEU_RONG - 2, CHIEU_CAO_DONG));
