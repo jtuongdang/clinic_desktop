@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.service;
 
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository;
@@ -32,25 +32,25 @@ import java.util.Optional;
  */
 public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
 
-    private static final String CATALOG_SELECT =
+    private static final String DANH_MUC_CHON =
             "SELECT id, maDichVu, tenDichVu, loaiDichVu, nhomDichVu, donGia, giaBHYT, hoatDong, moTa " +
             "FROM DanhMucDichVu WHERE isDeleted = 0";
 
-    private static final String ORDER_SELECT =
+    private static final String CHI_DINH_CHON =
             "SELECT id, maLuotKham, maDichVu, maBacSiChiDinh, maPhongThucHien, bacSiThucHien, " +
             "soLuong, donGia, trangThai, ketQua, ketLuan, danhSachHinhAnhUrl, " +
             "thoiGianChiDinh, thoiGianThucHien, thoiGianTraKetQua, version, createdAt, createdBy, updatedAt, updatedBy " +
             "FROM ChiDinhDichVu WHERE isDeleted = 0";
 
-    private static final String LAB_RESULT_SELECT =
+    private static final String XET_NGHIEM_KET_QUA_CHON =
             "SELECT id, maChiDinhDichVu, tenChiSo, giaTri, donViDo, khoangThamChieu, danhGia, " +
             "version, createdAt, createdBy, updatedAt, updatedBy " +
             "FROM ChiTietKetQuaXetNghiem WHERE isDeleted = 0";
 
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public ChiDinhDichVuRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections, "connections");
     }
 
     @Override
@@ -61,17 +61,17 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
                 JOIN dbo.DichVuCauHinh c ON c.maDichVu = o.maDichVu
                 WHERE o.id = ? AND o.isDeleted = 0
                 """;
-        try (var lease = connections.acquire(); var statement = lease.connection().prepareStatement(sql)) {
-            statement.setInt(1, orderId);
-            try (var result = statement.executeQuery()) {
-                if (!result.next()) return ThietLapThucHienDichVu.MAC_DINH;
-                var settings = DichVuCauHinhRepository.decode(result.getString(1));
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire(); var cauLenh = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            cauLenh.setInt(1, orderId);
+            try (var ketQua2 = cauLenh.executeQuery()) {
+                if (!ketQua2.next()) return ThietLapThucHienDichVu.MAC_DINH;
+                var caiDat = DichVuCauHinhRepository.decode(ketQua2.getString(1));
                 return new ThietLapThucHienDichVu(
-                        Boolean.parseBoolean(settings.get("blockCancellation")),
-                        Boolean.parseBoolean(settings.get("noSeparateResult")),
-                        settings.get("labUnit"), settings.get("labNormalText"),
-                        settings.get("clsReportInstructions"), settings.get("clsResultFormat"),
-                        settings.get("clsConclusionTemplate"));
+                        Boolean.parseBoolean(caiDat.get("blockCancellation")),
+                        Boolean.parseBoolean(caiDat.get("noSeparateResult")),
+                        caiDat.get("labUnit"), caiDat.get("labNormalText"),
+                        caiDat.get("clsReportInstructions"), caiDat.get("clsResultFormat"),
+                        caiDat.get("clsConclusionTemplate"));
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không đọc được cấu hình thực hiện dịch vụ.", ex);
@@ -83,7 +83,7 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
      */
     @Override
     public List<DanhMucDichVu> searchDichVu(String keyword, LoaiDichVu loaiDichVu) {
-        StringBuilder sql = new StringBuilder(CATALOG_SELECT);
+        StringBuilder sql = new StringBuilder(DANH_MUC_CHON);
         sql.append(" AND hoatDong = 1");
         List<Object> params = new ArrayList<>();
 
@@ -98,29 +98,29 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
 
         if (keyword != null && !keyword.isBlank()) {
             sql.append(" AND (LOWER(tenDichVu) LIKE ? OR LOWER(maDichVu) LIKE ? OR LOWER(COALESCE(nhomDichVu, '')) LIKE ?)");
-            String pattern = "%" + keyword.trim().toLowerCase() + "%";
-            params.add(pattern);
-            params.add(pattern);
-            params.add(pattern);
+            String mau = "%" + keyword.trim().toLowerCase() + "%";
+            params.add(mau);
+            params.add(mau);
+            params.add(mau);
         }
 
         sql.append(" ORDER BY id ASC");
 
-        List<DanhMucDichVu> list = new ArrayList<>();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql.toString())) {
+        List<DanhMucDichVu> danhSach = new ArrayList<>();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql.toString())) {
             for (int i = 0; i < params.size(); i++) {
-                ps.setObject(i + 1, params.get(i));
+                lenhTruyVan.setObject(i + 1, params.get(i));
             }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    list.add(mapDanhMucDichVu(rs));
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    danhSach.add(mapDanhMucDichVu(ketQuaTruyVan));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Lỗi truy vấn danh mục dịch vụ.", ex);
         }
-        return list;
+        return danhSach;
     }
 
     /**
@@ -128,13 +128,13 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
      */
     @Override
     public Optional<DanhMucDichVu> getDichVuById(int maDichVu) {
-        String sql = CATALOG_SELECT + " AND id = ?";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, maDichVu);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(mapDanhMucDichVu(rs));
+        String sql = DANH_MUC_CHON + " AND id = ?";
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, maDichVu);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    return Optional.of(mapDanhMucDichVu(ketQuaTruyVan));
                 }
             }
         } catch (SQLException ex) {
@@ -151,34 +151,34 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
                     + "bacSiThucHien, soLuong, donGia, trangThai, ketQua, ketLuan, danhSachHinhAnhUrl, "
                     + "thoiGianChiDinh, thoiGianThucHien, thoiGianTraKetQua, createdBy) "
                     + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            try (JdbcConnectionProvider.Lease lease = connections.acquire();
-                 PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-                ps.setInt(1, chiDinh.getMaLuotKham());
-                ps.setInt(2, chiDinh.getMaDichVu());
-                ps.setInt(3, chiDinh.getMaBacSiChiDinh());
-                ps.setObject(4, chiDinh.getMaPhongThucHien(), Types.INTEGER);
-                ps.setObject(5, chiDinh.getBacSiThucHien(), Types.INTEGER);
-                ps.setBigDecimal(6, chiDinh.getSoLuong() != null ? chiDinh.getSoLuong() : BigDecimal.ONE);
-                ps.setBigDecimal(7, chiDinh.getDonGia() != null ? chiDinh.getDonGia() : BigDecimal.ZERO);
-                ps.setString(8, chiDinh.getTrangThai() != null
+            try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+                 PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+                lenhTruyVan.setInt(1, chiDinh.getMaLuotKham());
+                lenhTruyVan.setInt(2, chiDinh.getMaDichVu());
+                lenhTruyVan.setInt(3, chiDinh.getMaBacSiChiDinh());
+                lenhTruyVan.setObject(4, chiDinh.getMaPhongThucHien(), Types.INTEGER);
+                lenhTruyVan.setObject(5, chiDinh.getBacSiThucHien(), Types.INTEGER);
+                lenhTruyVan.setBigDecimal(6, chiDinh.getSoLuong() != null ? chiDinh.getSoLuong() : BigDecimal.ONE);
+                lenhTruyVan.setBigDecimal(7, chiDinh.getDonGia() != null ? chiDinh.getDonGia() : BigDecimal.ZERO);
+                lenhTruyVan.setString(8, chiDinh.getTrangThai() != null
                         ? chiDinh.getTrangThai().name() : TrangThaiChiDinhDichVu.DA_CHI_DINH.name());
-                ps.setString(9, chiDinh.getKetQua());
-                ps.setString(10, chiDinh.getKetLuan());
-                ps.setString(11, chiDinh.getDanhSachHinhAnhUrl());
-                LocalDateTime orderedAt = chiDinh.getThoiGianChiDinh() != null
+                lenhTruyVan.setString(9, chiDinh.getKetQua());
+                lenhTruyVan.setString(10, chiDinh.getKetLuan());
+                lenhTruyVan.setString(11, chiDinh.getDanhSachHinhAnhUrl());
+                LocalDateTime daChiDinhTai = chiDinh.getThoiGianChiDinh() != null
                         ? chiDinh.getThoiGianChiDinh() : LocalDateTime.now();
-                ps.setTimestamp(12, Timestamp.valueOf(orderedAt));
-                ps.setTimestamp(13, chiDinh.getThoiGianThucHien() != null
+                lenhTruyVan.setTimestamp(12, Timestamp.valueOf(daChiDinhTai));
+                lenhTruyVan.setTimestamp(13, chiDinh.getThoiGianThucHien() != null
                         ? Timestamp.valueOf(chiDinh.getThoiGianThucHien()) : null);
-                ps.setTimestamp(14, chiDinh.getThoiGianTraKetQua() != null
+                lenhTruyVan.setTimestamp(14, chiDinh.getThoiGianTraKetQua() != null
                         ? Timestamp.valueOf(chiDinh.getThoiGianTraKetQua()) : null);
-                ps.setObject(15, chiDinh.getCreatedBy(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        chiDinh.setId(rs.getInt(1));
+                lenhTruyVan.setObject(15, chiDinh.getCreatedBy(), Types.INTEGER);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) {
+                        chiDinh.setId(ketQuaTruyVan.getInt(1));
                     }
                 }
-                assignLabSpecimenMetadataIfNeeded(lease.connection(), chiDinh.getId(), chiDinh.getMaLuotKham(), chiDinh.getMaDichVu());
+                assignLabSpecimenMetadataIfNeeded(phienMuonKetNoi.connection(), chiDinh.getId(), chiDinh.getMaLuotKham(), chiDinh.getMaDichVu());
             } catch (SQLException ex) {
                 throw new IllegalStateException("Không thể lưu chỉ định dịch vụ.", ex);
             }
@@ -189,24 +189,24 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
                 + "trangThai = ?, ketQua = ?, ketLuan = ?, danhSachHinhAnhUrl = ?, thoiGianThucHien = ?, "
                 + "thoiGianTraKetQua = ?, updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
                 + "WHERE id = ? AND isDeleted = 0";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setObject(1, chiDinh.getMaPhongThucHien(), Types.INTEGER);
-            ps.setObject(2, chiDinh.getBacSiThucHien(), Types.INTEGER);
-            ps.setBigDecimal(3, chiDinh.getSoLuong() != null ? chiDinh.getSoLuong() : BigDecimal.ONE);
-            ps.setBigDecimal(4, chiDinh.getDonGia() != null ? chiDinh.getDonGia() : BigDecimal.ZERO);
-            ps.setString(5, chiDinh.getTrangThai() != null
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setObject(1, chiDinh.getMaPhongThucHien(), Types.INTEGER);
+            lenhTruyVan.setObject(2, chiDinh.getBacSiThucHien(), Types.INTEGER);
+            lenhTruyVan.setBigDecimal(3, chiDinh.getSoLuong() != null ? chiDinh.getSoLuong() : BigDecimal.ONE);
+            lenhTruyVan.setBigDecimal(4, chiDinh.getDonGia() != null ? chiDinh.getDonGia() : BigDecimal.ZERO);
+            lenhTruyVan.setString(5, chiDinh.getTrangThai() != null
                     ? chiDinh.getTrangThai().name() : TrangThaiChiDinhDichVu.DA_CHI_DINH.name());
-            ps.setString(6, chiDinh.getKetQua());
-            ps.setString(7, chiDinh.getKetLuan());
-            ps.setString(8, chiDinh.getDanhSachHinhAnhUrl());
-            ps.setTimestamp(9, chiDinh.getThoiGianThucHien() != null
+            lenhTruyVan.setString(6, chiDinh.getKetQua());
+            lenhTruyVan.setString(7, chiDinh.getKetLuan());
+            lenhTruyVan.setString(8, chiDinh.getDanhSachHinhAnhUrl());
+            lenhTruyVan.setTimestamp(9, chiDinh.getThoiGianThucHien() != null
                     ? Timestamp.valueOf(chiDinh.getThoiGianThucHien()) : null);
-            ps.setTimestamp(10, chiDinh.getThoiGianTraKetQua() != null
+            lenhTruyVan.setTimestamp(10, chiDinh.getThoiGianTraKetQua() != null
                     ? Timestamp.valueOf(chiDinh.getThoiGianTraKetQua()) : null);
-            ps.setObject(11, chiDinh.getUpdatedBy(), Types.INTEGER);
-            ps.setInt(12, chiDinh.getId());
-            ps.executeUpdate();
+            lenhTruyVan.setObject(11, chiDinh.getUpdatedBy(), Types.INTEGER);
+            lenhTruyVan.setInt(12, chiDinh.getId());
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể cập nhật chỉ định dịch vụ.", ex);
         }
@@ -215,26 +215,26 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
     @Override
     public List<ChiDinhDichVu> getByLuotKham(int maLuotKham) {
         if (maLuotKham <= 0) return List.of();
-        String sql = ORDER_SELECT + " AND maLuotKham = ? ORDER BY thoiGianChiDinh DESC, id DESC";
-        List<ChiDinhDichVu> orders = new ArrayList<>();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, maLuotKham);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    orders.add(mapChiDinhDichVu(rs));
+        String sql = CHI_DINH_CHON + " AND maLuotKham = ? ORDER BY thoiGianChiDinh DESC, id DESC";
+        List<ChiDinhDichVu> cacChiDinh = new ArrayList<>();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, maLuotKham);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacChiDinh.add(mapChiDinhDichVu(ketQuaTruyVan));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải danh sách chỉ định theo lượt khám.", ex);
         }
-        return orders;
+        return cacChiDinh;
     }
 
     /** Kiểm tra cùng phạm vi với hàng đợi Khám Bệnh và phân biệt lượt rỗng với lượt ngoài quyền. */
     public Optional<List<ChiDinhDichVu>> getByAuthorizedExamVisit(int visitId, PhanQuyenNguCanh context) {
-        boolean doctor = "DOCTOR".equalsIgnoreCase(context.roleCode());
-        if (!doctor && !"ADMIN".equalsIgnoreCase(context.roleCode())) return Optional.empty();
+        boolean bacSi = "DOCTOR".equalsIgnoreCase(context.maVaiTro());
+        if (!bacSi && !"ADMIN".equalsIgnoreCase(context.maVaiTro())) return Optional.empty();
 
         String sql = """
                 SELECT o.* FROM dbo.LuotKham l
@@ -250,20 +250,20 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
                   )
                 ORDER BY o.thoiGianChiDinh DESC, o.id DESC
                 """;
-        try (var lease = connections.acquire(); var statement = lease.connection().prepareStatement(sql)) {
-            statement.setInt(1, visitId);
-            statement.setInt(2, context.facilityId());
-            statement.setInt(3, doctor ? 1 : 0);
-            statement.setInt(4, context.departmentId());
-            statement.setInt(5, context.employeeId());
-            statement.setInt(6, context.employeeId());
-            try (var result = statement.executeQuery()) {
-                if (!result.next()) return Optional.empty();
-                List<ChiDinhDichVu> orders = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire(); var cauLenh = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            cauLenh.setInt(1, visitId);
+            cauLenh.setInt(2, context.idCoSo());
+            cauLenh.setInt(3, bacSi ? 1 : 0);
+            cauLenh.setInt(4, context.idKhoa());
+            cauLenh.setInt(5, context.idNhanVien());
+            cauLenh.setInt(6, context.idNhanVien());
+            try (var ketQua2 = cauLenh.executeQuery()) {
+                if (!ketQua2.next()) return Optional.empty();
+                List<ChiDinhDichVu> cacChiDinh = new ArrayList<>();
                 do {
-                    if (result.getObject("id") != null) orders.add(mapChiDinhDichVu(result));
-                } while (result.next());
-                return Optional.of(orders);
+                    if (ketQua2.getObject("id") != null) cacChiDinh.add(mapChiDinhDichVu(ketQua2));
+                } while (ketQua2.next());
+                return Optional.of(cacChiDinh);
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải chỉ định trong phạm vi khám bệnh.", ex);
@@ -273,35 +273,35 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
     @Override
     public List<ChiTietKetQuaXetNghiem> getKetQuaByChiDinh(int maChiDinh) {
         if (maChiDinh <= 0) return List.of();
-        String sql = LAB_RESULT_SELECT + " AND maChiDinhDichVu = ? ORDER BY id ASC";
-        List<ChiTietKetQuaXetNghiem> results = new ArrayList<>();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, maChiDinh);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    results.add(mapKetQuaXetNghiem(rs));
+        String sql = XET_NGHIEM_KET_QUA_CHON + " AND maChiDinhDichVu = ? ORDER BY id ASC";
+        List<ChiTietKetQuaXetNghiem> cacKetQua = new ArrayList<>();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, maChiDinh);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacKetQua.add(mapKetQuaXetNghiem(ketQuaTruyVan));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải chi tiết kết quả xét nghiệm.", ex);
         }
-        return results;
+        return cacKetQua;
     }
 
     @Override
     public void saveKetQua(ChiTietKetQuaXetNghiem ketQua) {
         if (ketQua == null) return;
         if (ketQua.getId() == null || ketQua.getId() <= 0) {
-            String findSql = "SELECT TOP 1 id FROM ChiTietKetQuaXetNghiem "
+            String sqlTim = "SELECT TOP 1 id FROM ChiTietKetQuaXetNghiem "
                     + "WHERE maChiDinhDichVu = ? AND tenChiSo = ? AND isDeleted = 0 ORDER BY id ASC";
-            try (JdbcConnectionProvider.Lease lease = connections.acquire();
-                 PreparedStatement findPs = lease.connection().prepareStatement(findSql)) {
-                findPs.setInt(1, ketQua.getMaChiDinhDichVu());
-                findPs.setString(2, ketQua.getTenChiSo());
-                try (ResultSet findRs = findPs.executeQuery()) {
-                    if (findRs.next()) {
-                        ketQua.setId(findRs.getInt(1));
+            try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+                 PreparedStatement lenhTim = phienMuonKetNoi.connection().prepareStatement(sqlTim)) {
+                lenhTim.setInt(1, ketQua.getMaChiDinhDichVu());
+                lenhTim.setString(2, ketQua.getTenChiSo());
+                try (ResultSet ketQuaTim = lenhTim.executeQuery()) {
+                    if (ketQuaTim.next()) {
+                        ketQua.setId(ketQuaTim.getInt(1));
                     }
                 }
             } catch (SQLException ignored) {}
@@ -309,18 +309,18 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
         if (ketQua.getId() == null || ketQua.getId() <= 0) {
             String sql = "INSERT INTO ChiTietKetQuaXetNghiem (maChiDinhDichVu, tenChiSo, giaTri, donViDo, "
                     + "khoangThamChieu, danhGia, createdBy) OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?)";
-            try (JdbcConnectionProvider.Lease lease = connections.acquire();
-                 PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-                ps.setInt(1, ketQua.getMaChiDinhDichVu());
-                ps.setString(2, ketQua.getTenChiSo());
-                ps.setString(3, ketQua.getGiaTri());
-                ps.setString(4, ketQua.getDonViDo());
-                ps.setString(5, ketQua.getKhoangThamChieu());
-                ps.setString(6, ketQua.getDanhGia());
-                ps.setObject(7, ketQua.getCreatedBy(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        ketQua.setId(rs.getInt(1));
+            try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+                 PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+                lenhTruyVan.setInt(1, ketQua.getMaChiDinhDichVu());
+                lenhTruyVan.setString(2, ketQua.getTenChiSo());
+                lenhTruyVan.setString(3, ketQua.getGiaTri());
+                lenhTruyVan.setString(4, ketQua.getDonViDo());
+                lenhTruyVan.setString(5, ketQua.getKhoangThamChieu());
+                lenhTruyVan.setString(6, ketQua.getDanhGia());
+                lenhTruyVan.setObject(7, ketQua.getCreatedBy(), Types.INTEGER);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) {
+                        ketQua.setId(ketQuaTruyVan.getInt(1));
                     }
                 }
             } catch (SQLException ex) {
@@ -332,16 +332,16 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
         String sql = "UPDATE ChiTietKetQuaXetNghiem SET tenChiSo = ?, giaTri = ?, donViDo = ?, "
                 + "khoangThamChieu = ?, danhGia = ?, updatedAt = SYSDATETIME(), updatedBy = ?, version = version + 1 "
                 + "WHERE id = ? AND isDeleted = 0";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setString(1, ketQua.getTenChiSo());
-            ps.setString(2, ketQua.getGiaTri());
-            ps.setString(3, ketQua.getDonViDo());
-            ps.setString(4, ketQua.getKhoangThamChieu());
-            ps.setString(5, ketQua.getDanhGia());
-            ps.setObject(6, ketQua.getUpdatedBy() != null ? ketQua.getUpdatedBy() : ketQua.getCreatedBy(), Types.INTEGER);
-            ps.setInt(7, ketQua.getId());
-            ps.executeUpdate();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setString(1, ketQua.getTenChiSo());
+            lenhTruyVan.setString(2, ketQua.getGiaTri());
+            lenhTruyVan.setString(3, ketQua.getDonViDo());
+            lenhTruyVan.setString(4, ketQua.getKhoangThamChieu());
+            lenhTruyVan.setString(5, ketQua.getDanhGia());
+            lenhTruyVan.setObject(6, ketQua.getUpdatedBy() != null ? ketQua.getUpdatedBy() : ketQua.getCreatedBy(), Types.INTEGER);
+            lenhTruyVan.setInt(7, ketQua.getId());
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể cập nhật chi tiết kết quả xét nghiệm.", ex);
         }
@@ -350,13 +350,13 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
     @Override
     public Optional<ChiDinhDichVu> getById(int id) {
         if (id <= 0) return Optional.empty();
-        String sql = ORDER_SELECT + " AND id = ?";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(mapChiDinhDichVu(rs));
+        String sql = CHI_DINH_CHON + " AND id = ?";
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, id);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    return Optional.of(mapChiDinhDichVu(ketQuaTruyVan));
                 }
             }
         } catch (SQLException ex) {
@@ -450,64 +450,64 @@ public final class ChiDinhDichVuRepository implements IChiDinhDichVuRepository {
                 + "    ORDER BY c2.id DESC"
                 + ") grp "
                 + "WHERE cd.id = ? AND cd.maDichVu = ?";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, visitId);
-            ps.setInt(2, orderId);
-            ps.setInt(3, orderId);
-            ps.setInt(4, serviceId);
-            ps.executeUpdate();
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, visitId);
+            lenhTruyVan.setInt(2, orderId);
+            lenhTruyVan.setInt(3, orderId);
+            lenhTruyVan.setInt(4, serviceId);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ignored) {}
     }
 
     private static ChiDinhDichVu mapChiDinhDichVu(ResultSet rs) throws SQLException {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(rs.getInt("id"));
-        order.setMaLuotKham(rs.getInt("maLuotKham"));
-        order.setMaDichVu(rs.getInt("maDichVu"));
-        order.setMaBacSiChiDinh(rs.getInt("maBacSiChiDinh"));
-        order.setMaPhongThucHien((Integer) rs.getObject("maPhongThucHien"));
-        order.setBacSiThucHien((Integer) rs.getObject("bacSiThucHien"));
-        order.setSoLuong(rs.getBigDecimal("soLuong") != null ? rs.getBigDecimal("soLuong") : BigDecimal.ONE);
-        order.setDonGia(rs.getBigDecimal("donGia") != null ? rs.getBigDecimal("donGia") : BigDecimal.ZERO);
-        String statusStr = rs.getString("trangThai");
-        if (statusStr != null && !statusStr.isBlank()) {
+        ChiDinhDichVu chiDinh2 = new ChiDinhDichVu();
+        chiDinh2.setId(rs.getInt("id"));
+        chiDinh2.setMaLuotKham(rs.getInt("maLuotKham"));
+        chiDinh2.setMaDichVu(rs.getInt("maDichVu"));
+        chiDinh2.setMaBacSiChiDinh(rs.getInt("maBacSiChiDinh"));
+        chiDinh2.setMaPhongThucHien((Integer) rs.getObject("maPhongThucHien"));
+        chiDinh2.setBacSiThucHien((Integer) rs.getObject("bacSiThucHien"));
+        chiDinh2.setSoLuong(rs.getBigDecimal("soLuong") != null ? rs.getBigDecimal("soLuong") : BigDecimal.ONE);
+        chiDinh2.setDonGia(rs.getBigDecimal("donGia") != null ? rs.getBigDecimal("donGia") : BigDecimal.ZERO);
+        String trangThaiChuoi = rs.getString("trangThai");
+        if (trangThaiChuoi != null && !trangThaiChuoi.isBlank()) {
             try {
-                order.setTrangThai(TrangThaiChiDinhDichVu.valueOf(statusStr.trim().toUpperCase(Locale.ROOT)));
+                chiDinh2.setTrangThai(TrangThaiChiDinhDichVu.valueOf(trangThaiChuoi.trim().toUpperCase(Locale.ROOT)));
             } catch (IllegalArgumentException ignored) {
-                order.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+                chiDinh2.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
             }
         }
-        order.setKetQua(rs.getString("ketQua"));
-        order.setKetLuan(rs.getString("ketLuan"));
-        order.setDanhSachHinhAnhUrl(rs.getString("danhSachHinhAnhUrl"));
-        order.setThoiGianChiDinh(localDateTime(rs, "thoiGianChiDinh"));
-        order.setThoiGianThucHien(localDateTime(rs, "thoiGianThucHien"));
-        order.setThoiGianTraKetQua(localDateTime(rs, "thoiGianTraKetQua"));
-        order.setVersion(rs.getLong("version"));
-        order.setCreatedAt(localDateTime(rs, "createdAt"));
+        chiDinh2.setKetQua(rs.getString("ketQua"));
+        chiDinh2.setKetLuan(rs.getString("ketLuan"));
+        chiDinh2.setDanhSachHinhAnhUrl(rs.getString("danhSachHinhAnhUrl"));
+        chiDinh2.setThoiGianChiDinh(localDateTime(rs, "thoiGianChiDinh"));
+        chiDinh2.setThoiGianThucHien(localDateTime(rs, "thoiGianThucHien"));
+        chiDinh2.setThoiGianTraKetQua(localDateTime(rs, "thoiGianTraKetQua"));
+        chiDinh2.setVersion(rs.getLong("version"));
+        chiDinh2.setCreatedAt(localDateTime(rs, "createdAt"));
         Integer createdBy = (Integer) rs.getObject("createdBy");
-        if (createdBy != null && createdBy > 0) order.setCreatedBy(createdBy);
-        order.setUpdatedAt(localDateTime(rs, "updatedAt"));
-        order.setUpdatedBy((Integer) rs.getObject("updatedBy"));
-        return order;
+        if (createdBy != null && createdBy > 0) chiDinh2.setCreatedBy(createdBy);
+        chiDinh2.setUpdatedAt(localDateTime(rs, "updatedAt"));
+        chiDinh2.setUpdatedBy((Integer) rs.getObject("updatedBy"));
+        return chiDinh2;
     }
 
     private static ChiTietKetQuaXetNghiem mapKetQuaXetNghiem(ResultSet rs) throws SQLException {
-        ChiTietKetQuaXetNghiem line = new ChiTietKetQuaXetNghiem();
-        line.setId(rs.getInt("id"));
-        line.setMaChiDinhDichVu(rs.getInt("maChiDinhDichVu"));
-        line.setTenChiSo(rs.getString("tenChiSo"));
-        line.setGiaTri(rs.getString("giaTri"));
-        line.setDonViDo(rs.getString("donViDo"));
-        line.setKhoangThamChieu(rs.getString("khoangThamChieu"));
-        line.setDanhGia(rs.getString("danhGia"));
-        line.setVersion(rs.getLong("version"));
-        line.setCreatedAt(localDateTime(rs, "createdAt"));
+        ChiTietKetQuaXetNghiem dongChiTiet = new ChiTietKetQuaXetNghiem();
+        dongChiTiet.setId(rs.getInt("id"));
+        dongChiTiet.setMaChiDinhDichVu(rs.getInt("maChiDinhDichVu"));
+        dongChiTiet.setTenChiSo(rs.getString("tenChiSo"));
+        dongChiTiet.setGiaTri(rs.getString("giaTri"));
+        dongChiTiet.setDonViDo(rs.getString("donViDo"));
+        dongChiTiet.setKhoangThamChieu(rs.getString("khoangThamChieu"));
+        dongChiTiet.setDanhGia(rs.getString("danhGia"));
+        dongChiTiet.setVersion(rs.getLong("version"));
+        dongChiTiet.setCreatedAt(localDateTime(rs, "createdAt"));
         Integer createdBy = (Integer) rs.getObject("createdBy");
-        if (createdBy != null && createdBy > 0) line.setCreatedBy(createdBy);
-        line.setUpdatedAt(localDateTime(rs, "updatedAt"));
-        line.setUpdatedBy((Integer) rs.getObject("updatedBy"));
-        return line;
+        if (createdBy != null && createdBy > 0) dongChiTiet.setCreatedBy(createdBy);
+        dongChiTiet.setUpdatedAt(localDateTime(rs, "updatedAt"));
+        dongChiTiet.setUpdatedBy((Integer) rs.getObject("updatedBy"));
+        return dongChiTiet;
     }
 
     private static LocalDateTime localDateTime(ResultSet rs, String column) throws SQLException {

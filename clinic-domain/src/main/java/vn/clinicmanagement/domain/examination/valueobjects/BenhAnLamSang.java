@@ -14,7 +14,7 @@ public record BenhAnLamSang(
         String huongDieuTri,
         String loiDanBacSi
 ) implements Serializable {
-    public static final BenhAnLamSang EMPTY = new BenhAnLamSang(
+    public static final BenhAnLamSang RONG = new BenhAnLamSang(
             null, null, null, null, null, null, null, null, null);
 
     public boolean isEmpty() {

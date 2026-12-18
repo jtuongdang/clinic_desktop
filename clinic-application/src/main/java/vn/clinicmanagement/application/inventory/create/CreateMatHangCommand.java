@@ -1,7 +1,7 @@
 package vn.clinicmanagement.application.inventory.create;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 
@@ -9,9 +9,9 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record CreateMatHangCommand(
-        String maItem,
-        String tenItem,
-        LoaiMatHang loaiItem,
+        String maMatHang,
+        String tenMatHang,
+        LoaiMatHang loaiMatHang,
         String hoatChat,
         String hamLuong,
         String donViCoBan,
@@ -24,8 +24,8 @@ public record CreateMatHangCommand(
         String nuocSanXuat,
         String hangSanXuat,
         String soDangKy,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext) implements Command<CreateMatHangBienNhan> {
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<CreateMatHangBienNhan> {
 
     public CreateMatHangCommand(
             String maItem,
@@ -46,13 +46,13 @@ public record CreateMatHangCommand(
             PhanQuyenNguCanh authorizationContext) {
         this(maItem, tenItem, loaiItem, hoatChat, hamLuong, donViCoBan, quyCachDongGoi,
                 giaNhapMacDinh, giaBanMacDinh, tonToiThieu, tonToiDa, dangBaoChe, nuocSanXuat,
-                hangSanXuat, soDangKy, authorizationContext, createAuditActor(authorizationContext));
+                hangSanXuat, soDangKy, authorizationContext, taoTacNhanKiemToan(authorizationContext));
     }
 
-    private static KiemToanTacNhanNguCanh createAuditActor(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
-                ? new KiemToanTacNhanNguCanh(context.employeeId(), context.roleId(), context.roleCode(),
-                        context.facilityId(), context.departmentId(), null, UUID.randomUUID())
+                ? new KiemToanTacNhanNguCanh(context.idNhanVien(), context.idVaiTro(), context.maVaiTro(),
+                        context.idCoSo(), context.idKhoa(), null, UUID.randomUUID())
                 : null;
     }
 }

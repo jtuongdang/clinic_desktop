@@ -9,21 +9,21 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UngDungThatBaiChanDoanLoiTest {
-    private static final String CORRELATION_ID = "123e4567-e89b-12d3-a456-426614174000";
+    private static final String MA_LIEN_KET = "123e4567-e89b-12d3-a456-426614174000";
 
     @Test
     void formattedRecordOmitsSyntheticSecretsFromMessagesAndCauses() {
-        RuntimeException cause = new IllegalArgumentException(
+        RuntimeException nguyenNhan = new IllegalArgumentException(
                 "SECRET_SQL_STATE SECRET_BIND_VALUE SECRET_PASSWORD secret.patient@example.invalid");
-        RuntimeException failure = new IllegalStateException(
-                "SYNTHETIC_PATIENT_NAME SYNTHETIC_PHONE SYNTHETIC_CCCD clinical-note", cause);
+        RuntimeException thatBai = new IllegalStateException(
+                "SYNTHETIC_PATIENT_NAME SYNTHETIC_PHONE SYNTHETIC_CCCD clinical-note", nguyenNhan);
 
         String formatted = UngDungThatBaiChanDoanLoi.format(
-                "RECEPTION_SEARCH_PATIENTS", "PATIENT_SEARCH_FAILED", CORRELATION_ID, failure);
+                "RECEPTION_SEARCH_PATIENTS", "PATIENT_SEARCH_FAILED", MA_LIEN_KET, thatBai);
 
         assertTrue(formatted.contains("operation=RECEPTION_SEARCH_PATIENTS"));
         assertTrue(formatted.contains("result=PATIENT_SEARCH_FAILED"));
-        assertTrue(formatted.contains("correlationId=" + CORRELATION_ID));
+        assertTrue(formatted.contains("correlationId=" + MA_LIEN_KET));
         assertTrue(formatted.contains("java.lang.IllegalStateException"));
         assertTrue(formatted.contains("java.lang.IllegalArgumentException"));
         assertFalse(formatted.contains("SYNTHETIC_PATIENT_NAME"));
@@ -52,33 +52,33 @@ class UngDungThatBaiChanDoanLoiTest {
 
     @Test
     void formattedFramesAreSanitizedAndBoundedAcrossCauseChain() {
-        RuntimeException cause = new IllegalArgumentException("synthetic cause");
-        cause.setStackTrace(stackFrames(UngDungThatBaiChanDoanLoi.MAX_STACK_FRAMES));
-        RuntimeException failure = new IllegalStateException("synthetic failure", cause);
-        failure.setStackTrace(stackFrames(UngDungThatBaiChanDoanLoi.MAX_STACK_FRAMES + 3));
+        RuntimeException nguyenNhan = new IllegalArgumentException("synthetic cause");
+        nguyenNhan.setStackTrace(stackFrames(UngDungThatBaiChanDoanLoi.TOI_DA_NGAN_XEP_CAC_KHUNG));
+        RuntimeException thatBai = new IllegalStateException("synthetic failure", nguyenNhan);
+        thatBai.setStackTrace(stackFrames(UngDungThatBaiChanDoanLoi.TOI_DA_NGAN_XEP_CAC_KHUNG + 3));
 
         String formatted = UngDungThatBaiChanDoanLoi.format(
-                "RECEPTION_GET_QUEUE", "RECEPTION_QUEUE_FAILED", CORRELATION_ID, failure);
-        String frameList = formatted.substring(formatted.indexOf("frames=[") + "frames=[".length(),
+                "RECEPTION_GET_QUEUE", "RECEPTION_QUEUE_FAILED", MA_LIEN_KET, thatBai);
+        String danhSachKhung = formatted.substring(formatted.indexOf("frames=[") + "frames=[".length(),
                 formatted.length() - 1);
-        List<String> frames = frameList.isEmpty() ? List.of() : List.of(frameList.split(","));
+        List<String> cacKhung = danhSachKhung.isEmpty() ? List.of() : List.of(danhSachKhung.split(","));
 
-        assertEquals(UngDungThatBaiChanDoanLoi.MAX_STACK_FRAMES, frames.size());
-        assertTrue(frames.get(0).startsWith("synthetic.SafeFrame#method0:"));
-        assertTrue(frames.stream().allMatch(frame -> frame.matches(
+        assertEquals(UngDungThatBaiChanDoanLoi.TOI_DA_NGAN_XEP_CAC_KHUNG, cacKhung.size());
+        assertTrue(cacKhung.get(0).startsWith("synthetic.SafeFrame#method0:"));
+        assertTrue(cacKhung.stream().allMatch(frame -> frame.matches(
                 "synthetic\\.SafeFrame#method[0-9]+:-?[0-9]+")));
     }
 
     @Test
     void unsafeFrameNamesAreOmitted() {
-        RuntimeException failure = new IllegalStateException("synthetic message");
-        failure.setStackTrace(new StackTraceElement[]{
+        RuntimeException thatBai = new IllegalStateException("synthetic message");
+        thatBai.setStackTrace(new StackTraceElement[]{
                 new StackTraceElement("synthetic.SafeFrame", "safeMethod", "SafeFrame.java", 12),
                 new StackTraceElement("synthetic.SECRET_NAME;DROP", "phone:555-123-4567", null, 13)
         });
 
         String formatted = UngDungThatBaiChanDoanLoi.format(
-                "RECEPTION_GET_ACTIVE_ROOMS", "ROOM_CATALOG_FAILED", CORRELATION_ID, failure);
+                "RECEPTION_GET_ACTIVE_ROOMS", "ROOM_CATALOG_FAILED", MA_LIEN_KET, thatBai);
 
         assertTrue(formatted.contains("synthetic.SafeFrame#safeMethod:12"));
         assertFalse(formatted.contains("SECRET_NAME;DROP"));
@@ -88,33 +88,33 @@ class UngDungThatBaiChanDoanLoiTest {
     @Test
     void formatterNeverCallsThrowableMessageOrToString() {
         assertDoesNotThrow(() -> UngDungThatBaiChanDoanLoi.format(
-                "RECEPTION_SEARCH_PATIENTS", "PATIENT_SEARCH_FAILED", CORRELATION_ID,
+                "RECEPTION_SEARCH_PATIENTS", "PATIENT_SEARCH_FAILED", MA_LIEN_KET,
                 new MessageAccessGuard()));
     }
 
     @Test
     void loggerFailureDoesNotEscapeAndLoggerReceivesOnlyFormattedText() {
-        AtomicReference<String> loggedRecord = new AtomicReference<>();
+        AtomicReference<String> daGhiNhatKyBanGhi = new AtomicReference<>();
         UngDungThatBaiChanDoanLoi.logUnexpectedFailure("RECEPTION_REGISTER_PATIENT",
-                "PATIENT_REGISTRATION_FAILED", CORRELATION_ID,
-                new IllegalStateException("SYNTHETIC_PATIENT_NAME"), loggedRecord::set);
+                "PATIENT_REGISTRATION_FAILED", MA_LIEN_KET,
+                new IllegalStateException("SYNTHETIC_PATIENT_NAME"), daGhiNhatKyBanGhi::set);
 
-        assertNotNull(loggedRecord.get());
-        assertFalse(loggedRecord.get().contains("SYNTHETIC_PATIENT_NAME"));
+        assertNotNull(daGhiNhatKyBanGhi.get());
+        assertFalse(daGhiNhatKyBanGhi.get().contains("SYNTHETIC_PATIENT_NAME"));
 
         assertDoesNotThrow(() -> UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
-                "RECEPTION_REGISTER_PATIENT", "PATIENT_REGISTRATION_FAILED", CORRELATION_ID,
+                "RECEPTION_REGISTER_PATIENT", "PATIENT_REGISTRATION_FAILED", MA_LIEN_KET,
                 new IllegalStateException("synthetic"), record -> {
                     throw new IllegalStateException("synthetic logger failure");
                 }));
     }
 
     private static StackTraceElement[] stackFrames(int count) {
-        List<StackTraceElement> frames = new ArrayList<>();
+        List<StackTraceElement> cacKhung = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            frames.add(new StackTraceElement("synthetic.SafeFrame", "method" + i, "SafeFrame.java", 20 + i));
+            cacKhung.add(new StackTraceElement("synthetic.SafeFrame", "method" + i, "SafeFrame.java", 20 + i));
         }
-        return frames.toArray(StackTraceElement[]::new);
+        return cacKhung.toArray(StackTraceElement[]::new);
     }
 
     private static final class MessageAccessGuard extends RuntimeException {

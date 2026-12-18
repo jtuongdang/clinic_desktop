@@ -1,25 +1,23 @@
 package vn.clinicmanagement.application.billing.create;
 
-import vn.clinicmanagement.application.billing.HoaDonMatHangDauVao;
-
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 public record CreateHoaDonCommand(
-        int visitId,
-        int patientId,
-        int facilityId,
-        BigDecimal insurancePaidAmount,
-        BigDecimal advanceAmount,
-        BigDecimal discountAmount,
-        BigDecimal discountPercentage,
-        String discountReason,
-        String notes,
-        List<HoaDonMatHangDauVao> items,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext
+        int idLuotKham,
+        int idBenhNhan,
+        int idCoSo,
+        BigDecimal soTienBaoHiemDaTra,
+        BigDecimal soTienTamUng,
+        BigDecimal soTienGiamGia,
+        BigDecimal phanTramGiamGia,
+        String lyDoGiamGia,
+        String ghiChu,
+        List<HoaDonMatHangDauVao> cacMatHang,
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
 ) implements Command<CreateHoaDonBienNhan> {}

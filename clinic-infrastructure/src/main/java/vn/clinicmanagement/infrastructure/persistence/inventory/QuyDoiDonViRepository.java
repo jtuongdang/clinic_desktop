@@ -19,48 +19,48 @@ public final class QuyDoiDonViRepository {
                 + "JOIN dbo.Item i ON i.id = q.maItem "
                 + "WHERE q.isDeleted = 0 AND i.isDeleted = 0 "
                 + "ORDER BY i.maItem, q.tyLeQuyDoi";
-        List<Conversion> rows = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                rows.add(new Conversion(rs.getInt("id"), rs.getString("maItem"), rs.getString("tenItem"),
-                        rs.getString(4), rs.getString("tenDonVi"), rs.getBigDecimal("tyLeQuyDoi"), rs.getBigDecimal("giaBan")));
+        List<Conversion> cacDong = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql);
+             ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+            while (ketQuaTruyVan.next()) {
+                cacDong.add(new Conversion(ketQuaTruyVan.getInt("id"), ketQuaTruyVan.getString("maItem"), ketQuaTruyVan.getString("tenItem"),
+                        ketQuaTruyVan.getString(4), ketQuaTruyVan.getString("tenDonVi"), ketQuaTruyVan.getBigDecimal("tyLeQuyDoi"), ketQuaTruyVan.getBigDecimal("giaBan")));
             }
         }
-        return rows;
+        return cacDong;
     }
 
     public static List<Item> loadItems() throws SQLException {
-        List<Item> items = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT id, maItem, tenItem, ISNULL(donViCoBan, N'') AS dv FROM dbo.Item WHERE isDeleted = 0 AND hoatDong = 1 ORDER BY maItem");
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                items.add(new Item(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+        List<Item> cacPhanTu = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement("SELECT id, maItem, tenItem, ISNULL(donViCoBan, N'') AS dv FROM dbo.Item WHERE isDeleted = 0 AND hoatDong = 1 ORDER BY maItem");
+             ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+            while (ketQuaTruyVan.next()) {
+                cacPhanTu.add(new Item(ketQuaTruyVan.getInt(1), ketQuaTruyVan.getString(2), ketQuaTruyVan.getString(3), ketQuaTruyVan.getString(4)));
             }
         }
-        return items;
+        return cacPhanTu;
     }
 
     public static void add(int itemId, String unit, BigDecimal ratio, BigDecimal price, int empId) throws SQLException {
         String sql = "INSERT INTO dbo.DonViTinhQuyDoi (maItem, tenDonVi, tyLeQuyDoi, giaBan, createdAt, createdBy, isDeleted) VALUES (?, ?, ?, ?, SYSDATETIME(), ?, 0)";
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, itemId);
-            ps.setString(2, unit);
-            ps.setBigDecimal(3, ratio);
-            ps.setBigDecimal(4, price);
-            ps.setInt(5, empId);
-            ps.executeUpdate();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, itemId);
+            lenhTruyVan.setString(2, unit);
+            lenhTruyVan.setBigDecimal(3, ratio);
+            lenhTruyVan.setBigDecimal(4, price);
+            lenhTruyVan.setInt(5, empId);
+            lenhTruyVan.executeUpdate();
         }
     }
 
     public static void delete(int id) throws SQLException {
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("UPDATE dbo.DonViTinhQuyDoi SET isDeleted = 1, deletedAt = SYSDATETIME() WHERE id = ?")) {
-            ps.setInt(1, id);
-            ps.executeUpdate();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement("UPDATE dbo.DonViTinhQuyDoi SET isDeleted = 1, deletedAt = SYSDATETIME() WHERE id = ?")) {
+            lenhTruyVan.setInt(1, id);
+            lenhTruyVan.executeUpdate();
         }
     }
 }

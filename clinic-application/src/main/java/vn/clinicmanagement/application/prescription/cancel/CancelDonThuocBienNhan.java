@@ -5,9 +5,9 @@ import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import java.time.LocalDateTime;
 
 public record CancelDonThuocBienNhan(
-        int prescriptionId,
-        int visitId,
+        int idDonThuoc,
+        int idLuotKham,
         String lyDoHuy,
         TrangThaiDonThuoc trangThai,
-        LocalDateTime cancelledAt) {
+        LocalDateTime thoiDiemHuy) {
 }

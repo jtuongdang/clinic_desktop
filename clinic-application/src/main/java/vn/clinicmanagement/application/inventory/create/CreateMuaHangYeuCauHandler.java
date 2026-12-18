@@ -1,15 +1,13 @@
 package vn.clinicmanagement.application.inventory.create;
 
-import vn.clinicmanagement.application.inventory.MuaHangYeuCauMatHangDauVao;
-
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -27,113 +25,113 @@ import java.util.UUID;
 
 public final class CreateMuaHangYeuCauHandler
         implements CommandHandler<CreateMuaHangYeuCauCommand, CreateMuaHangYeuCauBienNhan> {
-    private static final Set<String> ALLOWED_ROLES = Set.of("PHARMACIST", "ADMIN");
-    private static final String VALIDATION_MESSAGE = "Thông tin đơn đặt hàng không hợp lệ.";
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("PHARMACIST", "ADMIN");
+    private static final String THONG_BAO_KIEM_TRA = "Thông tin đơn đặt hàng không hợp lệ.";
 
-    private final IKhoRepository inventoryRepository;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection audit;
+    private final IKhoRepository tonKhoKhoLuuTruThanhVien;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public CreateMuaHangYeuCauHandler(
             IKhoRepository inventoryRepository,
             TransactionBoundary transactions,
             KiemToanWriteConnection audit) {
-        this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.audit = Objects.requireNonNull(audit, "audit");
+        this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
     }
 
     @Override
     public KetQua<CreateMuaHangYeuCauBienNhan> handle(CreateMuaHangYeuCauCommand command) {
         if (command == null || command.soDonDatHang() == null || command.soDonDatHang().isBlank()
-                || command.supplierId() <= 0 || command.items() == null || command.items().isEmpty()
-                || command.items().stream().anyMatch(item -> item == null || item.itemId() <= 0
+                || command.idNhaCungCap() <= 0 || command.cacMatHang() == null || command.cacMatHang().isEmpty()
+                || command.cacMatHang().stream().anyMatch(item -> item == null || item.idMatHang() <= 0
                         || item.soLuong() == null || item.soLuong().compareTo(BigDecimal.ZERO) <= 0
                         || item.donGia() == null)) {
-            return KetQua.failure("VALIDATION_ERROR", VALIDATION_MESSAGE);
+            return KetQua.failure("VALIDATION_ERROR", THONG_BAO_KIEM_TRA);
         }
 
-        PhanQuyenNguCanh context = command.authorizationContext();
-        if (!isAuthorized(context)) {
-            deny(context, command.auditActorContext());
+        PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
+        if (!isAuthorized(nguCanh)) {
+            deny(nguCanh, command.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTH_ACCESS_DENIED",
                     "Không được phép tạo đơn đặt hàng trong phiên hiện tại.");
         }
 
-        DonDatHang purchaseOrder = new DonDatHang();
-        purchaseOrder.setSoDonDatHang(command.soDonDatHang().trim());
-        purchaseOrder.setMaNhaCungCap(command.supplierId());
-        purchaseOrder.setTrangThai(TrangThaiDonDatHang.CHO_DUYET);
+        DonDatHang muaHangChiDinh = new DonDatHang();
+        muaHangChiDinh.setSoDonDatHang(command.soDonDatHang().trim());
+        muaHangChiDinh.setMaNhaCungCap(command.idNhaCungCap());
+        muaHangChiDinh.setTrangThai(TrangThaiDonDatHang.CHO_DUYET);
 
-        ArrayList<ChiTietDonDatHang> items = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
-        for (MuaHangYeuCauMatHangDauVao itemInput : command.items()) {
-            ChiTietDonDatHang item = new ChiTietDonDatHang();
-            item.setMaItem(itemInput.itemId());
-            item.setSoLuongDat(itemInput.soLuong());
-            item.setDonGia(itemInput.donGia());
-            items.add(item);
-            total = total.add(itemInput.soLuong().multiply(itemInput.donGia()));
+        ArrayList<ChiTietDonDatHang> cacPhanTu = new ArrayList<>();
+        BigDecimal tong = BigDecimal.ZERO;
+        for (MuaHangYeuCauMatHangDauVao phanTuDauVao : command.cacMatHang()) {
+            ChiTietDonDatHang phanTu = new ChiTietDonDatHang();
+            phanTu.setMaItem(phanTuDauVao.idMatHang());
+            phanTu.setSoLuongDat(phanTuDauVao.soLuong());
+            phanTu.setDonGia(phanTuDauVao.donGia());
+            cacPhanTu.add(phanTu);
+            tong = tong.add(phanTuDauVao.soLuong().multiply(phanTuDauVao.donGia()));
         }
-        purchaseOrder.setChiTiets(items);
-        purchaseOrder.setTongTien(total);
+        muaHangChiDinh.setChiTiets(cacPhanTu);
+        muaHangChiDinh.setTongTien(tong);
 
-        KetQua<DonDatHang> savedResult =
-                transactions.inTransaction(() -> KetQua.success(inventoryRepository.savePurchaseOrder(purchaseOrder)));
-        if (savedResult.isFailure()) {
-            KetQua.ApplicationError error = savedResult.getError().orElseThrow();
-            return KetQua.failure(error.code(), error.message());
+        KetQua<DonDatHang> ketQuaDaLuu =
+                quanLyGiaoDichThanhVien.inTransaction(() -> KetQua.success(tonKhoKhoLuuTruThanhVien.savePurchaseOrder(muaHangChiDinh)));
+        if (ketQuaDaLuu.isFailure()) {
+            KetQua.ApplicationError loi = ketQuaDaLuu.getError().orElseThrow();
+            return KetQua.failure(loi.ma(), loi.thongDiep());
         }
 
-        DonDatHang savedOrder = savedResult.valueOrThrow();
-        appendSuccessAudit(context, command.auditActorContext(), savedOrder.getId());
+        DonDatHang daLuuChiDinh = ketQuaDaLuu.valueOrThrow();
+        appendSuccessAudit(nguCanh, command.nguCanhTacNhanKiemToan(), daLuuChiDinh.getId());
         return KetQua.success(new CreateMuaHangYeuCauBienNhan(
-                savedOrder.getId(), savedOrder.getSoDonDatHang(), savedOrder.getTongTien()));
+                daLuuChiDinh.getId(), daLuuChiDinh.getSoDonDatHang(), daLuuChiDinh.getTongTien()));
     }
 
     private static boolean isAuthorized(PhanQuyenNguCanh context) {
-        return context != null && context.isValid() && ALLOWED_ROLES.contains(context.roleCode());
+        return context != null && context.isValid() && DUOC_PHEP_CAC_VAI_TRO.contains(context.maVaiTro());
     }
 
     private void deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        boolean validContext = context != null && context.isValid();
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : actor == null ? null : actor.employeeId(),
-                validContext ? context.roleId() : actor == null ? null : actor.roleId(),
-                validContext ? context.roleCode() : actor == null ? null : actor.roleCode(),
-                validContext ? context.facilityId() : actor == null ? null : actor.facilityId(),
-                validContext ? context.departmentId() : actor == null ? null : actor.departmentId(),
+        boolean hopLeNguCanh = context != null && context.isValid();
+        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+                hopLeNguCanh ? context.idNhanVien() : actor == null ? null : actor.idNhanVien(),
+                hopLeNguCanh ? context.idVaiTro() : actor == null ? null : actor.idVaiTro(),
+                hopLeNguCanh ? context.maVaiTro() : actor == null ? null : actor.maVaiTro(),
+                hopLeNguCanh ? context.idCoSo() : actor == null ? null : actor.idCoSo(),
+                hopLeNguCanh ? context.idKhoa() : actor == null ? null : actor.idKhoa(),
                 KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
                 null,
                 null,
                 KiemToanKetQua.DENIED,
                 KiemToanLyDoMa.AUTH_FORBIDDEN,
                 Instant.now(),
-                actor == null ? null : actor.workstationId(),
+                actor == null ? null : actor.idMayTram(),
                 correlationId(context, actor)));
     }
 
     private void appendSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int purchaseOrderId) {
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode(),
-                context.facilityId(),
-                context.departmentId(),
+        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+                context.idNhanVien(),
+                context.idVaiTro(),
+                context.maVaiTro(),
+                context.idCoSo(),
+                context.idKhoa(),
                 KiemToanHanhDongMa.INV_RECEIPT_CREATED,
                 KiemToanTaiNguyenLoai.INVENTORY_RECEIPT,
                 purchaseOrderId,
                 KiemToanKetQua.SUCCESS,
                 null,
                 Instant.now(),
-                actor == null ? null : actor.workstationId(),
+                actor == null ? null : actor.idMayTram(),
                 correlationId(context, actor)));
     }
 
     private static UUID correlationId(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
         if (actor != null) {
-            return actor.correlationId();
+            return actor.maTuongQuan();
         }
-        return context != null && context.sessionId() != null ? context.sessionId() : UUID.randomUUID();
+        return context != null && context.idPhien() != null ? context.idPhien() : UUID.randomUUID();
     }
 }

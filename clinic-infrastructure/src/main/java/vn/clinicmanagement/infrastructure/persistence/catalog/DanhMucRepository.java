@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.catalog;
 
-import vn.clinicmanagement.application.catalog.DanhMucConnection;
+import vn.clinicmanagement.application.catalog.ports.DanhMucConnection;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.math.BigDecimal;
@@ -18,39 +18,39 @@ import java.util.Objects;
  */
 public final class DanhMucRepository implements DanhMucConnection {
 
-    private final JdbcConnectionProvider connections;
-    private final DecimalFormat currencyFormatter = new DecimalFormat("#,###");
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
+    private final DecimalFormat tienTeBoDinhDang = new DecimalFormat("#,###");
 
     public DanhMucRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections, "connections");
     }
 
     /** Đọc danh sách dòng hiển thị theo nhóm danh mục và từ khóa tìm kiếm. */
     @Override
-    public List<Object[]> fetchRows(int categoryIndex, String keyword) {
+    public List<Object[]> layDongDanhMucTuCoSoDuLieu(int categoryIndex, String keyword) {
         String kw = keyword == null ? "" : keyword.trim().toLowerCase();
-        List<Object[]> result = new ArrayList<>();
-        try (var lease = connections.acquire()) {
-            Connection conn = lease.connection();
+        List<Object[]> ketQua = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            Connection ketNoi = phienMuonKetNoi.connection();
             switch (categoryIndex) {
                 case 0 -> {
                     String sql = "SELECT maICD, tenBenh, moTa, hoatDong FROM ICD WHERE isDeleted = 0"
                             + (kw.isBlank() ? "" : " AND (LOWER(maICD) LIKE ? OR LOWER(tenBenh) LIKE ? OR LOWER(moTa) LIKE ?)")
                             + " ORDER BY maICD";
-                    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
                         if (!kw.isBlank()) {
                             String p = "%" + kw + "%";
-                            ps.setString(1, p);
-                            ps.setString(2, p);
-                            ps.setString(3, p);
+                            lenhTruyVan.setString(1, p);
+                            lenhTruyVan.setString(2, p);
+                            lenhTruyVan.setString(3, p);
                         }
-                        try (ResultSet rs = ps.executeQuery()) {
-                            while (rs.next()) {
-                                result.add(new Object[]{
-                                        rs.getString("maICD"),
-                                        rs.getString("tenBenh"),
-                                        rs.getString("moTa") != null ? rs.getString("moTa") : "",
-                                        rs.getBoolean("hoatDong") ? "Hoạt động" : "Đã khóa"
+                        try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                            while (ketQuaTruyVan.next()) {
+                                ketQua.add(new Object[]{
+                                        ketQuaTruyVan.getString("maICD"),
+                                        ketQuaTruyVan.getString("tenBenh"),
+                                        ketQuaTruyVan.getString("moTa") != null ? ketQuaTruyVan.getString("moTa") : "",
+                                        ketQuaTruyVan.getBoolean("hoatDong") ? "Hoạt động" : "Đã khóa"
                                 });
                             }
                         }
@@ -60,23 +60,23 @@ public final class DanhMucRepository implements DanhMucConnection {
                     String sql = "SELECT maDichVu, tenDichVu, loaiDichVu, donGia, giaBHYT, hoatDong FROM DanhMucDichVu WHERE isDeleted = 0"
                             + (kw.isBlank() ? "" : " AND (LOWER(maDichVu) LIKE ? OR LOWER(tenDichVu) LIKE ?)")
                             + " ORDER BY maDichVu";
-                    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
                         if (!kw.isBlank()) {
                             String p = "%" + kw + "%";
-                            ps.setString(1, p);
-                            ps.setString(2, p);
+                            lenhTruyVan.setString(1, p);
+                            lenhTruyVan.setString(2, p);
                         }
-                        try (ResultSet rs = ps.executeQuery()) {
-                            while (rs.next()) {
-                                BigDecimal donGia = rs.getBigDecimal("donGia");
-                                BigDecimal giaBHYT = rs.getBigDecimal("giaBHYT");
-                                result.add(new Object[]{
-                                        rs.getString("maDichVu"),
-                                        rs.getString("tenDichVu"),
-                                        rs.getString("loaiDichVu"),
-                                        donGia != null ? currencyFormatter.format(donGia) : "0",
-                                        giaBHYT != null ? currencyFormatter.format(giaBHYT) : "0",
-                                        rs.getBoolean("hoatDong") ? "Hoạt động" : "Đã khóa"
+                        try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                            while (ketQuaTruyVan.next()) {
+                                BigDecimal donGia = ketQuaTruyVan.getBigDecimal("donGia");
+                                BigDecimal giaBHYT = ketQuaTruyVan.getBigDecimal("giaBHYT");
+                                ketQua.add(new Object[]{
+                                        ketQuaTruyVan.getString("maDichVu"),
+                                        ketQuaTruyVan.getString("tenDichVu"),
+                                        ketQuaTruyVan.getString("loaiDichVu"),
+                                        donGia != null ? tienTeBoDinhDang.format(donGia) : "0",
+                                        giaBHYT != null ? tienTeBoDinhDang.format(giaBHYT) : "0",
+                                        ketQuaTruyVan.getBoolean("hoatDong") ? "Hoạt động" : "Đã khóa"
                                 });
                             }
                         }
@@ -86,24 +86,24 @@ public final class DanhMucRepository implements DanhMucConnection {
                     String sql = "SELECT maItem, tenItem, hoatChat, hamLuong, donViCoBan, giaBanMacDinh, hoatDong FROM Item WHERE isDeleted = 0"
                             + (kw.isBlank() ? "" : " AND (LOWER(maItem) LIKE ? OR LOWER(tenItem) LIKE ? OR LOWER(hoatChat) LIKE ?)")
                             + " ORDER BY maItem";
-                    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
                         if (!kw.isBlank()) {
                             String p = "%" + kw + "%";
-                            ps.setString(1, p);
-                            ps.setString(2, p);
-                            ps.setString(3, p);
+                            lenhTruyVan.setString(1, p);
+                            lenhTruyVan.setString(2, p);
+                            lenhTruyVan.setString(3, p);
                         }
-                        try (ResultSet rs = ps.executeQuery()) {
-                            while (rs.next()) {
-                                BigDecimal giaBan = rs.getBigDecimal("giaBanMacDinh");
-                                result.add(new Object[]{
-                                        rs.getString("maItem"),
-                                        rs.getString("tenItem"),
-                                        rs.getString("hoatChat") != null ? rs.getString("hoatChat") : "",
-                                        rs.getString("hamLuong") != null ? rs.getString("hamLuong") : "",
-                                        rs.getString("donViCoBan") != null ? rs.getString("donViCoBan") : "",
-                                        giaBan != null ? currencyFormatter.format(giaBan) : "0",
-                                        rs.getBoolean("hoatDong") ? "Hoạt động" : "Đã khóa"
+                        try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                            while (ketQuaTruyVan.next()) {
+                                BigDecimal giaBan = ketQuaTruyVan.getBigDecimal("giaBanMacDinh");
+                                ketQua.add(new Object[]{
+                                        ketQuaTruyVan.getString("maItem"),
+                                        ketQuaTruyVan.getString("tenItem"),
+                                        ketQuaTruyVan.getString("hoatChat") != null ? ketQuaTruyVan.getString("hoatChat") : "",
+                                        ketQuaTruyVan.getString("hamLuong") != null ? ketQuaTruyVan.getString("hamLuong") : "",
+                                        ketQuaTruyVan.getString("donViCoBan") != null ? ketQuaTruyVan.getString("donViCoBan") : "",
+                                        giaBan != null ? tienTeBoDinhDang.format(giaBan) : "0",
+                                        ketQuaTruyVan.getBoolean("hoatDong") ? "Hoạt động" : "Đã khóa"
                                 });
                             }
                         }
@@ -115,22 +115,22 @@ public final class DanhMucRepository implements DanhMucConnection {
                             + "WHERE p.isDeleted = 0"
                             + (kw.isBlank() ? "" : " AND (LOWER(p.tenPhong) LIKE ? OR LOWER(k.tenKhoa) LIKE ? OR CAST(p.id AS VARCHAR(20)) LIKE ?)")
                             + " ORDER BY p.id";
-                    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
                         if (!kw.isBlank()) {
                             String p = "%" + kw + "%";
-                            ps.setString(1, p);
-                            ps.setString(2, p);
-                            ps.setString(3, p);
+                            lenhTruyVan.setString(1, p);
+                            lenhTruyVan.setString(2, p);
+                            lenhTruyVan.setString(3, p);
                         }
-                        try (ResultSet rs = ps.executeQuery()) {
-                            while (rs.next()) {
-                                int id = rs.getInt("id");
-                                result.add(new Object[]{
+                        try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                            while (ketQuaTruyVan.next()) {
+                                int id = ketQuaTruyVan.getInt("id");
+                                ketQua.add(new Object[]{
                                         "PK-" + String.format("%03d", id),
-                                        rs.getString("tenPhong"),
-                                        rs.getString("tenKhoa"),
-                                        rs.getString("viTri") != null ? rs.getString("viTri") : "",
-                                        rs.getBoolean("hoatDong") ? "Hoạt động" : "Đã khóa"
+                                        ketQuaTruyVan.getString("tenPhong"),
+                                        ketQuaTruyVan.getString("tenKhoa"),
+                                        ketQuaTruyVan.getString("viTri") != null ? ketQuaTruyVan.getString("viTri") : "",
+                                        ketQuaTruyVan.getBoolean("hoatDong") ? "Hoạt động" : "Đã khóa"
                                 });
                             }
                         }
@@ -140,19 +140,19 @@ public final class DanhMucRepository implements DanhMucConnection {
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được dữ liệu danh mục từ cơ sở dữ liệu.", ex);
         }
-        return List.copyOf(result);
+        return List.copyOf(ketQua);
     }
 
     /** Thêm mới bản ghi ICD-10 vào cơ sở dữ liệu. */
     @Override
-    public void insertIcd(String code, String name, String description) {
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(
+    public void themMaChanDoanIcd(String code, String name, String description) {
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(
                      "INSERT INTO ICD (maICD, tenBenh, moTa, hoatDong) VALUES (?, ?, ?, 1)")) {
-            ps.setString(1, code);
-            ps.setString(2, name);
-            ps.setString(3, description);
-            ps.executeUpdate();
+            lenhTruyVan.setString(1, code);
+            lenhTruyVan.setString(2, name);
+            lenhTruyVan.setString(3, description);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không lưu được mã ICD-10.", ex);
         }
@@ -160,16 +160,16 @@ public final class DanhMucRepository implements DanhMucConnection {
 
     /** Thêm mới dịch vụ kỹ thuật vào cơ sở dữ liệu. */
     @Override
-    public void insertService(String code, String name, String serviceType, BigDecimal price, BigDecimal insurancePrice) {
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(
+    public void themDichVuKyThuat(String code, String name, String serviceType, BigDecimal price, BigDecimal insurancePrice) {
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(
                      "INSERT INTO DanhMucDichVu (maDichVu, tenDichVu, loaiDichVu, donGia, giaBHYT, hoatDong) VALUES (?, ?, ?, ?, ?, 1)")) {
-            ps.setString(1, code);
-            ps.setString(2, name);
-            ps.setString(3, serviceType);
-            ps.setBigDecimal(4, price);
-            ps.setBigDecimal(5, insurancePrice);
-            ps.executeUpdate();
+            lenhTruyVan.setString(1, code);
+            lenhTruyVan.setString(2, name);
+            lenhTruyVan.setString(3, serviceType);
+            lenhTruyVan.setBigDecimal(4, price);
+            lenhTruyVan.setBigDecimal(5, insurancePrice);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không lưu được dịch vụ kỹ thuật.", ex);
         }
@@ -177,19 +177,19 @@ public final class DanhMucRepository implements DanhMucConnection {
 
     /** Thêm mới thuốc hoặc vật tư vào cơ sở dữ liệu. */
     @Override
-    public void insertItem(String code, String name, String itemType, String activeIngredient,
+    public void themThuocHoacVatTuYTe(String code, String name, String itemType, String activeIngredient,
                            String concentration, String unit, BigDecimal retailPrice) {
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(
                      "INSERT INTO Item (maItem, tenItem, loaiItem, hoatChat, hamLuong, donViCoBan, giaBanMacDinh, hoatDong) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")) {
-            ps.setString(1, code);
-            ps.setString(2, name);
-            ps.setString(3, itemType);
-            ps.setString(4, activeIngredient);
-            ps.setString(5, concentration);
-            ps.setString(6, unit);
-            ps.setBigDecimal(7, retailPrice);
-            ps.executeUpdate();
+            lenhTruyVan.setString(1, code);
+            lenhTruyVan.setString(2, name);
+            lenhTruyVan.setString(3, itemType);
+            lenhTruyVan.setString(4, activeIngredient);
+            lenhTruyVan.setString(5, concentration);
+            lenhTruyVan.setString(6, unit);
+            lenhTruyVan.setBigDecimal(7, retailPrice);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không lưu được mặt hàng.", ex);
         }
@@ -197,14 +197,14 @@ public final class DanhMucRepository implements DanhMucConnection {
 
     /** Thêm mới phòng khám chuyên khoa vào cơ sở dữ liệu. */
     @Override
-    public void insertRoom(String name, int departmentId, String location) {
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(
+    public void themPhongKhamChuyenKhoa(String name, int departmentId, String location) {
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(
                      "INSERT INTO PhongKham (tenPhong, maKhoa, viTri, hoatDong) VALUES (?, ?, ?, 1)")) {
-            ps.setString(1, name);
-            ps.setInt(2, departmentId);
-            ps.setString(3, location);
-            ps.executeUpdate();
+            lenhTruyVan.setString(1, name);
+            lenhTruyVan.setInt(2, departmentId);
+            lenhTruyVan.setString(3, location);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không lưu được phòng khám.", ex);
         }
@@ -212,40 +212,40 @@ public final class DanhMucRepository implements DanhMucConnection {
 
     /** Cập nhật trạng thái hoạt động hoặc khóa cho bản ghi danh mục. */
     @Override
-    public void updateStatus(int categoryIndex, String code, boolean active) {
-        try (var lease = connections.acquire()) {
-            Connection conn = lease.connection();
+    public void capNhatTrangThaiBanGhiDanhMucTuCoSoDuLieu(int categoryIndex, String code, boolean active) {
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            Connection ketNoi = phienMuonKetNoi.connection();
             switch (categoryIndex) {
                 case 0 -> {
-                    try (PreparedStatement ps = conn.prepareStatement("UPDATE ICD SET hoatDong = ? WHERE maICD = ?")) {
-                        ps.setBoolean(1, active);
-                        ps.setString(2, code);
-                        ps.executeUpdate();
+                    try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement("UPDATE ICD SET hoatDong = ? WHERE maICD = ?")) {
+                        lenhTruyVan.setBoolean(1, active);
+                        lenhTruyVan.setString(2, code);
+                        lenhTruyVan.executeUpdate();
                     }
                 }
                 case 1 -> {
-                    try (PreparedStatement ps = conn.prepareStatement("UPDATE DanhMucDichVu SET hoatDong = ? WHERE maDichVu = ?")) {
-                        ps.setBoolean(1, active);
-                        ps.setString(2, code);
-                        ps.executeUpdate();
+                    try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement("UPDATE DanhMucDichVu SET hoatDong = ? WHERE maDichVu = ?")) {
+                        lenhTruyVan.setBoolean(1, active);
+                        lenhTruyVan.setString(2, code);
+                        lenhTruyVan.executeUpdate();
                     }
                 }
                 case 2 -> {
-                    try (PreparedStatement ps = conn.prepareStatement("UPDATE Item SET hoatDong = ? WHERE maItem = ?")) {
-                        ps.setBoolean(1, active);
-                        ps.setString(2, code);
-                        ps.executeUpdate();
+                    try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement("UPDATE Item SET hoatDong = ? WHERE maItem = ?")) {
+                        lenhTruyVan.setBoolean(1, active);
+                        lenhTruyVan.setString(2, code);
+                        lenhTruyVan.executeUpdate();
                     }
                 }
                 case 3 -> {
-                    String cleanId = code.replace("PK-", "").trim();
-                    int roomId = 0;
-                    try { roomId = Integer.parseInt(cleanId); } catch (Exception ignored) {}
-                    try (PreparedStatement ps = conn.prepareStatement("UPDATE PhongKham SET hoatDong = ? WHERE id = ? OR tenPhong = ?")) {
-                        ps.setBoolean(1, active);
-                        ps.setInt(2, roomId);
-                        ps.setString(3, code);
-                        ps.executeUpdate();
+                    String maDaLamSach = code.replace("PK-", "").trim();
+                    int maPhong = 0;
+                    try { maPhong = Integer.parseInt(maDaLamSach); } catch (Exception ignored) {}
+                    try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement("UPDATE PhongKham SET hoatDong = ? WHERE id = ? OR tenPhong = ?")) {
+                        lenhTruyVan.setBoolean(1, active);
+                        lenhTruyVan.setInt(2, maPhong);
+                        lenhTruyVan.setString(3, code);
+                        lenhTruyVan.executeUpdate();
                     }
                 }
             }

@@ -22,31 +22,31 @@ import java.util.Optional;
 
 /** Bộ ánh xạ JDBC cho toàn bộ mô hình thẻ bảo hiểm, gồm mười trường tiếp đón/BHYT. */
 public final class BaoHiemRepository implements IBaoHiemRepository {
-    private static final String SELECT_COLUMNS = "SELECT id, maBenhNhan, loaiBaoHiem, soBaoHiem, ngayBatDau, ngayHetHan, "
+    private static final String CAC_COT_CHON = "SELECT id, maBenhNhan, loaiBaoHiem, soBaoHiem, ngayBatDau, ngayHetHan, "
             + "mucHuong, maNoiSong, maNoiDangKyKCB, noiDangKyKCB, diaChiThe, dungTuyen, coGiayKhaiSinh, khongGiuThe, "
             + "mienCungChiTra, ngayMienCungChiTra, ngayDu5NamLienTuc, version, createdAt, createdBy, updatedAt, updatedBy, "
             + "isDeleted, deletedAt, deletedBy FROM BaoHiem";
 
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public BaoHiemRepository(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     @Override
     public Optional<BaoHiem> getById(int id) {
-        return queryOne(SELECT_COLUMNS + " WHERE id=? AND isDeleted=0", ps -> ps.setInt(1, id));
+        return queryOne(CAC_COT_CHON + " WHERE id=? AND isDeleted=0", ps -> ps.setInt(1, id));
     }
 
     @Override
     public Optional<BaoHiem> getLatestByPatientId(int patientId) {
-        return queryOne(SELECT_COLUMNS + " WHERE maBenhNhan=? AND isDeleted=0 ORDER BY ngayHetHan DESC, id DESC",
+        return queryOne(CAC_COT_CHON + " WHERE maBenhNhan=? AND isDeleted=0 ORDER BY ngayHetHan DESC, id DESC",
                 ps -> ps.setInt(1, patientId));
     }
 
     @Override
     public List<BaoHiem> getByPatientId(int patientId) {
-        return queryMany(SELECT_COLUMNS + " WHERE maBenhNhan=? AND isDeleted=0 ORDER BY ngayHetHan DESC, id DESC",
+        return queryMany(CAC_COT_CHON + " WHERE maBenhNhan=? AND isDeleted=0 ORDER BY ngayHetHan DESC, id DESC",
                 ps -> ps.setInt(1, patientId));
     }
 
@@ -57,12 +57,12 @@ public final class BaoHiemRepository implements IBaoHiemRepository {
                 + "mienCungChiTra, ngayMienCungChiTra, ngayDu5NamLienTuc, createdBy) "
                 + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         withConnection(connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                bindCard(ps, card);
-                ps.setObject(17, card.getCreatedBy(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) throw new SQLException("Không nhận được ID thẻ BHYT sau khi lưu.");
-                    card.setId(rs.getInt(1));
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+                bindCard(lenhTruyVan, card);
+                lenhTruyVan.setObject(17, card.getCreatedBy(), Types.INTEGER);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new SQLException("Không nhận được ID thẻ BHYT sau khi lưu.");
+                    card.setId(ketQuaTruyVan.getInt(1));
                 }
             }
             return null;
@@ -77,12 +77,12 @@ public final class BaoHiemRepository implements IBaoHiemRepository {
                 + "mienCungChiTra=?, ngayMienCungChiTra=?, ngayDu5NamLienTuc=?, updatedAt=SYSDATETIME(), updatedBy=?, "
                 + "version=version+1 WHERE id=? AND version=? AND isDeleted=0";
         withConnection(connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                bindCard(ps, card);
-                ps.setObject(17, card.getUpdatedBy(), Types.INTEGER);
-                ps.setInt(18, card.getId());
-                ps.setLong(19, card.getVersion() == null ? 0L : card.getVersion());
-                if (ps.executeUpdate() != 1) throw new IllegalStateException("Thẻ BHYT đã thay đổi hoặc không còn tồn tại.");
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+                bindCard(lenhTruyVan, card);
+                lenhTruyVan.setObject(17, card.getUpdatedBy(), Types.INTEGER);
+                lenhTruyVan.setInt(18, card.getId());
+                lenhTruyVan.setLong(19, card.getVersion() == null ? 0L : card.getVersion());
+                if (lenhTruyVan.executeUpdate() != 1) throw new IllegalStateException("Thẻ BHYT đã thay đổi hoặc không còn tồn tại.");
             }
             card.setVersion((card.getVersion() == null ? 0L : card.getVersion()) + 1);
             card.setUpdatedAt(LocalDateTime.now());
@@ -91,49 +91,49 @@ public final class BaoHiemRepository implements IBaoHiemRepository {
     }
 
     private Optional<BaoHiem> queryOne(String sql, SqlBinder binder) {
-        return JdbcTemplateHoTro.queryOne(connections, sql, binder::bind, BaoHiemRepository::mapCard, "Lỗi truy cập dữ liệu thẻ BHYT.");
+        return JdbcTemplateHoTro.queryOne(nguonKetNoiThanhVien, sql, binder::bind, BaoHiemRepository::mapCard, "Lỗi truy cập dữ liệu thẻ BHYT.");
     }
 
     private List<BaoHiem> queryMany(String sql, SqlBinder binder) {
-        return JdbcTemplateHoTro.queryList(connections, sql, binder::bind, BaoHiemRepository::mapCard, "Lỗi truy cập dữ liệu thẻ BHYT.");
+        return JdbcTemplateHoTro.queryList(nguonKetNoiThanhVien, sql, binder::bind, BaoHiemRepository::mapCard, "Lỗi truy cập dữ liệu thẻ BHYT.");
     }
 
     private <T> T withConnection(SqlWork<T> work) {
-        return JdbcTemplateHoTro.withConnection(connections, work::execute, "Lỗi truy cập dữ liệu thẻ BHYT.");
+        return JdbcTemplateHoTro.withConnection(nguonKetNoiThanhVien, work::execute, "Lỗi truy cập dữ liệu thẻ BHYT.");
     }
 
     private static BaoHiem mapCard(ResultSet rs) throws SQLException {
-        BaoHiem card = new BaoHiem();
-        card.setId(rs.getInt("id"));
-        card.setMaBenhNhan(rs.getInt("maBenhNhan"));
-        String type = rs.getString("loaiBaoHiem");
-        if (type != null) {
-            try { card.setLoaiBaoHiem(LoaiBaoHiem.valueOf(type.trim().toUpperCase(Locale.ROOT))); }
-            catch (IllegalArgumentException ignored) { card.setLoaiBaoHiem(LoaiBaoHiem.KHAC); }
+        BaoHiem the = new BaoHiem();
+        the.setId(rs.getInt("id"));
+        the.setMaBenhNhan(rs.getInt("maBenhNhan"));
+        String loai = rs.getString("loaiBaoHiem");
+        if (loai != null) {
+            try { the.setLoaiBaoHiem(LoaiBaoHiem.valueOf(loai.trim().toUpperCase(Locale.ROOT))); }
+            catch (IllegalArgumentException ignored) { the.setLoaiBaoHiem(LoaiBaoHiem.KHAC); }
         }
-        card.setSoBaoHiem(rs.getString("soBaoHiem"));
-        card.setNgayBatDau(localDate(rs, "ngayBatDau"));
-        card.setNgayHetHan(localDate(rs, "ngayHetHan"));
-        card.setMucHuong(rs.getInt("mucHuong"));
-        card.setMaNoiSong(rs.getString("maNoiSong"));
-        card.setMaNoiDangKyKCB(rs.getString("maNoiDangKyKCB"));
-        card.setNoiDangKyKCB(rs.getString("noiDangKyKCB"));
-        card.setDiaChiThe(rs.getString("diaChiThe"));
-        card.setDungTuyen(rs.getBoolean("dungTuyen"));
-        card.setCoGiayKhaiSinh(rs.getBoolean("coGiayKhaiSinh"));
-        card.setKhongGiuThe(rs.getBoolean("khongGiuThe"));
-        card.setMienCungChiTra(rs.getBoolean("mienCungChiTra"));
-        card.setNgayMienCungChiTra(localDate(rs, "ngayMienCungChiTra"));
-        card.setNgayDu5NamLienTuc(localDate(rs, "ngayDu5NamLienTuc"));
-        card.setVersion(rs.getLong("version"));
-        card.setCreatedAt(localDateTime(rs, "createdAt"));
-        card.setCreatedBy((Integer) rs.getObject("createdBy"));
-        card.setUpdatedAt(localDateTime(rs, "updatedAt"));
-        card.setUpdatedBy((Integer) rs.getObject("updatedBy"));
-        card.setDeleted(rs.getBoolean("isDeleted"));
-        card.setDeletedAt(localDateTime(rs, "deletedAt"));
-        card.setDeletedBy((Integer) rs.getObject("deletedBy"));
-        return card;
+        the.setSoBaoHiem(rs.getString("soBaoHiem"));
+        the.setNgayBatDau(localDate(rs, "ngayBatDau"));
+        the.setNgayHetHan(localDate(rs, "ngayHetHan"));
+        the.setMucHuong(rs.getInt("mucHuong"));
+        the.setMaNoiSong(rs.getString("maNoiSong"));
+        the.setMaNoiDangKyKCB(rs.getString("maNoiDangKyKCB"));
+        the.setNoiDangKyKCB(rs.getString("noiDangKyKCB"));
+        the.setDiaChiThe(rs.getString("diaChiThe"));
+        the.setDungTuyen(rs.getBoolean("dungTuyen"));
+        the.setCoGiayKhaiSinh(rs.getBoolean("coGiayKhaiSinh"));
+        the.setKhongGiuThe(rs.getBoolean("khongGiuThe"));
+        the.setMienCungChiTra(rs.getBoolean("mienCungChiTra"));
+        the.setNgayMienCungChiTra(localDate(rs, "ngayMienCungChiTra"));
+        the.setNgayDu5NamLienTuc(localDate(rs, "ngayDu5NamLienTuc"));
+        the.setVersion(rs.getLong("version"));
+        the.setCreatedAt(localDateTime(rs, "createdAt"));
+        the.setCreatedBy((Integer) rs.getObject("createdBy"));
+        the.setUpdatedAt(localDateTime(rs, "updatedAt"));
+        the.setUpdatedBy((Integer) rs.getObject("updatedBy"));
+        the.setDeleted(rs.getBoolean("isDeleted"));
+        the.setDeletedAt(localDateTime(rs, "deletedAt"));
+        the.setDeletedBy((Integer) rs.getObject("deletedBy"));
+        return the;
     }
 
     private static void bindCard(PreparedStatement ps, BaoHiem card) throws SQLException {
@@ -156,11 +156,11 @@ public final class BaoHiemRepository implements IBaoHiemRepository {
     }
 
     private static LocalDate localDate(ResultSet rs, String column) throws SQLException {
-        java.sql.Date value = rs.getDate(column); return value == null ? null : value.toLocalDate();
+        java.sql.Date giaTri = rs.getDate(column); return giaTri == null ? null : giaTri.toLocalDate();
     }
 
     private static LocalDateTime localDateTime(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column); return value == null ? null : value.toLocalDateTime();
+        Timestamp giaTri = rs.getTimestamp(column); return giaTri == null ? null : giaTri.toLocalDateTime();
     }
 
     @FunctionalInterface private interface SqlBinder { void bind(PreparedStatement statement) throws SQLException; }

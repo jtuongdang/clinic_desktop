@@ -11,18 +11,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class PhienHetGioChinhSachTest {
     @Test
     void readsApprovedSettingsFromSystemRepository() {
-        PhienHetGioChinhSach policy = PhienHetGioChinhSach.from(repository("15", "12"));
-        assertEquals(15, policy.idleTimeout().toMinutes());
-        assertEquals(12, policy.absoluteTimeout().toHours());
+        PhienHetGioChinhSach chinhSach = PhienHetGioChinhSach.from(repository("15", "12"));
+        assertEquals(15, chinhSach.thoiGianChoKhongHoatDong().toMinutes());
+        assertEquals(12, chinhSach.thoiGianPhienToiDa().toHours());
     }
 
     @Test
     void missingInvalidAndUnboundedValuesUseFiniteApprovedDefaults() {
-        PhienHetGioChinhSach missing = PhienHetGioChinhSach.from(repository(null, null));
-        PhienHetGioChinhSach invalid = PhienHetGioChinhSach.from(repository("0", "999999999999999999999"));
-        assertEquals(15, missing.idleTimeout().toMinutes());
-        assertEquals(12, missing.absoluteTimeout().toHours());
-        assertEquals(missing, invalid);
+        PhienHetGioChinhSach conThieu = PhienHetGioChinhSach.from(repository(null, null));
+        PhienHetGioChinhSach khongHopLe = PhienHetGioChinhSach.from(repository("0", "999999999999999999999"));
+        assertEquals(15, conThieu.thoiGianChoKhongHoatDong().toMinutes());
+        assertEquals(12, conThieu.thoiGianPhienToiDa().toHours());
+        assertEquals(conThieu, khongHopLe);
         assertThrows(IllegalArgumentException.class,
                 () -> new PhienHetGioChinhSach(java.time.Duration.ZERO, java.time.Duration.ofHours(1)));
     }
@@ -32,8 +32,8 @@ class PhienHetGioChinhSachTest {
             @Override public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return List.of(); }
             @Override public Optional<String> getSystemParameterValue(String key) {
                 return switch (key) {
-                    case PhienHetGioChinhSach.IDLE_TIMEOUT_KEY -> Optional.ofNullable(idle);
-                    case PhienHetGioChinhSach.ABSOLUTE_TIMEOUT_KEY -> Optional.ofNullable(absolute);
+                    case PhienHetGioChinhSach.KHOA_NHAN_ROI_THOI_GIAN_CHO -> Optional.ofNullable(idle);
+                    case PhienHetGioChinhSach.KHOA_TUYET_DOI_THOI_GIAN_CHO -> Optional.ofNullable(absolute);
                     default -> Optional.empty();
                 };
             }

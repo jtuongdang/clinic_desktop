@@ -1,14 +1,14 @@
 package vn.clinicmanagement.desktop.modules.pharmacy;
 
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
 import vn.clinicmanagement.application.inventory.receive.NhapNhaCungCap;
 import vn.clinicmanagement.application.inventory.retail.XuatLe;
 import vn.clinicmanagement.application.prescription.approve.ApproveDonThuocHandler;
 import vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepository;
 import vn.clinicmanagement.infrastructure.persistence.inventory.NhapNhaCungCapRepository;
 import vn.clinicmanagement.infrastructure.persistence.inventory.XuatLeRepository;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.inventory.approve.ApproveKiemKeHandler;
@@ -50,14 +50,14 @@ import java.util.function.Supplier;
  */
 public final class NhaThuocCompositionRoot {
 
-    private static final KiemToanWriteConnection FALLBACK_AUDIT = new KiemToanWriteConnection() {
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+    private static final KiemToanWriteConnection DU_PHONG_KIEM_TOAN = new KiemToanWriteConnection() {
+        @Override public void ghiTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void ghiDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void ghiBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void ghiBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     };
 
-    private static final TransactionBoundary DIRECT_TRANSACTIONS = new TransactionBoundary() {
+    private static final TransactionBoundary TRUC_TIEP_QUAN_LY_GIAO_DICH = new TransactionBoundary() {
         // Xử lý trong transaction
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
@@ -126,41 +126,41 @@ public final class NhaThuocCompositionRoot {
 
     // Tạo production
     public static Services createProduction(){
-        var tx=new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy();
-        var provider=new vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider(tx);
-        var inventory=new vn.clinicmanagement.infrastructure.persistence.inventory.KhoRepository(provider);
-        var audit=new vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository(provider,vn.clinicmanagement.infrastructure.persistence.SqlConnection::getConnection);
-        var prescriptions = new vn.clinicmanagement.infrastructure.persistence.prescription.DonThuocRepository(provider);
-        var visits = new LuotKhamRepository(provider);
-        var invoices = new vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository(provider);
-        var rxBilling = new vn.clinicmanagement.application.billing.DonThuocVienPhiDongBo(invoices);
-        return create(inventory, prescriptions, new FEFOPhanBoDichVu(), tx, audit, rxBilling)
+        var giaoDich=new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy();
+        var nhaCungCap=new vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider(giaoDich);
+        var tonKho2=new vn.clinicmanagement.infrastructure.persistence.inventory.KhoRepository(nhaCungCap);
+        var kiemToan=new vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository(nhaCungCap,vn.clinicmanagement.infrastructure.persistence.SqlConnection::getConnection);
+        var cacDonThuoc = new vn.clinicmanagement.infrastructure.persistence.prescription.DonThuocRepository(nhaCungCap);
+        var cacLuotKham = new LuotKhamRepository(nhaCungCap);
+        var cacHoaDon = new vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository(nhaCungCap);
+        var donThuocVienPhi = new vn.clinicmanagement.application.billing.sync.DonThuocVienPhiDongBo(cacHoaDon);
+        return create(tonKho2, cacDonThuoc, new FEFOPhanBoDichVu(), giaoDich, kiemToan, donThuocVienPhi)
             .withPharmacyForms(
-                new vn.clinicmanagement.application.inventory.create.CreateThuocDayDuHandler(inventory,new vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocDanhSachRepository(provider),tx,audit),
-                new XuatLeRepository(provider,tx),
-                new NhapNhaCungCapRepository(provider, tx, audit),
-                new ApproveDonThuocHandler(prescriptions, visits, tx, audit, rxBilling));
+                new vn.clinicmanagement.application.inventory.create.CreateThuocDayDuHandler(tonKho2,new vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocDanhSachRepository(nhaCungCap),giaoDich,kiemToan),
+                new XuatLeRepository(nhaCungCap,giaoDich),
+                new NhapNhaCungCapRepository(nhaCungCap, giaoDich, kiemToan),
+                new ApproveDonThuocHandler(cacDonThuoc, cacLuotKham, giaoDich, kiemToan, donThuocVienPhi));
     }
 
     // Khởi tạo cấu hình mặc định cho màn hình
     public static Services createDefault() {
         InMemoryInventoryRepository khoRepo = new InMemoryInventoryRepository();
-        IDonThuocRepository prescriptionRepo = new InMemoryPrescriptionRepository();
-        FEFOPhanBoDichVu fefoService = new FEFOPhanBoDichVu();
+        IDonThuocRepository donThuocKhoLuuTru = new InMemoryPrescriptionRepository();
+        FEFOPhanBoDichVu fefoDichVu = new FEFOPhanBoDichVu();
 
-        Kho defaultKho = new Kho();
-        defaultKho.setId(1);
-        defaultKho.setTenKho("Kho Tổng");
-        defaultKho.setLoaiKho(vn.clinicmanagement.domain.common.enums.LoaiKho.THUOC);
-        defaultKho.setTrangThai(vn.clinicmanagement.domain.common.enums.TrangThaiKho.HOAT_DONG);
-        khoRepo.addKho(defaultKho);
+        Kho macDinhKho = new Kho();
+        macDinhKho.setId(1);
+        macDinhKho.setTenKho("Kho Tổng");
+        macDinhKho.setLoaiKho(vn.clinicmanagement.domain.common.enums.LoaiKho.THUOC);
+        macDinhKho.setTrangThai(vn.clinicmanagement.domain.common.enums.TrangThaiKho.HOAT_DONG);
+        khoRepo.addKho(macDinhKho);
 
         return create(
                 khoRepo,
-                prescriptionRepo,
-                fefoService,
-                DIRECT_TRANSACTIONS,
-                FALLBACK_AUDIT
+                donThuocKhoLuuTru,
+                fefoDichVu,
+                TRUC_TIEP_QUAN_LY_GIAO_DICH,
+                DU_PHONG_KIEM_TOAN
         );
     }
 
@@ -181,14 +181,14 @@ public final class NhaThuocCompositionRoot {
             FEFOPhanBoDichVu fefoService,
             TransactionBoundary transactions,
             KiemToanWriteConnection audit,
-            vn.clinicmanagement.application.billing.DonThuocVienPhiDongBo rxBilling) {
+            vn.clinicmanagement.application.billing.sync.DonThuocVienPhiDongBo rxBilling) {
         Objects.requireNonNull(khoRepository, "khoRepository");
         Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
         Objects.requireNonNull(fefoService, "fefoService");
         Objects.requireNonNull(transactions, "transactions");
         Objects.requireNonNull(audit, "audit");
 
-        DispenseDonThuocHandler dispensePrescription = new DispenseDonThuocHandler(
+        DispenseDonThuocHandler capPhatDonThuoc = new DispenseDonThuocHandler(
                 prescriptionRepository,
                 khoRepository,
                 fefoService,
@@ -196,26 +196,26 @@ public final class NhaThuocCompositionRoot {
                 audit,
                 rxBilling
         );
-        ReceiveKhoTonKhoHandler receiveStock = new ReceiveKhoTonKhoHandler(
+        ReceiveKhoTonKhoHandler nhanTonKho = new ReceiveKhoTonKhoHandler(
                 khoRepository,
                 transactions,
                 audit
         );
-        GetTonKhoKhaDungHandler checkStock = new GetTonKhoKhaDungHandler(
+        GetTonKhoKhaDungHandler kiemTraTonKho = new GetTonKhoKhaDungHandler(
                 khoRepository,
                 audit
         );
-        ApproveKiemKeHandler approveStocktake = new ApproveKiemKeHandler(
+        ApproveKiemKeHandler duyetKiemKe = new ApproveKiemKeHandler(
                 khoRepository,
                 transactions,
                 audit
         );
 
         return new Services(
-                dispensePrescription,
-                receiveStock,
-                checkStock,
-                approveStocktake,
+                capPhatDonThuoc,
+                nhanTonKho,
+                kiemTraTonKho,
+                duyetKiemKe,
                 khoRepository,
                 prescriptionRepository,
                 new vn.clinicmanagement.application.inventory.create.CreateMatHangHandler(khoRepository,transactions,audit)
@@ -223,59 +223,59 @@ public final class NhaThuocCompositionRoot {
     }
 
     public static final class InMemoryInventoryRepository implements IKhoRepository {
-        private final Map<Integer, MatHang> items = new ConcurrentHashMap<>();
-        private final Map<Integer, TonKho> batches = new ConcurrentHashMap<>();
-        private final Map<Integer, Kho> warehouses = new ConcurrentHashMap<>();
+        private final Map<Integer, MatHang> cacPhanTuThanhVien = new ConcurrentHashMap<>();
+        private final Map<Integer, TonKho> cacLoThanhVien = new ConcurrentHashMap<>();
+        private final Map<Integer, Kho> cacKhoThanhVien = new ConcurrentHashMap<>();
         private final Map<Integer, PhieuNhapKho> nhapKhos = new ConcurrentHashMap<>();
         private final Map<Integer, PhieuXuatKho> xuatKhos = new ConcurrentHashMap<>();
-        private final Map<Integer, DonDatHang> purchaseOrders = new ConcurrentHashMap<>();
-        private final Map<Integer, KiemKe> stocktakes = new ConcurrentHashMap<>();
+        private final Map<Integer, DonDatHang> muaHangCacChiDinh = new ConcurrentHashMap<>();
+        private final Map<Integer, KiemKe> cacKiemKe = new ConcurrentHashMap<>();
 
-        private int itemSeq = 1;
-        private int batchSeq = 1;
-        private int nhapKhoSeq = 1;
-        private int xuatKhoSeq = 1;
-        private int poSeq = 1;
-        private int stocktakeSeq = 1;
+        private int phanTuBoDem = 1;
+        private int loBoDem = 1;
+        private int boDemNhapKho = 1;
+        private int boDemXuatKho = 1;
+        private int boDemDonDatHang = 1;
+        private int boDemKiemKe = 1;
 
         // Thêm kho
         public void addKho(Kho kho) {
             if (kho != null && kho.getId() != null) {
-                warehouses.put(kho.getId(), kho);
+                cacKhoThanhVien.put(kho.getId(), kho);
             }
         }
 
         // Lấy tất cả kho
         public List<Kho> getAllKho() {
-            return new ArrayList<>(warehouses.values());
+            return new ArrayList<>(cacKhoThanhVien.values());
         }
 
         // Lấy mục theo mã định danh
         @Override
         public Optional<MatHang> getItemById(int id) {
-            return Optional.ofNullable(items.get(id));
+            return Optional.ofNullable(cacPhanTuThanhVien.get(id));
         }
 
         // Lấy mục theo mã
         @Override
         public Optional<MatHang> getItemByCode(String code) {
-            return items.values().stream().filter(i -> Objects.equals(i.getMaItem(), code)).findFirst();
+            return cacPhanTuThanhVien.values().stream().filter(i -> Objects.equals(i.getMaItem(), code)).findFirst();
         }
 
         // Lưu mục
         @Override
         public synchronized MatHang saveItem(MatHang item) {
             if (item.getId() == null || item.getId() == 0) {
-                item.setId(itemSeq++);
+                item.setId(phanTuBoDem++);
             }
-            items.put(item.getId(), item);
+            cacPhanTuThanhVien.put(item.getId(), item);
             return item;
         }
 
         // Tìm kiếm các mục
         @Override
         public List<MatHang> searchItems(String keyword, Boolean hoatDong) {
-            return items.values().stream()
+            return cacPhanTuThanhVien.values().stream()
                     .filter(i -> {
                         if (hoatDong != null && i.isHoatDong() != hoatDong) return false;
                         if (keyword == null || keyword.isBlank()) return true;
@@ -289,13 +289,13 @@ public final class NhaThuocCompositionRoot {
         // Lấy kho theo mã định danh
         @Override
         public Optional<Kho> getKhoById(int id) {
-            return Optional.ofNullable(warehouses.get(id));
+            return Optional.ofNullable(cacKhoThanhVien.get(id));
         }
 
         // Lấy available batches
         @Override
         public List<TonKho> getAvailableBatches(int maKho, int maItem) {
-            return batches.values().stream()
+            return cacLoThanhVien.values().stream()
                     .filter(b -> b.getMaKho() == maKho && b.getMaItem() == maItem)
                     .toList();
         }
@@ -303,7 +303,7 @@ public final class NhaThuocCompositionRoot {
         // Lấy batches theo kho
         @Override
         public List<TonKho> getBatchesByKho(int maKho) {
-            return batches.values().stream()
+            return cacLoThanhVien.values().stream()
                     .filter(b -> b.getMaKho() == maKho)
                     .toList();
         }
@@ -311,16 +311,16 @@ public final class NhaThuocCompositionRoot {
         // Lấy hàng loạt theo mã định danh
         @Override
         public Optional<TonKho> getBatchById(int id) {
-            return Optional.ofNullable(batches.get(id));
+            return Optional.ofNullable(cacLoThanhVien.get(id));
         }
 
         // Lưu ton kho
         @Override
         public synchronized TonKho saveTonKho(TonKho tonKho) {
             if (tonKho.getId() == null || tonKho.getId() == 0) {
-                tonKho.setId(batchSeq++);
+                tonKho.setId(loBoDem++);
             }
-            batches.put(tonKho.getId(), tonKho);
+            cacLoThanhVien.put(tonKho.getId(), tonKho);
             return tonKho;
         }
 
@@ -328,7 +328,7 @@ public final class NhaThuocCompositionRoot {
         @Override
         public synchronized PhieuNhapKho savePhieuNhapKho(PhieuNhapKho phieu) {
             if (phieu.getId() == null || phieu.getId() == 0) {
-                phieu.setId(nhapKhoSeq++);
+                phieu.setId(boDemNhapKho++);
             }
             nhapKhos.put(phieu.getId(), phieu);
             return phieu;
@@ -344,7 +344,7 @@ public final class NhaThuocCompositionRoot {
         @Override
         public synchronized PhieuXuatKho savePhieuXuatKho(PhieuXuatKho phieu) {
             if (phieu.getId() == null || phieu.getId() == 0) {
-                phieu.setId(xuatKhoSeq++);
+                phieu.setId(boDemXuatKho++);
             }
             xuatKhos.put(phieu.getId(), phieu);
             return phieu;
@@ -360,43 +360,43 @@ public final class NhaThuocCompositionRoot {
         @Override
         public synchronized DonDatHang savePurchaseOrder(DonDatHang don) {
             if (don.getId() == null || don.getId() == 0) {
-                don.setId(poSeq++);
+                don.setId(boDemDonDatHang++);
             }
-            purchaseOrders.put(don.getId(), don);
+            muaHangCacChiDinh.put(don.getId(), don);
             return don;
         }
 
         // Lấy purchase chỉ định theo mã định danh
         @Override
         public Optional<DonDatHang> getPurchaseOrderById(int id) {
-            return Optional.ofNullable(purchaseOrders.get(id));
+            return Optional.ofNullable(muaHangCacChiDinh.get(id));
         }
 
         // Lưu stocktake
         @Override
         public synchronized KiemKe saveStocktake(KiemKe stocktake) {
             if (stocktake.getId() == null || stocktake.getId() == 0) {
-                stocktake.setId(stocktakeSeq++);
+                stocktake.setId(boDemKiemKe++);
             }
-            stocktakes.put(stocktake.getId(), stocktake);
+            cacKiemKe.put(stocktake.getId(), stocktake);
             return stocktake;
         }
 
         // Lấy stocktake theo mã định danh
         @Override
         public Optional<KiemKe> getStocktakeById(int id) {
-            return Optional.ofNullable(stocktakes.get(id));
+            return Optional.ofNullable(cacKiemKe.get(id));
         }
     }
 
     public static final class InMemoryPrescriptionRepository implements IDonThuocRepository {
-        private final Map<Integer, DonThuoc> prescriptions = new ConcurrentHashMap<>();
-        private int idSeq = 1;
+        private final Map<Integer, DonThuoc> cacDonThuocThanhVien = new ConcurrentHashMap<>();
+        private int boDemMa = 1;
 
         // Lấy theo luot kham mã định danh
         @Override
         public synchronized List<DonThuoc> getByLuotKhamId(int maLuotKham) {
-            return prescriptions.values().stream()
+            return cacDonThuocThanhVien.values().stream()
                     .filter(d -> d.getMaLuotKham() == maLuotKham)
                     .toList();
         }
@@ -404,13 +404,13 @@ public final class NhaThuocCompositionRoot {
         // Lấy theo mã định danh
         @Override
         public synchronized Optional<DonThuoc> getById(int id) {
-            return Optional.ofNullable(prescriptions.get(id));
+            return Optional.ofNullable(cacDonThuocThanhVien.get(id));
         }
 
         // Lấy tất cả
         @Override
         public synchronized List<DonThuoc> getAll() {
-            return new ArrayList<>(prescriptions.values());
+            return new ArrayList<>(cacDonThuocThanhVien.values());
         }
 
         // Lấy paged
@@ -434,23 +434,23 @@ public final class NhaThuocCompositionRoot {
         // Đếm số lượng
         @Override
         public int count(ITieuChuan<DonThuoc> specification) {
-            return prescriptions.size();
+            return cacDonThuocThanhVien.size();
         }
 
         // Thêm dữ liệu giao diện
         @Override
         public synchronized void add(DonThuoc entity) {
             if (entity.getId() == null || entity.getId() == 0) {
-                entity.setId(idSeq++);
+                entity.setId(boDemMa++);
             }
-            prescriptions.put(entity.getId(), entity);
+            cacDonThuocThanhVien.put(entity.getId(), entity);
         }
 
         // Cập nhật
         @Override
         public synchronized void update(DonThuoc entity) {
             if (entity.getId() != null) {
-                prescriptions.put(entity.getId(), entity);
+                cacDonThuocThanhVien.put(entity.getId(), entity);
             }
         }
 
@@ -458,7 +458,7 @@ public final class NhaThuocCompositionRoot {
         @Override
         public synchronized void delete(DonThuoc entity) {
             if (entity != null && entity.getId() != null) {
-                prescriptions.remove(entity.getId());
+                cacDonThuocThanhVien.remove(entity.getId());
             }
         }
     }

@@ -1,7 +1,7 @@
 package vn.clinicmanagement.application.auth.complete;
 
-import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 
 import vn.clinicmanagement.application.common.Command;
 
@@ -11,11 +11,11 @@ import java.util.UUID;
  * Lệnh hoàn tất đăng nhập sau khi người dùng chọn một vai trò và một phạm vi làm việc đã được phân công.
  */
 public record CompleteDangNhapPhienCommand(
-        DaXacThucNguoiDung authenticatedUser,
-        DaXacThucNguoiDung.RoleChoice selectedRole,
-        DaXacThucNguoiDung.WorkScopeChoice selectedWorkScope,
-        String workstationId,
-        UUID correlationId) implements Command<DaHoanTatDangNhapPhien> {
+        DaXacThucNguoiDung nguoiDungDaXacThuc,
+        DaXacThucNguoiDung.RoleChoice vaiTroDuocChon,
+        DaXacThucNguoiDung.WorkScopeChoice phamViLamViecDuocChon,
+        String idMayTram,
+        UUID maTuongQuan) implements Command<DaHoanTatDangNhapPhien> {
 
     public CompleteDangNhapPhienCommand(
             DaXacThucNguoiDung authenticatedUser,

@@ -3,8 +3,8 @@ package vn.clinicmanagement.application.inventory.receive;
 import java.math.BigDecimal;
 
 public record ReceiveKhoTonKhoBienNhan(
-        int receiptId,
+        int idPhieuThu,
         String soPhieuNhap,
         BigDecimal tongTien,
-        int totalBatchesReceived) {
+        int tongSoLoDaNhap) {
 }

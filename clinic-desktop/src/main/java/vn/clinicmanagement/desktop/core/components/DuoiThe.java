@@ -14,29 +14,29 @@ import java.util.function.Consumer;
  * - Tab không chọn: nền xám xanh nhạt (#E9EFF7), chữ đen, nút đóng '×'
  */
 public class DuoiThe extends JPanel {
-    private final String viewKey;
-    private boolean isSelected;
-    private boolean isHovered = false;
+    private final String khoaKhungHienThi;
+    private boolean laDaChonThanhVien;
+    private boolean dangReChuot = false;
 
-    private final JLabel lblText;
-    private final JLabel lblClose;
+    private final JLabel lblDungChungDuoiNoiDung;
+    private final JLabel lblDungChungDuoiDong;
 
     public DuoiThe(String title, String viewKey, boolean selected, Consumer<String> onSelect, Consumer<String> onClose) {
-        this.viewKey = viewKey;
-        this.isSelected = selected;
+        this.khoaKhungHienThi = viewKey;
+        this.laDaChonThanhVien = selected;
 
         setLayout(new FlowLayout(FlowLayout.CENTER, 8, 4));
         setCursor(new Cursor(Cursor.HAND_CURSOR));
         setOpaque(false);
 
-        lblText = new JLabel(title);
-        lblText.setFont(UngDungPhongChu.SMALL);
+        lblDungChungDuoiNoiDung = new JLabel(title);
+        lblDungChungDuoiNoiDung.setFont(UngDungPhongChu.NHO);
 
-        lblClose = new JLabel("×");
-        lblClose.setFont(UngDungPhongChu.BODY_BOLD);
+        lblDungChungDuoiDong = new JLabel("×");
+        lblDungChungDuoiDong.setFont(UngDungPhongChu.THAN_DAM);
 
-        add(lblText);
-        add(lblClose);
+        add(lblDungChungDuoiNoiDung);
+        add(lblDungChungDuoiDong);
 
         updateStyles();
 
@@ -44,21 +44,21 @@ public class DuoiThe extends JPanel {
             // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
-                isHovered = true;
+                dangReChuot = true;
                 repaint();
             }
 
             // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
-                isHovered = false;
+                dangReChuot = false;
                 repaint();
             }
 
             // Xử lý khi người dùng giữ chuột
             @Override
             public void mousePressed(MouseEvent e) {
-                if (e.getSource() == lblClose) {
+                if (e.getSource() == lblDungChungDuoiDong) {
                     if (onClose != null) onClose.accept(viewKey);
                 } else {
                     if (onSelect != null) onSelect.accept(viewKey);
@@ -67,29 +67,29 @@ public class DuoiThe extends JPanel {
         };
 
         addMouseListener(ma);
-        lblText.addMouseListener(ma);
-        lblClose.addMouseListener(ma);
+        lblDungChungDuoiNoiDung.addMouseListener(ma);
+        lblDungChungDuoiDong.addMouseListener(ma);
     }
 
     // Lấy khung hiển thị khóa
-    public String getViewKey() { return viewKey; }
+    public String getViewKey() { return khoaKhungHienThi; }
 
     // Gán đang chọn
     public void setSelected(boolean b) {
-        this.isSelected = b;
+        this.laDaChonThanhVien = b;
         updateStyles();
         repaint();
     }
 
     // Cập nhật styles
     private void updateStyles() {
-        lblText.setFont(UngDungPhongChu.SMALL);
-        if (isSelected) {
-            lblText.setForeground(Color.WHITE);
-            lblClose.setForeground(new Color(235, 242, 255));
+        lblDungChungDuoiNoiDung.setFont(UngDungPhongChu.NHO);
+        if (laDaChonThanhVien) {
+            lblDungChungDuoiNoiDung.setForeground(Color.WHITE);
+            lblDungChungDuoiDong.setForeground(new Color(235, 242, 255));
         } else {
-            lblText.setForeground(new Color(25, 25, 25));
-            lblClose.setForeground(new Color(70, 70, 70));
+            lblDungChungDuoiNoiDung.setForeground(new Color(25, 25, 25));
+            lblDungChungDuoiDong.setForeground(new Color(70, 70, 70));
         }
     }
 
@@ -102,19 +102,19 @@ public class DuoiThe extends JPanel {
         int w = getWidth();
         int h = getHeight();
 
-        if (isSelected) {
+        if (laDaChonThanhVien) {
             // Nền xanh đậm chuẩn EHC
             g2.setColor(new Color(28, 102, 180));
             g2.fillRect(0, 0, w, h);
 
             // Mũi tên tam giác trắng nhỏ ở chính giữa cạnh trên của tab đang active
-            int midX = w / 2 - 4;
-            int[] xs = {midX - 5, midX + 5, midX};
+            int giuaX = w / 2 - 4;
+            int[] xs = {giuaX - 5, giuaX + 5, giuaX};
             int[] ys = {0, 0, 5};
             g2.setColor(Color.WHITE);
             g2.fillPolygon(xs, ys, 3);
         } else {
-            g2.setColor(isHovered ? new Color(242, 246, 252) : new Color(233, 239, 247));
+            g2.setColor(dangReChuot ? new Color(242, 246, 252) : new Color(233, 239, 247));
             g2.fillRect(0, 0, w, h);
             g2.setColor(new Color(195, 206, 220));
             g2.drawLine(w - 1, 0, w - 1, h);

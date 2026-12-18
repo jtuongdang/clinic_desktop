@@ -1,14 +1,14 @@
 package vn.clinicmanagement.application.examination.add;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -26,90 +26,90 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class AddChanDoanHandler implements CommandHandler<AddChanDoanCommand, AddChanDoanBienNhan> {
-    private static final Set<String> DIAGNOSIS_TYPES = Set.of("SO_BO", "XAC_DINH", "KEM_THEO", "BIEN_CHUNG");
+    private static final Set<String> CHAN_DOAN_CAC_LOAI = Set.of("SO_BO", "XAC_DINH", "KEM_THEO", "BIEN_CHUNG");
 
-    private final ILuotKhamRepository visitRepository;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection audit;
+    private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public AddChanDoanHandler(ILuotKhamRepository visitRepository,
                                TransactionBoundary transactions,
                                KiemToanWriteConnection audit) {
-        this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.audit = Objects.requireNonNull(audit, "audit");
+        this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
     }
 
     @Override
     public KetQua<AddChanDoanBienNhan> handle(AddChanDoanCommand command) {
-        if (command == null || command.visitId() <= 0 || command.doctorId() <= 0
-                || command.chanDoanText() == null || command.chanDoanText().isBlank()) {
+        if (command == null || command.idLuotKham() <= 0 || command.idBacSi() <= 0
+                || command.chanDoanDangChu() == null || command.chanDoanDangChu().isBlank()) {
             return KetQua.failure("VALIDATION_ERROR", "Thông tin chẩn đoán không hợp lệ.");
         }
 
-        String diagnosisType = command.loaiChanDoan();
-        if (diagnosisType == null || diagnosisType.isBlank()) {
-            diagnosisType = "XAC_DINH";
+        String loaiChanDoan2 = command.loaiChanDoan();
+        if (loaiChanDoan2 == null || loaiChanDoan2.isBlank()) {
+            loaiChanDoan2 = "XAC_DINH";
         }
-        if (!DIAGNOSIS_TYPES.contains(diagnosisType)) {
+        if (!CHAN_DOAN_CAC_LOAI.contains(loaiChanDoan2)) {
             return KetQua.failure("VALIDATION_ERROR", "Loại chẩn đoán không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = command.authorizationContext();
-        if (context == null || !context.isValid()
-                || !("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()))) {
-            return deny(context, command.auditActorContext());
+        PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
+        if (nguCanh == null || !nguCanh.isValid()
+                || !("DOCTOR".equals(nguCanh.maVaiTro()) || "ADMIN".equals(nguCanh.maVaiTro()))) {
+            return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
-        String finalDiagnosisType = diagnosisType;
-        return transactions.inTransaction(() -> {
-            Optional<LuotKham> visitResult = visitRepository.getById(command.visitId());
-            if (visitResult.isEmpty()) {
+        String loaiCuoiChanDoan = loaiChanDoan2;
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(command.idLuotKham());
+            if (ketQuaLuotKham.isEmpty()) {
                 return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
             }
 
-            LuotKham visit = visitResult.get();
-            if (!HandlerQuyenHoTro.isVisitInScope(context, visit)) {
-                return deny(context, command.auditActorContext());
+            LuotKham luotKham = ketQuaLuotKham.get();
+            if (!HandlerQuyenHoTro.isVisitInScope(nguCanh, luotKham)) {
+                return deny(nguCanh, command.nguCanhTacNhanKiemToan());
             }
-            if ("DOCTOR".equals(context.roleCode())
-                    && visit.getMaBacSi() != null && visit.getMaBacSi() != command.doctorId()) {
+            if ("DOCTOR".equals(nguCanh.maVaiTro())
+                    && luotKham.getMaBacSi() != null && luotKham.getMaBacSi() != command.idBacSi()) {
                 return KetQua.failure("DOCTOR_MISMATCH", "Chỉ bác sĩ phụ trách mới có quyền thêm chẩn đoán.");
             }
-            if (!visit.isActiveExamination()
-                    && visit.getTrangThai() != vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham.HOAN_THANH) {
+            if (!luotKham.isActiveExamination()
+                    && luotKham.getTrangThai() != vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham.HOAN_THANH) {
                 return KetQua.failure("INVALID_STATE", "Chỉ có thể thêm chẩn đoán khi lượt khám đang diễn ra.");
             }
-            if (visit.isEmrLocked()) {
+            if (luotKham.isEmrLocked()) {
                 return KetQua.failure("EMR_LOCKED", "Hồ sơ bệnh án đã bị khóa không thể thêm chẩn đoán.");
             }
 
-            String normalizedText = command.chanDoanText().trim();
-            if (visit.getChanDoans() != null) {
+            String vanBanDaChuanHoa = command.chanDoanDangChu().trim();
+            if (luotKham.getChanDoans() != null) {
                 if (command.laChinh()) {
-                    for (ChanDoan existing : visit.getChanDoans()) {
+                    for (ChanDoan existing : luotKham.getChanDoans()) {
                         if (!existing.isDeleted() && existing.isLaChinh()
-                                && Objects.equals(existing.getMaICD(), command.icdId())
-                                && normalizedText.equalsIgnoreCase(existing.getChanDoanText() != null ? existing.getChanDoanText().trim() : "")
-                                && finalDiagnosisType.equals(existing.getLoaiChanDoan())) {
+                                && Objects.equals(existing.getMaICD(), command.idICD())
+                                && vanBanDaChuanHoa.equalsIgnoreCase(existing.getChanDoanText() != null ? existing.getChanDoanText().trim() : "")
+                                && loaiCuoiChanDoan.equals(existing.getLoaiChanDoan())) {
                             return KetQua.success(new AddChanDoanBienNhan(
-                                    visit.getId(), existing.getChanDoanText(), existing.isLaChinh(),
+                                    luotKham.getId(), existing.getChanDoanText(), existing.isLaChinh(),
                                     existing.getLoaiChanDoan(), LocalDateTime.now()));
                         }
                     }
-                    for (ChanDoan diagnosis : visit.getChanDoans()) {
-                        if (diagnosis.isLaChinh()) {
-                            diagnosis.setLaChinh(false);
+                    for (ChanDoan chanDoan : luotKham.getChanDoans()) {
+                        if (chanDoan.isLaChinh()) {
+                            chanDoan.setLaChinh(false);
                         }
                     }
-                } else if ("KEM_THEO".equals(finalDiagnosisType)) {
-                    for (ChanDoan existing : visit.getChanDoans()) {
+                } else if ("KEM_THEO".equals(loaiCuoiChanDoan)) {
+                    for (ChanDoan existing : luotKham.getChanDoans()) {
                         if (!existing.isDeleted() && "KEM_THEO".equals(existing.getLoaiChanDoan())) {
-                            boolean sameIcd = command.icdId() != null && Objects.equals(existing.getMaICD(), command.icdId());
-                            boolean sameText = normalizedText.equalsIgnoreCase(existing.getChanDoanText() != null ? existing.getChanDoanText().trim() : "");
-                            if (sameIcd || sameText) {
+                            boolean cungIcd = command.idICD() != null && Objects.equals(existing.getMaICD(), command.idICD());
+                            boolean vanBanCung = vanBanDaChuanHoa.equalsIgnoreCase(existing.getChanDoanText() != null ? existing.getChanDoanText().trim() : "");
+                            if (cungIcd || vanBanCung) {
                                 return KetQua.success(new AddChanDoanBienNhan(
-                                        visit.getId(), existing.getChanDoanText(), existing.isLaChinh(),
+                                        luotKham.getId(), existing.getChanDoanText(), existing.isLaChinh(),
                                         existing.getLoaiChanDoan(), LocalDateTime.now()));
                             }
                         }
@@ -117,33 +117,33 @@ public final class AddChanDoanHandler implements CommandHandler<AddChanDoanComma
                 }
             }
 
-            ChanDoan diagnosis = new ChanDoan();
-            diagnosis.setMaLuotKham(visit.getId());
-            diagnosis.setMaICD(command.icdId());
-            diagnosis.setChanDoanText(normalizedText);
-            diagnosis.setLaChinh(command.laChinh());
-            diagnosis.setLoaiChanDoan(finalDiagnosisType);
-            diagnosis.setLuotKham(visit);
-            if (visit.getChanDoans() == null) {
-                visit.setChanDoans(new ArrayList<>());
+            ChanDoan chanDoan = new ChanDoan();
+            chanDoan.setMaLuotKham(luotKham.getId());
+            chanDoan.setMaICD(command.idICD());
+            chanDoan.setChanDoanText(vanBanDaChuanHoa);
+            chanDoan.setLaChinh(command.laChinh());
+            chanDoan.setLoaiChanDoan(loaiCuoiChanDoan);
+            chanDoan.setLuotKham(luotKham);
+            if (luotKham.getChanDoans() == null) {
+                luotKham.setChanDoans(new ArrayList<>());
             }
-            visit.getChanDoans().add(diagnosis);
+            luotKham.getChanDoans().add(chanDoan);
 
-            visitRepository.update(visit);
-            appendSuccessAudit(command.auditActorContext(), context, visit.getId());
+            luotKhamKhoLuuTruThanhVien2.update(luotKham);
+            appendSuccessAudit(command.nguCanhTacNhanKiemToan(), nguCanh, luotKham.getId());
             return KetQua.success(new AddChanDoanBienNhan(
-                    visit.getId(), diagnosis.getChanDoanText(), diagnosis.isLaChinh(),
-                    diagnosis.getLoaiChanDoan(), LocalDateTime.now()));
+                    luotKham.getId(), chanDoan.getChanDoanText(), chanDoan.isLaChinh(),
+                    chanDoan.getLoaiChanDoan(), LocalDateTime.now()));
         });
     }
 
     private KetQua<AddChanDoanBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.deny(audit, context, actor,
+        return HandlerQuyenHoTro.deny(kiemToanThanhVien, context, actor,
                 "AUTHORIZATION_DENIED", "Không được phép thêm chẩn đoán trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int visitId) {
-        HandlerKiemToanHoTro.appendSuccess(audit, context, actor,
+        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.EMR_UPDATED, KiemToanTaiNguyenLoai.VISIT, visitId);
     }
 }

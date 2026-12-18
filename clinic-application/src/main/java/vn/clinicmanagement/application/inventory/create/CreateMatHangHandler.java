@@ -1,17 +1,17 @@
 package vn.clinicmanagement.application.inventory.create;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.domain.inventory.valueobjects.GiaMatHang;
 import vn.clinicmanagement.domain.inventory.valueobjects.NguongTonKho;
 import vn.clinicmanagement.domain.inventory.valueobjects.ThongTinDuocLy;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -24,60 +24,60 @@ import java.util.UUID;
 import java.util.Set;
 
 public final class CreateMatHangHandler implements CommandHandler<CreateMatHangCommand, CreateMatHangBienNhan> {
-    private static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "PHARMACIST");
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "PHARMACIST");
 
-    private final IKhoRepository inventoryRepository;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection audit;
+    private final IKhoRepository tonKhoKhoLuuTruThanhVien;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public CreateMatHangHandler(IKhoRepository inventoryRepository, TransactionBoundary transactions,
                              KiemToanWriteConnection audit) {
-        this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.audit = Objects.requireNonNull(audit, "audit");
+        this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
     }
 
     @Override
     public KetQua<CreateMatHangBienNhan> handle(CreateMatHangCommand command) {
-        if (command == null || isBlank(command.maItem()) || isBlank(command.tenItem())
+        if (command == null || isBlank(command.maMatHang()) || isBlank(command.tenMatHang())
                 || isBlank(command.donViCoBan())) {
             return KetQua.failure("VALIDATION_ERROR", "Thông tin danh mục không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = command.authorizationContext();
-        if (!isAuthorized(context)) {
-            deny(context, command.auditActorContext());
+        PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
+        if (!isAuthorized(nguCanh)) {
+            deny(nguCanh, command.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép tạo danh mục hàng hóa trong phiên hiện tại.");
         }
 
-        String itemCode = command.maItem().trim();
-        if (inventoryRepository.getItemByCode(itemCode).isPresent()) {
+        String maPhanTu = command.maMatHang().trim();
+        if (tonKhoKhoLuuTruThanhVien.getItemByCode(maPhanTu).isPresent()) {
             return KetQua.failure("DUPLICATE_CODE", "Mã hàng đã tồn tại trên hệ thống.");
         }
 
-        MatHang item = new MatHang();
-        item.setMaItem(itemCode);
-        item.setTenItem(command.tenItem());
-        item.setLoaiItem(command.loaiItem());
-        item.setHoatChat(command.hoatChat());
-        item.setHamLuong(command.hamLuong());
-        item.setDonViCoBan(command.donViCoBan());
-        item.capNhatGiaMacDinh(new GiaMatHang(command.giaNhapMacDinh(), command.giaBanMacDinh()));
-        item.capNhatNguongTonKho(new NguongTonKho(command.tonToiThieu(), command.tonToiDa()));
-        item.capNhatThongTinDuocLy(new ThongTinDuocLy(
-                item.getHoatChat(), item.getHamLuong(), command.dangBaoChe(), command.quyCachDongGoi(),
+        MatHang matHang = new MatHang();
+        matHang.setMaItem(maPhanTu);
+        matHang.setTenItem(command.tenMatHang());
+        matHang.setLoaiItem(command.loaiMatHang());
+        matHang.setHoatChat(command.hoatChat());
+        matHang.setHamLuong(command.hamLuong());
+        matHang.setDonViCoBan(command.donViCoBan());
+        matHang.capNhatGiaMacDinh(new GiaMatHang(command.giaNhapMacDinh(), command.giaBanMacDinh()));
+        matHang.capNhatNguongTonKho(new NguongTonKho(command.tonToiThieu(), command.tonToiDa()));
+        matHang.capNhatThongTinDuocLy(new ThongTinDuocLy(
+                matHang.getHoatChat(), matHang.getHamLuong(), command.dangBaoChe(), command.quyCachDongGoi(),
                 command.soDangKy(), command.hangSanXuat(), command.nuocSanXuat()));
 
-        KetQua<MatHang> savedResult = transactions.inTransaction(
-                () -> KetQua.success(inventoryRepository.saveItem(item)));
-        if (savedResult.isFailure()) {
-            KetQua.ApplicationError error = savedResult.getError().orElseThrow();
-            return KetQua.failure(error.code(), error.message());
+        KetQua<MatHang> ketQuaDaLuu = quanLyGiaoDichThanhVien.inTransaction(
+                () -> KetQua.success(tonKhoKhoLuuTruThanhVien.saveItem(matHang)));
+        if (ketQuaDaLuu.isFailure()) {
+            KetQua.ApplicationError loi = ketQuaDaLuu.getError().orElseThrow();
+            return KetQua.failure(loi.ma(), loi.thongDiep());
         }
 
-        MatHang savedItem = savedResult.valueOrThrow();
-        appendSuccessAudit(context, command.auditActorContext(), savedItem.getId());
-        return KetQua.success(new CreateMatHangBienNhan(savedItem.getId(), savedItem.getMaItem(), savedItem.getTenItem()));
+        MatHang daLuuPhanTu = ketQuaDaLuu.valueOrThrow();
+        appendSuccessAudit(nguCanh, command.nguCanhTacNhanKiemToan(), daLuuPhanTu.getId());
+        return KetQua.success(new CreateMatHangBienNhan(daLuuPhanTu.getId(), daLuuPhanTu.getMaItem(), daLuuPhanTu.getTenItem()));
     }
 
     private static boolean isBlank(String value) {
@@ -85,15 +85,15 @@ public final class CreateMatHangHandler implements CommandHandler<CreateMatHangC
     }
 
     private static boolean isAuthorized(PhanQuyenNguCanh context) {
-        return HandlerQuyenHoTro.hasAnyRole(context, ALLOWED_ROLES);
+        return HandlerQuyenHoTro.hasAnyRole(context, DUOC_PHEP_CAC_VAI_TRO);
     }
 
     private void deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        HandlerKiemToanHoTro.appendDenied(audit, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        HandlerKiemToanHoTro.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void appendSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int itemId) {
-        HandlerKiemToanHoTro.appendIndependent(audit, context, actor,
+        HandlerKiemToanHoTro.appendIndependent(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.INV_ITEM_CREATED, KiemToanTaiNguyenLoai.ITEM, itemId,
                 KiemToanKetQua.SUCCESS, null);
     }

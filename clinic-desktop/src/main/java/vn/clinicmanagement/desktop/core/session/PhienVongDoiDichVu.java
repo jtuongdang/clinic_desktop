@@ -1,18 +1,18 @@
 package vn.clinicmanagement.desktop.core.session;
 
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
-import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice;
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 
 import javax.swing.SwingUtilities;
@@ -39,31 +39,31 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
         void onSessionChanged();
     }
 
-    private static final Logger LOGGER = Logger.getLogger(PhienVongDoiDichVu.class.getName());
-    private static final Pattern ROLE_CODE_PATTERN = Pattern.compile("[A-Z][A-Z0-9_]{0,49}");
-    private static final Pattern WORKSTATION_ID_PATTERN = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}");
-    private static final Executor DEFAULT_AUDIT_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "clinic-session-audit");
-        thread.setDaemon(true);
-        return thread;
+    private static final Logger BO_GHI_NHAT_KY = Logger.getLogger(PhienVongDoiDichVu.class.getName());
+    private static final Pattern MA_VAI_TRO_MAU = Pattern.compile("[A-Z][A-Z0-9_]{0,49}");
+    private static final Pattern MAY_TRAM_ID_MAU = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}");
+    private static final Executor MAC_DINH_KIEM_TOAN_BO_THUC_THI = Executors.newSingleThreadExecutor(runnable -> {
+        Thread luong = new Thread(runnable, "clinic-session-audit");
+        luong.setDaemon(true);
+        return luong;
     });
 
-    private final NguoiDungPhien session;
-    private final PhienHetGioChinhSach policy;
-    private final Clock clock;
-    private final KiemToanWriteConnection auditWritePort;
-    private final Executor auditExecutor;
-    private final Consumer<String> diagnosticConsumer;
-    private final java.util.concurrent.CopyOnWriteArrayList<SessionListener> listeners =
+    private final NguoiDungPhien phienThanhVien;
+    private final PhienHetGioChinhSach chinhSachThanhVien;
+    private final Clock dongHoThanhVien;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final Executor kiemToanBoThucThi;
+    private final Consumer<String> chanDoanBoTiepNhan;
+    private final java.util.concurrent.CopyOnWriteArrayList<SessionListener> cacBoLangNghe =
             new java.util.concurrent.CopyOnWriteArrayList<>();
-    private volatile String lastAuditDiagnostic = "";
+    private volatile String cuoiKiemToanChanDoan = "";
 
     public PhienVongDoiDichVu(
             NguoiDungPhien session,
             PhienHetGioChinhSach policy,
             Clock clock,
             KiemToanWriteConnection auditWritePort) {
-        this(session, policy, clock, auditWritePort, DEFAULT_AUDIT_EXECUTOR, null);
+        this(session, policy, clock, auditWritePort, MAC_DINH_KIEM_TOAN_BO_THUC_THI, null);
     }
 
     public PhienVongDoiDichVu(
@@ -82,12 +82,12 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
             KiemToanWriteConnection auditWritePort,
             Executor auditExecutor,
             Consumer<String> diagnosticConsumer) {
-        this.session = Objects.requireNonNull(session, "session");
-        this.policy = Objects.requireNonNull(policy, "policy");
-        this.clock = Objects.requireNonNull(clock, "clock");
-        this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
-        this.auditExecutor = Objects.requireNonNull(auditExecutor, "auditExecutor");
-        this.diagnosticConsumer = diagnosticConsumer;
+        this.phienThanhVien = Objects.requireNonNull(session, "session");
+        this.chinhSachThanhVien = Objects.requireNonNull(policy, "policy");
+        this.dongHoThanhVien = Objects.requireNonNull(clock, "clock");
+        this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.kiemToanBoThucThi = Objects.requireNonNull(auditExecutor, "auditExecutor");
+        this.chanDoanBoTiepNhan = diagnosticConsumer;
     }
 
     // Xử lý cho hiện tại phiên làm việc
@@ -101,44 +101,44 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
     // Thêm phiên làm việc bộ lắng nghe sự kiện
     public void addSessionListener(SessionListener listener) {
         Objects.requireNonNull(listener, "listener");
-        listeners.addIfAbsent(listener);
+        cacBoLangNghe.addIfAbsent(listener);
     }
 
     // Xóa phiên làm việc bộ lắng nghe sự kiện
     public void removeSessionListener(SessionListener listener) {
         if (listener != null) {
-            listeners.remove(listener);
+            cacBoLangNghe.remove(listener);
         }
     }
 
     // Thông báo các bộ lắng nghe sự kiện
     private void notifyListeners() {
-        for (SessionListener listener : listeners) {
+        for (SessionListener boLangNghe : cacBoLangNghe) {
             try {
-                listener.onSessionChanged();
+                boLangNghe.onSessionChanged();
             } catch (RuntimeException ex) {
-                LOGGER.warning("Session listener failed; session authority remains unchanged.");
+                BO_GHI_NHAT_KY.warning("Session listener failed; session authority remains unchanged.");
             }
         }
     }
 
-    private String ownedSessionId;
-    private final java.util.Set<java.util.concurrent.CompletableFuture<Void>> pendingAudits =
+    private String maPhienSoHuu;
+    private final java.util.Set<java.util.concurrent.CompletableFuture<Void>> dangChoCacKiemToan =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     // Bắt đầu phiên làm việc
     public void startSession(DaHoanTatDangNhapPhien completed) {
         Objects.requireNonNull(completed, "completed");
-        synchronized (session) {
-            Instant issued = completed.loginAtUtc();
-            Instant now = clock.instant();
-            if (issued.isAfter(now) || !now.isBefore(issued.plus(policy.absoluteTimeout()))) {
+        synchronized (phienThanhVien) {
+            Instant issued = completed.thoiDiemDangNhapUTC();
+            Instant hienTai = dongHoThanhVien.instant();
+            if (issued.isAfter(hienTai) || !hienTai.isBefore(issued.plus(chinhSachThanhVien.thoiGianPhienToiDa()))) {
                 throw new IllegalArgumentException("Completed session is outside its bounded lifetime.");
             }
-            session.setSession(completed.userId(), completed.username(), completed.fullName(),
-                    completed.role(), completed.workScope());
-            ownedSessionId = completed.correlationId().toString();
-            session.setLifecycleMetadata(ownedSessionId, issued, issued, issued.plus(policy.absoluteTimeout()));
+            phienThanhVien.setSession(completed.idNguoiDung(), completed.tenTaiKhoan(), completed.hoTen(),
+                    completed.vaiTro(), completed.phamViLamViec());
+            maPhienSoHuu = completed.maTuongQuan().toString();
+            phienThanhVien.setLifecycleMetadata(maPhienSoHuu, issued, issued, issued.plus(chinhSachThanhVien.thoiGianPhienToiDa()));
         }
         notifyListeners();
         evaluate();
@@ -147,68 +147,68 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
     // Xử lý evaluate
     public State evaluate() {
         boolean transitioned = false;
-        State result;
-        HeThongKiemToanNhapLieu auditEntry = null;
-        synchronized (session) {
-            if (!ownsSession() || !session.isLoggedOn()) return State.LOGGED_OUT;
+        State ketQua;
+        HeThongKiemToanNhapLieu kiemToanBanGhi = null;
+        synchronized (phienThanhVien) {
+            if (!ownsSession() || !phienThanhVien.isLoggedOn()) return State.LOGGED_OUT;
             if (!hasValidBoundedSession()) {
-                session.clearSession();
+                phienThanhVien.clearSession();
                 transitioned = true;
-                result = State.LOGGED_OUT;
+                ketQua = State.LOGGED_OUT;
             } else {
-                Instant now = clock.instant();
-                if (session.isLocked()) {
-                    if (!session.isAbsoluteExpiryPending() && !now.isBefore(session.getAbsoluteExpiresAt())) {
-                        session.setLocked(true, true);
-                        auditEntry = buildSessionAuditEntry(
+                Instant hienTai = dongHoThanhVien.instant();
+                if (phienThanhVien.isLocked()) {
+                    if (!phienThanhVien.isAbsoluteExpiryPending() && !hienTai.isBefore(phienThanhVien.getAbsoluteExpiresAt())) {
+                        phienThanhVien.setLocked(true, true);
+                        kiemToanBanGhi = buildSessionAuditEntry(
                                 KiemToanHanhDongMa.AUTH_SESSION_EXPIRED_ABSOLUTE,
                                 KiemToanKetQua.SUCCESS,
                                 null,
-                                now);
+                                hienTai);
                         transitioned = true;
-                        result = State.LOCKED_ABSOLUTE;
+                        ketQua = State.LOCKED_ABSOLUTE;
                     } else {
-                        result = session.isAbsoluteExpiryPending() ? State.LOCKED_ABSOLUTE : State.LOCKED_IDLE;
+                        ketQua = phienThanhVien.isAbsoluteExpiryPending() ? State.LOCKED_ABSOLUTE : State.LOCKED_IDLE;
                     }
-                } else if (!now.isBefore(session.getAbsoluteExpiresAt())) {
-                    session.setLocked(true, true);
-                    auditEntry = buildSessionAuditEntry(
+                } else if (!hienTai.isBefore(phienThanhVien.getAbsoluteExpiresAt())) {
+                    phienThanhVien.setLocked(true, true);
+                    kiemToanBanGhi = buildSessionAuditEntry(
                             KiemToanHanhDongMa.AUTH_SESSION_EXPIRED_ABSOLUTE,
                             KiemToanKetQua.SUCCESS,
                             null,
-                            now);
+                            hienTai);
                     transitioned = true;
-                    result = State.LOCKED_ABSOLUTE;
-                } else if (!now.isBefore(session.getLastActivityAt().plus(policy.idleTimeout()))) {
-                    session.setLocked(true, false);
-                    auditEntry = buildSessionAuditEntry(
+                    ketQua = State.LOCKED_ABSOLUTE;
+                } else if (!hienTai.isBefore(phienThanhVien.getLastActivityAt().plus(chinhSachThanhVien.thoiGianChoKhongHoatDong()))) {
+                    phienThanhVien.setLocked(true, false);
+                    kiemToanBanGhi = buildSessionAuditEntry(
                             KiemToanHanhDongMa.AUTH_SESSION_LOCKED_IDLE,
                             KiemToanKetQua.SUCCESS,
                             null,
-                            now);
+                            hienTai);
                     transitioned = true;
-                    result = State.LOCKED_IDLE;
+                    ketQua = State.LOCKED_IDLE;
                 } else {
-                    result = State.ACTIVE;
+                    ketQua = State.ACTIVE;
                 }
             }
         }
-        if (auditEntry != null) {
-            dispatchAudit(auditEntry);
+        if (kiemToanBanGhi != null) {
+            dispatchAudit(kiemToanBanGhi);
         }
         if (transitioned) {
             notifyListeners();
         }
-        return result;
+        return ketQua;
     }
 
     /** Cố ý bỏ qua hoạt động khi phiên đang khóa. */
     public State recordActivity() {
-        State state = evaluate();
-        synchronized (session) {
-            if (evaluate() == State.ACTIVE) session.setLastActivityAt(clock.instant());
+        State trangThai = evaluate();
+        synchronized (phienThanhVien) {
+            if (evaluate() == State.ACTIVE) phienThanhVien.setLastActivityAt(dongHoThanhVien.instant());
         }
-        return state;
+        return trangThai;
     }
 
     /**
@@ -216,82 +216,82 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
      */
     public boolean reauthenticate(DaXacThucNguoiDung authenticated) {
         if (SwingUtilities.isEventDispatchThread()) throw new IllegalStateException("Reauthentication requires a worker.");
-        final String originalSessionId;
-        final RoleChoice selectedRole;
-        final WorkScopeChoice selectedScope;
-        final HeThongKiemToanNhapLieu successEntry;
-        final Instant now;
-        final State originalLockState;
-        synchronized (session) {
-            State lockState = evaluate();
-            if (lockState != State.LOCKED_IDLE && lockState != State.LOCKED_ABSOLUTE) return false;
-            originalLockState = lockState;
-            now = clock.instant();
+        final String banGocMaPhien;
+        final RoleChoice vaiTroDaChon;
+        final WorkScopeChoice phamViDaChon;
+        final HeThongKiemToanNhapLieu thanhCongBanGhi;
+        final Instant hienTai;
+        final State banGocKhoaTrangThai;
+        synchronized (phienThanhVien) {
+            State khoaTrangThai = evaluate();
+            if (khoaTrangThai != State.LOCKED_IDLE && khoaTrangThai != State.LOCKED_ABSOLUTE) return false;
+            banGocKhoaTrangThai = khoaTrangThai;
+            hienTai = dongHoThanhVien.instant();
             if (authenticated == null) {
                 dispatchAudit(buildSessionAuditEntry(KiemToanHanhDongMa.AUTH_REAUTH_FAILED,
-                        KiemToanKetQua.FAILURE, KiemToanLyDoMa.AUTH_INVALID, now));
+                        KiemToanKetQua.FAILURE, KiemToanLyDoMa.AUTH_INVALID, hienTai));
                 return false;
             }
-            if (authenticated.userId() != session.getUserId()
-                    || !authenticated.username().equals(session.getUsername())) {
+            if (authenticated.idNguoiDung() != phienThanhVien.getUserId()
+                    || !authenticated.tenTaiKhoan().equals(phienThanhVien.getUsername())) {
                 dispatchAudit(buildSessionAuditEntry(KiemToanHanhDongMa.AUTH_REAUTH_FAILED,
-                        KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN, now));
+                        KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN, hienTai));
                 return false;
             }
-            selectedRole = authenticated.roles().stream()
-                    .filter(r -> r.id() == session.getRoleId()
-                            && r.code().equals(session.getRoleCode()))
+            vaiTroDaChon = authenticated.cacVaiTro().stream()
+                    .filter(r -> r.id() == phienThanhVien.getRoleId()
+                            && r.ma().equals(phienThanhVien.getRoleCode()))
                     .findFirst().orElse(null);
-            if (selectedRole == null) {
+            if (vaiTroDaChon == null) {
                 dispatchAudit(buildSessionAuditEntry(KiemToanHanhDongMa.AUTH_REAUTH_FAILED,
-                        KiemToanKetQua.DENIED, KiemToanLyDoMa.ACCOUNT_REVOKED, now));
+                        KiemToanKetQua.DENIED, KiemToanLyDoMa.ACCOUNT_REVOKED, hienTai));
                 return false;
             }
-            selectedScope = authenticated.workScopes().stream()
-                    .filter(s -> s.facilityId() == session.getFacilityId()
-                            && s.departmentId() == session.getDepartmentId())
+            phamViDaChon = authenticated.cacPhamViLamViec().stream()
+                    .filter(s -> s.idCoSo() == phienThanhVien.getFacilityId()
+                            && s.idKhoa() == phienThanhVien.getDepartmentId())
                     .findFirst().orElse(null);
-            if (selectedScope == null) {
+            if (phamViDaChon == null) {
                 dispatchAudit(buildSessionAuditEntry(KiemToanHanhDongMa.AUTH_REAUTH_FAILED,
-                        KiemToanKetQua.DENIED, KiemToanLyDoMa.SCOPE_MISMATCH, now));
+                        KiemToanKetQua.DENIED, KiemToanLyDoMa.SCOPE_MISMATCH, hienTai));
                 return false;
             }
-            originalSessionId = session.getSessionId();
-            successEntry = buildSessionAuditEntry(KiemToanHanhDongMa.AUTH_REAUTH_SUCCESS,
-                    KiemToanKetQua.SUCCESS, null, now);
+            banGocMaPhien = phienThanhVien.getSessionId();
+            thanhCongBanGhi = buildSessionAuditEntry(KiemToanHanhDongMa.AUTH_REAUTH_SUCCESS,
+                    KiemToanKetQua.SUCCESS, null, hienTai);
         }
 
         // Ghi cơ sở dữ liệu bên ngoài monitor của dịch vụ để bộ hẹn giờ Swing không chặn EDT.
         try {
-            auditWritePort.appendIndependently(successEntry);
+            congGhiKiemToanThanhVien.ghiDocLap(thanhCongBanGhi);
         } catch (RuntimeException ex) {
             reportAuditFailure(KiemToanHanhDongMa.AUTH_REAUTH_SUCCESS);
             return false;
         }
 
-        boolean notify = false;
-        synchronized (session) {
-            if (!Objects.equals(originalSessionId, session.getSessionId())) return false;
-            State currentLockState = evaluate();
-            if (currentLockState != originalLockState) return false;
-            if (!clock.instant().isBefore(now.plus(policy.idleTimeout()))
-                    || !clock.instant().isBefore(now.plus(policy.absoluteTimeout()))) return false;
-            String retainedStationId = session.getStationId();
-            String retainedWorkstationId = session.getWorkstationId();
-            if (currentLockState == State.LOCKED_ABSOLUTE) {
-                startSession(new DaHoanTatDangNhapPhien(authenticated.userId(), authenticated.username(),
-                        authenticated.fullName(), selectedRole, selectedScope, UUID.randomUUID(), now));
-                if (retainedStationId != null && !retainedStationId.isEmpty()) session.setStationId(retainedStationId);
-                if (retainedWorkstationId != null && !retainedWorkstationId.isEmpty()) {
-                    session.setWorkstationId(retainedWorkstationId);
+        boolean thongBao = false;
+        synchronized (phienThanhVien) {
+            if (!Objects.equals(banGocMaPhien, phienThanhVien.getSessionId())) return false;
+            State hienTaiKhoaTrangThai = evaluate();
+            if (hienTaiKhoaTrangThai != banGocKhoaTrangThai) return false;
+            if (!dongHoThanhVien.instant().isBefore(hienTai.plus(chinhSachThanhVien.thoiGianChoKhongHoatDong()))
+                    || !dongHoThanhVien.instant().isBefore(hienTai.plus(chinhSachThanhVien.thoiGianPhienToiDa()))) return false;
+            String maGiuLaiTram = phienThanhVien.getStationId();
+            String maGiuLaiMayTram = phienThanhVien.getWorkstationId();
+            if (hienTaiKhoaTrangThai == State.LOCKED_ABSOLUTE) {
+                startSession(new DaHoanTatDangNhapPhien(authenticated.idNguoiDung(), authenticated.tenTaiKhoan(),
+                        authenticated.hoTen(), vaiTroDaChon, phamViDaChon, UUID.randomUUID(), hienTai));
+                if (maGiuLaiTram != null && !maGiuLaiTram.isEmpty()) phienThanhVien.setStationId(maGiuLaiTram);
+                if (maGiuLaiMayTram != null && !maGiuLaiMayTram.isEmpty()) {
+                    phienThanhVien.setWorkstationId(maGiuLaiMayTram);
                 }
             } else {
-                session.setLocked(false, false);
-                session.setLastActivityAt(now);
-                notify = true;
+                phienThanhVien.setLocked(false, false);
+                phienThanhVien.setLastActivityAt(hienTai);
+                thongBao = true;
             }
         }
-        if (notify) {
+        if (thongBao) {
             notifyListeners();
         }
         return true;
@@ -304,25 +304,25 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
 
     // Xóa trắng
     public void clear() {
-        boolean hadSession;
-        HeThongKiemToanNhapLieu logoutEntry = null;
-        synchronized (session) {
+        boolean daCoPhien;
+        HeThongKiemToanNhapLieu dangXuatBanGhi = null;
+        synchronized (phienThanhVien) {
             if (!ownsSession()) return;
-            hadSession = hasValidBoundedSession() || session.isLoggedOn();
+            daCoPhien = hasValidBoundedSession() || phienThanhVien.isLoggedOn();
             if (hasValidBoundedSession()) {
-                logoutEntry = buildSessionAuditEntry(
+                dangXuatBanGhi = buildSessionAuditEntry(
                         KiemToanHanhDongMa.AUTH_LOGOUT,
                         KiemToanKetQua.SUCCESS,
                         null,
-                        clock.instant());
+                        dongHoThanhVien.instant());
             }
-            session.clearSession();
-            ownedSessionId = null;
+            phienThanhVien.clearSession();
+            maPhienSoHuu = null;
         }
-        if (logoutEntry != null) {
-            dispatchAudit(logoutEntry);
+        if (dangXuatBanGhi != null) {
+            dispatchAudit(dangXuatBanGhi);
         }
-        if (hadSession) {
+        if (daCoPhien) {
             notifyListeners();
         }
     }
@@ -334,40 +334,40 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
 
     // Tìm đang hoạt động phiên làm việc
     @Override
-    public Optional<ActiveSession> findActiveSession(UUID requestedSessionId) {
-        synchronized (session) {
-            State currentState = evaluate();
+    public Optional<ActiveSession> timPhienDangHoatDong(UUID requestedSessionId) {
+        synchronized (phienThanhVien) {
+            State hienTaiTrangThai = evaluate();
             if (!ownsSession()) return Optional.empty();
-            UUID currentSessionId = parseSessionId(session.getSessionId());
-            if (currentSessionId == null || !currentSessionId.equals(requestedSessionId)) {
+            UUID hienTaiMaPhien = parseSessionId(phienThanhVien.getSessionId());
+            if (hienTaiMaPhien == null || !hienTaiMaPhien.equals(requestedSessionId)) {
                 return Optional.empty();
             }
-            Instant now = clock.instant();
-            boolean notExpired = session.getAbsoluteExpiresAt() != null
-                    && now.isBefore(session.getAbsoluteExpiresAt());
+            Instant hienTai = dongHoThanhVien.instant();
+            boolean chuaHetHan = phienThanhVien.getAbsoluteExpiresAt() != null
+                    && hienTai.isBefore(phienThanhVien.getAbsoluteExpiresAt());
             return Optional.of(new ActiveSession(
-                    currentSessionId,
-                    session.getUserId(),
-                    session.getRoleId(),
-                    session.getRoleCode(),
-                    session.getFacilityId(),
-                    session.getDepartmentId(),
-                    currentState == State.ACTIVE,
-                    !session.isLocked(),
-                    notExpired));
+                    hienTaiMaPhien,
+                    phienThanhVien.getUserId(),
+                    phienThanhVien.getRoleId(),
+                    phienThanhVien.getRoleCode(),
+                    phienThanhVien.getFacilityId(),
+                    phienThanhVien.getDepartmentId(),
+                    hienTaiTrangThai == State.ACTIVE,
+                    !phienThanhVien.isLocked(),
+                    chuaHetHan));
         }
     }
 
     // Lấy thông tin hiện tại authorization ngữ cảnh
     public Optional<PhanQuyenNguCanh> currentAuthorizationContext() {
-        synchronized (session) {
+        synchronized (phienThanhVien) {
             if (evaluate() != State.ACTIVE) return Optional.empty();
-            UUID currentSessionId = parseSessionId(session.getSessionId());
-            if (currentSessionId == null) return Optional.empty();
-            PhanQuyenNguCanh context = new PhanQuyenNguCanh(
-                    session.getUserId(), session.getRoleId(), session.getRoleCode(),
-                    session.getFacilityId(), session.getDepartmentId(), currentSessionId);
-            return context.isValid() ? Optional.of(context) : Optional.empty();
+            UUID hienTaiMaPhien = parseSessionId(phienThanhVien.getSessionId());
+            if (hienTaiMaPhien == null) return Optional.empty();
+            PhanQuyenNguCanh nguCanh = new PhanQuyenNguCanh(
+                    phienThanhVien.getUserId(), phienThanhVien.getRoleId(), phienThanhVien.getRoleCode(),
+                    phienThanhVien.getFacilityId(), phienThanhVien.getDepartmentId(), hienTaiMaPhien);
+            return nguCanh.isValid() ? Optional.of(nguCanh) : Optional.empty();
         }
     }
 
@@ -375,40 +375,40 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
      * Tạo siêu dữ liệu kiểm toán riêng cho từng thao tác, không dùng lại mã tương quan của phiên.
      */
     public Optional<KiemToanTacNhanNguCanh> currentAuditActorContext() {
-        synchronized (session) {
+        synchronized (phienThanhVien) {
             if (evaluate() != State.ACTIVE) return Optional.empty();
-            UUID sessionId = parseSessionId(session.getSessionId());
-            if (sessionId == null || session.getUserId() <= 0 || session.getRoleId() <= 0
-                    || session.getFacilityId() <= 0 || session.getDepartmentId() <= 0) return Optional.empty();
-            String roleCode = normalizeRoleCode(session.getRoleCode());
-            if (roleCode == null) return Optional.empty();
-            return Optional.of(new KiemToanTacNhanNguCanh(session.getUserId(), session.getRoleId(), roleCode,
-                    session.getFacilityId(), session.getDepartmentId(),
-                    normalizeWorkstationId(session.getWorkstationId(), session.getStationId()), UUID.randomUUID()));
+            UUID maPhien = parseSessionId(phienThanhVien.getSessionId());
+            if (maPhien == null || phienThanhVien.getUserId() <= 0 || phienThanhVien.getRoleId() <= 0
+                    || phienThanhVien.getFacilityId() <= 0 || phienThanhVien.getDepartmentId() <= 0) return Optional.empty();
+            String maVaiTro = normalizeRoleCode(phienThanhVien.getRoleCode());
+            if (maVaiTro == null) return Optional.empty();
+            return Optional.of(new KiemToanTacNhanNguCanh(phienThanhVien.getUserId(), phienThanhVien.getRoleId(), maVaiTro,
+                    phienThanhVien.getFacilityId(), phienThanhVien.getDepartmentId(),
+                    normalizeWorkstationId(phienThanhVien.getWorkstationId(), phienThanhVien.getStationId()), UUID.randomUUID()));
         }
     }
 
     // Xử lý cuối cùng kiểm toán diagnostic
     public String lastAuditDiagnostic() {
-        return lastAuditDiagnostic;
+        return cuoiKiemToanChanDoan;
     }
 
     // Xử lý owns phiên làm việc
     private boolean ownsSession() {
-        return ownedSessionId != null && ownedSessionId.equals(session.getSessionId());
+        return maPhienSoHuu != null && maPhienSoHuu.equals(phienThanhVien.getSessionId());
     }
 
     // Kiểm tra có tồn tại hợp lệ bounded phiên làm việc
     private boolean hasValidBoundedSession() {
-        return ownsSession() && session.isLoggedOn()
-                && session.getSessionId() != null
-                && parseSessionId(session.getSessionId()) != null
-                && session.getUserId() > 0 && session.getRoleId() > 0
-                && normalizeRoleCode(session.getRoleCode()) != null
-                && session.getFacilityId() > 0 && session.getDepartmentId() > 0
-                && session.getIssuedAt() != null
-                && session.getLastActivityAt() != null
-                && session.getAbsoluteExpiresAt() != null;
+        return ownsSession() && phienThanhVien.isLoggedOn()
+                && phienThanhVien.getSessionId() != null
+                && parseSessionId(phienThanhVien.getSessionId()) != null
+                && phienThanhVien.getUserId() > 0 && phienThanhVien.getRoleId() > 0
+                && normalizeRoleCode(phienThanhVien.getRoleCode()) != null
+                && phienThanhVien.getFacilityId() > 0 && phienThanhVien.getDepartmentId() > 0
+                && phienThanhVien.getIssuedAt() != null
+                && phienThanhVien.getLastActivityAt() != null
+                && phienThanhVien.getAbsoluteExpiresAt() != null;
     }
 
     // Dựng phiên làm việc kiểm toán entry
@@ -417,62 +417,62 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
             KiemToanKetQua outcome,
             KiemToanLyDoMa reasonCode,
             Instant occurredAtUtc) {
-        Integer actorId = session.getUserId() > 0 ? session.getUserId() : null;
-        Integer roleId = session.getRoleId() > 0 ? session.getRoleId() : null;
-        String roleCode = normalizeRoleCode(session.getRoleCode());
-        if (roleId == null || roleCode == null) {
-            roleId = null;
-            roleCode = null;
+        Integer maNguoiThucHien = phienThanhVien.getUserId() > 0 ? phienThanhVien.getUserId() : null;
+        Integer maVaiTro2 = phienThanhVien.getRoleId() > 0 ? phienThanhVien.getRoleId() : null;
+        String maVaiTro = normalizeRoleCode(phienThanhVien.getRoleCode());
+        if (maVaiTro2 == null || maVaiTro == null) {
+            maVaiTro2 = null;
+            maVaiTro = null;
         }
-        Integer facilityId = session.getFacilityId() > 0 ? session.getFacilityId() : null;
-        Integer departmentId = session.getDepartmentId() > 0 ? session.getDepartmentId() : null;
-        KiemToanTaiNguyenLoai resourceType = actorId != null ? KiemToanTaiNguyenLoai.EMPLOYEE : null;
-        Integer resourceId = actorId;
-        String workstationId = normalizeWorkstationId(session.getWorkstationId(), session.getStationId());
-        UUID correlationId = parseOrGenerateCorrelationId(session.getSessionId());
+        Integer maCoSo = phienThanhVien.getFacilityId() > 0 ? phienThanhVien.getFacilityId() : null;
+        Integer maKhoa = phienThanhVien.getDepartmentId() > 0 ? phienThanhVien.getDepartmentId() : null;
+        KiemToanTaiNguyenLoai loaiTaiNguyen = maNguoiThucHien != null ? KiemToanTaiNguyenLoai.EMPLOYEE : null;
+        Integer maTaiNguyen = maNguoiThucHien;
+        String maMayTram = normalizeWorkstationId(phienThanhVien.getWorkstationId(), phienThanhVien.getStationId());
+        UUID maLienKet = parseOrGenerateCorrelationId(phienThanhVien.getSessionId());
         return new HeThongKiemToanNhapLieu(
-                actorId,
-                roleId,
-                roleCode,
-                facilityId,
-                departmentId,
+                maNguoiThucHien,
+                maVaiTro2,
+                maVaiTro,
+                maCoSo,
+                maKhoa,
                 actionCode,
-                resourceType,
-                resourceId,
+                loaiTaiNguyen,
+                maTaiNguyen,
                 outcome,
                 reasonCode,
-                occurredAtUtc != null ? occurredAtUtc : clock.instant(),
-                workstationId,
-                correlationId);
+                occurredAtUtc != null ? occurredAtUtc : dongHoThanhVien.instant(),
+                maMayTram,
+                maLienKet);
     }
 
     // Điều phối kiểm toán
     private void dispatchAudit(HeThongKiemToanNhapLieu entry) {
         if (entry == null) return;
-        java.util.concurrent.CompletableFuture<Void> pending = new java.util.concurrent.CompletableFuture<>();
-        pendingAudits.add(pending);
-        Runnable writeTask = () -> {
+        java.util.concurrent.CompletableFuture<Void> dangCho = new java.util.concurrent.CompletableFuture<>();
+        dangChoCacKiemToan.add(dangCho);
+        Runnable ghiTacVu = () -> {
             try {
-                auditWritePort.appendIndependently(entry);
+                congGhiKiemToanThanhVien.ghiDocLap(entry);
             } catch (RuntimeException ex) {
-                reportAuditFailure(entry.actionCode());
+                reportAuditFailure(entry.maHanhDong());
             } finally {
-                pending.complete(null);
-                pendingAudits.remove(pending);
+                dangCho.complete(null);
+                dangChoCacKiemToan.remove(dangCho);
             }
         };
         try {
-            auditExecutor.execute(() -> {
+            kiemToanBoThucThi.execute(() -> {
                 if (SwingUtilities.isEventDispatchThread()) {
-                    DEFAULT_AUDIT_EXECUTOR.execute(writeTask);
+                    MAC_DINH_KIEM_TOAN_BO_THUC_THI.execute(ghiTacVu);
                 } else {
-                    writeTask.run();
+                    ghiTacVu.run();
                 }
             });
         } catch (RuntimeException ex) {
-            reportAuditFailure(entry.actionCode());
-            pending.complete(null);
-            pendingAudits.remove(pending);
+            reportAuditFailure(entry.maHanhDong());
+            dangCho.complete(null);
+            dangChoCacKiemToan.remove(dangCho);
         }
     }
 
@@ -481,7 +481,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
         if (SwingUtilities.isEventDispatchThread()) throw new IllegalStateException("Audit drain requires a worker.");
         try {
             java.util.concurrent.CompletableFuture.allOf(
-                    pendingAudits.toArray(java.util.concurrent.CompletableFuture[]::new))
+                    dangChoCacKiemToan.toArray(java.util.concurrent.CompletableFuture[]::new))
                     .get(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
             return true;
         } catch (InterruptedException ex) {
@@ -494,31 +494,31 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
 
     // Xử lý báo cáo kiểm toán failure
     private void reportAuditFailure(KiemToanHanhDongMa actionCode) {
-        String safeDiagnostic = "Không thể ghi nhật ký phiên làm việc cho sự kiện " + actionCode.name() + ".";
-        this.lastAuditDiagnostic = safeDiagnostic;
-        if (diagnosticConsumer != null) {
+        String hopLeChanDoan = "Không thể ghi nhật ký phiên làm việc cho sự kiện " + actionCode.name() + ".";
+        this.cuoiKiemToanChanDoan = hopLeChanDoan;
+        if (chanDoanBoTiepNhan != null) {
             try {
-                diagnosticConsumer.accept(safeDiagnostic);
+                chanDoanBoTiepNhan.accept(hopLeChanDoan);
             } catch (RuntimeException ignored) {
                 // Keep session transition unaffected even if diagnostic listener fails.
             }
         }
-        LOGGER.warning(safeDiagnostic);
+        BO_GHI_NHAT_KY.warning(hopLeChanDoan);
     }
 
     // Chuẩn hóa vai trò mã
     private static String normalizeRoleCode(String roleCode) {
         if (roleCode == null || roleCode.isBlank()) return null;
-        String candidate = roleCode.trim().toUpperCase(Locale.ROOT);
-        return ROLE_CODE_PATTERN.matcher(candidate).matches() ? candidate : null;
+        String ungVien = roleCode.trim().toUpperCase(Locale.ROOT);
+        return MA_VAI_TRO_MAU.matcher(ungVien).matches() ? ungVien : null;
     }
 
     // Chuẩn hóa workstation mã định danh
     private static String normalizeWorkstationId(String workstationId, String stationId) {
-        String raw = (workstationId != null && !workstationId.isBlank()) ? workstationId : stationId;
-        if (raw == null || raw.isBlank()) return null;
-        String candidate = raw.trim();
-        return WORKSTATION_ID_PATTERN.matcher(candidate).matches() ? candidate : null;
+        String tho = (workstationId != null && !workstationId.isBlank()) ? workstationId : stationId;
+        if (tho == null || tho.isBlank()) return null;
+        String ungVien = tho.trim();
+        return MAY_TRAM_ID_MAU.matcher(ungVien).matches() ? ungVien : null;
     }
 
     // Phân tích hoặc generate correlation mã định danh

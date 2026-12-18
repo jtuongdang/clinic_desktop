@@ -5,7 +5,7 @@ import vn.clinicmanagement.domain.common.BaseEntity;
 public class ChanDoan extends BaseEntity<Integer> {
     private int maLuotKham;
     private Integer maICD;
-    private String chanDoanText = "";
+    private String vanBanChanDoanThanhVien = "";
     private boolean laChinh = false;
     private String loaiChanDoan = "XAC_DINH"; // SO_BO, XAC_DINH, KEM_THEO, BIEN_CHUNG
 
@@ -18,8 +18,8 @@ public class ChanDoan extends BaseEntity<Integer> {
     public void setMaLuotKham(int maLuotKham) { this.maLuotKham = maLuotKham; }
     public Integer getMaICD() { return maICD; }
     public void setMaICD(Integer maICD) { this.maICD = maICD; }
-    public String getChanDoanText() { return chanDoanText; }
-    public void setChanDoanText(String chanDoanText) { this.chanDoanText = chanDoanText; }
+    public String getChanDoanText() { return vanBanChanDoanThanhVien; }
+    public void setChanDoanText(String chanDoanText) { this.vanBanChanDoanThanhVien = chanDoanText; }
     public boolean isLaChinh() { return laChinh; }
     public void setLaChinh(boolean laChinh) { this.laChinh = laChinh; }
     public String getLoaiChanDoan() { return loaiChanDoan; }

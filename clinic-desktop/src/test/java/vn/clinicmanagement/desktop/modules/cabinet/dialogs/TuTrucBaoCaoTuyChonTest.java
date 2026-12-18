@@ -12,12 +12,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TuTrucBaoCaoTuyChonTest {
     @Test void customRangeIncludesTheSelectedEndMinute() {
-        var start = LocalDateTime.of(2026, 12, 15, 0, 0);
-        var end = LocalDateTime.of(2026, 12, 16, 23, 59);
-        assertArrayEquals(new LocalDateTime[]{start, end.plusMinutes(1)},
-                TuTrucBaoCaoTuyChon.period(0, start, end, 2026, 1));
+        var batDau = LocalDateTime.of(2026, 12, 15, 0, 0);
+        var ketThuc = LocalDateTime.of(2026, 12, 16, 23, 59);
+        assertArrayEquals(new LocalDateTime[]{batDau, ketThuc.plusMinutes(1)},
+                TuTrucBaoCaoTuyChon.period(0, batDau, ketThuc, 2026, 1));
         assertThrows(IllegalArgumentException.class,
-                () -> TuTrucBaoCaoTuyChon.period(0, end, start, 2026, 1));
+                () -> TuTrucBaoCaoTuyChon.period(0, ketThuc, batDau, 2026, 1));
     }
 
     @Test void selectedMonthAndQuarterOverrideCustomDatesAtCalendarBoundaries() {
@@ -31,19 +31,19 @@ class TuTrucBaoCaoTuyChonTest {
     }
 
     @Test void mergesLotsByItemAndPreservesStockTotalsBeforeFiltering() {
-        var source = List.of(lot(1, "A", 2, 3, 1), lot(1, "B", 4, 0, 2), lot(2, "C", 1, 0, 0));
-        var start = LocalDateTime.of(2026, 12, 15, 0, 0);
-        var options = new TuTrucBaoCaoTuyChon(start, start.plusDays(1), true, 1, false);
-        var rows = options.balances(source);
-        assertEquals(1, rows.size());
-        var merged = rows.get(0);
-        assertEquals(BigDecimal.valueOf(6), merged.opening());
-        assertEquals(BigDecimal.valueOf(3), merged.received());
-        assertEquals(BigDecimal.valueOf(3), merged.issued());
-        assertEquals(BigDecimal.valueOf(6), merged.ending());
-        assertEquals("", merged.batch());
-        assertNull(merged.expiry());
-        assertEquals(3, new TuTrucBaoCaoTuyChon(start, start.plusDays(1), false, 0, false).balances(source).size());
+        var nguon = List.of(lot(1, "A", 2, 3, 1), lot(1, "B", 4, 0, 2), lot(2, "C", 1, 0, 0));
+        var batDau = LocalDateTime.of(2026, 12, 15, 0, 0);
+        var tuyChon = new TuTrucBaoCaoTuyChon(batDau, batDau.plusDays(1), true, 1, false);
+        var cacDong = tuyChon.balances(nguon);
+        assertEquals(1, cacDong.size());
+        var merged = cacDong.get(0);
+        assertEquals(BigDecimal.valueOf(6), merged.tonDauKy());
+        assertEquals(BigDecimal.valueOf(3), merged.daNhan());
+        assertEquals(BigDecimal.valueOf(3), merged.daXuat());
+        assertEquals(BigDecimal.valueOf(6), merged.ketThuc());
+        assertEquals("", merged.lo());
+        assertNull(merged.hanSuDung());
+        assertEquals(3, new TuTrucBaoCaoTuyChon(batDau, batDau.plusDays(1), false, 0, false).balances(nguon).size());
     }
 
     private TonTheoLo lot(int item, String batch, int opening, int received, int issued) {

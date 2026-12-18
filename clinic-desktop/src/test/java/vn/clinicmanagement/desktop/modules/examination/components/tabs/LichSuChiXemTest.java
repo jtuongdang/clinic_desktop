@@ -6,22 +6,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LichSuChiXemTest {
     @Test void backgroundLoadCannotEnableWriteActionsWhileViewingHistory() throws Exception {
-        var guard = new LichSuThaoTacBaoVe();
-        var button = new JButton("Lưu");
+        var boBaoVe = new LichSuThaoTacBaoVe();
+        var nut = new JButton("Lưu");
         SwingUtilities.invokeAndWait(() -> {
-            guard.protect(button);
-            guard.setReadOnly(true);
-            assertFalse(button.isEnabled());
-            button.setEnabled(true);
+            boBaoVe.protect(nut);
+            boBaoVe.setReadOnly(true);
+            assertFalse(nut.isEnabled());
+            nut.setEnabled(true);
         });
         SwingUtilities.invokeAndWait(() -> {
-            assertFalse(button.isEnabled());
-            guard.setReadOnly(false);
-            assertTrue(button.isEnabled());
-            button.setEnabled(false);
-            guard.setReadOnly(true);
-            guard.setReadOnly(false);
-            assertFalse(button.isEnabled());
+            assertFalse(nut.isEnabled());
+            boBaoVe.setReadOnly(false);
+            assertTrue(nut.isEnabled());
+            nut.setEnabled(false);
+            boBaoVe.setReadOnly(true);
+            boBaoVe.setReadOnly(false);
+            assertFalse(nut.isEnabled());
         });
     }
 }

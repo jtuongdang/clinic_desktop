@@ -21,14 +21,14 @@ public record HieuLucTheBHYT(NgayKhoang khoangHieuLuc) implements Serializable {
 
     public boolean conHieuLucTai(LocalDate date) {
         if (date == null || khoangHieuLuc == null) return false;
-        LocalDate end = khoangHieuLuc.getEndDate();
-        if (end != null && date.isAfter(end)) return false;
-        LocalDate start = khoangHieuLuc.getStartDate();
-        return start == null || !date.isBefore(start);
+        LocalDate ketThuc = khoangHieuLuc.getEndDate();
+        if (ketThuc != null && date.isAfter(ketThuc)) return false;
+        LocalDate batDau = khoangHieuLuc.getStartDate();
+        return batDau == null || !date.isBefore(batDau);
     }
 
     public boolean daHetHanTai(LocalDate date) {
-        LocalDate end = ngayHetHan();
-        return date != null && end != null && date.isAfter(end);
+        LocalDate ketThuc = ngayHetHan();
+        return date != null && ketThuc != null && date.isAfter(ketThuc);
     }
 }

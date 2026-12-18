@@ -13,16 +13,16 @@ public enum TrangThaiChiDinhDichVu {
     DANG_THUC_HIEN(8, "Đang thực hiện"),
     DA_DUYET_KET_QUA(9, "Đã duyệt kết quả");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     TrangThaiChiDinhDichVu(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public boolean isWaitingForCollection() {
         return this == CHO_THUC_HIEN || this == DA_CHI_DINH;
@@ -64,8 +64,8 @@ public enum TrangThaiChiDinhDichVu {
     }
 
     public static TrangThaiChiDinhDichVu fromValue(int value) {
-        for (TrangThaiChiDinhDichVu item : values()) {
-            if (item.value == value) return item;
+        for (TrangThaiChiDinhDichVu phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown TrangThaiChiDinhDichVu value: " + value);
     }

@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 
 public class KhoGiaoDich extends BaseEntity<Integer> {
     private int maKho;
-    private int maItem;
+    private int maPhanTuThanhVien2;
     private int maTonKho;
     private LoaiGiaoDichKho loaiGiaoDich = LoaiGiaoDichKho.NHAP;
     private BigDecimal soLuongThayDoi = BigDecimal.ZERO;
@@ -18,8 +18,8 @@ public class KhoGiaoDich extends BaseEntity<Integer> {
     public KhoGiaoDich() {}
     public int getMaKho() { return maKho; }
     public void setMaKho(int maKho) { this.maKho = maKho; }
-    public int getMaItem() { return maItem; }
-    public void setMaItem(int maItem) { this.maItem = maItem; }
+    public int getMaItem() { return maPhanTuThanhVien2; }
+    public void setMaItem(int maItem) { this.maPhanTuThanhVien2 = maItem; }
     public int getMaTonKho() { return maTonKho; }
     public void setMaTonKho(int maTonKho) { this.maTonKho = maTonKho; }
     public LoaiGiaoDichKho getLoaiGiaoDich() { return loaiGiaoDich; }

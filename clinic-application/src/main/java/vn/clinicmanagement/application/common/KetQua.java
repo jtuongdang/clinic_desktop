@@ -5,12 +5,12 @@ import java.util.Optional;
 
 /** Kết quả chuẩn cho use case, gồm giá trị thành công hoặc lỗi có mã ổn định. */
 public final class KetQua<T> {
-    private final T value;
-    private final ApplicationError error;
+    private final T giaTriThanhVien;
+    private final ApplicationError loiThanhVien;
 
     private KetQua(T value, ApplicationError error) {
-        this.value = value;
-        this.error = error;
+        this.giaTriThanhVien = value;
+        this.loiThanhVien = error;
     }
 
     public static <T> KetQua<T> success(T value) {
@@ -21,21 +21,21 @@ public final class KetQua<T> {
         return new KetQua<>(null, new ApplicationError(code, message));
     }
 
-    public boolean isSuccess() { return error == null; }
+    public boolean isSuccess() { return loiThanhVien == null; }
     public boolean isFailure() { return !isSuccess(); }
-    public Optional<T> getValue() { return Optional.ofNullable(value); }
-    public Optional<ApplicationError> getError() { return Optional.ofNullable(error); }
-    public Optional<String> getErrorCode() { return getError().map(ApplicationError::code); }
+    public Optional<T> getValue() { return Optional.ofNullable(giaTriThanhVien); }
+    public Optional<ApplicationError> getError() { return Optional.ofNullable(loiThanhVien); }
+    public Optional<String> getErrorCode() { return getError().map(ApplicationError::ma); }
 
     public T valueOrThrow() {
-        if (isFailure()) throw new IllegalStateException(error.code() + ": " + error.message());
-        return value;
+        if (isFailure()) throw new IllegalStateException(loiThanhVien.ma() + ": " + loiThanhVien.thongDiep());
+        return giaTriThanhVien;
     }
 
-    public record ApplicationError(String code, String message) {
+    public record ApplicationError(String ma, String thongDiep) {
         public ApplicationError {
-            Objects.requireNonNull(code, "code");
-            Objects.requireNonNull(message, "message");
+            Objects.requireNonNull(ma, "code");
+            Objects.requireNonNull(thongDiep, "message");
         }
     }
 }

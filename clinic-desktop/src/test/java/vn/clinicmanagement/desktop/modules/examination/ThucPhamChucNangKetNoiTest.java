@@ -2,10 +2,10 @@ package vn.clinicmanagement.desktop.modules.examination;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ChiDinhThucPhamChucNangHopThoai;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ChiDinhThucPhamChucNangBieuMau;
 
 import javax.swing.*;
 import java.math.BigDecimal;
@@ -27,7 +27,7 @@ class ThucPhamChucNangKetNoiTest {
     @Test
     void loadsFunctionalFoodCatalogAndReportViaPort() throws Exception {
         PhienThuNganKiemThu.login("DOCTOR");
-        NhaThuocBaoCaoReadPort fakePort = new NhaThuocBaoCaoReadPort() {
+        NhaThuocBaoCaoReadPort congGiaLap = new NhaThuocBaoCaoReadPort() {
             @Override
             public BaoCaoKetQua getReport(LoaiBaoCao type, int facilityId, Integer warehouseId, LocalDateTime from, LocalDateTime to) {
                 return new BaoCaoKetQua(type.title(), List.of(), List.of(), "");
@@ -45,24 +45,24 @@ class ThucPhamChucNangKetNoiTest {
             }
         };
 
-        KhamBenhDesktop[] screen = new KhamBenhDesktop[1];
-        ChiDinhThucPhamChucNangHopThoai[] panel = new ChiDinhThucPhamChucNangHopThoai[1];
+        KhamBenhManHinh[] manHinh = new KhamBenhManHinh[1];
+        ChiDinhThucPhamChucNangBieuMau[] bangDieuKhien = new ChiDinhThucPhamChucNangBieuMau[1];
         SwingUtilities.invokeAndWait(() -> {
-            screen[0] = new KhamBenhDesktop(KhamBenhCompositionRoot.createDefault());
-            screen[0].setTpcnReportPort(fakePort);
-            panel[0] = screen[0].createFunctionalFoodPanel();
+            manHinh[0] = new KhamBenhManHinh(KhamBenhCompositionRoot.createDefault());
+            manHinh[0].setTpcnReportPort(congGiaLap);
+            bangDieuKhien[0] = manHinh[0].createFunctionalFoodPanel();
         });
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
-            int[] count = {0};
-            SwingUtilities.invokeAndWait(() -> count[0] = panel[0].getCboItems().getItemCount());
-            if (count[0] == 2) break;
+            int[] soLuong = {0};
+            SwingUtilities.invokeAndWait(() -> soLuong[0] = bangDieuKhien[0].getCboItems().getItemCount());
+            if (soLuong[0] == 2) break;
         }
 
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(2, panel[0].getCboItems().getItemCount());
-            assertEquals("TPCN001", panel[0].getCboItems().getItemAt(0).code());
+            assertEquals(2, bangDieuKhien[0].getCboItems().getItemCount());
+            assertEquals("TPCN001", bangDieuKhien[0].getCboItems().getItemAt(0).ma());
         });
     }
 }

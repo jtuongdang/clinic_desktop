@@ -32,146 +32,146 @@ class CoSoDuLieuDiCuChayTest {
 
     @Test
     void cliExceptionReturnsNonZeroAndPrintsOnlySafeDiagnostic() {
-        ByteArrayOutputStream capturedError = new ByteArrayOutputStream();
-        String secretUrl = "jdbc:sqlserver://synthetic-host;databaseName=synthetic-db";
-        String secretUsername = "synthetic-user";
-        String secretPassword = "synthetic-password";
-        RuntimeException failure = new RuntimeException(
-                "synthetic SQLException: " + secretUrl + " " + secretUsername + " " + secretPassword);
+        ByteArrayOutputStream daGiuLoi = new ByteArrayOutputStream();
+        String urlBiMat = "jdbc:sqlserver://synthetic-host;databaseName=synthetic-db";
+        String biMatTenNguoiDung = "synthetic-user";
+        String biMatMatKhau = "synthetic-password";
+        RuntimeException thatBai = new RuntimeException(
+                "synthetic SQLException: " + urlBiMat + " " + biMatTenNguoiDung + " " + biMatMatKhau);
 
-        int status;
-        try (PrintStream errorOutput = new PrintStream(capturedError, true, StandardCharsets.UTF_8)) {
-            status = CoSoDuLieuDiCuChay.runMigrationsForCli(() -> {
-                throw failure;
-            }, errorOutput);
+        int trangThai;
+        try (PrintStream loiDauRa = new PrintStream(daGiuLoi, true, StandardCharsets.UTF_8)) {
+            trangThai = CoSoDuLieuDiCuChay.runMigrationsForCli(() -> {
+                throw thatBai;
+            }, loiDauRa);
         }
 
-        String diagnostic = capturedError.toString(StandardCharsets.UTF_8);
-        assertEquals(1, status);
-        assertEquals(" LỖI MIGRATION: Không thể hoàn tất quá trình migration." + System.lineSeparator(), diagnostic);
-        assertFalse(diagnostic.contains(secretUrl));
-        assertFalse(diagnostic.contains(secretUsername));
-        assertFalse(diagnostic.contains(secretPassword));
-        assertFalse(diagnostic.contains("SQLException"));
-        assertFalse(diagnostic.contains("RuntimeException"));
-        assertFalse(diagnostic.contains("at "));
+        String chanDoan = daGiuLoi.toString(StandardCharsets.UTF_8);
+        assertEquals(1, trangThai);
+        assertEquals(" LỖI MIGRATION: Không thể hoàn tất quá trình migration." + System.lineSeparator(), chanDoan);
+        assertFalse(chanDoan.contains(urlBiMat));
+        assertFalse(chanDoan.contains(biMatTenNguoiDung));
+        assertFalse(chanDoan.contains(biMatMatKhau));
+        assertFalse(chanDoan.contains("SQLException"));
+        assertFalse(chanDoan.contains("RuntimeException"));
+        assertFalse(chanDoan.contains("at "));
     }
 
     @Test
     void executesV7BatchesThroughFakeJdbcWithoutOpeningDatabaseConnection() throws IOException, SQLException {
-        String scriptPath = "migrations/V7__Harden_Permission_Matrix_Defaults.sql";
+        String duongDanKichBan = "migrations/V7__Harden_Permission_Matrix_Defaults.sql";
         String sql;
-        try (InputStream input = getClass().getClassLoader().getResourceAsStream(scriptPath)) {
-            if (input == null) throw new AssertionError("Missing migration script: " + scriptPath);
-            sql = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        try (InputStream dauVao = getClass().getClassLoader().getResourceAsStream(duongDanKichBan)) {
+            if (dauVao == null) throw new AssertionError("Missing migration script: " + duongDanKichBan);
+            sql = new String(dauVao.readAllBytes(), StandardCharsets.UTF_8);
         }
 
-        List<String> executedBatches = new ArrayList<>();
-        Statement fakeStatement = (Statement) Proxy.newProxyInstance(
+        List<String> daThucThiCacLo = new ArrayList<>();
+        Statement giaLapCauLenh = (Statement) Proxy.newProxyInstance(
                 Statement.class.getClassLoader(), new Class<?>[]{Statement.class}, (proxy, method, args) -> {
                     if ("execute".equals(method.getName())) {
-                        executedBatches.add((String) args[0]);
+                        daThucThiCacLo.add((String) args[0]);
                         return false;
                     }
                     if ("close".equals(method.getName())) return null;
                     throw new UnsupportedOperationException("Unexpected Statement method: " + method.getName());
                 });
-        Connection fakeConnection = (Connection) Proxy.newProxyInstance(
+        Connection giaLapKetNoi = (Connection) Proxy.newProxyInstance(
                 Connection.class.getClassLoader(), new Class<?>[]{Connection.class}, (proxy, method, args) -> {
-                    if ("createStatement".equals(method.getName())) return fakeStatement;
+                    if ("createStatement".equals(method.getName())) return giaLapCauLenh;
                     throw new UnsupportedOperationException("Unexpected Connection method: " + method.getName());
                 });
 
-        CoSoDuLieuDiCuChay.executeSqlScript(fakeConnection, sql);
+        CoSoDuLieuDiCuChay.executeSqlScript(giaLapKetNoi, sql);
 
-        assertEquals(2, executedBatches.size());
-        assertTrue(executedBatches.get(0).contains("THROW 51070"));
-        assertTrue(executedBatches.get(0).contains("THROW 51071"));
-        assertTrue(executedBatches.get(1).contains("CREATE UNIQUE INDEX"));
+        assertEquals(2, daThucThiCacLo.size());
+        assertTrue(daThucThiCacLo.get(0).contains("THROW 51070"));
+        assertTrue(daThucThiCacLo.get(0).contains("THROW 51071"));
+        assertTrue(daThucThiCacLo.get(1).contains("CREATE UNIQUE INDEX"));
     }
 
     @Test
     void failedBatchAfterEarlierBatchRollsBackWithoutTrackingOrCommit() {
-        SQLException migrationFailure = new SQLException("synthetic batch failure");
-        MigrationJdbcFake jdbc = new MigrationJdbcFake(migrationFailure, null, null);
+        SQLException diCuThatBai = new SQLException("synthetic batch failure");
+        MigrationJdbcFake jdbc = new MigrationJdbcFake(diCuThatBai, null, null);
 
-        SQLException thrown = assertThrows(SQLException.class, () -> CoSoDuLieuDiCuChay.executeMigration(
+        SQLException biNem = assertThrows(SQLException.class, () -> CoSoDuLieuDiCuChay.executeMigration(
                 jdbc.connection(), "V-test__synthetic.sql",
                 "CREATE TABLE SyntheticRoom (id INT);\nGO\nINSERT INTO SyntheticRoom VALUES (1);", 12L));
 
-        assertSame(migrationFailure, thrown);
-        assertEquals(List.of("CREATE TABLE SyntheticRoom (id INT);"), jdbc.executedBatches);
-        assertEquals(0, jdbc.trackingWrites);
-        assertEquals(0, jdbc.commits);
-        assertEquals(1, jdbc.rollbacks);
+        assertSame(diCuThatBai, biNem);
+        assertEquals(List.of("CREATE TABLE SyntheticRoom (id INT);"), jdbc.daThucThiCacLoThanhVien);
+        assertEquals(0, jdbc.theoDoiCacLanGhi);
+        assertEquals(0, jdbc.soLanXacNhan);
+        assertEquals(1, jdbc.soLanHoanTac);
     }
 
     @Test
     void trackingWriteFailureRollsBackAndDoesNotCommit() {
-        SQLException trackingFailure = new SQLException("synthetic tracking write failure");
-        MigrationJdbcFake jdbc = new MigrationJdbcFake(null, trackingFailure, null);
+        SQLException theoDoiThatBai = new SQLException("synthetic tracking write failure");
+        MigrationJdbcFake jdbc = new MigrationJdbcFake(null, theoDoiThatBai, null);
 
-        SQLException thrown = assertThrows(SQLException.class, () -> CoSoDuLieuDiCuChay.executeMigration(
+        SQLException biNem = assertThrows(SQLException.class, () -> CoSoDuLieuDiCuChay.executeMigration(
                 jdbc.connection(), "V-test__synthetic.sql", "CREATE TABLE SyntheticRoom (id INT);", 12L));
 
-        assertSame(trackingFailure, thrown);
-        assertEquals(1, jdbc.trackingWrites);
-        assertEquals(0, jdbc.commits);
-        assertEquals(1, jdbc.rollbacks);
+        assertSame(theoDoiThatBai, biNem);
+        assertEquals(1, jdbc.theoDoiCacLanGhi);
+        assertEquals(0, jdbc.soLanXacNhan);
+        assertEquals(1, jdbc.soLanHoanTac);
     }
 
     @Test
     void rollbackFailureIsSuppressedOnOriginalMigrationFailure() {
-        SQLException migrationFailure = new SQLException("synthetic batch failure");
-        SQLException rollbackFailure = new SQLException("synthetic rollback failure");
-        MigrationJdbcFake jdbc = new MigrationJdbcFake(migrationFailure, null, rollbackFailure);
+        SQLException diCuThatBai = new SQLException("synthetic batch failure");
+        SQLException hoanTacThatBai = new SQLException("synthetic rollback failure");
+        MigrationJdbcFake jdbc = new MigrationJdbcFake(diCuThatBai, null, hoanTacThatBai);
 
-        SQLException thrown = assertThrows(SQLException.class, () -> CoSoDuLieuDiCuChay.executeMigration(
+        SQLException biNem = assertThrows(SQLException.class, () -> CoSoDuLieuDiCuChay.executeMigration(
                 jdbc.connection(), "V-test__synthetic.sql",
                 "CREATE TABLE SyntheticRoom (id INT);\nGO\nINSERT INTO SyntheticRoom VALUES (1);", 12L));
 
-        assertSame(migrationFailure, thrown);
-        assertEquals(1, thrown.getSuppressed().length);
-        assertSame(rollbackFailure, thrown.getSuppressed()[0]);
-        assertEquals(0, jdbc.commits);
-        assertEquals(1, jdbc.rollbacks);
+        assertSame(diCuThatBai, biNem);
+        assertEquals(1, biNem.getSuppressed().length);
+        assertSame(hoanTacThatBai, biNem.getSuppressed()[0]);
+        assertEquals(0, jdbc.soLanXacNhan);
+        assertEquals(1, jdbc.soLanHoanTac);
     }
 
     @Test
     void executeSqlScriptExecutesSplitNonEmptyBatchesInOrderWithoutDatabaseConnection() throws SQLException {
-        List<String> executedBatches = new ArrayList<>();
-        AtomicBoolean statementClosed = new AtomicBoolean(false);
+        List<String> daThucThiCacLo = new ArrayList<>();
+        AtomicBoolean cauLenhDaDong = new AtomicBoolean(false);
 
-        Statement fakeStatement = (Statement) Proxy.newProxyInstance(
+        Statement giaLapCauLenh = (Statement) Proxy.newProxyInstance(
                 Statement.class.getClassLoader(),
                 new Class<?>[]{Statement.class},
                 (proxy, method, args) -> {
-                    String name = method.getName();
-                    if ("execute".equals(name) && args != null && args.length == 1 && args[0] instanceof String sql) {
-                        executedBatches.add(sql);
+                    String ten = method.getName();
+                    if ("execute".equals(ten) && args != null && args.length == 1 && args[0] instanceof String sql) {
+                        daThucThiCacLo.add(sql);
                         return false;
                     }
-                    if ("close".equals(name)) {
-                        statementClosed.set(true);
+                    if ("close".equals(ten)) {
+                        cauLenhDaDong.set(true);
                         return null;
                     }
-                    throw new UnsupportedOperationException("Unexpected Statement method: " + name);
+                    throw new UnsupportedOperationException("Unexpected Statement method: " + ten);
                 }
         );
 
-        Connection fakeConnection = (Connection) Proxy.newProxyInstance(
+        Connection giaLapKetNoi = (Connection) Proxy.newProxyInstance(
                 Connection.class.getClassLoader(),
                 new Class<?>[]{Connection.class},
                 (proxy, method, args) -> {
-                    String name = method.getName();
-                    if ("createStatement".equals(name)) {
-                        return fakeStatement;
+                    String ten = method.getName();
+                    if ("createStatement".equals(ten)) {
+                        return giaLapCauLenh;
                     }
-                    throw new UnsupportedOperationException("Unexpected Connection method: " + name);
+                    throw new UnsupportedOperationException("Unexpected Connection method: " + ten);
                 }
         );
 
-        String syntheticScript = "\n"
+        String tongHopKichBan = "\n"
                 + "GO\n"
                 + "CREATE TABLE SyntheticRoom (id INT PRIMARY KEY);\n"
                 + "  go \r\n"
@@ -182,7 +182,7 @@ class CoSoDuLieuDiCuChayTest {
                 + "UPDATE SyntheticRoom SET id = 102 WHERE id = 101;\n"
                 + "GO\n";
 
-        CoSoDuLieuDiCuChay.executeSqlScript(fakeConnection, syntheticScript);
+        CoSoDuLieuDiCuChay.executeSqlScript(giaLapKetNoi, tongHopKichBan);
 
         assertEquals(
                 List.of(
@@ -190,47 +190,47 @@ class CoSoDuLieuDiCuChayTest {
                         "INSERT INTO SyntheticRoom (id) VALUES (101);",
                         "UPDATE SyntheticRoom SET id = 102 WHERE id = 101;"
                 ),
-                executedBatches
+                daThucThiCacLo
         );
-        assertTrue(statementClosed.get());
+        assertTrue(cauLenhDaDong.get());
     }
 
     private static final class MigrationJdbcFake {
-        private final SQLException batchFailure;
-        private final SQLException trackingFailure;
-        private final SQLException rollbackFailure;
-        private final List<String> executedBatches = new ArrayList<>();
-        private int trackingWrites;
-        private int commits;
-        private int rollbacks;
+        private final SQLException loThatBai;
+        private final SQLException theoDoiThatBaiThanhVien;
+        private final SQLException hoanTacThatBaiThanhVien;
+        private final List<String> daThucThiCacLoThanhVien = new ArrayList<>();
+        private int theoDoiCacLanGhi;
+        private int soLanXacNhan;
+        private int soLanHoanTac;
 
         private MigrationJdbcFake(SQLException batchFailure, SQLException trackingFailure,
                                   SQLException rollbackFailure) {
-            this.batchFailure = batchFailure;
-            this.trackingFailure = trackingFailure;
-            this.rollbackFailure = rollbackFailure;
+            this.loThatBai = batchFailure;
+            this.theoDoiThatBaiThanhVien = trackingFailure;
+            this.hoanTacThatBaiThanhVien = rollbackFailure;
         }
 
         private Connection connection() {
-            Statement statement = (Statement) Proxy.newProxyInstance(
+            Statement cauLenh = (Statement) Proxy.newProxyInstance(
                     Statement.class.getClassLoader(), new Class<?>[]{Statement.class}, (proxy, method, args) -> {
                         if ("execute".equals(method.getName())) {
                             String sql = (String) args[0];
-                            if (batchFailure != null && executedBatches.size() == 1) {
-                                throw batchFailure;
+                            if (loThatBai != null && daThucThiCacLoThanhVien.size() == 1) {
+                                throw loThatBai;
                             }
-                            executedBatches.add(sql);
+                            daThucThiCacLoThanhVien.add(sql);
                             return false;
                         }
                         if ("close".equals(method.getName())) return null;
                         throw new UnsupportedOperationException("Unexpected Statement method: " + method.getName());
                     });
-            PreparedStatement trackingStatement = (PreparedStatement) Proxy.newProxyInstance(
+            PreparedStatement theoDoiCauLenh = (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(), new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> {
                         if ("executeUpdate".equals(method.getName())) {
-                            trackingWrites++;
-                            if (trackingFailure != null) throw trackingFailure;
+                            theoDoiCacLanGhi++;
+                            if (theoDoiThatBaiThanhVien != null) throw theoDoiThatBaiThanhVien;
                             return 1;
                         }
                         if ("setString".equals(method.getName()) || "setLong".equals(method.getName())
@@ -241,12 +241,12 @@ class CoSoDuLieuDiCuChayTest {
             return (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(), new Class<?>[]{Connection.class}, (proxy, method, args) -> {
                         switch (method.getName()) {
-                            case "createStatement": return statement;
-                            case "prepareStatement": return trackingStatement;
-                            case "commit": commits++; return null;
+                            case "createStatement": return cauLenh;
+                            case "prepareStatement": return theoDoiCauLenh;
+                            case "commit": soLanXacNhan++; return null;
                             case "rollback":
-                                rollbacks++;
-                                if (rollbackFailure != null) throw rollbackFailure;
+                                soLanHoanTac++;
+                                if (hoanTacThatBaiThanhVien != null) throw hoanTacThatBaiThanhVien;
                                 return null;
                             default: throw new UnsupportedOperationException(
                                     "Unexpected Connection method: " + method.getName());

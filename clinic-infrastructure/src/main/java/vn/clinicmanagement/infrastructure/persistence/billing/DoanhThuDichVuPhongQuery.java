@@ -1,11 +1,11 @@
 package vn.clinicmanagement.infrastructure.persistence.billing;
 
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.ClinicSummaryStats;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.RoomOption;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.RoomServiceLine;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.RoomVisitDetail;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.Service019RawRow;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.ServiceTypeReportRow;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.ClinicSummaryStats;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.RoomOption;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.RoomServiceLine;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.RoomVisitDetail;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.Service019RawRow;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.ServiceTypeReportRow;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
@@ -17,10 +17,10 @@ import java.util.*;
 
 /** Truy vấn báo cáo loại hình dịch vụ, phòng khám, dịch vụ 019 và tổng hợp phòng khám. */
 final class DoanhThuDichVuPhongQuery {
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     DoanhThuDichVuPhongQuery(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     List<ServiceTypeReportRow> listServiceTypeReport(int facilityId, LocalDateTime from, LocalDateTime to,
@@ -55,56 +55,56 @@ final class DoanhThuDichVuPhongQuery {
                 .append(groupByRoom ? "tenPhong, " : "")
                 .append("loaiDichVu, tenDichVu, ct.id");
 
-        List<ServiceTypeReportRow> rows = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql.toString())) {
+        List<ServiceTypeReportRow> cacDong = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql.toString())) {
             int idx = 1;
-            ps.setInt(idx++, facilityId);
-            ps.setTimestamp(idx++, Timestamp.valueOf(from));
-            ps.setTimestamp(idx++, Timestamp.valueOf(to));
-            if (roomId != null) ps.setInt(idx++, roomId);
-            if (groupType != null) ps.setString(idx++, groupType);
-            if (serviceName != null) ps.setString(idx++, serviceName);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    rows.add(new ServiceTypeReportRow(
-                            rs.getString("ngay"), rs.getString("tenPhong"),
-                            formatServiceGroup(rs.getString("loaiDichVu")), rs.getString("tenDichVu"),
-                            rs.getString("tenBenhNhan"), rs.getInt("soLuong"),
-                            nz(rs.getBigDecimal("donGia")), nz(rs.getBigDecimal("thanhTien")),
-                            nz(rs.getBigDecimal("mienGiam")), nz(rs.getBigDecimal("thuCuaBn")),
-                            nz(rs.getBigDecimal("daThu"))));
+            lenhTruyVan.setInt(idx++, facilityId);
+            lenhTruyVan.setTimestamp(idx++, Timestamp.valueOf(from));
+            lenhTruyVan.setTimestamp(idx++, Timestamp.valueOf(to));
+            if (roomId != null) lenhTruyVan.setInt(idx++, roomId);
+            if (groupType != null) lenhTruyVan.setString(idx++, groupType);
+            if (serviceName != null) lenhTruyVan.setString(idx++, serviceName);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacDong.add(new ServiceTypeReportRow(
+                            ketQuaTruyVan.getString("ngay"), ketQuaTruyVan.getString("tenPhong"),
+                            formatServiceGroup(ketQuaTruyVan.getString("loaiDichVu")), ketQuaTruyVan.getString("tenDichVu"),
+                            ketQuaTruyVan.getString("tenBenhNhan"), ketQuaTruyVan.getInt("soLuong"),
+                            nz(ketQuaTruyVan.getBigDecimal("donGia")), nz(ketQuaTruyVan.getBigDecimal("thanhTien")),
+                            nz(ketQuaTruyVan.getBigDecimal("mienGiam")), nz(ketQuaTruyVan.getBigDecimal("thuCuaBn")),
+                            nz(ketQuaTruyVan.getBigDecimal("daThu"))));
                 }
             }
-            return List.copyOf(rows);
+            return List.copyOf(cacDong);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được báo cáo loại hình dịch vụ: " + ex.getMessage(), ex);
         }
     }
 
     List<String> listServiceNames() {
-        List<String> services = new ArrayList<>();
+        List<String> cacDichVu = new ArrayList<>();
         String sql = "SELECT DISTINCT TOP 100 moTa FROM dbo.ChiTietHoaDon WHERE isDeleted = 0 AND moTa IS NOT NULL AND moTa <> N'' ORDER BY moTa";
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql);
-             var rs = ps.executeQuery()) {
-            while (rs.next()) services.add(rs.getString(1));
-            return List.copyOf(services);
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql);
+             var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+            while (ketQuaTruyVan.next()) cacDichVu.add(ketQuaTruyVan.getString(1));
+            return List.copyOf(cacDichVu);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được danh sách dịch vụ.", ex);
         }
     }
 
     List<RoomOption> listClinicRooms(int facilityId) {
-        List<RoomOption> options = new ArrayList<>();
+        List<RoomOption> tuyChon = new ArrayList<>();
         String sql = "SELECT p.id, p.tenPhong FROM dbo.PhongKham p JOIN dbo.Khoa k ON k.id=p.maKhoa AND k.isDeleted=0 WHERE p.isDeleted=0 AND k.maCoSo=? ORDER BY p.tenPhong";
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) options.add(new RoomOption(rs.getInt(1), rs.getString(2)));
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) tuyChon.add(new RoomOption(ketQuaTruyVan.getInt(1), ketQuaTruyVan.getString(2)));
             }
-            return List.copyOf(options);
+            return List.copyOf(tuyChon);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được danh sách phòng khám.", ex);
         }
@@ -132,9 +132,9 @@ final class DoanhThuDichVuPhongQuery {
         if (paidOnly) sql.append("AND ISNULL(inv.daThu, 0) > 0 ");
         sql.append("ORDER BY ").append(groupByDate ? "l.thoiGianTiepNhan DESC, " : "").append("tenPhong, l.id DESC");
 
-        Map<Integer, List<RoomServiceLine>> servicesByVisit = new HashMap<>();
-        List<RoomVisitDetail> visits = new ArrayList<>();
-        try (var lease = connections.acquire()) {
+        Map<Integer, List<RoomServiceLine>> cacDichVuTheoLuotKham = new HashMap<>();
+        List<RoomVisitDetail> cacLuotKham = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
             if (withService) {
                 String svcSql = "SELECT h.maLuotKham, ISNULL(ct.moTa, N'') AS moTa, ISNULL(ct.soLuong, 1) AS sl, "
                         + "ISNULL(ct.soLuong * ct.donGia, 0) AS thanhTien, "
@@ -147,7 +147,7 @@ final class DoanhThuDichVuPhongQuery {
                         + (roomId != null ? " AND l.maPhongKham = ?" : "")
                         + (paidOnly ? " AND ISNULL(h.daThanhToan, 0) > 0" : "")
                         + " ORDER BY ct.id";
-                try (var sps = lease.connection().prepareStatement(svcSql)) {
+                try (var sps = phienMuonKetNoi.connection().prepareStatement(svcSql)) {
                     int sidx = 1;
                     sps.setInt(sidx++, facilityId);
                     sps.setTimestamp(sidx++, Timestamp.valueOf(from));
@@ -155,7 +155,7 @@ final class DoanhThuDichVuPhongQuery {
                     if (roomId != null) sps.setInt(sidx, roomId);
                     try (var srs = sps.executeQuery()) {
                         while (srs.next()) {
-                            servicesByVisit.computeIfAbsent(srs.getInt("maLuotKham"), k -> new ArrayList<>())
+                            cacDichVuTheoLuotKham.computeIfAbsent(srs.getInt("maLuotKham"), k -> new ArrayList<>())
                                     .add(new RoomServiceLine(
                                             srs.getString("moTa"), srs.getInt("sl"),
                                             nz(srs.getBigDecimal("thanhTien")), nz(srs.getBigDecimal("mienGiam")),
@@ -165,29 +165,29 @@ final class DoanhThuDichVuPhongQuery {
                 }
             }
 
-            try (var ps = lease.connection().prepareStatement(sql.toString())) {
+            try (var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql.toString())) {
                 int idx = 1;
-                ps.setInt(idx++, facilityId);
-                ps.setTimestamp(idx++, Timestamp.valueOf(from));
-                ps.setTimestamp(idx++, Timestamp.valueOf(to));
-                if (roomId != null) ps.setInt(idx, roomId);
-                try (var rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        int visitId = rs.getInt("visitId");
-                        var dob = rs.getDate("ngaySinh");
-                        String yr = dob == null ? "" : String.valueOf(dob.toLocalDate().getYear());
-                        String g = rs.getString("gioiTinh");
+                lenhTruyVan.setInt(idx++, facilityId);
+                lenhTruyVan.setTimestamp(idx++, Timestamp.valueOf(from));
+                lenhTruyVan.setTimestamp(idx++, Timestamp.valueOf(to));
+                if (roomId != null) lenhTruyVan.setInt(idx, roomId);
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    while (ketQuaTruyVan.next()) {
+                        int maLuotKham2 = ketQuaTruyVan.getInt("visitId");
+                        var ngaySinh2 = ketQuaTruyVan.getDate("ngaySinh");
+                        String yr = ngaySinh2 == null ? "" : String.valueOf(ngaySinh2.toLocalDate().getYear());
+                        String g = ketQuaTruyVan.getString("gioiTinh");
                         boolean fem = "F".equalsIgnoreCase(g) || "NU".equalsIgnoreCase(g) || "NỮ".equalsIgnoreCase(g);
-                        visits.add(new RoomVisitDetail(
-                                visitId, rs.getString("ngay"), rs.getString("tenPhong"), rs.getString("tenBenhNhan"),
-                                fem ? "" : yr, fem ? yr : "", rs.getString("diaChi"),
-                                nz(rs.getBigDecimal("thanhTien")), nz(rs.getBigDecimal("mienGiam")),
-                                nz(rs.getBigDecimal("thuCuaBn")), nz(rs.getBigDecimal("daThu")),
-                                servicesByVisit.getOrDefault(visitId, List.of())));
+                        cacLuotKham.add(new RoomVisitDetail(
+                                maLuotKham2, ketQuaTruyVan.getString("ngay"), ketQuaTruyVan.getString("tenPhong"), ketQuaTruyVan.getString("tenBenhNhan"),
+                                fem ? "" : yr, fem ? yr : "", ketQuaTruyVan.getString("diaChi"),
+                                nz(ketQuaTruyVan.getBigDecimal("thanhTien")), nz(ketQuaTruyVan.getBigDecimal("mienGiam")),
+                                nz(ketQuaTruyVan.getBigDecimal("thuCuaBn")), nz(ketQuaTruyVan.getBigDecimal("daThu")),
+                                cacDichVuTheoLuotKham.getOrDefault(maLuotKham2, List.of())));
                     }
                 }
             }
-            return List.copyOf(visits);
+            return List.copyOf(cacLuotKham);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được báo cáo theo phòng khám: " + ex.getMessage(), ex);
         }
@@ -205,29 +205,29 @@ final class DoanhThuDichVuPhongQuery {
             default -> null;
         };
         if (sql == null) return List.of();
-        List<String> options = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            if ("ORDER_ROOM".equals(filterKey) || "EXEC_ROOM".equals(filterKey)) ps.setInt(1, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String v = rs.getString(1);
-                    if (v != null && !v.isBlank()) options.add(v);
+        List<String> tuyChon = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            if ("ORDER_ROOM".equals(filterKey) || "EXEC_ROOM".equals(filterKey)) lenhTruyVan.setInt(1, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String v = ketQuaTruyVan.getString(1);
+                    if (v != null && !v.isBlank()) tuyChon.add(v);
                 }
             }
-            return List.copyOf(options);
+            return List.copyOf(tuyChon);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được danh sách lọc.", ex);
         }
     }
 
     List<Service019RawRow> listService019Report(int facilityId, int searchByIndex, LocalDateTime from, LocalDateTime to) {
-        String dateCol = switch (searchByIndex) {
+        String ngayCot = switch (searchByIndex) {
             case 1 -> "l.thoiGianTiepNhan";
             case 2 -> "h.ngayLap";
             default -> "COALESCE(pt.ngayThu, h.ngayLap, l.thoiGianTiepNhan)";
         };
-        String sql = "SELECT CONVERT(VARCHAR(10), " + dateCol + ", 103) AS ngay, "
+        String sql = "SELECT CONVERT(VARCHAR(10), " + ngayCot + ", 103) AS ngay, "
                 + "ISNULL(r.tenPhong, N'(Chưa phân phòng)') AS tenPhong, "
                 + "ISNULL(ct.loaiDoiTuong, N'KHAC') AS loaiDichVu, "
                 + "ISNULL(ct.moTa, N'') AS tenDichVu, "
@@ -255,40 +255,40 @@ final class DoanhThuDichVuPhongQuery {
                 + "OUTER APPLY (SELECT TOP 1 p2.ngayThu, p2.nguoiThu, p2.soThu FROM dbo.PhieuThu p2 WHERE p2.maHoaDon = h.id AND p2.isDeleted = 0 ORDER BY p2.id DESC) pt "
                 + "LEFT JOIN dbo.NhanVien nv ON nv.id = pt.nguoiThu "
                 + "LEFT JOIN dbo.NhanVien bs ON bs.id = l.maBacSi "
-                + "WHERE ct.isDeleted = 0 AND l.maCoSo = ? AND " + dateCol + " >= ? AND " + dateCol + " <= ? "
-                + "ORDER BY " + dateCol + " DESC, tenPhong, loaiDichVu, tenDichVu";
+                + "WHERE ct.isDeleted = 0 AND l.maCoSo = ? AND " + ngayCot + " >= ? AND " + ngayCot + " <= ? "
+                + "ORDER BY " + ngayCot + " DESC, tenPhong, loaiDichVu, tenDichVu";
 
-        List<Service019RawRow> rows = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            ps.setTimestamp(2, Timestamp.valueOf(from));
-            ps.setTimestamp(3, Timestamp.valueOf(to));
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    rows.add(new Service019RawRow(
-                            rs.getString("ngay"), rs.getString("tenPhong"), rs.getString("loaiDichVu"),
-                            rs.getString("tenDichVu"), rs.getString("maBN"), rs.getString("tenBenhNhan"),
-                            rs.getString("hinhThucDieuTri"), rs.getString("loaiDangKyKham"),
-                            rs.getString("doiTuongKham"), rs.getString("doiTuongThanhToan"),
-                            rs.getString("soThu"), rs.getString("thuNgan"), rs.getString("nguoiThucHien"),
-                            rs.getInt("soLuong"), nz(rs.getBigDecimal("donGia")),
-                            nz(rs.getBigDecimal("thanhTien")), nz(rs.getBigDecimal("mienGiam")),
-                            nz(rs.getBigDecimal("thuCuaBn")), nz(rs.getBigDecimal("daThu"))));
+        List<Service019RawRow> cacDong = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            lenhTruyVan.setTimestamp(2, Timestamp.valueOf(from));
+            lenhTruyVan.setTimestamp(3, Timestamp.valueOf(to));
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacDong.add(new Service019RawRow(
+                            ketQuaTruyVan.getString("ngay"), ketQuaTruyVan.getString("tenPhong"), ketQuaTruyVan.getString("loaiDichVu"),
+                            ketQuaTruyVan.getString("tenDichVu"), ketQuaTruyVan.getString("maBN"), ketQuaTruyVan.getString("tenBenhNhan"),
+                            ketQuaTruyVan.getString("hinhThucDieuTri"), ketQuaTruyVan.getString("loaiDangKyKham"),
+                            ketQuaTruyVan.getString("doiTuongKham"), ketQuaTruyVan.getString("doiTuongThanhToan"),
+                            ketQuaTruyVan.getString("soThu"), ketQuaTruyVan.getString("thuNgan"), ketQuaTruyVan.getString("nguoiThucHien"),
+                            ketQuaTruyVan.getInt("soLuong"), nz(ketQuaTruyVan.getBigDecimal("donGia")),
+                            nz(ketQuaTruyVan.getBigDecimal("thanhTien")), nz(ketQuaTruyVan.getBigDecimal("mienGiam")),
+                            nz(ketQuaTruyVan.getBigDecimal("thuCuaBn")), nz(ketQuaTruyVan.getBigDecimal("daThu"))));
                 }
             }
-            return List.copyOf(rows);
+            return List.copyOf(cacDong);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được báo cáo dịch vụ (019): " + ex.getMessage(), ex);
         }
     }
 
     ClinicSummaryStats getClinicSummary(int facilityId, LocalDateTime from, LocalDateTime to) {
-        String visitSql = "SELECT COUNT(*) FROM dbo.LuotKham WHERE isDeleted = 0 AND trangThai <> 'DA_HUY' AND maCoSo = ? AND thoiGianTiepNhan >= ? AND thoiGianTiepNhan <= ?";
+        String sqlLuotKham = "SELECT COUNT(*) FROM dbo.LuotKham WHERE isDeleted = 0 AND trangThai <> 'DA_HUY' AND maCoSo = ? AND thoiGianTiepNhan >= ? AND thoiGianTiepNhan <= ?";
         String invSql = "SELECT ISNULL(SUM(h.tongTien), 0), ISNULL(SUM(h.daThanhToan), 0), ISNULL(SUM(h.soTienGiamGia), 0) "
                 + "FROM dbo.HoaDon h JOIN dbo.LuotKham l ON l.id = h.maLuotKham AND l.isDeleted = 0 AND l.trangThai <> 'DA_HUY' AND l.maCoSo=h.maCoSo AND l.maBenhNhan=h.maBenhNhan "
                 + "WHERE h.isDeleted = 0 AND h.trangThai <> 'DA_HUY' AND h.maCoSo = ? AND l.thoiGianTiepNhan >= ? AND l.thoiGianTiepNhan <= ?";
-        String lineSql = "SELECT "
+        String sqlDongChiTiet = "SELECT "
                 + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'KHAM_BENH' THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
                 + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'DICH_VU_CLS' AND (UPPER(ISNULL(ct.moTa, N'')) LIKE N'%XÉT NGHIỆM%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%XET NGHIEM%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%SINH HÓA%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%HUYẾT HỌC%') THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
                 + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'DICH_VU_CLS' AND NOT (UPPER(ISNULL(ct.moTa, N'')) LIKE N'%XÉT NGHIỆM%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%XET NGHIEM%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%SINH HÓA%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%HUYẾT HỌC%') THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
@@ -299,45 +299,45 @@ final class DoanhThuDichVuPhongQuery {
                 + "JOIN dbo.LuotKham l ON l.id = h.maLuotKham AND l.isDeleted = 0 AND l.trangThai <> 'DA_HUY' AND l.maCoSo=h.maCoSo AND l.maBenhNhan=h.maBenhNhan "
                 + "WHERE ct.isDeleted = 0 AND h.maCoSo = ? AND l.thoiGianTiepNhan >= ? AND l.thoiGianTiepNhan <= ?";
 
-        int visits = 0;
-        BigDecimal totalRev = BigDecimal.ZERO, collected = BigDecimal.ZERO, invDisc = BigDecimal.ZERO;
-        BigDecimal examRev = BigDecimal.ZERO, labRev = BigDecimal.ZERO, imgRev = BigDecimal.ZERO,
-                drugRev = BigDecimal.ZERO, svcDisc = BigDecimal.ZERO;
+        int cacLuotKham = 0;
+        BigDecimal tongPhienBan = BigDecimal.ZERO, daThu2 = BigDecimal.ZERO, hoaDonGiamGia = BigDecimal.ZERO;
+        BigDecimal khamPhienBan = BigDecimal.ZERO, xetNghiemPhienBan = BigDecimal.ZERO, hinhAnhPhienBan = BigDecimal.ZERO,
+                thuocPhienBan = BigDecimal.ZERO, dichVuGiamGia = BigDecimal.ZERO;
 
-        try (var lease = connections.acquire()) {
-            try (var ps = lease.connection().prepareStatement(visitSql)) {
-                ps.setInt(1, facilityId);
-                ps.setTimestamp(2, Timestamp.valueOf(from));
-                ps.setTimestamp(3, Timestamp.valueOf(to));
-                try (var rs = ps.executeQuery()) { if (rs.next()) visits = rs.getInt(1); }
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            try (var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sqlLuotKham)) {
+                lenhTruyVan.setInt(1, facilityId);
+                lenhTruyVan.setTimestamp(2, Timestamp.valueOf(from));
+                lenhTruyVan.setTimestamp(3, Timestamp.valueOf(to));
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { if (ketQuaTruyVan.next()) cacLuotKham = ketQuaTruyVan.getInt(1); }
             }
-            try (var ps = lease.connection().prepareStatement(invSql)) {
-                ps.setInt(1, facilityId);
-                ps.setTimestamp(2, Timestamp.valueOf(from));
-                ps.setTimestamp(3, Timestamp.valueOf(to));
-                try (var rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        totalRev = nz(rs.getBigDecimal(1));
-                        collected = nz(rs.getBigDecimal(2));
-                        invDisc = nz(rs.getBigDecimal(3));
+            try (var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(invSql)) {
+                lenhTruyVan.setInt(1, facilityId);
+                lenhTruyVan.setTimestamp(2, Timestamp.valueOf(from));
+                lenhTruyVan.setTimestamp(3, Timestamp.valueOf(to));
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) {
+                        tongPhienBan = nz(ketQuaTruyVan.getBigDecimal(1));
+                        daThu2 = nz(ketQuaTruyVan.getBigDecimal(2));
+                        hoaDonGiamGia = nz(ketQuaTruyVan.getBigDecimal(3));
                     }
                 }
             }
-            try (var ps = lease.connection().prepareStatement(lineSql)) {
-                ps.setInt(1, facilityId);
-                ps.setTimestamp(2, Timestamp.valueOf(from));
-                ps.setTimestamp(3, Timestamp.valueOf(to));
-                try (var rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        examRev = ResultSetDocHoTro.money(rs, 1);
-                        labRev = ResultSetDocHoTro.money(rs, 2);
-                        imgRev = ResultSetDocHoTro.money(rs, 3);
-                        drugRev = ResultSetDocHoTro.money(rs, 4);
-                        svcDisc = ResultSetDocHoTro.money(rs, 5);
+            try (var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sqlDongChiTiet)) {
+                lenhTruyVan.setInt(1, facilityId);
+                lenhTruyVan.setTimestamp(2, Timestamp.valueOf(from));
+                lenhTruyVan.setTimestamp(3, Timestamp.valueOf(to));
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) {
+                        khamPhienBan = ResultSetDocHoTro.money(ketQuaTruyVan, 1);
+                        xetNghiemPhienBan = ResultSetDocHoTro.money(ketQuaTruyVan, 2);
+                        hinhAnhPhienBan = ResultSetDocHoTro.money(ketQuaTruyVan, 3);
+                        thuocPhienBan = ResultSetDocHoTro.money(ketQuaTruyVan, 4);
+                        dichVuGiamGia = ResultSetDocHoTro.money(ketQuaTruyVan, 5);
                     }
                 }
             }
-            return new ClinicSummaryStats(visits, totalRev, examRev, labRev, imgRev, drugRev, collected, svcDisc, invDisc);
+            return new ClinicSummaryStats(cacLuotKham, tongPhienBan, khamPhienBan, xetNghiemPhienBan, hinhAnhPhienBan, thuocPhienBan, daThu2, dichVuGiamGia, hoaDonGiamGia);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được thống kê Quản Lý Phòng Khám.", ex);
         }

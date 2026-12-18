@@ -1,15 +1,15 @@
 package vn.clinicmanagement.application.auth.authenticate;
 
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
-import vn.clinicmanagement.application.auth.MatKhauBoBam;
-import vn.clinicmanagement.application.auth.TaiKhoanDangNhapGioiHanTanSuatLuuTru;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
+import vn.clinicmanagement.application.auth.security.MatKhauBoBam;
+import vn.clinicmanagement.application.auth.ports.TaiKhoanDangNhapGioiHanTanSuatLuuTru;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -29,22 +29,22 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class AuthenticateNguoiDungHandler implements CommandHandler<AuthenticateNguoiDungCommand, DaXacThucNguoiDung> {
-    private static final String INVALID_CREDENTIALS = "Tên đăng nhập hoặc mật khẩu không đúng.";
-    private static final String UNAVAILABLE_MESSAGE =
+    private static final String KHONG_HOP_LE_THONG_TIN_XAC_THUC = "Tên đăng nhập hoặc mật khẩu không đúng.";
+    private static final String THONG_BAO_KHONG_KHA_DUNG =
             "Không thể xác thực lúc này. Hãy kiểm tra kết nối cơ sở dữ liệu.";
-    private static final String NO_ROLE_MESSAGE = "Tài khoản chưa được gán vai trò hoạt động.";
-    private static final String NO_SCOPE_MESSAGE = "Tài khoản chưa được gán cơ sở và khoa làm việc hợp lệ.";
-    private static final int FAILURE_THRESHOLD = 5;
-    private static final int WINDOW_SECONDS = 15 * 60;
-    private static final int INITIAL_DELAY_SECONDS = 30;
-    private static final int MAX_DELAY_SECONDS = 15 * 60;
+    private static final String THONG_BAO_NO_VAI_TRO = "Tài khoản chưa được gán vai trò hoạt động.";
+    private static final String THONG_BAO_NO_PHAM_VI = "Tài khoản chưa được gán cơ sở và khoa làm việc hợp lệ.";
+    private static final int NGUONG_THAT_BAI = 5;
+    private static final int SO_GIAY_CUA_SO = 15 * 60;
+    private static final int SO_GIAY_BAN_DAU_DO_TRE = 30;
+    private static final int SO_GIAY_TOI_DA_DO_TRE = 15 * 60;
 
-    private final INhanVienRepository employees;
-    private final TaiKhoanDangNhapGioiHanTanSuatLuuTru throttleStore;
-    private final MatKhauBoBam passwordHasher;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection auditWritePort;
-    private final Clock clock;
+    private final INhanVienRepository cacNhanVienThanhVien;
+    private final TaiKhoanDangNhapGioiHanTanSuatLuuTru gioiHanTanSuatKho;
+    private final MatKhauBoBam matKhauBoBam;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final Clock dongHoThanhVien;
 
     public AuthenticateNguoiDungHandler(
             INhanVienRepository employees,
@@ -53,12 +53,12 @@ public final class AuthenticateNguoiDungHandler implements CommandHandler<Authen
             TransactionBoundary transactions,
             KiemToanWriteConnection auditWritePort,
             Clock clock) {
-        this.employees = Objects.requireNonNull(employees, "employees");
-        this.throttleStore = Objects.requireNonNull(throttleStore, "throttleStore");
-        this.passwordHasher = Objects.requireNonNull(passwordHasher, "passwordHasher");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
-        this.clock = Objects.requireNonNull(clock, "clock");
+        this.cacNhanVienThanhVien = Objects.requireNonNull(employees, "employees");
+        this.gioiHanTanSuatKho = Objects.requireNonNull(throttleStore, "throttleStore");
+        this.matKhauBoBam = Objects.requireNonNull(passwordHasher, "passwordHasher");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.dongHoThanhVien = Objects.requireNonNull(clock, "clock");
     }
 
     @Override
@@ -68,105 +68,105 @@ public final class AuthenticateNguoiDungHandler implements CommandHandler<Authen
             return auditAnonymousFailure();
         }
 
-        char[] password = command.passwordCopy();
-        LoginAttempt loginAttempt;
+        char[] matKhau = command.passwordCopy();
+        LoginAttempt dangNhapLanThu;
         try {
-            KetQua<LoginAttempt> transactionResult = transactions.inTransaction(
-                    () -> KetQua.success(attempt(command.username(), password)));
-            if (transactionResult == null || transactionResult.isFailure()) {
-                return KetQua.failure("AUTH_UNAVAILABLE", UNAVAILABLE_MESSAGE);
+            KetQua<LoginAttempt> ketQuaGiaoDich = quanLyGiaoDichThanhVien.inTransaction(
+                    () -> KetQua.success(attempt(command.username(), matKhau)));
+            if (ketQuaGiaoDich == null || ketQuaGiaoDich.isFailure()) {
+                return KetQua.failure("AUTH_UNAVAILABLE", THONG_BAO_KHONG_KHA_DUNG);
             }
-            loginAttempt = transactionResult.valueOrThrow();
+            dangNhapLanThu = ketQuaGiaoDich.valueOrThrow();
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
                     "AUTHENTICATE_USER", "AUTH_UNAVAILABLE", UUID.randomUUID().toString(), ex);
-            return KetQua.failure("AUTH_UNAVAILABLE", UNAVAILABLE_MESSAGE);
+            return KetQua.failure("AUTH_UNAVAILABLE", THONG_BAO_KHONG_KHA_DUNG);
         } finally {
-            Arrays.fill(password, '\0');
+            Arrays.fill(matKhau, '\0');
             command.close();
         }
-        if (loginAttempt.failureCode() != null) {
-            return KetQua.failure(loginAttempt.failureCode(), loginAttempt.failureMessage());
+        if (dangNhapLanThu.maLoi() != null) {
+            return KetQua.failure(dangNhapLanThu.maLoi(), dangNhapLanThu.thongDiepLoi());
         }
         try {
-            return authenticateAssignments(loginAttempt.employee());
+            return authenticateAssignments(dangNhapLanThu.nhanVien());
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
                     "AUTHENTICATE_USER", "AUTH_UNAVAILABLE", UUID.randomUUID().toString(), ex);
-            return KetQua.failure("AUTH_UNAVAILABLE", UNAVAILABLE_MESSAGE);
+            return KetQua.failure("AUTH_UNAVAILABLE", THONG_BAO_KHONG_KHA_DUNG);
         }
     }
 
     private LoginAttempt attempt(String username, char[] password) {
-        NhanVien candidate = employees.getByUsername(username).orElse(null);
-        if (candidate == null || candidate.getId() == null || candidate.getId() <= 0) {
+        NhanVien ungVien = cacNhanVienThanhVien.getByUsername(username).orElse(null);
+        if (ungVien == null || ungVien.getId() == null || ungVien.getId() <= 0) {
             appendTransactionalAudit(null, KiemToanHanhDongMa.AUTH_LOGIN_FAILED,
                     KiemToanKetQua.FAILURE, KiemToanLyDoMa.AUTH_INVALID);
-            return LoginAttempt.failure("AUTH_INVALID", INVALID_CREDENTIALS);
+            return LoginAttempt.failure("AUTH_INVALID", KHONG_HOP_LE_THONG_TIN_XAC_THUC);
         }
 
-        int employeeId = candidate.getId();
-        Optional<TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot> snapshotOption = throttleStore.lockForUpdate(employeeId);
-        NhanVien employee = employees.getById(employeeId).orElse(null);
-        if (employee == null || !employee.isHoatDong() || employee.isDeleted() || snapshotOption.isEmpty()) {
-            appendTransactionalAudit(employeeId, KiemToanHanhDongMa.AUTH_LOGIN_FAILED,
+        int maNhanVien = ungVien.getId();
+        Optional<TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot> anhChupTuyChon = gioiHanTanSuatKho.khoaTaiKhoanDeCapNhat(maNhanVien);
+        NhanVien nhanVien = cacNhanVienThanhVien.getById(maNhanVien).orElse(null);
+        if (nhanVien == null || !nhanVien.isHoatDong() || nhanVien.isDeleted() || anhChupTuyChon.isEmpty()) {
+            appendTransactionalAudit(maNhanVien, KiemToanHanhDongMa.AUTH_LOGIN_FAILED,
                     KiemToanKetQua.FAILURE, KiemToanLyDoMa.AUTH_INVALID);
-            return LoginAttempt.failure("AUTH_INVALID", INVALID_CREDENTIALS);
+            return LoginAttempt.failure("AUTH_INVALID", KHONG_HOP_LE_THONG_TIN_XAC_THUC);
         }
 
-        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot snapshot = snapshotOption.orElseThrow();
-        LocalDateTime databaseNow = snapshot.databaseNow();
-        if (databaseNow == null) throw new IllegalStateException("Throttle store returned no database time.");
+        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot anhChup = anhChupTuyChon.orElseThrow();
+        LocalDateTime csdlHienTai = anhChup.thoiDiemHienTaiCoSoDuLieu();
+        if (csdlHienTai == null) throw new IllegalStateException("Throttle store returned no database time.");
 
-        boolean sequenceExpired = snapshot.lastFailureAt() == null
-                || !snapshot.lastFailureAt().isAfter(databaseNow.minusHours(24));
-        if (!sequenceExpired
-                && snapshot.delaySeconds() > 0
-                && (snapshot.nextAllowedAt() == null
-                || databaseNow.isBefore(snapshot.nextAllowedAt()))) {
-            appendTransactionalAudit(employeeId, KiemToanHanhDongMa.AUTH_LOGIN_FAILED,
+        boolean trinhTuHetHan = anhChup.thoiDiemThatBaiGanNhat() == null
+                || !anhChup.thoiDiemThatBaiGanNhat().isAfter(csdlHienTai.minusHours(24));
+        if (!trinhTuHetHan
+                && anhChup.soGiayTre() > 0
+                && (anhChup.thoiDiemDuocPhepTiepTheo() == null
+                || csdlHienTai.isBefore(anhChup.thoiDiemDuocPhepTiepTheo()))) {
+            appendTransactionalAudit(maNhanVien, KiemToanHanhDongMa.AUTH_LOGIN_FAILED,
                     KiemToanKetQua.FAILURE, KiemToanLyDoMa.AUTH_THROTTLED);
-            return LoginAttempt.failure("AUTH_INVALID", INVALID_CREDENTIALS);
+            return LoginAttempt.failure("AUTH_INVALID", KHONG_HOP_LE_THONG_TIN_XAC_THUC);
         }
 
-        if (!passwordHasher.verify(password, employee.getPasswordHash())) {
-            recordWrongPassword(employeeId, snapshot, databaseNow, sequenceExpired);
-            appendTransactionalAudit(employeeId, KiemToanHanhDongMa.AUTH_LOGIN_FAILED,
+        if (!matKhauBoBam.xacMinhMatKhau(password, nhanVien.getPasswordHash())) {
+            recordWrongPassword(maNhanVien, anhChup, csdlHienTai, trinhTuHetHan);
+            appendTransactionalAudit(maNhanVien, KiemToanHanhDongMa.AUTH_LOGIN_FAILED,
                     KiemToanKetQua.FAILURE, KiemToanLyDoMa.AUTH_INVALID);
-            return LoginAttempt.failure("AUTH_INVALID", INVALID_CREDENTIALS);
+            return LoginAttempt.failure("AUTH_INVALID", KHONG_HOP_LE_THONG_TIN_XAC_THUC);
         }
 
-        throttleStore.reset(employeeId);
-        return LoginAttempt.verified(employee);
+        gioiHanTanSuatKho.datLaiTrangThaiDangNhap(maNhanVien);
+        return LoginAttempt.verified(nhanVien);
     }
 
     private KetQua<DaXacThucNguoiDung> authenticateAssignments(NhanVien employee) {
-        int employeeId = employee.getId();
-        List<DaXacThucNguoiDung.RoleChoice> roles = employees.getAssignedRoles(employeeId).stream()
+        int maNhanVien = employee.getId();
+        List<DaXacThucNguoiDung.RoleChoice> cacVaiTro = cacNhanVienThanhVien.getAssignedRoles(maNhanVien).stream()
                 .filter(role -> role != null && role.getId() != null && role.getId() > 0
                         && role.getTenVaiTro() != null && !role.getTenVaiTro().isBlank())
                 .map(AuthenticateNguoiDungHandler::toRoleChoice)
                 .toList();
-        if (roles.isEmpty()) {
-            appendIndependentAudit(employeeId, KiemToanHanhDongMa.AUTH_LOGIN_DENIED_NO_ROLE,
+        if (cacVaiTro.isEmpty()) {
+            appendIndependentAudit(maNhanVien, KiemToanHanhDongMa.AUTH_LOGIN_DENIED_NO_ROLE,
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_NO_ROLE);
-            return KetQua.failure("AUTH_NO_ROLE", NO_ROLE_MESSAGE);
+            return KetQua.failure("AUTH_NO_ROLE", THONG_BAO_NO_VAI_TRO);
         }
 
-        List<DaXacThucNguoiDung.WorkScopeChoice> scopes = employees.getAssignedWorkScopes(employeeId).stream()
+        List<DaXacThucNguoiDung.WorkScopeChoice> cacPhamVi = cacNhanVienThanhVien.getAssignedWorkScopes(maNhanVien).stream()
                 .filter(scope -> scope != null && scope.maCoSo() > 0 && scope.maKhoa() > 0
                         && scope.tenCoSo() != null && !scope.tenCoSo().isBlank()
                         && scope.tenKhoa() != null && !scope.tenKhoa().isBlank())
                 .map(AuthenticateNguoiDungHandler::toWorkScopeChoice)
                 .toList();
-        if (scopes.isEmpty()) {
-            appendIndependentAudit(employeeId, KiemToanHanhDongMa.AUTH_LOGIN_DENIED_NO_SCOPE,
+        if (cacPhamVi.isEmpty()) {
+            appendIndependentAudit(maNhanVien, KiemToanHanhDongMa.AUTH_LOGIN_DENIED_NO_SCOPE,
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_NO_SCOPE);
-            return KetQua.failure("AUTH_NO_SCOPE", NO_SCOPE_MESSAGE);
+            return KetQua.failure("AUTH_NO_SCOPE", THONG_BAO_NO_PHAM_VI);
         }
 
         return KetQua.success(new DaXacThucNguoiDung(employee.getId(), employee.getUsername(),
-                employee.getHoTen(), roles, scopes));
+                employee.getHoTen(), cacVaiTro, cacPhamVi));
     }
 
     private void recordWrongPassword(
@@ -174,38 +174,38 @@ public final class AuthenticateNguoiDungHandler implements CommandHandler<Authen
             TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot snapshot,
             LocalDateTime databaseNow,
             boolean sequenceExpired) {
-        boolean escalating = !sequenceExpired && snapshot.delaySeconds() > 0;
-        boolean windowExpired = snapshot.windowStartedAt() == null
-                || !databaseNow.isBefore(snapshot.windowStartedAt().plusSeconds(WINDOW_SECONDS));
-        LocalDateTime windowStart;
-        int failureCount;
-        int delaySeconds;
+        boolean escalating = !sequenceExpired && snapshot.soGiayTre() > 0;
+        boolean cuaSoHetHan = snapshot.thoiDiemMoCuaSo() == null
+                || !databaseNow.isBefore(snapshot.thoiDiemMoCuaSo().plusSeconds(SO_GIAY_CUA_SO));
+        LocalDateTime batDauKhoang;
+        int soLuongThatBai;
+        int soGiayDoTre;
 
-        if (sequenceExpired || (!escalating && windowExpired)) {
-            windowStart = databaseNow;
-            failureCount = 1;
-            delaySeconds = 0;
+        if (sequenceExpired || (!escalating && cuaSoHetHan)) {
+            batDauKhoang = databaseNow;
+            soLuongThatBai = 1;
+            soGiayDoTre = 0;
         } else {
-            windowStart = snapshot.windowStartedAt();
-            failureCount = snapshot.failureCount() + 1;
+            batDauKhoang = snapshot.thoiDiemMoCuaSo();
+            soLuongThatBai = snapshot.soLanThatBai() + 1;
             if (escalating) {
-                delaySeconds = Math.min(snapshot.delaySeconds() * 2, MAX_DELAY_SECONDS);
+                soGiayDoTre = Math.min(snapshot.soGiayTre() * 2, SO_GIAY_TOI_DA_DO_TRE);
             } else {
-                delaySeconds = failureCount >= FAILURE_THRESHOLD ? INITIAL_DELAY_SECONDS : 0;
+                soGiayDoTre = soLuongThatBai >= NGUONG_THAT_BAI ? SO_GIAY_BAN_DAU_DO_TRE : 0;
             }
         }
-        throttleStore.recordFailure(employeeId, windowStart, failureCount, delaySeconds);
+        gioiHanTanSuatKho.ghiNhanDangNhapThatBai(employeeId, batDauKhoang, soLuongThatBai, soGiayDoTre);
     }
 
     private KetQua<DaXacThucNguoiDung> auditAnonymousFailure() {
         try {
             appendIndependentAudit(null, KiemToanHanhDongMa.AUTH_LOGIN_FAILED,
                     KiemToanKetQua.FAILURE, KiemToanLyDoMa.AUTH_INVALID);
-            return KetQua.failure("AUTH_INVALID", INVALID_CREDENTIALS);
+            return KetQua.failure("AUTH_INVALID", KHONG_HOP_LE_THONG_TIN_XAC_THUC);
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
                     "AUTHENTICATE_USER", "AUTH_UNAVAILABLE", UUID.randomUUID().toString(), ex);
-            return KetQua.failure("AUTH_UNAVAILABLE", UNAVAILABLE_MESSAGE);
+            return KetQua.failure("AUTH_UNAVAILABLE", THONG_BAO_KHONG_KHA_DUNG);
         }
     }
 
@@ -214,19 +214,19 @@ public final class AuthenticateNguoiDungHandler implements CommandHandler<Authen
             KiemToanHanhDongMa actionCode,
             KiemToanKetQua outcome,
             KiemToanLyDoMa reasonCode) {
-        Integer validEmployeeId = employeeId != null && employeeId > 0 ? employeeId : null;
-        auditWritePort.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                validEmployeeId,
+        Integer hopLeMaNhanVien = employeeId != null && employeeId > 0 ? employeeId : null;
+        congGhiKiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
+                hopLeMaNhanVien,
                 null,
                 null,
                 null,
                 null,
                 actionCode,
-                validEmployeeId == null ? null : KiemToanTaiNguyenLoai.EMPLOYEE,
-                validEmployeeId,
+                hopLeMaNhanVien == null ? null : KiemToanTaiNguyenLoai.EMPLOYEE,
+                hopLeMaNhanVien,
                 outcome,
                 reasonCode,
-                clock.instant(),
+                dongHoThanhVien.instant(),
                 null,
                 UUID.randomUUID()));
     }
@@ -236,26 +236,26 @@ public final class AuthenticateNguoiDungHandler implements CommandHandler<Authen
             KiemToanHanhDongMa actionCode,
             KiemToanKetQua outcome,
             KiemToanLyDoMa reasonCode) {
-        Integer validEmployeeId = employeeId != null && employeeId > 0 ? employeeId : null;
-        auditWritePort.appendIndependently(new HeThongKiemToanNhapLieu(
-                validEmployeeId,
+        Integer hopLeMaNhanVien = employeeId != null && employeeId > 0 ? employeeId : null;
+        congGhiKiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+                hopLeMaNhanVien,
                 null,
                 null,
                 null,
                 null,
                 actionCode,
-                validEmployeeId == null ? null : KiemToanTaiNguyenLoai.EMPLOYEE,
-                validEmployeeId,
+                hopLeMaNhanVien == null ? null : KiemToanTaiNguyenLoai.EMPLOYEE,
+                hopLeMaNhanVien,
                 outcome,
                 reasonCode,
-                clock.instant(),
+                dongHoThanhVien.instant(),
                 null,
                 UUID.randomUUID()));
     }
 
     private static DaXacThucNguoiDung.RoleChoice toRoleChoice(VaiTro role) {
-        String code = role.getTenVaiTro().trim().toUpperCase(Locale.ROOT);
-        String name = switch (code) {
+        String ma = role.getTenVaiTro().trim().toUpperCase(Locale.ROOT);
+        String ten = switch (ma) {
             case "ADMIN" -> "Quản trị viên (Admin)";
             case "DOCTOR" -> "Bác sĩ điều trị (Doctor Station)";
             case "RECEPTIONIST" -> "Phòng Tiếp Đón - Lễ tân tiếp nhận";
@@ -264,14 +264,14 @@ public final class AuthenticateNguoiDungHandler implements CommandHandler<Authen
             case "LAB_TECH" -> "Khoa Chẩn Đoán Hình Ảnh & Thăm Dò";
             default -> role.getTenVaiTro().trim();
         };
-        return new DaXacThucNguoiDung.RoleChoice(role.getId(), code, name);
+        return new DaXacThucNguoiDung.RoleChoice(role.getId(), ma, ten);
     }
 
     private static DaXacThucNguoiDung.WorkScopeChoice toWorkScopeChoice(NhanVienWorkPhamVi scope) {
         return new DaXacThucNguoiDung.WorkScopeChoice(scope.maCoSo(), scope.tenCoSo(), scope.maKhoa(), scope.tenKhoa());
     }
 
-    private record LoginAttempt(NhanVien employee, String failureCode, String failureMessage) {
+    private record LoginAttempt(NhanVien nhanVien, String maLoi, String thongDiepLoi) {
         private static LoginAttempt verified(NhanVien employee) {
             return new LoginAttempt(employee, null, null);
         }

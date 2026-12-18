@@ -16,54 +16,54 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JdbcConnectionProviderTest {
     @Test
     void reportsWhetherTransactionIsActive() {
-        SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy(() -> synthetic.connection);
-        JdbcConnectionProvider provider = new JdbcConnectionProvider(transactions);
+        SyntheticConnection tongHop = new SyntheticConnection();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy(() -> tongHop.ketNoiThanhVien);
+        JdbcConnectionProvider nhaCungCap = new JdbcConnectionProvider(quanLyGiaoDich);
 
-        assertFalse(provider.isTransactionActive());
+        assertFalse(nhaCungCap.isTransactionActive());
 
-        KetQua<String> result = transactions.inTransaction(() -> {
-            assertTrue(provider.isTransactionActive());
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> {
+            assertTrue(nhaCungCap.isTransactionActive());
             return KetQua.success("synthetic-success");
         });
 
-        assertTrue(result.isSuccess());
-        assertFalse(provider.isTransactionActive());
-        assertEquals(1, synthetic.closes.get());
+        assertTrue(ketQua.isSuccess());
+        assertFalse(nhaCungCap.isTransactionActive());
+        assertEquals(1, tongHop.soLanDong.get());
     }
 
     @Test
     void acquiredLeaseDoesNotCloseActiveTransactionConnection() {
-        SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy(() -> synthetic.connection);
-        JdbcConnectionProvider provider = new JdbcConnectionProvider(transactions);
+        SyntheticConnection tongHop = new SyntheticConnection();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy(() -> tongHop.ketNoiThanhVien);
+        JdbcConnectionProvider nhaCungCap = new JdbcConnectionProvider(quanLyGiaoDich);
 
-        KetQua<String> result = transactions.inTransaction(() -> {
-            try (JdbcConnectionProvider.Lease lease = provider.acquire()) {
-                assertSame(synthetic.connection, lease.connection());
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> {
+            try (JdbcConnectionProvider.Lease phienMuonKetNoi = nhaCungCap.acquire()) {
+                assertSame(tongHop.ketNoiThanhVien, phienMuonKetNoi.connection());
             } catch (SQLException exception) {
                 throw new AssertionError(exception);
             }
-            assertEquals(0, synthetic.closes.get());
+            assertEquals(0, tongHop.soLanDong.get());
             return KetQua.success("synthetic-success");
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, synthetic.closes.get());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, tongHop.soLanDong.get());
     }
 
     private static final class SyntheticConnection {
-        private final AtomicInteger closes = new AtomicInteger();
-        private final Connection connection = (Connection) Proxy.newProxyInstance(
+        private final AtomicInteger soLanDong = new AtomicInteger();
+        private final Connection ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                 Connection.class.getClassLoader(),
                 new Class<?>[]{Connection.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "setAutoCommit", "commit", "rollback" -> null;
                     case "close" -> {
-                        closes.incrementAndGet();
+                        soLanDong.incrementAndGet();
                         yield null;
                     }
-                    case "isClosed" -> closes.get() > 0;
+                    case "isClosed" -> soLanDong.get() > 0;
                     case "toString" -> "SyntheticConnection";
                     case "hashCode" -> System.identityHashCode(proxy);
                     case "equals" -> proxy == args[0];

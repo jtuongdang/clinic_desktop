@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.authorization;
 
+import vn.clinicmanagement.application.authorization.navigation.DieuHuongQuyenHandler;
+
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.KetQua;
@@ -19,7 +21,7 @@ import java.util.logging.Logger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DieuHuongQuyenHandlerTest {
-    private static final int ROLE_ID = 17;
+    private static final int MA_VAI_TRO_THANH_VIEN = 17;
 
     @Test
     void returnsApprovedXemModulesForEveryRole() {
@@ -34,52 +36,52 @@ class DieuHuongQuyenHandlerTest {
 
     @Test
     void rejectsMissingOrUnknownRoleWithoutLoadingPermissions() {
-        int[] lookups = {0};
-        IHeThongRepository repository = new IHeThongRepository() {
+        int[] cacLanTraCuu = {0};
+        IHeThongRepository khoLuuTru = new IHeThongRepository() {
             @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
-                lookups[0]++;
+                cacLanTraCuu[0]++;
                 return null;
             }
             @Override public java.util.Optional<String> getSystemParameterValue(String key) {
                 return java.util.Optional.empty();
             }
         };
-        DieuHuongQuyenHandler handler = new DieuHuongQuyenHandler(repository);
+        DieuHuongQuyenHandler boXuLy = new DieuHuongQuyenHandler(khoLuuTru);
 
-        assertTrue(handler.handle(0, "ADMIN").isFailure());
-        assertTrue(handler.handle(ROLE_ID, null).isFailure());
-        assertTrue(handler.handle(ROLE_ID, "Quản trị viên toàn hệ thống").isFailure());
-        assertTrue(handler.handle(ROLE_ID, "UNKNOWN").isFailure());
-        assertTrue(handler.handle(ROLE_ID, "RECEPTION").isFailure());
-        assertTrue(handler.handle(ROLE_ID, "NURSE").isFailure());
-        assertTrue(handler.handle(ROLE_ID, "HEAD_DOCTOR").isFailure());
-        assertTrue(handler.handle(ROLE_ID, "CLINICIAN").isFailure());
-        assertEquals(0, lookups[0]);
+        assertTrue(boXuLy.handle(0, "ADMIN").isFailure());
+        assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, null).isFailure());
+        assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "Quản trị viên toàn hệ thống").isFailure());
+        assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "UNKNOWN").isFailure());
+        assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "RECEPTION").isFailure());
+        assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "NURSE").isFailure());
+        assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "HEAD_DOCTOR").isFailure());
+        assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "CLINICIAN").isFailure());
+        assertEquals(0, cacLanTraCuu[0]);
     }
 
     @Test
     void failsClosedForMissingUnknownInactiveDeniedOrOutOfScopeGrants() {
         assertTrue(new DieuHuongQuyenHandler(repository(List.of()))
-                .handle(ROLE_ID, "ADMIN").isFailure());
+                .handle(MA_VAI_TRO_THANH_VIEN, "ADMIN").isFailure());
         assertTrue(new DieuHuongQuyenHandler(repository(List.of(
-                permission(ROLE_ID, "LEGACY_MODULE", HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, false))))
-                .handle(ROLE_ID, "ADMIN").isFailure());
+                permission(MA_VAI_TRO_THANH_VIEN, "LEGACY_MODULE", HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, false))))
+                .handle(MA_VAI_TRO_THANH_VIEN, "ADMIN").isFailure());
 
-        List<MaTranPhanQuyen> rows = new ArrayList<>(List.of(
-                permission(ROLE_ID, "HOME", HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, false),
-                permission(ROLE_ID, "CATALOG", HanhDongQuyen.XEM, false, PhamViDuLieu.KHOA_PHONG, false),
-                permission(ROLE_ID, "SYSTEM", HanhDongQuyen.XEM, true, PhamViDuLieu.TOAN_HE_THONG, false),
-                permission(ROLE_ID, "RECEPTION", HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, true),
-                permission(ROLE_ID, "BILLING", HanhDongQuyen.TAO, true, PhamViDuLieu.KHOA_PHONG, false)));
+        List<MaTranPhanQuyen> cacDong = new ArrayList<>(List.of(
+                permission(MA_VAI_TRO_THANH_VIEN, "HOME", HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, false),
+                permission(MA_VAI_TRO_THANH_VIEN, "CATALOG", HanhDongQuyen.XEM, false, PhamViDuLieu.KHOA_PHONG, false),
+                permission(MA_VAI_TRO_THANH_VIEN, "SYSTEM", HanhDongQuyen.XEM, true, PhamViDuLieu.TOAN_HE_THONG, false),
+                permission(MA_VAI_TRO_THANH_VIEN, "RECEPTION", HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, true),
+                permission(MA_VAI_TRO_THANH_VIEN, "BILLING", HanhDongQuyen.TAO, true, PhamViDuLieu.KHOA_PHONG, false)));
 
-        KetQua<Set<String>> result = new DieuHuongQuyenHandler(repository(rows)).handle(ROLE_ID, "ADMIN");
-        assertTrue(result.isSuccess());
-        assertEquals(Set.of("HOME"), result.valueOrThrow());
+        KetQua<Set<String>> ketQua = new DieuHuongQuyenHandler(repository(cacDong)).handle(MA_VAI_TRO_THANH_VIEN, "ADMIN");
+        assertTrue(ketQua.isSuccess());
+        assertEquals(Set.of("HOME"), ketQua.valueOrThrow());
     }
 
     @Test
     void failsClosedForRepositoryErrorsNullDataAndAmbiguousRows() {
-        IHeThongRepository failingRepository = new IHeThongRepository() {
+        IHeThongRepository dangLoiKhoLuuTru = new IHeThongRepository() {
             @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
                 throw new IllegalStateException("synthetic repository failure");
             }
@@ -87,20 +89,20 @@ class DieuHuongQuyenHandlerTest {
                 return java.util.Optional.empty();
             }
         };
-        assertTrue(new DieuHuongQuyenHandler(failingRepository).handle(ROLE_ID, "ADMIN").isFailure());
-        assertTrue(new DieuHuongQuyenHandler(repository(null)).handle(ROLE_ID, "ADMIN").isFailure());
+        assertTrue(new DieuHuongQuyenHandler(dangLoiKhoLuuTru).handle(MA_VAI_TRO_THANH_VIEN, "ADMIN").isFailure());
+        assertTrue(new DieuHuongQuyenHandler(repository(null)).handle(MA_VAI_TRO_THANH_VIEN, "ADMIN").isFailure());
 
-        List<MaTranPhanQuyen> duplicateRows = List.of(
-                permission(ROLE_ID, "HOME", HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, false),
-                permission(ROLE_ID, "HOME", HanhDongQuyen.XEM, false, PhamViDuLieu.KHOA_PHONG, false));
-        KetQua<Set<String>> result = new DieuHuongQuyenHandler(repository(duplicateRows))
-                .handle(ROLE_ID, "ADMIN");
-        assertTrue(result.isFailure());
+        List<MaTranPhanQuyen> cacDongTrung = List.of(
+                permission(MA_VAI_TRO_THANH_VIEN, "HOME", HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, false),
+                permission(MA_VAI_TRO_THANH_VIEN, "HOME", HanhDongQuyen.XEM, false, PhamViDuLieu.KHOA_PHONG, false));
+        KetQua<Set<String>> ketQua = new DieuHuongQuyenHandler(repository(cacDongTrung))
+                .handle(MA_VAI_TRO_THANH_VIEN, "ADMIN");
+        assertTrue(ketQua.isFailure());
     }
 
     @Test
     void unexpectedRepositoryFailureLogsSafeDiagnosticsAndPreservesFailureResult() {
-        IHeThongRepository failingRepository = new IHeThongRepository() {
+        IHeThongRepository dangLoiKhoLuuTru = new IHeThongRepository() {
             @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
                 throw new IllegalStateException("synthetic navigation repository failure");
             }
@@ -109,64 +111,64 @@ class DieuHuongQuyenHandlerTest {
             }
         };
 
-        try (CapturedDiagnostics diagnostics = new CapturedDiagnostics()) {
-            KetQua<Set<String>> result = new DieuHuongQuyenHandler(failingRepository)
-                    .handle(ROLE_ID, "ADMIN");
+        try (CapturedDiagnostics chanDoan = new CapturedDiagnostics()) {
+            KetQua<Set<String>> ketQua = new DieuHuongQuyenHandler(dangLoiKhoLuuTru)
+                    .handle(MA_VAI_TRO_THANH_VIEN, "ADMIN");
 
-            assertTrue(result.isFailure());
-            assertEquals("NAVIGATION_PERMISSIONS_UNAVAILABLE", result.getError().orElseThrow().code());
-            assertEquals("Không thể tải quyền điều hướng.", result.getError().orElseThrow().message());
-            assertEquals(1, diagnostics.messages.size());
-            String message = diagnostics.messages.get(0);
-            assertTrue(message.contains("operation=NAVIGATION_LOAD_PERMISSIONS"));
-            assertTrue(message.contains("result=NAVIGATION_PERMISSIONS_UNAVAILABLE"));
-            assertTrue(message.contains("correlationId="));
-            String correlationId = message.substring(message.indexOf("correlationId=") + "correlationId=".length(),
-                    message.indexOf(' ', message.indexOf("correlationId=")));
-            assertDoesNotThrow(() -> UUID.fromString(correlationId));
-            assertTrue(message.contains("exceptions=[java.lang.IllegalStateException]"));
-            assertTrue(message.contains("DieuHuongQuyenHandler#handle:"));
-            String frames = message.substring(message.indexOf("frames=[") + "frames=[".length(),
-                    message.lastIndexOf(']'));
-            assertTrue(frames.isEmpty() || frames.split(",").length <= 8);
-            assertFalse(message.contains("synthetic navigation repository failure"));
-            assertFalse(message.contains("IllegalStateException: synthetic"));
+            assertTrue(ketQua.isFailure());
+            assertEquals("NAVIGATION_PERMISSIONS_UNAVAILABLE", ketQua.getError().orElseThrow().ma());
+            assertEquals("Không thể tải quyền điều hướng.", ketQua.getError().orElseThrow().thongDiep());
+            assertEquals(1, chanDoan.cacThongBaoThanhVien2.size());
+            String thongBao = chanDoan.cacThongBaoThanhVien2.get(0);
+            assertTrue(thongBao.contains("operation=NAVIGATION_LOAD_PERMISSIONS"));
+            assertTrue(thongBao.contains("result=NAVIGATION_PERMISSIONS_UNAVAILABLE"));
+            assertTrue(thongBao.contains("correlationId="));
+            String maLienKet = thongBao.substring(thongBao.indexOf("correlationId=") + "correlationId=".length(),
+                    thongBao.indexOf(' ', thongBao.indexOf("correlationId=")));
+            assertDoesNotThrow(() -> UUID.fromString(maLienKet));
+            assertTrue(thongBao.contains("exceptions=[java.lang.IllegalStateException]"));
+            assertTrue(thongBao.contains("DieuHuongQuyenHandler#handle:"));
+            String cacKhung = thongBao.substring(thongBao.indexOf("frames=[") + "frames=[".length(),
+                    thongBao.lastIndexOf(']'));
+            assertTrue(cacKhung.isEmpty() || cacKhung.split(",").length <= 8);
+            assertFalse(thongBao.contains("synthetic navigation repository failure"));
+            assertFalse(thongBao.contains("IllegalStateException: synthetic"));
         }
     }
 
     @Test
     void ordinaryNavigationDenialDoesNotLogUnexpectedDiagnostics() {
-        try (CapturedDiagnostics diagnostics = new CapturedDiagnostics()) {
-            KetQua<Set<String>> result = new DieuHuongQuyenHandler(repository(List.of()))
-                    .handle(ROLE_ID, "ADMIN");
-            assertTrue(result.isFailure());
-            assertEquals("NAVIGATION_GRANTS_MISSING", result.getError().orElseThrow().code());
-            assertTrue(diagnostics.messages.isEmpty());
+        try (CapturedDiagnostics chanDoan = new CapturedDiagnostics()) {
+            KetQua<Set<String>> ketQua = new DieuHuongQuyenHandler(repository(List.of()))
+                    .handle(MA_VAI_TRO_THANH_VIEN, "ADMIN");
+            assertTrue(ketQua.isFailure());
+            assertEquals("NAVIGATION_GRANTS_MISSING", ketQua.getError().orElseThrow().ma());
+            assertTrue(chanDoan.cacThongBaoThanhVien2.isEmpty());
         }
     }
 
     private static final class CapturedDiagnostics implements AutoCloseable {
-        private final Logger logger = Logger.getLogger(UngDungThatBaiChanDoanLoi.class.getName());
-        private final List<String> messages = new ArrayList<>();
-        private final Handler handler = new Handler() {
-            @Override public void publish(LogRecord record) { messages.add(record.getMessage()); }
+        private final Logger boGhiNhatKyThanhVien = Logger.getLogger(UngDungThatBaiChanDoanLoi.class.getName());
+        private final List<String> cacThongBaoThanhVien2 = new ArrayList<>();
+        private final Handler boXuLyThanhVien = new Handler() {
+            @Override public void publish(LogRecord record) { cacThongBaoThanhVien2.add(record.getMessage()); }
             @Override public void flush() {}
             @Override public void close() {}
         };
 
-        private CapturedDiagnostics() { logger.addHandler(handler); }
+        private CapturedDiagnostics() { boGhiNhatKyThanhVien.addHandler(boXuLyThanhVien); }
 
-        @Override public void close() { logger.removeHandler(handler); }
+        @Override public void close() { boGhiNhatKyThanhVien.removeHandler(boXuLyThanhVien); }
     }
 
     private static void assertModules(String roleCode, String... modules) {
-        List<MaTranPhanQuyen> rows = new ArrayList<>();
-        for (String module : modules) {
-            rows.add(permission(ROLE_ID, module, HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, false));
+        List<MaTranPhanQuyen> cacDong = new ArrayList<>();
+        for (String phanHe : modules) {
+            cacDong.add(permission(MA_VAI_TRO_THANH_VIEN, phanHe, HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG, false));
         }
-        KetQua<Set<String>> result = new DieuHuongQuyenHandler(repository(rows)).handle(ROLE_ID, roleCode);
-        assertTrue(result.isSuccess(), roleCode);
-        assertEquals(Set.of(modules), result.valueOrThrow(), roleCode);
+        KetQua<Set<String>> ketQua = new DieuHuongQuyenHandler(repository(cacDong)).handle(MA_VAI_TRO_THANH_VIEN, roleCode);
+        assertTrue(ketQua.isSuccess(), roleCode);
+        assertEquals(Set.of(modules), ketQua.valueOrThrow(), roleCode);
     }
 
     private static IHeThongRepository repository(List<MaTranPhanQuyen> rows) {
@@ -181,13 +183,13 @@ class DieuHuongQuyenHandlerTest {
     private static MaTranPhanQuyen permission(
             int roleId, String module, HanhDongQuyen action, boolean allowed,
             PhamViDuLieu scope, boolean deleted) {
-        MaTranPhanQuyen permission = new MaTranPhanQuyen();
-        permission.setMaVaiTro(roleId);
-        permission.setPhanHe(module);
-        permission.setHanhDong(action);
-        permission.setDuocPhep(allowed);
-        permission.setPhamViDuLieu(scope);
-        permission.setDeleted(deleted);
-        return permission;
+        MaTranPhanQuyen quyen = new MaTranPhanQuyen();
+        quyen.setMaVaiTro(roleId);
+        quyen.setPhanHe(module);
+        quyen.setHanhDong(action);
+        quyen.setDuocPhep(allowed);
+        quyen.setPhamViDuLieu(scope);
+        quyen.setDeleted(deleted);
+        return quyen;
     }
 }

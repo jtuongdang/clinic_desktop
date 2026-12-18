@@ -1,12 +1,20 @@
 package vn.clinicmanagement.application.appointment;
 
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+
 import vn.clinicmanagement.application.appointment.cancel.CancelLichHenBienNhan;
 import vn.clinicmanagement.application.appointment.cancel.CancelLichHenCommand;
 import vn.clinicmanagement.application.appointment.cancel.CancelLichHenHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.appointment.LichHen;
@@ -21,173 +29,173 @@ import java.lang.reflect.Proxy;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CancelLichHenHandlerTest {
-    private static final int APPOINTMENT_ID = 91;
-    private static final int PATIENT_ID = 24;
-    private static final int EMPLOYEE_ID = 17;
-    private static final int ROLE_ID = 4;
-    private static final int FACILITY_ID = 3;
-    private static final int DEPARTMENT_ID = 8;
-    private static final UUID SESSION_ID = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
-    private static final UUID CORRELATION_ID = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
+    private static final int MA_LICH_HEN = 91;
+    private static final int MA_BENH_NHAN = 24;
+    private static final int MA_NHAN_VIEN = 17;
+    private static final int MA_VAI_TRO_THANH_VIEN = 4;
+    private static final int MA_CO_SO = 3;
+    private static final int MA_KHOA = 8;
+    private static final UUID MA_PHIEN = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
+    private static final UUID MA_LIEN_KET = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
 
     @Test
     void cancelsPendingConfirmationAppointmentAndAuditsWithinTransaction() {
-        Fixture fixture = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
 
-        KetQua<CancelLichHenBienNhan> result = fixture.handler().handle(fixture.command("Patient request"));
+        KetQua<CancelLichHenBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("Patient request"));
 
-        assertTrue(result.isSuccess());
-        assertEquals(APPOINTMENT_ID, result.valueOrThrow().appointmentId());
-        assertEquals(TrangThaiLichHen.DA_HUY, fixture.appointment.getTrangThai());
-        assertEquals("Patient request", fixture.appointment.getGhiChuHuy());
-        assertSame(fixture.appointment, fixture.updated);
-        assertEquals(1, fixture.transactions.calls);
-        assertEquals(1, fixture.repositoryReads);
-        assertTrue(fixture.audit.inTransaction);
-        assertEquals(0, fixture.audit.independentWrites);
-        assertEquals(KiemToanTaiNguyenLoai.PATIENT, fixture.audit.entry.resourceType());
-        assertEquals(PATIENT_ID, fixture.audit.entry.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, fixture.audit.entry.outcome());
-        assertEquals(CORRELATION_ID, fixture.audit.entry.correlationId());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(MA_LICH_HEN, ketQua.valueOrThrow().idLichHen());
+        assertEquals(TrangThaiLichHen.DA_HUY, duLieuKiemThu.lichHenThanhVien.getTrangThai());
+        assertEquals("Patient request", duLieuKiemThu.lichHenThanhVien.getGhiChuHuy());
+        assertSame(duLieuKiemThu.lichHenThanhVien, duLieuKiemThu.daCapNhat);
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(1, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.inGiaoDich);
+        assertEquals(0, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
+        assertEquals(KiemToanTaiNguyenLoai.PATIENT, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.loaiTaiNguyen());
+        assertEquals(MA_BENH_NHAN, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.ketQua());
+        assertEquals(MA_LIEN_KET, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maTuongQuan());
     }
 
     @Test
     void rejectsNullEmptyAndBlankCancellationReasons() {
-        for (String reason : new String[]{null, "", "  \t"}) {
-            Fixture fixture = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
+        for (String lyDo : new String[]{null, "", "  \t"}) {
+            Fixture duLieuKiemThu = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
 
-            KetQua<CancelLichHenBienNhan> result = fixture.handler().handle(fixture.command(reason));
+            KetQua<CancelLichHenBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command(lyDo));
 
-            assertFailure(result, "VALIDATION_ERROR", "Lý do hủy không được để trống.");
-            assertEquals(0, fixture.transactions.calls);
-            assertEquals(0, fixture.repositoryReads);
-            assertNull(fixture.updated);
+            assertFailure(ketQua, "VALIDATION_ERROR", "Lý do hủy không được để trống.");
+            assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+            assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+            assertNull(duLieuKiemThu.daCapNhat);
         }
     }
 
     @Test
     void rejectsInvalidAppointmentId() {
-        Fixture fixture = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
 
-        KetQua<CancelLichHenBienNhan> result = fixture.handler().handle(fixture.command(0, "Synthetic reason"));
+        KetQua<CancelLichHenBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command(0, "Synthetic reason"));
 
-        assertFailure(result, "VALIDATION_ERROR", "Thông tin hủy lịch hẹn không hợp lệ.");
-        assertEquals(0, fixture.transactions.calls);
-        assertEquals(0, fixture.repositoryReads);
+        assertFailure(ketQua, "VALIDATION_ERROR", "Thông tin hủy lịch hẹn không hợp lệ.");
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
     }
 
     @Test
     void rejectsAppointmentThatDoesNotExist() {
-        Fixture fixture = new Fixture(null);
+        Fixture duLieuKiemThu = new Fixture(null);
 
-        KetQua<CancelLichHenBienNhan> result = fixture.handler().handle(fixture.command("Synthetic reason"));
+        KetQua<CancelLichHenBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("Synthetic reason"));
 
-        assertFailure(result, "NOT_FOUND", "Không tìm thấy lịch hẹn.");
-        assertEquals(1, fixture.repositoryReads);
-        assertNull(fixture.updated);
-        assertNull(fixture.audit.entry);
+        assertFailure(ketQua, "NOT_FOUND", "Không tìm thấy lịch hẹn.");
+        assertEquals(1, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertNull(duLieuKiemThu.daCapNhat);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void rejectsAppointmentsAlreadyReceivedOrCompleted() {
-        for (TrangThaiLichHen state : new TrangThaiLichHen[]{
+        for (TrangThaiLichHen trangThai : new TrangThaiLichHen[]{
                 TrangThaiLichHen.DA_DEN, TrangThaiLichHen.HOAN_THANH}) {
-            Fixture fixture = new Fixture(state);
+            Fixture duLieuKiemThu = new Fixture(trangThai);
 
-            KetQua<CancelLichHenBienNhan> result = fixture.handler().handle(fixture.command("Synthetic reason"));
+            KetQua<CancelLichHenBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("Synthetic reason"));
 
-            assertFailure(result, "INVALID_STATE", "Không thể hủy lịch hẹn đã tiếp nhận hoặc hoàn thành.");
-            assertEquals(state, fixture.appointment.getTrangThai());
-            assertNull(fixture.updated);
-            assertNull(fixture.audit.entry);
+            assertFailure(ketQua, "INVALID_STATE", "Không thể hủy lịch hẹn đã tiếp nhận hoặc hoàn thành.");
+            assertEquals(trangThai, duLieuKiemThu.lichHenThanhVien.getTrangThai());
+            assertNull(duLieuKiemThu.daCapNhat);
+            assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
         }
     }
 
     @Test
     void deniesUnauthorizedRoleWithIndependentForbiddenAudit() {
-        Fixture fixture = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
 
-        KetQua<CancelLichHenBienNhan> result = fixture.handler().handle(
-                fixture.command("Synthetic reason", "DOCTOR"));
+        KetQua<CancelLichHenBienNhan> ketQua = duLieuKiemThu.handler().handle(
+                duLieuKiemThu.command("Synthetic reason", "DOCTOR"));
 
-        assertFailure(result, "AUTHORIZATION_DENIED", "Không được phép hủy lịch hẹn trong phiên hiện tại.");
-        assertEquals(0, fixture.transactions.calls);
-        assertEquals(0, fixture.repositoryReads);
-        assertNull(fixture.updated);
-        assertEquals(1, fixture.audit.independentWrites);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, fixture.audit.entry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, fixture.audit.entry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, fixture.audit.entry.reasonCode());
+        assertFailure(ketQua, "AUTHORIZATION_DENIED", "Không được phép hủy lịch hẹn trong phiên hiện tại.");
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertNull(duLieuKiemThu.daCapNhat);
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maLyDo());
     }
 
     @Test
     void deniesInvalidSessionContextAndAuditsUsingActorContext() {
-        Fixture fixture = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
-        PhanQuyenNguCanh invalidContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, "RECEPTIONIST", FACILITY_ID, DEPARTMENT_ID, null);
-        CancelLichHenCommand command = new CancelLichHenCommand(
-                APPOINTMENT_ID, "Synthetic reason", invalidContext, actor("RECEPTIONIST"));
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
+        PhanQuyenNguCanh khongHopLeNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "RECEPTIONIST", MA_CO_SO, MA_KHOA, null);
+        CancelLichHenCommand lenh = new CancelLichHenCommand(
+                MA_LICH_HEN, "Synthetic reason", khongHopLeNguCanh, actor("RECEPTIONIST"));
 
-        KetQua<CancelLichHenBienNhan> result = fixture.handler().handle(command);
+        KetQua<CancelLichHenBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertFailure(result, "AUTHORIZATION_DENIED", "Không được phép hủy lịch hẹn trong phiên hiện tại.");
-        assertEquals(0, fixture.repositoryReads);
-        assertEquals(1, fixture.audit.independentWrites);
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, fixture.audit.entry.reasonCode());
+        assertFailure(ketQua, "AUTHORIZATION_DENIED", "Không được phép hủy lịch hẹn trong phiên hiện tại.");
+        assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maLyDo());
     }
 
     @Test
     void permitsAdminRole() {
-        Fixture fixture = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLichHen.CHO_XAC_NHAN);
 
-        KetQua<CancelLichHenBienNhan> result = fixture.handler().handle(
-                fixture.command("Synthetic reason", "ADMIN"));
+        KetQua<CancelLichHenBienNhan> ketQua = duLieuKiemThu.handler().handle(
+                duLieuKiemThu.command("Synthetic reason", "ADMIN"));
 
-        assertTrue(result.isSuccess());
-        assertNotNull(fixture.updated);
+        assertTrue(ketQua.isSuccess());
+        assertNotNull(duLieuKiemThu.daCapNhat);
     }
 
     private static void assertFailure(KetQua<CancelLichHenBienNhan> result, String code, String message) {
         assertTrue(result.isFailure());
-        assertEquals(code, result.getError().orElseThrow().code());
-        assertEquals(message, result.getError().orElseThrow().message());
+        assertEquals(code, result.getError().orElseThrow().ma());
+        assertEquals(message, result.getError().orElseThrow().thongDiep());
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+        return new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
-        return new KiemToanTacNhanNguCanh(EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, "station-1",
-                CORRELATION_ID);
+        return new KiemToanTacNhanNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, "station-1",
+                MA_LIEN_KET);
     }
 
     private static final class Fixture {
-        final LichHen appointment;
-        int repositoryReads;
-        LichHen updated;
-        final TransactionFixture transactions = new TransactionFixture();
-        final AuditFixture audit = new AuditFixture(transactions);
-        final ILichHenRepository appointments;
+        final LichHen lichHenThanhVien;
+        int khoLuuTruCacLanDoc;
+        LichHen daCapNhat;
+        final TransactionFixture quanLyGiaoDichThanhVien = new TransactionFixture();
+        final AuditFixture kiemToanThanhVien = new AuditFixture(quanLyGiaoDichThanhVien);
+        final ILichHenRepository cacLichHenThanhVien;
 
         Fixture(TrangThaiLichHen state) {
             if (state == null) {
-                appointment = null;
+                lichHenThanhVien = null;
             } else {
-                appointment = new LichHen();
-                appointment.setId(APPOINTMENT_ID);
-                appointment.setMaBenhNhan(PATIENT_ID);
-                appointment.setTrangThai(state);
+                lichHenThanhVien = new LichHen();
+                lichHenThanhVien.setId(MA_LICH_HEN);
+                lichHenThanhVien.setMaBenhNhan(MA_BENH_NHAN);
+                lichHenThanhVien.setTrangThai(state);
             }
-            appointments = (ILichHenRepository) Proxy.newProxyInstance(
+            cacLichHenThanhVien = (ILichHenRepository) Proxy.newProxyInstance(
                     ILichHenRepository.class.getClassLoader(), new Class<?>[]{ILichHenRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "getById" -> {
-                            repositoryReads++;
-                            yield Optional.ofNullable(appointment);
+                            khoLuuTruCacLanDoc++;
+                            yield Optional.ofNullable(lichHenThanhVien);
                         }
                         case "update" -> {
-                            updated = (LichHen) args[0];
+                            daCapNhat = (LichHen) args[0];
                             yield null;
                         }
                         default -> null;
@@ -195,15 +203,15 @@ class CancelLichHenHandlerTest {
         }
 
         CancelLichHenHandler handler() {
-            return new CancelLichHenHandler(appointments, transactions, audit);
+            return new CancelLichHenHandler(cacLichHenThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
         }
 
         CancelLichHenCommand command(String reason) {
-            return command(APPOINTMENT_ID, reason, "RECEPTIONIST");
+            return command(MA_LICH_HEN, reason, "RECEPTIONIST");
         }
 
         CancelLichHenCommand command(String reason, String roleCode) {
-            return command(APPOINTMENT_ID, reason, roleCode);
+            return command(MA_LICH_HEN, reason, roleCode);
         }
 
         CancelLichHenCommand command(int appointmentId, String reason) {
@@ -216,41 +224,41 @@ class CancelLichHenHandlerTest {
     }
 
     private static final class TransactionFixture implements TransactionBoundary {
-        boolean current;
-        int calls;
+        boolean hienTaiThanhVien2;
+        int cacLanGoiThanhVien;
 
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-            calls++;
-            current = true;
+            cacLanGoiThanhVien++;
+            hienTaiThanhVien2 = true;
             try {
                 return operation.get();
             } finally {
-                current = false;
+                hienTaiThanhVien2 = false;
             }
         }
     }
 
     private static final class AuditFixture implements KiemToanWriteConnection {
-        private final TransactionFixture transactions;
-        boolean inTransaction;
-        int independentWrites;
-        HeThongKiemToanNhapLieu entry;
+        private final TransactionFixture quanLyGiaoDichThanhVien;
+        boolean inGiaoDich;
+        int docLapCacLanGhi;
+        HeThongKiemToanNhapLieu banGhiThanhVien2;
 
         AuditFixture(TransactionFixture transactions) {
-            this.transactions = transactions;
+            this.quanLyGiaoDichThanhVien = transactions;
         }
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
-            inTransaction = transactions.current;
-            entry = auditEntry;
+            inGiaoDich = quanLyGiaoDichThanhVien.hienTaiThanhVien2;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
-            independentWrites++;
-            entry = auditEntry;
+            docLapCacLanGhi++;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override

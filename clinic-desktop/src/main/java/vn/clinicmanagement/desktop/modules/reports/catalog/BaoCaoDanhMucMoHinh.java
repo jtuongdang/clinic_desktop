@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.reports.catalog;
 
-import vn.clinicmanagement.application.reports.BaoCaoMau;
+import vn.clinicmanagement.application.reports.print.BaoCaoMau;
 
 import javax.swing.table.AbstractTableModel;
 import java.text.Normalizer;
@@ -10,86 +10,86 @@ import java.util.*;
 public final class BaoCaoDanhMucMoHinh extends AbstractTableModel {
     public enum Kind { CATEGORY, GROUP, REPORT }
     public record Row(String key,String title,int depth,Kind kind,BaoCaoMau report,String category,String group) {}
-    private final List<BaoCaoMau> entries=new ArrayList<>();
-    private final List<Row> rows=new ArrayList<>();
-    private final Set<String> collapsed=new HashSet<>();
-    private String keyword="",category="",group="";
+    private final List<BaoCaoMau> cacBanGhiThanhVien=new ArrayList<>();
+    private final List<Row> cacDongThanhVien=new ArrayList<>();
+    private final Set<String> daThuGon=new HashSet<>();
+    private String tuKhoaThanhVien="",danhMucThanhVien="",nhomThanhVien="";
     // Xử lý thay thế
-    public void replace(List<BaoCaoMau> values){entries.clear();entries.addAll(values);rebuild();}
+    public void replace(List<BaoCaoMau> values){cacBanGhiThanhVien.clear();cacBanGhiThanhVien.addAll(values);rebuild();}
     // Xử lý entries
-    public List<BaoCaoMau> entries(){return List.copyOf(entries);}
+    public List<BaoCaoMau> entries(){return List.copyOf(cacBanGhiThanhVien);}
     // Xử lý dòng
-    public Row row(int index){return rows.get(index);}
+    public Row row(int index){return cacDongThanhVien.get(index);}
     // Lọc
-    public void filter(String keyword,String category,String group){this.keyword=normalize(keyword);this.category=category;this.group=group;rebuild();}
+    public void filter(String keyword,String category,String group){this.tuKhoaThanhVien=normalize(keyword);this.danhMucThanhVien=category;this.nhomThanhVien=group;rebuild();}
     // Xử lý mở rộng
-    public boolean expanded(Row row){return !keyword.isEmpty()||!collapsed.contains(row.key());}
+    public boolean expanded(Row row){return !tuKhoaThanhVien.isEmpty()||!daThuGon.contains(row.key());}
     // Bật tắt
-    public void toggle(int index){Row row=rows.get(index);if(row.kind()==Kind.REPORT)return;if(!collapsed.add(row.key()))collapsed.remove(row.key());rebuild();}
+    public void toggle(int index){Row dong=cacDongThanhVien.get(index);if(dong.kind()==Kind.REPORT)return;if(!daThuGon.add(dong.key()))daThuGon.remove(dong.key());rebuild();}
     // Xử lý mở rộng tất cả
-    public void expandAll(){collapsed.clear();rebuild();}
+    public void expandAll(){daThuGon.clear();rebuild();}
     // Xử lý move
     public boolean move(String key,int direction){
         if(direction!=1&&direction!=-1)return false;
-        Row selected=rows.stream().filter(r->r.key().equals(key)).findFirst().orElse(null);
-        if(selected==null)return false;
-        if(selected.kind()==Kind.REPORT){
-            List<BaoCaoMau> siblings=entries.stream().filter(e->e.category().equals(selected.category())&&e.group().equals(selected.group())).toList();
-            int current=-1;for(int i=0;i<siblings.size();i++)if(siblings.get(i).key().equals(key))current=i;
-            int target=current+direction;
-            if(target>=0&&target<siblings.size()){
-                Collections.swap(entries,entries.indexOf(siblings.get(current)),entries.indexOf(siblings.get(target)));rebuild();return true;
+        Row daChon=cacDongThanhVien.stream().filter(r->r.key().equals(key)).findFirst().orElse(null);
+        if(daChon==null)return false;
+        if(daChon.kind()==Kind.REPORT){
+            List<BaoCaoMau> cacPhanTuCungCap=cacBanGhiThanhVien.stream().filter(e->e.phanLoai().equals(daChon.category())&&e.nhom().equals(daChon.group())).toList();
+            int hienTai=-1;for(int i=0;i<cacPhanTuCungCap.size();i++)if(cacPhanTuCungCap.get(i).maDinhDanh().equals(key))hienTai=i;
+            int dich=hienTai+direction;
+            if(dich>=0&&dich<cacPhanTuCungCap.size()){
+                Collections.swap(cacBanGhiThanhVien,cacBanGhiThanhVien.indexOf(cacPhanTuCungCap.get(hienTai)),cacBanGhiThanhVien.indexOf(cacPhanTuCungCap.get(dich)));rebuild();return true;
             }
-            if(siblings.size()>1)return false;
+            if(cacPhanTuCungCap.size()>1)return false;
         }
-        boolean categories=selected.kind()==Kind.CATEGORY;
-        List<String> order=new ArrayList<>(entries.stream().filter(e->categories||e.category().equals(selected.category()))
-                .map(e->categories?e.category():e.group()).distinct().toList());
-        int current=order.indexOf(categories?selected.category():selected.group()),target=current+direction;
-        if(current<0||target<0||target>=order.size())return false;
-        Collections.swap(order,current,target);
+        boolean cacDanhMuc=daChon.kind()==Kind.CATEGORY;
+        List<String> chiDinh=new ArrayList<>(cacBanGhiThanhVien.stream().filter(e->cacDanhMuc||e.phanLoai().equals(daChon.category()))
+                .map(e->cacDanhMuc?e.phanLoai():e.nhom()).distinct().toList());
+        int hienTai=chiDinh.indexOf(cacDanhMuc?daChon.category():daChon.group()),dich=hienTai+direction;
+        if(hienTai<0||dich<0||dich>=chiDinh.size())return false;
+        Collections.swap(chiDinh,hienTai,dich);
         List<BaoCaoMau> reordered=new ArrayList<>();
-        List<String> categoryOrder=categories?order:entries.stream().map(BaoCaoMau::category).distinct().toList();
-        for(String cat:categoryOrder){
-            List<String> groupOrder=!categories&&cat.equals(selected.category())?order:entries.stream().filter(e->e.category().equals(cat)).map(BaoCaoMau::group).distinct().toList();
-            for(String group:groupOrder)entries.stream().filter(e->e.category().equals(cat)&&e.group().equals(group)).forEach(reordered::add);
+        List<String> danhMucChiDinh=cacDanhMuc?chiDinh:cacBanGhiThanhVien.stream().map(BaoCaoMau::phanLoai).distinct().toList();
+        for(String cat:danhMucChiDinh){
+            List<String> nhomChiDinh=!cacDanhMuc&&cat.equals(daChon.category())?chiDinh:cacBanGhiThanhVien.stream().filter(e->e.phanLoai().equals(cat)).map(BaoCaoMau::nhom).distinct().toList();
+            for(String nhom:nhomChiDinh)cacBanGhiThanhVien.stream().filter(e->e.phanLoai().equals(cat)&&e.nhom().equals(nhom)).forEach(reordered::add);
         }
-        entries.clear();entries.addAll(reordered);rebuild();return true;
+        cacBanGhiThanhVien.clear();cacBanGhiThanhVien.addAll(reordered);rebuild();return true;
     }
     // Thêm dữ liệu giao diện
-    public void add(BaoCaoMau entry){entries.add(entry);rebuild();}
+    public void add(BaoCaoMau entry){cacBanGhiThanhVien.add(entry);rebuild();}
     // Gắn
     public void attach(String key,String path,String file){
-        for(int i=0;i<entries.size();i++)if(entries.get(i).key().equals(key)){
-            var e=entries.get(i);entries.set(i,new BaoCaoMau(e.key(),e.category(),e.group(),e.name(),file,e.reportId(),path));break;
+        for(int i=0;i<cacBanGhiThanhVien.size();i++)if(cacBanGhiThanhVien.get(i).maDinhDanh().equals(key)){
+            var e=cacBanGhiThanhVien.get(i);cacBanGhiThanhVien.set(i,new BaoCaoMau(e.maDinhDanh(),e.phanLoai(),e.nhom(),e.ten(),file,e.maBaoCao(),path));break;
         }rebuild();
     }
     // Xử lý vị trí của
-    public int indexOf(String key){for(int i=0;i<rows.size();i++)if(rows.get(i).key().equals(key))return i;return -1;}
+    public int indexOf(String key){for(int i=0;i<cacDongThanhVien.size();i++)if(cacDongThanhVien.get(i).key().equals(key))return i;return -1;}
     // Dựng lại
     private void rebuild(){
-        rows.clear();Map<String,Map<String,List<BaoCaoMau>>> grouped=new LinkedHashMap<>();
-        for(var e:entries){
-            if(!category.isEmpty()&&!e.category().equals(category))continue;
-            if(!group.isEmpty()&&!e.group().equals(group))continue;
-            if(!normalize(e.category()+" "+e.group()+" "+e.name()+" "+e.fileName()+" "+e.reportId()).contains(keyword))continue;
-            grouped.computeIfAbsent(e.category(),ignored->new LinkedHashMap<>()).computeIfAbsent(e.group(),ignored->new ArrayList<>()).add(e);
+        cacDongThanhVien.clear();Map<String,Map<String,List<BaoCaoMau>>> daNhom=new LinkedHashMap<>();
+        for(var e:cacBanGhiThanhVien){
+            if(!danhMucThanhVien.isEmpty()&&!e.phanLoai().equals(danhMucThanhVien))continue;
+            if(!nhomThanhVien.isEmpty()&&!e.nhom().equals(nhomThanhVien))continue;
+            if(!normalize(e.phanLoai()+" "+e.nhom()+" "+e.ten()+" "+e.tenTep()+" "+e.maBaoCao()).contains(tuKhoaThanhVien))continue;
+            daNhom.computeIfAbsent(e.phanLoai(),ignored->new LinkedHashMap<>()).computeIfAbsent(e.nhom(),ignored->new ArrayList<>()).add(e);
         }
-        grouped.forEach((cat,groups)->{
-            Row c=new Row("c:"+cat,cat,0,Kind.CATEGORY,null,cat,"");rows.add(c);
-            if(collapsed.contains(c.key())&&keyword.isEmpty())return;
+        daNhom.forEach((cat,groups)->{
+            Row c=new Row("c:"+cat,cat,0,Kind.CATEGORY,null,cat,"");cacDongThanhVien.add(c);
+            if(daThuGon.contains(c.key())&&tuKhoaThanhVien.isEmpty())return;
             groups.forEach((name,items)->{
-                Row g=new Row("g:"+cat+"/"+name,name,1,Kind.GROUP,null,cat,name);rows.add(g);
-                if(collapsed.contains(g.key())&&keyword.isEmpty())return;
-                for(var e:items)rows.add(new Row(e.key(),e.name(),2,Kind.REPORT,e,cat,name));
+                Row g=new Row("g:"+cat+"/"+name,name,1,Kind.GROUP,null,cat,name);cacDongThanhVien.add(g);
+                if(daThuGon.contains(g.key())&&tuKhoaThanhVien.isEmpty())return;
+                for(var e:items)cacDongThanhVien.add(new Row(e.maDinhDanh(),e.ten(),2,Kind.REPORT,e,cat,name));
             });
         });fireTableDataChanged();
     }
     // Chuẩn hóa
     public static String normalize(String value){return Normalizer.normalize(value==null?"":value,Normalizer.Form.NFD).replaceAll("\\p{M}+","").replace('đ','d').replace('Đ','D').toLowerCase(Locale.ROOT).strip();}
-    @Override public int getRowCount(){return rows.size();}
+    @Override public int getRowCount(){return cacDongThanhVien.size();}
     @Override public int getColumnCount(){return 3;}
     @Override public String getColumnName(int col){return new String[]{"Tên Báo Cáo","Tên Tập Tin","ID"}[col];}
-    @Override public Object getValueAt(int row,int col){var item=rows.get(row);return switch(col){case 0->item.title();case 1->item.report()==null?"":item.report().fileName();default->item.report()==null?"":item.report().reportId();};}
+    @Override public Object getValueAt(int row,int col){var phanTu=cacDongThanhVien.get(row);return switch(col){case 0->phanTu.title();case 1->phanTu.report()==null?"":phanTu.report().tenTep();default->phanTu.report()==null?"":phanTu.report().maBaoCao();};}
     @Override public boolean isCellEditable(int row,int col){return false;}
 }

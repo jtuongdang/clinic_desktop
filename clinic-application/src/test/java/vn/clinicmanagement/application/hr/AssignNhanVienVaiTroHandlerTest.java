@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.hr;
 
+import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanHanhDong;
+
 import vn.clinicmanagement.application.hr.assign.AssignNhanVienVaiTroCommand;
 import vn.clinicmanagement.application.hr.assign.AssignNhanVienVaiTroHandler;
 
@@ -14,57 +16,57 @@ import static org.junit.jupiter.api.Assertions.*;
 class AssignNhanVienVaiTroHandlerTest extends NhanSuHandlerTestHoTro {
     @Test
     void replacesRolesAndAuditsAssignment() {
-        employees.add(employee(1, "NV-1", "user", true));
-        List<Integer> assigned = new ArrayList<>();
-        AssignNhanVienVaiTroHandler handler = new AssignNhanVienVaiTroHandler(employees,
-                (employeeId, roleIds) -> assigned.addAll(roleIds), authorization, auditLog, transactions);
+        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        List<Integer> daPhanCong = new ArrayList<>();
+        AssignNhanVienVaiTroHandler boXuLy = new AssignNhanVienVaiTroHandler(cacNhanVienThanhVien,
+                (employeeId, roleIds) -> daPhanCong.addAll(roleIds), phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);
 
-        var result = handler.handle(new AssignNhanVienVaiTroCommand(7, 1, List.of(2, 4)));
+        var ketQua = boXuLy.handle(new AssignNhanVienVaiTroCommand(7, 1, List.of(2, 4)));
 
-        assertTrue(result.isSuccess());
-        assertEquals(List.of(2, 4), assigned);
-        assertEquals(NhanSuKiemToanHanhDong.ROLE_ASSIGNMENT_CHANGED, audits.get(0).action());
-        assertEquals(1, audits.get(0).employeeId());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(List.of(2, 4), daPhanCong);
+        assertEquals(NhanSuKiemToanHanhDong.ROLE_ASSIGNMENT_CHANGED, cacKiemToan.get(0).hanhDong());
+        assertEquals(1, cacKiemToan.get(0).idNhanVien());
     }
 
     @Test
     void rejectsInvalidRoleIdsBeforeChangingAssignments() {
-        employees.add(employee(1, "NV-1", "user", true));
-        List<Integer> assigned = new ArrayList<>();
-        AssignNhanVienVaiTroHandler handler = new AssignNhanVienVaiTroHandler(employees,
-                (employeeId, roleIds) -> assigned.addAll(roleIds), authorization, auditLog, transactions);
+        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        List<Integer> daPhanCong = new ArrayList<>();
+        AssignNhanVienVaiTroHandler boXuLy = new AssignNhanVienVaiTroHandler(cacNhanVienThanhVien,
+                (employeeId, roleIds) -> daPhanCong.addAll(roleIds), phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);
 
-        assertEquals("HR_INVALID", handler.handle(
-                new AssignNhanVienVaiTroCommand(7, 1, List.of(2, 2))).getError().orElseThrow().code());
-        assertTrue(assigned.isEmpty());
-        assertTrue(audits.isEmpty());
+        assertEquals("HR_INVALID", boXuLy.handle(
+                new AssignNhanVienVaiTroCommand(7, 1, List.of(2, 2))).getError().orElseThrow().ma());
+        assertTrue(daPhanCong.isEmpty());
+        assertTrue(cacKiemToan.isEmpty());
     }
 
     @Test
     void rejectsNullRoleIdsBeforeChangingAssignments() {
-        employees.add(employee(1, "NV-1", "user", true));
-        List<Integer> roleIds = new ArrayList<>();
-        roleIds.add(null);
-        List<Integer> assigned = new ArrayList<>();
-        AssignNhanVienVaiTroHandler handler = new AssignNhanVienVaiTroHandler(employees,
-                (employeeId, assignedRoleIds) -> assigned.addAll(assignedRoleIds),
-                authorization, auditLog, transactions);
+        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        List<Integer> vaiTroCacMa = new ArrayList<>();
+        vaiTroCacMa.add(null);
+        List<Integer> daPhanCong = new ArrayList<>();
+        AssignNhanVienVaiTroHandler boXuLy = new AssignNhanVienVaiTroHandler(cacNhanVienThanhVien,
+                (employeeId, assignedRoleIds) -> daPhanCong.addAll(assignedRoleIds),
+                phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);
 
-        assertEquals("HR_INVALID", handler.handle(
-                new AssignNhanVienVaiTroCommand(7, 1, roleIds)).getError().orElseThrow().code());
-        assertTrue(assigned.isEmpty());
-        assertTrue(audits.isEmpty());
+        assertEquals("HR_INVALID", boXuLy.handle(
+                new AssignNhanVienVaiTroCommand(7, 1, vaiTroCacMa)).getError().orElseThrow().ma());
+        assertTrue(daPhanCong.isEmpty());
+        assertTrue(cacKiemToan.isEmpty());
     }
 
     @Test
     void rejectsUnauthorisedRoleAssignment() {
-        employees.add(employee(1, "NV-1", "user", true));
-        authorized = false;
-        AssignNhanVienVaiTroHandler handler = new AssignNhanVienVaiTroHandler(employees,
-                (employeeId, roleIds) -> fail("Should not assign roles"), authorization, auditLog, transactions);
+        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        daCapQuyenThanhVien = false;
+        AssignNhanVienVaiTroHandler boXuLy = new AssignNhanVienVaiTroHandler(cacNhanVienThanhVien,
+                (employeeId, roleIds) -> fail("Should not assign roles"), phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);
 
-        assertEquals("HR_FORBIDDEN", handler.handle(
-                new AssignNhanVienVaiTroCommand(7, 1, List.of(2))).getError().orElseThrow().code());
-        assertTrue(audits.isEmpty());
+        assertEquals("HR_FORBIDDEN", boXuLy.handle(
+                new AssignNhanVienVaiTroCommand(7, 1, List.of(2))).getError().orElseThrow().ma());
+        assertTrue(cacKiemToan.isEmpty());
     }
 }

@@ -1,15 +1,15 @@
 package vn.clinicmanagement.application.inventory.approve;
 
-import vn.clinicmanagement.application.inventory.KiemKeDieuChinhDongDuLieu;
+import vn.clinicmanagement.application.inventory.dto.KiemKeDieuChinhDongDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -28,32 +28,32 @@ import java.util.UUID;
 
 public final class ApproveKiemKeHandler
         implements CommandHandler<ApproveKiemKeCommand, ApproveKiemKeBienNhan> {
-    private final IKhoRepository inventoryRepository;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection audit;
+    private final IKhoRepository tonKhoKhoLuuTruThanhVien;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public ApproveKiemKeHandler(
             IKhoRepository inventoryRepository,
             TransactionBoundary transactions,
             KiemToanWriteConnection audit) {
-        this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.audit = Objects.requireNonNull(audit, "audit");
+        this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
     }
 
     @Override
     public KetQua<ApproveKiemKeBienNhan> handle(ApproveKiemKeCommand command) {
-        if (command == null || command.stocktakeId() <= 0 || command.approverId() <= 0) {
+        if (command == null || command.idKiemKe() <= 0 || command.idNguoiDuyet() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Thông tin phê duyệt kiểm kê không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = command.authorizationContext();
-        if (context == null || !context.isValid()
-                || !("ADMIN".equals(context.roleCode()) || "PHARMACIST".equals(context.roleCode()))) {
-            return deny(context, command.auditActorContext());
+        PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
+        if (nguCanh == null || !nguCanh.isValid()
+                || !("ADMIN".equals(nguCanh.maVaiTro()) || "PHARMACIST".equals(nguCanh.maVaiTro()))) {
+            return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
-        Optional<KiemKe> stocktakeOpt = inventoryRepository.getStocktakeById(command.stocktakeId());
+        Optional<KiemKe> stocktakeOpt = tonKhoKhoLuuTruThanhVien.getStocktakeById(command.idKiemKe());
         if (stocktakeOpt.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu kiểm kê.");
         }
@@ -63,74 +63,74 @@ public final class ApproveKiemKeHandler
             return KetQua.failure("INVALID_STATE", "Phiếu kiểm kê đã được duyệt hoặc bị hủy trước đó.");
         }
 
-        KetQua<ApproveKiemKeBienNhan> txResult = transactions.inTransaction(() -> {
+        KetQua<ApproveKiemKeBienNhan> ketQuaGiaoDich = quanLyGiaoDichThanhVien.inTransaction(() -> {
             stocktake.approve();
-            stocktake.markAsUpdated(command.approverId());
-            List<KiemKeDieuChinhDongDuLieu> adjustments = new ArrayList<>();
+            stocktake.markAsUpdated(command.idNguoiDuyet());
+            List<KiemKeDieuChinhDongDTO> cacDieuChinh = new ArrayList<>();
             if (stocktake.getCounts() != null) {
-                for (KiemKeDem count : stocktake.getCounts()) {
-                    if (count == null) continue;
-                    Optional<TonKho> batchOpt = inventoryRepository.getBatchById(count.getMaTonKho());
-                    if (batchOpt.isPresent()) {
-                        TonKho batch = batchOpt.get();
-                        batch.setSoLuongTon(count.getSoLuongThucTe());
-                        batch.markAsUpdated(command.approverId());
-                        inventoryRepository.saveTonKho(batch);
-                        adjustments.add(new KiemKeDieuChinhDongDuLieu(
-                                batch.getId() == null ? 0 : batch.getId(),
-                                count.getSoLuongSoSach(),
-                                count.getSoLuongThucTe(),
-                                count.getChenhLech()));
+                for (KiemKeDem soLuong : stocktake.getCounts()) {
+                    if (soLuong == null) continue;
+                    Optional<TonKho> loTuyChon = tonKhoKhoLuuTruThanhVien.getBatchById(soLuong.getMaTonKho());
+                    if (loTuyChon.isPresent()) {
+                        TonKho lo = loTuyChon.get();
+                        lo.setSoLuongTon(soLuong.getSoLuongThucTe());
+                        lo.markAsUpdated(command.idNguoiDuyet());
+                        tonKhoKhoLuuTruThanhVien.saveTonKho(lo);
+                        cacDieuChinh.add(new KiemKeDieuChinhDongDTO(
+                                lo.getId() == null ? 0 : lo.getId(),
+                                soLuong.getSoLuongSoSach(),
+                                soLuong.getSoLuongThucTe(),
+                                soLuong.getChenhLech()));
                     }
                 }
             }
-            inventoryRepository.saveStocktake(stocktake);
+            tonKhoKhoLuuTruThanhVien.saveStocktake(stocktake);
             return KetQua.success(new ApproveKiemKeBienNhan(
-                    stocktake.getId() == null ? command.stocktakeId() : stocktake.getId(),
-                    adjustments.size(),
-                    adjustments));
+                    stocktake.getId() == null ? command.idKiemKe() : stocktake.getId(),
+                    cacDieuChinh.size(),
+                    cacDieuChinh));
         });
 
-        if (txResult.isFailure()) {
-            return txResult;
+        if (ketQuaGiaoDich.isFailure()) {
+            return ketQuaGiaoDich;
         }
 
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode(),
-                context.facilityId(),
-                context.departmentId(),
+        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+                nguCanh.idNhanVien(),
+                nguCanh.idVaiTro(),
+                nguCanh.maVaiTro(),
+                nguCanh.idCoSo(),
+                nguCanh.idKhoa(),
                 KiemToanHanhDongMa.INV_STOCKTAKE_APPROVED,
                 KiemToanTaiNguyenLoai.STOCKTAKE,
                 stocktake.getId(),
                 KiemToanKetQua.SUCCESS,
                 null,
                 Instant.now(),
-                command.auditActorContext() == null ? null : command.auditActorContext().workstationId(),
-                command.auditActorContext() == null
-                        ? context.sessionId()
-                        : command.auditActorContext().correlationId()));
+                command.nguCanhTacNhanKiemToan() == null ? null : command.nguCanhTacNhanKiemToan().idMayTram(),
+                command.nguCanhTacNhanKiemToan() == null
+                        ? nguCanh.idPhien()
+                        : command.nguCanhTacNhanKiemToan().maTuongQuan()));
 
-        return txResult;
+        return ketQuaGiaoDich;
     }
 
     private KetQua<ApproveKiemKeBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        boolean validContext = context != null && context.isValid();
-        audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                validContext ? context.employeeId() : null,
-                validContext ? context.roleId() : null,
-                validContext ? context.roleCode() : null,
-                validContext ? context.facilityId() : null,
-                validContext ? context.departmentId() : null,
+        boolean hopLeNguCanh = context != null && context.isValid();
+        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+                hopLeNguCanh ? context.idNhanVien() : null,
+                hopLeNguCanh ? context.idVaiTro() : null,
+                hopLeNguCanh ? context.maVaiTro() : null,
+                hopLeNguCanh ? context.idCoSo() : null,
+                hopLeNguCanh ? context.idKhoa() : null,
                 KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
                 null,
                 null,
                 KiemToanKetQua.DENIED,
                 KiemToanLyDoMa.AUTH_FORBIDDEN,
                 Instant.now(),
-                actor == null ? null : actor.workstationId(),
-                actor == null ? UUID.randomUUID() : actor.correlationId()));
+                actor == null ? null : actor.idMayTram(),
+                actor == null ? UUID.randomUUID() : actor.maTuongQuan()));
         return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền phê duyệt kiểm kê kho.");
     }
 }

@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.attendance;
 
+import vn.clinicmanagement.application.attendance.audit.ChamCongKiemToanNhapLieu;
+
 import vn.clinicmanagement.application.attendance.adjust.AdjustChamCongBienNhan;
 import vn.clinicmanagement.application.attendance.adjust.AdjustChamCongCommand;
 import vn.clinicmanagement.application.attendance.adjust.AdjustChamCongHandler;
@@ -7,7 +9,7 @@ import vn.clinicmanagement.application.attendance.adjust.AdjustChamCongHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChamCong;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDieuChinhChamCong;
@@ -29,92 +31,92 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AdjustChamCongHandlerTest {
 
-    private InBoNhoChamCongRepository repository;
-    private GhiNhanChamCongKiemToanConnection auditPort;
-    private AdjustChamCongHandler handler;
+    private InBoNhoChamCongRepository khoLuuTruThanhVien;
+    private GhiNhanChamCongKiemToanConnection congKiemToanThanhVien;
+    private AdjustChamCongHandler boXuLyThanhVien;
 
-    private ChamCong existingAttendance;
+    private ChamCong hienCoChamCong;
 
     @BeforeEach
     void setUp() {
-        repository = new InBoNhoChamCongRepository();
-        auditPort = new GhiNhanChamCongKiemToanConnection();
-        handler = new AdjustChamCongHandler(repository, auditPort);
+        khoLuuTruThanhVien = new InBoNhoChamCongRepository();
+        congKiemToanThanhVien = new GhiNhanChamCongKiemToanConnection();
+        boXuLyThanhVien = new AdjustChamCongHandler(khoLuuTruThanhVien, congKiemToanThanhVien);
 
         // Tạo ca và lịch
-        CaTruc shift = new CaTruc();
-        shift.setId(1);
-        shift.setTenCa("Ca Sáng");
-        shift.setGioBatDau(LocalTime.of(8, 0));
-        shift.setGioKetThuc(LocalTime.of(12, 0));
-        repository.saveShift(shift);
+        CaTruc caTruc = new CaTruc();
+        caTruc.setId(1);
+        caTruc.setTenCa("Ca Sáng");
+        caTruc.setGioBatDau(LocalTime.of(8, 0));
+        caTruc.setGioKetThuc(LocalTime.of(12, 0));
+        khoLuuTruThanhVien.saveShift(caTruc);
 
-        LichLamViec schedule = new LichLamViec();
-        schedule.setId(10);
-        schedule.setMaNhanVien(101);
-        schedule.setMaCaTruc(1);
-        schedule.setNgayLamViec(LocalDate.of(2026, 11, 7));
-        repository.saveSchedule(schedule);
+        LichLamViec lichLamViec = new LichLamViec();
+        lichLamViec.setId(10);
+        lichLamViec.setMaNhanVien(101);
+        lichLamViec.setMaCaTruc(1);
+        lichLamViec.setNgayLamViec(LocalDate.of(2026, 11, 7));
+        khoLuuTruThanhVien.saveSchedule(lichLamViec);
 
         // Tạo bản ghi chấm công ban đầu: check-in 08:30 (muộn 30p), check-out 11:30 (về sớm 30p)
-        existingAttendance = new ChamCong();
-        existingAttendance.setId(50);
-        existingAttendance.setMaLichLamViec(10);
-        existingAttendance.setThoiGianCheckIn(LocalDateTime.of(2026, 11, 7, 8, 30));
-        existingAttendance.setThoiGianCheckOut(LocalDateTime.of(2026, 11, 7, 11, 30));
-        existingAttendance.setSoGioLam(new BigDecimal("3.00"));
-        existingAttendance.setSoGioDiMuon(new BigDecimal("0.50"));
-        existingAttendance.setSoGioVeSom(new BigDecimal("0.50"));
-        existingAttendance.setTrangThai(TrangThaiChamCong.DI_MUON_VE_SOM);
-        repository.saveAttendance(existingAttendance);
+        hienCoChamCong = new ChamCong();
+        hienCoChamCong.setId(50);
+        hienCoChamCong.setMaLichLamViec(10);
+        hienCoChamCong.setThoiGianCheckIn(LocalDateTime.of(2026, 11, 7, 8, 30));
+        hienCoChamCong.setThoiGianCheckOut(LocalDateTime.of(2026, 11, 7, 11, 30));
+        hienCoChamCong.setSoGioLam(new BigDecimal("3.00"));
+        hienCoChamCong.setSoGioDiMuon(new BigDecimal("0.50"));
+        hienCoChamCong.setSoGioVeSom(new BigDecimal("0.50"));
+        hienCoChamCong.setTrangThai(TrangThaiChamCong.DI_MUON_VE_SOM);
+        khoLuuTruThanhVien.saveAttendance(hienCoChamCong);
     }
 
     @Test
     @DisplayName("ADMIN điều chỉnh giờ check-in/out thành công và ghi nhật ký ATTENDANCE_ADJUSTED")
     void adminAdjustsAttendanceTimes_successAndAuditRecorded() {
-        PhanQuyenNguCanh adminAuth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(
                 1, 1, "ADMIN", 1, 1, UUID.randomUUID()
         );
 
         // Điều chỉnh thành đúng giờ: check-in 08:00, check-out 12:00
-        LocalDateTime newIn = LocalDateTime.of(2026, 11, 7, 8, 0);
-        LocalDateTime newOut = LocalDateTime.of(2026, 11, 7, 12, 0);
+        LocalDateTime moiIn = LocalDateTime.of(2026, 11, 7, 8, 0);
+        LocalDateTime moiDauRa = LocalDateTime.of(2026, 11, 7, 12, 0);
 
-        AdjustChamCongCommand command = new AdjustChamCongCommand(
+        AdjustChamCongCommand lenh = new AdjustChamCongCommand(
                 50,
-                newIn,
-                newOut,
+                moiIn,
+                moiDauRa,
                 null,
                 "Nhân viên quên quẹt thẻ do cấp cứu đột xuất",
-                adminAuth
+                xacThucQuanTri
         );
 
-        KetQua<AdjustChamCongBienNhan> result = handler.handle(command);
-        assertTrue(result.isSuccess());
+        KetQua<AdjustChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertTrue(ketQua.isSuccess());
 
-        AdjustChamCongBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(50, receipt.attendanceId());
-        assertEquals(newIn, receipt.checkInTime());
-        assertEquals(newOut, receipt.checkOutTime());
-        assertEquals(new BigDecimal("4.00"), receipt.soGioLam());
-        assertEquals(new BigDecimal("0.00"), receipt.soGioDiMuon());
-        assertEquals(new BigDecimal("0.00"), receipt.soGioVeSom());
-        assertEquals(TrangThaiChamCong.DI_DUNG_GIO, receipt.trangThai());
+        AdjustChamCongBienNhan phieuThu = ketQua.getValue().orElseThrow();
+        assertEquals(50, phieuThu.idChamCong());
+        assertEquals(moiIn, phieuThu.gioVao());
+        assertEquals(moiDauRa, phieuThu.gioRa());
+        assertEquals(new BigDecimal("4.00"), phieuThu.soGioLam());
+        assertEquals(new BigDecimal("0.00"), phieuThu.soGioDiMuon());
+        assertEquals(new BigDecimal("0.00"), phieuThu.soGioVeSom());
+        assertEquals(TrangThaiChamCong.DI_DUNG_GIO, phieuThu.trangThai());
 
         // Kiểm tra nhật ký kiểm toán ATTENDANCE_ADJUSTED
-        assertEquals(1, auditPort.entries.size());
-        ChamCongKiemToanNhapLieu audit = auditPort.entries.get(0);
-        assertEquals("ATTENDANCE_ADJUSTED", audit.action());
-        assertEquals(1, audit.actorEmployeeId());
-        assertEquals(50, audit.attendanceId());
-        assertEquals("Nhân viên quên quẹt thẻ do cấp cứu đột xuất", audit.reason());
+        assertEquals(1, congKiemToanThanhVien.cacBanGhiThanhVien.size());
+        ChamCongKiemToanNhapLieu kiemToan = congKiemToanThanhVien.cacBanGhiThanhVien.get(0);
+        assertEquals("ATTENDANCE_ADJUSTED", kiemToan.hanhDong());
+        assertEquals(1, kiemToan.idNhanVienTacDong());
+        assertEquals(50, kiemToan.idChamCong());
+        assertEquals("Nhân viên quên quẹt thẻ do cấp cứu đột xuất", kiemToan.lyDo());
 
         // Kiểm tra bản ghi phiếu điều chỉnh được lưu trong CSDL
-        List<DieuChinhChamCong> adjustments = repository.getAdjustmentsByAttendanceId(50);
-        assertEquals(1, adjustments.size());
-        DieuChinhChamCong adj = adjustments.get(0);
-        assertEquals(newIn, adj.getGioCheckInDeXuat());
-        assertEquals(newOut, adj.getGioCheckOutDeXuat());
+        List<DieuChinhChamCong> cacDieuChinh = khoLuuTruThanhVien.getAdjustmentsByAttendanceId(50);
+        assertEquals(1, cacDieuChinh.size());
+        DieuChinhChamCong adj = cacDieuChinh.get(0);
+        assertEquals(moiIn, adj.getGioCheckInDeXuat());
+        assertEquals(moiDauRa, adj.getGioCheckOutDeXuat());
         assertEquals("Nhân viên quên quẹt thẻ do cấp cứu đột xuất", adj.getLyDo());
         assertEquals(TrangThaiDieuChinhChamCong.DA_DUYET, adj.getTrangThai());
     }
@@ -126,7 +128,7 @@ class AdjustChamCongHandlerTest {
                 2, 2, "HR_ADMIN", 1, 1, UUID.randomUUID()
         );
 
-        AdjustChamCongCommand command = new AdjustChamCongCommand(
+        AdjustChamCongCommand lenh = new AdjustChamCongCommand(
                 50,
                 null,
                 null,
@@ -135,79 +137,79 @@ class AdjustChamCongHandlerTest {
                 hrAuth
         );
 
-        KetQua<AdjustChamCongBienNhan> result = handler.handle(command);
-        assertTrue(result.isSuccess());
+        KetQua<AdjustChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertTrue(ketQua.isSuccess());
 
-        AdjustChamCongBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(new BigDecimal("5.50"), receipt.soGioLam());
+        AdjustChamCongBienNhan phieuThu = ketQua.getValue().orElseThrow();
+        assertEquals(new BigDecimal("5.50"), phieuThu.soGioLam());
 
         // Kiểm tra bản ghi kiểm toán đã được tạo.
-        assertEquals(1, auditPort.entries.size());
-        assertEquals("ATTENDANCE_ADJUSTED", auditPort.entries.get(0).action());
-        assertEquals(2, auditPort.entries.get(0).actorEmployeeId());
+        assertEquals(1, congKiemToanThanhVien.cacBanGhiThanhVien.size());
+        assertEquals("ATTENDANCE_ADJUSTED", congKiemToanThanhVien.cacBanGhiThanhVien.get(0).hanhDong());
+        assertEquals(2, congKiemToanThanhVien.cacBanGhiThanhVien.get(0).idNhanVienTacDong());
     }
 
     @Test
     @DisplayName("Từ chối người dùng không có vai trò ADMIN hoặc HR_ADMIN")
     void nonPrivilegedUser_denied() {
-        PhanQuyenNguCanh doctorAuth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh bacSiXacThuc = new PhanQuyenNguCanh(
                 101, 5, "DOCTOR", 1, 1, UUID.randomUUID()
         );
 
-        AdjustChamCongCommand command = new AdjustChamCongCommand(
+        AdjustChamCongCommand lenh = new AdjustChamCongCommand(
                 50,
                 LocalDateTime.of(2026, 11, 7, 8, 0),
                 LocalDateTime.of(2026, 11, 7, 12, 0),
                 null,
                 "Tự sửa giờ chấm công",
-                doctorAuth
+                bacSiXacThuc
         );
 
-        KetQua<AdjustChamCongBienNhan> result = handler.handle(command);
-        assertFalse(result.isSuccess());
-        assertEquals("AUTHORIZATION_DENIED", result.getErrorCode().orElseThrow());
-        assertTrue(auditPort.entries.isEmpty());
+        KetQua<AdjustChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getErrorCode().orElseThrow());
+        assertTrue(congKiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
     }
 
     @Test
     @DisplayName("Báo lỗi khi lý do điều chỉnh để trống")
     void missingReason_validationError() {
-        PhanQuyenNguCanh adminAuth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(
                 1, 1, "ADMIN", 1, 1, UUID.randomUUID()
         );
 
-        AdjustChamCongCommand command = new AdjustChamCongCommand(
+        AdjustChamCongCommand lenh = new AdjustChamCongCommand(
                 50,
                 LocalDateTime.of(2026, 11, 7, 8, 0),
                 LocalDateTime.of(2026, 11, 7, 12, 0),
                 null,
                 "   ",
-                adminAuth
+                xacThucQuanTri
         );
 
-        KetQua<AdjustChamCongBienNhan> result = handler.handle(command);
-        assertFalse(result.isSuccess());
-        assertEquals("VALIDATION_ERROR", result.getErrorCode().orElseThrow());
+        KetQua<AdjustChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("VALIDATION_ERROR", ketQua.getErrorCode().orElseThrow());
     }
 
     @Test
     @DisplayName("Báo lỗi khi mã chấm công không tồn tại")
     void attendanceNotFound_error() {
-        PhanQuyenNguCanh adminAuth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(
                 1, 1, "ADMIN", 1, 1, UUID.randomUUID()
         );
 
-        AdjustChamCongCommand command = new AdjustChamCongCommand(
+        AdjustChamCongCommand lenh = new AdjustChamCongCommand(
                 9999,
                 LocalDateTime.of(2026, 11, 7, 8, 0),
                 LocalDateTime.of(2026, 11, 7, 12, 0),
                 null,
                 "Điều chỉnh chấm công",
-                adminAuth
+                xacThucQuanTri
         );
 
-        KetQua<AdjustChamCongBienNhan> result = handler.handle(command);
-        assertFalse(result.isSuccess());
-        assertEquals("ATTENDANCE_NOT_FOUND", result.getErrorCode().orElseThrow());
+        KetQua<AdjustChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("ATTENDANCE_NOT_FOUND", ketQua.getErrorCode().orElseThrow());
     }
 }

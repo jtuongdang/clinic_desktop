@@ -3,13 +3,13 @@ package vn.clinicmanagement.infrastructure.persistence.reports;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection.ActiveSession;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.reports.BaoCaoPhieuTaiChinhDichVu;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.Loai;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.Phieu;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.TruyVan;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.reports.print.BaoCaoPhieuTaiChinhDichVu;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Phieu;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.TruyVan;
 import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
@@ -29,13 +29,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfSystemProperty(named = "clinic.qa.sql.enabled", matches = "true")
 class BaoCaoPhieuTaiChinhSqlServerTest {
-    private static final LocalDateTime FROM = LocalDateTime.of(2026, 12, 12, 0, 0);
-    private static final LocalDateTime TO = FROM.plusDays(1);
-    private static final String TAG = "QA04-" + UUID.randomUUID();
-    private static final PhieuBaoCaoRepository REPORTS = new PhieuBaoCaoRepository();
-    private static int facility, otherFacility, department, otherDepartment, externalDepartment;
-    private static int patient, visit, invoice;
-    private static int thu1, thu2, hoan1, hoan2, otherThu, otherHoan, externalThu, externalHoan;
+    private static final LocalDateTime TU_THANH_VIEN = LocalDateTime.of(2026, 12, 12, 0, 0);
+    private static final LocalDateTime DEN = TU_THANH_VIEN.plusDays(1);
+    private static final String NHAN = "QA04-" + UUID.randomUUID();
+    private static final PhieuBaoCaoRepository CAC_BAO_CAO = new PhieuBaoCaoRepository();
+    private static int coSoThanhVien, khacCoSoThanhVien, khoaThanhVien, khacKhoaThanhVien, benNgoaiKhoaThanhVien;
+    private static int benhNhanThanhVien, luotKhamThanhVien, hoaDonThanhVien;
+    private static int thu1, thu2, hoan1, hoan2, khacThu, khacHoan, benNgoaiThu, benNgoaiHoan;
 
     @BeforeAll
     static void seed() throws SQLException {
@@ -47,44 +47,44 @@ class BaoCaoPhieuTaiChinhSqlServerTest {
 
         try (Connection c = SqlConnection.getConnection();
              var stmt = c.prepareStatement("SELECT DB_NAME()");
-             var rs = stmt.executeQuery()) {
-            assertTrue(rs.next());
-            assertTrue(rs.getString(1).matches("clinic_qa_[a-z0-9_]+"));
+             var ketQuaTruyVan = stmt.executeQuery()) {
+            assertTrue(ketQuaTruyVan.next());
+            assertTrue(ketQuaTruyVan.getString(1).matches("clinic_qa_[a-z0-9_]+"));
             c.setAutoCommit(false);
-            facility = insert(c, "INSERT CoSo (tenCoSo) OUTPUT INSERTED.id VALUES (?)", TAG + "-A");
-            otherFacility = insert(c, "INSERT CoSo (tenCoSo) OUTPUT INSERTED.id VALUES (?)", TAG + "-B");
-            department = department(c, facility, "Khoa A1");
-            otherDepartment = department(c, facility, "Khoa A2");
-            externalDepartment = department(c, otherFacility, "Khoa B1");
-            patient = patient(c, "-P");
-            int otherPatient = patient(c, "-Q");
-            visit = visit(c, facility, department);
-            invoice = invoice(c, visit, patient, facility, "-I", false);
+            coSoThanhVien = insert(c, "INSERT CoSo (tenCoSo) OUTPUT INSERTED.id VALUES (?)", NHAN + "-A");
+            khacCoSoThanhVien = insert(c, "INSERT CoSo (tenCoSo) OUTPUT INSERTED.id VALUES (?)", NHAN + "-B");
+            khoaThanhVien = department(c, coSoThanhVien, "Khoa A1");
+            khacKhoaThanhVien = department(c, coSoThanhVien, "Khoa A2");
+            benNgoaiKhoaThanhVien = department(c, khacCoSoThanhVien, "Khoa B1");
+            benhNhanThanhVien = patient(c, "-P");
+            int khacBenhNhan = patient(c, "-Q");
+            luotKhamThanhVien = visit(c, coSoThanhVien, khoaThanhVien);
+            hoaDonThanhVien = invoice(c, luotKhamThanhVien, benhNhanThanhVien, coSoThanhVien, "-I", false);
 
-            thu1 = voucher(c, Loai.PHIEU_THU, invoice, FROM, "123456.78", false);
-            thu2 = voucher(c, Loai.PHIEU_THU, invoice, TO.minusNanos(100), "4500.05", false);
-            hoan1 = voucher(c, Loai.PHIEU_HOAN_TRA, invoice, FROM, "4321.01", false);
-            hoan2 = voucher(c, Loai.PHIEU_HOAN_TRA, invoice, TO.minusNanos(100), "500.45", false);
-            for (Loai type : List.of(Loai.PHIEU_THU, Loai.PHIEU_HOAN_TRA)) {
-                voucher(c, type, invoice, FROM.minusNanos(100), "1.10", false);
-                voucher(c, type, invoice, TO, "2.10", false);
-                voucher(c, type, invoice, FROM, "3.10", true);
+            thu1 = voucher(c, Loai.PHIEU_THU, hoaDonThanhVien, TU_THANH_VIEN, "123456.78", false);
+            thu2 = voucher(c, Loai.PHIEU_THU, hoaDonThanhVien, DEN.minusNanos(100), "4500.05", false);
+            hoan1 = voucher(c, Loai.PHIEU_HOAN_TRA, hoaDonThanhVien, TU_THANH_VIEN, "4321.01", false);
+            hoan2 = voucher(c, Loai.PHIEU_HOAN_TRA, hoaDonThanhVien, DEN.minusNanos(100), "500.45", false);
+            for (Loai loai : List.of(Loai.PHIEU_THU, Loai.PHIEU_HOAN_TRA)) {
+                voucher(c, loai, hoaDonThanhVien, TU_THANH_VIEN.minusNanos(100), "1.10", false);
+                voucher(c, loai, hoaDonThanhVien, DEN, "2.10", false);
+                voucher(c, loai, hoaDonThanhVien, TU_THANH_VIEN, "3.10", true);
             }
 
-            int otherInvoice = invoice(c, visit(c, facility, otherDepartment), patient, facility, "-A2", false);
-            otherThu = voucher(c, Loai.PHIEU_THU, otherInvoice, FROM, "700.80", false);
-            otherHoan = voucher(c, Loai.PHIEU_HOAN_TRA, otherInvoice, FROM, "7.80", false);
-            int externalInvoice = invoice(c, visit(c, otherFacility, externalDepartment), patient, otherFacility, "-B", false);
-            externalThu = voucher(c, Loai.PHIEU_THU, externalInvoice, FROM, "800.90", false);
-            externalHoan = voucher(c, Loai.PHIEU_HOAN_TRA, externalInvoice, FROM, "8.90", false);
+            int khacHoaDon = invoice(c, visit(c, coSoThanhVien, khacKhoaThanhVien), benhNhanThanhVien, coSoThanhVien, "-A2", false);
+            khacThu = voucher(c, Loai.PHIEU_THU, khacHoaDon, TU_THANH_VIEN, "700.80", false);
+            khacHoan = voucher(c, Loai.PHIEU_HOAN_TRA, khacHoaDon, TU_THANH_VIEN, "7.80", false);
+            int benNgoaiHoaDon = invoice(c, visit(c, khacCoSoThanhVien, benNgoaiKhoaThanhVien), benhNhanThanhVien, khacCoSoThanhVien, "-B", false);
+            benNgoaiThu = voucher(c, Loai.PHIEU_THU, benNgoaiHoaDon, TU_THANH_VIEN, "800.90", false);
+            benNgoaiHoan = voucher(c, Loai.PHIEU_HOAN_TRA, benNgoaiHoaDon, TU_THANH_VIEN, "8.90", false);
 
-            seedPair(c, invoice(c, visit(c, facility, department), patient, facility, "-D", true));
-            seedPair(c, invoice(c, visit(c, otherFacility, externalDepartment), patient, facility, "-XF", false));
-            seedPair(c, invoice(c, visit(c, facility, department), otherPatient, facility, "-XP", false));
-            seedPair(c, invoice(c, visit(c, facility, externalDepartment), patient, facility, "-XK", false));
-            assign(c, 1, facility, department, otherDepartment);
-            assign(c, 1, otherFacility, externalDepartment);
-            assign(c, 2, facility, department);
+            seedPair(c, invoice(c, visit(c, coSoThanhVien, khoaThanhVien), benhNhanThanhVien, coSoThanhVien, "-D", true));
+            seedPair(c, invoice(c, visit(c, khacCoSoThanhVien, benNgoaiKhoaThanhVien), benhNhanThanhVien, coSoThanhVien, "-XF", false));
+            seedPair(c, invoice(c, visit(c, coSoThanhVien, khoaThanhVien), khacBenhNhan, coSoThanhVien, "-XP", false));
+            seedPair(c, invoice(c, visit(c, coSoThanhVien, benNgoaiKhoaThanhVien), benhNhanThanhVien, coSoThanhVien, "-XK", false));
+            assign(c, 1, coSoThanhVien, khoaThanhVien, khacKhoaThanhVien);
+            assign(c, 1, khacCoSoThanhVien, benNgoaiKhoaThanhVien);
+            assign(c, 2, coSoThanhVien, khoaThanhVien);
             execute(c, """
                     INSERT MaTranPhanQuyen (maVaiTro, phanHe, hanhDong, phamViDuLieu, duocPhep)
                     SELECT 2, 'REPORT', 'XEM', 'KHOA_PHONG', 1
@@ -97,78 +97,78 @@ class BaoCaoPhieuTaiChinhSqlServerTest {
 
     @Test
     void reconcilesReceiptsIncludingAmountAuthorAndDateBoundaries() {
-        List<Phieu> rows = REPORTS.load(query(facility, department), Loai.PHIEU_THU);
-        assertEquals(List.of(thu2, thu1), ids(rows));
-        assertVoucher(rows.get(1), "PT-", thu1, "123456.78", "Ghi chú", "Thu đợt QA");
-        assertEquals(new BigDecimal("4500.05"), rows.get(0).paid());
+        List<Phieu> cacDong = CAC_BAO_CAO.load(query(coSoThanhVien, khoaThanhVien), Loai.PHIEU_THU);
+        assertEquals(List.of(thu2, thu1), ids(cacDong));
+        assertVoucher(cacDong.get(1), "PT-", thu1, "123456.78", "Ghi chú", "Thu đợt QA");
+        assertEquals(new BigDecimal("4500.05"), cacDong.get(0).daThanhToan());
     }
 
     @Test
     void reconcilesRefundsIncludingAmountAuthorAndDateBoundaries() {
-        List<Phieu> rows = REPORTS.load(query(facility, department), Loai.PHIEU_HOAN_TRA);
-        assertEquals(List.of(hoan2, hoan1), ids(rows));
-        assertVoucher(rows.get(1), "HT-", hoan1, "4321.01", "Lý do", "Hoàn phần thu QA");
-        assertEquals(new BigDecimal("500.45"), rows.get(0).paid());
+        List<Phieu> cacDong = CAC_BAO_CAO.load(query(coSoThanhVien, khoaThanhVien), Loai.PHIEU_HOAN_TRA);
+        assertEquals(List.of(hoan2, hoan1), ids(cacDong));
+        assertVoucher(cacDong.get(1), "HT-", hoan1, "4321.01", "Lý do", "Hoàn phần thu QA");
+        assertEquals(new BigDecimal("500.45"), cacDong.get(0).daThanhToan());
     }
 
     @Test
     void separatesDepartmentsAndFacilitiesAndRejectsMismatchedDepartmentEvenInFacilityQuery() {
-        assertEquals(List.of(otherThu), ids(REPORTS.load(query(facility, otherDepartment), Loai.PHIEU_THU)));
-        assertEquals(List.of(otherHoan), ids(REPORTS.load(query(facility, otherDepartment), Loai.PHIEU_HOAN_TRA)));
-        assertEquals(List.of(externalThu), ids(REPORTS.load(query(otherFacility, externalDepartment), Loai.PHIEU_THU)));
-        assertEquals(List.of(externalHoan), ids(REPORTS.load(query(otherFacility, externalDepartment), Loai.PHIEU_HOAN_TRA)));
-        assertTrue(REPORTS.load(query(facility, externalDepartment), Loai.PHIEU_THU).isEmpty());
-        assertTrue(REPORTS.load(query(facility, externalDepartment), Loai.PHIEU_HOAN_TRA).isEmpty());
-        assertEquals(Set.of(thu1, thu2, otherThu), Set.copyOf(ids(REPORTS.load(query(facility, null), Loai.PHIEU_THU))));
-        assertEquals(Set.of(hoan1, hoan2, otherHoan), Set.copyOf(ids(REPORTS.load(query(facility, null), Loai.PHIEU_HOAN_TRA))));
+        assertEquals(List.of(khacThu), ids(CAC_BAO_CAO.load(query(coSoThanhVien, khacKhoaThanhVien), Loai.PHIEU_THU)));
+        assertEquals(List.of(khacHoan), ids(CAC_BAO_CAO.load(query(coSoThanhVien, khacKhoaThanhVien), Loai.PHIEU_HOAN_TRA)));
+        assertEquals(List.of(benNgoaiThu), ids(CAC_BAO_CAO.load(query(khacCoSoThanhVien, benNgoaiKhoaThanhVien), Loai.PHIEU_THU)));
+        assertEquals(List.of(benNgoaiHoan), ids(CAC_BAO_CAO.load(query(khacCoSoThanhVien, benNgoaiKhoaThanhVien), Loai.PHIEU_HOAN_TRA)));
+        assertTrue(CAC_BAO_CAO.load(query(coSoThanhVien, benNgoaiKhoaThanhVien), Loai.PHIEU_THU).isEmpty());
+        assertTrue(CAC_BAO_CAO.load(query(coSoThanhVien, benNgoaiKhoaThanhVien), Loai.PHIEU_HOAN_TRA).isEmpty());
+        assertEquals(Set.of(thu1, thu2, khacThu), Set.copyOf(ids(CAC_BAO_CAO.load(query(coSoThanhVien, null), Loai.PHIEU_THU))));
+        assertEquals(Set.of(hoan1, hoan2, khacHoan), Set.copyOf(ids(CAC_BAO_CAO.load(query(coSoThanhVien, null), Loai.PHIEU_HOAN_TRA))));
     }
 
     @Test
     void authorizedAdminSeesAndCanPrintOnlyVouchersOfTheSelectedDepartmentAndFacility() {
-        var first = actor(1, "ADMIN", facility, department);
-        var second = actor(1, "ADMIN", facility, otherDepartment);
-        var external = actor(1, "ADMIN", otherFacility, externalDepartment);
-        assertAuthorizedScope(first, List.of(thu2, thu1), List.of(hoan2, hoan1));
-        assertAuthorizedScope(second, List.of(otherThu), List.of(otherHoan));
-        assertAuthorizedScope(external, List.of(externalThu), List.of(externalHoan));
+        var dauTien = actor(1, "ADMIN", coSoThanhVien, khoaThanhVien);
+        var thuHai = actor(1, "ADMIN", coSoThanhVien, khacKhoaThanhVien);
+        var benNgoai = actor(1, "ADMIN", khacCoSoThanhVien, benNgoaiKhoaThanhVien);
+        assertAuthorizedScope(dauTien, List.of(thu2, thu1), List.of(hoan2, hoan1));
+        assertAuthorizedScope(thuHai, List.of(khacThu), List.of(khacHoan));
+        assertAuthorizedScope(benNgoai, List.of(benNgoaiThu), List.of(benNgoaiHoan));
     }
 
     @Test
     void viewOnlyGrantDeniesPrintAndExport() {
-        var reader = actor(2, "DOCTOR", facility, department);
-        var reports = service(reader);
-        assertEquals(List.of(thu2, thu1), ids(reports.xem(reader, FROM, TO, Loai.PHIEU_THU)));
-        assertEquals(List.of(hoan2, hoan1), ids(reports.xem(reader, FROM, TO, Loai.PHIEU_HOAN_TRA)));
-        assertTrue(assertThrows(SecurityException.class, () -> reports.kiemTraIn(reader))
+        var boDoc = actor(2, "DOCTOR", coSoThanhVien, khoaThanhVien);
+        var cacBaoCao = service(boDoc);
+        assertEquals(List.of(thu2, thu1), ids(cacBaoCao.xem(boDoc, TU_THANH_VIEN, DEN, Loai.PHIEU_THU)));
+        assertEquals(List.of(hoan2, hoan1), ids(cacBaoCao.xem(boDoc, TU_THANH_VIEN, DEN, Loai.PHIEU_HOAN_TRA)));
+        assertTrue(assertThrows(SecurityException.class, () -> cacBaoCao.kiemTraIn(boDoc))
                 .getMessage().contains("quyền in"));
-        assertTrue(assertThrows(SecurityException.class, () -> reports.kiemTraXuat(reader))
+        assertTrue(assertThrows(SecurityException.class, () -> cacBaoCao.kiemTraXuat(boDoc))
                 .getMessage().contains("quyền xuất"));
     }
 
     @Test
     void deniesViewAndPrintForMismatchedSessionOrUnassignedWorkScope() {
-        var session = actor(2, "DOCTOR", facility, department);
-        var changedDepartment = new PhanQuyenNguCanh(2, 2, "DOCTOR", facility, otherDepartment, session.sessionId());
-        var changedFacility = new PhanQuyenNguCanh(2, 2, "DOCTOR", otherFacility, externalDepartment, session.sessionId());
-        assertUnauthorized(service(session), changedDepartment);
-        assertUnauthorized(service(session), changedFacility);
-        assertUnauthorized(service(session), actor(2, "DOCTOR", facility, department));
-        assertUnauthorized(service(changedDepartment), changedDepartment);
-        assertUnauthorized(service(changedFacility), changedFacility);
+        var phien = actor(2, "DOCTOR", coSoThanhVien, khoaThanhVien);
+        var daDoiKhoa = new PhanQuyenNguCanh(2, 2, "DOCTOR", coSoThanhVien, khacKhoaThanhVien, phien.idPhien());
+        var daDoiCoSo = new PhanQuyenNguCanh(2, 2, "DOCTOR", khacCoSoThanhVien, benNgoaiKhoaThanhVien, phien.idPhien());
+        assertUnauthorized(service(phien), daDoiKhoa);
+        assertUnauthorized(service(phien), daDoiCoSo);
+        assertUnauthorized(service(phien), actor(2, "DOCTOR", coSoThanhVien, khoaThanhVien));
+        assertUnauthorized(service(daDoiKhoa), daDoiKhoa);
+        assertUnauthorized(service(daDoiCoSo), daDoiCoSo);
     }
 
     @Test
     void losingViewGrantAlsoDeniesPrintEvenWhenPrintIsGranted() throws SQLException {
-        var admin = actor(1, "ADMIN", facility, department);
-        var reports = service(admin);
-        assertDoesNotThrow(() -> reports.kiemTraIn(admin));
+        var quanTri = actor(1, "ADMIN", coSoThanhVien, khoaThanhVien);
+        var cacBaoCao = service(quanTri);
+        assertDoesNotThrow(() -> cacBaoCao.kiemTraIn(quanTri));
         try (Connection c = SqlConnection.getConnection()) {
             execute(c, """
                     UPDATE MaTranPhanQuyen SET duocPhep=0
                     WHERE maVaiTro=1 AND phanHe='REPORT' AND hanhDong='XEM' AND isDeleted=0
                     """);
             try {
-                assertUnauthorized(reports, admin);
+                assertUnauthorized(cacBaoCao, quanTri);
             } finally {
                 execute(c, """
                         UPDATE MaTranPhanQuyen SET duocPhep=1
@@ -179,26 +179,26 @@ class BaoCaoPhieuTaiChinhSqlServerTest {
     }
 
     private static void assertAuthorizedScope(PhanQuyenNguCanh actor, List<Integer> receipts, List<Integer> refunds) {
-        var reports = service(actor);
-        assertEquals(receipts, ids(reports.xem(actor, FROM, TO, Loai.PHIEU_THU)));
-        assertEquals(refunds, ids(reports.xem(actor, FROM, TO, Loai.PHIEU_HOAN_TRA)));
-        assertDoesNotThrow(() -> reports.kiemTraIn(actor));
+        var cacBaoCao = service(actor);
+        assertEquals(receipts, ids(cacBaoCao.xem(actor, TU_THANH_VIEN, DEN, Loai.PHIEU_THU)));
+        assertEquals(refunds, ids(cacBaoCao.xem(actor, TU_THANH_VIEN, DEN, Loai.PHIEU_HOAN_TRA)));
+        assertDoesNotThrow(() -> cacBaoCao.kiemTraIn(actor));
     }
 
     private static void assertUnauthorized(BaoCaoPhieuTaiChinhDichVu reports, PhanQuyenNguCanh actor) {
-        assertThrows(SecurityException.class, () -> reports.xem(actor, FROM, TO, Loai.PHIEU_THU));
-        assertThrows(SecurityException.class, () -> reports.xem(actor, FROM, TO, Loai.PHIEU_HOAN_TRA));
+        assertThrows(SecurityException.class, () -> reports.xem(actor, TU_THANH_VIEN, DEN, Loai.PHIEU_THU));
+        assertThrows(SecurityException.class, () -> reports.xem(actor, TU_THANH_VIEN, DEN, Loai.PHIEU_HOAN_TRA));
         assertThrows(SecurityException.class, () -> reports.kiemTraIn(actor));
     }
 
     private static BaoCaoPhieuTaiChinhDichVu service(PhanQuyenNguCanh actor) {
-        var session = new ActiveSession(actor.sessionId(), actor.employeeId(), actor.roleId(),
-                actor.roleCode(), actor.facilityId(), actor.departmentId(), true, true, true);
-        var connections = new JdbcConnectionProvider(new JdbcGiaoDichQuanLy());
-        var access = new PhanQuyenDichVu(
-                id -> id.equals(session.sessionId()) ? Optional.of(session) : Optional.empty(),
-                new NhanVienRepository(connections), new HeThongRepository(connections));
-        return new BaoCaoPhieuTaiChinhDichVu(REPORTS, access::evaluate);
+        var phien = new ActiveSession(actor.idPhien(), actor.idNhanVien(), actor.idVaiTro(),
+                actor.maVaiTro(), actor.idCoSo(), actor.idKhoa(), true, true, true);
+        var nguonKetNoi = new JdbcConnectionProvider(new JdbcGiaoDichQuanLy());
+        var truyCap = new PhanQuyenDichVu(
+                id -> id.equals(phien.idPhien()) ? Optional.of(phien) : Optional.empty(),
+                new NhanVienRepository(nguonKetNoi), new HeThongRepository(nguonKetNoi));
+        return new BaoCaoPhieuTaiChinhDichVu(CAC_BAO_CAO, truyCap::evaluate);
     }
 
     private static PhanQuyenNguCanh actor(int id, String role, int facility, int department) {
@@ -207,8 +207,8 @@ class BaoCaoPhieuTaiChinhSqlServerTest {
 
     private static void assign(Connection c, int employee, int facility, int... departments) throws SQLException {
         execute(c, "INSERT PhanQuyenCoSo (maNhanVien, maCoSo) VALUES (?, ?)", employee, facility);
-        for (int department : departments) {
-            execute(c, "INSERT NhanVienKhoa (maNhanVien, maKhoa) VALUES (?, ?)", employee, department);
+        for (int khoa : departments) {
+            execute(c, "INSERT NhanVienKhoa (maNhanVien, maKhoa) VALUES (?, ?)", employee, khoa);
         }
     }
 
@@ -223,21 +223,21 @@ class BaoCaoPhieuTaiChinhSqlServerTest {
 
     private static void assertVoucher(Phieu row, String prefix, int id, String amount, String label, String detail) {
         assertAll(
-                () -> assertEquals(prefix + id, row.code()),
-                () -> assertEquals(visit, row.visitId()),
-                () -> assertEquals(TAG + "-I", row.details().get("Số hóa đơn")),
-                () -> assertEquals(TAG + "-P", row.patientCode()),
-                () -> assertEquals("Khoa A1", row.department()),
-                () -> assertEquals("CHUYEN_KHOAN", row.status()),
-                () -> assertFalse(row.author().isBlank()),
-                () -> assertEquals(FROM, row.date()),
-                () -> assertEquals(new BigDecimal("250000.00"), row.amount()),
-                () -> assertEquals(new BigDecimal(amount), row.paid()),
-                () -> assertEquals(detail, row.details().get(label)));
+                () -> assertEquals(prefix + id, row.ma()),
+                () -> assertEquals(luotKhamThanhVien, row.idLuotKham()),
+                () -> assertEquals(NHAN + "-I", row.chiTiet().get("Số hóa đơn")),
+                () -> assertEquals(NHAN + "-P", row.maBenhNhan()),
+                () -> assertEquals("Khoa A1", row.khoa()),
+                () -> assertEquals("CHUYEN_KHOAN", row.trangThai()),
+                () -> assertFalse(row.nguoiTao().isBlank()),
+                () -> assertEquals(TU_THANH_VIEN, row.ngay()),
+                () -> assertEquals(new BigDecimal("250000.00"), row.soTien()),
+                () -> assertEquals(new BigDecimal(amount), row.daThanhToan()),
+                () -> assertEquals(detail, row.chiTiet().get(label)));
     }
 
     private static TruyVan query(int facility, Integer department) {
-        return new TruyVan(FROM, TO, facility, department);
+        return new TruyVan(TU_THANH_VIEN, DEN, facility, department);
     }
 
     private static List<Integer> ids(List<Phieu> rows) {
@@ -252,13 +252,13 @@ class BaoCaoPhieuTaiChinhSqlServerTest {
         return insert(c, """
                 INSERT BenhNhan (maBenhNhanFormat, ho, ten, ngaySinh) OUTPUT INSERTED.id
                 VALUES (?, N'Bệnh nhân', N'Kiểm thử', '1980-01-01')
-                """, TAG + suffix);
+                """, NHAN + suffix);
     }
 
     private static int visit(Connection c, int facility, int department) throws SQLException {
         return insert(c, """
                 INSERT LuotKham (maBenhNhan, maCoSo, maKhoa) OUTPUT INSERTED.id VALUES (?, ?, ?)
-                """, patient, facility, department);
+                """, benhNhanThanhVien, facility, department);
     }
 
     private static int invoice(Connection c, int visit, int patient, int facility, String suffix, boolean deleted)
@@ -266,12 +266,12 @@ class BaoCaoPhieuTaiChinhSqlServerTest {
         return insert(c, """
                 INSERT HoaDon (soHoaDon, maLuotKham, maBenhNhan, maCoSo, tongTien, isDeleted)
                 OUTPUT INSERTED.id VALUES (?, ?, ?, ?, 250000, ?)
-                """, TAG + suffix, visit, patient, facility, deleted);
+                """, NHAN + suffix, visit, patient, facility, deleted);
     }
 
     private static void seedPair(Connection c, int invoice) throws SQLException {
-        voucher(c, Loai.PHIEU_THU, invoice, FROM, "1.00", false);
-        voucher(c, Loai.PHIEU_HOAN_TRA, invoice, FROM, "1.00", false);
+        voucher(c, Loai.PHIEU_THU, invoice, TU_THANH_VIEN, "1.00", false);
+        voucher(c, Loai.PHIEU_HOAN_TRA, invoice, TU_THANH_VIEN, "1.00", false);
     }
 
     private static int voucher(Connection c, Loai type, int invoice, LocalDateTime date, String amount,
@@ -295,9 +295,9 @@ class BaoCaoPhieuTaiChinhSqlServerTest {
             for (int i = 0; i < args.length; i++) {
                 stmt.setObject(i + 1, args[i]);
             }
-            try (var rs = stmt.executeQuery()) {
-                assertTrue(rs.next());
-                return rs.getInt(1);
+            try (var ketQuaTruyVan = stmt.executeQuery()) {
+                assertTrue(ketQuaTruyVan.next());
+                return ketQuaTruyVan.getInt(1);
             }
         }
     }

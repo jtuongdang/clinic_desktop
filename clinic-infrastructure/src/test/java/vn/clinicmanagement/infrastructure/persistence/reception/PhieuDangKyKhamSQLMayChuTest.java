@@ -13,34 +13,34 @@ import static org.junit.jupiter.api.Assertions.*;
 class PhieuDangKyKhamSQLMayChuTest {
     @Test void giaChotKhongDoiKhiSuaDanhMucVaGioiHanPhamVi() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean("clinic.print.sql"));
-        try(Connection connection=SqlConnection.getConnection()) {
-            connection.setAutoCommit(false);
-            var transactions=new JdbcGiaoDichQuanLy();
-            Field field=JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection");field.setAccessible(true);
-            @SuppressWarnings("unchecked") ThreadLocal<Connection> current=(ThreadLocal<Connection>)field.get(transactions);
-            current.set(connection);
+        try(Connection ketNoi=SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            var quanLyGiaoDich=new JdbcGiaoDichQuanLy();
+            Field truong=JdbcGiaoDichQuanLy.class.getDeclaredField("hienTaiKetNoi");truong.setAccessible(true);
+            @SuppressWarnings("unchecked") ThreadLocal<Connection> hienTai=(ThreadLocal<Connection>)truong.get(quanLyGiaoDich);
+            hienTai.set(ketNoi);
             try {
-                int room,dept,facility;
-                try(Statement s=connection.createStatement();ResultSet rs=s.executeQuery("SELECT TOP 1 r.id,r.maKhoa,k.maCoSo FROM PhongKham r JOIN Khoa k ON k.id=r.maKhoa WHERE r.isDeleted=0 AND r.hoatDong=1 AND k.isDeleted=0")){
-                    assertTrue(rs.next());room=rs.getInt(1);dept=rs.getInt(2);facility=rs.getInt(3);
+                int phong,dept,coSo;
+                try(Statement s=ketNoi.createStatement();ResultSet ketQuaTruyVan=s.executeQuery("SELECT TOP 1 r.id,r.maKhoa,k.maCoSo FROM PhongKham r JOIN Khoa k ON k.id=r.maKhoa WHERE r.isDeleted=0 AND r.hoatDong=1 AND k.isDeleted=0")){
+                    assertTrue(ketQuaTruyVan.next());phong=ketQuaTruyVan.getInt(1);dept=ketQuaTruyVan.getInt(2);coSo=ketQuaTruyVan.getInt(3);
                 }
-                String unique=UUID.randomUUID().toString().substring(0,8);
-                int patient=insert(connection,"INSERT INTO BenhNhan (maBenhNhanFormat,ho,ten,ngaySinh,gioiTinh) OUTPUT INSERTED.id VALUES ('TEST-PRINT-"+unique+"',N'Kiểm thử',N'Phiếu','1999-01-01','M')");
-                int service=insert(connection,"INSERT INTO DanhMucDichVu (maDichVu,tenDichVu,loaiDichVu,donGia) OUTPUT INSERTED.id VALUES ('PRINT-"+unique+"',N'Dịch vụ thử nghiệm','KHAM',80000)");
-                var provider=new JdbcConnectionProvider(transactions);
-                var visits=new TiepDonHangDoiRepository(provider);
-                var visit=visits.registerVisit(patient,facility,dept,room,service,"Khám bệnh","Kiểm thử",DoiTuongKham.THU_PHI,false,1);
-                try(PreparedStatement ps=connection.prepareStatement("UPDATE DanhMucDichVu SET donGia=120000,tenDichVu=N'Đã đổi tên thử nghiệm' WHERE id=?")){ps.setInt(1,service);ps.executeUpdate();}
-                var repository=new PhieuDangKyKhamRepository(provider);
-                var slip=repository.getByVisit(visit.getId(),facility,dept).orElseThrow();
-                assertEquals(0,new BigDecimal("80000").compareTo(slip.total()));
-                assertEquals("Dịch vụ thử nghiệm",slip.services().get(0).name());
-                assertNull(slip.collectorName()); assertNull(slip.collectedAt());
-                assertTrue(repository.getByVisit(visit.getId(),facility+10000,dept).isEmpty());
-                assertTrue(repository.getByVisit(visit.getId(),facility,dept+10000).isEmpty());
-                var oldVisit=visits.registerVisit(patient,facility,dept,room,"Khám bệnh","",DoiTuongKham.THU_PHI,false,1);
-                assertNull(repository.getByVisit(oldVisit.getId(),facility,dept).orElseThrow().total());
-            } finally {connection.rollback();current.remove();}
+                String duyNhat=UUID.randomUUID().toString().substring(0,8);
+                int benhNhan=insert(ketNoi,"INSERT INTO BenhNhan (maBenhNhanFormat,ho,ten,ngaySinh,gioiTinh) OUTPUT INSERTED.id VALUES ('TEST-PRINT-"+duyNhat+"',N'Kiểm thử',N'Phiếu','1999-01-01','M')");
+                int dichVu=insert(ketNoi,"INSERT INTO DanhMucDichVu (maDichVu,tenDichVu,loaiDichVu,donGia) OUTPUT INSERTED.id VALUES ('PRINT-"+duyNhat+"',N'Dịch vụ thử nghiệm','KHAM',80000)");
+                var nhaCungCap=new JdbcConnectionProvider(quanLyGiaoDich);
+                var cacLuotKham=new TiepDonHangDoiRepository(nhaCungCap);
+                var luotKham=cacLuotKham.registerVisit(benhNhan,coSo,dept,phong,dichVu,"Khám bệnh","Kiểm thử",DoiTuongKham.THU_PHI,false,1);
+                try(PreparedStatement lenhTruyVan=ketNoi.prepareStatement("UPDATE DanhMucDichVu SET donGia=120000,tenDichVu=N'Đã đổi tên thử nghiệm' WHERE id=?")){lenhTruyVan.setInt(1,dichVu);lenhTruyVan.executeUpdate();}
+                var khoLuuTru=new PhieuDangKyKhamRepository(nhaCungCap);
+                var phieu=khoLuuTru.getByVisit(luotKham.getId(),coSo,dept).orElseThrow();
+                assertEquals(0,new BigDecimal("80000").compareTo(phieu.total()));
+                assertEquals("Dịch vụ thử nghiệm",phieu.services().get(0).name());
+                assertNull(phieu.collectorName()); assertNull(phieu.collectedAt());
+                assertTrue(khoLuuTru.getByVisit(luotKham.getId(),coSo+10000,dept).isEmpty());
+                assertTrue(khoLuuTru.getByVisit(luotKham.getId(),coSo,dept+10000).isEmpty());
+                var cuLuotKham=cacLuotKham.registerVisit(benhNhan,coSo,dept,phong,"Khám bệnh","",DoiTuongKham.THU_PHI,false,1);
+                assertNull(khoLuuTru.getByVisit(cuLuotKham.getId(),coSo,dept).orElseThrow().total());
+            } finally {ketNoi.rollback();hienTai.remove();}
         }
     }
     private static int insert(Connection c,String sql)throws SQLException {try(Statement s=c.createStatement();ResultSet r=s.executeQuery(sql)){r.next();return r.getInt(1);}}

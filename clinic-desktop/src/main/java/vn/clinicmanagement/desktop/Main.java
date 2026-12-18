@@ -29,19 +29,19 @@ public final class Main {
 
         // Khởi chạy cửa sổ đăng nhập trên Swing Event Dispatch Thread (EDT)
         SwingUtilities.invokeLater(() -> {
-            DangNhapBieuMau loginForm = new DangNhapBieuMau();
-            loginForm.setVisible(true);
+            DangNhapBieuMau dangNhapBieuMau = new DangNhapBieuMau();
+            dangNhapBieuMau.setVisible(true);
         });
     }
 
     // Cấu hình giao diện và hiển thị
     static void configureLookAndFeel(String flatLafClassName) {
         try {
-            Class<?> flatLafClass = Class.forName(flatLafClassName);
-            flatLafClass.getMethod("setup").invoke(null);
+            Class<?> lopGiaoDienFlatLaf = Class.forName(flatLafClassName);
+            lopGiaoDienFlatLaf.getMethod("setup").invoke(null);
         } catch (InvocationTargetException setupFailure) {
-            if (setupFailure.getCause() instanceof Error fatalFailure) {
-                throw fatalFailure;
+            if (setupFailure.getCause() instanceof Error loiNghiemTrong) {
+                throw loiNghiemTrong;
             }
             installSystemLookAndFeel();
         } catch (ReflectiveOperationException | NoClassDefFoundError unavailableFlatLaf) {

@@ -1,7 +1,7 @@
 package vn.clinicmanagement.application.examination.complete;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 import vn.clinicmanagement.domain.common.enums.HinhThucDieuTri;
 import vn.clinicmanagement.domain.common.enums.HuongXuTri;
@@ -12,8 +12,8 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record CompleteKhamCommand(
-        int visitId,
-        int doctorId,
+        int idLuotKham,
+        int idBacSi,
         KetQuaDieuTri ketQuaDieuTri,
         HuongXuTri huongXuTri,
         String loiDanBacSi,
@@ -26,9 +26,9 @@ public record CompleteKhamCommand(
         String huongDieuTri,
         /** Số ngày nghỉ hưởng BHXH (khi xử trí Cấp giấy tờ). */
         Integer soNgayNghiHuongBHXH,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext,
-        Integer targetDepartmentId, String referralDestination, String referralReason) implements Command<CompleteKhamBienNhan> {
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan,
+        Integer idKhoaDichDen, String noiChuyenDen, String lyDoChuyenTuyen) implements Command<CompleteKhamBienNhan> {
 
     public CompleteKhamCommand(int visitId, int doctorId, KetQuaDieuTri result, HuongXuTri direction,
             String instructions, LocalDate reexam, LocalDateTime time, HinhThucDieuTri type,
@@ -37,9 +37,9 @@ public record CompleteKhamCommand(
     }
 
     public CompleteKhamCommand withDestination(Integer departmentId, String destination, String reason) {
-        return new CompleteKhamCommand(visitId, doctorId, ketQuaDieuTri, huongXuTri, loiDanBacSi,
+        return new CompleteKhamCommand(idLuotKham, idBacSi, ketQuaDieuTri, huongXuTri, loiDanBacSi,
                 ngayHenTaiKham, thoiGianXuTri, hinhThucDieuTri, huongDieuTri, soNgayNghiHuongBHXH,
-                authorizationContext, auditActorContext, departmentId, destination, reason);
+                nguCanhPhanQuyen, nguCanhTacNhanKiemToan, departmentId, destination, reason);
     }
 
     public CompleteKhamCommand(int visitId, int doctorId, PhanQuyenNguCanh authorizationContext) {
@@ -50,7 +50,7 @@ public record CompleteKhamCommand(
                                HuongXuTri huongXuTri, String loiDanBacSi, LocalDate ngayHenTaiKham,
                                PhanQuyenNguCanh authorizationContext) {
         this(visitId, doctorId, ketQuaDieuTri, huongXuTri, loiDanBacSi, ngayHenTaiKham,
-                null, null, null, null, authorizationContext, createAuditActor(authorizationContext));
+                null, null, null, null, authorizationContext, taoTacNhanKiemToan(authorizationContext));
     }
 
     public CompleteKhamCommand(int visitId, int doctorId, KetQuaDieuTri ketQuaDieuTri,
@@ -67,17 +67,17 @@ public record CompleteKhamCommand(
                                PhanQuyenNguCanh authorizationContext) {
         this(visitId, doctorId, ketQuaDieuTri, huongXuTri, loiDanBacSi, ngayHenTaiKham,
                 thoiGianXuTri, hinhThucDieuTri, huongDieuTri, soNgayNghiHuongBHXH,
-                authorizationContext, createAuditActor(authorizationContext));
+                authorizationContext, taoTacNhanKiemToan(authorizationContext));
     }
 
-    private static KiemToanTacNhanNguCanh createAuditActor(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(
-                        context.employeeId(),
-                        context.roleId(),
-                        context.roleCode(),
-                        context.facilityId(),
-                        context.departmentId(),
+                        context.idNhanVien(),
+                        context.idVaiTro(),
+                        context.maVaiTro(),
+                        context.idCoSo(),
+                        context.idKhoa(),
                         null,
                         UUID.randomUUID())
                 : null;

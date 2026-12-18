@@ -7,7 +7,7 @@ import vn.clinicmanagement.application.common.Command;
  * Yêu cầu thẩm quyền ADMIN, mã phòng duy nhất, tên không rỗng.
  */
 public class CreatePhongCommand implements Command<CreatePhongBienNhan> {
-    private final String currentUserRole;
+    private final String hienTaiVaiTroNguoiDung;
     private final String maPhong;
     private final String tenPhong;
     private final int maKhoa;
@@ -17,7 +17,7 @@ public class CreatePhongCommand implements Command<CreatePhongBienNhan> {
 
     public CreatePhongCommand(String currentUserRole, String maPhong, String tenPhong,
                              int maKhoa, int maCoSo, String loaiPhong, String viTri) {
-        this.currentUserRole = currentUserRole;
+        this.hienTaiVaiTroNguoiDung = currentUserRole;
         this.maPhong = maPhong;
         this.tenPhong = tenPhong;
         this.maKhoa = maKhoa;
@@ -39,12 +39,12 @@ public class CreatePhongCommand implements Command<CreatePhongBienNhan> {
         this("ADMIN", maPhong, tenPhong, maKhoa, maCoSo, loaiPhong, viTri);
     }
 
-    public String getCurrentUserRole() { return currentUserRole; }
-    public String currentUserRole() { return currentUserRole; }
-    public String getActorRole() { return currentUserRole; }
-    public String actorRole() { return currentUserRole; }
-    public String getRole() { return currentUserRole; }
-    public String role() { return currentUserRole; }
+    public String getCurrentUserRole() { return hienTaiVaiTroNguoiDung; }
+    public String currentUserRole() { return hienTaiVaiTroNguoiDung; }
+    public String getActorRole() { return hienTaiVaiTroNguoiDung; }
+    public String actorRole() { return hienTaiVaiTroNguoiDung; }
+    public String getRole() { return hienTaiVaiTroNguoiDung; }
+    public String role() { return hienTaiVaiTroNguoiDung; }
 
     public String getMaPhong() { return maPhong; }
     public String maPhong() { return maPhong; }

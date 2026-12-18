@@ -21,12 +21,12 @@ class KiemToanThucTheBatBienTest {
     }
 
     private static void assertLifecycleMutationRejected(Supplier<? extends BaseEntity<Integer>> factory) {
-        BaseEntity<Integer> entity = factory.get();
+        BaseEntity<Integer> thucThe = factory.get();
 
-        assertThrows(UnsupportedOperationException.class, () -> entity.markAsUpdated(1));
-        assertThrows(UnsupportedOperationException.class, () -> entity.softDelete(1));
-        assertThrows(UnsupportedOperationException.class, entity::restore);
-        assertThrows(UnsupportedOperationException.class, () -> entity.setDeleted(true));
-        assertFalse(entity.isDeleted());
+        assertThrows(UnsupportedOperationException.class, () -> thucThe.markAsUpdated(1));
+        assertThrows(UnsupportedOperationException.class, () -> thucThe.softDelete(1));
+        assertThrows(UnsupportedOperationException.class, thucThe::restore);
+        assertThrows(UnsupportedOperationException.class, () -> thucThe.setDeleted(true));
+        assertFalse(thucThe.isDeleted());
     }
 }

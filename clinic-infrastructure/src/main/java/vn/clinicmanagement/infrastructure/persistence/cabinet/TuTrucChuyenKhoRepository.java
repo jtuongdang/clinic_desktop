@@ -1,7 +1,12 @@
 package vn.clinicmanagement.infrastructure.persistence.cabinet;
 
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.cabinet.TuTrucConnection.*;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
@@ -17,318 +22,318 @@ import java.util.*;
 
 /** Vòng đời phiếu chuyển kho / nhập bù tủ trực (lập yêu cầu, duyệt, xuất FEFO, nhận, hủy, đảo giao dịch). */
 final class TuTrucChuyenKhoRepository {
-    private final JdbcConnectionProvider connections;
-    private final JdbcGiaoDichQuanLy transactions;
-    private final KiemToanWriteConnection audit;
-    private final TuTrucRepository owner;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
+    private final JdbcGiaoDichQuanLy quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final TuTrucRepository chuSoHuuThanhVien;
 
     TuTrucChuyenKhoRepository(JdbcConnectionProvider connections, JdbcGiaoDichQuanLy transactions,
                               KiemToanWriteConnection audit, TuTrucRepository owner) {
-        this.connections = connections;
-        this.transactions = transactions;
-        this.audit = audit;
-        this.owner = owner;
+        this.nguonKetNoiThanhVien = connections;
+        this.quanLyGiaoDichThanhVien = transactions;
+        this.kiemToanThanhVien = audit;
+        this.chuSoHuuThanhVien = owner;
     }
 
     KetQua<String> requestReplenishment(YeuCau request) {
-        var context = request == null ? null : request.context();
-        if (!owner.isAuthorized(context, HanhDongQuyen.TAO))
+        var nguCanh = request == null ? null : request.nguCanh();
+        if (!chuSoHuuThanhVien.isAuthorized(nguCanh, HanhDongQuyen.TAO))
             return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền lập phiếu nhập bù.");
-        if (request.cabinetId() <= 0 || request.sourceWarehouseId() <= 0 || request.lines().isEmpty()
-                || request.operationKey() == null
-                || request.lines().stream().anyMatch(l -> l == null || l.itemId() <= 0 || l.quantity() == null
-                    || l.quantity().signum() <= 0 || l.quantity().scale() > 4 || l.quantity().precision() > 18)
-                || request.lines().stream().anyMatch(l -> l.claims().stream().anyMatch(cl -> cl == null || cl.demandId() <= 0 || cl.quantity() == null || cl.quantity().signum() <= 0 || cl.quantity().scale() > 4)
-                    || l.claims().stream().map(ClaimNhuCau::demandId).distinct().count() != l.claims().size()
-                    || l.claims().stream().map(ClaimNhuCau::quantity).reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(l.quantity()) > 0)
-                || request.lines().stream().map(DongYeuCau::itemId).distinct().count() != request.lines().size()
-                || (request.note() != null && request.note().length() > 400))
+        if (request.idTuTruc() <= 0 || request.idKhoNguon() <= 0 || request.cacDong().isEmpty()
+                || request.maThaoTac() == null
+                || request.cacDong().stream().anyMatch(l -> l == null || l.idMatHang() <= 0 || l.soLuong() == null
+                    || l.soLuong().signum() <= 0 || l.soLuong().scale() > 4 || l.soLuong().precision() > 18)
+                || request.cacDong().stream().anyMatch(l -> l.yeuCau().stream().anyMatch(cl -> cl == null || cl.idNhuCau() <= 0 || cl.soLuong() == null || cl.soLuong().signum() <= 0 || cl.soLuong().scale() > 4)
+                    || l.yeuCau().stream().map(ClaimNhuCau::idNhuCau).distinct().count() != l.yeuCau().size()
+                    || l.yeuCau().stream().map(ClaimNhuCau::soLuong).reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(l.soLuong()) > 0)
+                || request.cacDong().stream().map(DongYeuCau::idMatHang).distinct().count() != request.cacDong().size()
+                || (request.ghiChu() != null && request.ghiChu().length() > 400))
             return KetQua.failure("INVALID", "Kiểm tra kho cấp, tủ nhận, số lượng và ghi chú (tối đa 400 ký tự).");
-        int departmentId = request.departmentId();
-        return transactions.inTransaction(() -> {
-            var supply = owner.getSupplyWarehouses(context.facilityId());
-            if (!owner.replenishmentCabinetMapped(context, request.cabinetId(), departmentId)
-                    || supply.stream().noneMatch(k -> k.id() == request.sourceWarehouseId()))
+        int maKhoa2 = request.idKhoa();
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            var vatTu = chuSoHuuThanhVien.layDanhSachKhoCapVatTu(nguCanh.idCoSo());
+            if (!chuSoHuuThanhVien.replenishmentCabinetMapped(nguCanh, request.idTuTruc(), maKhoa2)
+                    || vatTu.stream().noneMatch(k -> k.id() == request.idKhoNguon()))
                 return KetQua.failure("SCOPE", "Kiểm tra kho cấp trong cơ sở hiện tại và quyền lập phiếu cho khoa của tủ trực.");
-            String code = "NB-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
-            try (var lease = connections.acquire()) {
-                var connection = lease.connection();
+            String ma = "NB-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+                var ketNoi = phienMuonKetNoi.connection();
                 String payload = requestPayload(request);
-                String findExisting = """
+                String timHienCo = """
                         SELECT p.maPhieuXuat,p.payloadHash,t.maCoSo,t.maKhoa,x.maKhoXuat,x.maKhoNhan
                         FROM dbo.TuTrucChuyenKhoThaoTac p WITH (UPDLOCK, HOLDLOCK)
                         JOIN dbo.TuTrucChuyenKho t ON t.maPhieuXuat=p.maPhieuXuat
                         JOIN dbo.PhieuXuatKho x ON x.id=p.maPhieuXuat
                         WHERE p.operationKey=? AND p.hanhDong='CREATE'
                         """;
-                try (var ps = connection.prepareStatement(findExisting)) {
-                    ps.setObject(1, request.operationKey());
-                    try (var rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            if (!Objects.equals(rs.getString(2), fingerprint(payload)) || rs.getInt(3) != context.facilityId() || rs.getInt(4) != departmentId
-                                    || rs.getInt(5) != request.sourceWarehouseId() || rs.getInt(6) != request.cabinetId())
+                try (var lenhTruyVan = ketNoi.prepareStatement(timHienCo)) {
+                    lenhTruyVan.setObject(1, request.maThaoTac());
+                    try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                        if (ketQuaTruyVan.next()) {
+                            if (!Objects.equals(ketQuaTruyVan.getString(2), fingerprint(payload)) || ketQuaTruyVan.getInt(3) != nguCanh.idCoSo() || ketQuaTruyVan.getInt(4) != maKhoa2
+                                    || ketQuaTruyVan.getInt(5) != request.idKhoNguon() || ketQuaTruyVan.getInt(6) != request.idTuTruc())
                                 return KetQua.failure("IDEMPOTENCY_CONFLICT", "Mã thao tác đã dùng cho nội dung khác. Tải lại danh sách phiếu.");
-                            if (!sameRequestedLines(connection, rs.getInt(1), request.lines()))
+                            if (!sameRequestedLines(ketNoi, ketQuaTruyVan.getInt(1), request.cacDong()))
                                 return KetQua.failure("IDEMPOTENCY_CONFLICT", "Mã thao tác đã dùng cho nội dung khác. Tải lại danh sách phiếu.");
-                            return KetQua.success(ticketCode(connection, rs.getInt(1)));
+                            return KetQua.success(ticketCode(ketNoi, ketQuaTruyVan.getInt(1)));
                         }
                     }
                 }
-                String activeSupply = "SELECT i.id FROM Item i WITH (HOLDLOCK) WHERE i.id=? AND i.isDeleted=0 "
+                String hoatDongVatTu = "SELECT i.id FROM Item i WITH (HOLDLOCK) WHERE i.id=? AND i.isDeleted=0 "
                         + "AND i.hoatDong=1 AND i.loaiItem IN ('VAT_TU','HOA_CHAT')";
-                try (var ps = connection.prepareStatement(activeSupply)) {
-                    for (var input : request.lines()) {
-                        ps.setInt(1, input.itemId());
-                        try (var rs = ps.executeQuery()) {
-                            if (!rs.next()) return KetQua.failure("ITEM", "Chỉ nhập bù hóa chất hoặc vật tư đang hoạt động.");
+                try (var lenhTruyVan = ketNoi.prepareStatement(hoatDongVatTu)) {
+                    for (var dauVao : request.cacDong()) {
+                        lenhTruyVan.setInt(1, dauVao.idMatHang());
+                        try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                            if (!ketQuaTruyVan.next()) return KetQua.failure("ITEM", "Chỉ nhập bù hóa chất hoặc vật tư đang hoạt động.");
                         }
                     }
                 }
                 int id;
-                String insert = "INSERT INTO PhieuXuatKho(soPhieuXuat,maKhoXuat,maKhoNhan,loaiXuat,trangThaiNoiBo,tongTien,ghiChu,createdBy) "
+                String chen = "INSERT INTO PhieuXuatKho(soPhieuXuat,maKhoXuat,maKhoNhan,loaiXuat,trangThaiNoiBo,tongTien,ghiChu,createdBy) "
                         + "OUTPUT INSERTED.id VALUES(?,?,?,'CHUYEN_KHO','CHO_DUYET',0,?,?)";
-                try (var ps = connection.prepareStatement(insert)) {
-                    ps.setString(1, code); ps.setInt(2, request.sourceWarehouseId()); ps.setInt(3, request.cabinetId());
-                    ps.setString(4, "Nhập bù tủ trực" + (request.note() == null || request.note().isBlank() ? "" : "; " + request.note().trim()));
-                    ps.setInt(5, context.employeeId());
-                    try (var rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("Missing inserted ID"); id = rs.getInt(1); }
+                try (var lenhTruyVan = ketNoi.prepareStatement(chen)) {
+                    lenhTruyVan.setString(1, ma); lenhTruyVan.setInt(2, request.idKhoNguon()); lenhTruyVan.setInt(3, request.idTuTruc());
+                    lenhTruyVan.setString(4, "Nhập bù tủ trực" + (request.ghiChu() == null || request.ghiChu().isBlank() ? "" : "; " + request.ghiChu().trim()));
+                    lenhTruyVan.setInt(5, nguCanh.idNhanVien());
+                    try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { if (!ketQuaTruyVan.next()) throw new SQLException("Missing inserted ID"); id = ketQuaTruyVan.getInt(1); }
                 }
-                try (var ps = connection.prepareStatement("INSERT INTO TuTrucChuyenKho(maPhieuXuat,maCoSo,maKhoa,trangThai,lyDo,createdBy) VALUES(?,?,?,'REQUESTED',?,?)")) {
-                    ps.setInt(1, id); ps.setInt(2, context.facilityId()); ps.setInt(3, departmentId);
-                    ps.setString(4, request.note()); ps.setInt(5, context.employeeId()); ps.executeUpdate();
+                try (var lenhTruyVan = ketNoi.prepareStatement("INSERT INTO TuTrucChuyenKho(maPhieuXuat,maCoSo,maKhoa,trangThai,lyDo,createdBy) VALUES(?,?,?,'REQUESTED',?,?)")) {
+                    lenhTruyVan.setInt(1, id); lenhTruyVan.setInt(2, nguCanh.idCoSo()); lenhTruyVan.setInt(3, maKhoa2);
+                    lenhTruyVan.setString(4, request.ghiChu()); lenhTruyVan.setInt(5, nguCanh.idNhanVien()); lenhTruyVan.executeUpdate();
                 }
-                for (var line : request.lines()) {
-                    int transferLineId;
-                    try (var ps = connection.prepareStatement("INSERT INTO TuTrucChuyenKhoDong(maPhieuXuat,maItem,soLuongYeuCau,createdAt) OUTPUT INSERTED.id VALUES(?,?,?,SYSUTCDATETIME())")) {
-                        ps.setInt(1, id); ps.setInt(2, line.itemId()); ps.setBigDecimal(3, line.quantity());
-                        try (var rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("Missing transfer line ID"); transferLineId = rs.getInt(1); }
+                for (var dongChiTiet : request.cacDong()) {
+                    int maChuyenDongChiTiet;
+                    try (var lenhTruyVan = ketNoi.prepareStatement("INSERT INTO TuTrucChuyenKhoDong(maPhieuXuat,maItem,soLuongYeuCau,createdAt) OUTPUT INSERTED.id VALUES(?,?,?,SYSUTCDATETIME())")) {
+                        lenhTruyVan.setInt(1, id); lenhTruyVan.setInt(2, dongChiTiet.idMatHang()); lenhTruyVan.setBigDecimal(3, dongChiTiet.soLuong());
+                        try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { if (!ketQuaTruyVan.next()) throw new SQLException("Missing transfer line ID"); maChuyenDongChiTiet = ketQuaTruyVan.getInt(1); }
                     }
-                    for (var claim : line.claims()) {
-                        try (var up = connection.prepareStatement("UPDATE dbo.TuTrucNhuCauBu SET soLuongDaClaim=soLuongDaClaim+?,trangThai=CASE WHEN soLuongDaClaim+?=soLuongCoTheBu THEN 'CLAIMED' ELSE 'PARTIAL' END,version=version+1 WHERE id=? AND maCoSo=? AND maKhoa=? AND maKho=? AND maItem=? AND soLuongCoTheBu-soLuongDaClaim>=? AND trangThai IN ('OPEN','PARTIAL')")) {
-                            up.setBigDecimal(1, claim.quantity()); up.setBigDecimal(2, claim.quantity()); up.setLong(3, claim.demandId());
-                            up.setInt(4, context.facilityId()); up.setInt(5, departmentId); up.setInt(6, request.cabinetId());
-                            up.setInt(7, line.itemId()); up.setBigDecimal(8, claim.quantity());
+                    for (var yeuCauChiTra : dongChiTiet.yeuCau()) {
+                        try (var up = ketNoi.prepareStatement("UPDATE dbo.TuTrucNhuCauBu SET soLuongDaClaim=soLuongDaClaim+?,trangThai=CASE WHEN soLuongDaClaim+?=soLuongCoTheBu THEN 'CLAIMED' ELSE 'PARTIAL' END,version=version+1 WHERE id=? AND maCoSo=? AND maKhoa=? AND maKho=? AND maItem=? AND soLuongCoTheBu-soLuongDaClaim>=? AND trangThai IN ('OPEN','PARTIAL')")) {
+                            up.setBigDecimal(1, yeuCauChiTra.soLuong()); up.setBigDecimal(2, yeuCauChiTra.soLuong()); up.setLong(3, yeuCauChiTra.idNhuCau());
+                            up.setInt(4, nguCanh.idCoSo()); up.setInt(5, maKhoa2); up.setInt(6, request.idTuTruc());
+                            up.setInt(7, dongChiTiet.idMatHang()); up.setBigDecimal(8, yeuCauChiTra.soLuong());
                             if (up.executeUpdate() != 1) return KetQua.failure("DEMAND_CONFLICT", "Nhu cầu tiêu hao đã được bù hoặc đổi ở phiên khác. Tải lại trước khi lập phiếu.");
                         }
-                        try (var link = connection.prepareStatement("INSERT INTO dbo.TuTrucNhuCauBuClaim(maNhuCauBu,maDongChuyenKho,soLuongClaim,createdBy) VALUES(?,?,?,?)")) {
-                            link.setLong(1, claim.demandId()); link.setInt(2, transferLineId); link.setBigDecimal(3, claim.quantity()); link.setInt(4, context.employeeId()); link.executeUpdate();
+                        try (var lienKet = ketNoi.prepareStatement("INSERT INTO dbo.TuTrucNhuCauBuClaim(maNhuCauBu,maDongChuyenKho,soLuongClaim,createdBy) VALUES(?,?,?,?)")) {
+                            lienKet.setLong(1, yeuCauChiTra.idNhuCau()); lienKet.setInt(2, maChuyenDongChiTiet); lienKet.setBigDecimal(3, yeuCauChiTra.soLuong()); lienKet.setInt(4, nguCanh.idNhanVien()); lienKet.executeUpdate();
                         }
                     }
                 }
-                recordOperation(connection, id, request.operationKey(), "CREATE", context.employeeId(), payload);
-                audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(context.employeeId(), context.roleId(), context.roleCode(),
-                        context.facilityId(), departmentId, KiemToanHanhDongMa.INV_ISSUE_CREATED, KiemToanTaiNguyenLoai.INVENTORY_ISSUE,
-                        id, KiemToanKetQua.SUCCESS, null, Instant.now(), null, context.sessionId()));
-                return KetQua.success(code);
+                recordOperation(ketNoi, id, request.maThaoTac(), "CREATE", nguCanh.idNhanVien(), payload);
+                kiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(nguCanh.idNhanVien(), nguCanh.idVaiTro(), nguCanh.maVaiTro(),
+                        nguCanh.idCoSo(), maKhoa2, KiemToanHanhDongMa.INV_ISSUE_CREATED, KiemToanTaiNguyenLoai.INVENTORY_ISSUE,
+                        id, KiemToanKetQua.SUCCESS, null, Instant.now(), null, nguCanh.idPhien()));
+                return KetQua.success(ma);
             } catch (SQLException ex) { throw new IllegalStateException("Không lưu được yêu cầu nhập bù.", ex); }
         });
     }
 
     ChuyenKho getTransfer(int facilityId, int cabinetId, int documentId) {
         if (facilityId <= 0 || cabinetId <= 0 || documentId <= 0) throw new IllegalArgumentException("Phạm vi phiếu không hợp lệ.");
-        try (var lease = connections.acquire()) { return loadTransfer(lease.connection(), facilityId, cabinetId, documentId); }
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) { return loadTransfer(phienMuonKetNoi.connection(), facilityId, cabinetId, documentId); }
         catch (SQLException ex) { throw new IllegalStateException("Không tải được chi tiết phiếu tủ trực.", ex); }
     }
 
     KetQua<ChuyenKho> approve(LenhDuyet command) {
         ThaoTac op = command == null ? null : command.thaoTac();
-        if (op == null || !owner.isAuthorized(op.context(), HanhDongQuyen.DUYET)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền duyệt phiếu.");
-        if (command.lines().isEmpty() || command.lines().stream().anyMatch(Objects::isNull) || op.documentId() <= 0 || op.operationKey() == null || op.expectedVersion() < 0
-                || command.lines().stream().map(CapDuyet::lineId).distinct().count() != command.lines().size())
+        if (op == null || !chuSoHuuThanhVien.isAuthorized(op.nguCanh(), HanhDongQuyen.DUYET)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền duyệt phiếu.");
+        if (command.cacDong().isEmpty() || command.cacDong().stream().anyMatch(Objects::isNull) || op.idChungTu() <= 0 || op.maThaoTac() == null || op.phienBanDuKien() < 0
+                || command.cacDong().stream().map(CapDuyet::idDong).distinct().count() != command.cacDong().size())
             return KetQua.failure("INVALID", "Dữ liệu duyệt phiếu không hợp lệ.");
-        return transactions.inTransaction(() -> {
-            try (var lease = connections.acquire()) {
-                Connection c = lease.connection();
-                String payload = command.lines().stream().sorted(Comparator.comparingInt(CapDuyet::lineId)).map(l -> l.lineId() + "=" + l.quantity()).collect(java.util.stream.Collectors.joining(";"));
-                ChuyenKho replay = replay(c, op, "APPROVE", payload); if (replay != null) return KetQua.success(replay);
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+                Connection c = phienMuonKetNoi.connection();
+                String payload = command.cacDong().stream().sorted(Comparator.comparingInt(CapDuyet::idDong)).map(l -> l.idDong() + "=" + l.soLuong()).collect(java.util.stream.Collectors.joining(";"));
+                ChuyenKho phatLai = replay(c, op, "APPROVE", payload); if (phatLai != null) return KetQua.success(phatLai);
                 Header h = lockHeader(c, op); if (h == null) return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu trong phạm vi hiện tại.");
-                if (h.createdBy() == op.context().employeeId()) return KetQua.failure("SEPARATION_OF_DUTIES", "Người lập không được tự duyệt phiếu.");
+                if (h.createdBy() == op.nguCanh().idNhanVien()) return KetQua.failure("SEPARATION_OF_DUTIES", "Người lập không được tự duyệt phiếu.");
                 if (!Set.of("REQUESTED", "PARTIALLY_APPROVED").contains(h.status())) return KetQua.failure("STATE", "Phiếu không ở trạng thái chờ duyệt.");
-                for (var line : command.lines()) {
-                    if (line == null || line.lineId() <= 0 || line.quantity() == null || line.quantity().signum() < 0 || line.quantity().scale() > 4)
+                for (var dongChiTiet : command.cacDong()) {
+                    if (dongChiTiet == null || dongChiTiet.idDong() <= 0 || dongChiTiet.soLuong() == null || dongChiTiet.soLuong().signum() < 0 || dongChiTiet.soLuong().scale() > 4)
                         return KetQua.failure("INVALID_LINE", "Số lượng duyệt không hợp lệ.");
-                    try (var ps = c.prepareStatement("UPDATE dbo.TuTrucChuyenKhoDong SET soLuongDuyet=?,version=version+1 WHERE id=? AND maPhieuXuat=? AND ?<=soLuongYeuCau AND soLuongXuat=0")) {
-                        ps.setBigDecimal(1, line.quantity()); ps.setInt(2, line.lineId()); ps.setInt(3, op.documentId()); ps.setBigDecimal(4, line.quantity());
-                        if (ps.executeUpdate() != 1) return KetQua.failure("LINE_CONFLICT", "Dòng đã thay đổi hoặc lượng duyệt vượt yêu cầu.");
+                    try (var lenhTruyVan = c.prepareStatement("UPDATE dbo.TuTrucChuyenKhoDong SET soLuongDuyet=?,version=version+1 WHERE id=? AND maPhieuXuat=? AND ?<=soLuongYeuCau AND soLuongXuat=0")) {
+                        lenhTruyVan.setBigDecimal(1, dongChiTiet.soLuong()); lenhTruyVan.setInt(2, dongChiTiet.idDong()); lenhTruyVan.setInt(3, op.idChungTu()); lenhTruyVan.setBigDecimal(4, dongChiTiet.soLuong());
+                        if (lenhTruyVan.executeUpdate() != 1) return KetQua.failure("LINE_CONFLICT", "Dòng đã thay đổi hoặc lượng duyệt vượt yêu cầu.");
                     }
                 }
-                String status = approvedStatus(c, op.documentId());
-                try (var ps = c.prepareStatement("UPDATE dbo.TuTrucChuyenKho SET trangThai=?,approvedAt=SYSUTCDATETIME(),approvedBy=?,version=version+1 WHERE maPhieuXuat=? AND version=?")) {
-                    ps.setString(1, status); ps.setInt(2, op.context().employeeId()); ps.setInt(3, op.documentId()); ps.setLong(4, op.expectedVersion());
-                    if (ps.executeUpdate() != 1) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã được cập nhật bởi người khác. Hãy tải lại.");
+                String trangThai2 = approvedStatus(c, op.idChungTu());
+                try (var lenhTruyVan = c.prepareStatement("UPDATE dbo.TuTrucChuyenKho SET trangThai=?,approvedAt=SYSUTCDATETIME(),approvedBy=?,version=version+1 WHERE maPhieuXuat=? AND version=?")) {
+                    lenhTruyVan.setString(1, trangThai2); lenhTruyVan.setInt(2, op.nguCanh().idNhanVien()); lenhTruyVan.setInt(3, op.idChungTu()); lenhTruyVan.setLong(4, op.phienBanDuKien());
+                    if (lenhTruyVan.executeUpdate() != 1) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã được cập nhật bởi người khác. Hãy tải lại.");
                 }
-                updateTicketStatus(c, op.documentId(), status);
-                recordOperation(c, op.documentId(), op.operationKey(), "APPROVE", op.context().employeeId(), payload);
-                auditAction(op.context(), op.documentId(), KiemToanHanhDongMa.INV_TRANSFER_APPROVED);
-                return KetQua.success(loadTransfer(c, op.context().facilityId(), cabinetFor(c, op.documentId()), op.documentId()));
+                updateTicketStatus(c, op.idChungTu(), trangThai2);
+                recordOperation(c, op.idChungTu(), op.maThaoTac(), "APPROVE", op.nguCanh().idNhanVien(), payload);
+                auditAction(op.nguCanh(), op.idChungTu(), KiemToanHanhDongMa.INV_TRANSFER_APPROVED);
+                return KetQua.success(loadTransfer(c, op.nguCanh().idCoSo(), cabinetFor(c, op.idChungTu()), op.idChungTu()));
             } catch (SQLException ex) { throw new IllegalStateException("Không duyệt được phiếu tủ trực.", ex); }
         });
     }
 
     KetQua<ChuyenKho> issue(LenhXuat command) {
         ThaoTac op = command == null ? null : command.thaoTac();
-        if (op == null || !owner.isAuthorized(op.context(), HanhDongQuyen.XUAT_KHO)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền xuất kho.");
-        if (op.documentId() <= 0 || op.expectedVersion() < 0 || op.operationKey() == null || !command.allocations().isEmpty())
+        if (op == null || !chuSoHuuThanhVien.isAuthorized(op.nguCanh(), HanhDongQuyen.XUAT_KHO)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền xuất kho.");
+        if (op.idChungTu() <= 0 || op.phienBanDuKien() < 0 || op.maThaoTac() == null || !command.cacPhanBo().isEmpty())
             return KetQua.failure("INVALID", "Lệnh xuất phải dùng phân bổ FEFO và có dữ liệu hợp lệ.");
-        return transactions.inTransaction(() -> {
-            try (var lease = connections.acquire()) {
-                Connection c = lease.connection(); ChuyenKho replay = replay(c, op, "ISSUE", "FEFO"); if (replay != null) return KetQua.success(replay);
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+                Connection c = phienMuonKetNoi.connection(); ChuyenKho phatLai = replay(c, op, "ISSUE", "FEFO"); if (phatLai != null) return KetQua.success(phatLai);
                 Header h = lockHeader(c, op); if (h == null) return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu trong phạm vi hiện tại.");
-                if (h.version() != op.expectedVersion()) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
+                if (h.version() != op.phienBanDuKien()) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
                 if (!Set.of("APPROVED", "PARTIALLY_ISSUED").contains(h.status())) return KetQua.failure("STATE", "Phiếu chưa duyệt hoặc không thể xuất ở trạng thái hiện tại.");
-                String code = ticketCode(c, op.documentId()); BigDecimal posted = BigDecimal.ZERO;
-                List<RequestedLine> requestLines = new ArrayList<>();
+                String ma = ticketCode(c, op.idChungTu()); BigDecimal daGhiSo = BigDecimal.ZERO;
+                List<RequestedLine> cacDongChiTietYeuCau = new ArrayList<>();
                 try (var lp = c.prepareStatement("SELECT id,maItem,soLuongDuyet,soLuongXuat FROM dbo.TuTrucChuyenKhoDong WITH (UPDLOCK,HOLDLOCK) WHERE maPhieuXuat=? ORDER BY id")) {
-                    lp.setInt(1, op.documentId());
-                    try (var lr = lp.executeQuery()) { while (lr.next()) requestLines.add(new RequestedLine(lr.getInt(1), lr.getInt(2), lr.getBigDecimal(3), lr.getBigDecimal(4))); }
+                    lp.setInt(1, op.idChungTu());
+                    try (var lr = lp.executeQuery()) { while (lr.next()) cacDongChiTietYeuCau.add(new RequestedLine(lr.getInt(1), lr.getInt(2), lr.getBigDecimal(3), lr.getBigDecimal(4))); }
                 }
-                for (RequestedLine line : requestLines) {
-                    int lineId = line.id(), itemId = line.itemId(); BigDecimal remaining = line.approved().subtract(line.issued());
+                for (RequestedLine dongChiTiet : cacDongChiTietYeuCau) {
+                    int maDongChiTiet = dongChiTiet.id(), maMatHang = dongChiTiet.itemId(); BigDecimal remaining = dongChiTiet.approved().subtract(dongChiTiet.issued());
                     if (remaining.signum() <= 0) continue;
                     List<StockBatch> batches = new ArrayList<>();
-                    try (var ps = c.prepareStatement("SELECT t.id,t.soLuongTon,t.giaNhap FROM dbo.TonKho t WITH (UPDLOCK,ROWLOCK) JOIN dbo.Item i ON i.id=t.maItem WHERE t.maKho=? AND t.maItem=? AND t.isDeleted=0 AND i.isDeleted=0 AND i.hoatDong=1 AND t.hanSuDung>=CAST(GETDATE() AS DATE) AND t.soLuongTon>0 ORDER BY t.hanSuDung,t.id")) {
-                        ps.setInt(1, h.source()); ps.setInt(2, itemId);
-                        try (var rs = ps.executeQuery()) { while (rs.next()) batches.add(new StockBatch(rs.getInt(1), rs.getBigDecimal(2), rs.getBigDecimal(3))); }
+                    try (var lenhTruyVan = c.prepareStatement("SELECT t.id,t.soLuongTon,t.giaNhap FROM dbo.TonKho t WITH (UPDLOCK,ROWLOCK) JOIN dbo.Item i ON i.id=t.maItem WHERE t.maKho=? AND t.maItem=? AND t.isDeleted=0 AND i.isDeleted=0 AND i.hoatDong=1 AND t.hanSuDung>=CAST(GETDATE() AS DATE) AND t.soLuongTon>0 ORDER BY t.hanSuDung,t.id")) {
+                        lenhTruyVan.setInt(1, h.source()); lenhTruyVan.setInt(2, maMatHang);
+                        try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { while (ketQuaTruyVan.next()) batches.add(new StockBatch(ketQuaTruyVan.getInt(1), ketQuaTruyVan.getBigDecimal(2), ketQuaTruyVan.getBigDecimal(3))); }
                     }
-                    for (StockBatch batch : batches) {
+                    for (StockBatch lo : batches) {
                         if (remaining.signum() <= 0) break;
-                        int lotId = batch.id(); BigDecimal before = batch.quantity(), take = before.min(remaining), after = before.subtract(take), price = batch.price();
+                        int maLo = lo.id(); BigDecimal truoc = lo.quantity(), lay = truoc.min(remaining), sau = truoc.subtract(lay), gia = lo.price();
                         try (var up = c.prepareStatement("UPDATE dbo.TonKho SET soLuongTon=?,version=version+1,updatedAt=SYSUTCDATETIME(),updatedBy=? WHERE id=? AND soLuongTon>=? AND isDeleted=0")) {
-                            up.setBigDecimal(1, after); up.setInt(2, op.context().employeeId()); up.setInt(3, lotId); up.setBigDecimal(4, take);
+                            up.setBigDecimal(1, sau); up.setInt(2, op.nguCanh().idNhanVien()); up.setInt(3, maLo); up.setBigDecimal(4, lay);
                             if (up.executeUpdate() != 1) throw new SQLException("Stock changed during transfer issue");
                         }
                         try (var dp = c.prepareStatement("INSERT INTO dbo.ChiTietXuatKho(maPhieuXuat,maItem,maTonKho,soLuong,donGia,createdBy) VALUES(?,?,?,?,?,?)")) {
-                            dp.setInt(1, op.documentId()); dp.setInt(2, itemId); dp.setInt(3, lotId); dp.setBigDecimal(4, take); dp.setBigDecimal(5, price); dp.setInt(6, op.context().employeeId()); dp.executeUpdate();
+                            dp.setInt(1, op.idChungTu()); dp.setInt(2, maMatHang); dp.setInt(3, maLo); dp.setBigDecimal(4, lay); dp.setBigDecimal(5, gia); dp.setInt(6, op.nguCanh().idNhanVien()); dp.executeUpdate();
                         }
-                        try (var tx = c.prepareStatement("INSERT INTO dbo.InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'TU_TRUC_XUAT',?,?,?,?,?)")) {
-                            tx.setInt(1, h.source()); tx.setInt(2, itemId); tx.setInt(3, lotId); tx.setBigDecimal(4, take.negate()); tx.setBigDecimal(5, before); tx.setBigDecimal(6, after); tx.setString(7, code); tx.setInt(8, op.context().employeeId()); tx.executeUpdate();
+                        try (var giaoDich = c.prepareStatement("INSERT INTO dbo.InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'TU_TRUC_XUAT',?,?,?,?,?)")) {
+                            giaoDich.setInt(1, h.source()); giaoDich.setInt(2, maMatHang); giaoDich.setInt(3, maLo); giaoDich.setBigDecimal(4, lay.negate()); giaoDich.setBigDecimal(5, truoc); giaoDich.setBigDecimal(6, sau); giaoDich.setString(7, ma); giaoDich.setInt(8, op.nguCanh().idNhanVien()); giaoDich.executeUpdate();
                         }
                         try (var al = c.prepareStatement("INSERT INTO dbo.TuTrucChuyenKhoLo(maDong,maTonKhoXuat,soLuongXuat) VALUES(?,?,?)")) {
-                            al.setInt(1, lineId); al.setInt(2, lotId); al.setBigDecimal(3, take); al.executeUpdate();
+                            al.setInt(1, maDongChiTiet); al.setInt(2, maLo); al.setBigDecimal(3, lay); al.executeUpdate();
                         }
-                        remaining = remaining.subtract(take); posted = posted.add(take);
+                        remaining = remaining.subtract(lay); daGhiSo = daGhiSo.add(lay);
                     }
                     try (var up = c.prepareStatement("UPDATE dbo.TuTrucChuyenKhoDong SET soLuongXuat=?,version=version+1 WHERE id=?")) {
-                        up.setBigDecimal(1, postedForLine(c, lineId)); up.setInt(2, lineId); up.executeUpdate();
+                        up.setBigDecimal(1, postedForLine(c, maDongChiTiet)); up.setInt(2, maDongChiTiet); up.executeUpdate();
                     }
                 }
-                if (posted.signum() == 0) return KetQua.failure("STOCK", "Kho cấp hiện không còn tồn khả dụng của các vật tư đã duyệt.");
-                String status = issuedStatus(c, op.documentId());
+                if (daGhiSo.signum() == 0) return KetQua.failure("STOCK", "Kho cấp hiện không còn tồn khả dụng của các vật tư đã duyệt.");
+                String trangThai2 = issuedStatus(c, op.idChungTu());
                 try (var up = c.prepareStatement("UPDATE dbo.TuTrucChuyenKho SET trangThai=?,issuedAt=SYSUTCDATETIME(),issuedBy=?,version=version+1 WHERE maPhieuXuat=? AND version=?")) {
-                    up.setString(1, status); up.setInt(2, op.context().employeeId()); up.setInt(3, op.documentId()); up.setLong(4, op.expectedVersion());
+                    up.setString(1, trangThai2); up.setInt(2, op.nguCanh().idNhanVien()); up.setInt(3, op.idChungTu()); up.setLong(4, op.phienBanDuKien());
                     if (up.executeUpdate() != 1) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
                 }
-                updateTicketStatus(c, op.documentId(), status); recordOperation(c, op.documentId(), op.operationKey(), "ISSUE", op.context().employeeId(), "FEFO");
-                auditAction(op.context(), op.documentId(), KiemToanHanhDongMa.INV_TRANSFER_ISSUED);
-                return KetQua.success(loadTransfer(c, op.context().facilityId(), h.destination(), op.documentId()));
+                updateTicketStatus(c, op.idChungTu(), trangThai2); recordOperation(c, op.idChungTu(), op.maThaoTac(), "ISSUE", op.nguCanh().idNhanVien(), "FEFO");
+                auditAction(op.nguCanh(), op.idChungTu(), KiemToanHanhDongMa.INV_TRANSFER_ISSUED);
+                return KetQua.success(loadTransfer(c, op.nguCanh().idCoSo(), h.destination(), op.idChungTu()));
             } catch (SQLException ex) { throw new IllegalStateException("Không xuất được phiếu tủ trực.", ex); }
         });
     }
 
     KetQua<ChuyenKho> receive(LenhNhan command) {
         ThaoTac op = command == null ? null : command.thaoTac();
-        if (op == null || !owner.isAuthorized(op.context(), HanhDongQuyen.NHAN_KHO)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền nhận vật tư vào tủ.");
-        if (op.documentId() <= 0 || op.expectedVersion() < 0 || op.operationKey() == null || command.allocations().isEmpty()
-                || command.allocations().stream().anyMatch(Objects::isNull)
-                || command.allocations().stream().map(PhanBoNhan::allocationId).distinct().count() != command.allocations().size())
+        if (op == null || !chuSoHuuThanhVien.isAuthorized(op.nguCanh(), HanhDongQuyen.NHAN_KHO)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền nhận vật tư vào tủ.");
+        if (op.idChungTu() <= 0 || op.phienBanDuKien() < 0 || op.maThaoTac() == null || command.cacPhanBo().isEmpty()
+                || command.cacPhanBo().stream().anyMatch(Objects::isNull)
+                || command.cacPhanBo().stream().map(PhanBoNhan::idPhanBo).distinct().count() != command.cacPhanBo().size())
             return KetQua.failure("INVALID", "Dữ liệu nhận phiếu không hợp lệ.");
-        return transactions.inTransaction(() -> {
-            try (var lease = connections.acquire()) {
-                String payload = command.allocations().stream().sorted(Comparator.comparingInt(PhanBoNhan::allocationId)).map(a -> a.allocationId() + "=" + a.quantity() + "=" + Objects.toString(a.reason(), "")).collect(java.util.stream.Collectors.joining(";"));
-                Connection c = lease.connection(); ChuyenKho replay = replay(c, op, "RECEIVE", payload); if (replay != null) return KetQua.success(replay);
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+                String payload = command.cacPhanBo().stream().sorted(Comparator.comparingInt(PhanBoNhan::idPhanBo)).map(a -> a.idPhanBo() + "=" + a.soLuong() + "=" + Objects.toString(a.lyDo(), "")).collect(java.util.stream.Collectors.joining(";"));
+                Connection c = phienMuonKetNoi.connection(); ChuyenKho phatLai = replay(c, op, "RECEIVE", payload); if (phatLai != null) return KetQua.success(phatLai);
                 Header h = lockHeader(c, op); if (h == null) return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu trong phạm vi hiện tại.");
-                if (h.version() != op.expectedVersion()) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
+                if (h.version() != op.phienBanDuKien()) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
                 if (!Set.of("ISSUED", "PARTIALLY_ISSUED", "PARTIALLY_RECEIVED").contains(h.status())) return KetQua.failure("STATE", "Phiếu chưa xuất hoặc không thể nhận ở trạng thái hiện tại.");
-                long operationId = recordOperation(c, op.documentId(), op.operationKey(), "RECEIVE", op.context().employeeId(), payload);
-                for (var receipt : command.allocations()) {
-                    if (receipt == null || receipt.allocationId() <= 0 || receipt.quantity() == null || receipt.quantity().signum() < 0 || receipt.quantity().scale() > 4
-                            || (receipt.quantity().signum() < 1 && (receipt.reason() == null || receipt.reason().isBlank()))
-                            || (receipt.reason() != null && receipt.reason().length() > 500))
+                long maThaoTac2 = recordOperation(c, op.idChungTu(), op.maThaoTac(), "RECEIVE", op.nguCanh().idNhanVien(), payload);
+                for (var phieuThu : command.cacPhanBo()) {
+                    if (phieuThu == null || phieuThu.idPhanBo() <= 0 || phieuThu.soLuong() == null || phieuThu.soLuong().signum() < 0 || phieuThu.soLuong().scale() > 4
+                            || (phieuThu.soLuong().signum() < 1 && (phieuThu.lyDo() == null || phieuThu.lyDo().isBlank()))
+                            || (phieuThu.lyDo() != null && phieuThu.lyDo().length() > 500))
                         return KetQua.failure("INVALID_LINE", "Số lượng nhận hoặc lý do chênh lệch không hợp lệ.");
-                    Allocation a = loadAllocation(c, op.documentId(), receipt.allocationId()); if (a == null) return KetQua.failure("LINE_CONFLICT", "Dòng phân bổ không thuộc phiếu.");
-                    BigDecimal remaining = a.issued().subtract(a.received()); if (receipt.quantity().compareTo(remaining) > 0) return KetQua.failure("OVER_RECEIVE", "Số lượng nhận vượt số đã xuất còn lại.");
-                    if (receipt.quantity().compareTo(remaining) < 0 && (receipt.reason() == null || receipt.reason().isBlank())) return KetQua.failure("REASON_REQUIRED", "Nhận thiếu phải có lý do.");
-                    if (receipt.quantity().signum() == 0) {
-                        try (var up = c.prepareStatement("UPDATE dbo.TuTrucChuyenKhoLo SET lyDoChenhLech=? WHERE id=?")) { up.setString(1, receipt.reason()); up.setInt(2, a.id()); up.executeUpdate(); }
-                        try (var event = c.prepareStatement("INSERT INTO dbo.TuTrucChuyenKhoNhan(maThaoTac,maPhanBo,soLuongNhan,lyDoChenhLech,createdBy) VALUES(?,?,0,?,?)")) {
-                            event.setLong(1, operationId); event.setInt(2, a.id()); event.setString(3, receipt.reason()); event.setInt(4, op.context().employeeId()); event.executeUpdate();
+                    Allocation a = loadAllocation(c, op.idChungTu(), phieuThu.idPhanBo()); if (a == null) return KetQua.failure("LINE_CONFLICT", "Dòng phân bổ không thuộc phiếu.");
+                    BigDecimal remaining = a.issued().subtract(a.received()); if (phieuThu.soLuong().compareTo(remaining) > 0) return KetQua.failure("OVER_RECEIVE", "Số lượng nhận vượt số đã xuất còn lại.");
+                    if (phieuThu.soLuong().compareTo(remaining) < 0 && (phieuThu.lyDo() == null || phieuThu.lyDo().isBlank())) return KetQua.failure("REASON_REQUIRED", "Nhận thiếu phải có lý do.");
+                    if (phieuThu.soLuong().signum() == 0) {
+                        try (var up = c.prepareStatement("UPDATE dbo.TuTrucChuyenKhoLo SET lyDoChenhLech=? WHERE id=?")) { up.setString(1, phieuThu.lyDo()); up.setInt(2, a.id()); up.executeUpdate(); }
+                        try (var suKien = c.prepareStatement("INSERT INTO dbo.TuTrucChuyenKhoNhan(maThaoTac,maPhanBo,soLuongNhan,lyDoChenhLech,createdBy) VALUES(?,?,0,?,?)")) {
+                            suKien.setLong(1, maThaoTac2); suKien.setInt(2, a.id()); suKien.setString(3, phieuThu.lyDo()); suKien.setInt(4, op.nguCanh().idNhanVien()); suKien.executeUpdate();
                         }
                         continue;
                     }
-                    LotData lot = loadLot(c, a.sourceLotId()); if (lot == null || lot.expiry().isBefore(LocalDate.now())) return KetQua.failure("EXPIRED_LOT", "Không thể nhập tủ lô đã hết hạn.");
-                    int targetLot = addCabinetStock(c, h.destination(), lot, receipt.quantity(), op.context().employeeId(), ticketCode(c, op.documentId()));
-                    BigDecimal received = a.received().add(receipt.quantity());
+                    LotData lo2 = loadLot(c, a.sourceLotId()); if (lo2 == null || lo2.expiry().isBefore(LocalDate.now())) return KetQua.failure("EXPIRED_LOT", "Không thể nhập tủ lô đã hết hạn.");
+                    int dichLo = addCabinetStock(c, h.destination(), lo2, phieuThu.soLuong(), op.nguCanh().idNhanVien(), ticketCode(c, op.idChungTu()));
+                    BigDecimal daNhan = a.received().add(phieuThu.soLuong());
                     try (var up = c.prepareStatement("UPDATE dbo.TuTrucChuyenKhoLo SET soLuongNhan=?,maTonKhoNhan=?,lyDoChenhLech=? WHERE id=? AND soLuongNhan=?")) {
-                        up.setBigDecimal(1, received); up.setInt(2, targetLot); up.setString(3, receipt.reason()); up.setInt(4, a.id()); up.setBigDecimal(5, a.received());
+                        up.setBigDecimal(1, daNhan); up.setInt(2, dichLo); up.setString(3, phieuThu.lyDo()); up.setInt(4, a.id()); up.setBigDecimal(5, a.received());
                         if (up.executeUpdate() != 1) return KetQua.failure("LINE_CONFLICT", "Phân bổ đã được nhận bởi người khác.");
                     }
-                    try (var event = c.prepareStatement("INSERT INTO dbo.TuTrucChuyenKhoNhan(maThaoTac,maPhanBo,soLuongNhan,lyDoChenhLech,createdBy) VALUES(?,?,?,?,?)")) {
-                        event.setLong(1, operationId); event.setInt(2, a.id()); event.setBigDecimal(3, receipt.quantity()); event.setString(4, receipt.reason()); event.setInt(5, op.context().employeeId()); event.executeUpdate();
+                    try (var suKien = c.prepareStatement("INSERT INTO dbo.TuTrucChuyenKhoNhan(maThaoTac,maPhanBo,soLuongNhan,lyDoChenhLech,createdBy) VALUES(?,?,?,?,?)")) {
+                        suKien.setLong(1, maThaoTac2); suKien.setInt(2, a.id()); suKien.setBigDecimal(3, phieuThu.soLuong()); suKien.setString(4, phieuThu.lyDo()); suKien.setInt(5, op.nguCanh().idNhanVien()); suKien.executeUpdate();
                     }
                 }
-                refreshReceivedQuantities(c, op.documentId()); String status = receivedStatus(c, op.documentId());
+                refreshReceivedQuantities(c, op.idChungTu()); String trangThai2 = receivedStatus(c, op.idChungTu());
                 try (var up = c.prepareStatement("UPDATE dbo.TuTrucChuyenKho SET trangThai=?,receivedAt=SYSUTCDATETIME(),receivedBy=?,version=version+1 WHERE maPhieuXuat=? AND version=?")) {
-                    up.setString(1, status); up.setInt(2, op.context().employeeId()); up.setInt(3, op.documentId()); up.setLong(4, op.expectedVersion());
+                    up.setString(1, trangThai2); up.setInt(2, op.nguCanh().idNhanVien()); up.setInt(3, op.idChungTu()); up.setLong(4, op.phienBanDuKien());
                     if (up.executeUpdate() != 1) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
                 }
-                updateTicketStatus(c, op.documentId(), status);
-                auditAction(op.context(), op.documentId(), KiemToanHanhDongMa.INV_TRANSFER_RECEIVED);
-                return KetQua.success(loadTransfer(c, op.context().facilityId(), h.destination(), op.documentId()));
+                updateTicketStatus(c, op.idChungTu(), trangThai2);
+                auditAction(op.nguCanh(), op.idChungTu(), KiemToanHanhDongMa.INV_TRANSFER_RECEIVED);
+                return KetQua.success(loadTransfer(c, op.nguCanh().idCoSo(), h.destination(), op.idChungTu()));
             } catch (SQLException ex) { throw new IllegalStateException("Không ghi nhận được nhận hàng tủ trực.", ex); }
         });
     }
 
     KetQua<ChuyenKho> cancel(ThaoTac op) {
-        if (op == null || !owner.isAuthorized(op.context(), HanhDongQuyen.SUA)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền hủy yêu cầu.");
-        if (op.documentId() <= 0 || op.expectedVersion() < 0 || op.operationKey() == null) return KetQua.failure("INVALID", "Lệnh hủy không hợp lệ.");
-        return transactions.inTransaction(() -> {
-            try (var lease = connections.acquire()) {
-                Connection c = lease.connection(); ChuyenKho replay = replay(c, op, "CANCEL", Objects.toString(op.reason(), "")); if (replay != null) return KetQua.success(replay);
+        if (op == null || !chuSoHuuThanhVien.isAuthorized(op.nguCanh(), HanhDongQuyen.SUA)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền hủy yêu cầu.");
+        if (op.idChungTu() <= 0 || op.phienBanDuKien() < 0 || op.maThaoTac() == null) return KetQua.failure("INVALID", "Lệnh hủy không hợp lệ.");
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+                Connection c = phienMuonKetNoi.connection(); ChuyenKho phatLai = replay(c, op, "CANCEL", Objects.toString(op.lyDo(), "")); if (phatLai != null) return KetQua.success(phatLai);
                 Header h = lockHeader(c, op); if (h == null) return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu trong phạm vi hiện tại.");
-                if (h.version() != op.expectedVersion()) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
+                if (h.version() != op.phienBanDuKien()) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
                 if (!Set.of("REQUESTED", "PARTIALLY_APPROVED", "APPROVED").contains(h.status())) return KetQua.failure("STATE", "Phiếu đã xuất không thể hủy; phải lập giao dịch đảo.");
                 try (var up = c.prepareStatement("UPDATE dbo.TuTrucChuyenKho SET trangThai='CANCELLED',version=version+1 WHERE maPhieuXuat=? AND version=?")) {
-                    up.setInt(1, op.documentId()); up.setLong(2, op.expectedVersion());
+                    up.setInt(1, op.idChungTu()); up.setLong(2, op.phienBanDuKien());
                     if (up.executeUpdate() != 1) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
                 }
-                updateTicketStatus(c, op.documentId(), "CANCELLED"); recordOperation(c, op.documentId(), op.operationKey(), "CANCEL", op.context().employeeId(), Objects.toString(op.reason(), ""));
-                auditAction(op.context(), op.documentId(), KiemToanHanhDongMa.INV_TRANSFER_CANCELLED);
-                return KetQua.success(loadTransfer(c, op.context().facilityId(), h.destination(), op.documentId()));
+                updateTicketStatus(c, op.idChungTu(), "CANCELLED"); recordOperation(c, op.idChungTu(), op.maThaoTac(), "CANCEL", op.nguCanh().idNhanVien(), Objects.toString(op.lyDo(), ""));
+                auditAction(op.nguCanh(), op.idChungTu(), KiemToanHanhDongMa.INV_TRANSFER_CANCELLED);
+                return KetQua.success(loadTransfer(c, op.nguCanh().idCoSo(), h.destination(), op.idChungTu()));
             } catch (SQLException ex) { throw new IllegalStateException("Không hủy được phiếu tủ trực.", ex); }
         });
     }
 
     KetQua<ChuyenKho> reverse(ThaoTac op) {
-        if (op == null || !owner.isAuthorized(op.context(), HanhDongQuyen.DAO_GIAO_DICH)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền đảo giao dịch.");
-        if (op.documentId() <= 0 || op.expectedVersion() < 0 || op.operationKey() == null || op.reason() == null || op.reason().isBlank() || op.reason().length() > 500)
+        if (op == null || !chuSoHuuThanhVien.isAuthorized(op.nguCanh(), HanhDongQuyen.DAO_GIAO_DICH)) return KetQua.failure("FORBIDDEN", "Phiên hiện tại không có quyền đảo giao dịch.");
+        if (op.idChungTu() <= 0 || op.phienBanDuKien() < 0 || op.maThaoTac() == null || op.lyDo() == null || op.lyDo().isBlank() || op.lyDo().length() > 500)
             return KetQua.failure("INVALID", "Lệnh đảo cần mã phiếu, phiên bản và lý do.");
-        return transactions.inTransaction(() -> {
-            try (var lease = connections.acquire()) {
-                Connection c = lease.connection(); ChuyenKho replay = replay(c, op, "REVERSE", op.reason()); if (replay != null) return KetQua.success(replay);
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+                Connection c = phienMuonKetNoi.connection(); ChuyenKho phatLai = replay(c, op, "REVERSE", op.lyDo()); if (phatLai != null) return KetQua.success(phatLai);
                 Header h = lockHeader(c, op); if (h == null) return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu trong phạm vi hiện tại.");
-                if (h.version() != op.expectedVersion()) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
+                if (h.version() != op.phienBanDuKien()) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
                 if (!Set.of("RECEIVED").contains(h.status())) return KetQua.failure("STATE", "Chỉ đảo phiếu đã nhận đủ; phiếu đang chuyển phải được xử lý nhận trước.");
-                String reversalCode = "REV-" + ticketCode(c, op.documentId());
-                List<ReverseAllocation> posted = new ArrayList<>();
+                String maDaoNguoc = "REV-" + ticketCode(c, op.idChungTu());
+                List<ReverseAllocation> daGhiSo = new ArrayList<>();
                 try (var lp = c.prepareStatement("SELECT a.id,a.maTonKhoXuat,a.maTonKhoNhan,a.soLuongNhan,d.maItem FROM dbo.TuTrucChuyenKhoLo a WITH (UPDLOCK,HOLDLOCK) JOIN dbo.TuTrucChuyenKhoDong d ON d.id=a.maDong WHERE d.maPhieuXuat=? AND a.soLuongNhan>0 ORDER BY a.id")) {
-                    lp.setInt(1, op.documentId());
-                    try (var lr = lp.executeQuery()) { while (lr.next()) posted.add(new ReverseAllocation(lr.getInt(2), lr.getInt(3), lr.getBigDecimal(4), lr.getInt(5))); }
+                    lp.setInt(1, op.idChungTu());
+                    try (var lr = lp.executeQuery()) { while (lr.next()) daGhiSo.add(new ReverseAllocation(lr.getInt(2), lr.getInt(3), lr.getBigDecimal(4), lr.getInt(5))); }
                 }
-                for (ReverseAllocation allocation : posted) {
-                    int sourceLot = allocation.sourceLot(), destLot = allocation.destinationLot(), item = allocation.itemId(); BigDecimal qty = allocation.quantity();
-                    BigDecimal[] beforeAfter = decrementLot(c, destLot, qty, op.context().employeeId()); if (beforeAfter == null) return KetQua.failure("STOCK_CHANGED", "Tồn tủ đã thay đổi; không thể đảo an toàn.");
-                    try (var tx = c.prepareStatement("INSERT INTO dbo.InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'TU_TRUC_DAO_NHAN',?,?,?,?,?)")) {
-                        tx.setInt(1, h.destination()); tx.setInt(2, item); tx.setInt(3, destLot); tx.setBigDecimal(4, qty.negate()); tx.setBigDecimal(5, beforeAfter[0]); tx.setBigDecimal(6, beforeAfter[1]); tx.setString(7, reversalCode); tx.setInt(8, op.context().employeeId()); tx.executeUpdate();
+                for (ReverseAllocation phanBo : daGhiSo) {
+                    int nguonLo = phanBo.sourceLot(), loDich = phanBo.destinationLot(), phanTu = phanBo.itemId(); BigDecimal qty = phanBo.quantity();
+                    BigDecimal[] truocSau = decrementLot(c, loDich, qty, op.nguCanh().idNhanVien()); if (truocSau == null) return KetQua.failure("STOCK_CHANGED", "Tồn tủ đã thay đổi; không thể đảo an toàn.");
+                    try (var giaoDich = c.prepareStatement("INSERT INTO dbo.InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'TU_TRUC_DAO_NHAN',?,?,?,?,?)")) {
+                        giaoDich.setInt(1, h.destination()); giaoDich.setInt(2, phanTu); giaoDich.setInt(3, loDich); giaoDich.setBigDecimal(4, qty.negate()); giaoDich.setBigDecimal(5, truocSau[0]); giaoDich.setBigDecimal(6, truocSau[1]); giaoDich.setString(7, maDaoNguoc); giaoDich.setInt(8, op.nguCanh().idNhanVien()); giaoDich.executeUpdate();
                     }
-                    incrementLot(c, h.source(), sourceLot, item, qty, op.context().employeeId(), reversalCode);
+                    incrementLot(c, h.source(), nguonLo, phanTu, qty, op.nguCanh().idNhanVien(), maDaoNguoc);
                 }
                 try (var up = c.prepareStatement("UPDATE dbo.TuTrucChuyenKho SET trangThai='REVERSED',lyDo=?,version=version+1 WHERE maPhieuXuat=? AND version=?")) {
-                    up.setString(1, op.reason()); up.setInt(2, op.documentId()); up.setLong(3, op.expectedVersion());
+                    up.setString(1, op.lyDo()); up.setInt(2, op.idChungTu()); up.setLong(3, op.phienBanDuKien());
                     if (up.executeUpdate() != 1) return KetQua.failure("VERSION_CONFLICT", "Phiếu đã thay đổi. Hãy tải lại.");
                 }
-                updateTicketStatus(c, op.documentId(), "REVERSED"); recordOperation(c, op.documentId(), op.operationKey(), "REVERSE", op.context().employeeId(), op.reason());
-                auditAction(op.context(), op.documentId(), KiemToanHanhDongMa.INV_TRANSFER_REVERSED);
-                return KetQua.success(loadTransfer(c, op.context().facilityId(), h.destination(), op.documentId()));
+                updateTicketStatus(c, op.idChungTu(), "REVERSED"); recordOperation(c, op.idChungTu(), op.maThaoTac(), "REVERSE", op.nguCanh().idNhanVien(), op.lyDo());
+                auditAction(op.nguCanh(), op.idChungTu(), KiemToanHanhDongMa.INV_TRANSFER_REVERSED);
+                return KetQua.success(loadTransfer(c, op.nguCanh().idCoSo(), h.destination(), op.idChungTu()));
             } catch (SQLException ex) { throw new IllegalStateException("Không đảo được phiếu tủ trực.", ex); }
         });
     }
@@ -341,183 +346,183 @@ final class TuTrucChuyenKhoRepository {
     private record Header(String status, long version, int createdBy, int source, int destination) {}
 
     private static BigDecimal postedForLine(Connection c, int lineId) throws SQLException {
-        try (var ps = c.prepareStatement("SELECT ISNULL(SUM(soLuongXuat),0) FROM dbo.TuTrucChuyenKhoLo WHERE maDong=?")) {
-            ps.setInt(1, lineId); try (var rs = ps.executeQuery()) { rs.next(); return rs.getBigDecimal(1); }
+        try (var lenhTruyVan = c.prepareStatement("SELECT ISNULL(SUM(soLuongXuat),0) FROM dbo.TuTrucChuyenKhoLo WHERE maDong=?")) {
+            lenhTruyVan.setInt(1, lineId); try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { ketQuaTruyVan.next(); return ketQuaTruyVan.getBigDecimal(1); }
         }
     }
 
     private static String issuedStatus(Connection c, int id) throws SQLException {
-        try (var ps = c.prepareStatement("SELECT CASE WHEN SUM(CASE WHEN soLuongXuat<soLuongDuyet THEN 1 ELSE 0 END)=0 THEN 'ISSUED' ELSE 'PARTIALLY_ISSUED' END FROM dbo.TuTrucChuyenKhoDong WHERE maPhieuXuat=? AND soLuongDuyet>0")) {
-            ps.setInt(1, id); try (var rs = ps.executeQuery()) { rs.next(); return rs.getString(1); }
+        try (var lenhTruyVan = c.prepareStatement("SELECT CASE WHEN SUM(CASE WHEN soLuongXuat<soLuongDuyet THEN 1 ELSE 0 END)=0 THEN 'ISSUED' ELSE 'PARTIALLY_ISSUED' END FROM dbo.TuTrucChuyenKhoDong WHERE maPhieuXuat=? AND soLuongDuyet>0")) {
+            lenhTruyVan.setInt(1, id); try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { ketQuaTruyVan.next(); return ketQuaTruyVan.getString(1); }
         }
     }
 
     private static Allocation loadAllocation(Connection c, int doc, int id) throws SQLException {
-        try (var ps = c.prepareStatement("SELECT a.id,a.maDong,a.maTonKhoXuat,a.soLuongXuat,a.soLuongNhan FROM dbo.TuTrucChuyenKhoLo a WITH (UPDLOCK,HOLDLOCK) JOIN dbo.TuTrucChuyenKhoDong d ON d.id=a.maDong WHERE a.id=? AND d.maPhieuXuat=?")) {
-            ps.setInt(1, id); ps.setInt(2, doc);
-            try (var rs = ps.executeQuery()) { return rs.next() ? new Allocation(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getBigDecimal(4), rs.getBigDecimal(5)) : null; }
+        try (var lenhTruyVan = c.prepareStatement("SELECT a.id,a.maDong,a.maTonKhoXuat,a.soLuongXuat,a.soLuongNhan FROM dbo.TuTrucChuyenKhoLo a WITH (UPDLOCK,HOLDLOCK) JOIN dbo.TuTrucChuyenKhoDong d ON d.id=a.maDong WHERE a.id=? AND d.maPhieuXuat=?")) {
+            lenhTruyVan.setInt(1, id); lenhTruyVan.setInt(2, doc);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { return ketQuaTruyVan.next() ? new Allocation(ketQuaTruyVan.getInt(1), ketQuaTruyVan.getInt(2), ketQuaTruyVan.getInt(3), ketQuaTruyVan.getBigDecimal(4), ketQuaTruyVan.getBigDecimal(5)) : null; }
         }
     }
 
     private static LotData loadLot(Connection c, int id) throws SQLException {
-        try (var ps = c.prepareStatement("SELECT maItem,soLo,hanSuDung,giaNhap FROM dbo.TonKho WHERE id=? AND isDeleted=0")) {
-            ps.setInt(1, id);
-            try (var rs = ps.executeQuery()) { return rs.next() ? new LotData(rs.getInt(1), rs.getString(2), rs.getDate(3).toLocalDate(), rs.getBigDecimal(4)) : null; }
+        try (var lenhTruyVan = c.prepareStatement("SELECT maItem,soLo,hanSuDung,giaNhap FROM dbo.TonKho WHERE id=? AND isDeleted=0")) {
+            lenhTruyVan.setInt(1, id);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { return ketQuaTruyVan.next() ? new LotData(ketQuaTruyVan.getInt(1), ketQuaTruyVan.getString(2), ketQuaTruyVan.getDate(3).toLocalDate(), ketQuaTruyVan.getBigDecimal(4)) : null; }
         }
     }
 
     private static int addCabinetStock(Connection c, int cabinet, LotData lot, BigDecimal quantity, int actor, String code) throws SQLException {
-        int id = 0; BigDecimal before = BigDecimal.ZERO;
-        try (var ps = c.prepareStatement("SELECT TOP 1 id,soLuongTon FROM dbo.TonKho WITH (UPDLOCK,HOLDLOCK) WHERE maKho=? AND maItem=? AND soLo=? AND hanSuDung=? AND giaNhap=? AND isDeleted=0 ORDER BY id")) {
-            ps.setInt(1, cabinet); ps.setInt(2, lot.itemId()); ps.setString(3, lot.batch()); ps.setDate(4, java.sql.Date.valueOf(lot.expiry())); ps.setBigDecimal(5, lot.price());
-            try (var rs = ps.executeQuery()) { if (rs.next()) { id = rs.getInt(1); before = rs.getBigDecimal(2); } }
+        int id = 0; BigDecimal truoc = BigDecimal.ZERO;
+        try (var lenhTruyVan = c.prepareStatement("SELECT TOP 1 id,soLuongTon FROM dbo.TonKho WITH (UPDLOCK,HOLDLOCK) WHERE maKho=? AND maItem=? AND soLo=? AND hanSuDung=? AND giaNhap=? AND isDeleted=0 ORDER BY id")) {
+            lenhTruyVan.setInt(1, cabinet); lenhTruyVan.setInt(2, lot.itemId()); lenhTruyVan.setString(3, lot.batch()); lenhTruyVan.setDate(4, java.sql.Date.valueOf(lot.expiry())); lenhTruyVan.setBigDecimal(5, lot.price());
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { if (ketQuaTruyVan.next()) { id = ketQuaTruyVan.getInt(1); truoc = ketQuaTruyVan.getBigDecimal(2); } }
         }
-        BigDecimal after = before.add(quantity);
+        BigDecimal sau = truoc.add(quantity);
         if (id > 0) {
             try (var up = c.prepareStatement("UPDATE dbo.TonKho SET soLuongTon=?,version=version+1,updatedAt=SYSUTCDATETIME(),updatedBy=? WHERE id=?")) {
-                up.setBigDecimal(1, after); up.setInt(2, actor); up.setInt(3, id); up.executeUpdate();
+                up.setBigDecimal(1, sau); up.setInt(2, actor); up.setInt(3, id); up.executeUpdate();
             }
         } else {
-            try (var ins = c.prepareStatement("INSERT INTO dbo.TonKho(maKho,maItem,soLo,hanSuDung,soLuongTon,giaNhap,giaBan,createdBy) OUTPUT INSERTED.id VALUES(?,?,?,?,?,?,0,?)")) {
-                ins.setInt(1, cabinet); ins.setInt(2, lot.itemId()); ins.setString(3, lot.batch()); ins.setDate(4, java.sql.Date.valueOf(lot.expiry())); ins.setBigDecimal(5, quantity); ins.setBigDecimal(6, lot.price()); ins.setInt(7, actor);
-                try (var rs = ins.executeQuery()) { rs.next(); id = rs.getInt(1); }
+            try (var baoHiem = c.prepareStatement("INSERT INTO dbo.TonKho(maKho,maItem,soLo,hanSuDung,soLuongTon,giaNhap,giaBan,createdBy) OUTPUT INSERTED.id VALUES(?,?,?,?,?,?,0,?)")) {
+                baoHiem.setInt(1, cabinet); baoHiem.setInt(2, lot.itemId()); baoHiem.setString(3, lot.batch()); baoHiem.setDate(4, java.sql.Date.valueOf(lot.expiry())); baoHiem.setBigDecimal(5, quantity); baoHiem.setBigDecimal(6, lot.price()); baoHiem.setInt(7, actor);
+                try (var ketQuaTruyVan = baoHiem.executeQuery()) { ketQuaTruyVan.next(); id = ketQuaTruyVan.getInt(1); }
             }
         }
-        try (var tx = c.prepareStatement("INSERT INTO dbo.InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'TU_TRUC_NHAN',?,?,?,?,?)")) {
-            tx.setInt(1, cabinet); tx.setInt(2, lot.itemId()); tx.setInt(3, id); tx.setBigDecimal(4, quantity); tx.setBigDecimal(5, before); tx.setBigDecimal(6, after); tx.setString(7, code); tx.setInt(8, actor); tx.executeUpdate();
+        try (var giaoDich = c.prepareStatement("INSERT INTO dbo.InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'TU_TRUC_NHAN',?,?,?,?,?)")) {
+            giaoDich.setInt(1, cabinet); giaoDich.setInt(2, lot.itemId()); giaoDich.setInt(3, id); giaoDich.setBigDecimal(4, quantity); giaoDich.setBigDecimal(5, truoc); giaoDich.setBigDecimal(6, sau); giaoDich.setString(7, code); giaoDich.setInt(8, actor); giaoDich.executeUpdate();
         }
         return id;
     }
 
     private static void refreshReceivedQuantities(Connection c, int doc) throws SQLException {
-        try (var ps = c.prepareStatement("UPDATE d SET soLuongNhan=x.received,version=d.version+1 FROM dbo.TuTrucChuyenKhoDong d CROSS APPLY(SELECT ISNULL(SUM(a.soLuongNhan),0) received FROM dbo.TuTrucChuyenKhoLo a WHERE a.maDong=d.id) x WHERE d.maPhieuXuat=?")) {
-            ps.setInt(1, doc); ps.executeUpdate();
+        try (var lenhTruyVan = c.prepareStatement("UPDATE d SET soLuongNhan=x.received,version=d.version+1 FROM dbo.TuTrucChuyenKhoDong d CROSS APPLY(SELECT ISNULL(SUM(a.soLuongNhan),0) received FROM dbo.TuTrucChuyenKhoLo a WHERE a.maDong=d.id) x WHERE d.maPhieuXuat=?")) {
+            lenhTruyVan.setInt(1, doc); lenhTruyVan.executeUpdate();
         }
     }
 
     private static String receivedStatus(Connection c, int doc) throws SQLException {
-        try (var ps = c.prepareStatement("SELECT CASE WHEN SUM(CASE WHEN soLuongNhan<soLuongXuat THEN 1 ELSE 0 END)=0 THEN 'RECEIVED' ELSE 'PARTIALLY_RECEIVED' END FROM dbo.TuTrucChuyenKhoDong WHERE maPhieuXuat=? AND soLuongXuat>0")) {
-            ps.setInt(1, doc); try (var rs = ps.executeQuery()) { rs.next(); return rs.getString(1); }
+        try (var lenhTruyVan = c.prepareStatement("SELECT CASE WHEN SUM(CASE WHEN soLuongNhan<soLuongXuat THEN 1 ELSE 0 END)=0 THEN 'RECEIVED' ELSE 'PARTIALLY_RECEIVED' END FROM dbo.TuTrucChuyenKhoDong WHERE maPhieuXuat=? AND soLuongXuat>0")) {
+            lenhTruyVan.setInt(1, doc); try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { ketQuaTruyVan.next(); return ketQuaTruyVan.getString(1); }
         }
     }
 
     private static BigDecimal[] decrementLot(Connection c, int lot, BigDecimal qty, int actor) throws SQLException {
-        try (var ps = c.prepareStatement("UPDATE dbo.TonKho SET soLuongTon=soLuongTon-?,version=version+1,updatedBy=?,updatedAt=SYSUTCDATETIME() OUTPUT deleted.soLuongTon,inserted.soLuongTon WHERE id=? AND soLuongTon>=? AND isDeleted=0")) {
-            ps.setBigDecimal(1, qty); ps.setInt(2, actor); ps.setInt(3, lot); ps.setBigDecimal(4, qty);
-            try (var rs = ps.executeQuery()) { return rs.next() ? new BigDecimal[]{rs.getBigDecimal(1), rs.getBigDecimal(2)} : null; }
+        try (var lenhTruyVan = c.prepareStatement("UPDATE dbo.TonKho SET soLuongTon=soLuongTon-?,version=version+1,updatedBy=?,updatedAt=SYSUTCDATETIME() OUTPUT deleted.soLuongTon,inserted.soLuongTon WHERE id=? AND soLuongTon>=? AND isDeleted=0")) {
+            lenhTruyVan.setBigDecimal(1, qty); lenhTruyVan.setInt(2, actor); lenhTruyVan.setInt(3, lot); lenhTruyVan.setBigDecimal(4, qty);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { return ketQuaTruyVan.next() ? new BigDecimal[]{ketQuaTruyVan.getBigDecimal(1), ketQuaTruyVan.getBigDecimal(2)} : null; }
         }
     }
 
     private static void incrementLot(Connection c, int warehouse, int lotId, int item, BigDecimal qty, int actor, String code) throws SQLException {
-        BigDecimal before;
-        try (var ps = c.prepareStatement("SELECT soLuongTon FROM dbo.TonKho WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND maKho=? AND maItem=? AND isDeleted=0")) {
-            ps.setInt(1, lotId); ps.setInt(2, warehouse); ps.setInt(3, item);
-            try (var rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("Source lot no longer available"); before = rs.getBigDecimal(1); }
+        BigDecimal truoc;
+        try (var lenhTruyVan = c.prepareStatement("SELECT soLuongTon FROM dbo.TonKho WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND maKho=? AND maItem=? AND isDeleted=0")) {
+            lenhTruyVan.setInt(1, lotId); lenhTruyVan.setInt(2, warehouse); lenhTruyVan.setInt(3, item);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { if (!ketQuaTruyVan.next()) throw new SQLException("Source lot no longer available"); truoc = ketQuaTruyVan.getBigDecimal(1); }
         }
-        BigDecimal after = before.add(qty);
+        BigDecimal sau = truoc.add(qty);
         try (var up = c.prepareStatement("UPDATE dbo.TonKho SET soLuongTon=?,version=version+1,updatedBy=?,updatedAt=SYSUTCDATETIME() WHERE id=?")) {
-            up.setBigDecimal(1, after); up.setInt(2, actor); up.setInt(3, lotId); up.executeUpdate();
+            up.setBigDecimal(1, sau); up.setInt(2, actor); up.setInt(3, lotId); up.executeUpdate();
         }
-        try (var tx = c.prepareStatement("INSERT INTO dbo.InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'TU_TRUC_DAO_XUAT',?,?,?,?,?)")) {
-            tx.setInt(1, warehouse); tx.setInt(2, item); tx.setInt(3, lotId); tx.setBigDecimal(4, qty); tx.setBigDecimal(5, before); tx.setBigDecimal(6, after); tx.setString(7, code); tx.setInt(8, actor); tx.executeUpdate();
+        try (var giaoDich = c.prepareStatement("INSERT INTO dbo.InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,tonTruocKhiThayDoi,tonSauKhiThayDoi,maChungTu,createdBy) VALUES(?,?,?,'TU_TRUC_DAO_XUAT',?,?,?,?,?)")) {
+            giaoDich.setInt(1, warehouse); giaoDich.setInt(2, item); giaoDich.setInt(3, lotId); giaoDich.setBigDecimal(4, qty); giaoDich.setBigDecimal(5, truoc); giaoDich.setBigDecimal(6, sau); giaoDich.setString(7, code); giaoDich.setInt(8, actor); giaoDich.executeUpdate();
         }
     }
 
     private Header lockHeader(Connection c, ThaoTac op) throws SQLException {
-        boolean admin = TuTrucRepository.isAdmin(op.context());
-        String sql = "SELECT t.trangThai,t.version,t.createdBy,p.maKhoXuat,p.maKhoNhan FROM dbo.TuTrucChuyenKho t WITH (UPDLOCK,HOLDLOCK) JOIN dbo.PhieuXuatKho p ON p.id=t.maPhieuXuat JOIN dbo.Kho s ON s.id=p.maKhoXuat JOIN dbo.Kho d ON d.id=p.maKhoNhan WHERE t.maPhieuXuat=? AND t.maCoSo=?" + (admin ? "" : " AND t.maKhoa=?") + " AND p.isDeleted=0 AND s.maCoSo=t.maCoSo AND d.maCoSo=t.maCoSo";
-        try (var ps = c.prepareStatement(sql)) {
-            ps.setInt(1, op.documentId()); ps.setInt(2, op.context().facilityId()); if (!admin) ps.setInt(3, op.context().departmentId());
-            try (var rs = ps.executeQuery()) { return rs.next() ? new Header(rs.getString(1), rs.getLong(2), rs.getInt(3), rs.getInt(4), rs.getInt(5)) : null; }
+        boolean quanTri = TuTrucRepository.isAdmin(op.nguCanh());
+        String sql = "SELECT t.trangThai,t.version,t.createdBy,p.maKhoXuat,p.maKhoNhan FROM dbo.TuTrucChuyenKho t WITH (UPDLOCK,HOLDLOCK) JOIN dbo.PhieuXuatKho p ON p.id=t.maPhieuXuat JOIN dbo.Kho s ON s.id=p.maKhoXuat JOIN dbo.Kho d ON d.id=p.maKhoNhan WHERE t.maPhieuXuat=? AND t.maCoSo=?" + (quanTri ? "" : " AND t.maKhoa=?") + " AND p.isDeleted=0 AND s.maCoSo=t.maCoSo AND d.maCoSo=t.maCoSo";
+        try (var lenhTruyVan = c.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, op.idChungTu()); lenhTruyVan.setInt(2, op.nguCanh().idCoSo()); if (!quanTri) lenhTruyVan.setInt(3, op.nguCanh().idKhoa());
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { return ketQuaTruyVan.next() ? new Header(ketQuaTruyVan.getString(1), ketQuaTruyVan.getLong(2), ketQuaTruyVan.getInt(3), ketQuaTruyVan.getInt(4), ketQuaTruyVan.getInt(5)) : null; }
         }
     }
 
     private static String approvedStatus(Connection c, int id) throws SQLException {
-        try (var ps = c.prepareStatement("SELECT CASE WHEN COUNT(*)=SUM(CASE WHEN soLuongDuyet=soLuongYeuCau THEN 1 ELSE 0 END) THEN 'APPROVED' ELSE 'PARTIALLY_APPROVED' END FROM dbo.TuTrucChuyenKhoDong WHERE maPhieuXuat=?")) {
-            ps.setInt(1, id); try (var rs = ps.executeQuery()) { rs.next(); return rs.getString(1); }
+        try (var lenhTruyVan = c.prepareStatement("SELECT CASE WHEN COUNT(*)=SUM(CASE WHEN soLuongDuyet=soLuongYeuCau THEN 1 ELSE 0 END) THEN 'APPROVED' ELSE 'PARTIALLY_APPROVED' END FROM dbo.TuTrucChuyenKhoDong WHERE maPhieuXuat=?")) {
+            lenhTruyVan.setInt(1, id); try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { ketQuaTruyVan.next(); return ketQuaTruyVan.getString(1); }
         }
     }
 
     private static void updateTicketStatus(Connection c, int id, String status) throws SQLException {
-        try (var ps = c.prepareStatement("UPDATE dbo.PhieuXuatKho SET trangThaiNoiBo=?,version=version+1,updatedAt=SYSUTCDATETIME() WHERE id=? AND isDeleted=0")) {
-            ps.setString(1, status); ps.setInt(2, id); ps.executeUpdate();
+        try (var lenhTruyVan = c.prepareStatement("UPDATE dbo.PhieuXuatKho SET trangThaiNoiBo=?,version=version+1,updatedAt=SYSUTCDATETIME() WHERE id=? AND isDeleted=0")) {
+            lenhTruyVan.setString(1, status); lenhTruyVan.setInt(2, id); lenhTruyVan.executeUpdate();
         }
     }
 
     private static int cabinetFor(Connection c, int id) throws SQLException {
-        try (var ps = c.prepareStatement("SELECT maKhoNhan FROM dbo.PhieuXuatKho WHERE id=?")) {
-            ps.setInt(1, id); try (var rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("Missing transfer"); return rs.getInt(1); }
+        try (var lenhTruyVan = c.prepareStatement("SELECT maKhoNhan FROM dbo.PhieuXuatKho WHERE id=?")) {
+            lenhTruyVan.setInt(1, id); try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { if (!ketQuaTruyVan.next()) throw new SQLException("Missing transfer"); return ketQuaTruyVan.getInt(1); }
         }
     }
 
     private static ChuyenKho loadTransfer(Connection c, int facility, int cabinet, int id) throws SQLException {
-        String code, status; long version;
-        try (var ps = c.prepareStatement("SELECT p.soPhieuXuat,t.trangThai,t.version FROM dbo.TuTrucChuyenKho t JOIN dbo.PhieuXuatKho p ON p.id=t.maPhieuXuat WHERE t.maPhieuXuat=? AND t.maCoSo=? AND p.maKhoNhan=?")) {
-            ps.setInt(1, id); ps.setInt(2, facility); ps.setInt(3, cabinet);
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next()) throw new IllegalStateException("Phiếu không thuộc tủ/cơ sở đang chọn.");
-                code = rs.getString(1); status = rs.getString(2); version = rs.getLong(3);
+        String ma, trangThai2; long phienBan;
+        try (var lenhTruyVan = c.prepareStatement("SELECT p.soPhieuXuat,t.trangThai,t.version FROM dbo.TuTrucChuyenKho t JOIN dbo.PhieuXuatKho p ON p.id=t.maPhieuXuat WHERE t.maPhieuXuat=? AND t.maCoSo=? AND p.maKhoNhan=?")) {
+            lenhTruyVan.setInt(1, id); lenhTruyVan.setInt(2, facility); lenhTruyVan.setInt(3, cabinet);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) throw new IllegalStateException("Phiếu không thuộc tủ/cơ sở đang chọn.");
+                ma = ketQuaTruyVan.getString(1); trangThai2 = ketQuaTruyVan.getString(2); phienBan = ketQuaTruyVan.getLong(3);
             }
         }
-        List<DongChuyenKho> lines = new ArrayList<>();
+        List<DongChuyenKho> cacDongChiTiet = new ArrayList<>();
         try (var lp = c.prepareStatement("SELECT d.id,i.id,i.maItem,i.tenItem,i.donViCoBan,d.soLuongYeuCau,d.soLuongDuyet,d.soLuongXuat,d.soLuongNhan FROM dbo.TuTrucChuyenKhoDong d JOIN dbo.Item i ON i.id=d.maItem WHERE d.maPhieuXuat=? ORDER BY d.id")) {
             lp.setInt(1, id);
-            try (var lr = lp.executeQuery()) { while (lr.next()) lines.add(new DongChuyenKho(lr.getInt(1), lr.getInt(2), lr.getString(3), lr.getString(4), lr.getString(5), lr.getBigDecimal(6), lr.getBigDecimal(7), lr.getBigDecimal(8), lr.getBigDecimal(9))); }
+            try (var lr = lp.executeQuery()) { while (lr.next()) cacDongChiTiet.add(new DongChuyenKho(lr.getInt(1), lr.getInt(2), lr.getString(3), lr.getString(4), lr.getString(5), lr.getBigDecimal(6), lr.getBigDecimal(7), lr.getBigDecimal(8), lr.getBigDecimal(9))); }
         }
-        List<LoChuyenKho> lots = new ArrayList<>();
+        List<LoChuyenKho> cacLo = new ArrayList<>();
         try (var lp = c.prepareStatement("SELECT a.id,a.maDong,t.id,t.soLo,t.hanSuDung,a.soLuongXuat,a.soLuongNhan FROM dbo.TuTrucChuyenKhoLo a JOIN dbo.TonKho t ON t.id=a.maTonKhoXuat JOIN dbo.TuTrucChuyenKhoDong d ON d.id=a.maDong WHERE d.maPhieuXuat=? ORDER BY a.id")) {
             lp.setInt(1, id);
-            try (var lr = lp.executeQuery()) { while (lr.next()) lots.add(new LoChuyenKho(lr.getInt(1), lr.getInt(2), lr.getInt(3), lr.getString(4), lr.getDate(5).toLocalDate(), lr.getBigDecimal(6), lr.getBigDecimal(7))); }
+            try (var lr = lp.executeQuery()) { while (lr.next()) cacLo.add(new LoChuyenKho(lr.getInt(1), lr.getInt(2), lr.getInt(3), lr.getString(4), lr.getDate(5).toLocalDate(), lr.getBigDecimal(6), lr.getBigDecimal(7))); }
         }
-        return new ChuyenKho(id, code, status, version, lines, lots);
+        return new ChuyenKho(id, ma, trangThai2, phienBan, cacDongChiTiet, cacLo);
     }
 
     private ChuyenKho replay(Connection c, ThaoTac op, String action, String payload) throws SQLException {
         int id;
-        try (var ps = c.prepareStatement("SELECT maPhieuXuat,payloadHash FROM dbo.TuTrucChuyenKhoThaoTac WHERE operationKey=? AND maPhieuXuat=? AND hanhDong=?")) {
-            ps.setObject(1, op.operationKey()); ps.setInt(2, op.documentId()); ps.setString(3, action);
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next()) return null; id = rs.getInt(1);
-                if (!Objects.equals(rs.getString(2), fingerprint(payload))) throw new SQLException("Idempotency key reused with a different payload");
+        try (var lenhTruyVan = c.prepareStatement("SELECT maPhieuXuat,payloadHash FROM dbo.TuTrucChuyenKhoThaoTac WHERE operationKey=? AND maPhieuXuat=? AND hanhDong=?")) {
+            lenhTruyVan.setObject(1, op.maThaoTac()); lenhTruyVan.setInt(2, op.idChungTu()); lenhTruyVan.setString(3, action);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return null; id = ketQuaTruyVan.getInt(1);
+                if (!Objects.equals(ketQuaTruyVan.getString(2), fingerprint(payload))) throw new SQLException("Idempotency key reused with a different payload");
             }
         }
-        return loadTransfer(c, op.context().facilityId(), cabinetFor(c, id), id);
+        return loadTransfer(c, op.nguCanh().idCoSo(), cabinetFor(c, id), id);
     }
 
     void auditAction(PhanQuyenNguCanh context, int id, KiemToanHanhDongMa action) {
-        audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(context.employeeId(), context.roleId(), context.roleCode(),
-                context.facilityId(), context.departmentId(), action, KiemToanTaiNguyenLoai.INVENTORY_ISSUE, id,
-                KiemToanKetQua.SUCCESS, null, Instant.now(), null, context.sessionId()));
+        kiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(context.idNhanVien(), context.idVaiTro(), context.maVaiTro(),
+                context.idCoSo(), context.idKhoa(), action, KiemToanTaiNguyenLoai.INVENTORY_ISSUE, id,
+                KiemToanKetQua.SUCCESS, null, Instant.now(), null, context.idPhien()));
     }
 
     private static String ticketCode(Connection c, int id) throws SQLException {
-        try (var ps = c.prepareStatement("SELECT soPhieuXuat FROM PhieuXuatKho WHERE id=?")) {
-            ps.setInt(1, id); try (var rs = ps.executeQuery()) { return rs.next() ? rs.getString(1) : ""; }
+        try (var lenhTruyVan = c.prepareStatement("SELECT soPhieuXuat FROM PhieuXuatKho WHERE id=?")) {
+            lenhTruyVan.setInt(1, id); try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { return ketQuaTruyVan.next() ? ketQuaTruyVan.getString(1) : ""; }
         }
     }
 
     private static long recordOperation(Connection c, int id, UUID key, String action, int actor, String payload) throws SQLException {
-        try (var ps = c.prepareStatement("INSERT INTO TuTrucChuyenKhoThaoTac(maPhieuXuat,operationKey,hanhDong,createdBy,payloadHash) OUTPUT INSERTED.id VALUES(?,?,?,?,?)")) {
-            ps.setInt(1, id); ps.setObject(2, key); ps.setString(3, action); ps.setInt(4, actor); ps.setString(5, fingerprint(payload));
-            try (var rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("Missing transfer operation ID"); return rs.getLong(1); }
+        try (var lenhTruyVan = c.prepareStatement("INSERT INTO TuTrucChuyenKhoThaoTac(maPhieuXuat,operationKey,hanhDong,createdBy,payloadHash) OUTPUT INSERTED.id VALUES(?,?,?,?,?)")) {
+            lenhTruyVan.setInt(1, id); lenhTruyVan.setObject(2, key); lenhTruyVan.setString(3, action); lenhTruyVan.setInt(4, actor); lenhTruyVan.setString(5, fingerprint(payload));
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { if (!ketQuaTruyVan.next()) throw new SQLException("Missing transfer operation ID"); return ketQuaTruyVan.getLong(1); }
         }
     }
 
     private static String requestPayload(YeuCau request) {
-        return request.cabinetId() + "|" + request.sourceWarehouseId() + "|" + request.context().facilityId() + "|" + request.departmentId() + "|"
-                + Objects.toString(request.note(), "").trim() + "|" + request.lines().stream().sorted(Comparator.comparingInt(DongYeuCau::itemId))
-                .map(l -> l.itemId() + "=" + l.quantity().stripTrailingZeros().toPlainString() + "[" + l.claims().stream().sorted(Comparator.comparingLong(ClaimNhuCau::demandId))
-                        .map(cl -> cl.demandId() + ":" + cl.quantity().stripTrailingZeros().toPlainString()).collect(java.util.stream.Collectors.joining(",")) + "]")
+        return request.idTuTruc() + "|" + request.idKhoNguon() + "|" + request.nguCanh().idCoSo() + "|" + request.idKhoa() + "|"
+                + Objects.toString(request.ghiChu(), "").trim() + "|" + request.cacDong().stream().sorted(Comparator.comparingInt(DongYeuCau::idMatHang))
+                .map(l -> l.idMatHang() + "=" + l.soLuong().stripTrailingZeros().toPlainString() + "[" + l.yeuCau().stream().sorted(Comparator.comparingLong(ClaimNhuCau::idNhuCau))
+                        .map(cl -> cl.idNhuCau() + ":" + cl.soLuong().stripTrailingZeros().toPlainString()).collect(java.util.stream.Collectors.joining(",")) + "]")
                 .collect(java.util.stream.Collectors.joining(";"));
     }
 
     private static boolean sameRequestedLines(Connection c, int documentId, List<DongYeuCau> requested) throws SQLException {
         Map<Integer, BigDecimal> existing = new TreeMap<>();
-        try (var ps = c.prepareStatement("SELECT maItem,soLuongYeuCau FROM dbo.TuTrucChuyenKhoDong WHERE maPhieuXuat=? ORDER BY maItem")) {
-            ps.setInt(1, documentId); try (var rs = ps.executeQuery()) { while (rs.next()) existing.put(rs.getInt(1), rs.getBigDecimal(2)); }
+        try (var lenhTruyVan = c.prepareStatement("SELECT maItem,soLuongYeuCau FROM dbo.TuTrucChuyenKhoDong WHERE maPhieuXuat=? ORDER BY maItem")) {
+            lenhTruyVan.setInt(1, documentId); try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { while (ketQuaTruyVan.next()) existing.put(ketQuaTruyVan.getInt(1), ketQuaTruyVan.getBigDecimal(2)); }
         }
         Map<Integer, BigDecimal> expected = new TreeMap<>();
-        for (var line : requested) expected.put(line.itemId(), line.quantity());
+        for (var dongChiTiet : requested) expected.put(dongChiTiet.idMatHang(), dongChiTiet.soLuong());
         if (!existing.keySet().equals(expected.keySet())) return false;
         return existing.entrySet().stream().allMatch(e -> e.getValue().compareTo(expected.get(e.getKey())) == 0);
     }

@@ -1,14 +1,14 @@
 package vn.clinicmanagement.desktop.modules.reports.components;
 
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.Loai;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.Phieu;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.TruyVan;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Phieu;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.TruyVan;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
-import vn.clinicmanagement.desktop.modules.print.billing.YTeVienPhiPhieuHopThoai;
-import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewHopThoai;
-import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewHopThoai;
-import vn.clinicmanagement.desktop.modules.print.examination.NgoaiTruYTeRecordPrintHopThoai;
-import vn.clinicmanagement.desktop.modules.print.examination.TheoTiepLichHenPrintHopThoai;
+import vn.clinicmanagement.desktop.modules.print.thungan.bangke.BangKeChiPhiKhamChuaBenhInHopThoai;
+import vn.clinicmanagement.desktop.modules.print.khambenh.donthuoc.DonThuocInHopThoai;
+import vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.PhieuChiDinhCanLamSangInHopThoai;
+import vn.clinicmanagement.desktop.modules.print.khambenh.benhan.BenhAnNgoaiTruInHopThoai;
+import vn.clinicmanagement.desktop.modules.print.khambenh.xutri.PhieuHenTaiKhamInHopThoai;
 import vn.clinicmanagement.infrastructure.persistence.billing.PhieuInVienPhiRepository;
 import vn.clinicmanagement.infrastructure.persistence.reports.PhieuInLamSangRepository;
 
@@ -31,6 +31,7 @@ public final class BaoCaoPhieuInLienKet {
                 preview.apply(owner).setVisible(true);
             }
         }, error -> {
+            // Nếu vẫn đang hiển thị và vẫn là phiếu hiện tại, thông báo lỗi
             if (owner.isShowing() && stillCurrent.getAsBoolean()) {
                 JOptionPane.showMessageDialog(owner, "Không tải được phiếu. Kiểm tra dữ liệu và thử lại.",
                         "Không thể mở phiếu in", JOptionPane.WARNING_MESSAGE);
@@ -40,28 +41,28 @@ public final class BaoCaoPhieuInLienKet {
 
     // Tải xem trước
     private static Function<Window, JDialog> loadPreview(Phieu ticket, TruyVan scope) {
-        return switch (ticket.type()) {
+        return switch (ticket.loai()) {
             case HOA_DON -> {
-                var data = PhieuInVienPhiRepository.load(ticket.visitId(), scope.facilityId(), scope.departmentId());
-                if (data == null) throw new IllegalStateException("Không tìm thấy bảng kê viện phí.");
-                yield owner -> new YTeVienPhiPhieuHopThoai(owner, data);
+                var duLieu = PhieuInVienPhiRepository.load(ticket.idLuotKham(), scope.idCoSo(), scope.idKhoa());
+                if (duLieu == null) throw new IllegalStateException("Không tìm thấy bảng kê viện phí.");
+                yield owner -> new BangKeChiPhiKhamChuaBenhInHopThoai(owner, duLieu);
             }
             case DON_THUOC -> {
-                var data = PhieuInLamSangRepository.loadPrescriptionData(ticket, scope);
-                yield owner -> new DonThuocPrintPreviewHopThoai(owner, data);
+                var duLieu = PhieuInLamSangRepository.loadPrescriptionData(ticket, scope);
+                yield owner -> new DonThuocInHopThoai(owner, duLieu);
             }
             case CHI_DINH -> {
-                var data = PhieuInLamSangRepository.loadClinicalOrderData(ticket, scope);
-                yield owner -> new LamSangYeuCauPrintPreviewHopThoai(owner, data);
+                var duLieu = PhieuInLamSangRepository.loadClinicalOrderData(ticket, scope);
+                yield owner -> new PhieuChiDinhCanLamSangInHopThoai(owner, duLieu);
             }
             case KHAM_BENH -> {
-                var data = PhieuInLamSangRepository.loadMedicalRecordData(ticket, scope);
-                yield owner -> new NgoaiTruYTeRecordPrintHopThoai(owner, data);
+                var duLieu = PhieuInLamSangRepository.loadMedicalRecordData(ticket, scope);
+                yield owner -> new BenhAnNgoaiTruInHopThoai(owner, duLieu);
             }
             case LICH_HEN -> {
-                var data = PhieuInLamSangRepository.loadAppointment(ticket, scope);
-                yield owner -> new TheoTiepLichHenPrintHopThoai(owner, data.code(), data.name(), data.age(), data.gender(),
-                        data.address(), data.appointmentTime(), data.instructions(), data.date(), data.doctor());
+                var duLieu = PhieuInLamSangRepository.loadAppointment(ticket, scope);
+                yield owner -> new PhieuHenTaiKhamInHopThoai(owner, duLieu.code(), duLieu.name(), duLieu.age(), duLieu.gender(),
+                        duLieu.address(), duLieu.appointmentTime(), duLieu.instructions(), duLieu.date(), duLieu.doctor());
             }
             case PHIEU_THU, PHIEU_HOAN_TRA -> throw new IllegalArgumentException("Phiếu tài chính sử dụng luồng xem và in riêng.");
         };

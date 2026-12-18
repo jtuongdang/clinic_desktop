@@ -1,9 +1,9 @@
 package vn.clinicmanagement.application.reception.get;
 
-import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Query;
 
 import java.time.LocalDate;
@@ -12,5 +12,5 @@ import java.util.List;
 /**
  * Yêu cầu xem hàng đợi nhóm bác sĩ đang hoạt động trong phạm vi làm việc đã chọn.
  */
-public record GetBacSiHangDoiQuery(LocalDate date, PhanQuyenNguCanh authorizationContext,
-                                  KiemToanTacNhanNguCanh auditActorContext) implements Query<List<TiepDonHangDoiMatHang>> {}
+public record GetBacSiHangDoiQuery(LocalDate ngay, PhanQuyenNguCanh nguCanhPhanQuyen,
+                                  KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Query<List<TiepDonHangDoiMatHang>> {}

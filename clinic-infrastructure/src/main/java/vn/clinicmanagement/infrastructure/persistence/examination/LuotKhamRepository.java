@@ -10,9 +10,9 @@ import vn.clinicmanagement.infrastructure.persistence.*;
 
 /** Đọc và lưu lượt khám trong giao dịch JDBC; kiểm tra phiên bản để tránh ghi đè hồ sơ. */
 public final class LuotKhamRepository implements ILuotKhamRepository {
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
     public LuotKhamRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections);
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections);
     }
     @Override public Optional<LuotKham> getById(int id) {
         return query(true, "id=?", id).stream().findFirst();
@@ -28,8 +28,8 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
     @Override public int count(ITieuChuan<LuotKham> spec) { return find(spec).size(); }
     @Override public PhanTrangKetQua<LuotKham> getPaged(int page, int size, ITieuChuan<LuotKham> spec) {
         if (page < 1 || size < 1) throw new IllegalArgumentException("Trang và số dòng phải lớn hơn 0.");
-        List<LuotKham> rows = find(spec);
-        return new PhanTrangKetQua<>(rows.stream().skip((long)(page-1)*size).limit(size).toList(), rows.size(), page, size);
+        List<LuotKham> cacDong = find(spec);
+        return new PhanTrangKetQua<>(cacDong.stream().skip((long)(page-1)*size).limit(size).toList(), cacDong.size(), page, size);
     }
     @Override public void add(LuotKham visit) {
         throw new UnsupportedOperationException("Tạo lượt khám qua nghiệp vụ đăng ký tiếp đón.");
@@ -41,26 +41,26 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
         throw new UnsupportedOperationException("Cấp số thứ tự qua nghiệp vụ đăng ký tiếp đón.");
     }
     private List<LuotKham> query(boolean includeVitalSigns, String where, Object... params) {
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire(); var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(
                 "SELECT * FROM LuotKham WHERE isDeleted=0 AND " + where)) {
-            for (int i=0;i<params.length;i++) ps.setObject(i+1,params[i]);
-            List<LuotKham> rows = new ArrayList<>();
-            try(var rs=ps.executeQuery()) { while(rs.next()) rows.add(map(rs)); }
-            for(var row:rows) {
-                try(var q=lease.connection().prepareStatement("SELECT * FROM ChanDoan WHERE maLuotKham=? AND isDeleted=0")) {
-                    q.setInt(1,row.getId());
-                    try(var rs=q.executeQuery()) { while(rs.next()) {
-                        ChanDoan d=new ChanDoan(); d.setId(rs.getInt("id")); d.setMaLuotKham(row.getId());
-                        d.setMaICD((Integer)rs.getObject("maICD")); d.setChanDoanText(rs.getString("chanDoanText"));
-                        d.setLaChinh(rs.getBoolean("laChinh")); d.setLoaiChanDoan(rs.getString("loaiChanDoan"));
-                        row.getChanDoans().add(d);
+            for (int i=0;i<params.length;i++) lenhTruyVan.setObject(i+1,params[i]);
+            List<LuotKham> cacDong = new ArrayList<>();
+            try(var ketQuaTruyVan=lenhTruyVan.executeQuery()) { while(ketQuaTruyVan.next()) cacDong.add(map(ketQuaTruyVan)); }
+            for(var dong:cacDong) {
+                try(var q=phienMuonKetNoi.connection().prepareStatement("SELECT * FROM ChanDoan WHERE maLuotKham=? AND isDeleted=0")) {
+                    q.setInt(1,dong.getId());
+                    try(var ketQuaTruyVan=q.executeQuery()) { while(ketQuaTruyVan.next()) {
+                        ChanDoan d=new ChanDoan(); d.setId(ketQuaTruyVan.getInt("id")); d.setMaLuotKham(dong.getId());
+                        d.setMaICD((Integer)ketQuaTruyVan.getObject("maICD")); d.setChanDoanText(ketQuaTruyVan.getString("chanDoanText"));
+                        d.setLaChinh(ketQuaTruyVan.getBoolean("laChinh")); d.setLoaiChanDoan(ketQuaTruyVan.getString("loaiChanDoan"));
+                        dong.getChanDoans().add(d);
                     }}
                 }
                 if (includeVitalSigns) {
-                    loadVitalSigns(lease.connection(), row);
+                    loadVitalSigns(phienMuonKetNoi.connection(), dong);
                 }
             }
-            return rows;
+            return cacDong;
         } catch(SQLException ex) { throw new IllegalStateException("Không thể đọc lượt khám.",ex); }
     }
 
@@ -70,30 +70,30 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
                        bmi, spo2, version, createdAt, createdBy, updatedAt, updatedBy
                 FROM dbo.SinhHieu WHERE maLuotKham=? AND isDeleted=0 ORDER BY id
                 """;
-        try (var query = connection.prepareStatement(sql)) {
-            query.setInt(1, visit.getId());
-            try (var rows = query.executeQuery()) {
-                while (rows.next()) {
-                    SinhHieu vitalSigns = new SinhHieu();
-                    vitalSigns.setId(rows.getInt("id"));
-                    vitalSigns.setMaLuotKham(visit.getId());
-                    vitalSigns.setLuotKham(visit);
-                    vitalSigns.setMach(rows.getObject("mach", Integer.class));
-                    vitalSigns.setNhietDo(rows.getBigDecimal("nhietDo"));
-                    vitalSigns.setHuyetApTamThu(rows.getObject("huyetApTamThu", Integer.class));
-                    vitalSigns.setHuyetApTamTruong(rows.getObject("huyetApTamTruong", Integer.class));
-                    vitalSigns.setNhipTho(rows.getObject("nhipTho", Integer.class));
-                    vitalSigns.setCanNang(rows.getBigDecimal("canNang"));
-                    vitalSigns.setChieuCao(rows.getBigDecimal("chieuCao"));
-                    vitalSigns.setBmi(rows.getBigDecimal("bmi"));
-                    vitalSigns.setSpo2(rows.getBigDecimal("spo2"));
-                    vitalSigns.setVersion(rows.getLong("version"));
-                    vitalSigns.setCreatedAt(rows.getTimestamp("createdAt").toLocalDateTime());
-                    vitalSigns.setCreatedBy(rows.getObject("createdBy", Integer.class));
-                    Timestamp updatedAt = rows.getTimestamp("updatedAt");
-                    vitalSigns.setUpdatedAt(updatedAt == null ? null : updatedAt.toLocalDateTime());
-                    vitalSigns.setUpdatedBy(rows.getObject("updatedBy", Integer.class));
-                    visit.getSinhHieus().add(vitalSigns);
+        try (var truyVan = connection.prepareStatement(sql)) {
+            truyVan.setInt(1, visit.getId());
+            try (var cacDong = truyVan.executeQuery()) {
+                while (cacDong.next()) {
+                    SinhHieu sinhHieuCacDauHieu = new SinhHieu();
+                    sinhHieuCacDauHieu.setId(cacDong.getInt("id"));
+                    sinhHieuCacDauHieu.setMaLuotKham(visit.getId());
+                    sinhHieuCacDauHieu.setLuotKham(visit);
+                    sinhHieuCacDauHieu.setMach(cacDong.getObject("mach", Integer.class));
+                    sinhHieuCacDauHieu.setNhietDo(cacDong.getBigDecimal("nhietDo"));
+                    sinhHieuCacDauHieu.setHuyetApTamThu(cacDong.getObject("huyetApTamThu", Integer.class));
+                    sinhHieuCacDauHieu.setHuyetApTamTruong(cacDong.getObject("huyetApTamTruong", Integer.class));
+                    sinhHieuCacDauHieu.setNhipTho(cacDong.getObject("nhipTho", Integer.class));
+                    sinhHieuCacDauHieu.setCanNang(cacDong.getBigDecimal("canNang"));
+                    sinhHieuCacDauHieu.setChieuCao(cacDong.getBigDecimal("chieuCao"));
+                    sinhHieuCacDauHieu.setBmi(cacDong.getBigDecimal("bmi"));
+                    sinhHieuCacDauHieu.setSpo2(cacDong.getBigDecimal("spo2"));
+                    sinhHieuCacDauHieu.setVersion(cacDong.getLong("version"));
+                    sinhHieuCacDauHieu.setCreatedAt(cacDong.getTimestamp("createdAt").toLocalDateTime());
+                    sinhHieuCacDauHieu.setCreatedBy(cacDong.getObject("createdBy", Integer.class));
+                    Timestamp updatedAt = cacDong.getTimestamp("updatedAt");
+                    sinhHieuCacDauHieu.setUpdatedAt(updatedAt == null ? null : updatedAt.toLocalDateTime());
+                    sinhHieuCacDauHieu.setUpdatedBy(cacDong.getObject("updatedBy", Integer.class));
+                    visit.getSinhHieus().add(sinhHieuCacDauHieu);
                 }
             }
         }
@@ -101,9 +101,9 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
 
     private LuotKham map(ResultSet rs) throws SQLException {
         LuotKham v=new LuotKham(); v.setId(rs.getInt("id")); v.setVersion(rs.getLong("version"));
-        var lockedAt = rs.getTimestamp("emrLockedAt");
+        var daKhoaTai = rs.getTimestamp("emrLockedAt");
         v.restoreEmrLock(rs.getBoolean("emrLocked"), rs.getString("emrSignature"),
-                lockedAt != null ? lockedAt.toLocalDateTime() : null, rs.getObject("emrLockedBy", Integer.class));
+                daKhoaTai != null ? daKhoaTai.toLocalDateTime() : null, rs.getObject("emrLockedBy", Integer.class));
         v.setMaBenhNhan(rs.getInt("maBenhNhan"));
         v.setMaBacSi((Integer)rs.getObject("maBacSi"));
         v.setMaCoSo(rs.getInt("maCoSo"));
@@ -133,51 +133,51 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
         return v;
     }
     @Override public void update(LuotKham v) {
-        if (!connections.isTransactionActive()) throw new IllegalStateException("Lưu lượt khám phải nằm trong giao dịch.");
+        if (!nguonKetNoiThanhVien.isTransactionActive()) throw new IllegalStateException("Lưu lượt khám phải nằm trong giao dịch.");
         String sql="UPDATE LuotKham SET maBacSi=?,maKhoa=?,maPhongKham=?,hinhThucDieuTri=?,trangThai=?,thoiGianBatDauKham=?,thoiGianKetThucKham=?,quaTrinhBenhLy=?,tienSuBanThan=?,tienSuGiaDinh=?,khamToanThan=?,khamBoPhan=?,tomTatBenhAn=?,huongDieuTri=?,loiDanBacSi=?,ketQuaDieuTri=?,huongXuTri=?,ngayHenTaiKham=?,soNgayNghiHuongBHXH=?,lyDoChuyenTuyen=?,emrLocked=?,emrSignature=?,emrLockedAt=?,emrLockedBy=?,version=version+1,updatedAt=GETDATE() WHERE id=? AND version=? AND isDeleted=0";
-        try(var lease=connections.acquire(); var ps=lease.connection().prepareStatement(sql)) {
+        try(var phienMuonKetNoi=nguonKetNoiThanhVien.acquire(); var lenhTruyVan=phienMuonKetNoi.connection().prepareStatement(sql)) {
             int i=1;
-            ps.setObject(i++, v.getMaBacSi());
-            ps.setInt(i++, v.getMaKhoa());
-            ps.setObject(i++, v.getMaPhongKham());
-            ps.setObject(i++, v.getHinhThucDieuTri() == null ? null : v.getHinhThucDieuTri().name());
-            ps.setObject(i++, v.getTrangThai() == null ? null : v.getTrangThai().name());
-            ps.setObject(i++, v.getThoiGianBatDauKham());
-            ps.setObject(i++, v.getThoiGianKetThucKham());
-            ps.setObject(i++, v.getQuaTrinhBenhLy());
-            ps.setObject(i++, v.getTienSuBanThan());
-            ps.setObject(i++, v.getTienSuGiaDinh());
-            ps.setObject(i++, v.getKhamToanThan());
-            ps.setObject(i++, v.getKhamBoPhan());
-            ps.setObject(i++, v.getTomTatBenhAn());
-            ps.setObject(i++, v.getHuongDieuTri());
-            ps.setObject(i++, v.getLoiDanBacSi());
-            ps.setObject(i++, v.getKetQuaDieuTri() == null ? null : v.getKetQuaDieuTri().name());
-            ps.setObject(i++, v.getHuongXuTri() == null ? null : v.getHuongXuTri().name());
-            ps.setObject(i++, v.getNgayHenTaiKham());
-            ps.setObject(i++, v.getSoNgayNghiHuongBHXH());
-            ps.setString(i++, v.getLyDoChuyenTuyen());
-            ps.setBoolean(i++, v.isEmrLocked());
-            ps.setString(i++, v.getEmrSignature());
-            ps.setObject(i++, v.getEmrLockedAt());
-            ps.setObject(i++, v.getEmrLockedBy());
-            ps.setInt(i++,v.getId()); ps.setLong(i,v.getVersion());
-            int changed=ps.executeUpdate();
+            lenhTruyVan.setObject(i++, v.getMaBacSi());
+            lenhTruyVan.setInt(i++, v.getMaKhoa());
+            lenhTruyVan.setObject(i++, v.getMaPhongKham());
+            lenhTruyVan.setObject(i++, v.getHinhThucDieuTri() == null ? null : v.getHinhThucDieuTri().name());
+            lenhTruyVan.setObject(i++, v.getTrangThai() == null ? null : v.getTrangThai().name());
+            lenhTruyVan.setObject(i++, v.getThoiGianBatDauKham());
+            lenhTruyVan.setObject(i++, v.getThoiGianKetThucKham());
+            lenhTruyVan.setObject(i++, v.getQuaTrinhBenhLy());
+            lenhTruyVan.setObject(i++, v.getTienSuBanThan());
+            lenhTruyVan.setObject(i++, v.getTienSuGiaDinh());
+            lenhTruyVan.setObject(i++, v.getKhamToanThan());
+            lenhTruyVan.setObject(i++, v.getKhamBoPhan());
+            lenhTruyVan.setObject(i++, v.getTomTatBenhAn());
+            lenhTruyVan.setObject(i++, v.getHuongDieuTri());
+            lenhTruyVan.setObject(i++, v.getLoiDanBacSi());
+            lenhTruyVan.setObject(i++, v.getKetQuaDieuTri() == null ? null : v.getKetQuaDieuTri().name());
+            lenhTruyVan.setObject(i++, v.getHuongXuTri() == null ? null : v.getHuongXuTri().name());
+            lenhTruyVan.setObject(i++, v.getNgayHenTaiKham());
+            lenhTruyVan.setObject(i++, v.getSoNgayNghiHuongBHXH());
+            lenhTruyVan.setString(i++, v.getLyDoChuyenTuyen());
+            lenhTruyVan.setBoolean(i++, v.isEmrLocked());
+            lenhTruyVan.setString(i++, v.getEmrSignature());
+            lenhTruyVan.setObject(i++, v.getEmrLockedAt());
+            lenhTruyVan.setObject(i++, v.getEmrLockedBy());
+            lenhTruyVan.setInt(i++,v.getId()); lenhTruyVan.setLong(i,v.getVersion());
+            int changed=lenhTruyVan.executeUpdate();
             if(changed!=1) throw new IllegalStateException("Hồ sơ đã được thay đổi bởi người khác. Hãy tải lại.");
             for(ChanDoan d:v.getChanDoans()) {
-                boolean insert=d.getId()==null;
-                String diagnosisSql=insert
+                boolean chen=d.getId()==null;
+                String sqlChanDoan=chen
                     ? "INSERT INTO ChanDoan(maLuotKham,maICD,chanDoanText,laChinh,loaiChanDoan) VALUES(?,?,?,?,?)"
                     : "UPDATE ChanDoan SET maICD=?,chanDoanText=?,laChinh=?,loaiChanDoan=?,version=version+1 WHERE id=? AND maLuotKham=? AND isDeleted=0";
-                try(var q=lease.connection().prepareStatement(diagnosisSql)) {
-                    int j=1; if(insert)q.setInt(j++,v.getId());
+                try(var q=phienMuonKetNoi.connection().prepareStatement(sqlChanDoan)) {
+                    int j=1; if(chen)q.setInt(j++,v.getId());
                     q.setObject(j++,d.getMaICD()); q.setString(j++,d.getChanDoanText());
                     q.setBoolean(j++,d.isLaChinh()); q.setString(j++,d.getLoaiChanDoan());
-                    if(!insert){q.setInt(j++,d.getId());q.setInt(j,v.getId());}
+                    if(!chen){q.setInt(j++,d.getId());q.setInt(j,v.getId());}
                     if(q.executeUpdate()!=1)throw new IllegalStateException("Không thể lưu chẩn đoán.");
                 }
             }
-            insertNewVitalSigns(lease.connection(), v);
+            insertNewVitalSigns(phienMuonKetNoi.connection(), v);
         } catch(SQLException ex){throw new IllegalStateException("Không thể lưu lượt khám.",ex);}
     }
 
@@ -190,43 +190,43 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
                                           nhipTho, canNang, chieuCao, bmi, spo2, createdBy)
                 OUTPUT INSERTED.id VALUES (?,?,?,?,?,?,?,?,?,?,?)
                 """;
-        for (SinhHieu vitalSigns : visit.getSinhHieus()) {
-            if (vitalSigns.getId() != null || vitalSigns.isDeleted()) {
+        for (SinhHieu sinhHieuCacDauHieu : visit.getSinhHieus()) {
+            if (sinhHieuCacDauHieu.getId() != null || sinhHieuCacDauHieu.isDeleted()) {
                 continue;
             }
-            try (var insert = connection.prepareStatement(sql)) {
-                insert.setInt(1, visit.getId());
-                insert.setObject(2, vitalSigns.getMach(), Types.INTEGER);
-                insert.setBigDecimal(3, vitalSigns.getNhietDo());
-                insert.setObject(4, vitalSigns.getHuyetApTamThu(), Types.INTEGER);
-                insert.setObject(5, vitalSigns.getHuyetApTamTruong(), Types.INTEGER);
-                insert.setObject(6, vitalSigns.getNhipTho(), Types.INTEGER);
-                insert.setBigDecimal(7, vitalSigns.getCanNang());
-                insert.setBigDecimal(8, vitalSigns.getChieuCao());
-                insert.setBigDecimal(9, vitalSigns.getBmi());
-                insert.setBigDecimal(10, vitalSigns.getSpo2());
-                insert.setObject(11, vitalSigns.getCreatedBy(), Types.INTEGER);
-                try (var rows = insert.executeQuery()) {
-                    if (!rows.next()) {
+            try (var chen = connection.prepareStatement(sql)) {
+                chen.setInt(1, visit.getId());
+                chen.setObject(2, sinhHieuCacDauHieu.getMach(), Types.INTEGER);
+                chen.setBigDecimal(3, sinhHieuCacDauHieu.getNhietDo());
+                chen.setObject(4, sinhHieuCacDauHieu.getHuyetApTamThu(), Types.INTEGER);
+                chen.setObject(5, sinhHieuCacDauHieu.getHuyetApTamTruong(), Types.INTEGER);
+                chen.setObject(6, sinhHieuCacDauHieu.getNhipTho(), Types.INTEGER);
+                chen.setBigDecimal(7, sinhHieuCacDauHieu.getCanNang());
+                chen.setBigDecimal(8, sinhHieuCacDauHieu.getChieuCao());
+                chen.setBigDecimal(9, sinhHieuCacDauHieu.getBmi());
+                chen.setBigDecimal(10, sinhHieuCacDauHieu.getSpo2());
+                chen.setObject(11, sinhHieuCacDauHieu.getCreatedBy(), Types.INTEGER);
+                try (var cacDong = chen.executeQuery()) {
+                    if (!cacDong.next()) {
                         throw new SQLException("Không thể lưu sinh hiệu.");
                     }
-                    vitalSigns.setId(rows.getInt(1));
+                    sinhHieuCacDauHieu.setId(cacDong.getInt(1));
                 }
             }
         }
     }
 
     public static String[] loadClinicalNotes(int visitId, int facilityId, int departmentId) throws SQLException {
-        try (var connection = vn.clinicmanagement.infrastructure.persistence.SqlConnection.getConnection();
-             var query = connection.prepareStatement(
+        try (var ketNoi = vn.clinicmanagement.infrastructure.persistence.SqlConnection.getConnection();
+             var truyVan = ketNoi.prepareStatement(
                      "SELECT quaTrinhBenhLy,tomTatBenhAn,huongDieuTri " +
                      "FROM LuotKham WHERE id=? AND maCoSo=? AND maKhoa=? AND isDeleted=0")) {
-            query.setInt(1, visitId);
-            query.setInt(2, facilityId);
-            query.setInt(3, departmentId);
-            try (var rows = query.executeQuery()) {
-                if (!rows.next()) return null;
-                return new String[]{rows.getString(1), rows.getString(2), rows.getString(3)};
+            truyVan.setInt(1, visitId);
+            truyVan.setInt(2, facilityId);
+            truyVan.setInt(3, departmentId);
+            try (var cacDong = truyVan.executeQuery()) {
+                if (!cacDong.next()) return null;
+                return new String[]{cacDong.getString(1), cacDong.getString(2), cacDong.getString(3)};
             }
         }
     }

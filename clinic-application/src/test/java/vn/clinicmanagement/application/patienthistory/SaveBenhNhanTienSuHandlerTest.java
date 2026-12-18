@@ -1,11 +1,20 @@
 package vn.clinicmanagement.application.patienthistory;
 
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+
 import vn.clinicmanagement.application.patienthistory.save.SaveBenhNhanTienSuCommand;
 import vn.clinicmanagement.application.patienthistory.save.SaveBenhNhanTienSuHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.*;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.*;
@@ -21,130 +30,130 @@ import java.lang.reflect.Proxy;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SaveBenhNhanTienSuHandlerTest {
-    private static final int PATIENT = 52, HISTORY = 1091, EMPLOYEE = 17, ROLE = 4, FACILITY = 3, DEPARTMENT = 8;
-    private static final UUID SESSION = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
-    private static final UUID CORRELATION = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
+    private static final int BENH_NHAN = 52, LICH_SU = 1091, NHAN_VIEN = 17, VAI_TRO = 4, CO_SO_THANH_VIEN = 3, KHOA_THANH_VIEN = 8;
+    private static final UUID PHIEN = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
+    private static final UUID LIEN_KET = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
 
     @Test
     void createsOnlyApprovedCategoriesUsingTrustedScopeAndAuditsWithinTransaction() {
-        for (LoaiTienSu category : List.of(LoaiTienSu.BENH_NEN, LoaiTienSu.DI_UNG, LoaiTienSu.PHAU_THUAT)) {
+        for (LoaiTienSu danhMuc : List.of(LoaiTienSu.BENH_NEN, LoaiTienSu.DI_UNG, LoaiTienSu.PHAU_THUAT)) {
             Fixture f = new Fixture();
-            KetQua<BenhNhanTienSuBienNhan> result = f.handler().handle(f.command(null, null, category, "synthetic narrative"));
-            assertTrue(result.isSuccess());
-            assertEquals(FACILITY, f.inserted.getMaCoSo());
-            assertEquals(DEPARTMENT, f.inserted.getMaKhoa());
-            assertEquals(EMPLOYEE, f.inserted.getCreatedBy());
-            assertArrayEquals(new int[]{PATIENT, FACILITY, DEPARTMENT}, f.patientScope);
-            assertTrue(f.audit.inTransaction);
-            assertEquals(KiemToanHanhDongMa.PATIENT_UPDATED, f.audit.entry.actionCode());
-            assertEquals(KiemToanTaiNguyenLoai.PATIENT, f.audit.entry.resourceType());
-            assertEquals(PATIENT, f.audit.entry.resourceId());
-            assertEquals(CORRELATION, f.audit.entry.correlationId());
-            assertTrue(f.transactions.auditWasInTransaction);
-            assertFalse(f.audit.entry.toString().contains("synthetic narrative"));
+            KetQua<BenhNhanTienSuBienNhan> ketQua = f.handler().handle(f.command(null, null, danhMuc, "synthetic narrative"));
+            assertTrue(ketQua.isSuccess());
+            assertEquals(CO_SO_THANH_VIEN, f.daChen.getMaCoSo());
+            assertEquals(KHOA_THANH_VIEN, f.daChen.getMaKhoa());
+            assertEquals(NHAN_VIEN, f.daChen.getCreatedBy());
+            assertArrayEquals(new int[]{BENH_NHAN, CO_SO_THANH_VIEN, KHOA_THANH_VIEN}, f.phamViBenhNhan);
+            assertTrue(f.kiemToanThanhVien.inGiaoDich);
+            assertEquals(KiemToanHanhDongMa.PATIENT_UPDATED, f.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+            assertEquals(KiemToanTaiNguyenLoai.PATIENT, f.kiemToanThanhVien.banGhiThanhVien2.loaiTaiNguyen());
+            assertEquals(BENH_NHAN, f.kiemToanThanhVien.banGhiThanhVien2.idTaiNguyen());
+            assertEquals(LIEN_KET, f.kiemToanThanhVien.banGhiThanhVien2.maTuongQuan());
+            assertTrue(f.quanLyGiaoDichThanhVien.kiemToanNamTrongGiaoDich);
+            assertFalse(f.kiemToanThanhVien.banGhiThanhVien2.toString().contains("synthetic narrative"));
         }
     }
 
     @Test
     void updatesOnlyExactActiveRowAndPreservesCreationAndOwnershipMetadata() {
         Fixture f = new Fixture();
-        TienSuBenh row = history(FACILITY, DEPARTMENT, PATIENT, false, 2L);
-        row.setCreatedBy(6);
-        row.setId(HISTORY);
-        f.existing = row;
-        KetQua<BenhNhanTienSuBienNhan> result = f.handler().handle(f.command(HISTORY, 2L, LoaiTienSu.DI_UNG, "updated synthetic"));
-        assertTrue(result.isSuccess());
-        assertEquals(6, f.updated.getCreatedBy());
-        assertEquals(EMPLOYEE, f.updated.getUpdatedBy());
-        assertEquals(FACILITY, f.updated.getMaCoSo());
-        assertEquals(DEPARTMENT, f.updated.getMaKhoa());
-        assertEquals(2L, f.updateExpectedVersion);
+        TienSuBenh dong = history(CO_SO_THANH_VIEN, KHOA_THANH_VIEN, BENH_NHAN, false, 2L);
+        dong.setCreatedBy(6);
+        dong.setId(LICH_SU);
+        f.hienCo = dong;
+        KetQua<BenhNhanTienSuBienNhan> ketQua = f.handler().handle(f.command(LICH_SU, 2L, LoaiTienSu.DI_UNG, "updated synthetic"));
+        assertTrue(ketQua.isSuccess());
+        assertEquals(6, f.daCapNhat.getCreatedBy());
+        assertEquals(NHAN_VIEN, f.daCapNhat.getUpdatedBy());
+        assertEquals(CO_SO_THANH_VIEN, f.daCapNhat.getMaCoSo());
+        assertEquals(KHOA_THANH_VIEN, f.daCapNhat.getMaKhoa());
+        assertEquals(2L, f.phienBanCapNhatMongDoi);
     }
 
     @Test
     void rejectsInvalidPayloadBeforeAnyAuthorizationOrPatientAccess() {
-        for (SaveBenhNhanTienSuCommand command : List.of(
+        for (SaveBenhNhanTienSuCommand lenh : List.of(
                 new SaveBenhNhanTienSuCommand(0, null, null, LoaiTienSu.DI_UNG, "x", context(), actor()),
-                new SaveBenhNhanTienSuCommand(PATIENT, -1, 1L, LoaiTienSu.DI_UNG, "x", context(), actor()),
-                new SaveBenhNhanTienSuCommand(PATIENT, null, null, LoaiTienSu.TIEN_SU_GIA_DINH, "x", context(), actor()),
-                new SaveBenhNhanTienSuCommand(PATIENT, null, null, null, "x", context(), actor()),
-                new SaveBenhNhanTienSuCommand(PATIENT, null, null, LoaiTienSu.DI_UNG, " ", context(), actor()),
-                new SaveBenhNhanTienSuCommand(PATIENT, null, null, LoaiTienSu.DI_UNG, null, context(), actor()),
-                new SaveBenhNhanTienSuCommand(PATIENT, null, null, LoaiTienSu.DI_UNG, "x".repeat(1001), context(), actor()))) {
+                new SaveBenhNhanTienSuCommand(BENH_NHAN, -1, 1L, LoaiTienSu.DI_UNG, "x", context(), actor()),
+                new SaveBenhNhanTienSuCommand(BENH_NHAN, null, null, LoaiTienSu.TIEN_SU_GIA_DINH, "x", context(), actor()),
+                new SaveBenhNhanTienSuCommand(BENH_NHAN, null, null, null, "x", context(), actor()),
+                new SaveBenhNhanTienSuCommand(BENH_NHAN, null, null, LoaiTienSu.DI_UNG, " ", context(), actor()),
+                new SaveBenhNhanTienSuCommand(BENH_NHAN, null, null, LoaiTienSu.DI_UNG, null, context(), actor()),
+                new SaveBenhNhanTienSuCommand(BENH_NHAN, null, null, LoaiTienSu.DI_UNG, "x".repeat(1001), context(), actor()))) {
             Fixture f = new Fixture();
-            assertTrue(f.handler().handle(command).isFailure());
-            assertEquals(0, f.auth.lookups);
-            assertEquals(0, f.patientReads);
-            assertNull(f.inserted);
+            assertTrue(f.handler().handle(lenh).isFailure());
+            assertEquals(0, f.xacThucThanhVien.cacLanTraCuuThanhVien);
+            assertEquals(0, f.benhNhanCacLanDoc);
+            assertNull(f.daChen);
         }
     }
 
     @Test
     void rejectsMissingOrInvalidContextsBeforePatientAccess() {
         Fixture f = new Fixture();
-        SaveBenhNhanTienSuCommand missingContexts = new SaveBenhNhanTienSuCommand(
-                PATIENT, null, null, LoaiTienSu.DI_UNG, "synthetic", null, null);
-        assertTrue(f.handler().handle(missingContexts).isFailure());
-        assertEquals(0, f.auth.lookups);
-        assertEquals(0, f.patientReads);
-        assertNull(f.inserted);
+        SaveBenhNhanTienSuCommand conThieuCacNguCanh = new SaveBenhNhanTienSuCommand(
+                BENH_NHAN, null, null, LoaiTienSu.DI_UNG, "synthetic", null, null);
+        assertTrue(f.handler().handle(conThieuCacNguCanh).isFailure());
+        assertEquals(0, f.xacThucThanhVien.cacLanTraCuuThanhVien);
+        assertEquals(0, f.benhNhanCacLanDoc);
+        assertNull(f.daChen);
 
         f = new Fixture();
-        SaveBenhNhanTienSuCommand invalidSession = new SaveBenhNhanTienSuCommand(
-                PATIENT, null, null, LoaiTienSu.DI_UNG, "synthetic",
-                new PhanQuyenNguCanh(EMPLOYEE, ROLE, "DOCTOR", FACILITY, DEPARTMENT, null), actor());
-        assertTrue(f.handler().handle(invalidSession).isFailure());
-        assertEquals(0, f.auth.lookups);
-        assertEquals(0, f.patientReads);
-        assertNull(f.inserted);
+        SaveBenhNhanTienSuCommand khongHopLePhien = new SaveBenhNhanTienSuCommand(
+                BENH_NHAN, null, null, LoaiTienSu.DI_UNG, "synthetic",
+                new PhanQuyenNguCanh(NHAN_VIEN, VAI_TRO, "DOCTOR", CO_SO_THANH_VIEN, KHOA_THANH_VIEN, null), actor());
+        assertTrue(f.handler().handle(khongHopLePhien).isFailure());
+        assertEquals(0, f.xacThucThanhVien.cacLanTraCuuThanhVien);
+        assertEquals(0, f.benhNhanCacLanDoc);
+        assertNull(f.daChen);
     }
 
     @Test
     void deniesNonDoctorMissingGrantMismatchedActorAndWrongPatientScopeBeforeMutation() {
         Fixture f = new Fixture();
-        f.roleCode = "RECEPTIONIST";
+        f.maVaiTroThanhVien2 = "RECEPTIONIST";
         assertDeniedWithoutMutation(f);
         f = new Fixture();
-        f.grant = false;
+        f.capQuyenThanhVien = false;
         assertDeniedWithoutMutation(f);
         f = new Fixture();
-        f.auth.active = false;
+        f.xacThucThanhVien.hoatDongThanhVien = false;
         assertDeniedWithoutMutation(f);
         f = new Fixture();
-        f.auth.sessionDepartment = DEPARTMENT + 1;
+        f.xacThucThanhVien.phienKhoa = KHOA_THANH_VIEN + 1;
         assertDeniedWithoutMutation(f);
         f = new Fixture();
-        assertTrue(f.handler().handle(new SaveBenhNhanTienSuCommand(PATIENT, null, null, LoaiTienSu.DI_UNG,
-                "synthetic", context(), new KiemToanTacNhanNguCanh(EMPLOYEE, ROLE, "DOCTOR", FACILITY + 1,
-                DEPARTMENT, null, CORRELATION))).isFailure());
-        assertEquals(0, f.auth.lookups);
+        assertTrue(f.handler().handle(new SaveBenhNhanTienSuCommand(BENH_NHAN, null, null, LoaiTienSu.DI_UNG,
+                "synthetic", context(), new KiemToanTacNhanNguCanh(NHAN_VIEN, VAI_TRO, "DOCTOR", CO_SO_THANH_VIEN + 1,
+                KHOA_THANH_VIEN, null, LIEN_KET))).isFailure());
+        assertEquals(0, f.xacThucThanhVien.cacLanTraCuuThanhVien);
         f = new Fixture();
-        f.patientInScope = false;
+        f.phamViBenhNhanIn = false;
         assertDeniedWithoutMutation(f);
     }
 
     @Test
     void deniesMissingLegacyDeletedWrongPatientAndWrongScopeRowsOnUpdate() {
-        for (TienSuBenh existing : Arrays.asList(null, history(null, null, PATIENT, false, 2L),
-                history(FACILITY, DEPARTMENT, PATIENT, true, 2L), history(FACILITY, DEPARTMENT, PATIENT + 1, false, 2L),
-                history(FACILITY + 1, DEPARTMENT, PATIENT, false, 2L))) {
+        for (TienSuBenh existing : Arrays.asList(null, history(null, null, BENH_NHAN, false, 2L),
+                history(CO_SO_THANH_VIEN, KHOA_THANH_VIEN, BENH_NHAN, true, 2L), history(CO_SO_THANH_VIEN, KHOA_THANH_VIEN, BENH_NHAN + 1, false, 2L),
+                history(CO_SO_THANH_VIEN + 1, KHOA_THANH_VIEN, BENH_NHAN, false, 2L))) {
             Fixture f = new Fixture();
-            if (existing != null) existing.setId(HISTORY);
-            f.existing = existing;
-            assertDeniedWithoutMutation(f, f.command(HISTORY, 2L, LoaiTienSu.BENH_NEN, "synthetic"));
+            if (existing != null) existing.setId(LICH_SU);
+            f.hienCo = existing;
+            assertDeniedWithoutMutation(f, f.command(LICH_SU, 2L, LoaiTienSu.BENH_NEN, "synthetic"));
         }
     }
 
     @Test
     void auditFailureRollsBackAndReturnsNoSuccessReceipt() {
         Fixture f = new Fixture();
-        f.audit.failure = true;
-        KetQua<BenhNhanTienSuBienNhan> result = f.handler().handle(f.command(null, null, LoaiTienSu.DI_UNG, "synthetic"));
-        assertTrue(result.isFailure());
-        assertTrue(f.transactions.mutationWasStaged);
-        assertTrue(f.transactions.rolledBack);
-        assertFalse(f.transactions.mutationCommitted);
-        assertNull(f.transactions.committedValue);
+        f.kiemToanThanhVien.thatBaiThanhVien = true;
+        KetQua<BenhNhanTienSuBienNhan> ketQua = f.handler().handle(f.command(null, null, LoaiTienSu.DI_UNG, "synthetic"));
+        assertTrue(ketQua.isFailure());
+        assertTrue(f.quanLyGiaoDichThanhVien.thayDoiDaDuocChuanBi);
+        assertTrue(f.quanLyGiaoDichThanhVien.daHoanTac);
+        assertFalse(f.quanLyGiaoDichThanhVien.daXacNhanThayDoi);
+        assertNull(f.quanLyGiaoDichThanhVien.giaTriDaXacNhan);
     }
 
     private static void assertDeniedWithoutMutation(Fixture f) {
@@ -153,101 +162,101 @@ class SaveBenhNhanTienSuHandlerTest {
 
     private static void assertDeniedWithoutMutation(Fixture f, SaveBenhNhanTienSuCommand command) {
         assertTrue(f.handler().handle(command).isFailure());
-        assertNull(f.inserted);
-        assertNull(f.updated);
+        assertNull(f.daChen);
+        assertNull(f.daCapNhat);
     }
 
     private static TienSuBenh history(Integer facility, Integer department, int patient, boolean deleted, long version) {
-        TienSuBenh row = new TienSuBenh();
-        row.setMaBenhNhan(patient);
-        row.setLoaiTienSu(LoaiTienSu.DI_UNG);
-        row.setMoTa("synthetic history");
-        row.setOwnershipScope(facility, department);
-        row.setDeleted(deleted);
-        row.setVersion(version);
-        return row;
+        TienSuBenh dong = new TienSuBenh();
+        dong.setMaBenhNhan(patient);
+        dong.setLoaiTienSu(LoaiTienSu.DI_UNG);
+        dong.setMoTa("synthetic history");
+        dong.setOwnershipScope(facility, department);
+        dong.setDeleted(deleted);
+        dong.setVersion(version);
+        return dong;
     }
 
-    private static PhanQuyenNguCanh context() { return new PhanQuyenNguCanh(EMPLOYEE, ROLE, "DOCTOR", FACILITY, DEPARTMENT, SESSION); }
-    private static KiemToanTacNhanNguCanh actor() { return new KiemToanTacNhanNguCanh(EMPLOYEE, ROLE, "DOCTOR", FACILITY, DEPARTMENT, null, CORRELATION); }
+    private static PhanQuyenNguCanh context() { return new PhanQuyenNguCanh(NHAN_VIEN, VAI_TRO, "DOCTOR", CO_SO_THANH_VIEN, KHOA_THANH_VIEN, PHIEN); }
+    private static KiemToanTacNhanNguCanh actor() { return new KiemToanTacNhanNguCanh(NHAN_VIEN, VAI_TRO, "DOCTOR", CO_SO_THANH_VIEN, KHOA_THANH_VIEN, null, LIEN_KET); }
 
     private static final class Fixture {
-        String roleCode = "DOCTOR";
-        boolean grant = true, patientInScope = true;
-        int authLookups, patientReads;
-        int[] patientScope;
-        TienSuBenh inserted, updated, existing;
-        long updateExpectedVersion;
-        final AuthFixture auth = new AuthFixture();
-        final TransactionFixture transactions = new TransactionFixture();
-        final AuditFixture audit = new AuditFixture(transactions);
-        final ITienSuBenhRepository histories = (ITienSuBenhRepository) Proxy.newProxyInstance(
+        String maVaiTroThanhVien2 = "DOCTOR";
+        boolean capQuyenThanhVien = true, phamViBenhNhanIn = true;
+        int xacThucCacLanTraCuu, benhNhanCacLanDoc;
+        int[] phamViBenhNhan;
+        TienSuBenh daChen, daCapNhat, hienCo;
+        long phienBanCapNhatMongDoi;
+        final AuthFixture xacThucThanhVien = new AuthFixture();
+        final TransactionFixture quanLyGiaoDichThanhVien = new TransactionFixture();
+        final AuditFixture kiemToanThanhVien = new AuditFixture(quanLyGiaoDichThanhVien);
+        final ITienSuBenhRepository cacLichSuThanhVien = (ITienSuBenhRepository) Proxy.newProxyInstance(
                 ITienSuBenhRepository.class.getClassLoader(), new Class<?>[]{ITienSuBenhRepository.class}, (p, m, a) -> switch (m.getName()) {
-                    case "getActiveByIdPatientAndScope" -> Optional.ofNullable(existing);
-                    case "add" -> { inserted = (TienSuBenh) a[0]; inserted.setId(101); transactions.mutationWasStaged = true; yield inserted; }
-                    case "update" -> { updated = (TienSuBenh) a[0]; updateExpectedVersion = (long) a[1]; transactions.mutationWasStaged = true; yield true; }
+                    case "getActiveByIdPatientAndScope" -> Optional.ofNullable(hienCo);
+                    case "add" -> { daChen = (TienSuBenh) a[0]; daChen.setId(101); quanLyGiaoDichThanhVien.thayDoiDaDuocChuanBi = true; yield daChen; }
+                    case "update" -> { daCapNhat = (TienSuBenh) a[0]; phienBanCapNhatMongDoi = (long) a[1]; quanLyGiaoDichThanhVien.thayDoiDaDuocChuanBi = true; yield true; }
                     default -> null;
                 });
-        final IBenhNhanRepository patients = (IBenhNhanRepository) Proxy.newProxyInstance(
+        final IBenhNhanRepository cacBenhNhanThanhVien = (IBenhNhanRepository) Proxy.newProxyInstance(
                 IBenhNhanRepository.class.getClassLoader(), new Class<?>[]{IBenhNhanRepository.class}, (p, m, a) -> {
-                    if (m.getName().equals("getByIdInScope")) { patientReads++; patientScope = new int[]{(int) a[0], (int) a[1], (int) a[2]}; BenhNhan patient = new BenhNhan(); patient.setId(PATIENT); return patientInScope ? Optional.of(patient) : Optional.empty(); }
+                    if (m.getName().equals("getByIdInScope")) { benhNhanCacLanDoc++; phamViBenhNhan = new int[]{(int) a[0], (int) a[1], (int) a[2]}; BenhNhan benhNhan = new BenhNhan(); benhNhan.setId(BENH_NHAN); return phamViBenhNhanIn ? Optional.of(benhNhan) : Optional.empty(); }
                     return null;
                 });
-        SaveBenhNhanTienSuHandler handler() { auth.roleCode = roleCode; auth.grant = grant; return new SaveBenhNhanTienSuHandler(histories, patients, auth.service(), transactions, audit); }
+        SaveBenhNhanTienSuHandler handler() { xacThucThanhVien.maVaiTroThanhVien2 = maVaiTroThanhVien2; xacThucThanhVien.capQuyenThanhVien = capQuyenThanhVien; return new SaveBenhNhanTienSuHandler(cacLichSuThanhVien, cacBenhNhanThanhVien, xacThucThanhVien.service(), quanLyGiaoDichThanhVien, kiemToanThanhVien); }
         SaveBenhNhanTienSuCommand command(Integer historyId, Long version, LoaiTienSu category, String narrative) {
-            return new SaveBenhNhanTienSuCommand(PATIENT, historyId, version, category, narrative, context(), actor());
+            return new SaveBenhNhanTienSuCommand(BENH_NHAN, historyId, version, category, narrative, context(), actor());
         }
     }
 
     private static final class TransactionFixture implements TransactionBoundary {
-        boolean rolledBack, current, auditWasInTransaction, mutationWasStaged, mutationCommitted;
-        Object committedValue;
+        boolean daHoanTac, hienTaiThanhVien2, kiemToanNamTrongGiaoDich, thayDoiDaDuocChuanBi, daXacNhanThayDoi;
+        Object giaTriDaXacNhan;
         @Override public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> work) {
-            current = true;
-            KetQua<T> result;
-            try { result = work.get(); } finally { current = false; }
-            if (result.isSuccess()) {
-                committedValue = result.getValue().orElse(null);
-                mutationCommitted = mutationWasStaged;
+            hienTaiThanhVien2 = true;
+            KetQua<T> ketQua;
+            try { ketQua = work.get(); } finally { hienTaiThanhVien2 = false; }
+            if (ketQua.isSuccess()) {
+                giaTriDaXacNhan = ketQua.getValue().orElse(null);
+                daXacNhanThayDoi = thayDoiDaDuocChuanBi;
             } else {
-                rolledBack = true;
-                mutationCommitted = false;
+                daHoanTac = true;
+                daXacNhanThayDoi = false;
             }
-            return result;
+            return ketQua;
         }
     }
 
     private static final class AuditFixture implements KiemToanWriteConnection {
-        final TransactionFixture transactions;
-        boolean failure, inTransaction;
-        HeThongKiemToanNhapLieu entry;
-        AuditFixture(TransactionFixture transactions) { this.transactions = transactions; }
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu event) { inTransaction = true; transactions.auditWasInTransaction = transactions.current; if (failure) throw new IllegalStateException(); entry = event; }
+        final TransactionFixture quanLyGiaoDichThanhVien;
+        boolean thatBaiThanhVien, inGiaoDich;
+        HeThongKiemToanNhapLieu banGhiThanhVien2;
+        AuditFixture(TransactionFixture transactions) { this.quanLyGiaoDichThanhVien = transactions; }
+        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu event) { inGiaoDich = true; quanLyGiaoDichThanhVien.kiemToanNamTrongGiaoDich = quanLyGiaoDichThanhVien.hienTaiThanhVien2; if (thatBaiThanhVien) throw new IllegalStateException(); banGhiThanhVien2 = event; }
         @Override public void appendIndependently(HeThongKiemToanNhapLieu event) { throw new UnsupportedOperationException(); }
         @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu event) { throw new UnsupportedOperationException(); }
         @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu event) { throw new UnsupportedOperationException(); }
     }
 
     private static final class AuthFixture {
-        int lookups;
-        String roleCode = "DOCTOR";
-        boolean grant = true, active = true;
-        int sessionDepartment = DEPARTMENT;
+        int cacLanTraCuuThanhVien;
+        String maVaiTroThanhVien2 = "DOCTOR";
+        boolean capQuyenThanhVien = true, hoatDongThanhVien = true;
+        int phienKhoa = KHOA_THANH_VIEN;
         PhanQuyenDichVu service() {
-            var session = new HoatDongPhienConnection.ActiveSession(SESSION, EMPLOYEE, ROLE, roleCode, FACILITY, sessionDepartment, active, true, true);
-            NhanVien employee = new NhanVien(); employee.setId(EMPLOYEE);
-            INhanVienRepository employees = (INhanVienRepository) Proxy.newProxyInstance(INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class}, (p,m,a) -> switch (m.getName()) {
-                case "getById" -> { lookups++; yield Optional.of(employee); }
-                case "getAssignedRoles" -> List.of(role(ROLE, roleCode));
-                case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(FACILITY, "Synthetic facility", DEPARTMENT, "Synthetic department"));
+            var phien = new HoatDongPhienConnection.ActiveSession(PHIEN, NHAN_VIEN, VAI_TRO, maVaiTroThanhVien2, CO_SO_THANH_VIEN, phienKhoa, hoatDongThanhVien, true, true);
+            NhanVien nhanVien = new NhanVien(); nhanVien.setId(NHAN_VIEN);
+            INhanVienRepository cacNhanVien = (INhanVienRepository) Proxy.newProxyInstance(INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class}, (p,m,a) -> switch (m.getName()) {
+                case "getById" -> { cacLanTraCuuThanhVien++; yield Optional.of(nhanVien); }
+                case "getAssignedRoles" -> List.of(role(VAI_TRO, maVaiTroThanhVien2));
+                case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(CO_SO_THANH_VIEN, "Synthetic facility", KHOA_THANH_VIEN, "Synthetic department"));
                 default -> null;
             });
-            IHeThongRepository system = new IHeThongRepository() {
-                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int id) { if (!grant) return List.of(); MaTranPhanQuyen p = new MaTranPhanQuyen(); p.setMaVaiTro(ROLE); p.setPhanHe("PATIENT"); p.setHanhDong(HanhDongQuyen.XEM); p.setDuocPhep(true); p.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG); return List.of(p); }
+            IHeThongRepository heThong = new IHeThongRepository() {
+                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int id) { if (!capQuyenThanhVien) return List.of(); MaTranPhanQuyen p = new MaTranPhanQuyen(); p.setMaVaiTro(VAI_TRO); p.setPhanHe("PATIENT"); p.setHanhDong(HanhDongQuyen.XEM); p.setDuocPhep(true); p.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG); return List.of(p); }
                 @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
             };
-            return new PhanQuyenDichVu(id -> Optional.of(session), employees, system);
+            return new PhanQuyenDichVu(id -> Optional.of(phien), cacNhanVien, heThong);
         }
-        private static VaiTro role(int id, String code) { VaiTro role = new VaiTro(); role.setId(id); role.setTenVaiTro(code); return role; }
+        private static VaiTro role(int id, String code) { VaiTro vaiTro = new VaiTro(); vaiTro.setId(id); vaiTro.setTenVaiTro(code); return vaiTro; }
     }
 }

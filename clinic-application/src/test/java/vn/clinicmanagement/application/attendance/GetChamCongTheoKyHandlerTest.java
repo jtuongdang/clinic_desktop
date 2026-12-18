@@ -1,12 +1,14 @@
 package vn.clinicmanagement.application.attendance;
 
+import vn.clinicmanagement.application.attendance.dto.ChamCongTongHopDTO;
+
 import vn.clinicmanagement.application.attendance.get.GetChamCongTheoKyHandler;
 import vn.clinicmanagement.application.attendance.get.GetChamCongTheoKyQuery;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChamCong;
 import vn.clinicmanagement.domain.attendance.CaTruc;
@@ -26,38 +28,38 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GetChamCongTheoKyHandlerTest {
 
-    private InBoNhoChamCongRepository repository;
-    private GetChamCongTheoKyHandler handler;
+    private InBoNhoChamCongRepository khoLuuTruThanhVien;
+    private GetChamCongTheoKyHandler boXuLyThanhVien;
 
-    private final int employeeId = 201;
+    private final int maNhanVienThanhVien = 201;
 
     @BeforeEach
     void setUp() {
-        repository = new InBoNhoChamCongRepository();
-        handler = new GetChamCongTheoKyHandler(repository);
+        khoLuuTruThanhVien = new InBoNhoChamCongRepository();
+        boXuLyThanhVien = new GetChamCongTheoKyHandler(khoLuuTruThanhVien);
 
         // Tạo 2 ca trực
-        CaTruc morningShift = new CaTruc();
-        morningShift.setId(1);
-        morningShift.setTenCa("Ca Sáng");
-        morningShift.setGioBatDau(LocalTime.of(8, 0));
-        morningShift.setGioKetThuc(LocalTime.of(12, 0));
-        repository.saveShift(morningShift);
+        CaTruc buoiSangCaTruc = new CaTruc();
+        buoiSangCaTruc.setId(1);
+        buoiSangCaTruc.setTenCa("Ca Sáng");
+        buoiSangCaTruc.setGioBatDau(LocalTime.of(8, 0));
+        buoiSangCaTruc.setGioKetThuc(LocalTime.of(12, 0));
+        khoLuuTruThanhVien.saveShift(buoiSangCaTruc);
 
-        CaTruc afternoonShift = new CaTruc();
-        afternoonShift.setId(2);
-        afternoonShift.setTenCa("Ca Chiều");
-        afternoonShift.setGioBatDau(LocalTime.of(13, 0));
-        afternoonShift.setGioKetThuc(LocalTime.of(17, 0));
-        repository.saveShift(afternoonShift);
+        CaTruc buoiChieuCaTruc = new CaTruc();
+        buoiChieuCaTruc.setId(2);
+        buoiChieuCaTruc.setTenCa("Ca Chiều");
+        buoiChieuCaTruc.setGioBatDau(LocalTime.of(13, 0));
+        buoiChieuCaTruc.setGioKetThuc(LocalTime.of(17, 0));
+        khoLuuTruThanhVien.saveShift(buoiChieuCaTruc);
 
         // Ngày 1: 2026-11-01 - Ca sáng - Đúng giờ (4h)
         LichLamViec sch1 = new LichLamViec();
         sch1.setId(11);
-        sch1.setMaNhanVien(employeeId);
+        sch1.setMaNhanVien(maNhanVienThanhVien);
         sch1.setMaCaTruc(1);
         sch1.setNgayLamViec(LocalDate.of(2026, 11, 1));
-        repository.saveSchedule(sch1);
+        khoLuuTruThanhVien.saveSchedule(sch1);
 
         ChamCong cc1 = new ChamCong();
         cc1.setId(101);
@@ -68,15 +70,15 @@ class GetChamCongTheoKyHandlerTest {
         cc1.setSoGioDiMuon(BigDecimal.ZERO);
         cc1.setSoGioVeSom(BigDecimal.ZERO);
         cc1.setTrangThai(TrangThaiChamCong.DI_DUNG_GIO);
-        repository.saveAttendance(cc1);
+        khoLuuTruThanhVien.saveAttendance(cc1);
 
         // Ngày 2: 2026-11-02 - Ca chiều - Đi muộn 0.5h, về sớm 0.5h (3h làm)
         LichLamViec sch2 = new LichLamViec();
         sch2.setId(12);
-        sch2.setMaNhanVien(employeeId);
+        sch2.setMaNhanVien(maNhanVienThanhVien);
         sch2.setMaCaTruc(2);
         sch2.setNgayLamViec(LocalDate.of(2026, 11, 2));
-        repository.saveSchedule(sch2);
+        khoLuuTruThanhVien.saveSchedule(sch2);
 
         ChamCong cc2 = new ChamCong();
         cc2.setId(102);
@@ -87,71 +89,71 @@ class GetChamCongTheoKyHandlerTest {
         cc2.setSoGioDiMuon(new BigDecimal("0.50"));
         cc2.setSoGioVeSom(new BigDecimal("0.50"));
         cc2.setTrangThai(TrangThaiChamCong.DI_MUON_VE_SOM);
-        repository.saveAttendance(cc2);
+        khoLuuTruThanhVien.saveAttendance(cc2);
 
         // Ngày 3: 2026-11-03 - Ca sáng - Có lịch nhưng chưa chấm công (Vắng / Chưa check-in)
         LichLamViec sch3 = new LichLamViec();
         sch3.setId(13);
-        sch3.setMaNhanVien(employeeId);
+        sch3.setMaNhanVien(maNhanVienThanhVien);
         sch3.setMaCaTruc(1);
         sch3.setNgayLamViec(LocalDate.of(2026, 11, 3));
-        repository.saveSchedule(sch3);
+        khoLuuTruThanhVien.saveSchedule(sch3);
     }
 
     @Test
     @DisplayName("Tra cứu chấm công theo khoảng thời gian: tính đúng số ca, số giờ làm và chi tiết")
     void getAttendanceSummary_success() {
-        GetChamCongTheoKyQuery query = new GetChamCongTheoKyQuery(
-                employeeId,
+        GetChamCongTheoKyQuery truyVan = new GetChamCongTheoKyQuery(
+                maNhanVienThanhVien,
                 LocalDate.of(2026, 11, 1),
                 LocalDate.of(2026, 11, 5)
         );
 
-        KetQua<ChamCongTongHopDuLieu> result = handler.handle(query);
-        assertTrue(result.isSuccess());
+        KetQua<ChamCongTongHopDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isSuccess());
 
-        ChamCongTongHopDuLieu summary = result.getValue().orElseThrow();
-        assertEquals(employeeId, summary.employeeId());
-        assertEquals(LocalDate.of(2026, 11, 1), summary.fromDate());
-        assertEquals(LocalDate.of(2026, 11, 5), summary.toDate());
+        ChamCongTongHopDTO tongHop = ketQua.getValue().orElseThrow();
+        assertEquals(maNhanVienThanhVien, tongHop.idNhanVien());
+        assertEquals(LocalDate.of(2026, 11, 1), tongHop.ngayBatDau());
+        assertEquals(LocalDate.of(2026, 11, 5), tongHop.ngayKetThuc());
 
         // Tổng số ca phân công: 3 ca
-        assertEquals(3, summary.totalScheduledShifts());
+        assertEquals(3, tongHop.tongSoCaTrucTheoLich());
         // Số ca đã chấm công: 2 ca
-        assertEquals(2, summary.attendedShifts());
+        assertEquals(2, tongHop.soCaTrucDaLam());
         // Tổng số giờ làm: 4.00 + 3.00 = 7.00
-        assertEquals(new BigDecimal("7.00"), summary.totalWorkHours());
+        assertEquals(new BigDecimal("7.00"), tongHop.tongSoGioLam());
         // Tổng số giờ đi muộn: 0.50
-        assertEquals(new BigDecimal("0.50"), summary.totalLateHours());
-        assertEquals(1, summary.lateCount());
+        assertEquals(new BigDecimal("0.50"), tongHop.tongSoGioDiMuon());
+        assertEquals(1, tongHop.soLanDiMuon());
         // Tổng số giờ về sớm: 0.50
-        assertEquals(new BigDecimal("0.50"), summary.totalEarlyLeaveHours());
-        assertEquals(1, summary.earlyLeaveCount());
+        assertEquals(new BigDecimal("0.50"), tongHop.tongSoGioVeSom());
+        assertEquals(1, tongHop.soLanVeSom());
 
         // Kiểm tra danh sách chi tiết bản ghi
-        assertEquals(2, summary.records().size());
-        assertEquals("Ca Sáng", summary.records().get(0).tenCa());
-        assertEquals(new BigDecimal("4.00"), summary.records().get(0).soGioLam());
-        assertEquals("Ca Chiều", summary.records().get(1).tenCa());
-        assertEquals(new BigDecimal("3.00"), summary.records().get(1).soGioLam());
+        assertEquals(2, tongHop.cacBanGhi().size());
+        assertEquals("Ca Sáng", tongHop.cacBanGhi().get(0).tenCa());
+        assertEquals(new BigDecimal("4.00"), tongHop.cacBanGhi().get(0).soGioLam());
+        assertEquals("Ca Chiều", tongHop.cacBanGhi().get(1).tenCa());
+        assertEquals(new BigDecimal("3.00"), tongHop.cacBanGhi().get(1).soGioLam());
     }
 
     @Test
     @DisplayName("Nhân viên được phép tự tra cứu chấm công của chính mình")
     void employeeCanQueryOwnAttendance() {
-        PhanQuyenNguCanh selfAuth = new PhanQuyenNguCanh(
-                employeeId, 10, "NURSE", 1, 1, UUID.randomUUID()
+        PhanQuyenNguCanh banThanXacThuc = new PhanQuyenNguCanh(
+                maNhanVienThanhVien, 10, "NURSE", 1, 1, UUID.randomUUID()
         );
 
-        GetChamCongTheoKyQuery query = new GetChamCongTheoKyQuery(
-                employeeId,
+        GetChamCongTheoKyQuery truyVan = new GetChamCongTheoKyQuery(
+                maNhanVienThanhVien,
                 LocalDate.of(2026, 11, 1),
                 LocalDate.of(2026, 11, 5),
-                selfAuth
+                banThanXacThuc
         );
 
-        KetQua<ChamCongTongHopDuLieu> result = handler.handle(query);
-        assertTrue(result.isSuccess());
+        KetQua<ChamCongTongHopDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isSuccess());
     }
 
     @Test
@@ -161,61 +163,61 @@ class GetChamCongTheoKyHandlerTest {
                 5, 2, "HR_ADMIN", 1, 1, UUID.randomUUID()
         );
 
-        GetChamCongTheoKyQuery query = new GetChamCongTheoKyQuery(
-                employeeId,
+        GetChamCongTheoKyQuery truyVan = new GetChamCongTheoKyQuery(
+                maNhanVienThanhVien,
                 LocalDate.of(2026, 11, 1),
                 LocalDate.of(2026, 11, 5),
                 hrAuth
         );
 
-        KetQua<ChamCongTongHopDuLieu> result = handler.handle(query);
-        assertTrue(result.isSuccess());
+        KetQua<ChamCongTongHopDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isSuccess());
     }
 
     @Test
     @DisplayName("Từ chối khi nhân viên khác không có quyền quản lý tra cứu chấm công của đồng nghiệp")
     void unauthorizedEmployeeCannotQueryOtherAttendance() {
-        PhanQuyenNguCanh otherAuth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh khacXacThuc = new PhanQuyenNguCanh(
                 999, 10, "DOCTOR", 1, 1, UUID.randomUUID()
         );
 
-        GetChamCongTheoKyQuery query = new GetChamCongTheoKyQuery(
-                employeeId,
+        GetChamCongTheoKyQuery truyVan = new GetChamCongTheoKyQuery(
+                maNhanVienThanhVien,
                 LocalDate.of(2026, 11, 1),
                 LocalDate.of(2026, 11, 5),
-                otherAuth
+                khacXacThuc
         );
 
-        KetQua<ChamCongTongHopDuLieu> result = handler.handle(query);
-        assertFalse(result.isSuccess());
-        assertEquals("AUTHORIZATION_DENIED", result.getErrorCode().orElseThrow());
+        KetQua<ChamCongTongHopDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getErrorCode().orElseThrow());
     }
 
     @Test
     @DisplayName("Báo lỗi khi ngày kết thúc trước ngày bắt đầu")
     void invalidDateRange_fails() {
-        GetChamCongTheoKyQuery query = new GetChamCongTheoKyQuery(
-                employeeId,
+        GetChamCongTheoKyQuery truyVan = new GetChamCongTheoKyQuery(
+                maNhanVienThanhVien,
                 LocalDate.of(2026, 11, 10),
                 LocalDate.of(2026, 11, 1)
         );
 
-        KetQua<ChamCongTongHopDuLieu> result = handler.handle(query);
-        assertFalse(result.isSuccess());
-        assertEquals("INVALID_DATE_RANGE", result.getErrorCode().orElseThrow());
+        KetQua<ChamCongTongHopDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("INVALID_DATE_RANGE", ketQua.getErrorCode().orElseThrow());
     }
 
     @Test
     @DisplayName("Báo lỗi khi mã nhân viên không hợp lệ")
     void invalidEmployeeId_fails() {
-        GetChamCongTheoKyQuery query = new GetChamCongTheoKyQuery(
+        GetChamCongTheoKyQuery truyVan = new GetChamCongTheoKyQuery(
                 0,
                 LocalDate.of(2026, 11, 1),
                 LocalDate.of(2026, 11, 5)
         );
 
-        KetQua<ChamCongTongHopDuLieu> result = handler.handle(query);
-        assertFalse(result.isSuccess());
-        assertEquals("INVALID_EMPLOYEE", result.getErrorCode().orElseThrow());
+        KetQua<ChamCongTongHopDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("INVALID_EMPLOYEE", ketQua.getErrorCode().orElseThrow());
     }
 }

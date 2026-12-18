@@ -1,29 +1,31 @@
 package vn.clinicmanagement.desktop.modules.reception;
 
+import vn.clinicmanagement.desktop.modules.reception.manhinh.DangKyKhamBenhManHinh;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
-import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice;
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.reception.PhongKhamPhongHangDoiTongHop;
+import vn.clinicmanagement.application.reception.queue.PhongKhamPhongHangDoiTongHop;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuery;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiConnection;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiAnhChup;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiAnhChup;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
@@ -61,63 +63,63 @@ class TiepDonManHinhPhienBoLangNgheTest {
         System.setProperty("java.awt.headless", "true");
     }
 
-    private final NguoiDungPhien session = NguoiDungPhien.getInstance();
-    private final MutableClock clock = new MutableClock(Instant.parse("2026-11-07T08:00:00Z"));
-    private final TestAuditPort audit = new TestAuditPort();
-    private PhienVongDoiDichVu lifecycle;
+    private final NguoiDungPhien phienThanhVien = NguoiDungPhien.getInstance();
+    private final MutableClock dongHoThanhVien = new MutableClock(Instant.parse("2026-11-07T08:00:00Z"));
+    private final TestAuditPort kiemToanThanhVien = new TestAuditPort();
+    private PhienVongDoiDichVu vongDoiThanhVien;
 
-    private final RoleChoice role = new RoleChoice(10, "RECEPTIONIST", "Nhân viên tiếp đón");
-    private final WorkScopeChoice scope = new WorkScopeChoice(1, "Cơ sở 1", 2, "Khoa khám bệnh");
+    private final RoleChoice vaiTroThanhVien = new RoleChoice(10, "RECEPTIONIST", "Nhân viên tiếp đón");
+    private final WorkScopeChoice phamViThanhVien = new WorkScopeChoice(1, "Cơ sở 1", 2, "Khoa khám bệnh");
 
-    private FakeQueuePort fakeQueuePort;
-    private FakeRoomRepository fakeRoomRepository;
-    private GetTiepDonHangDoiHandler queueHandler;
-    private GetHoatDongTiepDonPhongHandler roomsHandler;
+    private FakeQueuePort congGiaLapHangDoi;
+    private FakeRoomRepository giaLapPhongKhoLuuTru;
+    private GetTiepDonHangDoiHandler boXuLyHangDoiThanhVien;
+    private GetHoatDongTiepDonPhongHandler boXuLyCacPhongThanhVien;
 
     @BeforeEach
     void setUp() {
-        session.clearSession();
-        lifecycle = new PhienVongDoiDichVu(
-                session,
+        phienThanhVien.clearSession();
+        vongDoiThanhVien = new PhienVongDoiDichVu(
+                phienThanhVien,
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
-                clock,
-                audit,
+                dongHoThanhVien,
+                kiemToanThanhVien,
                 Runnable::run
         );
 
-        fakeQueuePort = new FakeQueuePort();
-        fakeRoomRepository = new FakeRoomRepository();
+        congGiaLapHangDoi = new FakeQueuePort();
+        giaLapPhongKhoLuuTru = new FakeRoomRepository();
 
         // Bộ phân quyền giả luôn cho phép trong bài kiểm thử.
-        PhanQuyenDichVu permissiveAuthz = new PhanQuyenDichVu(
-                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.HoatDongPhienConnection.ActiveSession(
+        PhanQuyenDichVu phanQuyenChoPhep = new PhanQuyenDichVu(
+                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession(
                         sessionId, 101, 10, "RECEPTIONIST", 1, 2, true, true, true)),
                 createFakeEmployeeRepository(),
                 new FakeSystemRepository()
         );
 
-        queueHandler = new GetTiepDonHangDoiHandler(fakeQueuePort, permissiveAuthz, audit);
-        roomsHandler = new GetHoatDongTiepDonPhongHandler(fakeRoomRepository, permissiveAuthz, audit);
+        boXuLyHangDoiThanhVien = new GetTiepDonHangDoiHandler(congGiaLapHangDoi, phanQuyenChoPhep, kiemToanThanhVien);
+        boXuLyCacPhongThanhVien = new GetHoatDongTiepDonPhongHandler(giaLapPhongKhoLuuTru, phanQuyenChoPhep, kiemToanThanhVien);
     }
 
     @AfterEach
     void tearDown() {
-        session.clearSession();
+        phienThanhVien.clearSession();
     }
 
     private void startSession() {
-        lifecycle.startSession(new DaHoanTatDangNhapPhien(
-                101, "receptionist.test", "Nhân viên Mẫu", role, scope,
-                UUID.randomUUID(), clock.instant()));
+        vongDoiThanhVien.startSession(new DaHoanTatDangNhapPhien(
+                101, "receptionist.test", "Nhân viên Mẫu", vaiTroThanhVien, phamViThanhVien,
+                UUID.randomUUID(), dongHoThanhVien.instant()));
     }
 
     @Test
     void registrationFormKeepsTemplateHeightWithoutDraggableDivider() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            var panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
-            assertEquals(216, panel.getFormPanel().getPreferredSize().height);
-            assertNull(findComponent(panel, JSplitPane.class));
-            panel.destroy();
+            var bangDieuKhien = new DangKyKhamBenhManHinh(boXuLyHangDoiThanhVien, boXuLyCacPhongThanhVien, null, null, vongDoiThanhVien);
+            assertEquals(216, bangDieuKhien.getFormPanel().getPreferredSize().height);
+            assertNull(findComponent(bangDieuKhien, JSplitPane.class));
+            bangDieuKhien.destroy();
         });
     }
 
@@ -125,58 +127,58 @@ class TiepDonManHinhPhienBoLangNgheTest {
     void activeSessionFormIsEditable() throws Exception {
         startSession();
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
-            assertTrue(panel.isFormEditable(), "Form inputs must be editable when session is active");
-            panel.destroy();
+            DangKyKhamBenhManHinh bangDieuKhien = new DangKyKhamBenhManHinh(boXuLyHangDoiThanhVien, boXuLyCacPhongThanhVien, null, null, vongDoiThanhVien);
+            assertTrue(bangDieuKhien.isFormEditable(), "Form inputs must be editable when session is active");
+            bangDieuKhien.destroy();
         });
     }
 
     @Test
     void sessionLockCancelsWorkersAndMakesFormReadOnly() throws Exception {
         startSession();
-        CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch chotDongBo = new CountDownLatch(1);
 
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
-            assertTrue(panel.isFormEditable());
+            DangKyKhamBenhManHinh bangDieuKhien = new DangKyKhamBenhManHinh(boXuLyHangDoiThanhVien, boXuLyCacPhongThanhVien, null, null, vongDoiThanhVien);
+            assertTrue(bangDieuKhien.isFormEditable());
 
             // Advance clock past idle timeout (15 minutes)
-            clock.advance(Duration.ofMinutes(16));
-            lifecycle.evaluate();
+            dongHoThanhVien.advance(Duration.ofMinutes(16));
+            vongDoiThanhVien.evaluate();
 
             // Chờ EDT cập nhật.
             SwingUtilities.invokeLater(() -> {
-                assertFalse(panel.isFormEditable(), "Form inputs must become read-only when session locks");
-                assertEquals(0, panel.getInFlightWorkersCount(), "Pending workers must be cancelled");
-                panel.destroy();
-                latch.countDown();
+                assertFalse(bangDieuKhien.isFormEditable(), "Form inputs must become read-only when session locks");
+                assertEquals(0, bangDieuKhien.getInFlightWorkersCount(), "Pending workers must be cancelled");
+                bangDieuKhien.destroy();
+                chotDongBo.countDown();
             });
         });
 
-        assertTrue(latch.await(3, TimeUnit.SECONDS));
+        assertTrue(chotDongBo.await(3, TimeUnit.SECONDS));
     }
 
     @Test
     void sessionLogoutCancelsWorkersAndClearsForm() throws Exception {
         startSession();
-        CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch chotDongBo = new CountDownLatch(1);
 
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
-            assertTrue(panel.isFormEditable());
+            DangKyKhamBenhManHinh bangDieuKhien = new DangKyKhamBenhManHinh(boXuLyHangDoiThanhVien, boXuLyCacPhongThanhVien, null, null, vongDoiThanhVien);
+            assertTrue(bangDieuKhien.isFormEditable());
 
             // Clear session to simulate logout
-            lifecycle.logout();
+            vongDoiThanhVien.logout();
 
             SwingUtilities.invokeLater(() -> {
-                assertFalse(panel.isFormEditable(), "Form inputs must be disabled on logout");
-                assertEquals(0, panel.getInFlightWorkersCount(), "Workers must be cancelled on logout");
-                panel.destroy();
-                latch.countDown();
+                assertFalse(bangDieuKhien.isFormEditable(), "Form inputs must be disabled on logout");
+                assertEquals(0, bangDieuKhien.getInFlightWorkersCount(), "Workers must be cancelled on logout");
+                bangDieuKhien.destroy();
+                chotDongBo.countDown();
             });
         });
 
-        assertTrue(latch.await(3, TimeUnit.SECONDS));
+        assertTrue(chotDongBo.await(3, TimeUnit.SECONDS));
     }
 
     @Test
@@ -184,10 +186,10 @@ class TiepDonManHinhPhienBoLangNgheTest {
         startSession();
 
         // Chuẩn bị các mục hàng đợi và phần tổng hợp phòng giả lập.
-        fakeQueuePort.queueItems.add(new TiepDonHangDoiMatHang(
+        congGiaLapHangDoi.cacPhanTuHangDoiThanhVien.add(new TiepDonHangDoiMatHang(
                 1, 201, "BN0001", "NGUYEN VAN A", 10, "PK Nhi 1", 5, "05", "Chờ khám",
                 LocalDateTime.of(2026, 11, 7, 8, 30)));
-        fakeQueuePort.roomSummaries.add(new PhongKhamPhongHangDoiTongHop(
+        congGiaLapHangDoi.phongCacTongHopThanhVien.add(new PhongKhamPhongHangDoiTongHop(
                 10, "PK Nhi 1", "Khoa Nhi", 5, 3, 2));
 
         // Thêm phòng đang hoạt động giả lập.
@@ -203,61 +205,61 @@ class TiepDonManHinhPhienBoLangNgheTest {
         c.setHoatDong(true);
         k.setCoSo(c);
         pk.setKhoa(k);
-        fakeRoomRepository.rooms.add(pk);
+        giaLapPhongKhoLuuTru.cacPhongThanhVien.add(pk);
 
-        CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch chotDongBo = new CountDownLatch(1);
 
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
-            panel.refreshData();
+            DangKyKhamBenhManHinh bangDieuKhien = new DangKyKhamBenhManHinh(boXuLyHangDoiThanhVien, boXuLyCacPhongThanhVien, null, null, vongDoiThanhVien);
+            bangDieuKhien.refreshData();
 
             // Chờ callback `done()` của tác vụ nền trên EDT.
-            Timer checkTimer = new Timer(50, null);
-            checkTimer.addActionListener(e -> {
-                if (panel.getInFlightWorkersCount() == 0) {
-                    checkTimer.stop();
+            Timer kiemTraBoDemGio = new Timer(50, null);
+            kiemTraBoDemGio.addActionListener(e -> {
+                if (bangDieuKhien.getInFlightWorkersCount() == 0) {
+                    kiemTraBoDemGio.stop();
 
                     // Kiểm tra bảng hàng đợi trong `statusPanel` đã được cập nhật.
-                    List<JTable> tables = findComponents(panel.getStatusPanel(), JTable.class);
-                    assertFalse(tables.isEmpty(), "Tables must exist in ClinicRoomStatusPanel");
+                    List<JTable> cacBang = findComponents(bangDieuKhien.getStatusPanel(), JTable.class);
+                    assertFalse(cacBang.isEmpty(), "Tables must exist in ClinicRoomStatusPanel");
 
-                    JTable queueTable = tables.stream()
+                    JTable bangHangDoi = cacBang.stream()
                             .filter(t -> t.getColumnCount() == 7)
                             .findFirst()
                             .orElse(null);
-                    assertNotNull(queueTable, "Queue table (7 columns) must exist");
+                    assertNotNull(bangHangDoi, "Queue table (7 columns) must exist");
 
-                    DefaultTableModel queueModel = (DefaultTableModel) queueTable.getModel();
-                    assertEquals(1, queueModel.getRowCount(), "Queue table should have 1 synthetic row");
-                    assertEquals("05", queueModel.getValueAt(0, 1), "STT Khám should be '05'");
-                    assertEquals("Chờ khám", queueModel.getValueAt(0, 2), "Trạng thái should be 'Chờ khám'");
+                    DefaultTableModel moHinhHangDoi = (DefaultTableModel) bangHangDoi.getModel();
+                    assertEquals(1, moHinhHangDoi.getRowCount(), "Queue table should have 1 synthetic row");
+                    assertEquals("05", moHinhHangDoi.getValueAt(0, 1), "STT Khám should be '05'");
+                    assertEquals("Chờ khám", moHinhHangDoi.getValueAt(0, 2), "Trạng thái should be 'Chờ khám'");
 
                     // Kiểm tra số lượng trạng thái phòng đã được cập nhật.
-                    JTable roomTable = tables.stream()
+                    JTable bangPhong = cacBang.stream()
                             .filter(t -> t.getColumnCount() == 4)
                             .findFirst()
                             .orElse(null);
-                    assertNotNull(roomTable, "Room table (4 columns) must exist");
+                    assertNotNull(bangPhong, "Room table (4 columns) must exist");
 
-                    panel.destroy();
-                    latch.countDown();
+                    bangDieuKhien.destroy();
+                    chotDongBo.countDown();
                 }
             });
-            checkTimer.start();
+            kiemTraBoDemGio.start();
         });
 
-        assertTrue(latch.await(5, TimeUnit.SECONDS), "refreshData should finish asynchronously");
+        assertTrue(chotDongBo.await(5, TimeUnit.SECONDS), "refreshData should finish asynchronously");
     }
 
     @Test
     void destroyUnregistersListenerAndCancelsInFlightWorkers() throws Exception {
         startSession();
         SwingUtilities.invokeAndWait(() -> {
-            TiepDonDesktop panel = new TiepDonDesktop(queueHandler, roomsHandler, null, null, lifecycle);
-            panel.refreshData();
-            panel.destroy();
+            DangKyKhamBenhManHinh bangDieuKhien = new DangKyKhamBenhManHinh(boXuLyHangDoiThanhVien, boXuLyCacPhongThanhVien, null, null, vongDoiThanhVien);
+            bangDieuKhien.refreshData();
+            bangDieuKhien.destroy();
 
-            assertEquals(0, panel.getInFlightWorkersCount());
+            assertEquals(0, bangDieuKhien.getInFlightWorkersCount());
         });
     }
 
@@ -266,10 +268,10 @@ class TiepDonManHinhPhienBoLangNgheTest {
     @SuppressWarnings("unchecked")
     private static <T extends Component> T findComponent(Component root, Class<T> clazz) {
         if (clazz.isInstance(root)) return (T) root;
-        if (root instanceof Container container) {
-            for (Component child : container.getComponents()) {
-                T found = findComponent(child, clazz);
-                if (found != null) return found;
+        if (root instanceof Container khungChua) {
+            for (Component con : khungChua.getComponents()) {
+                T timThay = findComponent(con, clazz);
+                if (timThay != null) return timThay;
             }
         }
         return null;
@@ -277,17 +279,17 @@ class TiepDonManHinhPhienBoLangNgheTest {
 
     @SuppressWarnings("unchecked")
     private static <T extends Component> List<T> findComponents(Component root, Class<T> clazz) {
-        List<T> result = new ArrayList<>();
-        findComponentsRecursive(root, clazz, result);
-        return result;
+        List<T> ketQua = new ArrayList<>();
+        findComponentsRecursive(root, clazz, ketQua);
+        return ketQua;
     }
 
     @SuppressWarnings("unchecked")
     private static <T extends Component> void findComponentsRecursive(Component comp, Class<T> clazz, List<T> result) {
         if (clazz.isInstance(comp)) result.add((T) comp);
-        if (comp instanceof Container container) {
-            for (Component child : container.getComponents()) {
-                findComponentsRecursive(child, clazz, result);
+        if (comp instanceof Container khungChua) {
+            for (Component con : khungChua.getComponents()) {
+                findComponentsRecursive(con, clazz, result);
             }
         }
     }
@@ -295,12 +297,12 @@ class TiepDonManHinhPhienBoLangNgheTest {
     // --- In-Memory Synthetic Stubs ---
 
     private static final class MutableClock extends Clock {
-        private Instant instant;
-        private MutableClock(Instant instant) { this.instant = instant; }
-        void advance(Duration d) { instant = instant.plus(d); }
+        private Instant thoiDiemThanhVien;
+        private MutableClock(Instant instant) { this.thoiDiemThanhVien = instant; }
+        void advance(Duration d) { thoiDiemThanhVien = thoiDiemThanhVien.plus(d); }
         @Override public ZoneId getZone() { return ZoneOffset.UTC; }
         @Override public Clock withZone(ZoneId zone) { return this; }
-        @Override public Instant instant() { return instant; }
+        @Override public Instant instant() { return thoiDiemThanhVien; }
     }
 
     private static final class TestAuditPort implements KiemToanWriteConnection {
@@ -311,8 +313,8 @@ class TiepDonManHinhPhienBoLangNgheTest {
     }
 
     private static final class FakeQueuePort implements TiepDonHangDoiConnection {
-        final List<TiepDonHangDoiMatHang> queueItems = new ArrayList<>();
-        final List<PhongKhamPhongHangDoiTongHop> roomSummaries = new ArrayList<>();
+        final List<TiepDonHangDoiMatHang> cacPhanTuHangDoiThanhVien = new ArrayList<>();
+        final List<PhongKhamPhongHangDoiTongHop> phongCacTongHopThanhVien = new ArrayList<>();
 
         @Override
         public LuotKham registerVisit(int patientId, int facilityId, int departmentId, int roomId,
@@ -323,37 +325,37 @@ class TiepDonManHinhPhienBoLangNgheTest {
 
         @Override
         public List<TiepDonHangDoiMatHang> getQueue(LocalDate date, int facilityId, int departmentId) {
-            return List.copyOf(queueItems);
+            return List.copyOf(cacPhanTuHangDoiThanhVien);
         }
 
         @Override
         public List<PhongKhamPhongHangDoiTongHop> getRoomSummaries(LocalDate date, int facilityId, int departmentId) {
-            return List.copyOf(roomSummaries);
+            return List.copyOf(phongCacTongHopThanhVien);
         }
     }
 
     private static final class FakeRoomRepository implements IPhongKhamRepository {
-        final List<PhongKham> rooms = new ArrayList<>();
+        final List<PhongKham> cacPhongThanhVien = new ArrayList<>();
 
         @Override public Optional<PhongKham> getById(int id) {
-            return rooms.stream().filter(r -> r.getId() != null && r.getId() == id).findFirst();
+            return cacPhongThanhVien.stream().filter(r -> r.getId() != null && r.getId() == id).findFirst();
         }
-        @Override public List<PhongKham> getActiveRooms() { return List.copyOf(rooms); }
+        @Override public List<PhongKham> getActiveRooms() { return List.copyOf(cacPhongThanhVien); }
         @Override public List<PhongKham> getActiveRoomsInScope(int facilityId, int departmentId) {
-            return List.copyOf(rooms);
+            return List.copyOf(cacPhongThanhVien);
         }
     }
 
     private static vn.clinicmanagement.domain.repositories.INhanVienRepository createFakeEmployeeRepository() {
-        vn.clinicmanagement.domain.identity.NhanVien employee = new vn.clinicmanagement.domain.identity.NhanVien();
-        employee.setId(101);
-        employee.setHoatDong(true);
+        vn.clinicmanagement.domain.identity.NhanVien nhanVien = new vn.clinicmanagement.domain.identity.NhanVien();
+        nhanVien.setId(101);
+        nhanVien.setHoatDong(true);
 
-        vn.clinicmanagement.domain.identity.VaiTro role = new vn.clinicmanagement.domain.identity.VaiTro();
-        role.setId(10);
-        role.setTenVaiTro("RECEPTIONIST");
+        vn.clinicmanagement.domain.identity.VaiTro vaiTro = new vn.clinicmanagement.domain.identity.VaiTro();
+        vaiTro.setId(10);
+        vaiTro.setTenVaiTro("RECEPTIONIST");
 
-        vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi scope =
+        vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi phamVi =
                 new vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi(1, "Cơ sở 1", 2, "Khoa khám bệnh");
 
         return (vn.clinicmanagement.domain.repositories.INhanVienRepository) java.lang.reflect.Proxy.newProxyInstance(
@@ -367,8 +369,8 @@ class TiepDonManHinhPhienBoLangNgheTest {
                         emp.setHoatDong(true);
                         yield Optional.of(emp);
                     }
-                    case "getAssignedRoles" -> List.of(role);
-                    case "getAssignedWorkScopes" -> List.of(scope);
+                    case "getAssignedRoles" -> List.of(vaiTro);
+                    case "getAssignedWorkScopes" -> List.of(phamVi);
                     case "getRoleNames" -> List.of("RECEPTIONIST");
                     case "getActiveDoctors" -> List.of();
                     case "toString" -> "FakeEmployeeRepository";

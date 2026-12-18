@@ -1,15 +1,20 @@
 package vn.clinicmanagement.application.reports;
 
+import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler;
+import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO;
+
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection.ActiveSession;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRBienNhan;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRCommand;
-import vn.clinicmanagement.application.reports.DocBenhAnDienTuHandler.Action;
-import vn.clinicmanagement.application.reports.DocBenhAnDienTuHandler.RecordData;
+import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler.Action;
+import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler.RecordData;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
 import vn.clinicmanagement.domain.identity.NhanVien;
@@ -29,94 +34,94 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class DocBenhAnDienTuHandlerTest {
-    private static final UUID SESSION_ID = UUID.randomUUID();
-    private static final PhanQuyenNguCanh DOCTOR = new PhanQuyenNguCanh(10, 2, "DOCTOR", 1, 5, SESSION_ID);
-    private static final PhanQuyenNguCanh CASHIER = new PhanQuyenNguCanh(11, 3, "CASHIER", 1, 5, SESSION_ID);
+    private static final UUID MA_PHIEN = UUID.randomUUID();
+    private static final PhanQuyenNguCanh BAC_SI_THANH_VIEN = new PhanQuyenNguCanh(10, 2, "DOCTOR", 1, 5, MA_PHIEN);
+    private static final PhanQuyenNguCanh THU_NGAN_THANH_VIEN = new PhanQuyenNguCanh(11, 3, "CASHIER", 1, 5, MA_PHIEN);
 
     @Test
     void viewExposesCanLockForCompletedUnlockedVisitAndLockDelegatesWithSignature() {
         var captured = new AtomicReference<KhoaEMRCommand>();
-        var handler = new DocBenhAnDienTuHandler(
+        var boXuLy = new DocBenhAnDienTuHandler(
                 (v, f, d) -> v == 42 && f == 1 && d == 5 ? record("HOAN_THANH", false) : null,
-                allowAllAuth(DOCTOR), noopAudit(),
+                allowAllAuth(BAC_SI_THANH_VIEN), noopAudit(),
                 cmd -> {
                     captured.set(cmd);
-                    return KetQua.success(new KhoaEMRBienNhan(cmd.visitId(), true, LocalDateTime.now(), cmd.doctorId(), cmd.signature()));
+                    return KetQua.success(new KhoaEMRBienNhan(cmd.idLuotKham(), true, LocalDateTime.now(), cmd.idBacSi(), cmd.chuKy()));
                 });
 
-        var view = handler.handle(42, DOCTOR, actor(DOCTOR), Action.VIEW).valueOrThrow();
-        assertTrue(view.canLock());
+        var khungHienThi = boXuLy.handle(42, BAC_SI_THANH_VIEN, actor(BAC_SI_THANH_VIEN), Action.VIEW).valueOrThrow();
+        assertTrue(khungHienThi.canKhoa());
 
-        var locked = handler.lock(42, DOCTOR, actor(DOCTOR));
-        assertTrue(locked.isSuccess());
+        var daKhoa = boXuLy.lock(42, BAC_SI_THANH_VIEN, actor(BAC_SI_THANH_VIEN));
+        assertTrue(daKhoa.isSuccess());
         assertNotNull(captured.get());
-        assertEquals(42, captured.get().visitId());
-        assertEquals(10, captured.get().doctorId());
-        assertTrue(captured.get().signature().startsWith("SIGNED:DOCTOR#10@"));
+        assertEquals(42, captured.get().idLuotKham());
+        assertEquals(10, captured.get().idBacSi());
+        assertTrue(captured.get().chuKy().startsWith("SIGNED:DOCTOR#10@"));
     }
 
     @Test
     void lockRejectsNonCompletedAlreadyLockedOutOfScopeAndNonDoctorRole() {
-        var handler = new DocBenhAnDienTuHandler(
+        var boXuLy = new DocBenhAnDienTuHandler(
                 (v, f, d) -> switch (v) {
                     case 1 -> record("DANG_KHAM", false);
                     case 2 -> record("HOAN_THANH", true);
                     case 3 -> f == 1 && d == 5 ? record("HOAN_THANH", false) : null;
                     default -> null;
                 },
-                allowAllAuth(DOCTOR), noopAudit(),
-                cmd -> KetQua.success(new KhoaEMRBienNhan(cmd.visitId(), true, LocalDateTime.now(), cmd.doctorId(), cmd.signature())));
+                allowAllAuth(BAC_SI_THANH_VIEN), noopAudit(),
+                cmd -> KetQua.success(new KhoaEMRBienNhan(cmd.idLuotKham(), true, LocalDateTime.now(), cmd.idBacSi(), cmd.chuKy())));
 
-        assertEquals("INVALID_STATE", handler.lock(1, DOCTOR, actor(DOCTOR)).getErrorCode().orElseThrow());
-        assertEquals("EMR_ALREADY_LOCKED", handler.lock(2, DOCTOR, actor(DOCTOR)).getErrorCode().orElseThrow());
-        assertEquals("EMR_NOT_FOUND", handler.lock(99, DOCTOR, actor(DOCTOR)).getErrorCode().orElseThrow());
-        assertEquals("AUTHORIZATION_DENIED", handler.lock(3, CASHIER, actor(CASHIER)).getErrorCode().orElseThrow());
+        assertEquals("INVALID_STATE", boXuLy.lock(1, BAC_SI_THANH_VIEN, actor(BAC_SI_THANH_VIEN)).getErrorCode().orElseThrow());
+        assertEquals("EMR_ALREADY_LOCKED", boXuLy.lock(2, BAC_SI_THANH_VIEN, actor(BAC_SI_THANH_VIEN)).getErrorCode().orElseThrow());
+        assertEquals("EMR_NOT_FOUND", boXuLy.lock(99, BAC_SI_THANH_VIEN, actor(BAC_SI_THANH_VIEN)).getErrorCode().orElseThrow());
+        assertEquals("AUTHORIZATION_DENIED", boXuLy.lock(3, THU_NGAN_THANH_VIEN, actor(THU_NGAN_THANH_VIEN)).getErrorCode().orElseThrow());
     }
 
     private static RecordData record(String status, boolean locked) {
-        var doc = new PhieuInLamSangDuLieu.MedicalRecordData(
+        var doc = new PhieuInLamSangDTO.MedicalRecordData(
                 "BN", "BN-1", "1990", "Nam", "", "", "BA-1", "", "", "", "", "", "", "", "Tóm tắt");
         return new RecordData(doc, status, locked, true, "Cơ sở A");
     }
 
     private static KiemToanTacNhanNguCanh actor(PhanQuyenNguCanh ctx) {
-        return new KiemToanTacNhanNguCanh(ctx.employeeId(), ctx.roleId(), ctx.roleCode(),
-                ctx.facilityId(), ctx.departmentId(), "DESKTOP", UUID.randomUUID());
+        return new KiemToanTacNhanNguCanh(ctx.idNhanVien(), ctx.idVaiTro(), ctx.maVaiTro(),
+                ctx.idCoSo(), ctx.idKhoa(), "DESKTOP", UUID.randomUUID());
     }
 
     private static PhanQuyenDichVu allowAllAuth(PhanQuyenNguCanh ctx) {
-        var session = new ActiveSession(ctx.sessionId(), ctx.employeeId(), ctx.roleId(), ctx.roleCode(),
-                ctx.facilityId(), ctx.departmentId(), true, true, true);
+        var phien = new ActiveSession(ctx.idPhien(), ctx.idNhanVien(), ctx.idVaiTro(), ctx.maVaiTro(),
+                ctx.idCoSo(), ctx.idKhoa(), true, true, true);
         var nv = new NhanVien();
-        nv.setId(ctx.employeeId());
+        nv.setId(ctx.idNhanVien());
         nv.setHoatDong(true);
-        var role = new VaiTro();
-        role.setId(ctx.roleId());
-        role.setTenVaiTro(ctx.roleCode());
+        var vaiTro = new VaiTro();
+        vaiTro.setId(ctx.idVaiTro());
+        vaiTro.setTenVaiTro(ctx.maVaiTro());
         var empRepo = (INhanVienRepository) Proxy.newProxyInstance(
                 INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "getById" -> Optional.of(nv);
-                    case "getAssignedRoles" -> List.of(role);
-                    case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(ctx.facilityId(), "A", ctx.departmentId(), "K1"));
+                    case "getAssignedRoles" -> List.of(vaiTro);
+                    case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(ctx.idCoSo(), "A", ctx.idKhoa(), "K1"));
                     default -> null;
                 });
         var sysRepo = new IHeThongRepository() {
             @Override
             public List<MaTranPhanQuyen> getMatrixByRoleId(int id) {
-                MaTranPhanQuyen view = new MaTranPhanQuyen();
-                view.setMaVaiTro(ctx.roleId());
-                view.setPhanHe("EMR");
-                view.setHanhDong(HanhDongQuyen.XEM);
-                view.setDuocPhep(true);
-                view.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
-                MaTranPhanQuyen print = new MaTranPhanQuyen();
-                print.setMaVaiTro(ctx.roleId());
-                print.setPhanHe("EMR");
-                print.setHanhDong(HanhDongQuyen.IN);
-                print.setDuocPhep(true);
-                print.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
-                return List.of(view, print);
+                MaTranPhanQuyen khungHienThi = new MaTranPhanQuyen();
+                khungHienThi.setMaVaiTro(ctx.idVaiTro());
+                khungHienThi.setPhanHe("EMR");
+                khungHienThi.setHanhDong(HanhDongQuyen.XEM);
+                khungHienThi.setDuocPhep(true);
+                khungHienThi.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+                MaTranPhanQuyen in = new MaTranPhanQuyen();
+                in.setMaVaiTro(ctx.idVaiTro());
+                in.setPhanHe("EMR");
+                in.setHanhDong(HanhDongQuyen.IN);
+                in.setDuocPhep(true);
+                in.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+                return List.of(khungHienThi, in);
             }
 
             @Override
@@ -124,7 +129,7 @@ final class DocBenhAnDienTuHandlerTest {
                 return Optional.empty();
             }
         };
-        return new PhanQuyenDichVu(id -> Optional.of(session), empRepo, sysRepo);
+        return new PhanQuyenDichVu(id -> Optional.of(phien), empRepo, sysRepo);
     }
 
     private static KiemToanWriteConnection noopAudit() {

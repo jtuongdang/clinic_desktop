@@ -1,15 +1,15 @@
 package vn.clinicmanagement.application.prescription.cancel;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.billing.DonThuocVienPhiDongBo;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.billing.sync.DonThuocVienPhiDongBo;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -27,11 +27,11 @@ import java.util.UUID;
 
 public final class CancelDonThuocHandler
         implements CommandHandler<CancelDonThuocCommand, CancelDonThuocBienNhan> {
-    private final IDonThuocRepository prescriptionRepository;
-    private final ILuotKhamRepository visitRepository;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection audit;
-    private final DonThuocVienPhiDongBo billingSync;
+    private final IDonThuocRepository donThuocKhoLuuTruThanhVien;
+    private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final DonThuocVienPhiDongBo vienPhiDongBo;
 
     public CancelDonThuocHandler(
             IDonThuocRepository prescriptionRepository,
@@ -47,78 +47,78 @@ public final class CancelDonThuocHandler
             TransactionBoundary transactions,
             KiemToanWriteConnection audit,
             DonThuocVienPhiDongBo billingSync) {
-        this.prescriptionRepository = Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
-        this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.audit = Objects.requireNonNull(audit, "audit");
-        this.billingSync = billingSync;
+        this.donThuocKhoLuuTruThanhVien = Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
+        this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
+        this.vienPhiDongBo = billingSync;
     }
 
     @Override
     public KetQua<CancelDonThuocBienNhan> handle(CancelDonThuocCommand command) {
-        if (command == null || command.prescriptionId() <= 0 || command.doctorId() <= 0) {
+        if (command == null || command.idDonThuoc() <= 0 || command.idBacSi() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Thông tin hủy đơn thuốc không hợp lệ.");
         }
         if (command.lyDoHuy() == null || command.lyDoHuy().trim().length() < 5) {
             return KetQua.failure("VALIDATION_ERROR", "Lý do hủy đơn thuốc phải có ít nhất 5 ký tự.");
         }
 
-        PhanQuyenNguCanh context = command.authorizationContext();
-        if (context == null || !context.isValid()
-                || !("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()))) {
-            return deny(context, command.auditActorContext());
+        PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
+        if (nguCanh == null || !nguCanh.isValid()
+                || !("DOCTOR".equals(nguCanh.maVaiTro()) || "ADMIN".equals(nguCanh.maVaiTro()))) {
+            return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
-        Optional<DonThuoc> prescriptionResult = prescriptionRepository.getById(command.prescriptionId());
-        if (prescriptionResult.isEmpty()) {
+        Optional<DonThuoc> ketQuaDonThuoc = donThuocKhoLuuTruThanhVien.getById(command.idDonThuoc());
+        if (ketQuaDonThuoc.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy đơn thuốc.");
         }
 
-        DonThuoc prescription = prescriptionResult.get();
-        if ("DOCTOR".equals(context.roleCode())
-                && prescription.getMaBacSi() > 0
-                && prescription.getMaBacSi() != command.doctorId()) {
+        DonThuoc donThuoc = ketQuaDonThuoc.get();
+        if ("DOCTOR".equals(nguCanh.maVaiTro())
+                && donThuoc.getMaBacSi() > 0
+                && donThuoc.getMaBacSi() != command.idBacSi()) {
             return KetQua.failure("DOCTOR_MISMATCH", "Chỉ bác sĩ kê đơn hoặc quản trị viên mới có quyền hủy đơn.");
         }
-        if (prescription.getTrangThai() == TrangThaiDonThuoc.DA_XUAT_HET) {
+        if (donThuoc.getTrangThai() == TrangThaiDonThuoc.DA_XUAT_HET) {
             return KetQua.failure("ALREADY_DISPENSED", "Không thể hủy đơn thuốc đã xuất hết.");
         }
-        if (prescription.getTrangThai() == TrangThaiDonThuoc.HUY) {
+        if (donThuoc.getTrangThai() == TrangThaiDonThuoc.HUY) {
             return KetQua.failure("ALREADY_CANCELLED", "Đơn thuốc đã bị hủy trước đó.");
         }
 
-        Optional<LuotKham> visitResult = visitRepository.getById(prescription.getMaLuotKham());
-        if (visitResult.isEmpty() || !HandlerQuyenHoTro.isVisitInScope(context, visitResult.get())) {
-            return deny(context, command.auditActorContext());
+        Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(donThuoc.getMaLuotKham());
+        if (ketQuaLuotKham.isEmpty() || !HandlerQuyenHoTro.isVisitInScope(nguCanh, ketQuaLuotKham.get())) {
+            return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
-        if (visitResult.get().isEmrLocked()) {
+        if (ketQuaLuotKham.get().isEmrLocked()) {
             return KetQua.failure("EMR_LOCKED", "Hồ sơ bệnh án đã bị khóa không thể hủy đơn thuốc.");
         }
 
-        String cancellationReason = command.lyDoHuy().trim();
-        return transactions.inTransaction(() -> {
-            if (billingSync != null) {
-                var cancelled = billingSync.cancelPrescriptionCharges(prescription, context.employeeId(), context.facilityId());
+        String lyDoHuy2 = command.lyDoHuy().trim();
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            if (vienPhiDongBo != null) {
+                var cancelled = vienPhiDongBo.huyCacKhoanPhiDonThuoc(donThuoc, nguCanh.idNhanVien(), nguCanh.idCoSo());
                 if (cancelled.isFailure()) {
                     var err = cancelled.getError().orElseThrow();
-                    return KetQua.failure(err.code(), err.message());
+                    return KetQua.failure(err.ma(), err.thongDiep());
                 }
             }
-            prescription.cancel(cancellationReason);
-            prescriptionRepository.update(prescription);
-            HandlerKiemToanHoTro.appendSuccess(audit, context, command.auditActorContext(),
-                    KiemToanHanhDongMa.RX_CANCELLED, KiemToanTaiNguyenLoai.PRESCRIPTION, prescription.getId());
+            donThuoc.cancel(lyDoHuy2);
+            donThuocKhoLuuTruThanhVien.update(donThuoc);
+            HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, nguCanh, command.nguCanhTacNhanKiemToan(),
+                    KiemToanHanhDongMa.RX_CANCELLED, KiemToanTaiNguyenLoai.PRESCRIPTION, donThuoc.getId());
             return KetQua.success(new CancelDonThuocBienNhan(
-                    prescription.getId(),
-                    prescription.getMaLuotKham(),
-                    cancellationReason,
-                    prescription.getTrangThai(),
+                    donThuoc.getId(),
+                    donThuoc.getMaLuotKham(),
+                    lyDoHuy2,
+                    donThuoc.getTrangThai(),
                     LocalDateTime.now()));
         });
     }
 
     private KetQua<CancelDonThuocBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.deny(audit, context, actor,
+        return HandlerQuyenHoTro.deny(kiemToanThanhVien, context, actor,
                 "AUTH_ACCESS_DENIED", "Không được phép hủy đơn thuốc trong phiên hiện tại.");
     }
 }

@@ -18,134 +18,134 @@ class NhatKyHoSoBenhAnTest {
 
     @Test
     void initializesDefaultsAndBaseEntityMetadata() {
-        NhatKyHoSoBenhAn log = new NhatKyHoSoBenhAn();
+        NhatKyHoSoBenhAn nhatKy = new NhatKyHoSoBenhAn();
 
-        assertNull(log.getId());
-        assertEquals(0L, log.getVersion());
-        assertEquals(0, log.getMaLuotKham());
-        assertEquals(0, log.getMaNhanVien());
-        assertEquals("", log.getHanhDong());
-        assertNull(log.getLyDo());
-        assertNotNull(log.getThoiGian());
-        assertFalse(log.getThoiGian().isAfter(LocalDateTime.now().plusSeconds(1)));
-        assertFalse(log.isDeleted());
-        assertNotNull(log.getCreatedAt());
-        assertNull(log.getCreatedBy());
-        assertNull(log.getUpdatedAt());
-        assertNull(log.getUpdatedBy());
-        assertNull(log.getDeletedAt());
-        assertNull(log.getDeletedBy());
-        assertNotNull(log.getDomainEvents());
-        assertTrue(log.getDomainEvents().isEmpty());
+        assertNull(nhatKy.getId());
+        assertEquals(0L, nhatKy.getVersion());
+        assertEquals(0, nhatKy.getMaLuotKham());
+        assertEquals(0, nhatKy.getMaNhanVien());
+        assertEquals("", nhatKy.getHanhDong());
+        assertNull(nhatKy.getLyDo());
+        assertNotNull(nhatKy.getThoiGian());
+        assertFalse(nhatKy.getThoiGian().isAfter(LocalDateTime.now().plusSeconds(1)));
+        assertFalse(nhatKy.isDeleted());
+        assertNotNull(nhatKy.getCreatedAt());
+        assertNull(nhatKy.getCreatedBy());
+        assertNull(nhatKy.getUpdatedAt());
+        assertNull(nhatKy.getUpdatedBy());
+        assertNull(nhatKy.getDeletedAt());
+        assertNull(nhatKy.getDeletedBy());
+        assertNotNull(nhatKy.getDomainEvents());
+        assertTrue(nhatKy.getDomainEvents().isEmpty());
     }
 
     @Test
     void exposesPropertiesThroughGettersAndSetters() {
-        NhatKyHoSoBenhAn log = new NhatKyHoSoBenhAn();
-        LocalDateTime eventTime = LocalDateTime.of(2026, 11, 7, 11, 15, 0);
-        LocalDateTime createdTime = LocalDateTime.of(2026, 11, 7, 11, 0, 0);
+        NhatKyHoSoBenhAn nhatKy = new NhatKyHoSoBenhAn();
+        LocalDateTime thoiGianSuKien = LocalDateTime.of(2026, 11, 7, 11, 15, 0);
+        LocalDateTime thoiGianDaTao = LocalDateTime.of(2026, 11, 7, 11, 0, 0);
 
-        log.setId(205);
-        log.setVersion(2L);
-        log.setMaLuotKham(501);
-        log.setMaNhanVien(88);
-        log.setHanhDong("XEM_HO_SO");
-        log.setLyDo("Hội chẩn chuyên khoa Nội tim mạch");
-        log.setThoiGian(eventTime);
-        log.setCreatedBy(88);
-        log.setCreatedAt(createdTime);
+        nhatKy.setId(205);
+        nhatKy.setVersion(2L);
+        nhatKy.setMaLuotKham(501);
+        nhatKy.setMaNhanVien(88);
+        nhatKy.setHanhDong("XEM_HO_SO");
+        nhatKy.setLyDo("Hội chẩn chuyên khoa Nội tim mạch");
+        nhatKy.setThoiGian(thoiGianSuKien);
+        nhatKy.setCreatedBy(88);
+        nhatKy.setCreatedAt(thoiGianDaTao);
 
-        assertEquals(205, log.getId());
-        assertEquals(2L, log.getVersion());
-        assertEquals(501, log.getMaLuotKham());
-        assertEquals(88, log.getMaNhanVien());
-        assertEquals("XEM_HO_SO", log.getHanhDong());
-        assertEquals("Hội chẩn chuyên khoa Nội tim mạch", log.getLyDo());
-        assertEquals(eventTime, log.getThoiGian());
-        assertEquals(88, log.getCreatedBy());
-        assertEquals(createdTime, log.getCreatedAt());
+        assertEquals(205, nhatKy.getId());
+        assertEquals(2L, nhatKy.getVersion());
+        assertEquals(501, nhatKy.getMaLuotKham());
+        assertEquals(88, nhatKy.getMaNhanVien());
+        assertEquals("XEM_HO_SO", nhatKy.getHanhDong());
+        assertEquals("Hội chẩn chuyên khoa Nội tim mạch", nhatKy.getLyDo());
+        assertEquals(thoiGianSuKien, nhatKy.getThoiGian());
+        assertEquals(88, nhatKy.getCreatedBy());
+        assertEquals(thoiGianDaTao, nhatKy.getCreatedAt());
 
-        log.setLyDo(null);
-        log.setHanhDong(null);
+        nhatKy.setLyDo(null);
+        nhatKy.setHanhDong(null);
 
-        assertNull(log.getLyDo());
-        assertNull(log.getHanhDong());
+        assertNull(nhatKy.getLyDo());
+        assertNull(nhatKy.getHanhDong());
     }
 
     @Test
     void enforcesEmrAuditImmutabilityInvariants() {
-        NhatKyHoSoBenhAn log = new NhatKyHoSoBenhAn();
+        NhatKyHoSoBenhAn nhatKy = new NhatKyHoSoBenhAn();
 
-        UnsupportedOperationException updateEx = assertThrows(
+        UnsupportedOperationException capNhatLoi = assertThrows(
                 UnsupportedOperationException.class,
-                () -> log.markAsUpdated(1));
-        assertEquals("Nhật ký hồ sơ bệnh án không thể cập nhật vòng đời.", updateEx.getMessage());
+                () -> nhatKy.markAsUpdated(1));
+        assertEquals("Nhật ký hồ sơ bệnh án không thể cập nhật vòng đời.", capNhatLoi.getMessage());
 
-        UnsupportedOperationException softDeleteEx = assertThrows(
+        UnsupportedOperationException memXoaLoi = assertThrows(
                 UnsupportedOperationException.class,
-                () -> log.softDelete(1));
-        assertEquals("Nhật ký hồ sơ bệnh án không thể xóa mềm.", softDeleteEx.getMessage());
+                () -> nhatKy.softDelete(1));
+        assertEquals("Nhật ký hồ sơ bệnh án không thể xóa mềm.", memXoaLoi.getMessage());
 
-        UnsupportedOperationException restoreEx = assertThrows(
+        UnsupportedOperationException khoiPhucLoi = assertThrows(
                 UnsupportedOperationException.class,
-                log::restore);
-        assertEquals("Nhật ký hồ sơ bệnh án không thể khôi phục.", restoreEx.getMessage());
+                nhatKy::restore);
+        assertEquals("Nhật ký hồ sơ bệnh án không thể khôi phục.", khoiPhucLoi.getMessage());
 
-        UnsupportedOperationException setDeletedTrueEx = assertThrows(
+        UnsupportedOperationException loiKhiDanhDauDaXoa = assertThrows(
                 UnsupportedOperationException.class,
-                () -> log.setDeleted(true));
-        assertEquals("Không thể thay đổi trạng thái xóa của nhật ký hồ sơ bệnh án.", setDeletedTrueEx.getMessage());
+                () -> nhatKy.setDeleted(true));
+        assertEquals("Không thể thay đổi trạng thái xóa của nhật ký hồ sơ bệnh án.", loiKhiDanhDauDaXoa.getMessage());
 
-        UnsupportedOperationException setDeletedFalseEx = assertThrows(
+        UnsupportedOperationException loiKhiBoDanhDauDaXoa = assertThrows(
                 UnsupportedOperationException.class,
-                () -> log.setDeleted(false));
-        assertEquals("Không thể thay đổi trạng thái xóa của nhật ký hồ sơ bệnh án.", setDeletedFalseEx.getMessage());
+                () -> nhatKy.setDeleted(false));
+        assertEquals("Không thể thay đổi trạng thái xóa của nhật ký hồ sơ bệnh án.", loiKhiBoDanhDauDaXoa.getMessage());
     }
 
     @ParameterizedTest
     @ValueSource(ints = {0, -1, -50})
     void rejectsInvalidCreatorId(int invalidCreatorId) {
-        NhatKyHoSoBenhAn log = new NhatKyHoSoBenhAn();
+        NhatKyHoSoBenhAn nhatKy = new NhatKyHoSoBenhAn();
 
         IllegalArgumentException ex = assertThrows(
                 IllegalArgumentException.class,
-                () -> log.setCreatedBy(invalidCreatorId));
+                () -> nhatKy.setCreatedBy(invalidCreatorId));
         assertEquals("Người tạo bản ghi phải là người dùng hợp lệ.", ex.getMessage());
     }
 
     @Test
     void allowsValidOrNullCreatorId() {
-        NhatKyHoSoBenhAn log = new NhatKyHoSoBenhAn();
+        NhatKyHoSoBenhAn nhatKy = new NhatKyHoSoBenhAn();
 
-        log.setCreatedBy(35);
-        assertEquals(35, log.getCreatedBy());
+        nhatKy.setCreatedBy(35);
+        assertEquals(35, nhatKy.getCreatedBy());
 
-        log.setCreatedBy(null);
-        assertNull(log.getCreatedBy());
+        nhatKy.setCreatedBy(null);
+        assertNull(nhatKy.getCreatedBy());
     }
 
     @Test
     void verifiesEntityIdentityAndEquality() {
-        NhatKyHoSoBenhAn log1 = new NhatKyHoSoBenhAn();
-        log1.setId(301);
+        NhatKyHoSoBenhAn nhatKy1 = new NhatKyHoSoBenhAn();
+        nhatKy1.setId(301);
 
-        NhatKyHoSoBenhAn log2 = new NhatKyHoSoBenhAn();
-        log2.setId(301);
+        NhatKyHoSoBenhAn nhatKy2 = new NhatKyHoSoBenhAn();
+        nhatKy2.setId(301);
 
-        NhatKyHoSoBenhAn log3 = new NhatKyHoSoBenhAn();
-        log3.setId(401);
+        NhatKyHoSoBenhAn nhatKy3 = new NhatKyHoSoBenhAn();
+        nhatKy3.setId(401);
 
-        NhatKyHoSoBenhAn logNullId1 = new NhatKyHoSoBenhAn();
-        NhatKyHoSoBenhAn logNullId2 = new NhatKyHoSoBenhAn();
+        NhatKyHoSoBenhAn nhatKyRongId1 = new NhatKyHoSoBenhAn();
+        NhatKyHoSoBenhAn nhatKyRongId2 = new NhatKyHoSoBenhAn();
 
-        assertEquals(log1, log1);
-        assertEquals(log1, log2);
-        assertEquals(log1.hashCode(), log2.hashCode());
+        assertEquals(nhatKy1, nhatKy1);
+        assertEquals(nhatKy1, nhatKy2);
+        assertEquals(nhatKy1.hashCode(), nhatKy2.hashCode());
 
-        assertNotEquals(log1, log3);
-        assertNotEquals(log1, logNullId1);
-        assertNotEquals(logNullId1, logNullId2);
-        assertNotEquals(log1, null);
-        assertNotEquals(log1, "different-type");
+        assertNotEquals(nhatKy1, nhatKy3);
+        assertNotEquals(nhatKy1, nhatKyRongId1);
+        assertNotEquals(nhatKyRongId1, nhatKyRongId2);
+        assertNotEquals(nhatKy1, null);
+        assertNotEquals(nhatKy1, "different-type");
     }
 }

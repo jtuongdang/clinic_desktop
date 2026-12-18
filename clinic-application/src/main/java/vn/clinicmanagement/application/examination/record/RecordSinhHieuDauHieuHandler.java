@@ -1,14 +1,14 @@
 package vn.clinicmanagement.application.examination.record;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -29,78 +29,78 @@ import java.util.UUID;
 
 public final class RecordSinhHieuDauHieuHandler
         implements CommandHandler<RecordSinhHieuDauHieuCommand, RecordSinhHieuDauHieuBienNhan> {
-    private static final BigDecimal MIN_TEMPERATURE = new BigDecimal("30.0");
-    private static final BigDecimal MAX_TEMPERATURE = new BigDecimal("45.0");
-    private static final BigDecimal MIN_WEIGHT = new BigDecimal("0.5");
-    private static final BigDecimal MAX_WEIGHT = new BigDecimal("500.0");
-    private static final BigDecimal MIN_HEIGHT = new BigDecimal("20.0");
-    private static final BigDecimal MAX_HEIGHT = new BigDecimal("300.0");
-    private static final BigDecimal MIN_SPO2 = new BigDecimal("50.0");
-    private static final BigDecimal MAX_SPO2 = new BigDecimal("100.0");
-    private static final String VITALS_VALIDATION_ERROR =
+    private static final BigDecimal NHIET_DO_TOI_THIEU = new BigDecimal("30.0");
+    private static final BigDecimal TOI_DA_NHIET_DO = new BigDecimal("45.0");
+    private static final BigDecimal CAN_NANG_TOI_THIEU = new BigDecimal("0.5");
+    private static final BigDecimal TOI_DA_TRONG_SO = new BigDecimal("500.0");
+    private static final BigDecimal CHIEU_CAO_TOI_THIEU = new BigDecimal("20.0");
+    private static final BigDecimal CHIEU_CAO_TOI_DA = new BigDecimal("300.0");
+    private static final BigDecimal SPO2_TOI_THIEU = new BigDecimal("50.0");
+    private static final BigDecimal SPO2_TOI_DA = new BigDecimal("100.0");
+    private static final String SINH_HIEU_LOI_KIEM_TRA =
             "Chỉ số sinh hiệu không nằm trong giới hạn sinh lý hợp lệ.";
 
-    private final ILuotKhamRepository visitRepository;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection audit;
+    private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public RecordSinhHieuDauHieuHandler(ILuotKhamRepository visitRepository,
                                    TransactionBoundary transactions,
                                    KiemToanWriteConnection audit) {
-        this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.audit = Objects.requireNonNull(audit, "audit");
+        this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
     }
 
     @Override
     public KetQua<RecordSinhHieuDauHieuBienNhan> handle(RecordSinhHieuDauHieuCommand command) {
-        if (command == null || command.visitId() <= 0) {
+        if (command == null || command.idLuotKham() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Mã lượt khám không hợp lệ.");
         }
         if (!hasValidPhysiologicalValues(command)) {
-            return KetQua.failure("VALIDATION_ERROR", VITALS_VALIDATION_ERROR);
+            return KetQua.failure("VALIDATION_ERROR", SINH_HIEU_LOI_KIEM_TRA);
         }
 
-        PhanQuyenNguCanh context = command.authorizationContext();
-        if (context == null || !context.isValid()
-                || !("DOCTOR".equals(context.roleCode()) || "RECEPTIONIST".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()))) {
-            return deny(context, command.auditActorContext());
+        PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
+        if (nguCanh == null || !nguCanh.isValid()
+                || !("DOCTOR".equals(nguCanh.maVaiTro()) || "RECEPTIONIST".equals(nguCanh.maVaiTro()) || "ADMIN".equals(nguCanh.maVaiTro()))) {
+            return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
-        return transactions.inTransaction(() -> {
-            Optional<LuotKham> visitResult = visitRepository.getById(command.visitId());
-            if (visitResult.isEmpty()) {
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(command.idLuotKham());
+            if (ketQuaLuotKham.isEmpty()) {
                 return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
             }
 
-            LuotKham visit = visitResult.get();
-            if (!HandlerQuyenHoTro.isVisitInScope(context, visit)) {
-                return deny(context, command.auditActorContext());
+            LuotKham luotKham = ketQuaLuotKham.get();
+            if (!HandlerQuyenHoTro.isVisitInScope(nguCanh, luotKham)) {
+                return deny(nguCanh, command.nguCanhTacNhanKiemToan());
             }
-            if (visit.isEmrLocked()) {
+            if (luotKham.isEmrLocked()) {
                 return KetQua.failure("EMR_LOCKED", "Hồ sơ bệnh án đã bị khóa không thể ghi thêm sinh hiệu.");
             }
-            if (visit.getTrangThai() == TrangThaiLuotKham.DA_HUY) {
+            if (luotKham.getTrangThai() == TrangThaiLuotKham.DA_HUY) {
                 return KetQua.failure("INVALID_STATE", "Lượt khám đã bị hủy.");
             }
 
-            SinhHieu vitalSigns = new SinhHieu();
-            vitalSigns.setMaLuotKham(visit.getId());
-            vitalSigns.setCreatedBy(context.employeeId());
-            vitalSigns.capNhatChiSoSinhHieu(new ChiSoSinhHieu(
+            SinhHieu sinhHieuCacDauHieu = new SinhHieu();
+            sinhHieuCacDauHieu.setMaLuotKham(luotKham.getId());
+            sinhHieuCacDauHieu.setCreatedBy(nguCanh.idNhanVien());
+            sinhHieuCacDauHieu.capNhatChiSoSinhHieu(new ChiSoSinhHieu(
                     command.mach(), command.nhietDo(), command.huyetApTamThu(), command.huyetApTamTruong(),
                     command.nhipTho(), command.canNang(), command.chieuCao(), null, command.spo2()));
-            vitalSigns.setLuotKham(visit);
-            BigDecimal bmi = vitalSigns.getBmi();
+            sinhHieuCacDauHieu.setLuotKham(luotKham);
+            BigDecimal bmi = sinhHieuCacDauHieu.getBmi();
 
-            if (visit.getSinhHieus() == null) {
-                visit.setSinhHieus(new ArrayList<>());
+            if (luotKham.getSinhHieus() == null) {
+                luotKham.setSinhHieus(new ArrayList<>());
             }
-            visit.getSinhHieus().add(vitalSigns);
+            luotKham.getSinhHieus().add(sinhHieuCacDauHieu);
 
-            visitRepository.update(visit);
-            appendSuccessAudit(command.auditActorContext(), context, visit.getId());
-            return KetQua.success(new RecordSinhHieuDauHieuBienNhan(visit.getId(), bmi, LocalDateTime.now()));
+            luotKhamKhoLuuTruThanhVien2.update(luotKham);
+            appendSuccessAudit(command.nguCanhTacNhanKiemToan(), nguCanh, luotKham.getId());
+            return KetQua.success(new RecordSinhHieuDauHieuBienNhan(luotKham.getId(), bmi, LocalDateTime.now()));
         });
     }
 
@@ -109,10 +109,10 @@ public final class RecordSinhHieuDauHieuHandler
                 && within(command.huyetApTamThu(), 40, 300)
                 && within(command.huyetApTamTruong(), 20, 200)
                 && within(command.nhipTho(), 5, 100)
-                && within(command.nhietDo(), MIN_TEMPERATURE, MAX_TEMPERATURE)
-                && within(command.canNang(), MIN_WEIGHT, MAX_WEIGHT)
-                && within(command.chieuCao(), MIN_HEIGHT, MAX_HEIGHT)
-                && within(command.spo2(), MIN_SPO2, MAX_SPO2);
+                && within(command.nhietDo(), NHIET_DO_TOI_THIEU, TOI_DA_NHIET_DO)
+                && within(command.canNang(), CAN_NANG_TOI_THIEU, TOI_DA_TRONG_SO)
+                && within(command.chieuCao(), CHIEU_CAO_TOI_THIEU, CHIEU_CAO_TOI_DA)
+                && within(command.spo2(), SPO2_TOI_THIEU, SPO2_TOI_DA);
     }
 
     private static boolean within(Integer value, int minimum, int maximum) {
@@ -124,12 +124,12 @@ public final class RecordSinhHieuDauHieuHandler
     }
 
     private KetQua<RecordSinhHieuDauHieuBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.deny(audit, context, actor,
+        return HandlerQuyenHoTro.deny(kiemToanThanhVien, context, actor,
                 "AUTHORIZATION_DENIED", "Không được phép ghi sinh hiệu trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int visitId) {
-        HandlerKiemToanHoTro.appendSuccess(audit, context, actor,
+        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.EMR_UPDATED, KiemToanTaiNguyenLoai.VISIT, visitId);
     }
 }

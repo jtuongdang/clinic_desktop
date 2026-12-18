@@ -6,15 +6,15 @@ import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocHand
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.LoaiTienSu;
@@ -51,86 +51,86 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PrescribeThuocHandlerTest {
-    private static final int VISIT_ID = 501;
-    private static final int DOCTOR_ID = 20;
-    private static final int FACILITY_ID = 10;
-    private static final int PATIENT_ID = 700;
-    private static final int DEPARTMENT_ID = 30;
-    private static final UUID SESSION_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
-    private static final UUID CORRELATION_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
-    private static final PhanQuyenNguCanh DOCTOR_CONTEXT =
-            new PhanQuyenNguCanh(2, 20, "DOCTOR", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+    private static final int MA_LUOT_KHAM = 501;
+    private static final int MA_BAC_SI = 20;
+    private static final int MA_CO_SO = 10;
+    private static final int MA_BENH_NHAN = 700;
+    private static final int MA_KHOA = 30;
+    private static final UUID MA_PHIEN = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
+            new PhanQuyenNguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
-    private final Map<Integer, MatHang> inventoryItems = new HashMap<>();
-    private final List<HeThongKiemToanNhapLieu> transactionalAudits = new ArrayList<>();
-    private final List<HeThongKiemToanNhapLieu> independentAudits = new ArrayList<>();
-    private final AtomicInteger transactionCalls = new AtomicInteger();
-    private LuotKham visit;
-    private BenhNhan patient;
-    private DonThuoc addedPrescription;
-    private boolean assignIdOnAdd;
-    private int visitReads;
-    private PrescribeThuocHandler handler;
+    private final Map<Integer, MatHang> cacPhanTuTonKho = new HashMap<>();
+    private final List<HeThongKiemToanNhapLieu> kiemToanTrongGiaoDich = new ArrayList<>();
+    private final List<HeThongKiemToanNhapLieu> docLapCacKiemToan = new ArrayList<>();
+    private final AtomicInteger giaoDichCacLanGoi = new AtomicInteger();
+    private LuotKham luotKhamThanhVien;
+    private BenhNhan benhNhanThanhVien;
+    private DonThuoc daThemDonThuoc;
+    private boolean ganMaKhiThem;
+    private int luotKhamCacLanDoc;
+    private PrescribeThuocHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        visit = new LuotKham();
-        visit.setMaCoSo(FACILITY_ID);
-        visit.setMaKhoa(DEPARTMENT_ID);
-        visit.setId(VISIT_ID);
-        visit.setMaBenhNhan(PATIENT_ID);
-        visit.setMaBacSi(DOCTOR_ID);
-        visit.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
-        patient = new BenhNhan();
-        inventoryItems.clear();
-        transactionalAudits.clear();
-        independentAudits.clear();
-        transactionCalls.set(0);
-        visitReads = 0;
-        addedPrescription = null;
-        assignIdOnAdd = true;
+        luotKhamThanhVien = new LuotKham();
+        luotKhamThanhVien.setMaCoSo(MA_CO_SO);
+        luotKhamThanhVien.setMaKhoa(MA_KHOA);
+        luotKhamThanhVien.setId(MA_LUOT_KHAM);
+        luotKhamThanhVien.setMaBenhNhan(MA_BENH_NHAN);
+        luotKhamThanhVien.setMaBacSi(MA_BAC_SI);
+        luotKhamThanhVien.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
+        benhNhanThanhVien = new BenhNhan();
+        cacPhanTuTonKho.clear();
+        kiemToanTrongGiaoDich.clear();
+        docLapCacKiemToan.clear();
+        giaoDichCacLanGoi.set(0);
+        luotKhamCacLanDoc = 0;
+        daThemDonThuoc = null;
+        ganMaKhiThem = true;
 
-        IDonThuocRepository prescriptionRepository = proxy(IDonThuocRepository.class, (method, args) -> {
+        IDonThuocRepository donThuocKhoLuuTru = proxy(IDonThuocRepository.class, (method, args) -> {
             if ("add".equals(method)) {
-                addedPrescription = (DonThuoc) args[0];
-                if (assignIdOnAdd) {
-                    addedPrescription.setId(9001);
+                daThemDonThuoc = (DonThuoc) args[0];
+                if (ganMaKhiThem) {
+                    daThemDonThuoc.setId(9001);
                 }
             }
             return null;
         });
-        ILuotKhamRepository visitRepository = proxy(ILuotKhamRepository.class, (method, args) -> {
+        ILuotKhamRepository luotKhamKhoLuuTru = proxy(ILuotKhamRepository.class, (method, args) -> {
             if ("getById".equals(method)) {
-                visitReads++;
-                return visit != null && visit.getId() == (int) args[0]
-                        ? Optional.of(visit)
+                luotKhamCacLanDoc++;
+                return luotKhamThanhVien != null && luotKhamThanhVien.getId() == (int) args[0]
+                        ? Optional.of(luotKhamThanhVien)
                         : Optional.empty();
             }
             return null;
         });
-        IBenhNhanRepository patientRepository = proxy(IBenhNhanRepository.class, (method, args) ->
-                "getById".equals(method) && patient != null && patient.getId() != null
-                        && patient.getId() == (int) args[0] ? Optional.of(patient) : Optional.empty());
-        IKhoRepository inventoryRepository = proxy(IKhoRepository.class, (method, args) ->
+        IBenhNhanRepository benhNhanKhoLuuTru = proxy(IBenhNhanRepository.class, (method, args) ->
+                "getById".equals(method) && benhNhanThanhVien != null && benhNhanThanhVien.getId() != null
+                        && benhNhanThanhVien.getId() == (int) args[0] ? Optional.of(benhNhanThanhVien) : Optional.empty());
+        IKhoRepository tonKhoKhoLuuTru = proxy(IKhoRepository.class, (method, args) ->
                 "getItemById".equals(method)
-                        ? Optional.ofNullable(inventoryItems.get((int) args[0]))
+                        ? Optional.ofNullable(cacPhanTuTonKho.get((int) args[0]))
                         : null);
-        TransactionBoundary transactions = new TransactionBoundary() {
+        TransactionBoundary quanLyGiaoDich = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-                transactionCalls.incrementAndGet();
+                giaoDichCacLanGoi.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteConnection audit = new KiemToanWriteConnection() {
+        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-                transactionalAudits.add(entry);
+                kiemToanTrongGiaoDich.add(entry);
             }
 
             @Override
             public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-                independentAudits.add(entry);
+                docLapCacKiemToan.add(entry);
             }
 
             @Override
@@ -141,248 +141,248 @@ class PrescribeThuocHandlerTest {
             public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
             }
         };
-        handler = new PrescribeThuocHandler(
-                prescriptionRepository,
-                visitRepository,
-                patientRepository,
-                inventoryRepository,
+        boXuLyThanhVien = new PrescribeThuocHandler(
+                donThuocKhoLuuTru,
+                luotKhamKhoLuuTru,
+                benhNhanKhoLuuTru,
+                tonKhoKhoLuuTru,
                 new LamSangThuocAnToanDichVu(),
-                transactions,
-                audit);
+                quanLyGiaoDich,
+                kiemToan);
     }
 
     @Test
     void createsPrescriptionWithMultipleItemsAndAuditsSuccess() {
-        patient.setId(PATIENT_ID);
-        MatHang firstItem = item(101, "Synthetic medication A", "active-a");
-        MatHang secondItem = item(102, "Synthetic medication B", "active-b");
-        inventoryItems.put(firstItem.getId(), firstItem);
-        inventoryItems.put(secondItem.getId(), secondItem);
-        DonThuocMatHangDauVao first = itemInput(101, "2", "10.50");
-        DonThuocMatHangDauVao second = itemInput(102, "3", "4.25");
+        benhNhanThanhVien.setId(MA_BENH_NHAN);
+        MatHang dauTienPhanTu = item(101, "Synthetic medication A", "active-a");
+        MatHang thuHaiPhanTu = item(102, "Synthetic medication B", "active-b");
+        cacPhanTuTonKho.put(dauTienPhanTu.getId(), dauTienPhanTu);
+        cacPhanTuTonKho.put(thuHaiPhanTu.getId(), thuHaiPhanTu);
+        DonThuocMatHangDauVao dauTien = itemInput(101, "2", "10.50");
+        DonThuocMatHangDauVao thuHai = itemInput(102, "3", "4.25");
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(first, second)));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(dauTien, thuHai)));
 
-        assertTrue(result.isSuccess());
-        PrescribeThuocBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(9001, receipt.prescriptionId());
-        assertEquals(VISIT_ID, receipt.visitId());
-        assertEquals(2, receipt.itemCount());
-        assertEquals(new BigDecimal("33.75"), receipt.totalAmount());
-        assertEquals(TrangThaiDonThuoc.TAM, receipt.trangThai());
-        assertNotNull(receipt.prescribedAt());
+        assertTrue(ketQua.isSuccess());
+        PrescribeThuocBienNhan phieuThu = ketQua.getValue().orElseThrow();
+        assertEquals(9001, phieuThu.idDonThuoc());
+        assertEquals(MA_LUOT_KHAM, phieuThu.idLuotKham());
+        assertEquals(2, phieuThu.soMatHang());
+        assertEquals(new BigDecimal("33.75"), phieuThu.tongSoTien());
+        assertEquals(TrangThaiDonThuoc.TAM, phieuThu.trangThai());
+        assertNotNull(phieuThu.thoiDiemKeDon());
 
-        assertNotNull(addedPrescription);
-        assertEquals(VISIT_ID, addedPrescription.getMaLuotKham());
-        assertEquals(DOCTOR_ID, addedPrescription.getMaBacSi());
-        assertEquals(FACILITY_ID, addedPrescription.getMaCoSo());
-        assertEquals(Integer.valueOf(4), addedPrescription.getMaKhoXuat());
-        assertEquals("synthetic note", addedPrescription.getGhiChu());
-        assertEquals("synthetic instructions", addedPrescription.getLoiDanDonThuoc());
-        assertEquals(2, addedPrescription.getChiTietDonThuocs().size());
-        ChiTietDonThuoc savedFirst = addedPrescription.getChiTietDonThuocs().get(0);
-        assertEquals(101, savedFirst.getMaItem());
-        assertEquals(new BigDecimal("2"), savedFirst.getSoLuongKe());
-        assertEquals(new BigDecimal("10.50"), savedFirst.getDonGiaKe());
-        assertEquals("morning", savedFirst.getLieuDung());
-        assertEquals("oral", savedFirst.getDuongDung());
-        assertEquals("twice daily", savedFirst.getTanSuat());
-        assertEquals(5, savedFirst.getSoNgay());
-        assertEquals(new BigDecimal("1"), savedFirst.getSang());
-        assertEquals(new BigDecimal("0"), savedFirst.getTrua());
-        assertEquals(new BigDecimal("1"), savedFirst.getChieu());
-        assertEquals(new BigDecimal("0"), savedFirst.getToi());
-        assertEquals("after meals", savedFirst.getHuongDan());
-        assertSame(addedPrescription, savedFirst.getDonThuoc());
-        assertSame(firstItem, savedFirst.getItem());
-        assertEquals(1, transactionCalls.get());
-        assertEquals(1, transactionalAudits.size());
-        assertTrue(independentAudits.isEmpty());
+        assertNotNull(daThemDonThuoc);
+        assertEquals(MA_LUOT_KHAM, daThemDonThuoc.getMaLuotKham());
+        assertEquals(MA_BAC_SI, daThemDonThuoc.getMaBacSi());
+        assertEquals(MA_CO_SO, daThemDonThuoc.getMaCoSo());
+        assertEquals(Integer.valueOf(4), daThemDonThuoc.getMaKhoXuat());
+        assertEquals("synthetic note", daThemDonThuoc.getGhiChu());
+        assertEquals("synthetic instructions", daThemDonThuoc.getLoiDanDonThuoc());
+        assertEquals(2, daThemDonThuoc.getChiTietDonThuocs().size());
+        ChiTietDonThuoc daLuuDauTien = daThemDonThuoc.getChiTietDonThuocs().get(0);
+        assertEquals(101, daLuuDauTien.getMaItem());
+        assertEquals(new BigDecimal("2"), daLuuDauTien.getSoLuongKe());
+        assertEquals(new BigDecimal("10.50"), daLuuDauTien.getDonGiaKe());
+        assertEquals("morning", daLuuDauTien.getLieuDung());
+        assertEquals("oral", daLuuDauTien.getDuongDung());
+        assertEquals("twice daily", daLuuDauTien.getTanSuat());
+        assertEquals(5, daLuuDauTien.getSoNgay());
+        assertEquals(new BigDecimal("1"), daLuuDauTien.getSang());
+        assertEquals(new BigDecimal("0"), daLuuDauTien.getTrua());
+        assertEquals(new BigDecimal("1"), daLuuDauTien.getChieu());
+        assertEquals(new BigDecimal("0"), daLuuDauTien.getToi());
+        assertEquals("after meals", daLuuDauTien.getHuongDan());
+        assertSame(daThemDonThuoc, daLuuDauTien.getDonThuoc());
+        assertSame(dauTienPhanTu, daLuuDauTien.getItem());
+        assertEquals(1, giaoDichCacLanGoi.get());
+        assertEquals(1, kiemToanTrongGiaoDich.size());
+        assertTrue(docLapCacKiemToan.isEmpty());
 
-        HeThongKiemToanNhapLieu audit = transactionalAudits.get(0);
-        assertEquals(KiemToanHanhDongMa.RX_CREATED, audit.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.PRESCRIPTION, audit.resourceType());
-        assertEquals(9001, audit.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, audit.outcome());
+        HeThongKiemToanNhapLieu kiemToan = kiemToanTrongGiaoDich.get(0);
+        assertEquals(KiemToanHanhDongMa.RX_CREATED, kiemToan.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.PRESCRIPTION, kiemToan.loaiTaiNguyen());
+        assertEquals(9001, kiemToan.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, kiemToan.ketQua());
     }
 
     @Test
     void blocksAllergyWarningWithoutOverride() {
-        patient.setId(PATIENT_ID);
-        patient.setTienSuBenhs(List.of(history(LoaiTienSu.DI_UNG, "active-a")));
-        inventoryItems.put(101, item(101, "Synthetic medication", "ACTIVE-A"));
+        benhNhanThanhVien.setId(MA_BENH_NHAN);
+        benhNhanThanhVien.setTienSuBenhs(List.of(history(LoaiTienSu.DI_UNG, "active-a")));
+        cacPhanTuTonKho.put(101, item(101, "Synthetic medication", "ACTIVE-A"));
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(101, "1", "5"))));
 
-        assertFailure(result, "ALLERGY_WARNING");
-        assertTrue(result.getError().orElseThrow().message().contains("ACTIVE-A"));
-        assertEquals(0, transactionCalls.get());
-        assertNull(addedPrescription);
-        assertTrue(transactionalAudits.isEmpty());
+        assertFailure(ketQua, "ALLERGY_WARNING");
+        assertTrue(ketQua.getError().orElseThrow().thongDiep().contains("ACTIVE-A"));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertNull(daThemDonThuoc);
+        assertTrue(kiemToanTrongGiaoDich.isEmpty());
     }
 
     @Test
     void allowsAllergyOverrideAndStillAuditsPrescription() {
-        patient.setId(PATIENT_ID);
-        patient.setTienSuBenhs(List.of(history(LoaiTienSu.DI_UNG, "active-a")));
-        inventoryItems.put(101, item(101, "Synthetic medication", "active-a"));
+        benhNhanThanhVien.setId(MA_BENH_NHAN);
+        benhNhanThanhVien.setTienSuBenhs(List.of(history(LoaiTienSu.DI_UNG, "active-a")));
+        cacPhanTuTonKho.put(101, item(101, "Synthetic medication", "active-a"));
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(DOCTOR_CONTEXT, true, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, true, List.of(itemInput(101, "1", "5"))));
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, transactionCalls.get());
-        assertEquals(KiemToanHanhDongMa.RX_CREATED, transactionalAudits.get(0).actionCode());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, giaoDichCacLanGoi.get());
+        assertEquals(KiemToanHanhDongMa.RX_CREATED, kiemToanTrongGiaoDich.get(0).maHanhDong());
     }
 
     @Test
     void rejectsMissingVisit() {
-        visit = null;
+        luotKhamThanhVien = null;
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(101, "1", "5"))));
 
-        assertFailure(result, "NOT_FOUND");
-        assertEquals("Không tìm thấy lượt khám.", result.getError().orElseThrow().message());
-        assertEquals(1, visitReads);
-        assertEquals(0, transactionCalls.get());
+        assertFailure(ketQua, "NOT_FOUND");
+        assertEquals("Không tìm thấy lượt khám.", ketQua.getError().orElseThrow().thongDiep());
+        assertEquals(1, luotKhamCacLanDoc);
+        assertEquals(0, giaoDichCacLanGoi.get());
     }
 
     @Test
     void rejectsNullOrEmptyItemList() {
-        KetQua<PrescribeThuocBienNhan> empty =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of()));
-        KetQua<PrescribeThuocBienNhan> missing =
-                handler.handle(command(DOCTOR_CONTEXT, false, null));
+        KetQua<PrescribeThuocBienNhan> rong =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of()));
+        KetQua<PrescribeThuocBienNhan> conThieu =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, null));
 
-        assertFailure(empty, "VALIDATION_ERROR");
-        assertFailure(missing, "VALIDATION_ERROR");
+        assertFailure(rong, "VALIDATION_ERROR");
+        assertFailure(conThieu, "VALIDATION_ERROR");
         assertEquals("Đơn thuốc phải có ít nhất một loại thuốc.",
-                empty.getError().orElseThrow().message());
-        assertEquals(0, visitReads);
-        assertEquals(0, transactionCalls.get());
+                rong.getError().orElseThrow().thongDiep());
+        assertEquals(0, luotKhamCacLanDoc);
+        assertEquals(0, giaoDichCacLanGoi.get());
     }
 
     @Test
     void rejectsInvalidItemIdentifierOrNonpositiveQuantity() {
-        KetQua<PrescribeThuocBienNhan> invalidId =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(0, "1", "5"))));
-        KetQua<PrescribeThuocBienNhan> zeroQuantity =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(101, "0", "5"))));
-        KetQua<PrescribeThuocBienNhan> negativeQuantity =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(101, "-1", "5"))));
+        KetQua<PrescribeThuocBienNhan> maKhongHopLe =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(0, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> khongSoLuong =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(101, "0", "5"))));
+        KetQua<PrescribeThuocBienNhan> amSoLuong =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(101, "-1", "5"))));
 
-        assertFailure(invalidId, "VALIDATION_ERROR");
-        assertFailure(zeroQuantity, "VALIDATION_ERROR");
-        assertFailure(negativeQuantity, "VALIDATION_ERROR");
+        assertFailure(maKhongHopLe, "VALIDATION_ERROR");
+        assertFailure(khongSoLuong, "VALIDATION_ERROR");
+        assertFailure(amSoLuong, "VALIDATION_ERROR");
         assertEquals("Chi tiết thuốc kê đơn không hợp lệ.",
-                zeroQuantity.getError().orElseThrow().message());
-        assertEquals(0, visitReads);
+                khongSoLuong.getError().orElseThrow().thongDiep());
+        assertEquals(0, luotKhamCacLanDoc);
     }
 
     @Test
     void rejectsDoctorMismatch() {
-        visit.setMaBacSi(DOCTOR_ID + 1);
+        luotKhamThanhVien.setMaBacSi(MA_BAC_SI + 1);
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(101, "1", "5"))));
 
-        assertFailure(result, "DOCTOR_MISMATCH");
-        assertEquals(0, transactionCalls.get());
-        assertNull(addedPrescription);
+        assertFailure(ketQua, "DOCTOR_MISMATCH");
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertNull(daThemDonThuoc);
     }
 
     @Test
     void rejectsLockedEmr() {
-        visit.setEmrLocked(true);
+        luotKhamThanhVien.setEmrLocked(true);
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(101, "1", "5"))));
 
-        assertFailure(result, "EMR_LOCKED");
-        assertEquals(0, transactionCalls.get());
-        assertNull(addedPrescription);
+        assertFailure(ketQua, "EMR_LOCKED");
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertNull(daThemDonThuoc);
     }
 
     @Test
     void rejectsVisitNotInProgress() {
-        visit.setTrangThai(TrangThaiLuotKham.CHO_KHAM);
+        luotKhamThanhVien.setTrangThai(TrangThaiLuotKham.CHO_KHAM);
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(101, "1", "5"))));
 
-        assertFailure(result, "INVALID_STATE");
-        assertEquals(0, transactionCalls.get());
-        assertNull(addedPrescription);
+        assertFailure(ketQua, "INVALID_STATE");
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertNull(daThemDonThuoc);
     }
 
     @Test
     void deniesReceptionistAndOtherRoleWithForbiddenAudit() {
-        PhanQuyenNguCanh receptionist =
-                new PhanQuyenNguCanh(1, 10, "RECEPTIONIST", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-        PhanQuyenNguCanh otherRole =
-                new PhanQuyenNguCanh(3, 11, "PHARMACIST", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+        PhanQuyenNguCanh tiepDon =
+                new PhanQuyenNguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
+        PhanQuyenNguCanh vaiTroKhac =
+                new PhanQuyenNguCanh(3, 11, "PHARMACIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
-        KetQua<PrescribeThuocBienNhan> receptionistResult =
-                handler.handle(command(receptionist, false, List.of(itemInput(101, "1", "5"))));
-        KetQua<PrescribeThuocBienNhan> otherRoleResult =
-                handler.handle(command(otherRole, false, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQuaTiepDon =
+                boXuLyThanhVien.handle(command(tiepDon, false, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQuaKhacVaiTro =
+                boXuLyThanhVien.handle(command(vaiTroKhac, false, List.of(itemInput(101, "1", "5"))));
 
-        assertFailure(receptionistResult, "AUTH_ACCESS_DENIED");
-        assertFailure(otherRoleResult, "AUTH_ACCESS_DENIED");
-        assertEquals(2, independentAudits.size());
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitReads);
-        assertTrue(transactionalAudits.isEmpty());
-        for (HeThongKiemToanNhapLieu entry : independentAudits) {
-            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, entry.actionCode());
-            assertEquals(KiemToanKetQua.DENIED, entry.outcome());
-            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, entry.reasonCode());
-            assertNull(entry.resourceType());
-            assertNull(entry.resourceId());
+        assertFailure(ketQuaTiepDon, "AUTH_ACCESS_DENIED");
+        assertFailure(ketQuaKhacVaiTro, "AUTH_ACCESS_DENIED");
+        assertEquals(2, docLapCacKiemToan.size());
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacLanDoc);
+        assertTrue(kiemToanTrongGiaoDich.isEmpty());
+        for (HeThongKiemToanNhapLieu banGhi : docLapCacKiemToan) {
+            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, banGhi.maHanhDong());
+            assertEquals(KiemToanKetQua.DENIED, banGhi.ketQua());
+            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, banGhi.maLyDo());
+            assertNull(banGhi.loaiTaiNguyen());
+            assertNull(banGhi.idTaiNguyen());
         }
     }
 
     @Test
     void assignsGeneratedIdAndUsesItInAuditWhenRepositoryDoesNotAssignOne() {
-        patient.setId(PATIENT_ID);
-        inventoryItems.put(101, item(101, "Synthetic medication", "active-a"));
-        assignIdOnAdd = false;
+        benhNhanThanhVien.setId(MA_BENH_NHAN);
+        cacPhanTuTonKho.put(101, item(101, "Synthetic medication", "active-a"));
+        ganMaKhiThem = false;
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(DOCTOR_CONTEXT, false, List.of(itemInput(101, "1", "5"))));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH, false, List.of(itemInput(101, "1", "5"))));
 
-        assertTrue(result.isSuccess());
-        int generatedId = result.getValue().orElseThrow().prescriptionId();
+        assertTrue(ketQua.isSuccess());
+        int generatedId = ketQua.getValue().orElseThrow().idDonThuoc();
         assertTrue(generatedId > 0);
-        assertEquals(generatedId, addedPrescription.getId());
-        assertEquals(generatedId, transactionalAudits.get(0).resourceId());
+        assertEquals(generatedId, daThemDonThuoc.getId());
+        assertEquals(generatedId, kiemToanTrongGiaoDich.get(0).idTaiNguyen());
     }
 
     @Test
     void allowsAdminToPrescribeEvenWhenVisitAssignedToAnotherDoctor() {
-        patient.setId(PATIENT_ID);
-        visit.setMaBacSi(DOCTOR_ID + 1);
-        inventoryItems.put(101, item(101, "Synthetic medication", "active-a"));
-        PhanQuyenNguCanh adminContext =
-                new PhanQuyenNguCanh(1, 1, "ADMIN", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+        benhNhanThanhVien.setId(MA_BENH_NHAN);
+        luotKhamThanhVien.setMaBacSi(MA_BAC_SI + 1);
+        cacPhanTuTonKho.put(101, item(101, "Synthetic medication", "active-a"));
+        PhanQuyenNguCanh quanTriNguCanh =
+                new PhanQuyenNguCanh(1, 1, "ADMIN", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
-        KetQua<PrescribeThuocBienNhan> result =
-                handler.handle(command(adminContext, false, List.of(itemInput(101, "2", "10.00"))));
+        KetQua<PrescribeThuocBienNhan> ketQua =
+                boXuLyThanhVien.handle(command(quanTriNguCanh, false, List.of(itemInput(101, "2", "10.00"))));
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, transactionCalls.get());
-        assertEquals("ADMIN", transactionalAudits.get(0).roleCode());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, giaoDichCacLanGoi.get());
+        assertEquals("ADMIN", kiemToanTrongGiaoDich.get(0).maVaiTro());
     }
 
     private static PrescribeThuocCommand command(
             PhanQuyenNguCanh context, boolean override, List<DonThuocMatHangDauVao> items) {
         return new PrescribeThuocCommand(
-                VISIT_ID,
-                DOCTOR_ID,
-                FACILITY_ID,
+                MA_LUOT_KHAM,
+                MA_BAC_SI,
+                MA_CO_SO,
                 4,
                 "synthetic note",
                 "synthetic instructions",
@@ -394,8 +394,8 @@ class PrescribeThuocHandlerTest {
 
     private static KiemToanTacNhanNguCanh actor(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
-                ? new KiemToanTacNhanNguCanh(context.employeeId(), context.roleId(), context.roleCode(),
-                        context.facilityId(), context.departmentId(), "WS-SYN-01", CORRELATION_ID)
+                ? new KiemToanTacNhanNguCanh(context.idNhanVien(), context.idVaiTro(), context.maVaiTro(),
+                        context.idCoSo(), context.idKhoa(), "WS-SYN-01", MA_LIEN_KET)
                 : null;
     }
 
@@ -416,18 +416,18 @@ class PrescribeThuocHandlerTest {
     }
 
     private static MatHang item(int id, String name, String activeSubstance) {
-        MatHang item = new MatHang();
-        item.setId(id);
-        item.setTenItem(name);
-        item.setHoatChat(activeSubstance);
-        return item;
+        MatHang matHang = new MatHang();
+        matHang.setId(id);
+        matHang.setTenItem(name);
+        matHang.setHoatChat(activeSubstance);
+        return matHang;
     }
 
     private static TienSuBenh history(LoaiTienSu type, String description) {
-        TienSuBenh history = new TienSuBenh();
-        history.setLoaiTienSu(type);
-        history.setMoTa(description);
-        return history;
+        TienSuBenh lichSu = new TienSuBenh();
+        lichSu.setLoaiTienSu(type);
+        lichSu.setMoTa(description);
+        return lichSu;
     }
 
     private static void assertFailure(KetQua<PrescribeThuocBienNhan> result, String code) {
@@ -441,7 +441,7 @@ class PrescribeThuocHandlerTest {
     }
 
     private static <T> T proxy(Class<T> type, Invocation invocation) {
-        Object instance = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
+        Object theHien = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
             if (method.getDeclaringClass() == Object.class) {
                 return switch (method.getName()) {
                     case "equals" -> proxy == args[0];
@@ -452,6 +452,6 @@ class PrescribeThuocHandlerTest {
             }
             return invocation.invoke(method.getName(), args);
         });
-        return type.cast(instance);
+        return type.cast(theHien);
     }
 }

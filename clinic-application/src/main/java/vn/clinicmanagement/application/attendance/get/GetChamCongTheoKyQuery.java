@@ -1,9 +1,9 @@
 package vn.clinicmanagement.application.attendance.get;
 
-import vn.clinicmanagement.application.attendance.ChamCongTongHopDuLieu;
+import vn.clinicmanagement.application.attendance.dto.ChamCongTongHopDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Query;
 
 import java.time.LocalDate;
@@ -12,13 +12,13 @@ import java.time.LocalDate;
  * Truy vấn chấm công của nhân viên theo kỳ hoặc khoảng thời gian.
  */
 public record GetChamCongTheoKyQuery(
-        int employeeId,
-        LocalDate fromDate,
-        LocalDate toDate,
-        Integer kyChamCongId,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext
-) implements Query<ChamCongTongHopDuLieu> {
+        int idNhanVien,
+        LocalDate ngayBatDau,
+        LocalDate ngayKetThuc,
+        Integer idKyChamCong,
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
+) implements Query<ChamCongTongHopDTO> {
 
     public GetChamCongTheoKyQuery(int employeeId, LocalDate fromDate, LocalDate toDate) {
         this(employeeId, fromDate, toDate, null, null, null);

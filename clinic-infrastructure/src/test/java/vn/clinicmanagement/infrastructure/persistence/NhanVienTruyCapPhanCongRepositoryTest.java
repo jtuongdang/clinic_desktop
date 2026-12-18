@@ -29,13 +29,13 @@ class NhanVienTruyCapPhanCongRepositoryTest {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of(
                 roleRow(4, "DOCTOR"),
                 roleRow(9, "PHARMACIST")));
-        Harness harness = new Harness(jdbc);
-        List<VaiTro> roles = harness.read(repo -> repo.getAssignedRoles(27));
+        Harness boKiemThu = new Harness(jdbc);
+        List<VaiTro> cacVaiTro = boKiemThu.read(repo -> repo.getAssignedRoles(27));
 
-        assertEquals(List.of(4, 9), roles.stream().map(VaiTro::getId).toList());
+        assertEquals(List.of(4, 9), cacVaiTro.stream().map(VaiTro::getId).toList());
         assertEquals(List.of("DOCTOR", "PHARMACIST"),
-                roles.stream().map(VaiTro::getTenVaiTro).toList());
-        assertEquals(27, jdbc.boundParameters.get(1));
+                cacVaiTro.stream().map(VaiTro::getTenVaiTro).toList());
+        assertEquals(27, jdbc.gioiHanCacThamSo.get(1));
         assertTrue(jdbc.sql.contains("INNER JOIN NhanVienVaiTro nvt ON nvt.maNhanVien=nv.id"));
         assertTrue(jdbc.sql.contains("INNER JOIN VaiTro vt ON vt.id=nvt.maVaiTro"));
         assertTrue(jdbc.sql.contains("nv.hoatDong=1"));
@@ -44,30 +44,30 @@ class NhanVienTruyCapPhanCongRepositoryTest {
         assertTrue(jdbc.sql.contains("vt.isDeleted=0"));
         assertTrue(jdbc.sql.contains("vt.version, vt.createdAt, vt.createdBy, vt.updatedAt, vt.updatedBy, "
                 + "vt.isDeleted, vt.deletedAt, vt.deletedBy"));
-        assertEquals(2L, roles.get(0).getVersion());
-        assertEquals(LocalDateTime.of(2025, 1, 2, 3, 4), roles.get(0).getCreatedAt());
-        assertEquals(11, roles.get(0).getCreatedBy());
-        assertEquals(LocalDateTime.of(2025, 2, 3, 4, 5), roles.get(0).getUpdatedAt());
-        assertEquals(12, roles.get(0).getUpdatedBy());
-        assertFalse(roles.get(0).isDeleted());
-        assertNull(roles.get(0).getDeletedAt());
-        assertNull(roles.get(0).getDeletedBy());
-        assertTrue(jdbc.executedInsideTransaction);
+        assertEquals(2L, cacVaiTro.get(0).getVersion());
+        assertEquals(LocalDateTime.of(2025, 1, 2, 3, 4), cacVaiTro.get(0).getCreatedAt());
+        assertEquals(11, cacVaiTro.get(0).getCreatedBy());
+        assertEquals(LocalDateTime.of(2025, 2, 3, 4, 5), cacVaiTro.get(0).getUpdatedAt());
+        assertEquals(12, cacVaiTro.get(0).getUpdatedBy());
+        assertFalse(cacVaiTro.get(0).isDeleted());
+        assertNull(cacVaiTro.get(0).getDeletedAt());
+        assertNull(cacVaiTro.get(0).getDeletedBy());
+        assertTrue(jdbc.daThucThiTrongGiaoDich);
     }
 
     private static Map<String, Object> roleRow(int id, String name) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", id);
-        row.put("tenVaiTro", name);
-        row.put("version", 2L);
-        row.put("createdAt", Timestamp.valueOf(LocalDateTime.of(2025, 1, 2, 3, 4)));
-        row.put("createdBy", 11);
-        row.put("updatedAt", Timestamp.valueOf(LocalDateTime.of(2025, 2, 3, 4, 5)));
-        row.put("updatedBy", 12);
-        row.put("isDeleted", false);
-        row.put("deletedAt", null);
-        row.put("deletedBy", null);
-        return row;
+        Map<String, Object> dong = new LinkedHashMap<>();
+        dong.put("id", id);
+        dong.put("tenVaiTro", name);
+        dong.put("version", 2L);
+        dong.put("createdAt", Timestamp.valueOf(LocalDateTime.of(2025, 1, 2, 3, 4)));
+        dong.put("createdBy", 11);
+        dong.put("updatedAt", Timestamp.valueOf(LocalDateTime.of(2025, 2, 3, 4, 5)));
+        dong.put("updatedBy", 12);
+        dong.put("isDeleted", false);
+        dong.put("deletedAt", null);
+        dong.put("deletedBy", null);
+        return dong;
     }
 
     @Test
@@ -75,13 +75,13 @@ class NhanVienTruyCapPhanCongRepositoryTest {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of(
                 Map.of("maCoSo", 2, "tenCoSo", "Co so Dong", "maKhoa", 12, "tenKhoa", "Khoa Noi"),
                 Map.of("maCoSo", 5, "tenCoSo", "Co so Tay", "maKhoa", 31, "tenKhoa", "Khoa Nhi")));
-        Harness harness = new Harness(jdbc);
-        List<NhanVienWorkPhamVi> scopes = harness.read(repo -> repo.getAssignedWorkScopes(42));
+        Harness boKiemThu = new Harness(jdbc);
+        List<NhanVienWorkPhamVi> cacPhamVi = boKiemThu.read(repo -> repo.getAssignedWorkScopes(42));
 
         assertEquals(List.of(
                 new NhanVienWorkPhamVi(2, "Co so Dong", 12, "Khoa Noi"),
-                new NhanVienWorkPhamVi(5, "Co so Tay", 31, "Khoa Nhi")), scopes);
-        assertEquals(42, jdbc.boundParameters.get(1));
+                new NhanVienWorkPhamVi(5, "Co so Tay", 31, "Khoa Nhi")), cacPhamVi);
+        assertEquals(42, jdbc.gioiHanCacThamSo.get(1));
         assertTrue(jdbc.sql.contains("INNER JOIN PhanQuyenCoSo pq ON pq.maNhanVien=nv.id"));
         assertTrue(jdbc.sql.contains("INNER JOIN NhanVienKhoa nk ON nk.maNhanVien=nv.id"));
         assertTrue(jdbc.sql.contains("INNER JOIN CoSo cs ON cs.id=pq.maCoSo"));
@@ -97,22 +97,22 @@ class NhanVienTruyCapPhanCongRepositoryTest {
         assertTrue(jdbc.sql.contains("k.hoatDong=1"));
         assertTrue(jdbc.sql.contains("k.isDeleted=0"));
         assertTrue(jdbc.sql.contains("SELECT DISTINCT"));
-        assertTrue(jdbc.executedInsideTransaction);
+        assertTrue(jdbc.daThucThiTrongGiaoDich);
     }
 
     @Test
     void returnsEmptyListsWhenEmployeeHasNoActiveAssignments() {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of());
-        Harness harness = new Harness(jdbc);
+        Harness boKiemThu = new Harness(jdbc);
 
-        List<VaiTro> roles = harness.read(repo -> repo.getAssignedRoles(73));
-        assertTrue(roles.isEmpty());
+        List<VaiTro> cacVaiTro = boKiemThu.read(repo -> repo.getAssignedRoles(73));
+        assertTrue(cacVaiTro.isEmpty());
 
         jdbc.reset(List.of());
-        List<NhanVienWorkPhamVi> scopes = harness.read(repo -> repo.getAssignedWorkScopes(73));
-        assertTrue(scopes.isEmpty());
-        assertEquals(73, jdbc.boundParameters.get(1));
-        assertTrue(jdbc.executedInsideTransaction);
+        List<NhanVienWorkPhamVi> cacPhamVi = boKiemThu.read(repo -> repo.getAssignedWorkScopes(73));
+        assertTrue(cacPhamVi.isEmpty());
+        assertEquals(73, jdbc.gioiHanCacThamSo.get(1));
+        assertTrue(jdbc.daThucThiTrongGiaoDich);
     }
 
     @FunctionalInterface
@@ -121,37 +121,37 @@ class NhanVienTruyCapPhanCongRepositoryTest {
     }
 
     private static final class Harness {
-        private final NhanVienRepository repository;
-        private final JdbcGiaoDichQuanLy transactions;
+        private final NhanVienRepository khoLuuTruThanhVien;
+        private final JdbcGiaoDichQuanLy quanLyGiaoDichThanhVien;
 
         private Harness(SyntheticJdbc jdbc) {
-            transactions = new JdbcGiaoDichQuanLy(() -> jdbc.connection);
-            repository = new NhanVienRepository(new JdbcConnectionProvider(transactions));
+            quanLyGiaoDichThanhVien = new JdbcGiaoDichQuanLy(() -> jdbc.ketNoiThanhVien);
+            khoLuuTruThanhVien = new NhanVienRepository(new JdbcConnectionProvider(quanLyGiaoDichThanhVien));
         }
 
         private <T> T read(RepositoryRead<T> operation) {
-            KetQua<T> result = transactions.inTransaction(() -> KetQua.success(operation.execute(repository)));
-            assertTrue(result.isSuccess());
-            return result.getValue().orElseThrow();
+            KetQua<T> ketQua = quanLyGiaoDichThanhVien.inTransaction(() -> KetQua.success(operation.execute(khoLuuTruThanhVien)));
+            assertTrue(ketQua.isSuccess());
+            return ketQua.getValue().orElseThrow();
         }
     }
 
     private static final class SyntheticJdbc {
-        private final Connection connection;
-        private List<Map<String, Object>> rows;
+        private final Connection ketNoiThanhVien;
+        private List<Map<String, Object>> cacDongThanhVien;
         private String sql;
-        private final Map<Integer, Object> boundParameters = new LinkedHashMap<>();
-        private boolean transactionActive;
-        private boolean executedInsideTransaction;
+        private final Map<Integer, Object> gioiHanCacThamSo = new LinkedHashMap<>();
+        private boolean giaoDichHoatDong;
+        private boolean daThucThiTrongGiaoDich;
 
         private SyntheticJdbc(List<Map<String, Object>> rows) {
-            this.rows = rows;
-            connection = (Connection) Proxy.newProxyInstance(
+            this.cacDongThanhVien = rows;
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setAutoCommit" -> {
-                            transactionActive = !(boolean) args[0];
+                            giaoDichHoatDong = !(boolean) args[0];
                             yield null;
                         }
                         case "prepareStatement" -> {
@@ -159,7 +159,7 @@ class NhanVienTruyCapPhanCongRepositoryTest {
                             yield preparedStatement();
                         }
                         case "commit", "rollback", "close" -> {
-                            transactionActive = false;
+                            giaoDichHoatDong = false;
                             yield null;
                         }
                         case "isClosed" -> false;
@@ -176,11 +176,11 @@ class NhanVienTruyCapPhanCongRepositoryTest {
                     new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setInt" -> {
-                            boundParameters.put((int) args[0], args[1]);
+                            gioiHanCacThamSo.put((int) args[0], args[1]);
                             yield null;
                         }
                         case "executeQuery" -> {
-                            executedInsideTransaction = transactionActive;
+                            daThucThiTrongGiaoDich = giaoDichHoatDong;
                             yield resultSet();
                         }
                         case "close" -> null;
@@ -192,18 +192,18 @@ class NhanVienTruyCapPhanCongRepositoryTest {
         }
 
         private ResultSet resultSet() {
-            List<Map<String, Object>> resultRows = new ArrayList<>(rows);
-            int[] cursor = {-1};
+            List<Map<String, Object>> cacDongKetQua = new ArrayList<>(cacDongThanhVien);
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(),
                     new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> ++cursor[0] < resultRows.size();
-                        case "getInt" -> ((Number) resultRows.get(cursor[0]).get(args[0])).intValue();
-                        case "getString" -> (String) resultRows.get(cursor[0]).get(args[0]);
-                        case "getLong" -> ((Number) resultRows.get(cursor[0]).get(args[0])).longValue();
-                        case "getBoolean" -> (boolean) resultRows.get(cursor[0]).get(args[0]);
-                        case "getObject", "getTimestamp" -> resultRows.get(cursor[0]).get(args[0]);
+                        case "next" -> ++conTro[0] < cacDongKetQua.size();
+                        case "getInt" -> ((Number) cacDongKetQua.get(conTro[0]).get(args[0])).intValue();
+                        case "getString" -> (String) cacDongKetQua.get(conTro[0]).get(args[0]);
+                        case "getLong" -> ((Number) cacDongKetQua.get(conTro[0]).get(args[0])).longValue();
+                        case "getBoolean" -> (boolean) cacDongKetQua.get(conTro[0]).get(args[0]);
+                        case "getObject", "getTimestamp" -> cacDongKetQua.get(conTro[0]).get(args[0]);
                         case "close" -> null;
                         case "toString" -> "SyntheticResultSet";
                         case "hashCode" -> System.identityHashCode(proxy);
@@ -213,10 +213,10 @@ class NhanVienTruyCapPhanCongRepositoryTest {
         }
 
         private void reset(List<Map<String, Object>> newRows) {
-            rows = newRows;
+            cacDongThanhVien = newRows;
             sql = null;
-            boundParameters.clear();
-            executedInsideTransaction = false;
+            gioiHanCacThamSo.clear();
+            daThucThiTrongGiaoDich = false;
         }
     }
 }

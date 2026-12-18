@@ -1,15 +1,15 @@
 package vn.clinicmanagement.desktop.modules.examination.components.print;
 
-import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.OrderItem;
+import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.OrderItem;
 
-import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.ClinicalOrderData;
+import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.ClinicalOrderData;
 
 
-import vn.clinicmanagement.desktop.modules.print.examination.LamSangYeuCauPrintPreviewDesktop;
+import vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.PhieuChiDinhCanLamSangXemTruocKhung;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.cls.DichVuYeuCauDuLieu;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop;
+import vn.clinicmanagement.application.cls.dto.DichVuYeuCauDTO;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
 
 import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
@@ -25,7 +25,7 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Binds real dynamic clinical order data cleanly")
     void bindsRealDataCleanly() {
-        ClinicalOrderData order = new ClinicalOrderData(
+        ClinicalOrderData chiDinh = new ClinicalOrderData(
                 "BN-2026-0001",
                 "Hoàng Văn Nam",
                 "1992",
@@ -46,69 +46,69 @@ class LamSangYeuCauPrintPreviewKetNoiTest {
                 ))
         );
 
-        LamSangYeuCauPrintPreviewDesktop panel = new LamSangYeuCauPrintPreviewDesktop(order);
-        assertNotNull(panel.getBoundData());
-        assertEquals("Hoàng Văn Nam", panel.getBoundData().patientName());
-        assertEquals("BN-2026-0001", panel.getBoundData().patientCode());
-        assertEquals(1, panel.getBoundData().items().size());
-        assertEquals("Tổng phân tích tế bào máu", panel.getBoundData().items().get(0).name());
+        PhieuChiDinhCanLamSangXemTruocKhung bangDieuKhien = new PhieuChiDinhCanLamSangXemTruocKhung(chiDinh);
+        assertNotNull(bangDieuKhien.getBoundData());
+        assertEquals("Hoàng Văn Nam", bangDieuKhien.getBoundData().tenBenhNhan());
+        assertEquals("BN-2026-0001", bangDieuKhien.getBoundData().maBenhNhan());
+        assertEquals(1, bangDieuKhien.getBoundData().cacMatHang().size());
+        assertEquals("Tổng phân tích tế bào máu", bangDieuKhien.getBoundData().cacMatHang().get(0).ten());
     }
 
     @Test
     @DisplayName("Empty state renders cleanly without NPE")
     void emptyStateRendersSafely() {
-        LamSangYeuCauPrintPreviewDesktop panel = new LamSangYeuCauPrintPreviewDesktop();
-        assertNull(panel.getBoundData());
-        assertDoesNotThrow(() -> panel.bindData(null));
+        PhieuChiDinhCanLamSangXemTruocKhung bangDieuKhien = new PhieuChiDinhCanLamSangXemTruocKhung();
+        assertNull(bangDieuKhien.getBoundData());
+        assertDoesNotThrow(() -> bangDieuKhien.bindData(null));
     }
 
     @Test
     @DisplayName("Maps real patient and visit orders into clinical order print data without hardcoded demo items")
     void mapsVisitOrdersAndPaintsWithoutError() {
-        KhamBenhDesktop.AdminPatientItem patient = new KhamBenhDesktop.AdminPatientItem(
+        KhamBenhManHinh.AdminPatientItem benhNhan = new KhamBenhManHinh.AdminPatientItem(
                 "1", "TRẦN MINH KHÔI", "BN260002", "Viện phí", "4", true,
                 "Nam", "2022", "4 tuổi", "4 tuổi", "2022-10-20",
                 "Phường Võ Cường, TP Bắc Ninh", "Phường Võ Cường, TP Bắc Ninh", "0912345002",
                 "BA-2020", "09:10 18/11/2026", "Khoa Khám Bệnh", "BS. Tiến",
                 "J06 - Viêm đường hô hấp trên", "VP-2020");
 
-        List<DichVuYeuCauDuLieu> orders = List.of(
-                new DichVuYeuCauDuLieu(
+        List<DichVuYeuCauDTO> cacChiDinh = List.of(
+                new DichVuYeuCauDTO(
                         11, 2020, 4, "XN_GLUCOSE", "Định lượng Glucose máu", "XET_NGHIEM",
                         2, BigDecimal.ONE, new BigDecimal("45000"), "DA_CHI_DINH",
                         null, null, null, null, null,
                         LocalDateTime.of(2026, 11, 18, 9, 15), null, null, List.of()),
-                new DichVuYeuCauDuLieu(
+                new DichVuYeuCauDTO(
                         12, 2020, 5, "CDHA_XQ_TIMPHOI", "Chụp X-quang ngực thẳng (1 phim)", "CDHA",
                         2, BigDecimal.ONE, new BigDecimal("120000"), "DA_CHI_DINH",
                         null, null, null, null, null,
                         LocalDateTime.of(2026, 11, 18, 9, 15), null, null, List.of()),
-                new DichVuYeuCauDuLieu(
+                new DichVuYeuCauDTO(
                         13, 2020, 1, "DV_KHAM_NHI", "Khám Nhi chuyên khoa", "KHAM_BENH",
                         2, BigDecimal.ONE, new BigDecimal("120000"), "DA_CHI_DINH",
                         null, null, null, null, null,
                         LocalDateTime.of(2026, 11, 18, 9, 10), null, null, List.of()),
-                new DichVuYeuCauDuLieu(
+                new DichVuYeuCauDTO(
                         14, 2020, 3, "XN_CTM", "Tổng phân tích tế bào máu", "XET_NGHIEM",
                         2, BigDecimal.ONE, new BigDecimal("85000"), "DA_HUY",
                         null, null, null, null, null,
                         LocalDateTime.of(2026, 11, 18, 9, 15), null, null, List.of())
         );
 
-        ClinicalOrderData data =
-                LamSangYeuCauPrintPreviewDesktop.fromVisitOrders(
-                        patient, orders, Map.of(4, "Hóa sinh", 5, "X-Quang"));
+        ClinicalOrderData duLieu =
+                PhieuChiDinhCanLamSangXemTruocKhung.fromVisitOrders(
+                        benhNhan, cacChiDinh, Map.of(4, "Hóa sinh", 5, "X-Quang"));
 
-        assertEquals("TRẦN MINH KHÔI", data.patientName());
-        assertEquals("Viện phí", data.daysLeft());
-        assertEquals("", data.patientBhyt());
-        assertEquals(2, data.items().size());
-        assertEquals("PHÒNG XÉT NGHIỆM - Hóa sinh", data.items().get(0).group());
-        assertEquals("PHÒNG CHẨN ĐOÁN HÌNH ẢNH - X-Quang", data.items().get(1).group());
+        assertEquals("TRẦN MINH KHÔI", duLieu.tenBenhNhan());
+        assertEquals("Viện phí", duLieu.soNgayConLai());
+        assertEquals("", duLieu.theBHYTBenhNhan());
+        assertEquals(2, duLieu.cacMatHang().size());
+        assertEquals("PHÒNG XÉT NGHIỆM - Hóa sinh", duLieu.cacMatHang().get(0).nhom());
+        assertEquals("PHÒNG CHẨN ĐOÁN HÌNH ẢNH - X-Quang", duLieu.cacMatHang().get(1).nhom());
 
-        LamSangYeuCauPrintPreviewDesktop panel = new LamSangYeuCauPrintPreviewDesktop(data);
-        panel.setSize(1000, 800);
+        PhieuChiDinhCanLamSangXemTruocKhung bangDieuKhien = new PhieuChiDinhCanLamSangXemTruocKhung(duLieu);
+        bangDieuKhien.setSize(1000, 800);
         BufferedImage img = new BufferedImage(1000, 800, BufferedImage.TYPE_INT_ARGB);
-        assertDoesNotThrow(() -> panel.paintAll(img.createGraphics()));
+        assertDoesNotThrow(() -> bangDieuKhien.paintAll(img.createGraphics()));
     }
 }

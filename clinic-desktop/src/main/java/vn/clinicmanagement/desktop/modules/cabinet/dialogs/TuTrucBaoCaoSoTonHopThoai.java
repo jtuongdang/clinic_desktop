@@ -1,9 +1,9 @@
 package vn.clinicmanagement.desktop.modules.cabinet.dialogs;
-import vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuDesktop;
+import vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuManHinh;
 
 import vn.clinicmanagement.application.cabinet.TuTrucConnection;
 import vn.clinicmanagement.application.cabinet.TuTrucConnection.*;
-import vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection;
+import vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import javax.swing.*;
@@ -17,24 +17,24 @@ import java.util.List;
 
 /** Period balance and movement ledger from the same persisted InventoryTransaction snapshot. */
 public final class TuTrucBaoCaoSoTonHopThoai extends JDialog {
-    private static final ZoneId BUSINESS_ZONE=ZoneId.of("Asia/Ho_Chi_Minh");
-    private final TuTrucConnection data;
-    private final String session;
-    private final JComboBox<Kho> warehouse=new JComboBox<>();
-    private final JSpinner from=new JSpinner(new SpinnerDateModel()),until=new JSpinner(new SpinnerDateModel());
-    private final JLabel status=new JLabel(" ");
-    private final DefaultTableModel balanceModel=model(new String[]{"Mã","Vật tư","ĐVT","Lô","Hạn dùng","Đầu kỳ","Nhập","Xuất","Cuối kỳ"});
-    private final DefaultTableModel transactionModel=model(new String[]{"Thời điểm","Mã","Vật tư","ĐVT","Lô","Loại giao dịch","Chứng từ","Thay đổi","Trước","Sau"});
-    private final DefaultTableModel consumptionModel=model(new String[]{"Thời điểm","Mã chỉ định","Mã DV","Dịch vụ","Mã vật tư","Vật tư","ĐVT","Tủ","Thực dùng","Đã ghi sổ","Trạng thái"});
-    private final JTable balances=new JTable(balanceModel),transactions=new JTable(transactionModel),consumption=new JTable(consumptionModel);
-    private int generation;
-    private boolean changingWarehouse;
-    private final int initialWarehouseId;
-    private final TuTrucBaoCaoTuyChon options;
+    private static final ZoneId NGHIEP_VU_MUI_GIO=ZoneId.of("Asia/Ho_Chi_Minh");
+    private final TuTrucConnection duLieuThanhVien;
+    private final String phienThanhVien;
+    private final JComboBox<Kho> cmpTuTrucBaoCaoSoTonKho2=new JComboBox<>();
+    private final JSpinner spnTuTrucBaoCaoSoTonTuNgay=new JSpinner(new SpinnerDateModel()),spnTuTrucBaoCaoSoTonDenVien2=new JSpinner(new SpinnerDateModel());
+    private final JLabel lblTuTrucBaoCaoSoTonTrangThaiVien2=new JLabel(" ");
+    private final DefaultTableModel moHinhSoDu=model(new String[]{"Mã","Vật tư","ĐVT","Lô","Hạn dùng","Đầu kỳ","Nhập","Xuất","Cuối kỳ"});
+    private final DefaultTableModel moHinhGiaoDich=model(new String[]{"Thời điểm","Mã","Vật tư","ĐVT","Lô","Loại giao dịch","Chứng từ","Thay đổi","Trước","Sau"});
+    private final DefaultTableModel moHinhTieuHao=model(new String[]{"Thời điểm","Mã chỉ định","Mã DV","Dịch vụ","Mã vật tư","Vật tư","ĐVT","Tủ","Thực dùng","Đã ghi sổ","Trạng thái"});
+    private final JTable tblTuTrucBaoCaoSoTonSoDu=new JTable(moHinhSoDu),tblTuTrucBaoCaoSoTonQuanLyGiaoDich=new JTable(moHinhGiaoDich),tblTuTrucBaoCaoSoTonTieuHao=new JTable(moHinhTieuHao);
+    private int theHeThanhVien;
+    private boolean dangDoiKho;
+    private final int banDauMaKho;
+    private final TuTrucBaoCaoTuyChon tuyChonThanhVien;
     public TuTrucBaoCaoSoTonHopThoai(Window owner,TuTrucConnection data){
         this(owner, data, "Sổ tồn và biến động kho", 0,
-                LocalDate.now(BUSINESS_ZONE).atStartOfDay(),
-                LocalDate.now(BUSINESS_ZONE).plusDays(1).atStartOfDay(), 0);
+                LocalDate.now(NGHIEP_VU_MUI_GIO).atStartOfDay(),
+                LocalDate.now(NGHIEP_VU_MUI_GIO).plusDays(1).atStartOfDay(), 0);
     }
 
     public TuTrucBaoCaoSoTonHopThoai(Window owner, TuTrucConnection data, String title,
@@ -44,73 +44,73 @@ public final class TuTrucBaoCaoSoTonHopThoai extends JDialog {
 
     public TuTrucBaoCaoSoTonHopThoai(Window owner, TuTrucConnection data, String title,
                                      int warehouseId, TuTrucBaoCaoTuyChon options, int initialTab){
-        super(owner,title,ModalityType.MODELESS);this.data=Objects.requireNonNull(data);var ctx=KhamBenhPhienNguCanh.current();session=ctx==null?"":ctx.sessionId().toString();
-        this.options = Objects.requireNonNull(options);
-        LocalDateTime start = options.from(), end = options.until();
-        consumptionModel.addColumn(options.issuedQuantity() ? "Số lượng phát" : "Số lượng yêu cầu");
-        initialWarehouseId = warehouseId;
-        from.setValue(Date.from(start.atZone(BUSINESS_ZONE).toInstant()));until.setValue(Date.from(end.atZone(BUSINESS_ZONE).toInstant()));
-        JSpinner.DateEditor editor=new JSpinner.DateEditor(from,"dd/MM/yyyy HH:mm");from.setEditor(editor);until.setEditor(new JSpinner.DateEditor(until,"dd/MM/yyyy HH:mm"));
-        JPanel filters=new JPanel(new FlowLayout(FlowLayout.LEFT,8,6));filters.add(new JLabel("Kho/tủ:"));warehouse.setPreferredSize(new Dimension(240,26));filters.add(warehouse);filters.add(new JLabel("Từ:"));filters.add(from);filters.add(new JLabel("Đến (chưa gồm):"));filters.add(until);
-        JButton refresh=new JButton("Làm mới");refresh.addActionListener(e->load());filters.add(refresh);JButton exportBalance=new JButton("Xuất XNT CSV");exportBalance.addActionListener(e->export(balanceModel,"xnt-tu-truc.csv"));filters.add(exportBalance);JButton exportLedger=new JButton("Xuất sổ CSV");exportLedger.addActionListener(e->export(transactionModel,"so-ton-tu-truc.csv"));filters.add(exportLedger);
-        JButton exportConsumption=new JButton("Xuất hao phí CSV");exportConsumption.addActionListener(e->export(consumptionModel,"hao-phi-tu-truc.csv"));filters.add(exportConsumption);
-        status.setBorder(BorderFactory.createEmptyBorder(4,8,4,8));JTabbedPane tabs=new JTabbedPane();tabs.addTab("Xuất nhập tồn theo lô",new JScrollPane(balances));tabs.addTab("Sổ giao dịch",new JScrollPane(transactions));tabs.addTab("Hao phí dịch vụ theo phạm vi tài khoản",new JScrollPane(consumption));
-        tabs.setSelectedIndex(initialTab);
-        JButton printTab=new JButton("In Bảng");printTab.addActionListener(e->printActiveTab(tabs));filters.add(printTab);
-        setLayout(new BorderLayout());add(filters,BorderLayout.NORTH);add(tabs,BorderLayout.CENTER);add(status,BorderLayout.SOUTH);setSize(1180,720);setLocationRelativeTo(owner);
-        warehouse.addActionListener(e->{if(!changingWarehouse)load();});if(ctx==null){status.setText("Vui lòng đăng nhập lại.");return;}loadWarehouses();
+        super(owner,title,ModalityType.MODELESS);this.duLieuThanhVien=Objects.requireNonNull(data);var nguCanh=KhamBenhPhienNguCanh.current();phienThanhVien=nguCanh==null?"":nguCanh.idPhien().toString();
+        this.tuyChonThanhVien = Objects.requireNonNull(options);
+        LocalDateTime batDau = options.from(), ketThuc = options.until();
+        moHinhTieuHao.addColumn(options.issuedQuantity() ? "Số lượng phát" : "Số lượng yêu cầu");
+        banDauMaKho = warehouseId;
+        spnTuTrucBaoCaoSoTonTuNgay.setValue(Date.from(batDau.atZone(NGHIEP_VU_MUI_GIO).toInstant()));spnTuTrucBaoCaoSoTonDenVien2.setValue(Date.from(ketThuc.atZone(NGHIEP_VU_MUI_GIO).toInstant()));
+        JSpinner.DateEditor spnTuTrucBaoCaoSoTonBoChinhSua=new JSpinner.DateEditor(spnTuTrucBaoCaoSoTonTuNgay,"dd/MM/yyyy HH:mm");spnTuTrucBaoCaoSoTonTuNgay.setEditor(spnTuTrucBaoCaoSoTonBoChinhSua);spnTuTrucBaoCaoSoTonDenVien2.setEditor(new JSpinner.DateEditor(spnTuTrucBaoCaoSoTonDenVien2,"dd/MM/yyyy HH:mm"));
+        JPanel pnlTuTrucBaoCaoSoTonBoLoc=new JPanel(new FlowLayout(FlowLayout.LEFT,8,6));pnlTuTrucBaoCaoSoTonBoLoc.add(new JLabel("Kho/tủ:"));cmpTuTrucBaoCaoSoTonKho2.setPreferredSize(new Dimension(240,26));pnlTuTrucBaoCaoSoTonBoLoc.add(cmpTuTrucBaoCaoSoTonKho2);pnlTuTrucBaoCaoSoTonBoLoc.add(new JLabel("Từ:"));pnlTuTrucBaoCaoSoTonBoLoc.add(spnTuTrucBaoCaoSoTonTuNgay);pnlTuTrucBaoCaoSoTonBoLoc.add(new JLabel("Đến (chưa gồm):"));pnlTuTrucBaoCaoSoTonBoLoc.add(spnTuTrucBaoCaoSoTonDenVien2);
+        JButton btnTuTrucBaoCaoSoTonLamMoi=new JButton("Làm mới");btnTuTrucBaoCaoSoTonLamMoi.addActionListener(e->taiTuTrucVatTuBaoCaoSoTon());pnlTuTrucBaoCaoSoTonBoLoc.add(btnTuTrucBaoCaoSoTonLamMoi);JButton btnTuTrucBaoCaoSoTonXuatCSV=new JButton("Xuất XNT CSV");btnTuTrucBaoCaoSoTonXuatCSV.addActionListener(e->xuatTuTrucVatTuBaoCaoSoTon(moHinhSoDu,"xnt-tu-truc.csv"));pnlTuTrucBaoCaoSoTonBoLoc.add(btnTuTrucBaoCaoSoTonXuatCSV);JButton btnTuTrucBaoCaoSoTonXuatSoCSV=new JButton("Xuất sổ CSV");btnTuTrucBaoCaoSoTonXuatSoCSV.addActionListener(e->xuatTuTrucVatTuBaoCaoSoTon(moHinhGiaoDich,"so-ton-tu-truc.csv"));pnlTuTrucBaoCaoSoTonBoLoc.add(btnTuTrucBaoCaoSoTonXuatSoCSV);
+        JButton btnTuTrucBaoCaoSoTonXuatHaoPhiCSV=new JButton("Xuất hao phí CSV");btnTuTrucBaoCaoSoTonXuatHaoPhiCSV.addActionListener(e->xuatTuTrucVatTuBaoCaoSoTon(moHinhTieuHao,"hao-phi-tu-truc.csv"));pnlTuTrucBaoCaoSoTonBoLoc.add(btnTuTrucBaoCaoSoTonXuatHaoPhiCSV);
+        lblTuTrucBaoCaoSoTonTrangThaiVien2.setBorder(BorderFactory.createEmptyBorder(4,8,4,8));JTabbedPane tabTuTrucBaoCaoSoTonThe=new JTabbedPane();tabTuTrucBaoCaoSoTonThe.addTab("Xuất nhập tồn theo lô",new JScrollPane(tblTuTrucBaoCaoSoTonSoDu));tabTuTrucBaoCaoSoTonThe.addTab("Sổ giao dịch",new JScrollPane(tblTuTrucBaoCaoSoTonQuanLyGiaoDich));tabTuTrucBaoCaoSoTonThe.addTab("Hao phí dịch vụ theo phạm vi tài khoản",new JScrollPane(tblTuTrucBaoCaoSoTonTieuHao));
+        tabTuTrucBaoCaoSoTonThe.setSelectedIndex(initialTab);
+        JButton btnTuTrucBaoCaoSoTonTrongBang=new JButton("In Bảng");btnTuTrucBaoCaoSoTonTrongBang.addActionListener(e->inTuTrucVatTuBaoCaoSoTonTabDangMo(tabTuTrucBaoCaoSoTonThe));pnlTuTrucBaoCaoSoTonBoLoc.add(btnTuTrucBaoCaoSoTonTrongBang);
+        setLayout(new BorderLayout());add(pnlTuTrucBaoCaoSoTonBoLoc,BorderLayout.NORTH);add(tabTuTrucBaoCaoSoTonThe,BorderLayout.CENTER);add(lblTuTrucBaoCaoSoTonTrangThaiVien2,BorderLayout.SOUTH);setSize(1180,720);setLocationRelativeTo(owner);
+        cmpTuTrucBaoCaoSoTonKho2.addActionListener(e->{if(!dangDoiKho)taiTuTrucVatTuBaoCaoSoTon();});if(nguCanh==null){lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Vui lòng đăng nhập lại.");return;}taiTuTrucVatTuBaoCaoSoTonDanhSachKho();
     }
     // In đang hoạt động thẻ
-    private void printActiveTab(JTabbedPane tabs){
+    private void inTuTrucVatTuBaoCaoSoTonTabDangMo(JTabbedPane tabTuTrucBaoCaoSoTonS){
         if(GraphicsEnvironment.isHeadless())return;
-        int idx=tabs.getSelectedIndex();
-        JTable target=idx==1?transactions:(idx==2?consumption:balances);
-        String title=idx>=0?tabs.getTitleAt(idx):"Sổ tồn và biến động kho";
-        try{target.print(JTable.PrintMode.FIT_WIDTH,new java.text.MessageFormat(title),new java.text.MessageFormat("Trang {0}"));}
-        catch(Exception ex){status.setText("Không in được bảng: "+ex.getMessage());}
+        int idx=tabTuTrucBaoCaoSoTonS.getSelectedIndex();
+        JTable tblTuTrucBaoCaoSoTonDich=idx==1?tblTuTrucBaoCaoSoTonQuanLyGiaoDich:(idx==2?tblTuTrucBaoCaoSoTonTieuHao:tblTuTrucBaoCaoSoTonSoDu);
+        String tieuDe=idx>=0?tabTuTrucBaoCaoSoTonS.getTitleAt(idx):"Sổ tồn và biến động kho";
+        try{vn.clinicmanagement.desktop.modules.print.inventory.tutruc.InBangTuTruc.inBangTuTruc(tblTuTrucBaoCaoSoTonDich,tieuDe,"Trang {0}");}
+        catch(Exception ex){lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Không in được bảng: "+ex.getMessage());}
     }
     // Xử lý mô hình dữ liệu
     private static DefaultTableModel model(String[] columns){return new DefaultTableModel(columns,0){@Override public boolean isCellEditable(int r,int c){return false;}};}
     // Tải warehouses
-    private void loadWarehouses(){
-        var ctx=KhamBenhPhienNguCanh.current();if(ctx==null)return;String token=ctx.sessionId().toString();int old=warehouse.getSelectedItem() instanceof Kho k?k.id():initialWarehouseId;generation++;
-        TuTrucVatTuDesktop.async(()->{
-            List<Kho> all=new ArrayList<>(data.getSupplyWarehouses(ctx));
-            all.addAll(data.getCabinets(ctx));
-            for (var department : data.getDepartmentsWithCabinets(ctx)) {
-                all.addAll(data.getCabinets(ctx, department.id()));
+    private void taiTuTrucVatTuBaoCaoSoTonDanhSachKho(){
+        var nguCanh=KhamBenhPhienNguCanh.current();if(nguCanh==null)return;String maXacThuc=nguCanh.idPhien().toString();int cu=cmpTuTrucBaoCaoSoTonKho2.getSelectedItem() instanceof Kho k?k.id():banDauMaKho;theHeThanhVien++;
+        TuTrucVatTuManHinh.async(()->{
+            List<Kho> tatCa=new ArrayList<>(duLieuThanhVien.layDanhSachKhoCapVatTu(nguCanh));
+            tatCa.addAll(duLieuThanhVien.layDanhSachTuTruc(nguCanh));
+            for (var khoa2 : duLieuThanhVien.layDanhSachKhoaCoTuTruc(nguCanh)) {
+                tatCa.addAll(duLieuThanhVien.layDanhSachTuTruc(nguCanh, khoa2.id()));
             }
-            return all.stream().distinct().toList();
+            return tatCa.stream().distinct().toList();
         },items->{
-            if(!TuTrucVatTuDesktop.current(token))return;changingWarehouse=true;warehouse.removeAllItems();items.forEach(warehouse::addItem);items.stream().filter(k->k.id()==old).findFirst().ifPresent(warehouse::setSelectedItem);changingWarehouse=false;if(!items.isEmpty())load();else status.setText("Không có kho/tủ được phép xem trong khoa/phòng hiện tại.");
-        },error->{if(TuTrucVatTuDesktop.current(token))status.setText("Không tải được danh sách kho.");});
+            if(!TuTrucVatTuManHinh.current(maXacThuc))return;dangDoiKho=true;cmpTuTrucBaoCaoSoTonKho2.removeAllItems();items.forEach(cmpTuTrucBaoCaoSoTonKho2::addItem);items.stream().filter(k->k.id()==cu).findFirst().ifPresent(cmpTuTrucBaoCaoSoTonKho2::setSelectedItem);dangDoiKho=false;if(!items.isEmpty())taiTuTrucVatTuBaoCaoSoTon();else lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Không có kho/tủ được phép xem trong khoa/phòng hiện tại.");
+        },error->{if(TuTrucVatTuManHinh.current(maXacThuc))lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Không tải được danh sách kho.");});
     }
     // Tải dữ liệu giao diện
-    private void load(){
-        var ctx=KhamBenhPhienNguCanh.current();var selected=(Kho)warehouse.getSelectedItem();if(ctx==null||selected==null)return;
-        try { from.commitEdit(); until.commitEdit(); }
-        catch (java.text.ParseException ex) { status.setText("Kiểm tra khoảng thời gian báo cáo."); return; }
-        LocalDateTime start=((Date)from.getValue()).toInstant().atZone(BUSINESS_ZONE).toLocalDateTime();LocalDateTime end=((Date)until.getValue()).toInstant().atZone(BUSINESS_ZONE).toLocalDateTime();if(!start.isBefore(end)){status.setText("Thời gian bắt đầu phải trước thời gian kết thúc.");return;}
-        String token=ctx.sessionId().toString();int request=++generation;
-        balanceModel.setRowCount(0);transactionModel.setRowCount(0);consumptionModel.setRowCount(0);
-        status.setText("Đang tải tồn kho, giao dịch và hao phí dịch vụ…");
-        TuTrucVatTuDesktop.async(()->{
-            var stock = data.getStockMovement(ctx,selected.id(),start,end);
-            return new ReportData(new BaoCaoTon(options.balances(stock.balances()), stock.transactions()),
-                    data.getConsumptionReport(ctx,start,end));
-        },report->{if(request!=generation||!TuTrucVatTuDesktop.current(token)||!Objects.equals(selected,warehouse.getSelectedItem()))return;
-            balanceModel.setRowCount(0);transactionModel.setRowCount(0);consumptionModel.setRowCount(0);
-            for(var row:report.stock().balances())balanceModel.addRow(new Object[]{row.code(),row.name(),row.unit(),row.batch(),row.expiry(),row.opening(),row.received(),row.issued(),row.ending()});
-            for(var row:report.stock().transactions())transactionModel.addRow(new Object[]{row.occurredAt(),row.code(),row.name(),row.unit(),row.batch(),row.transactionType(),row.documentCode(),row.delta(),row.before(),row.after()});
-            for(var row:report.consumption())consumptionModel.addRow(new Object[]{row.occurredAt(),row.serviceOrderId(),row.serviceCode(),row.serviceName(),row.itemCode(),row.itemName(),row.unit(),row.cabinetName(),row.actual(),row.posted(),row.status(),options.issuedQuantity() ? row.posted() : row.required()});
-            status.setText("Đã tải "+report.stock().balances().size()+" dòng tồn, "+report.stock().transactions().size()+" giao dịch và "+report.consumption().size()+" dòng hao phí. Hao phí lấy theo phạm vi tài khoản; 0 dòng là chưa có phát sinh trong kỳ.");
-        },error->{if(request==generation&&TuTrucVatTuDesktop.current(token))status.setText("Không tải được báo cáo. Kiểm tra quyền truy cập và kết nối cơ sở dữ liệu.");});
+    private void taiTuTrucVatTuBaoCaoSoTon(){
+        var nguCanh=KhamBenhPhienNguCanh.current();var daChon=(Kho)cmpTuTrucBaoCaoSoTonKho2.getSelectedItem();if(nguCanh==null||daChon==null)return;
+        try { spnTuTrucBaoCaoSoTonTuNgay.commitEdit(); spnTuTrucBaoCaoSoTonDenVien2.commitEdit(); }
+        catch (java.text.ParseException ex) { lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Kiểm tra khoảng thời gian báo cáo."); return; }
+        LocalDateTime batDau=((Date)spnTuTrucBaoCaoSoTonTuNgay.getValue()).toInstant().atZone(NGHIEP_VU_MUI_GIO).toLocalDateTime();LocalDateTime ketThuc=((Date)spnTuTrucBaoCaoSoTonDenVien2.getValue()).toInstant().atZone(NGHIEP_VU_MUI_GIO).toLocalDateTime();if(!batDau.isBefore(ketThuc)){lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Thời gian bắt đầu phải trước thời gian kết thúc.");return;}
+        String maXacThuc=nguCanh.idPhien().toString();int yeuCau=++theHeThanhVien;
+        moHinhSoDu.setRowCount(0);moHinhGiaoDich.setRowCount(0);moHinhTieuHao.setRowCount(0);
+        lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Đang tải tồn kho, giao dịch và hao phí dịch vụ…");
+        TuTrucVatTuManHinh.async(()->{
+            var tonKho = duLieuThanhVien.layBaoCaoXuatNhapTonTheoKy(nguCanh,daChon.id(),batDau,ketThuc);
+            return new ReportData(new BaoCaoTon(tuyChonThanhVien.balances(tonKho.soDu()), tonKho.giaoDich()),
+                    duLieuThanhVien.layBaoCaoTieuHaoVatTu(nguCanh,batDau,ketThuc));
+        },report->{if(yeuCau!=theHeThanhVien||!TuTrucVatTuManHinh.current(maXacThuc)||!Objects.equals(daChon,cmpTuTrucBaoCaoSoTonKho2.getSelectedItem()))return;
+            moHinhSoDu.setRowCount(0);moHinhGiaoDich.setRowCount(0);moHinhTieuHao.setRowCount(0);
+            for(var dong:report.stock().soDu())moHinhSoDu.addRow(new Object[]{dong.ma(),dong.ten(),dong.donVi(),dong.lo(),dong.hanSuDung(),dong.tonDauKy(),dong.daNhan(),dong.daXuat(),dong.ketThuc()});
+            for(var dong:report.stock().giaoDich())moHinhGiaoDich.addRow(new Object[]{dong.thoiDiemPhatSinh(),dong.ma(),dong.ten(),dong.donVi(),dong.lo(),dong.loaiGiaoDich(),dong.maChungTu(),dong.chenhLech(),dong.truoc(),dong.sau()});
+            for(var dong:report.consumption())moHinhTieuHao.addRow(new Object[]{dong.thoiDiemPhatSinh(),dong.idChiDinhDichVu(),dong.maDichVu(),dong.tenDichVu(),dong.maMatHang(),dong.tenMatHang(),dong.donVi(),dong.tenTuTruc(),dong.thucTe(),dong.daGhiNhan(),dong.trangThai(),tuyChonThanhVien.issuedQuantity() ? dong.daGhiNhan() : dong.batBuoc()});
+            lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Đã tải "+report.stock().soDu().size()+" dòng tồn, "+report.stock().giaoDich().size()+" giao dịch và "+report.consumption().size()+" dòng hao phí. Hao phí lấy theo phạm vi tài khoản; 0 dòng là chưa có phát sinh trong kỳ.");
+        },error->{if(yeuCau==theHeThanhVien&&TuTrucVatTuManHinh.current(maXacThuc))lblTuTrucBaoCaoSoTonTrangThaiVien2.setText("Không tải được báo cáo. Kiểm tra quyền truy cập và kết nối cơ sở dữ liệu.");});
     }
     private record ReportData(BaoCaoTon stock,List<TieuHaoDichVuConnection.BaoCaoDong> consumption){}
     // Xuất
-    private void export(DefaultTableModel model,String defaultName){
-        JFileChooser picker=new JFileChooser();picker.setSelectedFile(new File(defaultName));if(picker.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;File file=picker.getSelectedFile();
-        try(var writer=new OutputStreamWriter(new FileOutputStream(file),StandardCharsets.UTF_8)){writer.write('\ufeff');for(int r=-1;r<model.getRowCount();r++){for(int c=0;c<model.getColumnCount();c++){if(c>0)writer.write(',');String cell=Objects.toString(r<0?model.getColumnName(c):model.getValueAt(r,c),"");if(cell.matches("^[=+@\\-].*"))cell="'"+cell;writer.write('"'+cell.replace("\"","\"\"")+'"');}writer.write("\r\n");}}
+    private void xuatTuTrucVatTuBaoCaoSoTon(DefaultTableModel model,String defaultName){
+        JFileChooser fchTuTrucBaoCaoSoTonBoChon=new JFileChooser();fchTuTrucBaoCaoSoTonBoChon.setSelectedFile(new File(defaultName));if(fchTuTrucBaoCaoSoTonBoChon.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;File tep=fchTuTrucBaoCaoSoTonBoChon.getSelectedFile();
+        try(var boGhi=new OutputStreamWriter(new FileOutputStream(tep),StandardCharsets.UTF_8)){boGhi.write('\ufeff');for(int r=-1;r<model.getRowCount();r++){for(int c=0;c<model.getColumnCount();c++){if(c>0)boGhi.write(',');String o=Objects.toString(r<0?model.getColumnName(c):model.getValueAt(r,c),"");if(o.matches("^[=+@\\-].*"))o="'"+o;boGhi.write('"'+o.replace("\"","\"\"")+'"');}boGhi.write("\r\n");}}
         catch(IOException ex){JOptionPane.showMessageDialog(this,"Không ghi được CSV.","Xuất báo cáo",JOptionPane.ERROR_MESSAGE);}
     }
 }

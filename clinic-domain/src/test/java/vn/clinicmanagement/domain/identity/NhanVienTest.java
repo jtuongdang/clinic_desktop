@@ -18,128 +18,128 @@ class NhanVienTest {
 
     @Test
     void initializesEmployeeDefaultsAndBaseEntityMetadata() {
-        NhanVien employee = new NhanVien();
+        NhanVien nhanVien = new NhanVien();
 
-        assertEquals("", employee.getMaNhanVien());
-        assertEquals("", employee.getHo());
-        assertEquals("", employee.getTen());
-        assertEquals("", employee.getHoTen());
-        assertEquals("", employee.getSoDienThoai());
-        assertNull(employee.getEmail());
-        assertNull(employee.getDiaChi());
-        assertEquals(GioiTinh.M, employee.getGioiTinh());
-        assertNull(employee.getNgaySinh());
-        assertNull(employee.getMaChucVu());
-        assertEquals("", employee.getUsername());
-        assertEquals("", employee.getPasswordHash());
-        assertTrue(employee.isHoatDong());
-        assertNull(employee.getDangNhapCuoi());
-        assertNull(employee.getChungChiHanhNghe());
-        assertNull(employee.getNgayVaoLam());
-        assertNull(employee.getNgayNghiViec());
-        assertNull(employee.getLyDoNghiViec());
-        assertEquals(BigDecimal.ZERO, employee.getLuongCoBan());
-        assertEquals(BigDecimal.ONE, employee.getHeSoLuong());
-        assertEquals(BigDecimal.ZERO, employee.getPhuCap());
-        assertEquals(0L, employee.getVersion());
-        assertFalse(employee.isDeleted());
-        assertNotNull(employee.getCreatedAt());
+        assertEquals("", nhanVien.getMaNhanVien());
+        assertEquals("", nhanVien.getHo());
+        assertEquals("", nhanVien.getTen());
+        assertEquals("", nhanVien.getHoTen());
+        assertEquals("", nhanVien.getSoDienThoai());
+        assertNull(nhanVien.getEmail());
+        assertNull(nhanVien.getDiaChi());
+        assertEquals(GioiTinh.M, nhanVien.getGioiTinh());
+        assertNull(nhanVien.getNgaySinh());
+        assertNull(nhanVien.getMaChucVu());
+        assertEquals("", nhanVien.getUsername());
+        assertEquals("", nhanVien.getPasswordHash());
+        assertTrue(nhanVien.isHoatDong());
+        assertNull(nhanVien.getDangNhapCuoi());
+        assertNull(nhanVien.getChungChiHanhNghe());
+        assertNull(nhanVien.getNgayVaoLam());
+        assertNull(nhanVien.getNgayNghiViec());
+        assertNull(nhanVien.getLyDoNghiViec());
+        assertEquals(BigDecimal.ZERO, nhanVien.getLuongCoBan());
+        assertEquals(BigDecimal.ONE, nhanVien.getHeSoLuong());
+        assertEquals(BigDecimal.ZERO, nhanVien.getPhuCap());
+        assertEquals(0L, nhanVien.getVersion());
+        assertFalse(nhanVien.isDeleted());
+        assertNotNull(nhanVien.getCreatedAt());
     }
 
     @Test
     void exposesEmployeePropertiesThroughGettersAndSetters() {
-        NhanVien employee = new NhanVien();
-        LocalDate date = LocalDate.of(1990, 5, 20);
-        LocalDateTime loginTime = LocalDateTime.of(2024, 3, 10, 9, 15);
-        BigDecimal baseSalary = new BigDecimal("12500000.00");
-        BigDecimal salaryFactor = new BigDecimal("1.25");
-        BigDecimal allowance = new BigDecimal("750000.00");
+        NhanVien nhanVien = new NhanVien();
+        LocalDate ngay = LocalDate.of(1990, 5, 20);
+        LocalDateTime thoiGianDangNhap = LocalDateTime.of(2024, 3, 10, 9, 15);
+        BigDecimal luongCoBan = new BigDecimal("12500000.00");
+        BigDecimal luongHeSo = new BigDecimal("1.25");
+        BigDecimal phuCap = new BigDecimal("750000.00");
 
-        employee.setId(42);
-        employee.setMaNhanVien("NV-SYN-001");
-        employee.setHo("Nguyen");
-        employee.setTen("An");
-        employee.setSoDienThoai("0900000000");
-        employee.setEmail("an@example.test");
-        employee.setDiaChi("Synthetic address");
-        employee.setGioiTinh(GioiTinh.F);
-        employee.setNgaySinh(date);
-        employee.setMaChucVu(7);
-        employee.setUsername("synthetic-user");
-        employee.setPasswordHash("synthetic-hash");
-        employee.setHoatDong(false);
-        employee.setDangNhapCuoi(loginTime);
-        employee.setChungChiHanhNghe("Synthetic certificate");
-        employee.setNgayVaoLam(date.plusYears(20));
-        employee.setNgayNghiViec(date.plusYears(30));
-        employee.setLyDoNghiViec("Synthetic reason");
-        employee.setLuongCoBan(baseSalary);
-        employee.setHeSoLuong(salaryFactor);
-        employee.setPhuCap(allowance);
+        nhanVien.setId(42);
+        nhanVien.setMaNhanVien("NV-SYN-001");
+        nhanVien.setHo("Nguyen");
+        nhanVien.setTen("An");
+        nhanVien.setSoDienThoai("0900000000");
+        nhanVien.setEmail("an@example.test");
+        nhanVien.setDiaChi("Synthetic address");
+        nhanVien.setGioiTinh(GioiTinh.F);
+        nhanVien.setNgaySinh(ngay);
+        nhanVien.setMaChucVu(7);
+        nhanVien.setUsername("synthetic-user");
+        nhanVien.setPasswordHash("synthetic-hash");
+        nhanVien.setHoatDong(false);
+        nhanVien.setDangNhapCuoi(thoiGianDangNhap);
+        nhanVien.setChungChiHanhNghe("Synthetic certificate");
+        nhanVien.setNgayVaoLam(ngay.plusYears(20));
+        nhanVien.setNgayNghiViec(ngay.plusYears(30));
+        nhanVien.setLyDoNghiViec("Synthetic reason");
+        nhanVien.setLuongCoBan(luongCoBan);
+        nhanVien.setHeSoLuong(luongHeSo);
+        nhanVien.setPhuCap(phuCap);
 
-        assertEquals(42, employee.getId());
-        assertEquals("NV-SYN-001", employee.getMaNhanVien());
-        assertEquals("Nguyen", employee.getHo());
-        assertEquals("An", employee.getTen());
-        assertEquals("Nguyen An", employee.getHoTen());
-        assertEquals("0900000000", employee.getSoDienThoai());
-        assertEquals("an@example.test", employee.getEmail());
-        assertEquals("Synthetic address", employee.getDiaChi());
-        assertEquals(GioiTinh.F, employee.getGioiTinh());
-        assertEquals(date, employee.getNgaySinh());
-        assertEquals(7, employee.getMaChucVu());
-        assertEquals("synthetic-user", employee.getUsername());
-        assertEquals("synthetic-hash", employee.getPasswordHash());
-        assertFalse(employee.isHoatDong());
-        assertEquals(loginTime, employee.getDangNhapCuoi());
-        assertEquals("Synthetic certificate", employee.getChungChiHanhNghe());
-        assertEquals(date.plusYears(20), employee.getNgayVaoLam());
-        assertEquals(date.plusYears(30), employee.getNgayNghiViec());
-        assertEquals("Synthetic reason", employee.getLyDoNghiViec());
-        assertEquals(baseSalary, employee.getLuongCoBan());
-        assertEquals(salaryFactor, employee.getHeSoLuong());
-        assertEquals(allowance, employee.getPhuCap());
+        assertEquals(42, nhanVien.getId());
+        assertEquals("NV-SYN-001", nhanVien.getMaNhanVien());
+        assertEquals("Nguyen", nhanVien.getHo());
+        assertEquals("An", nhanVien.getTen());
+        assertEquals("Nguyen An", nhanVien.getHoTen());
+        assertEquals("0900000000", nhanVien.getSoDienThoai());
+        assertEquals("an@example.test", nhanVien.getEmail());
+        assertEquals("Synthetic address", nhanVien.getDiaChi());
+        assertEquals(GioiTinh.F, nhanVien.getGioiTinh());
+        assertEquals(ngay, nhanVien.getNgaySinh());
+        assertEquals(7, nhanVien.getMaChucVu());
+        assertEquals("synthetic-user", nhanVien.getUsername());
+        assertEquals("synthetic-hash", nhanVien.getPasswordHash());
+        assertFalse(nhanVien.isHoatDong());
+        assertEquals(thoiGianDangNhap, nhanVien.getDangNhapCuoi());
+        assertEquals("Synthetic certificate", nhanVien.getChungChiHanhNghe());
+        assertEquals(ngay.plusYears(20), nhanVien.getNgayVaoLam());
+        assertEquals(ngay.plusYears(30), nhanVien.getNgayNghiViec());
+        assertEquals("Synthetic reason", nhanVien.getLyDoNghiViec());
+        assertEquals(luongCoBan, nhanVien.getLuongCoBan());
+        assertEquals(luongHeSo, nhanVien.getHeSoLuong());
+        assertEquals(phuCap, nhanVien.getPhuCap());
     }
 
     @Test
     void composesFullNameFromAvailableNameParts() {
-        NhanVien employee = new NhanVien();
+        NhanVien nhanVien = new NhanVien();
 
-        assertEquals("", employee.getHoTen());
-        employee.setHo(" Nguyen ");
-        assertEquals("Nguyen", employee.getHoTen());
-        employee.setTen(" An ");
-        assertEquals("Nguyen   An", employee.getHoTen());
-        employee.setHo("");
-        assertEquals("An", employee.getHoTen());
+        assertEquals("", nhanVien.getHoTen());
+        nhanVien.setHo(" Nguyen ");
+        assertEquals("Nguyen", nhanVien.getHoTen());
+        nhanVien.setTen(" An ");
+        assertEquals("Nguyen   An", nhanVien.getHoTen());
+        nhanVien.setHo("");
+        assertEquals("An", nhanVien.getHoTen());
     }
 
     @Test
     void supportsUpdateSoftDeleteAndRestoreLifecycle() {
-        NhanVien employee = new NhanVien();
+        NhanVien nhanVien = new NhanVien();
 
-        employee.markAsUpdated(21);
-        assertEquals(21, employee.getUpdatedBy());
-        assertNotNull(employee.getUpdatedAt());
+        nhanVien.markAsUpdated(21);
+        assertEquals(21, nhanVien.getUpdatedBy());
+        assertNotNull(nhanVien.getUpdatedAt());
 
-        employee.softDelete(22);
-        assertTrue(employee.isDeleted());
-        assertEquals(22, employee.getDeletedBy());
-        assertNotNull(employee.getDeletedAt());
+        nhanVien.softDelete(22);
+        assertTrue(nhanVien.isDeleted());
+        assertEquals(22, nhanVien.getDeletedBy());
+        assertNotNull(nhanVien.getDeletedAt());
 
-        employee.restore();
-        assertFalse(employee.isDeleted());
-        assertNull(employee.getDeletedAt());
-        assertNull(employee.getDeletedBy());
+        nhanVien.restore();
+        assertFalse(nhanVien.isDeleted());
+        assertNull(nhanVien.getDeletedAt());
+        assertNull(nhanVien.getDeletedBy());
     }
 
     @Test
     void rejectsInvalidLifecycleActors() {
-        NhanVien employee = new NhanVien();
+        NhanVien nhanVien = new NhanVien();
 
-        assertThrows(IllegalArgumentException.class, () -> employee.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> employee.markAsUpdated(-1));
-        assertThrows(IllegalArgumentException.class, () -> employee.softDelete(0));
-        assertThrows(IllegalArgumentException.class, () -> employee.softDelete(-1));
+        assertThrows(IllegalArgumentException.class, () -> nhanVien.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> nhanVien.markAsUpdated(-1));
+        assertThrows(IllegalArgumentException.class, () -> nhanVien.softDelete(0));
+        assertThrows(IllegalArgumentException.class, () -> nhanVien.softDelete(-1));
     }
 }

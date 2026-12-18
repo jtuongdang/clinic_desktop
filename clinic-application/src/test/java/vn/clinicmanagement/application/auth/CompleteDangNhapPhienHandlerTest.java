@@ -1,17 +1,20 @@
 package vn.clinicmanagement.application.auth;
 
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
+
 import vn.clinicmanagement.application.auth.complete.CompleteDangNhapPhienCommand;
 import vn.clinicmanagement.application.auth.complete.CompleteDangNhapPhienHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -44,255 +47,255 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CompleteDangNhapPhienHandlerTest {
-    private static final int SYNTHETIC_EMPLOYEE_ID = 701;
-    private static final RoleChoice ASSIGNED_ROLE_A = new RoleChoice(31, "ADMIN", "Quản trị viên (Admin)");
-    private static final RoleChoice ASSIGNED_ROLE_B = new RoleChoice(42, "DOCTOR", "Bác sĩ điều trị (Doctor Station)");
-    private static final WorkScopeChoice ASSIGNED_SCOPE_A = new WorkScopeChoice(11, "Cơ sở mẫu A", 21, "Khoa mẫu A");
-    private static final WorkScopeChoice ASSIGNED_SCOPE_B = new WorkScopeChoice(12, "Cơ sở mẫu B", 22, "Khoa mẫu B");
-    private static final UUID CORRELATION_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+    private static final int TONG_HOP_MA_NHAN_VIEN = 701;
+    private static final RoleChoice DA_PHAN_CONG_VAI_TRO_A = new RoleChoice(31, "ADMIN", "Quản trị viên (Admin)");
+    private static final RoleChoice DA_PHAN_CONG_VAI_TRO_B = new RoleChoice(42, "DOCTOR", "Bác sĩ điều trị (Doctor Station)");
+    private static final WorkScopeChoice DA_PHAN_CONG_PHAM_VI_A = new WorkScopeChoice(11, "Cơ sở mẫu A", 21, "Khoa mẫu A");
+    private static final WorkScopeChoice DA_PHAN_CONG_PHAM_VI_B = new WorkScopeChoice(12, "Cơ sở mẫu B", 22, "Khoa mẫu B");
+    private static final UUID MA_LIEN_KET = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
 
     @Test
     void recordsSuccessfulLoginAndAppendsAuthLoginSuccessInsideSameTransactionAfterRoleAndScopeSelection() {
-        Fixture fixture = new Fixture();
-        DaXacThucNguoiDung user = authenticatedUser();
+        Fixture duLieuKiemThu = new Fixture();
+        DaXacThucNguoiDung nguoiDung = authenticatedUser();
 
-        KetQua<DaHoanTatDangNhapPhien> result = fixture.handler.handle(new CompleteDangNhapPhienCommand(
-                user, ASSIGNED_ROLE_B, ASSIGNED_SCOPE_B, "synth-workstation-07", CORRELATION_ID));
+        KetQua<DaHoanTatDangNhapPhien> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(new CompleteDangNhapPhienCommand(
+                nguoiDung, DA_PHAN_CONG_VAI_TRO_B, DA_PHAN_CONG_PHAM_VI_B, "synth-workstation-07", MA_LIEN_KET));
 
-        assertTrue(result.isSuccess());
-        DaHoanTatDangNhapPhien completed = result.valueOrThrow();
-        assertEquals(SYNTHETIC_EMPLOYEE_ID, completed.userId());
-        assertEquals("synth.user.701", completed.username());
-        assertEquals("Họ Mẫu Nhân Viên 701", completed.fullName());
-        assertEquals(ASSIGNED_ROLE_B, completed.role());
-        assertEquals(ASSIGNED_SCOPE_B, completed.workScope());
-        assertEquals(CORRELATION_ID, completed.correlationId());
-        assertEquals(Instant.parse("2026-01-15T08:30:00Z"), completed.loginAtUtc());
+        assertTrue(ketQua.isSuccess());
+        DaHoanTatDangNhapPhien completed = ketQua.valueOrThrow();
+        assertEquals(TONG_HOP_MA_NHAN_VIEN, completed.idNguoiDung());
+        assertEquals("synth.user.701", completed.tenTaiKhoan());
+        assertEquals("Họ Mẫu Nhân Viên 701", completed.hoTen());
+        assertEquals(DA_PHAN_CONG_VAI_TRO_B, completed.vaiTro());
+        assertEquals(DA_PHAN_CONG_PHAM_VI_B, completed.phamViLamViec());
+        assertEquals(MA_LIEN_KET, completed.maTuongQuan());
+        assertEquals(Instant.parse("2026-01-15T08:30:00Z"), completed.thoiDiemDangNhapUTC());
 
-        assertEquals(1, fixture.transactions.calls.get());
-        assertTrue(fixture.transactions.committed.get());
-        assertFalse(fixture.transactions.rolledBack.get());
-        assertEquals(1, fixture.recordLoginCalls.get());
-        assertTrue(fixture.loginRecordedInTransaction.get());
-        assertEquals(SYNTHETIC_EMPLOYEE_ID, fixture.recordedEmployeeId.get());
-        assertNotNull(fixture.recordedLoginAt.get());
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien.get());
+        assertTrue(duLieuKiemThu.quanLyGiaoDichThanhVien.daXacNhanGiaoDich.get());
+        assertFalse(duLieuKiemThu.quanLyGiaoDichThanhVien.daHoanTac.get());
+        assertEquals(1, duLieuKiemThu.banGhiDangNhapCacLanGoi.get());
+        assertTrue(duLieuKiemThu.dangNhapDaGhiNhanInGiaoDich.get());
+        assertEquals(TONG_HOP_MA_NHAN_VIEN, duLieuKiemThu.daGhiNhanMaNhanVien.get());
+        assertNotNull(duLieuKiemThu.daGhiNhanDangNhapTai.get());
 
-        assertEquals(1, fixture.audit.transactionalEntries.size());
-        assertTrue(fixture.audit.appendedInTransaction.get());
-        assertTrue(fixture.audit.independentEntries.isEmpty());
-        HeThongKiemToanNhapLieu entry = fixture.audit.transactionalEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_SUCCESS, entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.EMPLOYEE, entry.resourceType());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
-        assertNull(entry.reasonCode());
-        assertEquals(SYNTHETIC_EMPLOYEE_ID, entry.actorEmployeeId());
-        assertEquals("DOCTOR", entry.roleCode());
-        assertEquals(12, entry.facilityId());
-        assertEquals(22, entry.departmentId());
-        assertEquals(SYNTHETIC_EMPLOYEE_ID, entry.resourceId());
-        assertEquals("synth-workstation-07", entry.workstationId());
-        assertEquals(CORRELATION_ID, entry.correlationId());
-        assertEquals(Instant.parse("2026-01-15T08:30:00Z"), entry.occurredAtUtc());
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.thuocGiaoDichCacBanGhi.size());
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.daGhiTrongGiaoDich.get());
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
+        HeThongKiemToanNhapLieu banGhi = duLieuKiemThu.kiemToanThanhVien.thuocGiaoDichCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_SUCCESS, banGhi.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.EMPLOYEE, banGhi.loaiTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, banGhi.ketQua());
+        assertNull(banGhi.maLyDo());
+        assertEquals(TONG_HOP_MA_NHAN_VIEN, banGhi.idNhanVienTacDong());
+        assertEquals("DOCTOR", banGhi.maVaiTro());
+        assertEquals(12, banGhi.idCoSo());
+        assertEquals(22, banGhi.idKhoa());
+        assertEquals(TONG_HOP_MA_NHAN_VIEN, banGhi.idTaiNguyen());
+        assertEquals("synth-workstation-07", banGhi.idMayTram());
+        assertEquals(MA_LIEN_KET, banGhi.maTuongQuan());
+        assertEquals(Instant.parse("2026-01-15T08:30:00Z"), banGhi.thoiDiemPhatSinhUTC());
     }
 
     @Test
     void rejectsNullOrUnassignedRoleAndScopeWithoutStartingTransactionOrRecordingLogin() {
-        Fixture fixture = new Fixture();
-        DaXacThucNguoiDung user = authenticatedUser();
-        RoleChoice unassignedRole = new RoleChoice(99, "RECEPTION", "Tiếp đón");
-        WorkScopeChoice unassignedScope = new WorkScopeChoice(99, "Cơ sở khác", 88, "Khoa khác");
+        Fixture duLieuKiemThu = new Fixture();
+        DaXacThucNguoiDung nguoiDung = authenticatedUser();
+        RoleChoice vaiTroChuaPhanCong = new RoleChoice(99, "RECEPTION", "Tiếp đón");
+        WorkScopeChoice phamViChuaPhanCong = new WorkScopeChoice(99, "Cơ sở khác", 88, "Khoa khác");
 
-        List<CompleteDangNhapPhienCommand> invalidCommands = List.of(
-                new CompleteDangNhapPhienCommand(user, unassignedRole, ASSIGNED_SCOPE_A),
-                new CompleteDangNhapPhienCommand(user, ASSIGNED_ROLE_A, unassignedScope));
+        List<CompleteDangNhapPhienCommand> khongHopLeCacLenh = List.of(
+                new CompleteDangNhapPhienCommand(nguoiDung, vaiTroChuaPhanCong, DA_PHAN_CONG_PHAM_VI_A),
+                new CompleteDangNhapPhienCommand(nguoiDung, DA_PHAN_CONG_VAI_TRO_A, phamViChuaPhanCong));
 
-        assertTrue(fixture.handler.handle(null).isFailure());
-        assertEquals("AUTH_SELECTION_REQUIRED", fixture.handler.handle(
-                new CompleteDangNhapPhienCommand(null, ASSIGNED_ROLE_A, ASSIGNED_SCOPE_A))
-                .getError().orElseThrow().code());
-        assertEquals("AUTH_SELECTION_REQUIRED", fixture.handler.handle(
-                new CompleteDangNhapPhienCommand(user, null, ASSIGNED_SCOPE_A))
-                .getError().orElseThrow().code());
-        assertEquals("AUTH_SELECTION_REQUIRED", fixture.handler.handle(
-                new CompleteDangNhapPhienCommand(user, ASSIGNED_ROLE_A, null))
-                .getError().orElseThrow().code());
-        KetQua<DaHoanTatDangNhapPhien> invalidRoleResult = fixture.handler.handle(invalidCommands.get(0));
-        KetQua<DaHoanTatDangNhapPhien> invalidScopeResult = fixture.handler.handle(invalidCommands.get(1));
-        assertTrue(invalidRoleResult.isFailure());
-        assertEquals("AUTH_INVALID_ROLE_SELECTION", invalidRoleResult.getError().orElseThrow().code());
-        assertTrue(invalidScopeResult.isFailure());
-        assertEquals("AUTH_INVALID_SCOPE_SELECTION", invalidScopeResult.getError().orElseThrow().code());
-        assertEquals(0, fixture.transactions.calls.get());
-        assertEquals(0, fixture.recordLoginCalls.get());
-        assertTrue(fixture.audit.transactionalEntries.isEmpty());
-        assertTrue(fixture.audit.independentEntries.isEmpty());
+        assertTrue(duLieuKiemThu.boXuLyThanhVien.handle(null).isFailure());
+        assertEquals("AUTH_SELECTION_REQUIRED", duLieuKiemThu.boXuLyThanhVien.handle(
+                new CompleteDangNhapPhienCommand(null, DA_PHAN_CONG_VAI_TRO_A, DA_PHAN_CONG_PHAM_VI_A))
+                .getError().orElseThrow().ma());
+        assertEquals("AUTH_SELECTION_REQUIRED", duLieuKiemThu.boXuLyThanhVien.handle(
+                new CompleteDangNhapPhienCommand(nguoiDung, null, DA_PHAN_CONG_PHAM_VI_A))
+                .getError().orElseThrow().ma());
+        assertEquals("AUTH_SELECTION_REQUIRED", duLieuKiemThu.boXuLyThanhVien.handle(
+                new CompleteDangNhapPhienCommand(nguoiDung, DA_PHAN_CONG_VAI_TRO_A, null))
+                .getError().orElseThrow().ma());
+        KetQua<DaHoanTatDangNhapPhien> ketQuaKhongHopLeVaiTro = duLieuKiemThu.boXuLyThanhVien.handle(khongHopLeCacLenh.get(0));
+        KetQua<DaHoanTatDangNhapPhien> ketQuaKhongHopLePhamVi = duLieuKiemThu.boXuLyThanhVien.handle(khongHopLeCacLenh.get(1));
+        assertTrue(ketQuaKhongHopLeVaiTro.isFailure());
+        assertEquals("AUTH_INVALID_ROLE_SELECTION", ketQuaKhongHopLeVaiTro.getError().orElseThrow().ma());
+        assertTrue(ketQuaKhongHopLePhamVi.isFailure());
+        assertEquals("AUTH_INVALID_SCOPE_SELECTION", ketQuaKhongHopLePhamVi.getError().orElseThrow().ma());
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien.get());
+        assertEquals(0, duLieuKiemThu.banGhiDangNhapCacLanGoi.get());
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.thuocGiaoDichCacBanGhi.isEmpty());
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
     }
 
     @Test
     void rejectsRoleOrScopeRevokedAfterPasswordAuthentication() {
-        Fixture fixture = new Fixture();
-        fixture.assignedScopes = List.of(new NhanVienWorkPhamVi(11, "Cơ sở mẫu A", 21, "Khoa mẫu A"));
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.daPhanCongCacPhamVi = List.of(new NhanVienWorkPhamVi(11, "Cơ sở mẫu A", 21, "Khoa mẫu A"));
 
-        KetQua<DaHoanTatDangNhapPhien> result = fixture.handler.handle(new CompleteDangNhapPhienCommand(
-                authenticatedUser(), ASSIGNED_ROLE_A, ASSIGNED_SCOPE_B));
+        KetQua<DaHoanTatDangNhapPhien> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(new CompleteDangNhapPhienCommand(
+                authenticatedUser(), DA_PHAN_CONG_VAI_TRO_A, DA_PHAN_CONG_PHAM_VI_B));
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTH_INVALID_SELECTION", result.getError().orElseThrow().code());
-        assertEquals(1, fixture.transactions.calls.get());
-        assertEquals(0, fixture.recordLoginCalls.get());
-        assertTrue(fixture.audit.transactionalEntries.isEmpty());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTH_INVALID_SELECTION", ketQua.getError().orElseThrow().ma());
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien.get());
+        assertEquals(0, duLieuKiemThu.banGhiDangNhapCacLanGoi.get());
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.thuocGiaoDichCacBanGhi.isEmpty());
     }
 
     @Test
     void auditFailureRollsBackLastLoginAndPreventsSessionCreation() {
-        Fixture fixture = new Fixture();
-        String failureMarker = "synthetic audit exception marker synth.user.701 synthetic-password-marker";
-        fixture.audit.failure = new IllegalStateException(failureMarker);
+        Fixture duLieuKiemThu = new Fixture();
+        String thatBaiDauDanhDau = "synthetic audit exception marker synth.user.701 synthetic-password-marker";
+        duLieuKiemThu.kiemToanThanhVien.thatBaiThanhVien = new IllegalStateException(thatBaiDauDanhDau);
 
-        KetQua<DaHoanTatDangNhapPhien> result;
-        try (CapturedDiagnostics diagnostics = new CapturedDiagnostics()) {
-            result = fixture.handler.handle(new CompleteDangNhapPhienCommand(
-                    authenticatedUser(), ASSIGNED_ROLE_A, ASSIGNED_SCOPE_A, "synth-workstation-07", CORRELATION_ID));
-            assertEquals(1, diagnostics.messages.size());
-            String message = diagnostics.messages.get(0);
-            assertTrue(message.contains("operation=COMPLETE_LOGIN_SESSION result=AUTH_UNAVAILABLE"));
-            assertTrue(message.contains("correlationId=" + CORRELATION_ID));
-            assertFalse(message.contains(failureMarker));
-            assertFalse(message.contains("synth.user.701"));
-            assertFalse(message.contains("synthetic-password-marker"));
+        KetQua<DaHoanTatDangNhapPhien> ketQua;
+        try (CapturedDiagnostics chanDoan = new CapturedDiagnostics()) {
+            ketQua = duLieuKiemThu.boXuLyThanhVien.handle(new CompleteDangNhapPhienCommand(
+                    authenticatedUser(), DA_PHAN_CONG_VAI_TRO_A, DA_PHAN_CONG_PHAM_VI_A, "synth-workstation-07", MA_LIEN_KET));
+            assertEquals(1, chanDoan.cacThongBaoThanhVien2.size());
+            String thongBao = chanDoan.cacThongBaoThanhVien2.get(0);
+            assertTrue(thongBao.contains("operation=COMPLETE_LOGIN_SESSION result=AUTH_UNAVAILABLE"));
+            assertTrue(thongBao.contains("correlationId=" + MA_LIEN_KET));
+            assertFalse(thongBao.contains(thatBaiDauDanhDau));
+            assertFalse(thongBao.contains("synth.user.701"));
+            assertFalse(thongBao.contains("synthetic-password-marker"));
         }
 
-        assertTrue(result.isFailure());
-        KetQua.ApplicationError error = result.getError().orElseThrow();
-        assertEquals("AUTH_UNAVAILABLE", error.code());
-        assertFalse(error.message().contains("synth.user.701"));
-        assertFalse(error.message().contains("synthetic audit failure"));
-        assertFalse(error.message().contains("synthetic-password-marker"));
-        assertEquals(1, fixture.transactions.calls.get());
-        assertTrue(fixture.transactions.rolledBack.get());
-        assertFalse(fixture.transactions.committed.get());
-        assertNull(fixture.committedLoginAt.get());
+        assertTrue(ketQua.isFailure());
+        KetQua.ApplicationError loi = ketQua.getError().orElseThrow();
+        assertEquals("AUTH_UNAVAILABLE", loi.ma());
+        assertFalse(loi.thongDiep().contains("synth.user.701"));
+        assertFalse(loi.thongDiep().contains("synthetic audit failure"));
+        assertFalse(loi.thongDiep().contains("synthetic-password-marker"));
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien.get());
+        assertTrue(duLieuKiemThu.quanLyGiaoDichThanhVien.daHoanTac.get());
+        assertFalse(duLieuKiemThu.quanLyGiaoDichThanhVien.daXacNhanGiaoDich.get());
+        assertNull(duLieuKiemThu.thoiDiemDangNhapDaXacNhan.get());
     }
 
     @Test
     void invalidRoleAndScopeSelectionsDoNotEmitUnexpectedDiagnostics() {
-        Fixture fixture = new Fixture();
-        try (CapturedDiagnostics diagnostics = new CapturedDiagnostics()) {
-            fixture.handler.handle(new CompleteDangNhapPhienCommand(
-                    authenticatedUser(), new RoleChoice(99, "OTHER", "Vai trò khác"), ASSIGNED_SCOPE_A));
-            fixture.handler.handle(new CompleteDangNhapPhienCommand(
-                    authenticatedUser(), ASSIGNED_ROLE_A,
+        Fixture duLieuKiemThu = new Fixture();
+        try (CapturedDiagnostics chanDoan = new CapturedDiagnostics()) {
+            duLieuKiemThu.boXuLyThanhVien.handle(new CompleteDangNhapPhienCommand(
+                    authenticatedUser(), new RoleChoice(99, "OTHER", "Vai trò khác"), DA_PHAN_CONG_PHAM_VI_A));
+            duLieuKiemThu.boXuLyThanhVien.handle(new CompleteDangNhapPhienCommand(
+                    authenticatedUser(), DA_PHAN_CONG_VAI_TRO_A,
                     new WorkScopeChoice(99, "Cơ sở khác", 88, "Khoa khác")));
-            assertTrue(diagnostics.messages.isEmpty());
+            assertTrue(chanDoan.cacThongBaoThanhVien2.isEmpty());
         }
     }
 
     private static final class CapturedDiagnostics implements AutoCloseable {
-        private final Logger logger = Logger.getLogger(UngDungThatBaiChanDoanLoi.class.getName());
-        private final List<String> messages = new ArrayList<>();
-        private final Handler handler = new Handler() {
-            @Override public void publish(LogRecord record) { messages.add(record.getMessage()); }
+        private final Logger boGhiNhatKyThanhVien = Logger.getLogger(UngDungThatBaiChanDoanLoi.class.getName());
+        private final List<String> cacThongBaoThanhVien2 = new ArrayList<>();
+        private final Handler boXuLyThanhVien = new Handler() {
+            @Override public void publish(LogRecord record) { cacThongBaoThanhVien2.add(record.getMessage()); }
             @Override public void flush() {}
             @Override public void close() {}
         };
 
         private CapturedDiagnostics() {
-            logger.addHandler(handler);
+            boGhiNhatKyThanhVien.addHandler(boXuLyThanhVien);
         }
 
         @Override public void close() {
-            logger.removeHandler(handler);
+            boGhiNhatKyThanhVien.removeHandler(boXuLyThanhVien);
         }
     }
 
     private static DaXacThucNguoiDung authenticatedUser() {
         return new DaXacThucNguoiDung(
-                SYNTHETIC_EMPLOYEE_ID,
+                TONG_HOP_MA_NHAN_VIEN,
                 "synth.user.701",
                 "Họ Mẫu Nhân Viên 701",
-                List.of(ASSIGNED_ROLE_A, ASSIGNED_ROLE_B),
-                List.of(ASSIGNED_SCOPE_A, ASSIGNED_SCOPE_B));
+                List.of(DA_PHAN_CONG_VAI_TRO_A, DA_PHAN_CONG_VAI_TRO_B),
+                List.of(DA_PHAN_CONG_PHAM_VI_A, DA_PHAN_CONG_PHAM_VI_B));
     }
 
     private static final class Fixture {
-        private final AtomicInteger recordLoginCalls = new AtomicInteger();
-        private final AtomicBoolean loginRecordedInTransaction = new AtomicBoolean(false);
-        private final AtomicReference<Integer> recordedEmployeeId = new AtomicReference<>();
-        private final AtomicReference<LocalDateTime> recordedLoginAt = new AtomicReference<>();
-        private final AtomicReference<LocalDateTime> committedLoginAt = new AtomicReference<>();
-        private List<NhanVienWorkPhamVi> assignedScopes = List.of(
+        private final AtomicInteger banGhiDangNhapCacLanGoi = new AtomicInteger();
+        private final AtomicBoolean dangNhapDaGhiNhanInGiaoDich = new AtomicBoolean(false);
+        private final AtomicReference<Integer> daGhiNhanMaNhanVien = new AtomicReference<>();
+        private final AtomicReference<LocalDateTime> daGhiNhanDangNhapTai = new AtomicReference<>();
+        private final AtomicReference<LocalDateTime> thoiDiemDangNhapDaXacNhan = new AtomicReference<>();
+        private List<NhanVienWorkPhamVi> daPhanCongCacPhamVi = List.of(
                 new NhanVienWorkPhamVi(11, "Cơ sở mẫu A", 21, "Khoa mẫu A"),
                 new NhanVienWorkPhamVi(12, "Cơ sở mẫu B", 22, "Khoa mẫu B"));
-        private final RollbackAwareTransactionProbe transactions = new RollbackAwareTransactionProbe(
-                () -> committedLoginAt.set(recordedLoginAt.get()),
-                () -> committedLoginAt.set(null));
-        private final TransactionalAuditProbe audit = new TransactionalAuditProbe(transactions.active);
-        private final CompleteDangNhapPhienHandler handler;
+        private final RollbackAwareTransactionProbe quanLyGiaoDichThanhVien = new RollbackAwareTransactionProbe(
+                () -> thoiDiemDangNhapDaXacNhan.set(daGhiNhanDangNhapTai.get()),
+                () -> thoiDiemDangNhapDaXacNhan.set(null));
+        private final TransactionalAuditProbe kiemToanThanhVien = new TransactionalAuditProbe(quanLyGiaoDichThanhVien.hoatDongThanhVien);
+        private final CompleteDangNhapPhienHandler boXuLyThanhVien;
 
         private Fixture() {
-            INhanVienRepository employees = (INhanVienRepository) Proxy.newProxyInstance(
+            INhanVienRepository cacNhanVien = (INhanVienRepository) Proxy.newProxyInstance(
                     INhanVienRepository.class.getClassLoader(),
                     new Class<?>[]{INhanVienRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "recordSuccessfulLogin" -> {
-                            recordLoginCalls.incrementAndGet();
-                            loginRecordedInTransaction.set(transactions.active.get());
-                            recordedEmployeeId.set((Integer) args[0]);
-                            recordedLoginAt.set((LocalDateTime) args[1]);
+                            banGhiDangNhapCacLanGoi.incrementAndGet();
+                            dangNhapDaGhiNhanInGiaoDich.set(quanLyGiaoDichThanhVien.hoatDongThanhVien.get());
+                            daGhiNhanMaNhanVien.set((Integer) args[0]);
+                            daGhiNhanDangNhapTai.set((LocalDateTime) args[1]);
                             yield null;
                         }
                         case "getById" -> {
-                            NhanVien employee = new NhanVien();
-                            employee.setId(SYNTHETIC_EMPLOYEE_ID);
-                            employee.setUsername("synth.user.701");
-                            employee.setHoatDong(true);
-                            yield Optional.of(employee);
+                            NhanVien nhanVien = new NhanVien();
+                            nhanVien.setId(TONG_HOP_MA_NHAN_VIEN);
+                            nhanVien.setUsername("synth.user.701");
+                            nhanVien.setHoatDong(true);
+                            yield Optional.of(nhanVien);
                         }
                         case "getByUsername" -> Optional.empty();
                         case "getAll", "getActiveDoctors", "find", "getRoleNames" -> List.of();
                         case "getAssignedRoles" -> List.of(role(31, "ADMIN"), role(42, "DOCTOR"));
-                        case "getAssignedWorkScopes" -> assignedScopes;
+                        case "getAssignedWorkScopes" -> daPhanCongCacPhamVi;
                         case "exists" -> false;
                         case "count" -> 0;
                         default -> null;
                     });
-            handler = new CompleteDangNhapPhienHandler(
-                    employees,
-                    transactions,
-                    audit,
+            boXuLyThanhVien = new CompleteDangNhapPhienHandler(
+                    cacNhanVien,
+                    quanLyGiaoDichThanhVien,
+                    kiemToanThanhVien,
                     Clock.fixed(Instant.parse("2026-01-15T08:30:00Z"), ZoneOffset.UTC));
         }
 
         private static VaiTro role(int id, String code) {
-            VaiTro role = new VaiTro();
-            role.setId(id);
-            role.setTenVaiTro(code);
-            return role;
+            VaiTro vaiTro = new VaiTro();
+            vaiTro.setId(id);
+            vaiTro.setTenVaiTro(code);
+            return vaiTro;
         }
     }
 
     private static final class TransactionalAuditProbe implements KiemToanWriteConnection {
-        private final AtomicBoolean transactionActive;
-        private final AtomicBoolean appendedInTransaction = new AtomicBoolean(false);
-        private final List<HeThongKiemToanNhapLieu> transactionalEntries = new ArrayList<>();
-        private final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
-        private RuntimeException failure;
+        private final AtomicBoolean giaoDichHoatDong;
+        private final AtomicBoolean daGhiTrongGiaoDich = new AtomicBoolean(false);
+        private final List<HeThongKiemToanNhapLieu> thuocGiaoDichCacBanGhi = new ArrayList<>();
+        private final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
+        private RuntimeException thatBaiThanhVien;
 
         private TransactionalAuditProbe(AtomicBoolean transactionActive) {
-            this.transactionActive = transactionActive;
+            this.giaoDichHoatDong = transactionActive;
         }
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-            appendedInTransaction.set(transactionActive.get());
-            if (failure != null) throw failure;
-            transactionalEntries.add(entry);
+            daGhiTrongGiaoDich.set(giaoDichHoatDong.get());
+            if (thatBaiThanhVien != null) throw thatBaiThanhVien;
+            thuocGiaoDichCacBanGhi.add(entry);
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            if (failure != null) throw failure;
-            independentEntries.add(entry);
+            if (thatBaiThanhVien != null) throw thatBaiThanhVien;
+            docLapCacBanGhi.add(entry);
         }
 
         @Override
@@ -307,38 +310,38 @@ class CompleteDangNhapPhienHandlerTest {
     }
 
     private static final class RollbackAwareTransactionProbe implements TransactionBoundary {
-        private final AtomicInteger calls = new AtomicInteger();
-        private final AtomicBoolean active = new AtomicBoolean(false);
-        private final AtomicBoolean committed = new AtomicBoolean(false);
-        private final AtomicBoolean rolledBack = new AtomicBoolean(false);
-        private final Runnable onCommit;
-        private final Runnable onRollback;
+        private final AtomicInteger cacLanGoiThanhVien = new AtomicInteger();
+        private final AtomicBoolean hoatDongThanhVien = new AtomicBoolean(false);
+        private final AtomicBoolean daXacNhanGiaoDich = new AtomicBoolean(false);
+        private final AtomicBoolean daHoanTac = new AtomicBoolean(false);
+        private final Runnable batXacNhanGiaoDich;
+        private final Runnable batHoanTac;
 
         private RollbackAwareTransactionProbe(Runnable onCommit, Runnable onRollback) {
-            this.onCommit = onCommit;
-            this.onRollback = onRollback;
+            this.batXacNhanGiaoDich = onCommit;
+            this.batHoanTac = onRollback;
         }
 
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-            calls.incrementAndGet();
-            active.set(true);
+            cacLanGoiThanhVien.incrementAndGet();
+            hoatDongThanhVien.set(true);
             try {
-                KetQua<T> result = operation.get();
-                if (result != null && result.isSuccess()) {
-                    committed.set(true);
-                    onCommit.run();
+                KetQua<T> ketQua = operation.get();
+                if (ketQua != null && ketQua.isSuccess()) {
+                    daXacNhanGiaoDich.set(true);
+                    batXacNhanGiaoDich.run();
                 } else {
-                    rolledBack.set(true);
-                    onRollback.run();
+                    daHoanTac.set(true);
+                    batHoanTac.run();
                 }
-                return result;
+                return ketQua;
             } catch (RuntimeException ex) {
-                rolledBack.set(true);
-                onRollback.run();
+                daHoanTac.set(true);
+                batHoanTac.run();
                 throw ex;
             } finally {
-                active.set(false);
+                hoatDongThanhVien.set(false);
             }
         }
     }

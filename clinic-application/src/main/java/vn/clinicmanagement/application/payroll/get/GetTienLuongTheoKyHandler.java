@@ -1,8 +1,8 @@
 package vn.clinicmanagement.application.payroll.get;
 
-import vn.clinicmanagement.application.payroll.TienLuongDongDuLieu;
-import vn.clinicmanagement.application.payroll.TienLuongRepository;
-import vn.clinicmanagement.application.payroll.TienLuongTongHopDuLieu;
+import vn.clinicmanagement.application.payroll.dto.TienLuongDongDTO;
+import vn.clinicmanagement.application.payroll.ports.TienLuongRepository;
+import vn.clinicmanagement.application.payroll.dto.TienLuongTongHopDTO;
 
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -16,73 +16,73 @@ import java.util.Objects;
 import java.util.Optional;
 
 public final class GetTienLuongTheoKyHandler
-        implements QueryHandler<GetTienLuongTheoKyQuery, TienLuongTongHopDuLieu> {
+        implements QueryHandler<GetTienLuongTheoKyQuery, TienLuongTongHopDTO> {
 
-    private final TienLuongRepository payrollRepository;
+    private final TienLuongRepository bangLuongKhoLuuTru;
 
     public GetTienLuongTheoKyHandler(TienLuongRepository payrollRepository) {
-        this.payrollRepository = Objects.requireNonNull(payrollRepository, "payrollRepository");
+        this.bangLuongKhoLuuTru = Objects.requireNonNull(payrollRepository, "payrollRepository");
     }
 
     @Override
-    public KetQua<TienLuongTongHopDuLieu> handle(GetTienLuongTheoKyQuery query) {
+    public KetQua<TienLuongTongHopDTO> handle(GetTienLuongTheoKyQuery query) {
         if (query == null) {
             return KetQua.failure("VALIDATION_ERROR", "Truy vấn bảng lương không được để trống.");
         }
-        boolean byId = query.periodId() != null;
-        boolean byMonthYear = query.month() != null && query.year() != null;
-        if ((byId && (query.month() != null || query.year() != null))
-                || (!byId && !byMonthYear)) {
+        boolean byId = query.idKyLuong() != null;
+        boolean theoThangNam = query.thang() != null && query.nam() != null;
+        if ((byId && (query.thang() != null || query.nam() != null))
+                || (!byId && !theoThangNam)) {
             return KetQua.failure("INVALID_PAYROLL_PERIOD_QUERY",
                     "Cần cung cấp mã kỳ lương hoặc đồng thời tháng và năm.");
         }
-        if (byId && query.periodId() <= 0) {
+        if (byId && query.idKyLuong() <= 0) {
             return KetQua.failure("INVALID_PAYROLL_PERIOD", "Mã kỳ lương không hợp lệ.");
         }
-        if (byMonthYear && (query.month() < 1 || query.month() > 12 || query.year() <= 0)) {
+        if (theoThangNam && (query.thang() < 1 || query.thang() > 12 || query.nam() <= 0)) {
             return KetQua.failure("INVALID_PAYROLL_PERIOD", "Tháng hoặc năm không hợp lệ.");
         }
 
-        Optional<KyLuong> periodOptional = byId
-                ? payrollRepository.findPeriodById(query.periodId())
-                : payrollRepository.findPeriodByMonthAndYear(query.month(), query.year());
-        if (periodOptional.isEmpty()) {
+        Optional<KyLuong> kyLuongTimDuoc = byId
+                ? bangLuongKhoLuuTru.layKyLuongTheoMa(query.idKyLuong())
+                : bangLuongKhoLuuTru.layKyLuongTheoThangNam(query.thang(), query.nam());
+        if (kyLuongTimDuoc.isEmpty()) {
             return KetQua.failure("PAYROLL_PERIOD_NOT_FOUND", "Không tìm thấy kỳ lương.");
         }
-        KyLuong period = periodOptional.get();
-        List<BangLuong> payrolls = payrollRepository.findPayrollByPeriodId(period.getId());
-        if (payrolls == null) {
+        KyLuong ky = kyLuongTimDuoc.get();
+        List<BangLuong> cacBangLuong = bangLuongKhoLuuTru.layBangLuongTheoMaKyLuong(ky.getId());
+        if (cacBangLuong == null) {
             return KetQua.failure("PAYROLL_READ_FAILED", "Không thể đọc bảng lương của kỳ.");
         }
 
-        List<TienLuongDongDuLieu> lines = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
-        for (BangLuong payroll : payrolls) {
-            if (payroll == null) {
+        List<TienLuongDongDTO> cacDongChiTiet = new ArrayList<>();
+        BigDecimal tong = BigDecimal.ZERO;
+        for (BangLuong bangLuong : cacBangLuong) {
+            if (bangLuong == null) {
                 return KetQua.failure("PAYROLL_READ_FAILED", "Bảng lương chứa dòng dữ liệu không hợp lệ.");
             }
-            BigDecimal netSalary = payroll.getThucLinh();
-            if (netSalary == null) {
+            BigDecimal thucLinhLuong = bangLuong.getThucLinh();
+            if (thucLinhLuong == null) {
                 return KetQua.failure("PAYROLL_READ_FAILED", "Dòng bảng lương thiếu số tiền thực lĩnh.");
             }
-            lines.add(new TienLuongDongDuLieu(
-                    payroll.getId() != null ? payroll.getId() : 0,
-                    payroll.getMaNhanVien(),
-                    payroll.getLuongCoBan(),
-                    payroll.getHeSoLuong(),
-                    payroll.getTongPhuCap(),
-                    payroll.getTongThuLaoKham(),
-                    payroll.getTongKhauTru(),
-                    netSalary));
-            total = total.add(netSalary);
+            cacDongChiTiet.add(new TienLuongDongDTO(
+                    bangLuong.getId() != null ? bangLuong.getId() : 0,
+                    bangLuong.getMaNhanVien(),
+                    bangLuong.getLuongCoBan(),
+                    bangLuong.getHeSoLuong(),
+                    bangLuong.getTongPhuCap(),
+                    bangLuong.getTongThuLaoKham(),
+                    bangLuong.getTongKhauTru(),
+                    thucLinhLuong));
+            tong = tong.add(thucLinhLuong);
         }
-        return KetQua.success(new TienLuongTongHopDuLieu(
-                period.getId(),
-                period.getTenKy(),
-                period.getThang(),
-                period.getNam(),
-                period.isDaChot(),
-                lines,
-                total));
+        return KetQua.success(new TienLuongTongHopDTO(
+                ky.getId(),
+                ky.getTenKy(),
+                ky.getThang(),
+                ky.getNam(),
+                ky.isDaChot(),
+                cacDongChiTiet,
+                tong));
     }
 }

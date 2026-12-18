@@ -1,8 +1,8 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
 
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.cls.cancel.CancelDichVuYeuCauHandler;
 import vn.clinicmanagement.application.cls.get.GetDichVuTheoLuotKhamHandler;
 import vn.clinicmanagement.application.cls.request.YeuCauDichVuHandler;
@@ -37,11 +37,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CanLamSangCompositionRoot {
 
-    private static final KiemToanWriteConnection FALLBACK_AUDIT = new KiemToanWriteConnection() {
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+    private static final KiemToanWriteConnection DU_PHONG_KIEM_TOAN = new KiemToanWriteConnection() {
+        @Override public void ghiTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void ghiDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void ghiBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void ghiBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     };
 
     public record Services(
@@ -70,7 +70,7 @@ public final class CanLamSangCompositionRoot {
         public IChiDinhDichVuRepository getServiceRepository() { return serviceRepository; }
     }
 
-    private final Services services;
+    private final Services cacDichVuThanhVien;
 
     public CanLamSangCompositionRoot(
             RecordDichVuKetQuaHandler recordResult,
@@ -82,7 +82,7 @@ public final class CanLamSangCompositionRoot {
     }
 
     public CanLamSangCompositionRoot(Services services) {
-        this.services = Objects.requireNonNull(services, "services");
+        this.cacDichVuThanhVien = Objects.requireNonNull(services, "services");
     }
 
     // Tạo mới thành phần
@@ -102,12 +102,12 @@ public final class CanLamSangCompositionRoot {
         Objects.requireNonNull(serviceRepository, "serviceRepository");
         Objects.requireNonNull(auditWritePort, "auditWritePort");
 
-        RecordDichVuKetQuaHandler recordResult = new RecordDichVuKetQuaHandler(serviceRepository, auditWritePort);
-        GetDichVuTheoLuotKhamHandler getServices = new GetDichVuTheoLuotKhamHandler(serviceRepository, auditWritePort);
-        YeuCauDichVuHandler orderService = new YeuCauDichVuHandler(serviceRepository, auditWritePort);
-        CancelDichVuYeuCauHandler cancelOrder = new CancelDichVuYeuCauHandler(serviceRepository, auditWritePort);
+        RecordDichVuKetQuaHandler ketQuaBanGhi = new RecordDichVuKetQuaHandler(serviceRepository, auditWritePort);
+        GetDichVuTheoLuotKhamHandler layCacDichVu = new GetDichVuTheoLuotKhamHandler(serviceRepository, auditWritePort);
+        YeuCauDichVuHandler chiDinhDichVu = new YeuCauDichVuHandler(serviceRepository, auditWritePort);
+        CancelDichVuYeuCauHandler huyChiDinh = new CancelDichVuYeuCauHandler(serviceRepository, auditWritePort);
 
-        return new Services(recordResult, getServices, orderService, cancelOrder, serviceRepository);
+        return new Services(ketQuaBanGhi, layCacDichVu, chiDinhDichVu, huyChiDinh, serviceRepository);
     }
 
     // Tạo mới thành phần
@@ -119,14 +119,14 @@ public final class CanLamSangCompositionRoot {
         Objects.requireNonNull(visitRepository, "visitRepository");
         Objects.requireNonNull(auditWritePort, "auditWritePort");
 
-        RecordDichVuKetQuaHandler recordResult = new RecordDichVuKetQuaHandler(
+        RecordDichVuKetQuaHandler ketQuaBanGhi = new RecordDichVuKetQuaHandler(
                 serviceRepository, visitRepository, null, auditWritePort);
-        GetDichVuTheoLuotKhamHandler getServices = new GetDichVuTheoLuotKhamHandler(serviceRepository, auditWritePort);
-        YeuCauDichVuHandler orderService = new YeuCauDichVuHandler(serviceRepository, visitRepository, auditWritePort);
-        CancelDichVuYeuCauHandler cancelOrder = new CancelDichVuYeuCauHandler(
+        GetDichVuTheoLuotKhamHandler layCacDichVu = new GetDichVuTheoLuotKhamHandler(serviceRepository, auditWritePort);
+        YeuCauDichVuHandler chiDinhDichVu = new YeuCauDichVuHandler(serviceRepository, visitRepository, auditWritePort);
+        CancelDichVuYeuCauHandler huyChiDinh = new CancelDichVuYeuCauHandler(
                 serviceRepository, visitRepository, null, auditWritePort);
 
-        return new Services(recordResult, getServices, orderService, cancelOrder, serviceRepository);
+        return new Services(ketQuaBanGhi, layCacDichVu, chiDinhDichVu, huyChiDinh, serviceRepository);
     }
 
     // Tạo mới thành phần
@@ -141,69 +141,69 @@ public final class CanLamSangCompositionRoot {
 
     // Tạo production
     public static Services createProduction(PhienVongDoiDichVu lifecycle) {
-        return createProduction((vn.clinicmanagement.application.authorization.HoatDongPhienConnection) lifecycle);
+        return createProduction((vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection) lifecycle);
     }
 
     // Tạo production
-    private static Services createProduction(vn.clinicmanagement.application.authorization.HoatDongPhienConnection activeSessionPort) {
-        var transactions = new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy();
-        var connections = new vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider(transactions);
-        var audit = new vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository(
-                connections, vn.clinicmanagement.infrastructure.persistence.SqlConnection::getConnection);
-        var orders = new vn.clinicmanagement.infrastructure.persistence.service.ChiDinhDichVuRepository(connections);
-        var visits = new vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepository(connections);
-        var authorization=new vn.clinicmanagement.application.authorization.PhanQuyenDichVu(activeSessionPort,
-                new vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository(connections),
-                new vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository(connections));
-        var scope = new vn.clinicmanagement.infrastructure.persistence.service.PhamViGhiClsRepository(connections, authorization);
-        var consumption=new vn.clinicmanagement.infrastructure.persistence.inventory.TieuHaoDichVuRepository(connections,transactions,authorization,audit);
-        var billing = new vn.clinicmanagement.application.billing.ClsVienPhiDongBo(
-                new vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository(connections));
-        return new Services(new RecordDichVuKetQuaHandler(orders, visits, transactions, audit, consumption, scope),
-                new GetDichVuTheoLuotKhamHandler(orders, audit),
-                new YeuCauDichVuHandler(orders, visits, transactions, audit, billing, scope),
-                new CancelDichVuYeuCauHandler(orders, visits, transactions, audit, billing, scope), orders);
+    private static Services createProduction(vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection activeSessionPort) {
+        var quanLyGiaoDich = new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy();
+        var nguonKetNoi = new vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider(quanLyGiaoDich);
+        var kiemToan = new vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository(
+                nguonKetNoi, vn.clinicmanagement.infrastructure.persistence.SqlConnection::getConnection);
+        var cacChiDinh = new vn.clinicmanagement.infrastructure.persistence.service.ChiDinhDichVuRepository(nguonKetNoi);
+        var cacLuotKham = new vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepository(nguonKetNoi);
+        var phanQuyen=new vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu(activeSessionPort,
+                new vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository(nguonKetNoi),
+                new vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository(nguonKetNoi));
+        var phamVi = new vn.clinicmanagement.infrastructure.persistence.service.PhamViGhiClsRepository(nguonKetNoi, phanQuyen);
+        var tieuHao=new vn.clinicmanagement.infrastructure.persistence.inventory.TieuHaoDichVuRepository(nguonKetNoi,quanLyGiaoDich,phanQuyen,kiemToan);
+        var vienPhi = new vn.clinicmanagement.application.billing.sync.ClsVienPhiDongBo(
+                new vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository(nguonKetNoi));
+        return new Services(new RecordDichVuKetQuaHandler(cacChiDinh, cacLuotKham, quanLyGiaoDich, kiemToan, tieuHao, phamVi),
+                new GetDichVuTheoLuotKhamHandler(cacChiDinh, kiemToan),
+                new YeuCauDichVuHandler(cacChiDinh, cacLuotKham, quanLyGiaoDich, kiemToan, vienPhi, phamVi),
+                new CancelDichVuYeuCauHandler(cacChiDinh, cacLuotKham, quanLyGiaoDich, kiemToan, vienPhi, phamVi), cacChiDinh);
     }
 
     // Khởi tạo cấu hình mặc định cho màn hình
     public static Services createDefault() {
-        InMemoryChiDinhDichVuRepository serviceRepo = new InMemoryChiDinhDichVuRepository();
-        return create(serviceRepo, FALLBACK_AUDIT);
+        InMemoryChiDinhDichVuRepository dichVuKhoLuuTru = new InMemoryChiDinhDichVuRepository();
+        return create(dichVuKhoLuuTru, DU_PHONG_KIEM_TOAN);
     }
 
     // Lấy các dịch vụ
     public Services getServices() {
-        return services;
+        return cacDichVuThanhVien;
     }
 
     // Xử lý các dịch vụ
     public Services services() {
-        return services;
+        return cacDichVuThanhVien;
     }
 
     // Lấy hồ sơ kết quả
     public RecordDichVuKetQuaHandler getRecordResult() {
-        return services.recordResult();
+        return cacDichVuThanhVien.recordResult();
     }
 
     // Lấy get các dịch vụ
     public GetDichVuTheoLuotKhamHandler getGetServices() {
-        return services.getServices();
+        return cacDichVuThanhVien.getServices();
     }
 
     // Lấy chỉ định dịch vụ
     public YeuCauDichVuHandler getOrderService() {
-        return services.orderService();
+        return cacDichVuThanhVien.orderService();
     }
 
     // Lấy hủy chỉ định
     public CancelDichVuYeuCauHandler getCancelOrder() {
-        return services.cancelOrder();
+        return cacDichVuThanhVien.cancelOrder();
     }
 
     // Lấy dịch vụ kho dữ liệu
     public IChiDinhDichVuRepository getServiceRepository() {
-        return services.serviceRepository();
+        return cacDichVuThanhVien.serviceRepository();
     }
 
     /**
@@ -212,26 +212,26 @@ public final class CanLamSangCompositionRoot {
      */
     public static final class InMemoryChiDinhDichVuRepository implements IChiDinhDichVuRepository {
 
-        private final Map<Integer, ChiDinhDichVu> orders = new ConcurrentHashMap<>();
-        private final List<ChiTietKetQuaXetNghiem> results = Collections.synchronizedList(new ArrayList<>());
-        private final Map<Integer, DanhMucDichVu> catalog = new ConcurrentHashMap<>();
-        private int idSeq = 1;
+        private final Map<Integer, ChiDinhDichVu> cacChiDinhThanhVien = new ConcurrentHashMap<>();
+        private final List<ChiTietKetQuaXetNghiem> cacKetQuaThanhVien = Collections.synchronizedList(new ArrayList<>());
+        private final Map<Integer, DanhMucDichVu> danhMucThanhVien2 = new ConcurrentHashMap<>();
+        private int boDemMa = 1;
 
         // Lưu dữ liệu giao diện
         @Override
         public synchronized void save(ChiDinhDichVu chiDinh) {
             if (chiDinh != null) {
                 if (chiDinh.getId() == null || chiDinh.getId() == 0) {
-                    chiDinh.setId(idSeq++);
+                    chiDinh.setId(boDemMa++);
                 }
-                orders.put(chiDinh.getId(), chiDinh);
+                cacChiDinhThanhVien.put(chiDinh.getId(), chiDinh);
             }
         }
 
         // Lấy theo luot kham
         @Override
         public synchronized List<ChiDinhDichVu> getByLuotKham(int maLuotKham) {
-            return orders.values().stream()
+            return cacChiDinhThanhVien.values().stream()
                     .filter(c -> c.getMaLuotKham() == maLuotKham)
                     .toList();
         }
@@ -239,7 +239,7 @@ public final class CanLamSangCompositionRoot {
         // Lấy ket qua theo chi dinh
         @Override
         public synchronized List<ChiTietKetQuaXetNghiem> getKetQuaByChiDinh(int maChiDinh) {
-            return results.stream()
+            return cacKetQuaThanhVien.stream()
                     .filter(r -> r.getMaChiDinhDichVu() == maChiDinh)
                     .toList();
         }
@@ -248,24 +248,24 @@ public final class CanLamSangCompositionRoot {
         @Override
         public synchronized void saveKetQua(ChiTietKetQuaXetNghiem ketQua) {
             if (ketQua != null) {
-                results.removeIf(r -> r.getMaChiDinhDichVu() == ketQua.getMaChiDinhDichVu()
+                cacKetQuaThanhVien.removeIf(r -> r.getMaChiDinhDichVu() == ketQua.getMaChiDinhDichVu()
                         && Objects.equals(r.getTenChiSo(), ketQua.getTenChiSo()));
-                results.add(ketQua);
+                cacKetQuaThanhVien.add(ketQua);
             }
         }
 
         // Lấy dich vu theo mã định danh
         @Override
         public Optional<DanhMucDichVu> getDichVuById(int maDichVu) {
-            return Optional.ofNullable(catalog.get(maDichVu));
+            return Optional.ofNullable(danhMucThanhVien2.get(maDichVu));
         }
 
-        private int serviceIdSeq = 100;
+        private int maDichVuBoDem = 100;
 
         // Tìm kiếm dich vu
         @Override
         public List<DanhMucDichVu> searchDichVu(String keyword, LoaiDichVu loaiDichVu) {
-            return catalog.values().stream()
+            return danhMucThanhVien2.values().stream()
                     .filter(d -> loaiDichVu == null || d.getLoaiDichVu() == loaiDichVu)
                     .filter(d -> {
                         if (keyword == null || keyword.isBlank()) return true;
@@ -279,20 +279,20 @@ public final class CanLamSangCompositionRoot {
         // Lấy theo mã định danh
         @Override
         public Optional<ChiDinhDichVu> getById(int id) {
-            return Optional.ofNullable(orders.get(id));
+            return Optional.ofNullable(cacChiDinhThanhVien.get(id));
         }
 
         // Lấy tất cả
         @Override
         public List<ChiDinhDichVu> getAll() {
-            return new ArrayList<>(orders.values());
+            return new ArrayList<>(cacChiDinhThanhVien.values());
         }
 
         // Lấy paged
         @Override
         public PhanTrangKetQua<ChiDinhDichVu> getPaged(int pageIndex, int pageSize, ITieuChuan<ChiDinhDichVu> specification) {
-            List<ChiDinhDichVu> all = getAll();
-            return new PhanTrangKetQua<>(all, all.size(), pageIndex, pageSize);
+            List<ChiDinhDichVu> tatCa = getAll();
+            return new PhanTrangKetQua<>(tatCa, tatCa.size(), pageIndex, pageSize);
         }
 
         // Tìm
@@ -304,13 +304,13 @@ public final class CanLamSangCompositionRoot {
         // Xử lý exists
         @Override
         public boolean exists(ITieuChuan<ChiDinhDichVu> specification) {
-            return !orders.isEmpty();
+            return !cacChiDinhThanhVien.isEmpty();
         }
 
         // Đếm số lượng
         @Override
         public int count(ITieuChuan<ChiDinhDichVu> specification) {
-            return orders.size();
+            return cacChiDinhThanhVien.size();
         }
 
         // Thêm dữ liệu giao diện
@@ -329,7 +329,7 @@ public final class CanLamSangCompositionRoot {
         @Override
         public void delete(ChiDinhDichVu entity) {
             if (entity != null && entity.getId() != null) {
-                orders.remove(entity.getId());
+                cacChiDinhThanhVien.remove(entity.getId());
             }
         }
 
@@ -337,17 +337,17 @@ public final class CanLamSangCompositionRoot {
         public synchronized void addDichVu(DanhMucDichVu dv) {
             if (dv != null) {
                 if (dv.getId() == null || dv.getId() == 0) {
-                    dv.setId(serviceIdSeq++);
+                    dv.setId(maDichVuBoDem++);
                 }
-                catalog.put(dv.getId(), dv);
+                danhMucThanhVien2.put(dv.getId(), dv);
             }
         }
 
         // Xóa trắng
         public void clear() {
-            orders.clear();
-            results.clear();
-            catalog.clear();
+            cacChiDinhThanhVien.clear();
+            cacKetQuaThanhVien.clear();
+            danhMucThanhVien2.clear();
         }
     }
 }

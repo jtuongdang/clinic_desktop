@@ -1,9 +1,9 @@
 package vn.clinicmanagement.desktop.modules.hr;
-import vn.clinicmanagement.desktop.modules.hr.dialogs.CapNhatNhanVienHopThoai;
+import vn.clinicmanagement.desktop.modules.hr.dialogs.HoSoNhanVienBieuMau;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.hr.NhanSuReadPort;
+import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
 
@@ -30,8 +30,8 @@ class NhanSuManHinhTest {
     @Test
     void loadsEmployeesAttendanceAndPayrollViaPort() throws Exception {
         PhienThuNganKiemThu.login("ADMIN");
-        var base = NhanSuCompositionRoot.createDefault();
-        NhanSuReadPort fakePort = new NhanSuReadPort() {
+        var coSo = NhanSuCompositionRoot.createDefault();
+        NhanSuReadPort congGiaLap = new NhanSuReadPort() {
             @Override
             public List<EmployeeRow> listEmployees(int facilityId) {
                 assertEquals(1, facilityId);
@@ -44,12 +44,12 @@ class NhanSuManHinhTest {
             public List<ScheduleRow> listSchedules(int facilityId, int month, int year) {
                 return List.of(new ScheduleRow(1, 1, "NV001", "Phạm Quang Dương", 1, "Ca sáng",
                         LocalTime.of(7, 30), LocalTime.of(11, 30), "Khoa Khám Bệnh", "Phòng 101",
-                        LocalDate.of(2026, 11, 23), "CHUA_DIEM_DANH", "Trực chính"));
+                        LocalDate.of(year, month, 23), "CHUA_DIEM_DANH", "Trực chính"));
             }
             @Override
             public List<AttendanceRow> listAttendance(int facilityId, int month, int year) {
-                return List.of(new AttendanceRow(10, "NV001", "Phạm Quang Dương", LocalDate.of(2026, 11, 23),
-                        "Ca sáng", LocalDateTime.of(2026, 11, 23, 7, 30), LocalDateTime.of(2026, 11, 23, 11, 30),
+                return List.of(new AttendanceRow(10, "NV001", "Phạm Quang Dương", LocalDate.of(year, month, 23),
+                        "Ca sáng", LocalDateTime.of(year, month, 23, 7, 30), LocalDateTime.of(year, month, 23, 11, 30),
                         "DUNG_GIO", new BigDecimal("4.00"), BigDecimal.ZERO));
             }
             @Override public void recordCheckInOrOut(int employeeId, int facilityId, boolean checkOut, int actorId) {}
@@ -66,38 +66,38 @@ class NhanSuManHinhTest {
             }
         };
 
-        var services = new NhanSuCompositionRoot.Services(
-                base.createEmployee(), base.assignRoles(), base.updateStatus(), fakePort, null);
-        NhanSuDesktop[] screen = new NhanSuDesktop[1];
-        SwingUtilities.invokeAndWait(() -> screen[0] = new NhanSuDesktop(services));
+        var cacDichVu = new NhanSuCompositionRoot.Services(
+                coSo.createEmployee(), coSo.assignRoles(), coSo.updateStatus(), congGiaLap, null);
+        NhanSuManHinh[] manHinh = new NhanSuManHinh[1];
+        SwingUtilities.invokeAndWait(() -> manHinh[0] = new NhanSuManHinh(cacDichVu));
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
-            boolean[] ready = {false};
-            SwingUtilities.invokeAndWait(() -> ready[0] =
-                    screen[0].getTblEmployees().getRowCount() == 1
-                            && screen[0].getTblSchedules().getRowCount() == 1
-                            && screen[0].getTblAttendance().getRowCount() == 1
-                            && screen[0].getTblPayroll().getRowCount() == 1);
-            if (ready[0]) break;
+            boolean[] sanSang = {false};
+            SwingUtilities.invokeAndWait(() -> sanSang[0] =
+                    manHinh[0].getTblEmployees().getRowCount() == 1
+                            && manHinh[0].getTblSchedules().getRowCount() == 1
+                            && manHinh[0].getTblAttendance().getRowCount() == 1
+                            && manHinh[0].getTblPayroll().getRowCount() == 1);
+            if (sanSang[0]) break;
         }
 
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals("NV001", screen[0].getTblEmployees().getValueAt(0, 1));
-            assertEquals("Phạm Quang Dương", screen[0].getTblEmployees().getValueAt(0, 2));
-            assertEquals("S", screen[0].getTblSchedules().getValueAt(0, 2 + 23));
-            assertEquals("✓", screen[0].getTblAttendance().getValueAt(0, 2 + 23));
-            assertEquals(1, screen[0].getTblPayrollPeriods().getRowCount());
-            assertEquals("Kỳ lương Tháng 11/2026", screen[0].getTblPayrollPeriods().getValueAt(0, 1));
-            assertEquals("11,300,000", screen[0].getTblPayroll().getValueAt(0, 9));
+            assertEquals("NV001", manHinh[0].getTblEmployees().getValueAt(0, 1));
+            assertEquals("Phạm Quang Dương", manHinh[0].getTblEmployees().getValueAt(0, 2));
+            assertEquals("S", manHinh[0].getTblSchedules().getValueAt(0, 2 + 23));
+            assertEquals("✓", manHinh[0].getTblAttendance().getValueAt(0, 2 + 23));
+            assertEquals(1, manHinh[0].getTblPayrollPeriods().getRowCount());
+            assertEquals("Kỳ lương Tháng 11/2026", manHinh[0].getTblPayrollPeriods().getValueAt(0, 1));
+            assertEquals("11,300,000", manHinh[0].getTblPayroll().getValueAt(0, 9));
         });
     }
 
     @Test
     void loadsAndSavesEmployeeDetailInEditForm() throws Exception {
         PhienThuNganKiemThu.login("ADMIN");
-        AtomicReference<NhanSuReadPort.EmployeeDetail> savedRef = new AtomicReference<>();
-        NhanSuReadPort fakePort = new NhanSuReadPort() {
+        AtomicReference<NhanSuReadPort.EmployeeDetail> daLuuThamChieu = new AtomicReference<>();
+        NhanSuReadPort congGiaLap = new NhanSuReadPort() {
             @Override public List<EmployeeRow> listEmployees(int facilityId) { return List.of(); }
             @Override public List<RoleOption> listRoles() {
                 return List.of(new RoleOption(1, "ADMIN", "Quản trị"), new RoleOption(2, "DOCTOR", "Bác sĩ"));
@@ -119,7 +119,7 @@ class NhanSuManHinhTest {
             }
             @Override
             public void saveEmployeeDetail(EmployeeDetail detail, char[] newPassword, int actorId) {
-                savedRef.set(detail);
+                daLuuThamChieu.set(detail);
             }
             @Override public List<AttendanceRow> listAttendance(int facilityId, int month, int year) { return List.of(); }
             @Override public void recordCheckInOrOut(int employeeId, int facilityId, boolean checkOut, int actorId) {}
@@ -127,46 +127,46 @@ class NhanSuManHinhTest {
             @Override public List<PayrollRow> listPayroll(int periodId) { return List.of(); }
         };
 
-        CapNhatNhanVienHopThoai[] form = new CapNhatNhanVienHopThoai[1];
+        HoSoNhanVienBieuMau[] bieuMau = new HoSoNhanVienBieuMau[1];
         SwingUtilities.invokeAndWait(() ->
-                form[0] = new CapNhatNhanVienHopThoai(fakePort, 5, 1, 99, () -> {}));
+                bieuMau[0] = new HoSoNhanVienBieuMau(congGiaLap, 5, 1, 99, () -> {}));
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
-            boolean[] ready = {false};
-            SwingUtilities.invokeAndWait(() -> ready[0] = form[0].isLoaded());
-            if (ready[0]) break;
+            boolean[] sanSang = {false};
+            SwingUtilities.invokeAndWait(() -> sanSang[0] = bieuMau[0].isLoaded());
+            if (sanSang[0]) break;
         }
 
         SwingUtilities.invokeAndWait(() -> {
-            assertTrue(form[0].isLoaded());
-            assertEquals("NV005", ((JTextField) form[0].getField("maNhanVien")).getText());
-            assertEquals("Nguyễn Văn", ((JTextField) form[0].getField("ho")).getText());
-            assertEquals("An", ((JTextField) form[0].getField("ten")).getText());
-            assertEquals("0909123456", ((JTextField) form[0].getField("soDienThoai")).getText());
+            assertTrue(bieuMau[0].isLoaded());
+            assertEquals("NV005", ((JTextField) bieuMau[0].getField("maNhanVien")).getText());
+            assertEquals("Nguyễn Văn", ((JTextField) bieuMau[0].getField("ho")).getText());
+            assertEquals("An", ((JTextField) bieuMau[0].getField("ten")).getText());
+            assertEquals("0909123456", ((JTextField) bieuMau[0].getField("soDienThoai")).getText());
 
-            ((JTextField) form[0].getField("soDienThoai")).setText("0988777666");
-            ((JTextField) form[0].getField("luongCoBan")).setText("15000000");
-            form[0].getSaveButton().doClick();
+            ((JTextField) bieuMau[0].getField("soDienThoai")).setText("0988777666");
+            ((JTextField) bieuMau[0].getField("luongCoBan")).setText("15000000");
+            bieuMau[0].getSaveButton().doClick();
         });
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
-            if (savedRef.get() != null) break;
+            if (daLuuThamChieu.get() != null) break;
         }
 
-        assertNotNull(savedRef.get());
-        assertEquals("0988777666", savedRef.get().soDienThoai());
-        assertEquals(0, new BigDecimal("15000000").compareTo(savedRef.get().luongCoBan()));
-        assertEquals(List.of(2), savedRef.get().roleIds());
-        assertEquals(List.of(10), savedRef.get().departmentIds());
+        assertNotNull(daLuuThamChieu.get());
+        assertEquals("0988777666", daLuuThamChieu.get().soDienThoai());
+        assertEquals(0, new BigDecimal("15000000").compareTo(daLuuThamChieu.get().luongCoBan()));
+        assertEquals(List.of(2), daLuuThamChieu.get().dsIdVaiTro());
+        assertEquals(List.of(10), daLuuThamChieu.get().dsIdKhoa());
     }
 
     @Test
     void createsEmployeeWithLegalContractAndBankProfileInTabbedForm() throws Exception {
         PhienThuNganKiemThu.login("ADMIN");
         AtomicReference<NhanSuReadPort.EmployeeDetail> createdRef = new AtomicReference<>();
-        NhanSuReadPort fakePort = new NhanSuReadPort() {
+        NhanSuReadPort congGiaLap = new NhanSuReadPort() {
             @Override public List<EmployeeRow> listEmployees(int facilityId) { return List.of(); }
             @Override public List<RoleOption> listRoles() {
                 return List.of(new RoleOption(2, "DOCTOR", "Bác sĩ"));
@@ -188,34 +188,34 @@ class NhanSuManHinhTest {
             @Override public List<PayrollRow> listPayroll(int periodId) { return List.of(); }
         };
 
-        CapNhatNhanVienHopThoai[] form = new CapNhatNhanVienHopThoai[1];
+        HoSoNhanVienBieuMau[] bieuMau = new HoSoNhanVienBieuMau[1];
         SwingUtilities.invokeAndWait(() ->
-                form[0] = new CapNhatNhanVienHopThoai(fakePort, 0, 1, 99, () -> {}));
+                bieuMau[0] = new HoSoNhanVienBieuMau(congGiaLap, 0, 1, 99, () -> {}));
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
-            boolean[] ready = {false};
-            SwingUtilities.invokeAndWait(() -> ready[0] = form[0].isLoaded());
-            if (ready[0]) break;
+            boolean[] sanSang = {false};
+            SwingUtilities.invokeAndWait(() -> sanSang[0] = bieuMau[0].isLoaded());
+            if (sanSang[0]) break;
         }
 
         SwingUtilities.invokeAndWait(() -> {
-            assertTrue(form[0].isLoaded());
-            ((JTextField) form[0].getField("maNhanVien")).setText("NV-NEW01");
-            ((JTextField) form[0].getField("ho")).setText("Trần Minh");
-            ((JTextField) form[0].getField("ten")).setText("Khôi");
-            ((JTextField) form[0].getField("soCccd")).setText("079091001234");
-            ((JTextField) form[0].getField("username")).setText("khoitm");
-            ((JPasswordField) form[0].getField("matKhauMoi")).setText("Secret123");
-            ((JTextField) form[0].getField("trinhDoChuyenMon")).setText("BS CKI");
-            ((JTextField) form[0].getField("chuyenKhoa")).setText("Nội tổng quát");
-            ((JComboBox<?>) form[0].getField("loaiHopDong")).setSelectedItem("Có thời hạn");
-            ((JTextField) form[0].getField("ngayHetHanCchn")).setText("31/12/2027");
-            ((JTextField) form[0].getField("soTaiKhoanNganHang")).setText("1903666888999");
-            ((JTextField) form[0].getField("tenNganHang")).setText("Vietcombank");
-            form[0].getRoleBoxes().get(0).setSelected(true);
-            form[0].getDeptBoxes().get(0).setSelected(true);
-            form[0].getSaveButton().doClick();
+            assertTrue(bieuMau[0].isLoaded());
+            ((JTextField) bieuMau[0].getField("maNhanVien")).setText("NV-NEW01");
+            ((JTextField) bieuMau[0].getField("ho")).setText("Trần Minh");
+            ((JTextField) bieuMau[0].getField("ten")).setText("Khôi");
+            ((JTextField) bieuMau[0].getField("soCccd")).setText("079091001234");
+            ((JTextField) bieuMau[0].getField("username")).setText("khoitm");
+            ((JPasswordField) bieuMau[0].getField("matKhauMoi")).setText("Secret123");
+            ((JTextField) bieuMau[0].getField("trinhDoChuyenMon")).setText("BS CKI");
+            ((JTextField) bieuMau[0].getField("chuyenKhoa")).setText("Nội tổng quát");
+            ((JComboBox<?>) bieuMau[0].getField("loaiHopDong")).setSelectedItem("Có thời hạn");
+            ((JTextField) bieuMau[0].getField("ngayHetHanCchn")).setText("31/12/2027");
+            ((JTextField) bieuMau[0].getField("soTaiKhoanNganHang")).setText("1903666888999");
+            ((JTextField) bieuMau[0].getField("tenNganHang")).setText("Vietcombank");
+            bieuMau[0].getRoleBoxes().get(0).setSelected(true);
+            bieuMau[0].getDeptBoxes().get(0).setSelected(true);
+            bieuMau[0].getSaveButton().doClick();
         });
 
         for (int i = 0; i < 100; i++) {
@@ -225,12 +225,12 @@ class NhanSuManHinhTest {
 
         assertNotNull(createdRef.get());
         assertEquals("NV-NEW01", createdRef.get().maNhanVien());
-        assertEquals("079091001234", createdRef.get().extra().soCccd());
-        assertEquals("BS CKI", createdRef.get().extra().trinhDoChuyenMon());
-        assertEquals("Có thời hạn", createdRef.get().extra().loaiHopDong());
-        assertEquals(LocalDate.of(2027, 12, 31), createdRef.get().extra().ngayHetHanCchn());
-        assertEquals("1903666888999", createdRef.get().extra().soTaiKhoanNganHang());
-        assertEquals(List.of(2), createdRef.get().roleIds());
-        assertEquals(List.of(10), createdRef.get().departmentIds());
+        assertEquals("079091001234", createdRef.get().boSung().soCccd());
+        assertEquals("BS CKI", createdRef.get().boSung().trinhDoChuyenMon());
+        assertEquals("Có thời hạn", createdRef.get().boSung().loaiHopDong());
+        assertEquals(LocalDate.of(2027, 12, 31), createdRef.get().boSung().ngayHetHanCchn());
+        assertEquals("1903666888999", createdRef.get().boSung().soTaiKhoanNganHang());
+        assertEquals(List.of(2), createdRef.get().dsIdVaiTro());
+        assertEquals(List.of(10), createdRef.get().dsIdKhoa());
     }
 }

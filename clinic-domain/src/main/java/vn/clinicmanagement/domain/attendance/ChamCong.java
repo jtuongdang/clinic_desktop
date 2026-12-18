@@ -6,8 +6,8 @@ import java.time.LocalDateTime;
 
 public class ChamCong extends BaseEntity<Integer> {
     private int maLichLamViec;
-    private LocalDateTime thoiGianCheckIn;
-    private LocalDateTime thoiGianCheckOut;
+    private LocalDateTime thoiGianGioVaoThanhVien;
+    private LocalDateTime thoiGianGioRaThanhVien;
     private TrangThaiChamCong trangThai = TrangThaiChamCong.CHUA_CHAM_CONG;
     private BigDecimal soGioLam = BigDecimal.ZERO;
     private BigDecimal soGioDiMuon = BigDecimal.ZERO;
@@ -16,10 +16,10 @@ public class ChamCong extends BaseEntity<Integer> {
     public ChamCong() {}
     public int getMaLichLamViec() { return maLichLamViec; }
     public void setMaLichLamViec(int maLichLamViec) { this.maLichLamViec = maLichLamViec; }
-    public LocalDateTime getThoiGianCheckIn() { return thoiGianCheckIn; }
-    public void setThoiGianCheckIn(LocalDateTime thoiGianCheckIn) { this.thoiGianCheckIn = thoiGianCheckIn; }
-    public LocalDateTime getThoiGianCheckOut() { return thoiGianCheckOut; }
-    public void setThoiGianCheckOut(LocalDateTime thoiGianCheckOut) { this.thoiGianCheckOut = thoiGianCheckOut; }
+    public LocalDateTime getThoiGianCheckIn() { return thoiGianGioVaoThanhVien; }
+    public void setThoiGianCheckIn(LocalDateTime thoiGianCheckIn) { this.thoiGianGioVaoThanhVien = thoiGianCheckIn; }
+    public LocalDateTime getThoiGianCheckOut() { return thoiGianGioRaThanhVien; }
+    public void setThoiGianCheckOut(LocalDateTime thoiGianCheckOut) { this.thoiGianGioRaThanhVien = thoiGianCheckOut; }
     public TrangThaiChamCong getTrangThai() { return trangThai; }
     public void setTrangThai(TrangThaiChamCong trangThai) { this.trangThai = trangThai; }
     public BigDecimal getSoGioLam() { return soGioLam; }

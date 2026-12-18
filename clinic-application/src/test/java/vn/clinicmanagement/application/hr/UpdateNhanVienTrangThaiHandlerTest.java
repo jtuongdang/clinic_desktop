@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.hr;
 
+import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanHanhDong;
+
 import vn.clinicmanagement.application.hr.update.UpdateNhanVienTrangThaiBienNhan;
 import vn.clinicmanagement.application.hr.update.UpdateNhanVienTrangThaiCommand;
 import vn.clinicmanagement.application.hr.update.UpdateNhanVienTrangThaiHandler;
@@ -11,41 +13,41 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UpdateNhanVienTrangThaiHandlerTest extends NhanSuHandlerTestHoTro {
     private UpdateNhanVienTrangThaiHandler handler() {
-        return new UpdateNhanVienTrangThaiHandler(employees, authorization, auditLog, transactions);
+        return new UpdateNhanVienTrangThaiHandler(cacNhanVienThanhVien, phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);
     }
 
     @Test
     void deactivatesEmployeeWithDeactivationAudit() {
-        employees.add(employee(1, "NV-1", "user", true));
+        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
 
-        KetQua<UpdateNhanVienTrangThaiBienNhan> result = handler().handle(
+        KetQua<UpdateNhanVienTrangThaiBienNhan> ketQua = handler().handle(
                 new UpdateNhanVienTrangThaiCommand(7, 1, false));
 
-        assertTrue(result.isSuccess());
-        assertFalse(employees.getById(1).orElseThrow().isHoatDong());
-        assertEquals(NhanSuKiemToanHanhDong.USER_DEACTIVATED, audits.get(0).action());
+        assertTrue(ketQua.isSuccess());
+        assertFalse(cacNhanVienThanhVien.getById(1).orElseThrow().isHoatDong());
+        assertEquals(NhanSuKiemToanHanhDong.USER_DEACTIVATED, cacKiemToan.get(0).hanhDong());
     }
 
     @Test
     void activatesEmployeeWithUpdateAudit() {
-        employees.add(employee(1, "NV-1", "user", false));
+        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", false));
 
-        KetQua<UpdateNhanVienTrangThaiBienNhan> result = handler().handle(
+        KetQua<UpdateNhanVienTrangThaiBienNhan> ketQua = handler().handle(
                 new UpdateNhanVienTrangThaiCommand(7, 1, true));
 
-        assertTrue(result.isSuccess());
-        assertTrue(employees.getById(1).orElseThrow().isHoatDong());
-        assertEquals(NhanSuKiemToanHanhDong.USER_UPDATED, audits.get(0).action());
+        assertTrue(ketQua.isSuccess());
+        assertTrue(cacNhanVienThanhVien.getById(1).orElseThrow().isHoatDong());
+        assertEquals(NhanSuKiemToanHanhDong.USER_UPDATED, cacKiemToan.get(0).hanhDong());
     }
 
     @Test
     void rejectsUnauthorisedStatusChange() {
-        employees.add(employee(1, "NV-1", "user", true));
-        authorized = false;
+        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        daCapQuyenThanhVien = false;
 
         assertEquals("HR_FORBIDDEN", handler().handle(new UpdateNhanVienTrangThaiCommand(7, 1, false))
-                .getError().orElseThrow().code());
-        assertTrue(employees.getById(1).orElseThrow().isHoatDong());
-        assertTrue(audits.isEmpty());
+                .getError().orElseThrow().ma());
+        assertTrue(cacNhanVienThanhVien.getById(1).orElseThrow().isHoatDong());
+        assertTrue(cacKiemToan.isEmpty());
     }
 }

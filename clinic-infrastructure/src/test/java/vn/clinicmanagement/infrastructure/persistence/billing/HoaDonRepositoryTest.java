@@ -30,262 +30,262 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HoaDonRepositoryTest {
-    private static final int INVOICE_ID = 71;
-    private static final int VISIT_ID = 18;
-    private static final int PATIENT_ID = 24;
-    private static final int FACILITY_ID = 3;
+    private static final int MA_HOA_DON = 71;
+    private static final int MA_LUOT_KHAM = 18;
+    private static final int MA_BENH_NHAN = 24;
+    private static final int MA_CO_SO = 3;
 
     @Test
     void saveInsertsAndUpdatesInvoiceWithItsLines() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        Persistence persistence = persistence(jdbc);
-        HoaDon invoice = invoice();
-        invoice.addChiTiet(line());
+        Persistence luuTru = persistence(jdbc);
+        HoaDon hoaDon = invoice();
+        hoaDon.addChiTiet(line());
 
-        assertSame(invoice, inTransaction(persistence, () -> persistence.repository.save(invoice)));
-        assertEquals(400, invoice.getId());
-        assertEquals(401, invoice.getChiTietHoaDons().get(0).getId());
-        assertEquals(400, invoice.getChiTietHoaDons().get(0).getMaHoaDon());
-        assertEquals(2, jdbc.statements.size());
-        assertTrue(jdbc.statements.get(0).sql.startsWith("INSERT INTO HoaDon"));
-        assertEquals("HD-SYNTH-71", jdbc.statements.get(0).bindings.get(1));
-        assertEquals(new BigDecimal("725.00"), jdbc.statements.get(0).bindings.get(6));
-        assertTrue(jdbc.statements.get(1).sql.startsWith("INSERT INTO ChiTietHoaDon"));
-        assertEquals(400, jdbc.statements.get(1).bindings.get(1));
+        assertSame(hoaDon, inTransaction(luuTru, () -> luuTru.repository.save(hoaDon)));
+        assertEquals(400, hoaDon.getId());
+        assertEquals(401, hoaDon.getChiTietHoaDons().get(0).getId());
+        assertEquals(400, hoaDon.getChiTietHoaDons().get(0).getMaHoaDon());
+        assertEquals(2, jdbc.cacCauLenh.size());
+        assertTrue(jdbc.cacCauLenh.get(0).sql.startsWith("INSERT INTO HoaDon"));
+        assertEquals("HD-SYNTH-71", jdbc.cacCauLenh.get(0).cacLienKetThanhVien.get(1));
+        assertEquals(new BigDecimal("725.00"), jdbc.cacCauLenh.get(0).cacLienKetThanhVien.get(6));
+        assertTrue(jdbc.cacCauLenh.get(1).sql.startsWith("INSERT INTO ChiTietHoaDon"));
+        assertEquals(400, jdbc.cacCauLenh.get(1).cacLienKetThanhVien.get(1));
 
-        invoice.setTongTien(new BigDecimal("800.00"));
-        invoice.getChiTietHoaDons().get(0).setDonGia(new BigDecimal("800.00"));
-        inTransaction(persistence, () -> persistence.repository.save(invoice));
-        assertEquals(1L, invoice.getVersion());
-        assertTrue(jdbc.statements.get(2).sql.startsWith("UPDATE HoaDon"));
-        assertTrue(jdbc.statements.get(3).sql.startsWith("UPDATE ChiTietHoaDon"));
-        assertEquals(401, jdbc.statements.get(3).bindings.get(16));
-        assertEquals(400, jdbc.statements.get(3).bindings.get(17));
-        assertEquals(new BigDecimal("800.00"), jdbc.statements.get(3).bindings.get(5));
-        assertEquals(401, invoice.getChiTietHoaDons().get(0).getId());
-        assertTrue(jdbc.statements.stream().noneMatch(item -> item.sql.startsWith("DELETE")));
+        hoaDon.setTongTien(new BigDecimal("800.00"));
+        hoaDon.getChiTietHoaDons().get(0).setDonGia(new BigDecimal("800.00"));
+        inTransaction(luuTru, () -> luuTru.repository.save(hoaDon));
+        assertEquals(1L, hoaDon.getVersion());
+        assertTrue(jdbc.cacCauLenh.get(2).sql.startsWith("UPDATE HoaDon"));
+        assertTrue(jdbc.cacCauLenh.get(3).sql.startsWith("UPDATE ChiTietHoaDon"));
+        assertEquals(401, jdbc.cacCauLenh.get(3).cacLienKetThanhVien.get(16));
+        assertEquals(400, jdbc.cacCauLenh.get(3).cacLienKetThanhVien.get(17));
+        assertEquals(new BigDecimal("800.00"), jdbc.cacCauLenh.get(3).cacLienKetThanhVien.get(5));
+        assertEquals(401, hoaDon.getChiTietHoaDons().get(0).getId());
+        assertTrue(jdbc.cacCauLenh.stream().noneMatch(item -> item.sql.startsWith("DELETE")));
     }
 
     @Test
     void invoiceLookupsHydrateLinesFromSyntheticRows() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.rowsByTable.put("HoaDon", List.of(invoiceRow()));
-        jdbc.rowsByTable.put("ChiTietHoaDon", List.of(lineRow()));
-        Persistence persistence = persistence(jdbc);
+        jdbc.bangCacDongTheo.put("HoaDon", List.of(invoiceRow()));
+        jdbc.bangCacDongTheo.put("ChiTietHoaDon", List.of(lineRow()));
+        Persistence luuTru = persistence(jdbc);
 
-        HoaDon byNumber = inTransaction(persistence,
-                () -> persistence.repository.getBySoHoaDon("HD-SYNTH-71")).orElseThrow();
-        HoaDon byVisit = inTransaction(persistence,
-                () -> persistence.repository.getByLuotKham(VISIT_ID)).orElseThrow();
-        List<HoaDon> byPatient = inTransaction(persistence,
-                () -> persistence.repository.getByBenhNhan(PATIENT_ID));
+        HoaDon soTheo = inTransaction(luuTru,
+                () -> luuTru.repository.getBySoHoaDon("HD-SYNTH-71")).orElseThrow();
+        HoaDon theoLuotKham = inTransaction(luuTru,
+                () -> luuTru.repository.getByLuotKham(MA_LUOT_KHAM)).orElseThrow();
+        List<HoaDon> theoBenhNhan = inTransaction(luuTru,
+                () -> luuTru.repository.getByBenhNhan(MA_BENH_NHAN));
 
-        assertEquals(INVOICE_ID, byNumber.getId());
-        assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, byNumber.getTrangThai());
-        assertEquals(1, byNumber.getChiTietHoaDons().size());
-        assertEquals("synthetic service", byNumber.getChiTietHoaDons().get(0).getMoTa());
-        assertSame(byNumber, byNumber.getChiTietHoaDons().get(0).getHoaDon());
-        assertEquals(INVOICE_ID, byVisit.getId());
-        assertEquals(1, byPatient.size());
-        assertEquals("HD-SYNTH-71", jdbc.statements.get(0).bindings.get(1));
-        assertTrue(jdbc.statements.get(0).sql.contains("soHoaDon=?"));
-        assertEquals(PATIENT_ID, jdbc.statements.get(4).bindings.get(1));
-        assertTrue(jdbc.statements.get(4).sql.contains("maBenhNhan=?"));
+        assertEquals(MA_HOA_DON, soTheo.getId());
+        assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, soTheo.getTrangThai());
+        assertEquals(1, soTheo.getChiTietHoaDons().size());
+        assertEquals("synthetic service", soTheo.getChiTietHoaDons().get(0).getMoTa());
+        assertSame(soTheo, soTheo.getChiTietHoaDons().get(0).getHoaDon());
+        assertEquals(MA_HOA_DON, theoLuotKham.getId());
+        assertEquals(1, theoBenhNhan.size());
+        assertEquals("HD-SYNTH-71", jdbc.cacCauLenh.get(0).cacLienKetThanhVien.get(1));
+        assertTrue(jdbc.cacCauLenh.get(0).sql.contains("soHoaDon=?"));
+        assertEquals(MA_BENH_NHAN, jdbc.cacCauLenh.get(4).cacLienKetThanhVien.get(1));
+        assertTrue(jdbc.cacCauLenh.get(4).sql.contains("maBenhNhan=?"));
     }
 
     @Test
     void receiptAndDebtWritesAndReadsUseSyntheticJdbcRows() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.rowsByTable.put("PhieuThu", List.of(receiptRow()));
-        jdbc.rowsByTable.put("CongNoBenhNhan", List.of(debtRow()));
-        Persistence persistence = persistence(jdbc);
-        PhieuThu receipt = new PhieuThu();
-        receipt.setMaHoaDon(INVOICE_ID);
-        receipt.setSoTien(new BigDecimal("125.00"));
-        receipt.setPhuongThuc(PhuongThucThanhToan.CHUYEN_KHOAN);
-        receipt.setNguoiThu(9);
-        receipt.setGhiChu("synthetic receipt");
-        CongNoBenhNhan debt = new CongNoBenhNhan();
-        debt.setMaHoaDon(INVOICE_ID);
-        debt.setMaBenhNhan(PATIENT_ID);
-        debt.setSoTienNo(new BigDecimal("600.00"));
-        debt.setSoTienDaTra(new BigDecimal("125.00"));
-        debt.setHanThanhToan(LocalDate.of(2026, 12, 1));
-        debt.setTrangThai(TrangThaiCongNo.DANG_NO);
+        jdbc.bangCacDongTheo.put("PhieuThu", List.of(receiptRow()));
+        jdbc.bangCacDongTheo.put("CongNoBenhNhan", List.of(debtRow()));
+        Persistence luuTru = persistence(jdbc);
+        PhieuThu phieuThu = new PhieuThu();
+        phieuThu.setMaHoaDon(MA_HOA_DON);
+        phieuThu.setSoTien(new BigDecimal("125.00"));
+        phieuThu.setPhuongThuc(PhuongThucThanhToan.CHUYEN_KHOAN);
+        phieuThu.setNguoiThu(9);
+        phieuThu.setGhiChu("synthetic receipt");
+        CongNoBenhNhan congNo = new CongNoBenhNhan();
+        congNo.setMaHoaDon(MA_HOA_DON);
+        congNo.setMaBenhNhan(MA_BENH_NHAN);
+        congNo.setSoTienNo(new BigDecimal("600.00"));
+        congNo.setSoTienDaTra(new BigDecimal("125.00"));
+        congNo.setHanThanhToan(LocalDate.of(2026, 12, 1));
+        congNo.setTrangThai(TrangThaiCongNo.DANG_NO);
 
-        inTransaction(persistence, () -> {
-            persistence.repository.savePhieuThu(receipt);
-            persistence.repository.saveCongNo(debt);
+        inTransaction(luuTru, () -> {
+            luuTru.repository.savePhieuThu(phieuThu);
+            luuTru.repository.saveCongNo(congNo);
             return null;
         });
-        List<PhieuThu> receipts = inTransaction(persistence,
-                () -> persistence.repository.getPhieuThuByHoaDon(INVOICE_ID));
-        var debtByInvoice = inTransaction(persistence,
-                () -> persistence.repository.getCongNoByHoaDon(INVOICE_ID)).orElseThrow();
-        List<CongNoBenhNhan> debtsByPatient = inTransaction(persistence,
-                () -> persistence.repository.getCongNoByBenhNhan(PATIENT_ID));
+        List<PhieuThu> cacPhieuThu = inTransaction(luuTru,
+                () -> luuTru.repository.getPhieuThuByHoaDon(MA_HOA_DON));
+        var congNoTheoHoaDon = inTransaction(luuTru,
+                () -> luuTru.repository.getCongNoByHoaDon(MA_HOA_DON)).orElseThrow();
+        List<CongNoBenhNhan> cacKhoanNoTheoBenhNhan = inTransaction(luuTru,
+                () -> luuTru.repository.getCongNoByBenhNhan(MA_BENH_NHAN));
 
-        assertEquals(400, receipt.getId());
-        assertEquals(401, debt.getId());
-        assertTrue(jdbc.statements.get(0).sql.startsWith("INSERT INTO PhieuThu"));
-        assertEquals("CHUYEN_KHOAN", jdbc.statements.get(0).bindings.get(4));
-        assertTrue(jdbc.statements.get(1).sql.startsWith("INSERT INTO CongNoBenhNhan"));
-        assertEquals(LocalDate.of(2026, 12, 1), jdbc.statements.get(1).bindings.get(5));
-        assertEquals(1, receipts.size());
-        assertEquals(PhuongThucThanhToan.CHUYEN_KHOAN, receipts.get(0).getPhuongThuc());
-        assertEquals(new BigDecimal("475.00"), debtByInvoice.getSoTienConLai());
-        assertEquals(1, debtsByPatient.size());
+        assertEquals(400, phieuThu.getId());
+        assertEquals(401, congNo.getId());
+        assertTrue(jdbc.cacCauLenh.get(0).sql.startsWith("INSERT INTO PhieuThu"));
+        assertEquals("CHUYEN_KHOAN", jdbc.cacCauLenh.get(0).cacLienKetThanhVien.get(4));
+        assertTrue(jdbc.cacCauLenh.get(1).sql.startsWith("INSERT INTO CongNoBenhNhan"));
+        assertEquals(LocalDate.of(2026, 12, 1), jdbc.cacCauLenh.get(1).cacLienKetThanhVien.get(5));
+        assertEquals(1, cacPhieuThu.size());
+        assertEquals(PhuongThucThanhToan.CHUYEN_KHOAN, cacPhieuThu.get(0).getPhuongThuc());
+        assertEquals(new BigDecimal("475.00"), congNoTheoHoaDon.getSoTienConLai());
+        assertEquals(1, cacKhoanNoTheoBenhNhan.size());
     }
 
     @Test
     void invalidInvoiceDoesNotAcquireJdbcConnection() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        HoaDon invoice = invoice();
-        invoice.setMaLuotKham(0);
+        HoaDon hoaDon = invoice();
+        hoaDon.setMaLuotKham(0);
 
-        assertThrows(IllegalArgumentException.class, () -> persistence(jdbc).repository.save(invoice));
-        assertTrue(jdbc.statements.isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> persistence(jdbc).repository.save(hoaDon));
+        assertTrue(jdbc.cacCauLenh.isEmpty());
     }
 
     private static HoaDon invoice() {
-        HoaDon invoice = new HoaDon();
-        invoice.setSoHoaDon("HD-SYNTH-71");
-        invoice.setMaLuotKham(VISIT_ID);
-        invoice.setMaBenhNhan(PATIENT_ID);
-        invoice.setMaCoSo(FACILITY_ID);
-        invoice.setNgayLap(LocalDateTime.of(2026, 11, 7, 9, 0));
-        invoice.setTongTien(new BigDecimal("725.00"));
-        invoice.setSoTienBaoHiemChiTra(new BigDecimal("100.00"));
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("625.00"));
-        invoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
-        return invoice;
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setSoHoaDon("HD-SYNTH-71");
+        hoaDon.setMaLuotKham(MA_LUOT_KHAM);
+        hoaDon.setMaBenhNhan(MA_BENH_NHAN);
+        hoaDon.setMaCoSo(MA_CO_SO);
+        hoaDon.setNgayLap(LocalDateTime.of(2026, 11, 7, 9, 0));
+        hoaDon.setTongTien(new BigDecimal("725.00"));
+        hoaDon.setSoTienBaoHiemChiTra(new BigDecimal("100.00"));
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("625.00"));
+        hoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+        return hoaDon;
     }
 
     private static ChiTietHoaDon line() {
-        ChiTietHoaDon line = new ChiTietHoaDon();
-        line.setLoaiDoiTuong("DICH_VU");
-        line.setMaDoiTuong(6);
-        line.setMoTa("synthetic service");
-        line.setSoLuong(BigDecimal.ONE);
-        line.setDonGia(new BigDecimal("725.00"));
-        return line;
+        ChiTietHoaDon dongChiTiet = new ChiTietHoaDon();
+        dongChiTiet.setLoaiDoiTuong("DICH_VU");
+        dongChiTiet.setMaDoiTuong(6);
+        dongChiTiet.setMoTa("synthetic service");
+        dongChiTiet.setSoLuong(BigDecimal.ONE);
+        dongChiTiet.setDonGia(new BigDecimal("725.00"));
+        return dongChiTiet;
     }
 
     private static Map<String, Object> invoiceRow() {
-        Map<String, Object> row = auditRow();
-        row.put("id", INVOICE_ID);
-        row.put("soHoaDon", "HD-SYNTH-71");
-        row.put("maLuotKham", VISIT_ID);
-        row.put("maBenhNhan", PATIENT_ID);
-        row.put("maCoSo", FACILITY_ID);
-        row.put("ngayLap", Timestamp.valueOf(LocalDateTime.of(2026, 11, 7, 9, 0)));
-        row.put("tongTien", new BigDecimal("725.00"));
-        row.put("soTienBaoHiemChiTra", new BigDecimal("100.00"));
-        row.put("soTienBenhNhanChiTra", new BigDecimal("625.00"));
-        row.put("daThanhToan", new BigDecimal("125.00"));
-        row.put("soTienTamUng", BigDecimal.ZERO);
-        row.put("soTienGiamGia", BigDecimal.ZERO);
-        row.put("chietKhauPhanTram", BigDecimal.ZERO);
-        row.put("lyDoGiamGia", null);
-        row.put("soTienHoanTra", BigDecimal.ZERO);
-        row.put("soHoaDonDienTu", null);
-        row.put("maTraCuuHddt", null);
-        row.put("trangThai", "THANH_TOAN_MOT_PHAN");
-        row.put("ghiChu", "synthetic");
-        return row;
+        Map<String, Object> dong = auditRow();
+        dong.put("id", MA_HOA_DON);
+        dong.put("soHoaDon", "HD-SYNTH-71");
+        dong.put("maLuotKham", MA_LUOT_KHAM);
+        dong.put("maBenhNhan", MA_BENH_NHAN);
+        dong.put("maCoSo", MA_CO_SO);
+        dong.put("ngayLap", Timestamp.valueOf(LocalDateTime.of(2026, 11, 7, 9, 0)));
+        dong.put("tongTien", new BigDecimal("725.00"));
+        dong.put("soTienBaoHiemChiTra", new BigDecimal("100.00"));
+        dong.put("soTienBenhNhanChiTra", new BigDecimal("625.00"));
+        dong.put("daThanhToan", new BigDecimal("125.00"));
+        dong.put("soTienTamUng", BigDecimal.ZERO);
+        dong.put("soTienGiamGia", BigDecimal.ZERO);
+        dong.put("chietKhauPhanTram", BigDecimal.ZERO);
+        dong.put("lyDoGiamGia", null);
+        dong.put("soTienHoanTra", BigDecimal.ZERO);
+        dong.put("soHoaDonDienTu", null);
+        dong.put("maTraCuuHddt", null);
+        dong.put("trangThai", "THANH_TOAN_MOT_PHAN");
+        dong.put("ghiChu", "synthetic");
+        return dong;
     }
 
     private static Map<String, Object> lineRow() {
-        Map<String, Object> row = auditRow();
-        row.put("id", 91);
-        row.put("maHoaDon", INVOICE_ID);
-        row.put("loaiDoiTuong", "DICH_VU");
-        row.put("maDoiTuong", 6);
-        row.put("moTa", "synthetic service");
-        row.put("soLuong", BigDecimal.ONE);
-        row.put("donGia", new BigDecimal("725.00"));
-        row.put("doiTuongThanhToan", "THU_PHI");
-        row.put("giaBHYT", BigDecimal.ZERO);
-        row.put("tyLeHuong", 0);
-        row.put("soTienBHYT", BigDecimal.ZERO);
-        row.put("soTienMienGiam", BigDecimal.ZERO);
-        row.put("soTienBenhNhan", new BigDecimal("725.00"));
-        return row;
+        Map<String, Object> dong = auditRow();
+        dong.put("id", 91);
+        dong.put("maHoaDon", MA_HOA_DON);
+        dong.put("loaiDoiTuong", "DICH_VU");
+        dong.put("maDoiTuong", 6);
+        dong.put("moTa", "synthetic service");
+        dong.put("soLuong", BigDecimal.ONE);
+        dong.put("donGia", new BigDecimal("725.00"));
+        dong.put("doiTuongThanhToan", "THU_PHI");
+        dong.put("giaBHYT", BigDecimal.ZERO);
+        dong.put("tyLeHuong", 0);
+        dong.put("soTienBHYT", BigDecimal.ZERO);
+        dong.put("soTienMienGiam", BigDecimal.ZERO);
+        dong.put("soTienBenhNhan", new BigDecimal("725.00"));
+        return dong;
     }
 
     private static Map<String, Object> receiptRow() {
-        Map<String, Object> row = auditRow();
-        row.put("id", 93);
-        row.put("maHoaDon", INVOICE_ID);
-        row.put("soTien", new BigDecimal("125.00"));
-        row.put("ngayThu", Timestamp.valueOf(LocalDateTime.of(2026, 11, 7, 10, 0)));
-        row.put("phuongThuc", "CHUYEN_KHOAN");
-        row.put("nguoiThu", 9);
-        row.put("ghiChu", "synthetic receipt");
-        return row;
+        Map<String, Object> dong = auditRow();
+        dong.put("id", 93);
+        dong.put("maHoaDon", MA_HOA_DON);
+        dong.put("soTien", new BigDecimal("125.00"));
+        dong.put("ngayThu", Timestamp.valueOf(LocalDateTime.of(2026, 11, 7, 10, 0)));
+        dong.put("phuongThuc", "CHUYEN_KHOAN");
+        dong.put("nguoiThu", 9);
+        dong.put("ghiChu", "synthetic receipt");
+        return dong;
     }
 
     private static Map<String, Object> debtRow() {
-        Map<String, Object> row = auditRow();
-        row.put("id", 94);
-        row.put("maHoaDon", INVOICE_ID);
-        row.put("maBenhNhan", PATIENT_ID);
-        row.put("soTienNo", new BigDecimal("600.00"));
-        row.put("soTienDaTra", new BigDecimal("125.00"));
-        row.put("hanThanhToan", java.sql.Date.valueOf(LocalDate.of(2026, 12, 1)));
-        row.put("trangThai", "DANG_NO");
-        return row;
+        Map<String, Object> dong = auditRow();
+        dong.put("id", 94);
+        dong.put("maHoaDon", MA_HOA_DON);
+        dong.put("maBenhNhan", MA_BENH_NHAN);
+        dong.put("soTienNo", new BigDecimal("600.00"));
+        dong.put("soTienDaTra", new BigDecimal("125.00"));
+        dong.put("hanThanhToan", java.sql.Date.valueOf(LocalDate.of(2026, 12, 1)));
+        dong.put("trangThai", "DANG_NO");
+        return dong;
     }
 
     private static Map<String, Object> auditRow() {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("version", 0L);
-        row.put("createdAt", Timestamp.valueOf(LocalDateTime.of(2026, 11, 7, 9, 0)));
-        row.put("createdBy", null);
-        row.put("updatedAt", null);
-        row.put("updatedBy", null);
-        row.put("isDeleted", false);
-        row.put("deletedAt", null);
-        row.put("deletedBy", null);
-        return row;
+        Map<String, Object> dong = new LinkedHashMap<>();
+        dong.put("version", 0L);
+        dong.put("createdAt", Timestamp.valueOf(LocalDateTime.of(2026, 11, 7, 9, 0)));
+        dong.put("createdBy", null);
+        dong.put("updatedAt", null);
+        dong.put("updatedBy", null);
+        dong.put("isDeleted", false);
+        dong.put("deletedAt", null);
+        dong.put("deletedBy", null);
+        return dong;
     }
 
     private static Persistence persistence(SyntheticJdbc jdbc) {
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        return new Persistence(transactions, new HoaDonRepository(connections));
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        return new Persistence(quanLyGiaoDich, new HoaDonRepository(nguonKetNoi));
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(Connection connection) {
         try {
-            Class<?> supplierType = Class.forName(
+            Class<?> loaiNhaCungCap = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
-            Object supplier = Proxy.newProxyInstance(supplierType.getClassLoader(), new Class<?>[]{supplierType},
+            Object nhaCungCap = Proxy.newProxyInstance(loaiNhaCungCap.getClassLoader(), new Class<?>[]{loaiNhaCungCap},
                     (proxy, method, args) -> connection);
-            Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(supplierType);
-            constructor.setAccessible(true);
-            return constructor.newInstance(supplier);
+            Constructor<JdbcGiaoDichQuanLy> hamKhoiTao = JdbcGiaoDichQuanLy.class
+                    .getDeclaredConstructor(loaiNhaCungCap);
+            hamKhoiTao.setAccessible(true);
+            return hamKhoiTao.newInstance(nhaCungCap);
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", exception);
         }
     }
 
     private static <T> T inTransaction(Persistence persistence, Supplier<T> operation) {
-        KetQua<T> result = persistence.transactions.inTransaction(() -> KetQua.success(operation.get()));
-        return result.valueOrThrow();
+        KetQua<T> ketQua = persistence.transactions.inTransaction(() -> KetQua.success(operation.get()));
+        return ketQua.valueOrThrow();
     }
 
     private record Persistence(JdbcGiaoDichQuanLy transactions, HoaDonRepository repository) {}
 
     private static final class SyntheticJdbc {
-        final List<RecordedStatement> statements = new ArrayList<>();
-        final Map<String, List<Map<String, Object>>> rowsByTable = new LinkedHashMap<>();
-        private int nextId = 400;
-        final Connection connection;
+        final List<RecordedStatement> cacCauLenh = new ArrayList<>();
+        final Map<String, List<Map<String, Object>>> bangCacDongTheo = new LinkedHashMap<>();
+        private int maKeTiepThanhVien = 400;
+        final Connection ketNoiThanhVien;
 
         SyntheticJdbc() {
-            connection = (Connection) Proxy.newProxyInstance(
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setAutoCommit", "commit", "rollback", "close" -> null;
@@ -299,26 +299,26 @@ class HoaDonRepositoryTest {
         }
 
         private PreparedStatement prepareStatement(String sql) {
-            RecordedStatement statement = new RecordedStatement(this, sql);
-            statements.add(statement);
-            return statement.preparedStatement;
+            RecordedStatement cauLenh = new RecordedStatement(this, sql);
+            cacCauLenh.add(cauLenh);
+            return cauLenh.lenhTruyVanThanhVien;
         }
 
         private List<Map<String, Object>> rowsFor(String sql) {
-            if (sql.contains("FROM ChiTietHoaDon")) return rowsByTable.getOrDefault("ChiTietHoaDon", List.of());
-            if (sql.contains("FROM PhieuThu")) return rowsByTable.getOrDefault("PhieuThu", List.of());
-            if (sql.contains("FROM CongNoBenhNhan")) return rowsByTable.getOrDefault("CongNoBenhNhan", List.of());
-            if (sql.contains("FROM HoaDon")) return rowsByTable.getOrDefault("HoaDon", List.of());
+            if (sql.contains("FROM ChiTietHoaDon")) return bangCacDongTheo.getOrDefault("ChiTietHoaDon", List.of());
+            if (sql.contains("FROM PhieuThu")) return bangCacDongTheo.getOrDefault("PhieuThu", List.of());
+            if (sql.contains("FROM CongNoBenhNhan")) return bangCacDongTheo.getOrDefault("CongNoBenhNhan", List.of());
+            if (sql.contains("FROM HoaDon")) return bangCacDongTheo.getOrDefault("HoaDon", List.of());
             throw new UnsupportedOperationException("Unexpected synthetic query: " + sql);
         }
 
         private ResultSet generatedKeyResultSet() {
-            int generated = nextId++;
-            int[] cursor = {-1};
+            int generated = maKeTiepThanhVien++;
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(), new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> ++cursor[0] == 0;
+                        case "next" -> ++conTro[0] == 0;
                         case "getInt" -> generated;
                         case "close" -> null;
                         default -> throw new UnsupportedOperationException(method.getName());
@@ -328,18 +328,18 @@ class HoaDonRepositoryTest {
 
     private static final class RecordedStatement {
         final String sql;
-        final Map<Integer, Object> bindings = new LinkedHashMap<>();
-        final PreparedStatement preparedStatement;
+        final Map<Integer, Object> cacLienKetThanhVien = new LinkedHashMap<>();
+        final PreparedStatement lenhTruyVanThanhVien;
         private final SyntheticJdbc jdbc;
 
         RecordedStatement(SyntheticJdbc jdbc, String sql) {
             this.jdbc = jdbc;
             this.sql = sql;
-            preparedStatement = (PreparedStatement) Proxy.newProxyInstance(
+            lenhTruyVanThanhVien = (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(), new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setBoolean", "setInt", "setLong", "setString", "setObject", "setBigDecimal", "setTimestamp" -> {
-                            bindings.put((Integer) args[0], args[1]);
+                            cacLienKetThanhVien.put((Integer) args[0], args[1]);
                             yield null;
                         }
                         case "executeQuery" -> sql.startsWith("SELECT")
@@ -354,18 +354,18 @@ class HoaDonRepositoryTest {
         }
 
         private ResultSet resultSet(List<Map<String, Object>> rows) {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(), new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> ++cursor[0] < rows.size();
-                        case "getInt" -> ((Number) currentRow(rows, cursor).get(args[0])).intValue();
-                        case "getLong" -> ((Number) currentRow(rows, cursor).get(args[0])).longValue();
-                        case "getBoolean" -> (Boolean) currentRow(rows, cursor).get(args[0]);
-                        case "getString" -> (String) currentRow(rows, cursor).get(args[0]);
-                        case "getObject", "getBigDecimal" -> currentRow(rows, cursor).get(args[0]);
-                        case "getTimestamp" -> (Timestamp) currentRow(rows, cursor).get(args[0]);
-                        case "getDate" -> (java.sql.Date) currentRow(rows, cursor).get(args[0]);
+                        case "next" -> ++conTro[0] < rows.size();
+                        case "getInt" -> ((Number) currentRow(rows, conTro).get(args[0])).intValue();
+                        case "getLong" -> ((Number) currentRow(rows, conTro).get(args[0])).longValue();
+                        case "getBoolean" -> (Boolean) currentRow(rows, conTro).get(args[0]);
+                        case "getString" -> (String) currentRow(rows, conTro).get(args[0]);
+                        case "getObject", "getBigDecimal" -> currentRow(rows, conTro).get(args[0]);
+                        case "getTimestamp" -> (Timestamp) currentRow(rows, conTro).get(args[0]);
+                        case "getDate" -> (java.sql.Date) currentRow(rows, conTro).get(args[0]);
                         case "close" -> null;
                         default -> throw new UnsupportedOperationException(method.getName());
                     });

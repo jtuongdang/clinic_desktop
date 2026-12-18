@@ -1,8 +1,7 @@
 package vn.clinicmanagement.desktop.modules.billing.dialogs;
 
-
-import vn.clinicmanagement.desktop.modules.print.billing.BaoCaoDoanhThuDichVuChiTietInHopThoai;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort;
+import vn.clinicmanagement.desktop.modules.print.thungan.doanhthu.BaoCaoDoanhThuDichVuChiTietInHopThoai;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -24,77 +23,77 @@ import java.util.List;
  * Tách riêng hoàn toàn khỏi TuyChonBaoCaoTheoDichVuHopThoai và gắn toàn bộ tùy chọn vào truy vấn clinicDb.
  */
 public final class TuyChonBaoCaoDichVuChiTietHopThoai extends JDialog {
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    private static final Color LINK_BLUE = new Color(0, 78, 178);
-    private static final Color CLEAR_RED = new Color(176, 40, 40);
+    private static final DateTimeFormatter NGAY_DINH_DANG = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DINH_DANG_NGAY_GIO = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final Color LIEN_KET_XANH_DUONG = new Color(0, 78, 178);
+    private static final Color XOA_DO = new Color(176, 40, 40);
 
-    private final QuanLyDoanhThuReadPort readPort;
+    private final QuanLyDoanhThuReadPort congDoc;
 
-    final JComboBox<String> searchByCombo = new JComboBox<>(new String[]{"Ngày tạo phiếu thu", "Ngày tiếp nhận", "Ngày lập hóa đơn"});
-    final JComboBox<String> recordCombo = new JComboBox<>(new String[]{"(Tất cả bệnh án)", "Nội trú", "Ngoại trú", "Khám bệnh"});
+    final JComboBox<String> cmpThuNganTuyChonBaoCaoTimKiemTheoHopChon = new JComboBox<>(new String[]{"Ngày tạo phiếu thu", "Ngày tiếp nhận", "Ngày lập hóa đơn"});
+    final JComboBox<String> cmpThuNganTuyChonBaoCaoBanGhiHopChon = new JComboBox<>(new String[]{"(Tất cả bệnh án)", "Nội trú", "Ngoại trú", "Khám bệnh"});
 
-    final JRadioButton rbFromTo = new JRadioButton("Từ ngày", true);
-    final JTextField fromField = new JTextField();
-    final JTextField toField = new JTextField();
-    final JRadioButton rbMonth = new JRadioButton("Tháng");
-    final JComboBox<String> monthCombo = new JComboBox<>();
-    final JComboBox<String> monthYearCombo = new JComboBox<>();
-    final JRadioButton rbQuarter = new JRadioButton("Quý");
-    final JComboBox<String> quarterCombo = new JComboBox<>(new String[]{"Quý I", "Quý II", "Quý III", "Quý IV"});
-    final JComboBox<String> quarterYearCombo = new JComboBox<>();
-    final JRadioButton rbOther = new JRadioButton("Khác");
+    final JRadioButton rdoThuNganTuyChonBaoCaoTuNgay = new JRadioButton("Từ ngày", true);
+    final JTextField txtThuNganTuyChonBaoCaoTuTruong = new JTextField();
+    final JTextField txtThuNganTuyChonBaoCaoDenTruong = new JTextField();
+    final JRadioButton rdoThuNganTuyChonBaoCaoThang = new JRadioButton("Tháng");
+    final JComboBox<String> cmpThuNganTuyChonBaoCaoThangHopChon = new JComboBox<>();
+    final JComboBox<String> cmpThuNganTuyChonBaoCaoThangNamHopChon = new JComboBox<>();
+    final JRadioButton rdoThuNganTuyChonBaoCaoQuy = new JRadioButton("Quý");
+    final JComboBox<String> cmpThuNganTuyChonBaoCaoQuyHopChon = new JComboBox<>(new String[]{"Quý I", "Quý II", "Quý III", "Quý IV"});
+    final JComboBox<String> cmpThuNganTuyChonBaoCaoQuyNamHopChon = new JComboBox<>();
+    final JRadioButton rdoThuNganTuyChonBaoCaoKhac = new JRadioButton("Khác");
 
-    final JRadioButton rbNoGroup = new JRadioButton("Không nhóm dữ liệu", true);
-    final JRadioButton rbGroupDate = new JRadioButton("Nhóm theo ngày");
-    final JRadioButton rbGroupOrderRoom = new JRadioButton("Nhóm theo phòng chỉ định");
-    final JRadioButton rbGroupExecRoom = new JRadioButton("Nhóm theo phòng thực hiện");
-    final JRadioButton rbGroupAcct = new JRadioButton("Nhóm theo nhóm tài khoản");
-    final JRadioButton rbGroupSvcType = new JRadioButton("Nhóm theo loại dịch vụ");
-    final JRadioButton rbGroupBhyt = new JRadioButton("Nhóm theo nhóm chi phí BHYT/loại dịch vụ");
+    final JRadioButton rdoThuNganTuyChonBaoCaoKhongNhomDuLieu = new JRadioButton("Không nhóm dữ liệu", true);
+    final JRadioButton rdoThuNganTuyChonBaoCaoNhomTheoNgay = new JRadioButton("Nhóm theo ngày");
+    final JRadioButton rdoThuNganTuyChonBaoCaoNhomTheoPhongChiDinh = new JRadioButton("Nhóm theo phòng chỉ định");
+    final JRadioButton rdoThuNganTuyChonBaoCaoNhomTheoPhongThucHien = new JRadioButton("Nhóm theo phòng thực hiện");
+    final JRadioButton rdoThuNganTuyChonBaoCaoNhomTheoNhomTaiKhoan = new JRadioButton("Nhóm theo nhóm tài khoản");
+    final JRadioButton rdoThuNganTuyChonBaoCaoNhomTheoLoaiDichVu = new JRadioButton("Nhóm theo loại dịch vụ");
+    final JRadioButton rdoThuNganTuyChonBaoCaoNhomTheoNhomChiPhi = new JRadioButton("Nhóm theo nhóm chi phí BHYT/loại dịch vụ");
 
-    final JCheckBox chkPatientDetail = new JCheckBox("Chi tiết bệnh nhân");
-    final JCheckBox chkMergeDiff = new JCheckBox("In gộp chênh lệch dịch vụ");
-    final JCheckBox chkContinue = new JCheckBox("Tiếp tục lấy báo cáo", true);
+    final JCheckBox chkThuNganTuyChonBaoCaoChiTietBenhNhan = new JCheckBox("Chi tiết bệnh nhân");
+    final JCheckBox chkThuNganTuyChonBaoCaoTrongGopChenhLechDich = new JCheckBox("In gộp chênh lệch dịch vụ");
+    final JCheckBox chkThuNganTuyChonBaoCaoTiepTucLayBaoCao = new JCheckBox("Tiếp tục lấy báo cáo", true);
 
-    private LocalDateTime customOtherFrom;
-    private LocalDateTime customOtherTo;
-    private final Map<String, String> activeFilters = new LinkedHashMap<>();
-    private final Map<String, JLabel> filterValueLabels = new LinkedHashMap<>();
+    private LocalDateTime tuyChinhKhacTu;
+    private LocalDateTime tuyChinhKhacTo;
+    private final Map<String, String> hoatDongCacBoLoc = new LinkedHashMap<>();
+    private final Map<String, JLabel> boLocGiaTriCacNhan = new LinkedHashMap<>();
 
     public TuyChonBaoCaoDichVuChiTietHopThoai(Window owner, QuanLyDoanhThuReadPort readPort,
                                                   String initialFrom, String initialTo) {
         super(owner, buildWindowTitle(), ModalityType.APPLICATION_MODAL);
-        this.readPort = readPort;
+        this.congDoc = readPort;
 
-        for (int m = 1; m <= 12; m++) monthCombo.addItem("Tháng " + m);
-        int curYear = LocalDate.now().getYear();
-        for (int y = curYear - 5; y <= curYear + 2; y++) {
-            monthYearCombo.addItem("Năm " + y);
-            quarterYearCombo.addItem("Năm " + y);
+        for (int m = 1; m <= 12; m++) cmpThuNganTuyChonBaoCaoThangHopChon.addItem("Tháng " + m);
+        int hienTaiNam = LocalDate.now().getYear();
+        for (int y = hienTaiNam - 5; y <= hienTaiNam + 2; y++) {
+            cmpThuNganTuyChonBaoCaoThangNamHopChon.addItem("Năm " + y);
+            cmpThuNganTuyChonBaoCaoQuyNamHopChon.addItem("Năm " + y);
         }
-        monthCombo.setSelectedIndex(LocalDate.now().getMonthValue() - 1);
-        monthYearCombo.setSelectedItem("Năm " + curYear);
-        quarterYearCombo.setSelectedItem("Năm " + curYear);
-        quarterCombo.setSelectedIndex((LocalDate.now().getMonthValue() - 1) / 3);
+        cmpThuNganTuyChonBaoCaoThangHopChon.setSelectedIndex(LocalDate.now().getMonthValue() - 1);
+        cmpThuNganTuyChonBaoCaoThangNamHopChon.setSelectedItem("Năm " + hienTaiNam);
+        cmpThuNganTuyChonBaoCaoQuyNamHopChon.setSelectedItem("Năm " + hienTaiNam);
+        cmpThuNganTuyChonBaoCaoQuyHopChon.setSelectedIndex((LocalDate.now().getMonthValue() - 1) / 3);
 
-        fromField.setText(initialFrom != null && !initialFrom.isBlank()
-                ? initialFrom : "00:00 " + LocalDate.now().minusDays(30).format(DATE_FMT));
-        toField.setText(initialTo != null && !initialTo.isBlank()
-                ? initialTo : "23:59 " + LocalDate.now().format(DATE_FMT));
+        txtThuNganTuyChonBaoCaoTuTruong.setText(initialFrom != null && !initialFrom.isBlank()
+                ? initialFrom : "00:00 " + LocalDate.now().minusDays(30).format(NGAY_DINH_DANG));
+        txtThuNganTuyChonBaoCaoDenTruong.setText(initialTo != null && !initialTo.isBlank()
+                ? initialTo : "23:59 " + LocalDate.now().format(NGAY_DINH_DANG));
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setLayout(new BorderLayout(0, 6));
         getContentPane().setBackground(new Color(245, 245, 245));
 
-        JPanel body = new JPanel();
-        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-        body.setOpaque(false);
-        body.setBorder(new EmptyBorder(6, 12, 4, 12));
-        body.add(buildTimePanel());
-        body.add(Box.createVerticalStrut(6));
-        body.add(buildOptionsPanel());
-        add(body, BorderLayout.CENTER);
+        JPanel pnlThuNganTuyChonBaoCaoThan = new JPanel();
+        pnlThuNganTuyChonBaoCaoThan.setLayout(new BoxLayout(pnlThuNganTuyChonBaoCaoThan, BoxLayout.Y_AXIS));
+        pnlThuNganTuyChonBaoCaoThan.setOpaque(false);
+        pnlThuNganTuyChonBaoCaoThan.setBorder(new EmptyBorder(6, 12, 4, 12));
+        pnlThuNganTuyChonBaoCaoThan.add(buildTimePanel());
+        pnlThuNganTuyChonBaoCaoThan.add(Box.createVerticalStrut(6));
+        pnlThuNganTuyChonBaoCaoThan.add(buildOptionsPanel());
+        add(pnlThuNganTuyChonBaoCaoThan, BorderLayout.CENTER);
         add(buildFooter(), BorderLayout.SOUTH);
 
         pack();
@@ -104,120 +103,120 @@ public final class TuyChonBaoCaoDichVuChiTietHopThoai extends JDialog {
 
     // Dựng thời gian khung
     private JPanel buildTimePanel() {
-        JPanel p = new JPanel(new GridBagLayout());
-        p.setOpaque(false);
-        p.setBorder(BorderFactory.createTitledBorder(
+        JPanel pnlThuNganTuyChonBaoCaoKhung = new JPanel(new GridBagLayout());
+        pnlThuNganTuyChonBaoCaoKhung.setOpaque(false);
+        pnlThuNganTuyChonBaoCaoKhung.setBorder(BorderFactory.createTitledBorder(
                 BorderFactory.createLineBorder(new Color(195, 198, 204)),
                 "Thời gian lấy báo cáo", TitledBorder.LEFT, TitledBorder.TOP,
-                UngDungPhongChu.SMALL, Color.DARK_GRAY));
+                UngDungPhongChu.NHO, Color.DARK_GRAY));
 
         ButtonGroup tg = new ButtonGroup();
-        for (JRadioButton rb : List.of(rbFromTo, rbMonth, rbQuarter, rbOther)) {
-            tg.add(rb);
-            rb.setOpaque(false);
-            rb.setFont(UngDungPhongChu.BODY);
+        for (JRadioButton rdoThuNganTuyChonBaoCaoLuaChon : List.of(rdoThuNganTuyChonBaoCaoTuNgay, rdoThuNganTuyChonBaoCaoThang, rdoThuNganTuyChonBaoCaoQuy, rdoThuNganTuyChonBaoCaoKhac)) {
+            tg.add(rdoThuNganTuyChonBaoCaoLuaChon);
+            rdoThuNganTuyChonBaoCaoLuaChon.setOpaque(false);
+            rdoThuNganTuyChonBaoCaoLuaChon.setFont(UngDungPhongChu.THAN);
         }
-        for (JComboBox<?> cb : List.of(searchByCombo, recordCombo, monthCombo, monthYearCombo, quarterCombo, quarterYearCombo)) {
-            cb.setFont(UngDungPhongChu.BODY);
-            cb.setPreferredSize(new Dimension(150, 22));
+        for (JComboBox<?> cboThuNganTuyChonBaoCaoLuaChon : List.of(cmpThuNganTuyChonBaoCaoTimKiemTheoHopChon, cmpThuNganTuyChonBaoCaoBanGhiHopChon, cmpThuNganTuyChonBaoCaoThangHopChon, cmpThuNganTuyChonBaoCaoThangNamHopChon, cmpThuNganTuyChonBaoCaoQuyHopChon, cmpThuNganTuyChonBaoCaoQuyNamHopChon)) {
+            cboThuNganTuyChonBaoCaoLuaChon.setFont(UngDungPhongChu.THAN);
+            cboThuNganTuyChonBaoCaoLuaChon.setPreferredSize(new Dimension(150, 22));
         }
-        fromField.setFont(UngDungPhongChu.BODY);
-        fromField.setPreferredSize(new Dimension(150, 22));
-        toField.setFont(UngDungPhongChu.BODY);
-        toField.setPreferredSize(new Dimension(150, 22));
+        txtThuNganTuyChonBaoCaoTuTruong.setFont(UngDungPhongChu.THAN);
+        txtThuNganTuyChonBaoCaoTuTruong.setPreferredSize(new Dimension(150, 22));
+        txtThuNganTuyChonBaoCaoDenTruong.setFont(UngDungPhongChu.THAN);
+        txtThuNganTuyChonBaoCaoDenTruong.setPreferredSize(new Dimension(150, 22));
 
         GridBagConstraints gc = new GridBagConstraints();
         gc.insets = new Insets(2, 6, 2, 6);
         gc.anchor = GridBagConstraints.WEST;
         gc.fill = GridBagConstraints.HORIZONTAL;
 
-        gc.gridy = 0; gc.gridx = 0; gc.weightx = 0; p.add(lbl("Tìm theo"), gc);
-        gc.gridx = 1; gc.weightx = 0.25; p.add(searchByCombo, gc);
-        gc.gridx = 2; gc.weightx = 0; p.add(lbl("Bệnh án"), gc);
-        gc.gridx = 3; gc.weightx = 0.25; p.add(recordCombo, gc);
-        gc.gridx = 4; gc.gridwidth = 2; gc.weightx = 0.5; p.add(Box.createHorizontalGlue(), gc);
+        gc.gridy = 0; gc.gridx = 0; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(lbl("Tìm theo"), gc);
+        gc.gridx = 1; gc.weightx = 0.25; pnlThuNganTuyChonBaoCaoKhung.add(cmpThuNganTuyChonBaoCaoTimKiemTheoHopChon, gc);
+        gc.gridx = 2; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(lbl("Bệnh án"), gc);
+        gc.gridx = 3; gc.weightx = 0.25; pnlThuNganTuyChonBaoCaoKhung.add(cmpThuNganTuyChonBaoCaoBanGhiHopChon, gc);
+        gc.gridx = 4; gc.gridwidth = 2; gc.weightx = 0.5; pnlThuNganTuyChonBaoCaoKhung.add(Box.createHorizontalGlue(), gc);
         gc.gridwidth = 1;
 
-        gc.gridy = 1; gc.gridx = 0; gc.weightx = 0; p.add(rbFromTo, gc);
-        gc.gridx = 1; gc.weightx = 0.25; p.add(fromField, gc);
-        gc.gridx = 2; gc.weightx = 0; p.add(lbl("Đến ngày"), gc);
-        gc.gridx = 3; gc.weightx = 0.25; p.add(toField, gc);
-        gc.gridx = 4; gc.weightx = 0.15; p.add(quickLink("Trong Ngày", () -> setRangeDays(0, 0)), gc);
-        gc.gridx = 5; gc.weightx = 0.15; p.add(quickLink("Hôm Qua", () -> setRangeDays(-1, -1)), gc);
+        gc.gridy = 1; gc.gridx = 0; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(rdoThuNganTuyChonBaoCaoTuNgay, gc);
+        gc.gridx = 1; gc.weightx = 0.25; pnlThuNganTuyChonBaoCaoKhung.add(txtThuNganTuyChonBaoCaoTuTruong, gc);
+        gc.gridx = 2; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(lbl("Đến ngày"), gc);
+        gc.gridx = 3; gc.weightx = 0.25; pnlThuNganTuyChonBaoCaoKhung.add(txtThuNganTuyChonBaoCaoDenTruong, gc);
+        gc.gridx = 4; gc.weightx = 0.15; pnlThuNganTuyChonBaoCaoKhung.add(quickLink("Trong Ngày", () -> setRangeDays(0, 0)), gc);
+        gc.gridx = 5; gc.weightx = 0.15; pnlThuNganTuyChonBaoCaoKhung.add(quickLink("Hôm Qua", () -> setRangeDays(-1, -1)), gc);
 
-        gc.gridy = 2; gc.gridx = 0; gc.weightx = 0; p.add(rbMonth, gc);
-        gc.gridx = 1; gc.weightx = 0.25; p.add(monthCombo, gc);
-        gc.gridx = 2; gc.weightx = 0; p.add(lbl("Năm"), gc);
-        gc.gridx = 3; gc.weightx = 0.25; p.add(monthYearCombo, gc);
-        gc.gridx = 4; gc.weightx = 0.15; p.add(quickLink("Trong Tuần", () -> {
-            LocalDate now = LocalDate.now();
-            setRange(now.with(DayOfWeek.MONDAY), now);
+        gc.gridy = 2; gc.gridx = 0; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(rdoThuNganTuyChonBaoCaoThang, gc);
+        gc.gridx = 1; gc.weightx = 0.25; pnlThuNganTuyChonBaoCaoKhung.add(cmpThuNganTuyChonBaoCaoThangHopChon, gc);
+        gc.gridx = 2; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(lbl("Năm"), gc);
+        gc.gridx = 3; gc.weightx = 0.25; pnlThuNganTuyChonBaoCaoKhung.add(cmpThuNganTuyChonBaoCaoThangNamHopChon, gc);
+        gc.gridx = 4; gc.weightx = 0.15; pnlThuNganTuyChonBaoCaoKhung.add(quickLink("Trong Tuần", () -> {
+            LocalDate hienTai = LocalDate.now();
+            setRange(hienTai.with(DayOfWeek.MONDAY), hienTai);
         }), gc);
-        gc.gridx = 5; gc.weightx = 0.15; p.add(quickLink("7 Ngày Gần Đây", () -> setRangeDays(-6, 0)), gc);
+        gc.gridx = 5; gc.weightx = 0.15; pnlThuNganTuyChonBaoCaoKhung.add(quickLink("7 Ngày Gần Đây", () -> setRangeDays(-6, 0)), gc);
 
-        gc.gridy = 3; gc.gridx = 0; gc.weightx = 0; p.add(rbQuarter, gc);
-        gc.gridx = 1; gc.weightx = 0.25; p.add(quarterCombo, gc);
-        gc.gridx = 2; gc.weightx = 0; p.add(lbl("Năm"), gc);
-        gc.gridx = 3; gc.weightx = 0.25; p.add(quarterYearCombo, gc);
-        gc.gridx = 4; gc.weightx = 0.15; p.add(quickLink("Trong Tháng", () -> {
-            LocalDate now = LocalDate.now();
-            setRange(now.withDayOfMonth(1), now);
+        gc.gridy = 3; gc.gridx = 0; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(rdoThuNganTuyChonBaoCaoQuy, gc);
+        gc.gridx = 1; gc.weightx = 0.25; pnlThuNganTuyChonBaoCaoKhung.add(cmpThuNganTuyChonBaoCaoQuyHopChon, gc);
+        gc.gridx = 2; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(lbl("Năm"), gc);
+        gc.gridx = 3; gc.weightx = 0.25; pnlThuNganTuyChonBaoCaoKhung.add(cmpThuNganTuyChonBaoCaoQuyNamHopChon, gc);
+        gc.gridx = 4; gc.weightx = 0.15; pnlThuNganTuyChonBaoCaoKhung.add(quickLink("Trong Tháng", () -> {
+            LocalDate hienTai = LocalDate.now();
+            setRange(hienTai.withDayOfMonth(1), hienTai);
         }), gc);
-        gc.gridx = 5; gc.weightx = 0.15; p.add(quickLink("30 Ngày Gần Đây", () -> setRangeDays(-29, 0)), gc);
+        gc.gridx = 5; gc.weightx = 0.15; pnlThuNganTuyChonBaoCaoKhung.add(quickLink("30 Ngày Gần Đây", () -> setRangeDays(-29, 0)), gc);
 
-        JLabel otherLink = quickLink("Chọn nhiều khoảng thời gian", this::pickOtherRange);
-        gc.gridy = 4; gc.gridx = 0; gc.weightx = 0; p.add(rbOther, gc);
-        gc.gridx = 1; gc.gridwidth = 3; p.add(otherLink, gc);
-        rbOther.addActionListener(e -> pickOtherRange());
+        JLabel lblThuNganTuyChonBaoCaoChonNhieuKhoangThoiGian = quickLink("Chọn nhiều khoảng thời gian", this::pickOtherRange);
+        gc.gridy = 4; gc.gridx = 0; gc.weightx = 0; pnlThuNganTuyChonBaoCaoKhung.add(rdoThuNganTuyChonBaoCaoKhac, gc);
+        gc.gridx = 1; gc.gridwidth = 3; pnlThuNganTuyChonBaoCaoKhung.add(lblThuNganTuyChonBaoCaoChonNhieuKhoangThoiGian, gc);
+        rdoThuNganTuyChonBaoCaoKhac.addActionListener(e -> pickOtherRange());
 
-        return p;
+        return pnlThuNganTuyChonBaoCaoKhung;
     }
 
     // Dựng các tùy chọn khung
     private JPanel buildOptionsPanel() {
-        JPanel p = new JPanel();
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setOpaque(false);
-        p.setBorder(BorderFactory.createTitledBorder(
+        JPanel pnlThuNganTuyChonBaoCaoKhung2 = new JPanel();
+        pnlThuNganTuyChonBaoCaoKhung2.setLayout(new BoxLayout(pnlThuNganTuyChonBaoCaoKhung2, BoxLayout.Y_AXIS));
+        pnlThuNganTuyChonBaoCaoKhung2.setOpaque(false);
+        pnlThuNganTuyChonBaoCaoKhung2.setBorder(BorderFactory.createTitledBorder(
                 BorderFactory.createLineBorder(new Color(195, 198, 204)),
                 "Tùy chọn", TitledBorder.LEFT, TitledBorder.TOP,
-                UngDungPhongChu.SMALL, Color.DARK_GRAY));
+                UngDungPhongChu.NHO, Color.DARK_GRAY));
 
         ButtonGroup grp = new ButtonGroup();
-        for (JRadioButton rb : List.of(rbNoGroup, rbGroupDate, rbGroupOrderRoom, rbGroupExecRoom,
-                rbGroupAcct, rbGroupSvcType, rbGroupBhyt)) {
-            grp.add(rb);
-            rb.setOpaque(false);
-            rb.setFont(UngDungPhongChu.BODY);
+        for (JRadioButton rdoThuNganTuyChonBaoCaoLuaChon2 : List.of(rdoThuNganTuyChonBaoCaoKhongNhomDuLieu, rdoThuNganTuyChonBaoCaoNhomTheoNgay, rdoThuNganTuyChonBaoCaoNhomTheoPhongChiDinh, rdoThuNganTuyChonBaoCaoNhomTheoPhongThucHien,
+                rdoThuNganTuyChonBaoCaoNhomTheoNhomTaiKhoan, rdoThuNganTuyChonBaoCaoNhomTheoLoaiDichVu, rdoThuNganTuyChonBaoCaoNhomTheoNhomChiPhi)) {
+            grp.add(rdoThuNganTuyChonBaoCaoLuaChon2);
+            rdoThuNganTuyChonBaoCaoLuaChon2.setOpaque(false);
+            rdoThuNganTuyChonBaoCaoLuaChon2.setFont(UngDungPhongChu.THAN);
         }
 
-        JPanel r1 = new JPanel(new GridLayout(1, 4, 8, 0));
-        r1.setOpaque(false);
-        r1.add(rbNoGroup);
-        r1.add(rbGroupDate);
-        r1.add(rbGroupOrderRoom);
-        r1.add(rbGroupExecRoom);
-        p.add(r1);
+        JPanel pnlThuNganTuyChonBaoCaoR1 = new JPanel(new GridLayout(1, 4, 8, 0));
+        pnlThuNganTuyChonBaoCaoR1.setOpaque(false);
+        pnlThuNganTuyChonBaoCaoR1.add(rdoThuNganTuyChonBaoCaoKhongNhomDuLieu);
+        pnlThuNganTuyChonBaoCaoR1.add(rdoThuNganTuyChonBaoCaoNhomTheoNgay);
+        pnlThuNganTuyChonBaoCaoR1.add(rdoThuNganTuyChonBaoCaoNhomTheoPhongChiDinh);
+        pnlThuNganTuyChonBaoCaoR1.add(rdoThuNganTuyChonBaoCaoNhomTheoPhongThucHien);
+        pnlThuNganTuyChonBaoCaoKhung2.add(pnlThuNganTuyChonBaoCaoR1);
 
-        JPanel r2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 2));
-        r2.setOpaque(false);
-        r2.add(rbGroupAcct);
-        r2.add(rbGroupSvcType);
-        r2.add(rbGroupBhyt);
-        p.add(r2);
+        JPanel pnlThuNganTuyChonBaoCaoR2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 2));
+        pnlThuNganTuyChonBaoCaoR2.setOpaque(false);
+        pnlThuNganTuyChonBaoCaoR2.add(rdoThuNganTuyChonBaoCaoNhomTheoNhomTaiKhoan);
+        pnlThuNganTuyChonBaoCaoR2.add(rdoThuNganTuyChonBaoCaoNhomTheoLoaiDichVu);
+        pnlThuNganTuyChonBaoCaoR2.add(rdoThuNganTuyChonBaoCaoNhomTheoNhomChiPhi);
+        pnlThuNganTuyChonBaoCaoKhung2.add(pnlThuNganTuyChonBaoCaoR2);
 
-        JPanel r3 = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 2));
-        r3.setOpaque(false);
-        chkPatientDetail.setOpaque(false);
-        chkPatientDetail.setFont(UngDungPhongChu.BODY);
-        chkMergeDiff.setOpaque(false);
-        chkMergeDiff.setFont(UngDungPhongChu.BODY);
-        r3.add(chkPatientDetail);
-        r3.add(chkMergeDiff);
-        p.add(r3);
-        p.add(Box.createVerticalStrut(4));
+        JPanel pnlThuNganTuyChonBaoCaoR3 = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 2));
+        pnlThuNganTuyChonBaoCaoR3.setOpaque(false);
+        chkThuNganTuyChonBaoCaoChiTietBenhNhan.setOpaque(false);
+        chkThuNganTuyChonBaoCaoChiTietBenhNhan.setFont(UngDungPhongChu.THAN);
+        chkThuNganTuyChonBaoCaoTrongGopChenhLechDich.setOpaque(false);
+        chkThuNganTuyChonBaoCaoTrongGopChenhLechDich.setFont(UngDungPhongChu.THAN);
+        pnlThuNganTuyChonBaoCaoR3.add(chkThuNganTuyChonBaoCaoChiTietBenhNhan);
+        pnlThuNganTuyChonBaoCaoR3.add(chkThuNganTuyChonBaoCaoTrongGopChenhLechDich);
+        pnlThuNganTuyChonBaoCaoKhung2.add(pnlThuNganTuyChonBaoCaoR3);
+        pnlThuNganTuyChonBaoCaoKhung2.add(Box.createVerticalStrut(4));
 
-        String[][] filterRows = {
+        String[][] cacDongBoLoc = {
                 {"ORDER_ROOM", "Lọc phòng chỉ định"},
                 {"EXEC_ROOM", "Lọc phòng thực hiện"},
                 {"SVC_GROUP", "Lọc nhóm - loại dịch vụ"},
@@ -232,175 +231,175 @@ public final class TuyChonBaoCaoDichVuChiTietHopThoai extends JDialog {
                 {"PATIENT_SUBJECT", "Lọc đối tượng BN"}
         };
 
-        JPanel grid = new JPanel(new GridBagLayout());
-        grid.setOpaque(false);
+        JPanel pnlThuNganTuyChonBaoCaoLuoi = new JPanel(new GridBagLayout());
+        pnlThuNganTuyChonBaoCaoLuoi.setOpaque(false);
         GridBagConstraints gc = new GridBagConstraints();
         gc.insets = new Insets(2, 6, 2, 6);
         gc.fill = GridBagConstraints.HORIZONTAL;
-        for (int i = 0; i < filterRows.length; i++) {
-            String key = filterRows[i][0];
-            String label = filterRows[i][1];
+        for (int i = 0; i < cacDongBoLoc.length; i++) {
+            String khoa = cacDongBoLoc[i][0];
+            String nhan = cacDongBoLoc[i][1];
 
-            JLabel pickLink = quickLink(label, () -> chooseFilter(key, label));
-            JLabel valLbl = new JLabel("---");
-            valLbl.setFont(UngDungPhongChu.SMALL);
-            valLbl.setForeground(CLEAR_RED);
-            filterValueLabels.put(key, valLbl);
+            JLabel lblThuNganTuyChonBaoCaoChonLienKet = quickLink(nhan, () -> chooseFilter(khoa, nhan));
+            JLabel lblThuNganTuyChonBaoCaoGiaTriNhan = new JLabel("---");
+            lblThuNganTuyChonBaoCaoGiaTriNhan.setFont(UngDungPhongChu.NHO);
+            lblThuNganTuyChonBaoCaoGiaTriNhan.setForeground(XOA_DO);
+            boLocGiaTriCacNhan.put(khoa, lblThuNganTuyChonBaoCaoGiaTriNhan);
 
-            JLabel clearLink = new JLabel("<html><u>Bỏ (X)</u></html>");
-            clearLink.setFont(UngDungPhongChu.SMALL);
-            clearLink.setForeground(CLEAR_RED);
-            clearLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            clearLink.addMouseListener(new java.awt.event.MouseAdapter() {
+            JLabel lblThuNganTuyChonBaoCaoBo = new JLabel("<html><u>Bỏ (X)</u></html>");
+            lblThuNganTuyChonBaoCaoBo.setFont(UngDungPhongChu.NHO);
+            lblThuNganTuyChonBaoCaoBo.setForeground(XOA_DO);
+            lblThuNganTuyChonBaoCaoBo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            lblThuNganTuyChonBaoCaoBo.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override public void mouseClicked(java.awt.event.MouseEvent e) {
-                    activeFilters.remove(key);
-                    valLbl.setText("---");
+                    hoatDongCacBoLoc.remove(khoa);
+                    lblThuNganTuyChonBaoCaoGiaTriNhan.setText("---");
                 }
             });
 
             gc.gridy = i;
-            gc.gridx = 0; gc.weightx = 0.28; grid.add(pickLink, gc);
-            gc.gridx = 1; gc.weightx = 0.62; grid.add(valLbl, gc);
-            gc.gridx = 2; gc.weightx = 0.10; gc.anchor = GridBagConstraints.EAST; grid.add(clearLink, gc);
+            gc.gridx = 0; gc.weightx = 0.28; pnlThuNganTuyChonBaoCaoLuoi.add(lblThuNganTuyChonBaoCaoChonLienKet, gc);
+            gc.gridx = 1; gc.weightx = 0.62; pnlThuNganTuyChonBaoCaoLuoi.add(lblThuNganTuyChonBaoCaoGiaTriNhan, gc);
+            gc.gridx = 2; gc.weightx = 0.10; gc.anchor = GridBagConstraints.EAST; pnlThuNganTuyChonBaoCaoLuoi.add(lblThuNganTuyChonBaoCaoBo, gc);
             gc.anchor = GridBagConstraints.WEST;
         }
-        p.add(grid);
-        return p;
+        pnlThuNganTuyChonBaoCaoKhung2.add(pnlThuNganTuyChonBaoCaoLuoi);
+        return pnlThuNganTuyChonBaoCaoKhung2;
     }
 
     // Dựng phần chân
     private JPanel buildFooter() {
-        JPanel footer = new JPanel(new BorderLayout());
-        footer.setOpaque(false);
-        footer.setBorder(new EmptyBorder(4, 12, 8, 12));
+        JPanel pnlThuNganTuyChonBaoCaoChanTrang = new JPanel(new BorderLayout());
+        pnlThuNganTuyChonBaoCaoChanTrang.setOpaque(false);
+        pnlThuNganTuyChonBaoCaoChanTrang.setBorder(new EmptyBorder(4, 12, 8, 12));
 
-        chkContinue.setOpaque(false);
-        chkContinue.setFont(UngDungPhongChu.BODY);
-        chkContinue.setForeground(new Color(180, 0, 0));
-        footer.add(chkContinue, BorderLayout.WEST);
+        chkThuNganTuyChonBaoCaoTiepTucLayBaoCao.setOpaque(false);
+        chkThuNganTuyChonBaoCaoTiepTucLayBaoCao.setFont(UngDungPhongChu.THAN);
+        chkThuNganTuyChonBaoCaoTiepTucLayBaoCao.setForeground(new Color(180, 0, 0));
+        pnlThuNganTuyChonBaoCaoChanTrang.add(chkThuNganTuyChonBaoCaoTiepTucLayBaoCao, BorderLayout.WEST);
 
-        JButton okBtn = new JButton("✓ OK");
-        okBtn.setFont(UngDungPhongChu.BODY_BOLD);
-        okBtn.setForeground(new Color(0, 110, 60));
-        okBtn.setPreferredSize(new Dimension(92, 30));
-        okBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        okBtn.addActionListener(e -> runReport());
-        getRootPane().setDefaultButton(okBtn);
-        footer.add(okBtn, BorderLayout.EAST);
-        return footer;
+        JButton btnThuNganTuyChonBaoCaoDongY = new JButton("✓ OK");
+        btnThuNganTuyChonBaoCaoDongY.setFont(UngDungPhongChu.THAN_DAM);
+        btnThuNganTuyChonBaoCaoDongY.setForeground(new Color(0, 110, 60));
+        btnThuNganTuyChonBaoCaoDongY.setPreferredSize(new Dimension(92, 30));
+        btnThuNganTuyChonBaoCaoDongY.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnThuNganTuyChonBaoCaoDongY.addActionListener(e -> chayThuNganBaoCaoChiTietDichVu());
+        getRootPane().setDefaultButton(btnThuNganTuyChonBaoCaoDongY);
+        pnlThuNganTuyChonBaoCaoChanTrang.add(btnThuNganTuyChonBaoCaoDongY, BorderLayout.EAST);
+        return pnlThuNganTuyChonBaoCaoChanTrang;
     }
 
     // Chọn khác khoảng thời gian
     private void pickOtherRange() {
-        String input = JOptionPane.showInputDialog(this,
+        String dauVao = JOptionPane.showInputDialog(this,
                 "Nhập khoảng thời gian (vd: 00:00 01/11/2026 - 23:59 30/11/2026):",
-                fromField.getText() + " - " + toField.getText());
-        if (input == null || !input.contains("-")) return;
-        String[] parts = input.split("-", 2);
-        customOtherFrom = parseDt(parts[0], LocalDate.now().minusDays(30).atStartOfDay());
-        customOtherTo = parseDt(parts[1], LocalDate.now().atTime(23, 59, 59));
-        rbOther.setSelected(true);
+                txtThuNganTuyChonBaoCaoTuTruong.getText() + " - " + txtThuNganTuyChonBaoCaoDenTruong.getText());
+        if (dauVao == null || !dauVao.contains("-")) return;
+        String[] cacPhan = dauVao.split("-", 2);
+        tuyChinhKhacTu = parseDt(cacPhan[0], LocalDate.now().minusDays(30).atStartOfDay());
+        tuyChinhKhacTo = parseDt(cacPhan[1], LocalDate.now().atTime(23, 59, 59));
+        rdoThuNganTuyChonBaoCaoKhac.setSelected(true);
     }
 
     // Chọn bộ lọc
     private void chooseFilter(String key, String title) {
-        var ctx = KhamBenhPhienNguCanh.current();
-        int facilityId = ctx == null ? 1 : ctx.facilityId();
-        List<String> options = new ArrayList<>();
+        var nguCanh = KhamBenhPhienNguCanh.current();
+        int maCoSo = nguCanh == null ? 1 : nguCanh.idCoSo();
+        List<String> tuyChon = new ArrayList<>();
         try {
-            options.addAll(readPort.listService019FilterValues(facilityId, key));
+            tuyChon.addAll(congDoc.layGiaTriLocDichVu019(maCoSo, key));
         } catch (RuntimeException ex) {
             JOptionPane.showMessageDialog(this, "Không tải được danh sách lọc: " + ex.getMessage(), title, JOptionPane.ERROR_MESSAGE);
             return;
         }
-        if (options.isEmpty()) {
-            if ("PATIENT_SUBJECT".equals(key)) options.addAll(List.of("BHYT", "THU_PHI", "DICH_VU_YEU_CAU"));
-            else if ("BHYT_GROUP".equals(key)) options.addAll(List.of("Trong danh mục BHYT", "Ngoài danh mục / Thu phí"));
+        if (tuyChon.isEmpty()) {
+            if ("PATIENT_SUBJECT".equals(key)) tuyChon.addAll(List.of("BHYT", "THU_PHI", "DICH_VU_YEU_CAU"));
+            else if ("BHYT_GROUP".equals(key)) tuyChon.addAll(List.of("Trong danh mục BHYT", "Ngoài danh mục / Thu phí"));
         }
 
-        if (options.isEmpty()) {
+        if (tuyChon.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Chưa có dữ liệu cho \"" + title + "\".", title, JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        Object chosen = JOptionPane.showInputDialog(this, title + ":", title, JOptionPane.PLAIN_MESSAGE,
-                null, options.toArray(), options.get(0));
-        if (chosen instanceof String val) {
-            activeFilters.put(key, val);
-            filterValueLabels.get(key).setText(val);
+        Object daChon = JOptionPane.showInputDialog(this, title + ":", title, JOptionPane.PLAIN_MESSAGE,
+                null, tuyChon.toArray(), tuyChon.get(0));
+        if (daChon instanceof String val) {
+            hoatDongCacBoLoc.put(key, val);
+            boLocGiaTriCacNhan.get(key).setText(val);
         }
     }
 
     // Chạy báo cáo
-    private void runReport() {
-        LocalDateTime[] range = resolveDateRange();
-        var ctx = KhamBenhPhienNguCanh.current();
-        int facilityId = ctx == null ? 1 : ctx.facilityId();
+    private void chayThuNganBaoCaoChiTietDichVu() {
+        LocalDateTime[] khoang = resolveDateRange();
+        var nguCanh = KhamBenhPhienNguCanh.current();
+        int maCoSo = nguCanh == null ? 1 : nguCanh.idCoSo();
 
-        List<QuanLyDoanhThuReadPort.Service019RawRow> raw;
+        List<QuanLyDoanhThuReadPort.Service019RawRow> tho;
         try {
-            raw = readPort.listService019Report(facilityId, searchByCombo.getSelectedIndex(), range[0], range[1]);
+            tho = congDoc.layBaoCaoDichVu019(maCoSo, cmpThuNganTuyChonBaoCaoTimKiemTheoHopChon.getSelectedIndex(), khoang[0], khoang[1]);
         } catch (RuntimeException ex) {
             JOptionPane.showMessageDialog(this, "Không tải được báo cáo doanh thu dịch vụ chi tiết: " + ex.getMessage(),
                     "Báo Cáo Doanh Thu Theo Dịch Vụ Chi Tiết (019)", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        List<BaoCaoDoanhThuDichVuChiTietInHopThoai.DetailedServiceRow> rows = new ArrayList<>();
-        String rec = Objects.toString(recordCombo.getSelectedItem(), "");
-        for (var r : raw) {
-            String hinhThuc = r.treatmentType().toUpperCase(Locale.ROOT);
-            String dangKy = r.examType().toUpperCase(Locale.ROOT);
+        List<BaoCaoDoanhThuDichVuChiTietInHopThoai.DetailedServiceRow> cacDong = new ArrayList<>();
+        String rec = Objects.toString(cmpThuNganTuyChonBaoCaoBanGhiHopChon.getSelectedItem(), "");
+        for (var r : tho) {
+            String hinhThuc = r.loaiDieuTri().toUpperCase(Locale.ROOT);
+            String dangKy = r.loaiKham().toUpperCase(Locale.ROOT);
             if ("Nội trú".equals(rec) && !hinhThuc.contains("NOI_TRU")) continue;
             if ("Ngoại trú".equals(rec) && hinhThuc.contains("NOI_TRU")) continue;
             if ("Khám bệnh".equals(rec) && !dangKy.contains("KHAM") && !dangKy.contains("KHÁM")) continue;
 
-            if (activeFilters.containsKey("ORDER_ROOM") && !activeFilters.get("ORDER_ROOM").equals(r.roomName())) continue;
-            if (activeFilters.containsKey("EXEC_ROOM") && !activeFilters.get("EXEC_ROOM").equals(r.roomName())) continue;
-            if (activeFilters.containsKey("SVC_GROUP") && !activeFilters.get("SVC_GROUP").equals(r.groupType())) continue;
-            if (activeFilters.containsKey("SERVICE") && !activeFilters.get("SERVICE").equals(r.serviceName())) continue;
-            if (activeFilters.containsKey("DRUG_SUPPLY") && !activeFilters.get("DRUG_SUPPLY").equals(r.serviceName())) continue;
-            if (activeFilters.containsKey("ACCT_GROUP") && !activeFilters.get("ACCT_GROUP").equals(r.serviceSubject())) continue;
-            if (activeFilters.containsKey("SVC_SUBJECT") && !r.serviceSubject().toUpperCase(Locale.ROOT).contains(activeFilters.get("SVC_SUBJECT"))) continue;
-            if (activeFilters.containsKey("RECEIPT_BOOK") && !activeFilters.get("RECEIPT_BOOK").equals(r.receiptBook())) continue;
-            if (activeFilters.containsKey("CASHIER") && !activeFilters.get("CASHIER").equals(r.cashierName())) continue;
-            if (activeFilters.containsKey("ORDER_DOCTOR") && !activeFilters.get("ORDER_DOCTOR").equals(r.performer())) continue;
-            if (activeFilters.containsKey("PATIENT_SUBJECT") && !r.patientSubject().toUpperCase(Locale.ROOT).contains(activeFilters.get("PATIENT_SUBJECT"))) continue;
-            if (activeFilters.containsKey("BHYT_GROUP")) {
-                boolean bhyt = r.serviceSubject().toUpperCase(Locale.ROOT).contains("BHYT");
-                if ("Trong danh mục BHYT".equals(activeFilters.get("BHYT_GROUP")) && !bhyt) continue;
-                if ("Ngoài danh mục / Thu phí".equals(activeFilters.get("BHYT_GROUP")) && bhyt) continue;
+            if (hoatDongCacBoLoc.containsKey("ORDER_ROOM") && !hoatDongCacBoLoc.get("ORDER_ROOM").equals(r.tenPhong())) continue;
+            if (hoatDongCacBoLoc.containsKey("EXEC_ROOM") && !hoatDongCacBoLoc.get("EXEC_ROOM").equals(r.tenPhong())) continue;
+            if (hoatDongCacBoLoc.containsKey("SVC_GROUP") && !hoatDongCacBoLoc.get("SVC_GROUP").equals(r.loaiNhom())) continue;
+            if (hoatDongCacBoLoc.containsKey("SERVICE") && !hoatDongCacBoLoc.get("SERVICE").equals(r.tenDichVu())) continue;
+            if (hoatDongCacBoLoc.containsKey("DRUG_SUPPLY") && !hoatDongCacBoLoc.get("DRUG_SUPPLY").equals(r.tenDichVu())) continue;
+            if (hoatDongCacBoLoc.containsKey("ACCT_GROUP") && !hoatDongCacBoLoc.get("ACCT_GROUP").equals(r.doiTuongDichVu())) continue;
+            if (hoatDongCacBoLoc.containsKey("SVC_SUBJECT") && !r.doiTuongDichVu().toUpperCase(Locale.ROOT).contains(hoatDongCacBoLoc.get("SVC_SUBJECT"))) continue;
+            if (hoatDongCacBoLoc.containsKey("RECEIPT_BOOK") && !hoatDongCacBoLoc.get("RECEIPT_BOOK").equals(r.soPhieuThu())) continue;
+            if (hoatDongCacBoLoc.containsKey("CASHIER") && !hoatDongCacBoLoc.get("CASHIER").equals(r.tenThuNgan())) continue;
+            if (hoatDongCacBoLoc.containsKey("ORDER_DOCTOR") && !hoatDongCacBoLoc.get("ORDER_DOCTOR").equals(r.nguoiThucHien())) continue;
+            if (hoatDongCacBoLoc.containsKey("PATIENT_SUBJECT") && !r.doiTuongBenhNhan().toUpperCase(Locale.ROOT).contains(hoatDongCacBoLoc.get("PATIENT_SUBJECT"))) continue;
+            if (hoatDongCacBoLoc.containsKey("BHYT_GROUP")) {
+                boolean bhyt = r.doiTuongDichVu().toUpperCase(Locale.ROOT).contains("BHYT");
+                if ("Trong danh mục BHYT".equals(hoatDongCacBoLoc.get("BHYT_GROUP")) && !bhyt) continue;
+                if ("Ngoài danh mục / Thu phí".equals(hoatDongCacBoLoc.get("BHYT_GROUP")) && bhyt) continue;
             }
 
-            String outerGroup = rbGroupDate.isSelected() ? r.dateStr()
-                    : (rbGroupOrderRoom.isSelected() || rbGroupExecRoom.isSelected()) ? r.roomName()
-                    : rbGroupAcct.isSelected() ? r.serviceSubject()
-                    : rbGroupSvcType.isSelected() ? formatGroupLabel(r.groupType())
-                    : rbGroupBhyt.isSelected() ? (r.serviceSubject().toUpperCase(Locale.ROOT).contains("BHYT") ? "BHYT" : "Thu phí") + " / " + formatGroupLabel(r.groupType())
+            String nhomBenNgoai = rdoThuNganTuyChonBaoCaoNhomTheoNgay.isSelected() ? r.ngayDangChu()
+                    : (rdoThuNganTuyChonBaoCaoNhomTheoPhongChiDinh.isSelected() || rdoThuNganTuyChonBaoCaoNhomTheoPhongThucHien.isSelected()) ? r.tenPhong()
+                    : rdoThuNganTuyChonBaoCaoNhomTheoNhomTaiKhoan.isSelected() ? r.doiTuongDichVu()
+                    : rdoThuNganTuyChonBaoCaoNhomTheoLoaiDichVu.isSelected() ? formatGroupLabel(r.loaiNhom())
+                    : rdoThuNganTuyChonBaoCaoNhomTheoNhomChiPhi.isSelected() ? (r.doiTuongDichVu().toUpperCase(Locale.ROOT).contains("BHYT") ? "BHYT" : "Thu phí") + " / " + formatGroupLabel(r.loaiNhom())
                     : "(Không nhóm dữ liệu)";
 
-            rows.add(new BaoCaoDoanhThuDichVuChiTietInHopThoai.DetailedServiceRow(
-                    outerGroup,
-                    formatGroupLabel(r.groupType()),
-                    r.serviceName(),
-                    r.patientName(),
-                    r.performer(),
-                    r.qty(),
-                    r.unitPrice(),
-                    r.amount(),
-                    r.discount(),
-                    r.patientPay(),
-                    r.paid()
+            cacDong.add(new BaoCaoDoanhThuDichVuChiTietInHopThoai.DetailedServiceRow(
+                    nhomBenNgoai,
+                    formatGroupLabel(r.loaiNhom()),
+                    r.tenDichVu(),
+                    r.tenBenhNhan(),
+                    r.nguoiThucHien(),
+                    r.soLuong(),
+                    r.donGia(),
+                    r.soTien(),
+                    r.giamGia(),
+                    r.soTienBenhNhanTra(),
+                    r.daThanhToan()
             ));
         }
 
         new BaoCaoDoanhThuDichVuChiTietInHopThoai(
                 this,
-                rows,
-                chkPatientDetail.isSelected(),
-                chkMergeDiff.isSelected(),
-                range[0],
-                range[1]).setVisible(true);
-        if (!chkContinue.isSelected()) dispose();
+                cacDong,
+                chkThuNganTuyChonBaoCaoChiTietBenhNhan.isSelected(),
+                chkThuNganTuyChonBaoCaoTrongGopChenhLechDich.isSelected(),
+                khoang[0],
+                khoang[1]).setVisible(true);
+        if (!chkThuNganTuyChonBaoCaoTiepTucLayBaoCao.isSelected()) dispose();
     }
 
     // Định dạng nhóm nhãn
@@ -416,25 +415,25 @@ public final class TuyChonBaoCaoDichVuChiTietHopThoai extends JDialog {
 
     // Xác định ngày khoảng thời gian
     private LocalDateTime[] resolveDateRange() {
-        if (rbOther.isSelected() && customOtherFrom != null && customOtherTo != null) {
-            return new LocalDateTime[]{customOtherFrom, customOtherTo};
+        if (rdoThuNganTuyChonBaoCaoKhac.isSelected() && tuyChinhKhacTu != null && tuyChinhKhacTo != null) {
+            return new LocalDateTime[]{tuyChinhKhacTu, tuyChinhKhacTo};
         }
-        if (rbMonth.isSelected()) {
-            int m = monthCombo.getSelectedIndex() + 1;
-            int y = parseYear((String) monthYearCombo.getSelectedItem());
-            LocalDate start = LocalDate.of(y, m, 1);
-            return new LocalDateTime[]{start.atStartOfDay(), start.withDayOfMonth(start.lengthOfMonth()).atTime(23, 59, 59)};
+        if (rdoThuNganTuyChonBaoCaoThang.isSelected()) {
+            int m = cmpThuNganTuyChonBaoCaoThangHopChon.getSelectedIndex() + 1;
+            int y = parseYear((String) cmpThuNganTuyChonBaoCaoThangNamHopChon.getSelectedItem());
+            LocalDate batDau = LocalDate.of(y, m, 1);
+            return new LocalDateTime[]{batDau.atStartOfDay(), batDau.withDayOfMonth(batDau.lengthOfMonth()).atTime(23, 59, 59)};
         }
-        if (rbQuarter.isSelected()) {
-            int q = quarterCombo.getSelectedIndex();
-            int y = parseYear((String) quarterYearCombo.getSelectedItem());
-            LocalDate start = LocalDate.of(y, q * 3 + 1, 1);
-            LocalDate end = start.plusMonths(2);
-            return new LocalDateTime[]{start.atStartOfDay(), end.withDayOfMonth(end.lengthOfMonth()).atTime(23, 59, 59)};
+        if (rdoThuNganTuyChonBaoCaoQuy.isSelected()) {
+            int q = cmpThuNganTuyChonBaoCaoQuyHopChon.getSelectedIndex();
+            int y = parseYear((String) cmpThuNganTuyChonBaoCaoQuyNamHopChon.getSelectedItem());
+            LocalDate batDau = LocalDate.of(y, q * 3 + 1, 1);
+            LocalDate ketThuc = batDau.plusMonths(2);
+            return new LocalDateTime[]{batDau.atStartOfDay(), ketThuc.withDayOfMonth(ketThuc.lengthOfMonth()).atTime(23, 59, 59)};
         }
         return new LocalDateTime[]{
-                parseDt(fromField.getText(), LocalDate.now().minusDays(30).atStartOfDay()),
-                parseDt(toField.getText(), LocalDate.now().atTime(23, 59, 59))
+                parseDt(txtThuNganTuyChonBaoCaoTuTruong.getText(), LocalDate.now().minusDays(30).atStartOfDay()),
+                parseDt(txtThuNganTuyChonBaoCaoDenTruong.getText(), LocalDate.now().atTime(23, 59, 59))
         };
     }
 
@@ -446,46 +445,46 @@ public final class TuyChonBaoCaoDichVuChiTietHopThoai extends JDialog {
 
     // Phân tích dt
     private static LocalDateTime parseDt(String s, LocalDateTime fallback) {
-        try { return LocalDateTime.parse(s == null ? "" : s.trim(), DT_FMT); }
+        try { return LocalDateTime.parse(s == null ? "" : s.trim(), DINH_DANG_NGAY_GIO); }
         catch (DateTimeParseException ex) { return fallback; }
     }
 
     // Gán khoảng thời gian số ngày
     private void setRangeDays(int startOffset, int endOffset) {
-        LocalDate today = LocalDate.now();
-        setRange(today.plusDays(startOffset), today.plusDays(endOffset));
+        LocalDate homNay = LocalDate.now();
+        setRange(homNay.plusDays(startOffset), homNay.plusDays(endOffset));
     }
 
     // Gán khoảng thời gian
     private void setRange(LocalDate start, LocalDate end) {
-        rbFromTo.setSelected(true);
-        fromField.setText("00:00 " + start.format(DATE_FMT));
-        toField.setText("23:59 " + end.format(DATE_FMT));
+        rdoThuNganTuyChonBaoCaoTuNgay.setSelected(true);
+        txtThuNganTuyChonBaoCaoTuTruong.setText("00:00 " + start.format(NGAY_DINH_DANG));
+        txtThuNganTuyChonBaoCaoDenTruong.setText("23:59 " + end.format(NGAY_DINH_DANG));
     }
 
     // Xử lý nhanh link
     private static JLabel quickLink(String text, Runnable action) {
-        JLabel l = new JLabel("<html><u>" + text + "</u></html>");
-        l.setFont(UngDungPhongChu.BODY);
-        l.setForeground(LINK_BLUE);
-        l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        l.addMouseListener(new java.awt.event.MouseAdapter() {
+        JLabel lblThuNganTuyChonBaoCaoThongTin2 = new JLabel("<html><u>" + text + "</u></html>");
+        lblThuNganTuyChonBaoCaoThongTin2.setFont(UngDungPhongChu.THAN);
+        lblThuNganTuyChonBaoCaoThongTin2.setForeground(LIEN_KET_XANH_DUONG);
+        lblThuNganTuyChonBaoCaoThongTin2.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        lblThuNganTuyChonBaoCaoThongTin2.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { action.run(); }
         });
-        return l;
+        return lblThuNganTuyChonBaoCaoThongTin2;
     }
 
     // Xử lý lbl
     private static JLabel lbl(String text) {
-        JLabel l = new JLabel(text);
-        l.setFont(UngDungPhongChu.BODY);
-        return l;
+        JLabel lblThuNganTuyChonBaoCaoThongTin = new JLabel(text);
+        lblThuNganTuyChonBaoCaoThongTin.setFont(UngDungPhongChu.THAN);
+        return lblThuNganTuyChonBaoCaoThongTin;
     }
 
     // Dựng cửa sổ tiêu đề
     private static String buildWindowTitle() {
-        String user = Objects.toString(NguoiDungPhien.getInstance().getFullName(), "").trim();
-        if (user.isEmpty()) user = "Quản Trị Hệ Thống";
-        return "JTuongTech - Tùy Chọn Báo Cáo   --- Người đăng nhập : " + user + " ---";
+        String nguoiDung = Objects.toString(NguoiDungPhien.getInstance().getFullName(), "").trim();
+        if (nguoiDung.isEmpty()) nguoiDung = "Quản Trị Hệ Thống";
+        return "Tùy chọn — " + BaoCaoDoanhThuDichVuChiTietInHopThoai.TIEU_DE + " — Người đăng nhập: " + nguoiDung;
     }
 }

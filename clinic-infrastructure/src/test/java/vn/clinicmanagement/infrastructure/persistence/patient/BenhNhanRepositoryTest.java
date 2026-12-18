@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BenhNhanRepositoryTest {
-    private static final List<String> REGISTRATION_COLUMNS = List.of(
+    private static final List<String> CAC_COT_DANG_KY = List.of(
             "ho", "ten", "ngaySinh", "gioiTinh", "dienThoai", "email", "soCCCD", "diaChi",
             "nguoiLienHeTen", "nguoiLienHeDienThoai", "noiSinh", "soNhaThonPho", "ngayCapCCCD",
             "noiCapCCCD", "noiLamViec");
@@ -34,83 +34,83 @@ class BenhNhanRepositoryTest {
     @Test
     void selectMapsEveryApprovedPatientRegistrationField() {
         RegistrationJdbc jdbc = new RegistrationJdbc();
-        jdbc.selectRow = registrationRow();
-        Persistence persistence = persistence(jdbc);
+        jdbc.dongChonThanhVien = registrationRow();
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<BenhNhan> result = persistence.transactions.inTransaction(
-                () -> KetQua.success(persistence.repository.getById(17).orElseThrow()));
+        KetQua<BenhNhan> ketQua = luuTru.transactions.inTransaction(
+                () -> KetQua.success(luuTru.repository.getById(17).orElseThrow()));
 
-        assertTrue(result.isSuccess());
+        assertTrue(ketQua.isSuccess());
         assertSelectedRegistrationColumns(jdbc.sql);
-        assertRegistrationFields(result.getValue().orElseThrow());
+        assertRegistrationFields(ketQua.getValue().orElseThrow());
     }
 
     @Test
     void insertAndUpdateBindEveryApprovedPatientRegistrationField() {
         RegistrationJdbc jdbc = new RegistrationJdbc();
-        Persistence persistence = persistence(jdbc);
-        BenhNhan patient = syntheticRegistrationPatient();
+        Persistence luuTru = persistence(jdbc);
+        BenhNhan benhNhan = syntheticRegistrationPatient();
 
-        KetQua<Integer> insertResult = persistence.transactions.inTransaction(() -> {
-            persistence.repository.add(patient);
-            return KetQua.success(patient.getId());
+        KetQua<Integer> ketQuaChen = luuTru.transactions.inTransaction(() -> {
+            luuTru.repository.add(benhNhan);
+            return KetQua.success(benhNhan.getId());
         });
 
-        assertTrue(insertResult.isSuccess());
-        assertEquals(77, insertResult.getValue().orElseThrow());
+        assertTrue(ketQuaChen.isSuccess());
+        assertEquals(77, ketQuaChen.getValue().orElseThrow());
         assertSelectedRegistrationColumns(jdbc.sql);
-        assertInsertRegistrationBindings(jdbc.parameters);
+        assertInsertRegistrationBindings(jdbc.cacThamSoThanhVien);
 
-        patient.setId(17);
-        patient.setVersion(3L);
-        KetQua<Integer> updateResult = persistence.transactions.inTransaction(() -> {
-            persistence.repository.update(patient);
-            return KetQua.success(patient.getVersion().intValue());
+        benhNhan.setId(17);
+        benhNhan.setVersion(3L);
+        KetQua<Integer> ketQuaCapNhat = luuTru.transactions.inTransaction(() -> {
+            luuTru.repository.update(benhNhan);
+            return KetQua.success(benhNhan.getVersion().intValue());
         });
 
-        assertTrue(updateResult.isSuccess());
-        assertEquals(4, updateResult.getValue().orElseThrow());
+        assertTrue(ketQuaCapNhat.isSuccess());
+        assertEquals(4, ketQuaCapNhat.getValue().orElseThrow());
         assertSelectedRegistrationColumns(jdbc.sql);
-        assertUpdateRegistrationBindings(jdbc.parameters);
+        assertUpdateRegistrationBindings(jdbc.cacThamSoThanhVien);
     }
 
     @Test
     void successfulDeleteAdvancesDatabaseAndEntityVersionsOnce() {
         SyntheticJdbc jdbc = new SyntheticJdbc(7);
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        BenhNhanRepository repository = new BenhNhanRepository(
-                new JdbcConnectionProvider(transactions));
-        BenhNhan patient = new BenhNhan();
-        patient.setId(17);
-        patient.setVersion(7L);
-        patient.setDeletedBy(4);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        BenhNhanRepository khoLuuTru = new BenhNhanRepository(
+                new JdbcConnectionProvider(quanLyGiaoDich));
+        BenhNhan benhNhan = new BenhNhan();
+        benhNhan.setId(17);
+        benhNhan.setVersion(7L);
+        benhNhan.setDeletedBy(4);
 
-        KetQua<Integer> result = transactions.inTransaction(() -> {
-            repository.delete(patient);
+        KetQua<Integer> ketQua = quanLyGiaoDich.inTransaction(() -> {
+            khoLuuTru.delete(benhNhan);
             return KetQua.success(1);
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, result.getValue().orElseThrow());
-        assertEquals(8L, jdbc.databaseVersion);
-        assertEquals(8L, patient.getVersion());
-        assertTrue(jdbc.databaseDeleted);
-        assertTrue(patient.isDeleted());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, ketQua.getValue().orElseThrow());
+        assertEquals(8L, jdbc.phienBanCsdl);
+        assertEquals(8L, benhNhan.getVersion());
+        assertTrue(jdbc.daXoaKhoiCsdl);
+        assertTrue(benhNhan.isDeleted());
     }
 
     @Test
     void staleDeleteLeavesDatabaseAndEntityStateUnchanged() {
         SyntheticJdbc jdbc = new SyntheticJdbc(9);
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        BenhNhanRepository repository = new BenhNhanRepository(
-                new JdbcConnectionProvider(transactions));
-        BenhNhan patient = new BenhNhan();
-        patient.setId(17);
-        patient.setVersion(8L);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        BenhNhanRepository khoLuuTru = new BenhNhanRepository(
+                new JdbcConnectionProvider(quanLyGiaoDich));
+        BenhNhan benhNhan = new BenhNhan();
+        benhNhan.setId(17);
+        benhNhan.setVersion(8L);
 
-        KetQua<Integer> result = transactions.inTransaction(() -> {
+        KetQua<Integer> ketQua = quanLyGiaoDich.inTransaction(() -> {
             try {
-                repository.delete(patient);
+                khoLuuTru.delete(benhNhan);
                 throw new AssertionError("Expected stale-version conflict.");
             } catch (IllegalStateException conflict) {
                 assertEquals("Hồ sơ đã thay đổi hoặc không còn tồn tại.", conflict.getMessage());
@@ -118,12 +118,12 @@ class BenhNhanRepositoryTest {
             }
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(0, result.getValue().orElseThrow());
-        assertEquals(9L, jdbc.databaseVersion);
-        assertFalse(jdbc.databaseDeleted);
-        assertEquals(8L, patient.getVersion());
-        assertFalse(patient.isDeleted());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(0, ketQua.getValue().orElseThrow());
+        assertEquals(9L, jdbc.phienBanCsdl);
+        assertFalse(jdbc.daXoaKhoiCsdl);
+        assertEquals(8L, benhNhan.getVersion());
+        assertFalse(benhNhan.isDeleted());
     }
 
     @Test
@@ -162,117 +162,117 @@ class BenhNhanRepositoryTest {
 
     @Test
     void mapsOnlyTheActiveCccdIndexViolationWithoutLeakingTheDuplicateValue() {
-        for (int errorCode : new int[]{2601, 2627}) {
-            SQLException sqlException = new SQLException(
+        for (int maLoi : new int[]{2601, 2627}) {
+            SQLException sqlNgoaiLe = new SQLException(
                     "Cannot insert duplicate key row with unique index 'UX_BenhNhan_Active_CCCD'. "
                             + "The duplicate key value is (CCCD:synthetic-cccd-value).",
-                    "23000", errorCode);
+                    "23000", maLoi);
 
-            RuntimeException failure = BenhNhanRepository.persistenceFailure(sqlException);
+            RuntimeException thatBai = BenhNhanRepository.persistenceFailure(sqlNgoaiLe);
 
-            assertInstanceOf(BenhNhanDinhDanhXungDotNgoaiLe.class, failure);
-            assertNull(failure.getCause());
-            assertTrue(failure.getMessage().contains("Định danh"));
-            assertFalse(failure.getMessage().contains("synthetic-cccd-value"));
+            assertInstanceOf(BenhNhanDinhDanhXungDotNgoaiLe.class, thatBai);
+            assertNull(thatBai.getCause());
+            assertTrue(thatBai.getMessage().contains("Định danh"));
+            assertFalse(thatBai.getMessage().contains("synthetic-cccd-value"));
         }
     }
 
     @Test
     void doesNotMapOtherSqlServerUniqueKeysToDuplicateCccd() {
-        for (int errorCode : new int[]{2601, 2627}) {
-            SQLException sqlException = new SQLException(
+        for (int maLoi : new int[]{2601, 2627}) {
+            SQLException sqlNgoaiLe = new SQLException(
                     "Cannot insert duplicate key row with unique index 'UX_BenhNhan_MaBenhNhanFormat'. "
                             + "The duplicate key value is (synthetic-patient-code).",
-                    "23000", errorCode);
+                    "23000", maLoi);
 
-            RuntimeException failure = BenhNhanRepository.persistenceFailure(sqlException);
+            RuntimeException thatBai = BenhNhanRepository.persistenceFailure(sqlNgoaiLe);
 
-            assertFalse(failure instanceof BenhNhanDinhDanhXungDotNgoaiLe);
-            assertInstanceOf(IllegalStateException.class, failure);
-            assertTrue(failure.getCause() == sqlException);
+            assertFalse(thatBai instanceof BenhNhanDinhDanhXungDotNgoaiLe);
+            assertInstanceOf(IllegalStateException.class, thatBai);
+            assertTrue(thatBai.getCause() == sqlNgoaiLe);
         }
     }
 
     @Test
     void doesNotMapDuplicateCodesWithoutTheCccdIndexName() {
-        SQLException sqlException = new SQLException("Duplicate key: synthetic-value", "23000", 2601);
+        SQLException sqlNgoaiLe = new SQLException("Duplicate key: synthetic-value", "23000", 2601);
 
-        RuntimeException failure = BenhNhanRepository.persistenceFailure(sqlException);
+        RuntimeException thatBai = BenhNhanRepository.persistenceFailure(sqlNgoaiLe);
 
-        assertFalse(failure instanceof BenhNhanDinhDanhXungDotNgoaiLe);
-        assertInstanceOf(IllegalStateException.class, failure);
+        assertFalse(thatBai instanceof BenhNhanDinhDanhXungDotNgoaiLe);
+        assertInstanceOf(IllegalStateException.class, thatBai);
     }
 
     @Test
     void keepsNonDuplicateSqlErrorsAsPersistenceFailures() {
-        SQLException sqlException = new SQLException("Synthetic database failure", "42000", 102);
+        SQLException sqlNgoaiLe = new SQLException("Synthetic database failure", "42000", 102);
 
-        RuntimeException failure = BenhNhanRepository.persistenceFailure(sqlException);
+        RuntimeException thatBai = BenhNhanRepository.persistenceFailure(sqlNgoaiLe);
 
-        assertInstanceOf(IllegalStateException.class, failure);
-        assertTrue(failure.getCause() == sqlException);
+        assertInstanceOf(IllegalStateException.class, thatBai);
+        assertTrue(thatBai.getCause() == sqlNgoaiLe);
     }
 
     private static Persistence persistence(RegistrationJdbc jdbc) {
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        BenhNhanRepository repository = new BenhNhanRepository(
-                new JdbcConnectionProvider(transactions));
-        return new Persistence(transactions, repository);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        BenhNhanRepository khoLuuTru = new BenhNhanRepository(
+                new JdbcConnectionProvider(quanLyGiaoDich));
+        return new Persistence(quanLyGiaoDich, khoLuuTru);
     }
 
     private static Map<String, Object> registrationRow() {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", 17);
-        row.put("ho", "Synthetic Nguyen");
-        row.put("ten", "An");
-        row.put("ngaySinh", Date.valueOf("1992-04-15"));
-        row.put("gioiTinh", "F");
-        row.put("dienThoai", "synthetic-phone-01");
-        row.put("email", "synthetic.person@example.invalid");
-        row.put("soCCCD", "synthetic-cccd-01");
-        row.put("diaChi", "Synthetic address");
-        row.put("nguoiLienHeTen", "Synthetic contact");
-        row.put("nguoiLienHeDienThoai", "synthetic-contact-phone-01");
-        row.put("noiSinh", "Synthetic birthplace");
-        row.put("soNhaThonPho", "Synthetic street");
-        row.put("ngayCapCCCD", null);
-        row.put("noiCapCCCD", "Synthetic issuing office");
-        row.put("noiLamViec", "Synthetic workplace");
-        row.put("version", 3L);
-        row.put("createdAt", null);
-        row.put("createdBy", null);
-        row.put("updatedAt", null);
-        row.put("updatedBy", null);
-        row.put("isDeleted", false);
-        row.put("deletedAt", null);
-        row.put("deletedBy", null);
-        return row;
+        Map<String, Object> dong = new LinkedHashMap<>();
+        dong.put("id", 17);
+        dong.put("ho", "Synthetic Nguyen");
+        dong.put("ten", "An");
+        dong.put("ngaySinh", Date.valueOf("1992-04-15"));
+        dong.put("gioiTinh", "F");
+        dong.put("dienThoai", "synthetic-phone-01");
+        dong.put("email", "synthetic.person@example.invalid");
+        dong.put("soCCCD", "synthetic-cccd-01");
+        dong.put("diaChi", "Synthetic address");
+        dong.put("nguoiLienHeTen", "Synthetic contact");
+        dong.put("nguoiLienHeDienThoai", "synthetic-contact-phone-01");
+        dong.put("noiSinh", "Synthetic birthplace");
+        dong.put("soNhaThonPho", "Synthetic street");
+        dong.put("ngayCapCCCD", null);
+        dong.put("noiCapCCCD", "Synthetic issuing office");
+        dong.put("noiLamViec", "Synthetic workplace");
+        dong.put("version", 3L);
+        dong.put("createdAt", null);
+        dong.put("createdBy", null);
+        dong.put("updatedAt", null);
+        dong.put("updatedBy", null);
+        dong.put("isDeleted", false);
+        dong.put("deletedAt", null);
+        dong.put("deletedBy", null);
+        return dong;
     }
 
     private static BenhNhan syntheticRegistrationPatient() {
-        BenhNhan patient = new BenhNhan();
-        patient.setHo("Synthetic Nguyen");
-        patient.setTen("An");
-        patient.setNgaySinh(LocalDate.of(1992, 4, 15));
-        patient.setGioiTinh(vn.clinicmanagement.domain.common.enums.GioiTinh.F);
-        patient.setDienThoai(" synthetic-phone-01 ");
-        patient.setEmail("synthetic.person@example.invalid");
-        patient.setSoCCCD(" synthetic-cccd-01 ");
-        patient.setDiaChi("Synthetic address");
-        patient.setNguoiLienHeTen("Synthetic contact");
-        patient.setNguoiLienHeDienThoai("synthetic-contact-phone-01");
-        patient.setNoiSinh("Synthetic birthplace");
-        patient.setSoNhaThonPho("Synthetic street");
-        patient.setNgayCapCCCD(null);
-        patient.setNoiCapCCCD("Synthetic issuing office");
-        patient.setNoiLamViec("Synthetic workplace");
-        return patient;
+        BenhNhan benhNhan = new BenhNhan();
+        benhNhan.setHo("Synthetic Nguyen");
+        benhNhan.setTen("An");
+        benhNhan.setNgaySinh(LocalDate.of(1992, 4, 15));
+        benhNhan.setGioiTinh(vn.clinicmanagement.domain.common.enums.GioiTinh.F);
+        benhNhan.setDienThoai(" synthetic-phone-01 ");
+        benhNhan.setEmail("synthetic.person@example.invalid");
+        benhNhan.setSoCCCD(" synthetic-cccd-01 ");
+        benhNhan.setDiaChi("Synthetic address");
+        benhNhan.setNguoiLienHeTen("Synthetic contact");
+        benhNhan.setNguoiLienHeDienThoai("synthetic-contact-phone-01");
+        benhNhan.setNoiSinh("Synthetic birthplace");
+        benhNhan.setSoNhaThonPho("Synthetic street");
+        benhNhan.setNgayCapCCCD(null);
+        benhNhan.setNoiCapCCCD("Synthetic issuing office");
+        benhNhan.setNoiLamViec("Synthetic workplace");
+        return benhNhan;
     }
 
     private static void assertSelectedRegistrationColumns(String sql) {
         assertTrue(sql.startsWith("SELECT") || sql.startsWith("INSERT") || sql.startsWith("UPDATE"));
-        for (String column : REGISTRATION_COLUMNS) {
-            assertTrue(sql.contains(column), "SQL should include patient registration column " + column);
+        for (String cot : CAC_COT_DANG_KY) {
+            assertTrue(sql.contains(cot), "SQL should include patient registration column " + cot);
         }
     }
 
@@ -333,16 +333,16 @@ class BenhNhanRepositoryTest {
     private static JdbcGiaoDichQuanLy transactionManager(
             Connection connection) {
         try {
-            Class<?> supplierType = Class.forName(
+            Class<?> loaiNhaCungCap = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
-            Object supplier = Proxy.newProxyInstance(
-                    supplierType.getClassLoader(),
-                    new Class<?>[]{supplierType},
+            Object nhaCungCap = Proxy.newProxyInstance(
+                    loaiNhaCungCap.getClassLoader(),
+                    new Class<?>[]{loaiNhaCungCap},
                     (proxy, method, args) -> connection);
-            Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(supplierType);
-            constructor.setAccessible(true);
-            return constructor.newInstance(supplier);
+            Constructor<JdbcGiaoDichQuanLy> hamKhoiTao = JdbcGiaoDichQuanLy.class
+                    .getDeclaredConstructor(loaiNhaCungCap);
+            hamKhoiTao.setAccessible(true);
+            return hamKhoiTao.newInstance(nhaCungCap);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }
@@ -351,13 +351,13 @@ class BenhNhanRepositoryTest {
     private record Persistence(JdbcGiaoDichQuanLy transactions, BenhNhanRepository repository) {}
 
     private static final class RegistrationJdbc {
-        private final Connection connection;
-        private Map<String, Object> selectRow = Map.of();
-        private Map<Integer, Object> parameters = new LinkedHashMap<>();
+        private final Connection ketNoiThanhVien;
+        private Map<String, Object> dongChonThanhVien = Map.of();
+        private Map<Integer, Object> cacThamSoThanhVien = new LinkedHashMap<>();
         private String sql = "";
 
         private RegistrationJdbc() {
-            connection = (Connection) Proxy.newProxyInstance(
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
@@ -373,17 +373,17 @@ class BenhNhanRepositoryTest {
 
         private PreparedStatement prepareStatement(String statement) {
             sql = statement;
-            parameters = new LinkedHashMap<>();
+            cacThamSoThanhVien = new LinkedHashMap<>();
             return (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(),
                     new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setString", "setObject", "setInt", "setLong", "setDate", "setTimestamp",
                                 "setBoolean" -> {
-                            parameters.put((Integer) args[0], args[1]);
+                            cacThamSoThanhVien.put((Integer) args[0], args[1]);
                             yield null;
                         }
-                        case "executeQuery" -> resultSet(statement.startsWith("SELECT") ? selectRow : Map.of());
+                        case "executeQuery" -> resultSet(statement.startsWith("SELECT") ? dongChonThanhVien : Map.of());
                         case "executeUpdate" -> 1;
                         case "close" -> null;
                         case "toString" -> "SyntheticRegistrationPreparedStatement";
@@ -394,23 +394,23 @@ class BenhNhanRepositoryTest {
         }
 
         private ResultSet resultSet(Map<String, Object> row) {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(),
                     new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> ++cursor[0] == 0;
+                        case "next" -> ++conTro[0] == 0;
                         case "getInt" -> {
-                            Object value = value(row, args[0], 77);
-                            yield value == null ? 0 : ((Number) value).intValue();
+                            Object giaTri = value(row, args[0], 77);
+                            yield giaTri == null ? 0 : ((Number) giaTri).intValue();
                         }
                         case "getLong" -> {
-                            Object value = value(row, args[0], 0L);
-                            yield value == null ? 0L : ((Number) value).longValue();
+                            Object giaTri = value(row, args[0], 0L);
+                            yield giaTri == null ? 0L : ((Number) giaTri).longValue();
                         }
                         case "getString" -> {
-                            Object value = value(row, args[0], null);
-                            yield value == null ? null : value.toString();
+                            Object giaTri = value(row, args[0], null);
+                            yield giaTri == null ? null : giaTri.toString();
                         }
                         case "getDate" -> value(row, args[0], null);
                         case "getTimestamp" -> value(row, args[0], null);
@@ -425,30 +425,30 @@ class BenhNhanRepositoryTest {
         }
 
         private Object value(Map<String, Object> row, Object column, Object scalar) {
-            return column instanceof String name ? row.get(name) : scalar;
+            return column instanceof String ten2 ? row.get(ten2) : scalar;
         }
     }
 
     private static final class SyntheticJdbc {
-        private final Connection connection;
-        private long databaseVersion;
-        private boolean databaseDeleted;
-        private boolean transactionActive;
-        private final Map<Integer, Object> parameters = new LinkedHashMap<>();
+        private final Connection ketNoiThanhVien;
+        private long phienBanCsdl;
+        private boolean daXoaKhoiCsdl;
+        private boolean giaoDichHoatDong;
+        private final Map<Integer, Object> cacThamSoThanhVien = new LinkedHashMap<>();
 
         private SyntheticJdbc(long version) {
-            databaseVersion = version;
-            connection = (Connection) Proxy.newProxyInstance(
+            phienBanCsdl = version;
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setAutoCommit" -> {
-                            transactionActive = !(boolean) args[0];
+                            giaoDichHoatDong = !(boolean) args[0];
                             yield null;
                         }
                         case "prepareStatement" -> preparedStatement();
                         case "commit", "rollback", "close" -> {
-                            transactionActive = false;
+                            giaoDichHoatDong = false;
                             yield null;
                         }
                         case "isClosed" -> false;
@@ -465,14 +465,14 @@ class BenhNhanRepositoryTest {
                     new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setObject", "setInt", "setLong" -> {
-                            parameters.put((int) args[0], args[1]);
+                            cacThamSoThanhVien.put((int) args[0], args[1]);
                             yield null;
                         }
                         case "executeUpdate" -> {
-                            long expectedVersion = ((Number) parameters.get(3)).longValue();
-                            if (expectedVersion == databaseVersion && !databaseDeleted) {
-                                databaseVersion++;
-                                databaseDeleted = true;
+                            long phienBanMongDoi = ((Number) cacThamSoThanhVien.get(3)).longValue();
+                            if (phienBanMongDoi == phienBanCsdl && !daXoaKhoiCsdl) {
+                                phienBanCsdl++;
+                                daXoaKhoiCsdl = true;
                                 yield 1;
                             }
                             yield 0;

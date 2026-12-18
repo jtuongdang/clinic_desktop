@@ -1,14 +1,14 @@
 package vn.clinicmanagement.application.examination.lock;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -23,47 +23,47 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class KhoaEMRHandler implements CommandHandler<KhoaEMRCommand, KhoaEMRBienNhan> {
-    private final ILuotKhamRepository visitRepository;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection audit;
+    private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public KhoaEMRHandler(ILuotKhamRepository visitRepository,
                           TransactionBoundary transactions,
                           KiemToanWriteConnection audit) {
-        this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.audit = Objects.requireNonNull(audit, "audit");
+        this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
     }
 
     @Override
     public KetQua<KhoaEMRBienNhan> handle(KhoaEMRCommand command) {
-        if (command == null || command.visitId() <= 0 || command.doctorId() <= 0
-                || command.signature() == null || command.signature().trim().isEmpty()) {
+        if (command == null || command.idLuotKham() <= 0 || command.idBacSi() <= 0
+                || command.chuKy() == null || command.chuKy().trim().isEmpty()) {
             return KetQua.failure("VALIDATION_ERROR", "Thông tin khóa bệnh án không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = command.authorizationContext();
-        if (context == null || !context.isValid()
-                || !("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()))) {
-            return deny(context, command.auditActorContext());
+        PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
+        if (nguCanh == null || !nguCanh.isValid()
+                || !("DOCTOR".equals(nguCanh.maVaiTro()) || "ADMIN".equals(nguCanh.maVaiTro()))) {
+            return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
-        return transactions.inTransaction(() -> {
-            Optional<LuotKham> visitResult = visitRepository.getById(command.visitId());
-            if (visitResult.isEmpty()) {
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(command.idLuotKham());
+            if (ketQuaLuotKham.isEmpty()) {
                 return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
             }
 
-            LuotKham visit = visitResult.get();
-            if (!HandlerQuyenHoTro.isVisitInScope(context, visit)) {
-                return deny(context, command.auditActorContext());
+            LuotKham luotKham = ketQuaLuotKham.get();
+            if (!HandlerQuyenHoTro.isVisitInScope(nguCanh, luotKham)) {
+                return deny(nguCanh, command.nguCanhTacNhanKiemToan());
             }
-            if (visit.getTrangThai() != TrangThaiLuotKham.HOAN_THANH) {
+            if (luotKham.getTrangThai() != TrangThaiLuotKham.HOAN_THANH) {
                 return KetQua.failure("INVALID_STATE", "Chỉ có thể khóa bệnh án khi lượt khám đã hoàn thành.");
             }
 
             try {
-                visit.lockEmr(command.signature(), command.doctorId());
+                luotKham.lockEmr(command.chuKy(), command.idBacSi());
             } catch (EMRDaKhoaNgoaiLe ex) {
                 return KetQua.failure("EMR_ALREADY_LOCKED", "Hồ sơ bệnh án đã bị khóa trước đó.");
             } catch (IllegalStateException ex) {
@@ -72,21 +72,21 @@ public final class KhoaEMRHandler implements CommandHandler<KhoaEMRCommand, Khoa
                 return KetQua.failure("VALIDATION_ERROR", ex.getMessage());
             }
 
-            visitRepository.update(visit);
-            appendSuccessAudit(command.auditActorContext(), context, command.visitId());
+            luotKhamKhoLuuTruThanhVien2.update(luotKham);
+            appendSuccessAudit(command.nguCanhTacNhanKiemToan(), nguCanh, command.idLuotKham());
             return KetQua.success(new KhoaEMRBienNhan(
-                    visit.getId(), visit.isEmrLocked(), visit.getEmrLockedAt(),
-                    visit.getEmrLockedBy(), visit.getEmrSignature()));
+                    luotKham.getId(), luotKham.isEmrLocked(), luotKham.getEmrLockedAt(),
+                    luotKham.getEmrLockedBy(), luotKham.getEmrSignature()));
         });
     }
 
     private KetQua<KhoaEMRBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.deny(audit, context, actor,
+        return HandlerQuyenHoTro.deny(kiemToanThanhVien, context, actor,
                 "AUTHORIZATION_DENIED", "Không được phép khóa bệnh án trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int visitId) {
-        HandlerKiemToanHoTro.appendSuccess(audit, context, actor,
+        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.EMR_LOCKED, KiemToanTaiNguyenLoai.VISIT, visitId);
     }
 }

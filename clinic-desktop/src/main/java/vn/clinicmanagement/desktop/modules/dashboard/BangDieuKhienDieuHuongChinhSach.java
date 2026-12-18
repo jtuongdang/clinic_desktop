@@ -7,34 +7,34 @@ import java.util.Set;
  * Điều hướng phân hệ trên giao diện làm việc theo quyền và ma trận phân quyền.
  */
 public final class BangDieuKhienDieuHuongChinhSach {
-    private final Set<String> grants;
+    private final Set<String> cacQuyenCapThanhVien;
 
     public BangDieuKhienDieuHuongChinhSach(Set<String> grants) {
-        this.grants = Set.copyOf(Objects.requireNonNull(grants, "grants"));
+        this.cacQuyenCapThanhVien = Set.copyOf(Objects.requireNonNull(grants, "grants"));
     }
 
     // Kiểm tra có được phép mở
     public boolean canOpen(String key) {
         if (key == null) return false;
-        String normalizedKey = key.toLowerCase(java.util.Locale.ROOT);
+        String khoaDaChuanHoa = key.toLowerCase(java.util.Locale.ROOT);
 
         // Quyền quản trị hệ thống có thể mở toàn bộ các phân hệ để kiểm tra và vận hành
-        boolean isSystemAdmin = grants.contains("SYSTEM") || grants.contains("ADMIN");
+        boolean laHeThongQuanTri = cacQuyenCapThanhVien.contains("SYSTEM") || cacQuyenCapThanhVien.contains("ADMIN");
 
-        return switch (normalizedKey) {
-            case "home" -> grants.contains("HOME") || isSystemAdmin;
-            case "management", "revenue-management", "clinic-management" -> isSystemAdmin || grants.contains("BILLING");
+        return switch (khoaDaChuanHoa) {
+            case "home" -> cacQuyenCapThanhVien.contains("HOME") || laHeThongQuanTri;
+            case "management", "revenue-management", "clinic-management" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("BILLING");
             case "reception", "reception-list", "reception-patients", "reception-waiting-board" ->
-                    isSystemAdmin || grants.contains("RECEPTION");
-            case "treatment", "doctor" -> isSystemAdmin || grants.contains("EMR");
-            case "examination" -> isSystemAdmin || grants.contains("EMR");
-            case "billing" -> isSystemAdmin || grants.contains("BILLING");
-            case "paraclinical", "services", "specimen", "lab" -> isSystemAdmin || grants.contains("CLS");
-            case "pharmacy" -> isSystemAdmin || grants.contains("INVENTORY") || grants.contains("PRESCRIPTION");
-            case "cabinet" -> isSystemAdmin || grants.contains("INVENTORY");
-            case "reports", "report-mgmt" -> isSystemAdmin || grants.contains("BILLING");
-            case "system", "admin", "hr" -> isSystemAdmin;
-            case "catalog" -> isSystemAdmin || (grants.contains("CATALOG") && (grants.contains("EMR") || grants.contains("INVENTORY")));
+                    laHeThongQuanTri || cacQuyenCapThanhVien.contains("RECEPTION");
+            case "treatment", "doctor" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("EMR");
+            case "examination" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("EMR");
+            case "billing" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("BILLING");
+            case "paraclinical", "services", "specimen", "lab" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("CLS");
+            case "pharmacy" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("INVENTORY") || cacQuyenCapThanhVien.contains("PRESCRIPTION");
+            case "cabinet" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("INVENTORY");
+            case "reports", "report-mgmt" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("BILLING");
+            case "system", "admin", "hr" -> laHeThongQuanTri;
+            case "catalog" -> laHeThongQuanTri || (cacQuyenCapThanhVien.contains("CATALOG") && (cacQuyenCapThanhVien.contains("EMR") || cacQuyenCapThanhVien.contains("INVENTORY")));
             case "user", "help", "exit" -> true;
             default -> false;
         };

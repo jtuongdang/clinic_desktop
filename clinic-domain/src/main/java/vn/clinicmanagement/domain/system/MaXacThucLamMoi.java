@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 
 public class MaXacThucLamMoi extends BaseEntity<Integer> {
     private int maNhanVien;
-    private String token = "";
+    private String maXacThucThanhVien = "";
     private LocalDateTime hetHan;
     private boolean daHuy = false;
     private String lyDoHuy;
@@ -15,8 +15,8 @@ public class MaXacThucLamMoi extends BaseEntity<Integer> {
     public boolean daHetHan() { return LocalDateTime.now().isAfter(hetHan); }
     public int getMaNhanVien() { return maNhanVien; }
     public void setMaNhanVien(int maNhanVien) { this.maNhanVien = maNhanVien; }
-    public String getToken() { return token; }
-    public void setToken(String token) { this.token = token; }
+    public String getToken() { return maXacThucThanhVien; }
+    public void setToken(String token) { this.maXacThucThanhVien = token; }
     public LocalDateTime getHetHan() { return hetHan; }
     public void setHetHan(LocalDateTime hetHan) { this.hetHan = hetHan; }
     public boolean isDaHuy() { return daHuy; }

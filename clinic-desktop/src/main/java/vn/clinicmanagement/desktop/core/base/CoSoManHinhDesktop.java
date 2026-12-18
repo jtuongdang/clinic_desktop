@@ -8,23 +8,23 @@ import java.awt.*;
  * Chuẩn hóa vòng đời (Lifecycle) khi mở, đóng, ẩn, hiện và tải dữ liệu.
  */
 public abstract class CoSoManHinhDesktop extends JPanel {
-    private final String viewKey;
-    private final String viewTitle;
-    private final String iconEmoji;
+    private final String khoaKhungHienThi;
+    private final String tieuDeKhungHienThi;
+    private final String bieuTuongCamXuc;
 
     protected CoSoManHinhDesktop(String viewKey, String viewTitle, String iconEmoji) {
-        this.viewKey = viewKey;
-        this.viewTitle = viewTitle;
-        this.iconEmoji = iconEmoji;
+        this.khoaKhungHienThi = viewKey;
+        this.tieuDeKhungHienThi = viewTitle;
+        this.bieuTuongCamXuc = iconEmoji;
         setLayout(new BorderLayout());
     }
 
     // Lấy khung hiển thị khóa
-    public String getViewKey() { return viewKey; }
+    public String getViewKey() { return khoaKhungHienThi; }
     // Lấy khung hiển thị tiêu đề
-    public String getViewTitle() { return viewTitle; }
+    public String getViewTitle() { return tieuDeKhungHienThi; }
     // Lấy biểu tượng emoji
-    public String getIconEmoji() { return iconEmoji; }
+    public String getIconEmoji() { return bieuTuongCamXuc; }
 
     /**
      * Được gọi khi form bắt đầu hiển thị lên màn hình.

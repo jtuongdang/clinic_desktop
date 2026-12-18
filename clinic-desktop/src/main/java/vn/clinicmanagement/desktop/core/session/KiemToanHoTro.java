@@ -1,11 +1,11 @@
 package vn.clinicmanagement.desktop.core.session;
 
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanReadConnection;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.get.KiemToanReadConnection;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.get.GetKiemToanNhatKyHandler;
 import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
@@ -21,9 +21,9 @@ import java.util.UUID;
  */
 public final class KiemToanHoTro {
 
-    private static volatile KiemToanWriteConnection cachedWriter;
-    private static volatile KiemToanReadConnection cachedReader;
-    private static final java.util.concurrent.ExecutorService AUDIT_WRITER_EXECUTOR =
+    private static volatile KiemToanWriteConnection boGhiDaLuuDem;
+    private static volatile KiemToanReadConnection boDocDaLuuDem;
+    private static final java.util.concurrent.ExecutorService KIEM_TOAN_BO_GHI_BO_THUC_THI =
             java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r, "clinic-ui-audit-writer");
                 t.setDaemon(true);
@@ -39,24 +39,24 @@ public final class KiemToanHoTro {
 
     // Lấy reader
     public static KiemToanReadConnection getReader() {
-        KiemToanReadConnection reader = cachedReader;
-        if (reader == null) {
-            reader = new JdbcKiemToanReadRepository();
-            cachedReader = reader;
+        KiemToanReadConnection boDoc = boDocDaLuuDem;
+        if (boDoc == null) {
+            boDoc = new JdbcKiemToanReadRepository();
+            boDocDaLuuDem = boDoc;
         }
-        return reader;
+        return boDoc;
     }
 
     // Lấy writer
     public static KiemToanWriteConnection getWriter() {
-        KiemToanWriteConnection writer = cachedWriter;
-        if (writer == null) {
-            JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy();
-            JdbcConnectionProvider provider = new JdbcConnectionProvider(tx);
-            writer = new JdbcKiemToanRepository(provider, SqlConnection::getConnection);
-            cachedWriter = writer;
+        KiemToanWriteConnection boGhi = boGhiDaLuuDem;
+        if (boGhi == null) {
+            JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
+            JdbcConnectionProvider nhaCungCap = new JdbcConnectionProvider(giaoDich);
+            boGhi = new JdbcKiemToanRepository(nhaCungCap, SqlConnection::getConnection);
+            boGhiDaLuuDem = boGhi;
         }
-        return writer;
+        return boGhi;
     }
 
     // Ghi nhật ký thao tác
@@ -74,22 +74,22 @@ public final class KiemToanHoTro {
             Integer resourceId,
             KiemToanKetQua outcome) {
         if (actionCode == null || resourceType == null) return;
-        NguoiDungPhien session = NguoiDungPhien.getInstance();
-        if (!session.isLoggedOn() || session.getUserId() <= 0 || session.getRoleId() <= 0
-                || session.getFacilityId() <= 0 || session.getDepartmentId() <= 0) {
+        NguoiDungPhien phien = NguoiDungPhien.getInstance();
+        if (!phien.isLoggedOn() || phien.getUserId() <= 0 || phien.getRoleId() <= 0
+                || phien.getFacilityId() <= 0 || phien.getDepartmentId() <= 0) {
             return;
         }
-        String roleCode = session.getRoleCode() != null && !session.getRoleCode().isBlank()
-                ? session.getRoleCode() : "USER";
-        String ws = session.getWorkstationId() != null && !session.getWorkstationId().isBlank()
-                ? session.getWorkstationId() : "DESKTOP-CLIENT";
+        String maVaiTro = phien.getRoleCode() != null && !phien.getRoleCode().isBlank()
+                ? phien.getRoleCode() : "USER";
+        String ws = phien.getWorkstationId() != null && !phien.getWorkstationId().isBlank()
+                ? phien.getWorkstationId() : "DESKTOP-CLIENT";
         try {
-            HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
-                    session.getUserId(),
-                    session.getRoleId(),
-                    roleCode,
-                    session.getFacilityId(),
-                    session.getDepartmentId(),
+            HeThongKiemToanNhapLieu banGhi = new HeThongKiemToanNhapLieu(
+                    phien.getUserId(),
+                    phien.getRoleId(),
+                    maVaiTro,
+                    phien.getFacilityId(),
+                    phien.getDepartmentId(),
                     actionCode,
                     resourceType,
                     resourceId,
@@ -99,9 +99,9 @@ public final class KiemToanHoTro {
                     ws,
                     UUID.randomUUID()
             );
-            AUDIT_WRITER_EXECUTOR.execute(() -> {
+            KIEM_TOAN_BO_GHI_BO_THUC_THI.execute(() -> {
                 try {
-                    getWriter().appendIndependently(entry);
+                    getWriter().ghiDocLap(banGhi);
                 } catch (Throwable ignored) {
                     // Không làm gián đoạn luồng UI nếu DB audit tạm thời không khả dụng
                 }

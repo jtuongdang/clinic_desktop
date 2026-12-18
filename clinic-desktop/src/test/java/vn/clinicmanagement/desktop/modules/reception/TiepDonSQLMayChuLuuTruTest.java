@@ -1,31 +1,31 @@
 package vn.clinicmanagement.desktop.modules.reception;
 
-import vn.clinicmanagement.desktop.modules.reception.components.BenhNhanDangKyBieuMauDesktop;
+import vn.clinicmanagement.desktop.modules.reception.dangky.DangKyKhamBenhBieuMau;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
-import vn.clinicmanagement.application.authorization.PhanQuyenYeuCau;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuery;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
-import vn.clinicmanagement.application.reception.BenhNhanSearchMatHang;
+import vn.clinicmanagement.application.reception.search.BenhNhanSearchMatHang;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.domain.service.DanhMucDichVu;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
 import vn.clinicmanagement.application.reception.search.SearchBenhNhanQuery;
 import vn.clinicmanagement.domain.common.enums.GioiTinh;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.LoaiBaoHiem;
 import vn.clinicmanagement.domain.patient.BaoHiem;
 import vn.clinicmanagement.domain.patient.BenhNhan;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
@@ -74,280 +74,280 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TiepDonSQLMayChuLuuTruTest {
-    private static final KiemToanWriteConnection NOOP_AUDIT = new KiemToanWriteConnection() {
+    private static final KiemToanWriteConnection RONG_KIEM_TOAN = new KiemToanWriteConnection() {
         @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
         @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
         @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
         @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
     };
-    private static final String OPT_IN_PROPERTY = "clinic.test.sqlserver";
-    private static final String DATABASE_PROPERTY = "clinic.test.sqlserver.databaseName";
-    private static final Pattern SAFE_DATABASE_NAME =
+    private static final String TUY_CHON_IN_THUOC_TINH = "clinic.test.sqlserver";
+    private static final String CSDL_THUOC_TINH = "clinic.test.sqlserver.databaseName";
+    private static final Pattern HOP_LE_TEN_CSDL =
             Pattern.compile("(?:clinic_orchestrator_review_|clinic_test_)[A-Za-z0-9_]*");
-    private static final Pattern DATABASE_NAME_PARAMETER =
+    private static final Pattern TEN_CSDL_THAM_SO =
             Pattern.compile("(?i)(databaseName\\s*=)[^;]*");
 
     @Test
     void registersSearchesQueuesAndReloadsSyntheticReceptionDataWhenExplicitlyEnabled() throws Exception {
-        Assumptions.assumeTrue(Boolean.parseBoolean(System.getProperty(OPT_IN_PROPERTY)),
+        Assumptions.assumeTrue(Boolean.parseBoolean(System.getProperty(TUY_CHON_IN_THUOC_TINH)),
                 "SQL Server reception persistence test requires explicit opt-in");
 
-        String databaseName = System.getProperty(DATABASE_PROPERTY);
-        assertNotNull(databaseName, "An explicit synthetic SQL Server database name is required");
-        assertTrue(SAFE_DATABASE_NAME.matcher(databaseName).matches(),
+        String tenCsdl = System.getProperty(CSDL_THUOC_TINH);
+        assertNotNull(tenCsdl, "An explicit synthetic SQL Server database name is required");
+        assertTrue(HOP_LE_TEN_CSDL.matcher(tenCsdl).matches(),
                 "SQL Server target must use an approved synthetic database name");
 
-        configureSyntheticDatabase(databaseName);
+        configureSyntheticDatabase(tenCsdl);
         assertTrue(runMigrationsWithoutLogging(), "Database migrations did not complete");
 
-        String generatedSuffix = Long.toString(ThreadLocalRandom.current().nextLong(10_000_000L, 100_000_000L));
-        String syntheticCccd = "0000" + generatedSuffix;
-        String formattedPhoneSuffix = generatedSuffix.substring(0, 3) + "."
-                + generatedSuffix.substring(3, 6) + "-" + generatedSuffix.substring(6);
-        String syntheticCardNumber = "SYNTH" + generatedSuffix;
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
-        LocalDate initialCardEnd = today.minusDays(1);
-        LocalDate updatedCardStart = today.minusDays(2);
-        LocalDate updatedCardEnd = today.plusYears(2);
-        int registeredPatientId = 0;
-        int generatedCardId = 0;
-        List<Integer> generatedVisitIds = new ArrayList<>();
-        int generatedEmployeeId = 0;
+        String daTaoHauTo = Long.toString(ThreadLocalRandom.current().nextLong(10_000_000L, 100_000_000L));
+        String tongHopCccd = "0000" + daTaoHauTo;
+        String daDinhDangSoDienThoaiHauTo = daTaoHauTo.substring(0, 3) + "."
+                + daTaoHauTo.substring(3, 6) + "-" + daTaoHauTo.substring(6);
+        String soTongHopThe = "SYNTH" + daTaoHauTo;
+        LocalDate homNay = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        LocalDate banDauTheKetThuc = homNay.minusDays(1);
+        LocalDate daCapNhatTheBatDau = homNay.minusDays(2);
+        LocalDate daCapNhatTheKetThuc = homNay.plusYears(2);
+        int daDangKyMaBenhNhan = 0;
+        int maDaTaoThe = 0;
+        List<Integer> daTaoLuotKhamCacMa = new ArrayList<>();
+        int daTaoMaNhanVien = 0;
 
         try {
-            SyntheticActor actor = createSyntheticActor(generatedSuffix);
-            generatedEmployeeId = actor.employeeId();
-            PhienVongDoiDichVu lifecycle = syntheticLifecycle(actor);
-            PhanQuyenNguCanh authorizationContext = lifecycle.currentAuthorizationContext().orElseThrow();
-            AuthorizationPorts authorizationPorts = authorizationPortsFor(lifecycle);
-            assertTrue(authorizationPorts.employees().getById(actor.employeeId()).isPresent(),
+            SyntheticActor nguoiThucHien = createSyntheticActor(daTaoHauTo);
+            daTaoMaNhanVien = nguoiThucHien.employeeId();
+            PhienVongDoiDichVu vongDoi = syntheticLifecycle(nguoiThucHien);
+            PhanQuyenNguCanh phanQuyenNguCanh = vongDoi.currentAuthorizationContext().orElseThrow();
+            AuthorizationPorts phanQuyenCacCong = authorizationPortsFor(vongDoi);
+            assertTrue(phanQuyenCacCong.employees().getById(nguoiThucHien.employeeId()).isPresent(),
                     "Synthetic employee is not visible to authorization repository");
-            assertTrue(authorizationPorts.employees().getAssignedRoles(actor.employeeId()).stream()
-                            .anyMatch(role -> role.getId() == actor.roleId()
+            assertTrue(phanQuyenCacCong.employees().getAssignedRoles(nguoiThucHien.employeeId()).stream()
+                            .anyMatch(role -> role.getId() == nguoiThucHien.roleId()
                                     && "RECEPTIONIST".equals(role.getTenVaiTro())),
                     "Synthetic receptionist role assignment is not visible");
-            assertTrue(authorizationPorts.employees().getAssignedWorkScopes(actor.employeeId()).stream()
-                            .anyMatch(scope -> scope.maCoSo() == actor.facilityId()
-                                    && scope.maKhoa() == actor.departmentId()),
+            assertTrue(phanQuyenCacCong.employees().getAssignedWorkScopes(nguoiThucHien.employeeId()).stream()
+                            .anyMatch(scope -> scope.maCoSo() == nguoiThucHien.facilityId()
+                                    && scope.maKhoa() == nguoiThucHien.departmentId()),
                     "Synthetic clinic scope assignment is not visible");
-            assertTrue(authorizationPorts.system().getMatrixByRoleId(actor.roleId()).stream()
+            assertTrue(phanQuyenCacCong.system().getMatrixByRoleId(nguoiThucHien.roleId()).stream()
                             .anyMatch(grant -> "CATALOG".equals(grant.getPhanHe())
                                     && grant.getHanhDong() == HanhDongQuyen.XEM && grant.isDuocPhep()),
                     "Seeded receptionist catalog grant is not visible");
-            PhanQuyenQuyetDinh catalogDecision = authorizationPorts.authorization().evaluate(new PhanQuyenYeuCau(
-                    authorizationContext, "CATALOG", HanhDongQuyen.XEM,
-                    authorizationContext.facilityId(), authorizationContext.departmentId()));
-            assertTrue(catalogDecision.allowed(), "Synthetic receptionist authorization failed: "
-                    + catalogDecision.reasonCode());
-            TiepDonCompositionRoot services = new TiepDonCompositionRoot(lifecycle);
-            var room = services.getActiveReceptionRoomsHandler().handle(new GetHoatDongTiepDonPhongQuery(
-                    authorizationContext, lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow().stream().findFirst()
+            PhanQuyenQuyetDinh danhMucQuyetDinh = phanQuyenCacCong.authorization().evaluate(new PhanQuyenYeuCau(
+                    phanQuyenNguCanh, "CATALOG", HanhDongQuyen.XEM,
+                    phanQuyenNguCanh.idCoSo(), phanQuyenNguCanh.idKhoa()));
+            assertTrue(danhMucQuyetDinh.duocPhep(), "Synthetic receptionist authorization failed: "
+                    + danhMucQuyetDinh.maLyDo());
+            TiepDonCompositionRoot cacDichVu = new TiepDonCompositionRoot(vongDoi);
+            var phong = cacDichVu.getActiveReceptionRoomsHandler().handle(new GetHoatDongTiepDonPhongQuery(
+                    phanQuyenNguCanh, vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow().stream().findFirst()
                     .orElseThrow(() -> new AssertionError("No active seeded clinic room is available"));
 
-            LocalDate birthDate = LocalDate.of(1990, 1, 2);
-            LocalDate cccdIssueDate = LocalDate.of(2010, 3, 4);
-            LocalDate copayExemptDate = today.minusMonths(3);
-            LocalDate fiveYearDate = today.minusYears(5);
-            String patientPhone = "09" + generatedSuffix;
-            String formattedPatientPhone = "09 " + formattedPhoneSuffix;
-            String patientAddress = "Synthetic test address " + generatedSuffix;
-            String patientEmail = "synthetic." + generatedSuffix + "@example.invalid";
-            String patientStreet = "Synthetic street " + generatedSuffix;
-            String patientBirthplace = "Synthetic birthplace";
-            String patientIssuePlace = "Synthetic issuing office";
-            String patientWorkplace = "Synthetic workplace";
-            String patientOccupation = "Synthetic occupation";
-            String patientContactName = "Synthetic contact";
-            String patientContactPhone = "+848" + generatedSuffix;
-            String formattedContactPhone = "+84 8 " + formattedPhoneSuffix;
-            String provinceCode = "SP" + generatedSuffix.substring(0, 4);
-            String districtCode = "SD" + generatedSuffix.substring(0, 4);
-            String wardCode = "SW" + generatedSuffix.substring(0, 4);
-            String insuranceFacilityCode = "SF" + generatedSuffix.substring(0, 4);
-            String insuranceFacilityName = "Synthetic BHYT facility";
-            String insuranceAddress = "Synthetic insurance address";
-            BenhNhan expectedPatient = new BenhNhan();
-            expectedPatient.setHo("Synthetic Nguyen");
-            expectedPatient.setTen("Patient" + generatedSuffix);
-            expectedPatient.setNgaySinh(birthDate);
-            expectedPatient.setGioiTinh(GioiTinh.M);
-            expectedPatient.setDienThoai(patientPhone);
-            expectedPatient.setEmail(patientEmail);
-            expectedPatient.setSoCCCD(syntheticCccd);
-            expectedPatient.setDiaChi(patientAddress);
-            expectedPatient.setSoNhaThonPho(patientStreet);
-            expectedPatient.setNoiSinh(patientBirthplace);
-            expectedPatient.setNgayCapCCCD(cccdIssueDate);
-            expectedPatient.setNoiCapCCCD(patientIssuePlace);
-            expectedPatient.setNoiLamViec(patientWorkplace);
-            expectedPatient.setNgheNghiep(patientOccupation);
-            expectedPatient.setDanToc("Tày");
-            expectedPatient.setQuocTich("Việt Nam");
-            expectedPatient.setMaTinh(provinceCode);
-            expectedPatient.setMaHuyen(districtCode);
-            expectedPatient.setMaXa(wardCode);
-            expectedPatient.setNguoiLienHeTen(patientContactName);
-            expectedPatient.setNguoiLienHeDienThoai(patientContactPhone);
-            BaoHiem expectedInsurance = new BaoHiem();
-            expectedInsurance.setLoaiBaoHiem(LoaiBaoHiem.BHYT);
-            expectedInsurance.setSoBaoHiem(syntheticCardNumber);
-            expectedInsurance.setNgayBatDau(null);
-            expectedInsurance.setNgayHetHan(initialCardEnd);
-            expectedInsurance.setMucHuong(80);
-            expectedInsurance.setMaNoiSong("K2");
-            expectedInsurance.setMaNoiDangKyKCB(insuranceFacilityCode);
-            expectedInsurance.setNoiDangKyKCB(insuranceFacilityName);
-            expectedInsurance.setDiaChiThe(insuranceAddress);
-            expectedInsurance.setDungTuyen(false);
-            expectedInsurance.setCoGiayKhaiSinh(true);
-            expectedInsurance.setKhongGiuThe(true);
-            expectedInsurance.setMienCungChiTra(true);
-            expectedInsurance.setNgayMienCungChiTra(copayExemptDate);
-            expectedInsurance.setNgayDu5NamLienTuc(fiveYearDate);
-            DanhMucDichVu consultation = seededConsultation();
-            RegisterBenhNhanCommand registrationCommand = onEdt(() -> {
-                BenhNhanDangKyBieuMauDesktop form = new BenhNhanDangKyBieuMauDesktop();
-                form.setClinicRooms(List.of(room));
-                form.setClinicalServices(List.of(consultation));
-                form.selectPatient(expectedPatient, expectedInsurance);
-                setText(form, "txtPhone", formattedPatientPhone);
-                setCombo(form, "cbDkKham", "Khám bệnh");
-                setCombo(form, "cbDoiTuong", "BHYT");
-                setCheckBox(form, "chkUuTien", true);
-                setText(form, "txtReason", "Synthetic persistence test");
-                return form.toRegisterCommand(lifecycle.currentAuthorizationContext().orElseThrow(),
-                        lifecycle.currentAuditActorContext().orElseThrow());
+            LocalDate ngaySinh = LocalDate.of(1990, 1, 2);
+            LocalDate ngayCccdXuatKho = LocalDate.of(2010, 3, 4);
+            LocalDate ngayMienDongChiTra = homNay.minusMonths(3);
+            LocalDate ngayDuNamNam = homNay.minusYears(5);
+            String benhNhanSoDienThoai = "09" + daTaoHauTo;
+            String daDinhDangBenhNhanSoDienThoai = "09 " + daDinhDangSoDienThoaiHauTo;
+            String benhNhanDiaChi = "Synthetic test address " + daTaoHauTo;
+            String emailBenhNhan = "synthetic." + daTaoHauTo + "@example.invalid";
+            String duongBenhNhan = "Synthetic street " + daTaoHauTo;
+            String noiSinhBenhNhan = "Synthetic birthplace";
+            String benhNhanXuatKhoViTri = "Synthetic issuing office";
+            String noiLamViecBenhNhan = "Synthetic workplace";
+            String ngheNghiepBenhNhan = "Synthetic occupation";
+            String tenBenhNhanLienHe = "Synthetic contact";
+            String benhNhanLienHeSoDienThoai = "+848" + daTaoHauTo;
+            String daDinhDangLienHeSoDienThoai = "+84 8 " + daDinhDangSoDienThoaiHauTo;
+            String maTinh = "SP" + daTaoHauTo.substring(0, 4);
+            String maHuyen = "SD" + daTaoHauTo.substring(0, 4);
+            String maBuongBenh = "SW" + daTaoHauTo.substring(0, 4);
+            String maBaoHiemCoSo = "SF" + daTaoHauTo.substring(0, 4);
+            String baoHiemTenCoSo = "Synthetic BHYT facility";
+            String baoHiemDiaChi = "Synthetic insurance address";
+            BenhNhan mongDoiBenhNhan = new BenhNhan();
+            mongDoiBenhNhan.setHo("Synthetic Nguyen");
+            mongDoiBenhNhan.setTen("Patient" + daTaoHauTo);
+            mongDoiBenhNhan.setNgaySinh(ngaySinh);
+            mongDoiBenhNhan.setGioiTinh(GioiTinh.M);
+            mongDoiBenhNhan.setDienThoai(benhNhanSoDienThoai);
+            mongDoiBenhNhan.setEmail(emailBenhNhan);
+            mongDoiBenhNhan.setSoCCCD(tongHopCccd);
+            mongDoiBenhNhan.setDiaChi(benhNhanDiaChi);
+            mongDoiBenhNhan.setSoNhaThonPho(duongBenhNhan);
+            mongDoiBenhNhan.setNoiSinh(noiSinhBenhNhan);
+            mongDoiBenhNhan.setNgayCapCCCD(ngayCccdXuatKho);
+            mongDoiBenhNhan.setNoiCapCCCD(benhNhanXuatKhoViTri);
+            mongDoiBenhNhan.setNoiLamViec(noiLamViecBenhNhan);
+            mongDoiBenhNhan.setNgheNghiep(ngheNghiepBenhNhan);
+            mongDoiBenhNhan.setDanToc("Tày");
+            mongDoiBenhNhan.setQuocTich("Việt Nam");
+            mongDoiBenhNhan.setMaTinh(maTinh);
+            mongDoiBenhNhan.setMaHuyen(maHuyen);
+            mongDoiBenhNhan.setMaXa(maBuongBenh);
+            mongDoiBenhNhan.setNguoiLienHeTen(tenBenhNhanLienHe);
+            mongDoiBenhNhan.setNguoiLienHeDienThoai(benhNhanLienHeSoDienThoai);
+            BaoHiem mongDoiBaoHiem = new BaoHiem();
+            mongDoiBaoHiem.setLoaiBaoHiem(LoaiBaoHiem.BHYT);
+            mongDoiBaoHiem.setSoBaoHiem(soTongHopThe);
+            mongDoiBaoHiem.setNgayBatDau(null);
+            mongDoiBaoHiem.setNgayHetHan(banDauTheKetThuc);
+            mongDoiBaoHiem.setMucHuong(80);
+            mongDoiBaoHiem.setMaNoiSong("K2");
+            mongDoiBaoHiem.setMaNoiDangKyKCB(maBaoHiemCoSo);
+            mongDoiBaoHiem.setNoiDangKyKCB(baoHiemTenCoSo);
+            mongDoiBaoHiem.setDiaChiThe(baoHiemDiaChi);
+            mongDoiBaoHiem.setDungTuyen(false);
+            mongDoiBaoHiem.setCoGiayKhaiSinh(true);
+            mongDoiBaoHiem.setKhongGiuThe(true);
+            mongDoiBaoHiem.setMienCungChiTra(true);
+            mongDoiBaoHiem.setNgayMienCungChiTra(ngayMienDongChiTra);
+            mongDoiBaoHiem.setNgayDu5NamLienTuc(ngayDuNamNam);
+            DanhMucDichVu tuVan = seededConsultation();
+            RegisterBenhNhanCommand dangKyLenh = onEdt(() -> {
+                DangKyKhamBenhBieuMau bieuMau = new DangKyKhamBenhBieuMau();
+                bieuMau.setClinicRooms(List.of(phong));
+                bieuMau.setClinicalServices(List.of(tuVan));
+                bieuMau.selectPatient(mongDoiBenhNhan, mongDoiBaoHiem);
+                setText(bieuMau, "oNhapPhone", daDinhDangBenhNhanSoDienThoai);
+                setCombo(bieuMau, "hopChonDkKham", "Khám bệnh");
+                setCombo(bieuMau, "hopChonDoiTuong", "BHYT");
+                setCheckBox(bieuMau, "oChonUuTien", true);
+                setText(bieuMau, "oNhapReason", "Synthetic persistence test");
+                return bieuMau.toRegisterCommand(vongDoi.currentAuthorizationContext().orElseThrow(),
+                        vongDoi.currentAuditActorContext().orElseThrow());
             });
-            assertEquals(authorizationContext, registrationCommand.authorizationContext(),
+            assertEquals(phanQuyenNguCanh, dangKyLenh.nguCanhPhanQuyen(),
                     "Registration form command must use the active synthetic session context");
-            assertEquals(room.getId(), registrationCommand.roomId(),
+            assertEquals(phong.getId(), dangKyLenh.idPhong(),
                     "Registration form command must use the selected active clinic room");
-            BenhNhan patient = registrationCommand.patient();
-            BaoHiem insurance = registrationCommand.insurance();
-            assertTrue(formattedPatientPhone.equals(patient.getDienThoai()),
+            BenhNhan benhNhan = dangKyLenh.benhNhan();
+            BaoHiem baoHiem = dangKyLenh.baoHiem();
+            assertTrue(daDinhDangBenhNhanSoDienThoai.equals(benhNhan.getDienThoai()),
                     "Registration form must pass formatted primary phone input to the handler");
-            patient.setMaTinh(provinceCode);
-            patient.setMaHuyen(districtCode);
-            patient.setNguoiLienHeTen(patientContactName);
-            patient.setNguoiLienHeDienThoai(formattedContactPhone);
+            benhNhan.setMaTinh(maTinh);
+            benhNhan.setMaHuyen(maHuyen);
+            benhNhan.setNguoiLienHeTen(tenBenhNhanLienHe);
+            benhNhan.setNguoiLienHeDienThoai(daDinhDangLienHeSoDienThoai);
 
-            var registrationResult = services.registerPatientHandler().handle(registrationCommand);
-            assertTrue(registrationResult.isSuccess(), "Synthetic reception registration failed");
-            var receipt = registrationResult.valueOrThrow();
-            registeredPatientId = receipt.patientId();
-            generatedCardId = insurance.getId();
-            generatedVisitIds.add(receipt.visitId());
-            assertPatientAndInsurance(patient, insurance, expectedPatient, expectedInsurance);
-            assertTrue(registeredPatientId > 0, "Registration did not return a patient identifier");
-            assertTrue(receipt.visitId() > 0, "Registration did not return a visit identifier");
-            assertTrue(generatedCardId > 0, "Registration did not return a BHYT card identifier");
-            assertActiveFacilityLink(registeredPatientId, authorizationContext.facilityId(),
-                    authorizationContext.employeeId());
+            var ketQuaDangKy = cacDichVu.registerPatientHandler().handle(dangKyLenh);
+            assertTrue(ketQuaDangKy.isSuccess(), "Synthetic reception registration failed");
+            var phieuThu = ketQuaDangKy.valueOrThrow();
+            daDangKyMaBenhNhan = phieuThu.idBenhNhan();
+            maDaTaoThe = baoHiem.getId();
+            daTaoLuotKhamCacMa.add(phieuThu.idLuotKham());
+            assertPatientAndInsurance(benhNhan, baoHiem, mongDoiBenhNhan, mongDoiBaoHiem);
+            assertTrue(daDangKyMaBenhNhan > 0, "Registration did not return a patient identifier");
+            assertTrue(phieuThu.idLuotKham() > 0, "Registration did not return a visit identifier");
+            assertTrue(maDaTaoThe > 0, "Registration did not return a BHYT card identifier");
+            assertActiveFacilityLink(daDangKyMaBenhNhan, phanQuyenNguCanh.idCoSo(),
+                    phanQuyenNguCanh.idNhanVien());
 
-            BenhNhanSearchMatHang initialMatch = findByCccd(
-                    services.searchPatientsHandler().handle(new SearchBenhNhanQuery(syntheticCccd, authorizationContext,
-                            lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow(),
-                    registeredPatientId);
-            assertNotNull(initialMatch.latestInsurance(), "BHYT card was not returned after registration");
-            assertEquals(generatedCardId, initialMatch.latestInsurance().getId(),
+            BenhNhanSearchMatHang banDauKetQuaKhop = findByCccd(
+                    cacDichVu.searchPatientsHandler().handle(new SearchBenhNhanQuery(tongHopCccd, phanQuyenNguCanh,
+                            vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow(),
+                    daDangKyMaBenhNhan);
+            assertNotNull(banDauKetQuaKhop.baoHiemMoiNhat(), "BHYT card was not returned after registration");
+            assertEquals(maDaTaoThe, banDauKetQuaKhop.baoHiemMoiNhat().getId(),
                     "BHYT card identifier changed during initial reload");
-            assertPatientAndInsurance(initialMatch.patient(), initialMatch.latestInsurance(),
-                    expectedPatient, expectedInsurance);
-            TiepDonCompositionRoot freshRegistrationServices = new TiepDonCompositionRoot(lifecycle);
-            List<BenhNhanSearchMatHang> freshRegistrationMatches = freshRegistrationServices.searchPatientsHandler()
-                    .handle(new SearchBenhNhanQuery(syntheticCccd, authorizationContext,
-                            lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow();
-            assertEquals(1, freshRegistrationMatches.size(),
+            assertPatientAndInsurance(banDauKetQuaKhop.benhNhan(), banDauKetQuaKhop.baoHiemMoiNhat(),
+                    mongDoiBenhNhan, mongDoiBaoHiem);
+            TiepDonCompositionRoot moiDangKyCacDichVu = new TiepDonCompositionRoot(vongDoi);
+            List<BenhNhanSearchMatHang> moiDangKyCacKetQuaKhop = moiDangKyCacDichVu.searchPatientsHandler()
+                    .handle(new SearchBenhNhanQuery(tongHopCccd, phanQuyenNguCanh,
+                            vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow();
+            assertEquals(1, moiDangKyCacKetQuaKhop.size(),
                     "Registered synthetic patient was not uniquely returned by scoped CCCD search");
-            BenhNhanSearchMatHang freshRegistrationMatch = findByCccd(freshRegistrationMatches, registeredPatientId);
-            assertNotNull(freshRegistrationMatch.latestInsurance(),
+            BenhNhanSearchMatHang moiDangKyKetQuaKhop = findByCccd(moiDangKyCacKetQuaKhop, daDangKyMaBenhNhan);
+            assertNotNull(moiDangKyKetQuaKhop.baoHiemMoiNhat(),
                     "Fresh scoped CCCD reload did not return the registered BHYT card");
-            assertEquals(generatedCardId, freshRegistrationMatch.latestInsurance().getId(),
+            assertEquals(maDaTaoThe, moiDangKyKetQuaKhop.baoHiemMoiNhat().getId(),
                     "BHYT card identifier changed during fresh registration reload");
-            assertNull(freshRegistrationMatch.latestInsurance().getNgayBatDau(),
+            assertNull(moiDangKyKetQuaKhop.baoHiemMoiNhat().getNgayBatDau(),
                     "Unknown BHYT start date must remain null after persistence");
-            assertEquals(initialCardEnd, freshRegistrationMatch.latestInsurance().getNgayHetHan(),
+            assertEquals(banDauTheKetThuc, moiDangKyKetQuaKhop.baoHiemMoiNhat().getNgayHetHan(),
                     "Past BHYT expiry must persist as the exact LocalDate");
-            assertQueueContains(services.getReceptionQueueHandler()
-                            .handle(new GetTiepDonHangDoiQuery(LocalDate.now(), authorizationContext,
-                                    lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow().queue(),
-                    receipt.visitId(), registeredPatientId);
+            assertQueueContains(cacDichVu.getReceptionQueueHandler()
+                            .handle(new GetTiepDonHangDoiQuery(LocalDate.now(), phanQuyenNguCanh,
+                                    vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow().hangDoi(),
+                    phieuThu.idLuotKham(), daDangKyMaBenhNhan);
 
-            String updatedName = "Updated" + generatedSuffix;
+            String tenDaCapNhat = "Updated" + daTaoHauTo;
             // Đổi dạng tiền tố để kiểm tra cả hai trường hợp lưu số điện thoại trong nước và quốc tế.
-            String updatedPhone = "+843" + generatedSuffix;
-            String formattedUpdatedPhone = "+84 3 " + formattedPhoneSuffix;
-            String updatedAddress = "Updated synthetic test address";
-            String updatedCardNumber = syntheticCardNumber + "U";
-            BenhNhan updatedPatient = initialMatch.patient();
-            updatedPatient.setTen(updatedName);
-            updatedPatient.setNgaySinh(LocalDate.of(1991, 2, 3));
-            updatedPatient.setGioiTinh(GioiTinh.F);
-            updatedPatient.setDiaChi(updatedAddress);
+            String daCapNhatSoDienThoai = "+843" + daTaoHauTo;
+            String daDinhDangDaCapNhatSoDienThoai = "+84 3 " + daDinhDangSoDienThoaiHauTo;
+            String daCapNhatDiaChi = "Updated synthetic test address";
+            String soDaCapNhatThe = soTongHopThe + "U";
+            BenhNhan daCapNhatBenhNhan = banDauKetQuaKhop.benhNhan();
+            daCapNhatBenhNhan.setTen(tenDaCapNhat);
+            daCapNhatBenhNhan.setNgaySinh(LocalDate.of(1991, 2, 3));
+            daCapNhatBenhNhan.setGioiTinh(GioiTinh.F);
+            daCapNhatBenhNhan.setDiaChi(daCapNhatDiaChi);
 
-            BaoHiem updatedInsurance = initialMatch.latestInsurance();
-            updatedInsurance.setSoBaoHiem(updatedCardNumber);
-            updatedInsurance.setNgayBatDau(updatedCardStart);
-            updatedInsurance.setNgayHetHan(updatedCardEnd);
-            updatedInsurance.setMucHuong(90);
-            expectedPatient.setTen(updatedName);
-            expectedPatient.setNgaySinh(LocalDate.of(1991, 2, 3));
-            expectedPatient.setGioiTinh(GioiTinh.F);
-            expectedPatient.setDienThoai(updatedPhone);
-            expectedPatient.setDiaChi(updatedAddress);
-            expectedInsurance.setSoBaoHiem(updatedCardNumber);
-            expectedInsurance.setNgayBatDau(updatedCardStart);
-            expectedInsurance.setNgayHetHan(updatedCardEnd);
-            expectedInsurance.setMucHuong(90);
+            BaoHiem daCapNhatBaoHiem = banDauKetQuaKhop.baoHiemMoiNhat();
+            daCapNhatBaoHiem.setSoBaoHiem(soDaCapNhatThe);
+            daCapNhatBaoHiem.setNgayBatDau(daCapNhatTheBatDau);
+            daCapNhatBaoHiem.setNgayHetHan(daCapNhatTheKetThuc);
+            daCapNhatBaoHiem.setMucHuong(90);
+            mongDoiBenhNhan.setTen(tenDaCapNhat);
+            mongDoiBenhNhan.setNgaySinh(LocalDate.of(1991, 2, 3));
+            mongDoiBenhNhan.setGioiTinh(GioiTinh.F);
+            mongDoiBenhNhan.setDienThoai(daCapNhatSoDienThoai);
+            mongDoiBenhNhan.setDiaChi(daCapNhatDiaChi);
+            mongDoiBaoHiem.setSoBaoHiem(soDaCapNhatThe);
+            mongDoiBaoHiem.setNgayBatDau(daCapNhatTheBatDau);
+            mongDoiBaoHiem.setNgayHetHan(daCapNhatTheKetThuc);
+            mongDoiBaoHiem.setMucHuong(90);
 
-            RegisterBenhNhanCommand updateCommand = onEdt(() -> {
-                BenhNhanDangKyBieuMauDesktop form = new BenhNhanDangKyBieuMauDesktop();
-                form.setClinicRooms(List.of(room));
-                form.setClinicalServices(List.of(consultation));
-                form.selectPatient(updatedPatient, updatedInsurance);
-                setText(form, "txtPhone", formattedUpdatedPhone);
-                setCombo(form, "cbDkKham", "Khám bệnh");
-                setCombo(form, "cbDoiTuong", "BHYT");
-                setText(form, "txtReason", "Synthetic update persistence test");
-                return form.toRegisterCommand(lifecycle.currentAuthorizationContext().orElseThrow(),
-                        lifecycle.currentAuditActorContext().orElseThrow());
+            RegisterBenhNhanCommand capNhatLenh = onEdt(() -> {
+                DangKyKhamBenhBieuMau bieuMau = new DangKyKhamBenhBieuMau();
+                bieuMau.setClinicRooms(List.of(phong));
+                bieuMau.setClinicalServices(List.of(tuVan));
+                bieuMau.selectPatient(daCapNhatBenhNhan, daCapNhatBaoHiem);
+                setText(bieuMau, "oNhapPhone", daDinhDangDaCapNhatSoDienThoai);
+                setCombo(bieuMau, "hopChonDkKham", "Khám bệnh");
+                setCombo(bieuMau, "hopChonDoiTuong", "BHYT");
+                setText(bieuMau, "oNhapReason", "Synthetic update persistence test");
+                return bieuMau.toRegisterCommand(vongDoi.currentAuthorizationContext().orElseThrow(),
+                        vongDoi.currentAuditActorContext().orElseThrow());
             });
-            assertTrue(formattedUpdatedPhone.equals(updateCommand.patient().getDienThoai()),
+            assertTrue(daDinhDangDaCapNhatSoDienThoai.equals(capNhatLenh.benhNhan().getDienThoai()),
                     "Update form must pass formatted primary phone input to the handler");
-            var updateResult = services.registerPatientHandler().handle(updateCommand);
-            assertTrue(updateResult.isSuccess(), "Synthetic existing-patient update failed");
-            var updateReceipt = updateResult.valueOrThrow();
-            assertEquals(registeredPatientId, updateReceipt.patientId(),
+            var ketQuaCapNhat = cacDichVu.registerPatientHandler().handle(capNhatLenh);
+            assertTrue(ketQuaCapNhat.isSuccess(), "Synthetic existing-patient update failed");
+            var capNhatPhieuThu = ketQuaCapNhat.valueOrThrow();
+            assertEquals(daDangKyMaBenhNhan, capNhatPhieuThu.idBenhNhan(),
                     "Updating an existing patient created a different patient");
-            assertTrue(updateReceipt.visitId() > 0, "Update registration did not return a visit identifier");
-            generatedVisitIds.add(updateReceipt.visitId());
-            assertActiveFacilityLink(registeredPatientId, authorizationContext.facilityId(),
-                    authorizationContext.employeeId());
+            assertTrue(capNhatPhieuThu.idLuotKham() > 0, "Update registration did not return a visit identifier");
+            daTaoLuotKhamCacMa.add(capNhatPhieuThu.idLuotKham());
+            assertActiveFacilityLink(daDangKyMaBenhNhan, phanQuyenNguCanh.idCoSo(),
+                    phanQuyenNguCanh.idNhanVien());
 
-            TiepDonCompositionRoot freshServices = new TiepDonCompositionRoot(lifecycle);
-            List<BenhNhanSearchMatHang> reloadedMatches = freshServices.searchPatientsHandler()
-                    .handle(new SearchBenhNhanQuery(syntheticCccd, authorizationContext,
-                            lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow();
+            TiepDonCompositionRoot moiCacDichVu = new TiepDonCompositionRoot(vongDoi);
+            List<BenhNhanSearchMatHang> reloadedMatches = moiCacDichVu.searchPatientsHandler()
+                    .handle(new SearchBenhNhanQuery(tongHopCccd, phanQuyenNguCanh,
+                            vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow();
             assertEquals(1, reloadedMatches.size(),
                     "Updating the patient created a duplicate active patient with the same CCCD");
-            BenhNhanSearchMatHang reloadedMatch = findByCccd(reloadedMatches, registeredPatientId);
-            assertPatientAndInsurance(reloadedMatch.patient(), reloadedMatch.latestInsurance(),
-                    expectedPatient, expectedInsurance);
-            assertEquals(generatedCardId, reloadedMatch.latestInsurance().getId(),
+            BenhNhanSearchMatHang daTaiLaiKetQuaKhop = findByCccd(reloadedMatches, daDangKyMaBenhNhan);
+            assertPatientAndInsurance(daTaiLaiKetQuaKhop.benhNhan(), daTaiLaiKetQuaKhop.baoHiemMoiNhat(),
+                    mongDoiBenhNhan, mongDoiBaoHiem);
+            assertEquals(maDaTaoThe, daTaiLaiKetQuaKhop.baoHiemMoiNhat().getId(),
                     "Updating BHYT created a different current card instead of updating the existing card");
-            List<TiepDonHangDoiMatHang> reloadedQueue = freshServices.getReceptionQueueHandler()
-                    .handle(new GetTiepDonHangDoiQuery(LocalDate.now(), authorizationContext,
-                            lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow().queue();
-            assertQueueContains(reloadedQueue, receipt.visitId(), registeredPatientId);
-            assertQueueContains(reloadedQueue, updateReceipt.visitId(), registeredPatientId);
+            List<TiepDonHangDoiMatHang> daTaiLaiHangDoi = moiCacDichVu.getReceptionQueueHandler()
+                    .handle(new GetTiepDonHangDoiQuery(LocalDate.now(), phanQuyenNguCanh,
+                            vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow().hangDoi();
+            assertQueueContains(daTaiLaiHangDoi, phieuThu.idLuotKham(), daDangKyMaBenhNhan);
+            assertQueueContains(daTaiLaiHangDoi, capNhatPhieuThu.idLuotKham(), daDangKyMaBenhNhan);
 
-            assertActiveDoctorQueueFilters(receipt.visitId(), registeredPatientId, generatedVisitIds,
-                    authorizationContext.facilityId(), authorizationContext.departmentId());
+            assertActiveDoctorQueueFilters(phieuThu.idLuotKham(), daDangKyMaBenhNhan, daTaoLuotKhamCacMa,
+                    phanQuyenNguCanh.idCoSo(), phanQuyenNguCanh.idKhoa());
         } finally {
             try {
-                softDeleteGeneratedRecords(registeredPatientId, generatedCardId, generatedVisitIds);
+                softDeleteGeneratedRecords(daDangKyMaBenhNhan, maDaTaoThe, daTaoLuotKhamCacMa);
             } finally {
-                softDeleteGeneratedEmployee(generatedEmployeeId);
+                softDeleteGeneratedEmployee(daTaoMaNhanVien);
             }
         }
     }
@@ -355,52 +355,52 @@ class TiepDonSQLMayChuLuuTruTest {
     private static void assertActiveDoctorQueueFilters(int sourceVisitId, int patientId,
                                                        List<Integer> generatedVisitIds,
                                                        int facilityId, int departmentId) throws SQLException {
-        for (int generatedVisitId : List.copyOf(generatedVisitIds)) {
-            if (generatedVisitId != sourceVisitId) softDeleteGeneratedVisit(generatedVisitId, patientId);
+        for (int daTaoMaLuotKham : List.copyOf(generatedVisitIds)) {
+            if (daTaoMaLuotKham != sourceVisitId) softDeleteGeneratedVisit(daTaoMaLuotKham, patientId);
         }
-        LocalDate businessDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
-        updateGeneratedVisit(sourceVisitId, patientId, "CHO_KHAM", businessDate);
-        int examiningVisitId = cloneGeneratedVisit(sourceVisitId, patientId, "DANG_KHAM", businessDate,
+        LocalDate ngayNghiepVu = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        updateGeneratedVisit(sourceVisitId, patientId, "CHO_KHAM", ngayNghiepVu);
+        int maLuotDangKham = cloneGeneratedVisit(sourceVisitId, patientId, "DANG_KHAM", ngayNghiepVu,
                 generatedVisitIds);
-        int awaitingLabsVisitId = cloneGeneratedVisit(sourceVisitId, patientId, "CHO_CLS", businessDate,
+        int maLuotChoXetNghiem = cloneGeneratedVisit(sourceVisitId, patientId, "CHO_CLS", ngayNghiepVu,
                 generatedVisitIds);
-        int cancelledVisitId = cloneGeneratedVisit(sourceVisitId, patientId, "DA_HUY", businessDate,
+        int daHuyMaLuotKham = cloneGeneratedVisit(sourceVisitId, patientId, "DA_HUY", ngayNghiepVu,
                 generatedVisitIds);
-        int completedVisitId = cloneGeneratedVisit(sourceVisitId, patientId, "HOAN_THANH", businessDate,
+        int daHoanTatMaLuotKham = cloneGeneratedVisit(sourceVisitId, patientId, "HOAN_THANH", ngayNghiepVu,
                 generatedVisitIds);
-        int deletedVisitId = cloneGeneratedVisit(sourceVisitId, patientId, "DANG_KHAM", businessDate,
+        int daXoaMaLuotKham = cloneGeneratedVisit(sourceVisitId, patientId, "DANG_KHAM", ngayNghiepVu,
                 generatedVisitIds);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(new JdbcGiaoDichQuanLy());
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
-        Set<Integer> expectedActiveVisitIds = Set.of(sourceVisitId, examiningVisitId, awaitingLabsVisitId,
-                deletedVisitId);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(new JdbcGiaoDichQuanLy());
+        TiepDonHangDoiRepository khoLuuTru = new TiepDonHangDoiRepository(nguonKetNoi);
+        Set<Integer> mongDoiHoatDongLuotKhamCacMa = Set.of(sourceVisitId, maLuotDangKham, maLuotChoXetNghiem,
+                daXoaMaLuotKham);
 
-        List<TiepDonHangDoiMatHang> exactScopeQueue = repository.getActiveDoctorQueue(businessDate, facilityId,
+        List<TiepDonHangDoiMatHang> chinhXacPhamViHangDoi = khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, facilityId,
                 departmentId);
-        assertEquals(expectedActiveVisitIds, visitIds(exactScopeQueue),
+        assertEquals(mongDoiHoatDongLuotKhamCacMa, visitIds(chinhXacPhamViHangDoi),
                 "Doctor queue must include only CHO_KHAM, DANG_KHAM, and CHO_CLS for the current business date and exact scope");
-        assertQueueHasStatus(exactScopeQueue, sourceVisitId, "CHO_KHAM");
-        assertQueueHasStatus(exactScopeQueue, examiningVisitId, "DANG_KHAM");
-        assertQueueHasStatus(exactScopeQueue, awaitingLabsVisitId, "CHO_CLS");
-        assertTrue(!visitIds(exactScopeQueue).contains(cancelledVisitId), "Doctor queue must exclude DA_HUY visits");
-        assertTrue(!visitIds(exactScopeQueue).contains(completedVisitId),
+        assertQueueHasStatus(chinhXacPhamViHangDoi, sourceVisitId, "CHO_KHAM");
+        assertQueueHasStatus(chinhXacPhamViHangDoi, maLuotDangKham, "DANG_KHAM");
+        assertQueueHasStatus(chinhXacPhamViHangDoi, maLuotChoXetNghiem, "CHO_CLS");
+        assertTrue(!visitIds(chinhXacPhamViHangDoi).contains(daHuyMaLuotKham), "Doctor queue must exclude DA_HUY visits");
+        assertTrue(!visitIds(chinhXacPhamViHangDoi).contains(daHoanTatMaLuotKham),
                 "Doctor queue must exclude HOAN_THANH visits");
-        assertTrue(exactScopeQueue.stream().allMatch(item -> item.patientId() == patientId),
+        assertTrue(chinhXacPhamViHangDoi.stream().allMatch(item -> item.idBenhNhan() == patientId),
                 "Exact-scope queue results must retain the generated patient identifier");
-        assertTrue(repository.getActiveDoctorQueue(businessDate.minusDays(1), facilityId, departmentId).isEmpty(),
+        assertTrue(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu.minusDays(1), facilityId, departmentId).isEmpty(),
                 "Doctor queue must exclude visits outside the current Ho Chi Minh business date");
-        assertTrue(repository.getActiveDoctorQueue(businessDate, differentPositiveId(facilityId), departmentId).isEmpty(),
+        assertTrue(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, differentPositiveId(facilityId), departmentId).isEmpty(),
                 "Doctor queue must exclude visits outside the exact facility");
-        assertTrue(repository.getActiveDoctorQueue(businessDate, facilityId, differentPositiveId(departmentId)).isEmpty(),
+        assertTrue(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, facilityId, differentPositiveId(departmentId)).isEmpty(),
                 "Doctor queue must exclude visits outside the exact department");
 
-        softDeleteGeneratedVisit(deletedVisitId, patientId);
-        assertEquals(Set.of(sourceVisitId, examiningVisitId, awaitingLabsVisitId),
-                visitIds(repository.getActiveDoctorQueue(businessDate, facilityId, departmentId)),
+        softDeleteGeneratedVisit(daXoaMaLuotKham, patientId);
+        assertEquals(Set.of(sourceVisitId, maLuotDangKham, maLuotChoXetNghiem),
+                visitIds(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, facilityId, departmentId)),
                 "Doctor queue must exclude soft-deleted visits");
 
         softDeleteGeneratedPatient(patientId);
-        assertTrue(repository.getActiveDoctorQueue(businessDate, facilityId, departmentId).isEmpty(),
+        assertTrue(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, facilityId, departmentId).isEmpty(),
                 "Doctor queue must exclude visits whose generated patient is soft-deleted");
     }
 
@@ -413,64 +413,64 @@ class TiepDonSQLMayChuLuuTruTest {
                 + "ISNULL(soThuTu,0)+1000, CONCAT(ISNULL(soThuTuDisplay,''), '-SYN'), ?, thoiGianTiepNhan, "
                 + "lyDoKham, doiTuongKham, loaiDangKyKham, dnVnTien, createdBy FROM LuotKham "
                 + "WHERE id=? AND maBenhNhan=? AND isDeleted=0";
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, status);
-            statement.setObject(2, date);
-            statement.setInt(3, sourceVisitId);
-            statement.setInt(4, patientId);
-            try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) throw new SQLException("Synthetic source visit was not available for queue fixture");
-                int generatedVisitId = result.getInt(1);
-                generatedVisitIds.add(generatedVisitId);
-                return generatedVisitId;
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(sql)) {
+            cauLenh.setString(1, status);
+            cauLenh.setObject(2, date);
+            cauLenh.setInt(3, sourceVisitId);
+            cauLenh.setInt(4, patientId);
+            try (ResultSet ketQua = cauLenh.executeQuery()) {
+                if (!ketQua.next()) throw new SQLException("Synthetic source visit was not available for queue fixture");
+                int daTaoMaLuotKham = ketQua.getInt(1);
+                generatedVisitIds.add(daTaoMaLuotKham);
+                return daTaoMaLuotKham;
             }
         }
     }
 
     private static void updateGeneratedVisit(int visitId, int patientId, String status, LocalDate date)
             throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(
                      "UPDATE LuotKham SET trangThai=?, ngayKham=? WHERE id=? AND maBenhNhan=? AND isDeleted=0")) {
-            statement.setString(1, status);
-            statement.setObject(2, date);
-            statement.setInt(3, visitId);
-            statement.setInt(4, patientId);
-            assertEquals(1, statement.executeUpdate(), "Expected to update exactly one generated visit fixture");
+            cauLenh.setString(1, status);
+            cauLenh.setObject(2, date);
+            cauLenh.setInt(3, visitId);
+            cauLenh.setInt(4, patientId);
+            assertEquals(1, cauLenh.executeUpdate(), "Expected to update exactly one generated visit fixture");
         }
     }
 
     private static void softDeleteGeneratedVisit(int visitId, int patientId) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(
                      "UPDATE LuotKham SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, version=version+1 "
                              + "WHERE id=? AND maBenhNhan=? AND isDeleted=0")) {
-            statement.setInt(1, visitId);
-            statement.setInt(2, patientId);
-            assertEquals(1, statement.executeUpdate(), "Expected to soft-delete exactly one generated visit fixture");
+            cauLenh.setInt(1, visitId);
+            cauLenh.setInt(2, patientId);
+            assertEquals(1, cauLenh.executeUpdate(), "Expected to soft-delete exactly one generated visit fixture");
         }
     }
 
     private static void softDeleteGeneratedPatient(int patientId) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(
                      "UPDATE BenhNhan SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, version=version+1 "
                              + "WHERE id=? AND isDeleted=0")) {
-            statement.setInt(1, patientId);
-            assertEquals(1, statement.executeUpdate(), "Expected to soft-delete exactly the generated patient");
+            cauLenh.setInt(1, patientId);
+            assertEquals(1, cauLenh.executeUpdate(), "Expected to soft-delete exactly the generated patient");
         }
     }
 
     private static Set<Integer> visitIds(List<TiepDonHangDoiMatHang> queue) {
         Set<Integer> ids = new HashSet<>();
-        for (TiepDonHangDoiMatHang item : queue) ids.add(item.visitId());
+        for (TiepDonHangDoiMatHang phanTu : queue) ids.add(phanTu.idLuotKham());
         return ids;
     }
 
     private static void assertQueueHasStatus(List<TiepDonHangDoiMatHang> queue, int visitId, String expectedStatus) {
-        assertTrue(queue.stream().anyMatch(item -> item.visitId() == visitId
-                        && expectedStatus.equals(item.status())),
+        assertTrue(queue.stream().anyMatch(item -> item.idLuotKham() == visitId
+                        && expectedStatus.equals(item.trangThai())),
                 "Expected generated visit " + visitId + " with status " + expectedStatus + " in the doctor queue");
     }
 
@@ -479,159 +479,159 @@ class TiepDonSQLMayChuLuuTruTest {
     }
 
     static DanhMucDichVu seededConsultation() throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement("""
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement("""
                      SELECT TOP (1) id, tenDichVu FROM dbo.DanhMucDichVu
                      WHERE loaiDichVu IN ('KHAM', 'KHAM_BENH') AND hoatDong=1 AND isDeleted=0
                      ORDER BY id
                      """);
-             ResultSet result = statement.executeQuery()) {
-            assertTrue(result.next(), "A seeded consultation service is required");
-            var service = new DanhMucDichVu();
-            service.setId(result.getInt("id"));
-            service.setTenDichVu(result.getString("tenDichVu"));
-            return service;
+             ResultSet ketQua = cauLenh.executeQuery()) {
+            assertTrue(ketQua.next(), "A seeded consultation service is required");
+            var dichVu = new DanhMucDichVu();
+            dichVu.setId(ketQua.getInt("id"));
+            dichVu.setTenDichVu(ketQua.getString("tenDichVu"));
+            return dichVu;
         }
     }
 
     private static void configureSyntheticDatabase(String databaseName) throws Exception {
-        Properties properties = new Properties();
-        try (InputStream input = TiepDonSQLMayChuLuuTruTest.class.getClassLoader()
+        Properties cacThuocTinh = new Properties();
+        try (InputStream dauVao = TiepDonSQLMayChuLuuTruTest.class.getClassLoader()
                 .getResourceAsStream("db.properties")) {
-            if (input == null) {
+            if (dauVao == null) {
                 throw new IllegalStateException("Local classpath db.properties is required for the opt-in test");
             }
-            properties.load(input);
+            cacThuocTinh.load(dauVao);
         }
 
-        String url = properties.getProperty("db.url");
-        String username = properties.getProperty("db.username");
-        String credentialValue = properties.getProperty("db." + "password");
+        String url = cacThuocTinh.getProperty("db.url");
+        String tenNguoiDung = cacThuocTinh.getProperty("db.username");
+        String giaTriThongTinXacThuc = cacThuocTinh.getProperty("db." + "password");
         if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("jdbc:sqlserver:")
-                || username == null || username.isBlank() || credentialValue == null || credentialValue.isBlank()) {
+                || tenNguoiDung == null || tenNguoiDung.isBlank() || giaTriThongTinXacThuc == null || giaTriThongTinXacThuc.isBlank()) {
             throw new IllegalStateException("Local classpath db.properties must contain SQL Server credentials");
         }
 
-        Matcher matcher = DATABASE_NAME_PARAMETER.matcher(url);
-        String targetUrl = matcher.find()
-                ? matcher.replaceAll("$1" + Matcher.quoteReplacement(databaseName))
+        Matcher boDoiChieu = TEN_CSDL_THAM_SO.matcher(url);
+        String urlDich = boDoiChieu.find()
+                ? boDoiChieu.replaceAll("$1" + Matcher.quoteReplacement(databaseName))
                 : url + ";databaseName=" + databaseName;
         SqlConnection.setConnectionString("");
-        SqlConnection.configure(targetUrl, username, credentialValue);
+        SqlConnection.configure(urlDich, tenNguoiDung, giaTriThongTinXacThuc);
     }
 
     static PhienVongDoiDichVu syntheticLifecycle(SyntheticActor actor) {
-        PhienVongDoiDichVu lifecycle = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
-                new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), Clock.systemUTC(), NOOP_AUDIT);
-        String sessionId = UUID.randomUUID().toString();
-        lifecycle.startSession(new DaHoanTatDangNhapPhien(actor.employeeId(), actor.username(), "Synthetic Reception",
+        PhienVongDoiDichVu vongDoi = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
+                new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), Clock.systemUTC(), RONG_KIEM_TOAN);
+        String maPhien = UUID.randomUUID().toString();
+        vongDoi.startSession(new DaHoanTatDangNhapPhien(actor.employeeId(), actor.username(), "Synthetic Reception",
                 new RoleChoice(actor.roleId(), "RECEPTIONIST", "Synthetic Receptionist"),
                 new WorkScopeChoice(actor.facilityId(), actor.facilityName(),
                         actor.departmentId(), actor.departmentName()),
-                UUID.fromString(sessionId), Instant.now()));
-        return lifecycle;
+                UUID.fromString(maPhien), Instant.now()));
+        return vongDoi;
     }
 
     private static AuthorizationPorts authorizationPortsFor(PhienVongDoiDichVu lifecycle) {
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy();
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        NhanVienRepository employees = new NhanVienRepository(connections);
-        HeThongRepository system = new HeThongRepository(connections);
-        return new AuthorizationPorts(new PhanQuyenDichVu(lifecycle, employees, system), employees, system);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        NhanVienRepository cacNhanVien = new NhanVienRepository(nguonKetNoi);
+        HeThongRepository heThong = new HeThongRepository(nguonKetNoi);
+        return new AuthorizationPorts(new PhanQuyenDichVu(lifecycle, cacNhanVien, heThong), cacNhanVien, heThong);
     }
 
     static SyntheticActor createSyntheticActor(String suffix) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection()) {
-            connection.setAutoCommit(false);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
             try {
-                int roleId = queryRequiredInt(connection,
+                int maVaiTro2 = queryRequiredInt(ketNoi,
                         "SELECT id FROM VaiTro WHERE isDeleted=0 AND tenVaiTro=N'RECEPTIONIST'");
-                int facilityId;
-                int departmentId;
-                String facilityName;
-                String departmentName;
-                try (PreparedStatement statement = connection.prepareStatement(
+                int maCoSo2;
+                int maKhoa2;
+                String tenCoSo2;
+                String tenKhoa2;
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "SELECT TOP 1 cs.id, cs.tenCoSo, k.id, k.tenKhoa FROM PhongKham p "
                                 + "INNER JOIN Khoa k ON k.id=p.maKhoa "
                                 + "INNER JOIN CoSo cs ON cs.id=k.maCoSo "
                                 + "WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                                 + "AND cs.hoatDong=1 AND cs.isDeleted=0 ORDER BY cs.id, k.id, p.id")) {
-                    try (ResultSet result = statement.executeQuery()) {
-                        if (!result.next()) throw new AssertionError("No active seeded clinic room is available");
-                        facilityId = result.getInt(1);
-                        facilityName = result.getString(2);
-                        departmentId = result.getInt(3);
-                        departmentName = result.getString(4);
+                    try (ResultSet ketQua = cauLenh.executeQuery()) {
+                        if (!ketQua.next()) throw new AssertionError("No active seeded clinic room is available");
+                        maCoSo2 = ketQua.getInt(1);
+                        tenCoSo2 = ketQua.getString(2);
+                        maKhoa2 = ketQua.getInt(3);
+                        tenKhoa2 = ketQua.getString(4);
                     }
                 }
 
-                String code = "SYNTH-RECEPTION-" + suffix;
-                String username = "synthetic-reception-" + suffix;
-                int employeeId;
-                try (PreparedStatement statement = connection.prepareStatement(
+                String ma = "SYNTH-RECEPTION-" + suffix;
+                String tenNguoiDung = "synthetic-reception-" + suffix;
+                int maNhanVien2;
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "INSERT INTO NhanVien (maNhanVien, ho, ten, username, hoatDong, "
                                 + "ngayVaoLam, createdBy) OUTPUT INSERTED.id VALUES (?, N'Synthetic', "
                                 + "N'Reception', ?, 1, CAST(GETDATE() AS DATE), NULL)")) {
-                    statement.setString(1, code);
-                    statement.setString(2, username);
-                    try (ResultSet result = statement.executeQuery()) {
-                        if (!result.next()) throw new SQLException("Synthetic employee insert returned no identifier");
-                        employeeId = result.getInt(1);
+                    cauLenh.setString(1, ma);
+                    cauLenh.setString(2, tenNguoiDung);
+                    try (ResultSet ketQua = cauLenh.executeQuery()) {
+                        if (!ketQua.next()) throw new SQLException("Synthetic employee insert returned no identifier");
+                        maNhanVien2 = ketQua.getInt(1);
                     }
                 }
-                insertEmployeeAssignment(connection, "NhanVienVaiTro", "maVaiTro", employeeId, roleId);
-                insertEmployeeAssignment(connection, "PhanQuyenCoSo", "maCoSo", employeeId, facilityId);
-                insertEmployeeAssignment(connection, "NhanVienKhoa", "maKhoa", employeeId, departmentId);
-                connection.commit();
-                return new SyntheticActor(employeeId, username, roleId, facilityId, facilityName,
-                        departmentId, departmentName);
+                insertEmployeeAssignment(ketNoi, "NhanVienVaiTro", "maVaiTro", maNhanVien2, maVaiTro2);
+                insertEmployeeAssignment(ketNoi, "PhanQuyenCoSo", "maCoSo", maNhanVien2, maCoSo2);
+                insertEmployeeAssignment(ketNoi, "NhanVienKhoa", "maKhoa", maNhanVien2, maKhoa2);
+                ketNoi.commit();
+                return new SyntheticActor(maNhanVien2, tenNguoiDung, maVaiTro2, maCoSo2, tenCoSo2,
+                        maKhoa2, tenKhoa2);
             } catch (SQLException | RuntimeException ex) {
-                connection.rollback();
+                ketNoi.rollback();
                 throw ex;
             }
         }
     }
 
     private static int queryRequiredInt(Connection connection, String sql) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet result = statement.executeQuery()) {
-            if (!result.next()) throw new SQLException("Required seeded authorization record is missing");
-            return result.getInt(1);
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql);
+             ResultSet ketQua = cauLenh.executeQuery()) {
+            if (!ketQua.next()) throw new SQLException("Required seeded authorization record is missing");
+            return ketQua.getInt(1);
         }
     }
 
     private static void insertEmployeeAssignment(Connection connection, String table, String scopeColumn,
                                                  int employeeId, int scopeId) throws SQLException {
         String sql = "INSERT INTO " + table + " (maNhanVien, " + scopeColumn + ") VALUES (?, ?)";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, employeeId);
-            statement.setInt(2, scopeId);
-            statement.executeUpdate();
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setInt(1, employeeId);
+            cauLenh.setInt(2, scopeId);
+            cauLenh.executeUpdate();
         }
     }
 
     static void softDeleteGeneratedEmployee(int employeeId) throws SQLException {
         if (employeeId <= 0) return;
-        try (Connection connection = SqlConnection.getConnection()) {
-            connection.setAutoCommit(false);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
             try {
-                for (String table : List.of("NhanVienVaiTro", "PhanQuyenCoSo", "NhanVienKhoa")) {
-                    try (PreparedStatement statement = connection.prepareStatement(
-                            "UPDATE " + table + " SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, "
+                for (String bang : List.of("NhanVienVaiTro", "PhanQuyenCoSo", "NhanVienKhoa")) {
+                    try (PreparedStatement cauLenh = ketNoi.prepareStatement(
+                            "UPDATE " + bang + " SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, "
                                     + "version=version+1 WHERE maNhanVien=? AND isDeleted=0")) {
-                        statement.setInt(1, employeeId);
-                        statement.executeUpdate();
+                        cauLenh.setInt(1, employeeId);
+                        cauLenh.executeUpdate();
                     }
                 }
-                try (PreparedStatement statement = connection.prepareStatement(
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "UPDATE NhanVien SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, "
                                 + "version=version+1 WHERE id=? AND isDeleted=0")) {
-                    statement.setInt(1, employeeId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, employeeId);
+                    cauLenh.executeUpdate();
                 }
-                connection.commit();
+                ketNoi.commit();
             } catch (SQLException | RuntimeException ex) {
-                connection.rollback();
+                ketNoi.rollback();
                 throw ex;
             }
         }
@@ -645,20 +645,20 @@ class TiepDonSQLMayChuLuuTruTest {
                                       HeThongRepository system) {}
 
     private static boolean runMigrationsWithoutLogging() {
-        PrintStream originalOut = System.out;
-        PrintStream originalErr = System.err;
-        try (PrintStream sink = new PrintStream(OutputStream.nullOutputStream())) {
-            System.setOut(sink);
-            System.setErr(sink);
+        PrintStream dauRaGoc = System.out;
+        PrintStream banGocLoi = System.err;
+        try (PrintStream dich = new PrintStream(OutputStream.nullOutputStream())) {
+            System.setOut(dich);
+            System.setErr(dich);
             return CoSoDuLieuDiCuChay.runMigrations();
         } finally {
-            System.setOut(originalOut);
-            System.setErr(originalErr);
+            System.setOut(dauRaGoc);
+            System.setErr(banGocLoi);
         }
     }
 
     private static BenhNhanSearchMatHang findByCccd(List<BenhNhanSearchMatHang> matches, int patientId) {
-        return matches.stream().filter(match -> match.patient().getId() == patientId).findFirst()
+        return matches.stream().filter(match -> match.benhNhan().getId() == patientId).findFirst()
                 .orElseThrow(() -> new AssertionError("Registered patient was not found by CCCD"));
     }
 
@@ -732,63 +732,63 @@ class TiepDonSQLMayChuLuuTruTest {
 
     private static <T> T onEdt(Callable<T> action) throws Exception {
         if (SwingUtilities.isEventDispatchThread()) return action.call();
-        AtomicReference<T> result = new AtomicReference<>();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
+        AtomicReference<T> ketQua = new AtomicReference<>();
+        AtomicReference<Throwable> thatBai = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
             try {
-                result.set(action.call());
+                ketQua.set(action.call());
             } catch (Exception ex) {
-                failure.set(ex);
+                thatBai.set(ex);
             } catch (Error ex) {
-                failure.set(ex);
+                thatBai.set(ex);
             }
         });
-        Throwable ex = failure.get();
-        if (ex instanceof Exception exception) throw exception;
-        if (ex instanceof Error error) throw error;
+        Throwable ex = thatBai.get();
+        if (ex instanceof Exception ngoaiLe) throw ngoaiLe;
+        if (ex instanceof Error loi) throw loi;
         if (ex != null) throw new IllegalStateException(ex);
-        return result.get();
+        return ketQua.get();
     }
 
-    private static void setText(BenhNhanDangKyBieuMauDesktop form, String fieldName, String value)
+    private static void setText(DangKyKhamBenhBieuMau form, String fieldName, String value)
             throws ReflectiveOperationException {
         field(form, fieldName, JTextField.class).setText(value);
     }
 
-    private static void setCombo(BenhNhanDangKyBieuMauDesktop form, String fieldName, String value)
+    private static void setCombo(DangKyKhamBenhBieuMau form, String fieldName, String value)
             throws ReflectiveOperationException {
         field(form, fieldName, JComboBox.class).setSelectedItem(value);
     }
 
-    private static void setCheckBox(BenhNhanDangKyBieuMauDesktop form, String fieldName, boolean value)
+    private static void setCheckBox(DangKyKhamBenhBieuMau form, String fieldName, boolean value)
             throws ReflectiveOperationException {
         field(form, fieldName, JCheckBox.class).setSelected(value);
     }
 
-    private static <T> T field(BenhNhanDangKyBieuMauDesktop form, String fieldName, Class<T> type)
+    private static <T> T field(DangKyKhamBenhBieuMau form, String fieldName, Class<T> type)
             throws ReflectiveOperationException {
-        Field field = BenhNhanDangKyBieuMauDesktop.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-        return type.cast(field.get(form));
+        Field truong = DangKyKhamBenhBieuMau.class.getDeclaredField(fieldName);
+        truong.setAccessible(true);
+        return type.cast(truong.get(form));
     }
 
     private static void assertQueueContains(List<TiepDonHangDoiMatHang> queue, int visitId, int patientId) {
-        assertTrue(queue.stream().anyMatch(item -> item.visitId() == visitId && item.patientId() == patientId),
+        assertTrue(queue.stream().anyMatch(item -> item.idLuotKham() == visitId && item.idBenhNhan() == patientId),
                 "Registered visit was not present in the reception queue");
     }
 
     private static void assertActiveFacilityLink(int patientId, int facilityId, int actorId) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(
                      "SELECT COUNT(*), MIN(createdBy) FROM BenhNhanCoSo "
                              + "WHERE maBenhNhan=? AND maCoSo=? AND isDeleted=0")) {
-            statement.setInt(1, patientId);
-            statement.setInt(2, facilityId);
-            try (var result = statement.executeQuery()) {
-                assertTrue(result.next());
-                assertEquals(1, result.getInt(1),
+            cauLenh.setInt(1, patientId);
+            cauLenh.setInt(2, facilityId);
+            try (var ketQua = cauLenh.executeQuery()) {
+                assertTrue(ketQua.next());
+                assertEquals(1, ketQua.getInt(1),
                         "Registration must leave exactly one active link to the selected facility");
-                assertEquals(actorId, result.getInt(2),
+                assertEquals(actorId, ketQua.getInt(2),
                         "The active patient-facility link must record the authenticated actor");
             }
         }
@@ -798,28 +798,28 @@ class TiepDonSQLMayChuLuuTruTest {
             throws SQLException {
         if (patientId <= 0) return;
 
-        try (Connection connection = SqlConnection.getConnection()) {
-            connection.setAutoCommit(false);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
             try {
-                for (int visitId : visitIds) {
-                    softDeleteGeneratedRecord(connection, "LuotKham", visitId, patientId);
+                for (int maLuotKham : visitIds) {
+                    softDeleteGeneratedRecord(ketNoi, "LuotKham", maLuotKham, patientId);
                 }
-                softDeleteGeneratedRecord(connection, "BaoHiem", cardId, patientId);
-                try (PreparedStatement statement = connection.prepareStatement(
+                softDeleteGeneratedRecord(ketNoi, "BaoHiem", cardId, patientId);
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "UPDATE BenhNhanCoSo SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, "
                                 + "version=version+1 WHERE maBenhNhan=? AND isDeleted=0")) {
-                    statement.setInt(1, patientId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, patientId);
+                    cauLenh.executeUpdate();
                 }
-                try (PreparedStatement statement = connection.prepareStatement(
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "UPDATE BenhNhan SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, version=version+1 "
                                 + "WHERE id=? AND isDeleted=0")) {
-                    statement.setInt(1, patientId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, patientId);
+                    cauLenh.executeUpdate();
                 }
-                connection.commit();
+                ketNoi.commit();
             } catch (SQLException | RuntimeException ex) {
-                connection.rollback();
+                ketNoi.rollback();
                 throw ex;
             }
         }
@@ -831,10 +831,10 @@ class TiepDonSQLMayChuLuuTruTest {
         String sql = "UPDATE " + table
                 + " SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, version=version+1 "
                 + "WHERE id=? AND maBenhNhan=? AND isDeleted=0";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, recordId);
-            statement.setInt(2, patientId);
-            statement.executeUpdate();
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setInt(1, recordId);
+            cauLenh.setInt(2, patientId);
+            cauLenh.executeUpdate();
         }
     }
 }

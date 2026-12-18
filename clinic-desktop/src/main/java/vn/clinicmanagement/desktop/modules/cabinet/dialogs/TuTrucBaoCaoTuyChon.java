@@ -22,28 +22,28 @@ public record TuTrucBaoCaoTuyChon(LocalDateTime from, LocalDateTime until,
             if (from.isAfter(through)) throw new IllegalArgumentException("Từ ngày phải trước hoặc bằng đến ngày.");
             return new LocalDateTime[]{from, through.plusMinutes(1)};
         }
-        int month = mode == 1 ? monthOrQuarter : (monthOrQuarter - 1) * 3 + 1;
-        LocalDate start = LocalDate.of(year, month, 1);
-        return new LocalDateTime[]{start.atStartOfDay(), start.plusMonths(mode == 1 ? 1 : 3).atStartOfDay()};
+        int thang = mode == 1 ? monthOrQuarter : (monthOrQuarter - 1) * 3 + 1;
+        LocalDate batDau = LocalDate.of(year, thang, 1);
+        return new LocalDateTime[]{batDau.atStartOfDay(), batDau.plusMonths(mode == 1 ? 1 : 3).atStartOfDay()};
     }
 
     List<TonTheoLo> balances(List<TonTheoLo> source) {
-        List<TonTheoLo> rows = source;
+        List<TonTheoLo> cacDong = source;
         if (mergeByCode) {
-            var byCode = new LinkedHashMap<Integer, TonTheoLo>();
-            for (var row : source) {
-                byCode.merge(row.itemId(), row, (a, b) -> new TonTheoLo(a.itemId(), a.code(), a.name(),
-                        a.unit(), "", null, a.opening().add(b.opening()), a.received().add(b.received()),
-                        a.issued().add(b.issued()), a.ending().add(b.ending())));
+            var maTheo = new LinkedHashMap<Integer, TonTheoLo>();
+            for (var dong : source) {
+                maTheo.merge(dong.idMatHang(), dong, (a, b) -> new TonTheoLo(a.idMatHang(), a.ma(), a.ten(),
+                        a.donVi(), "", null, a.tonDauKy().add(b.tonDauKy()), a.daNhan().add(b.daNhan()),
+                        a.daXuat().add(b.daXuat()), a.ketThuc().add(b.ketThuc())));
             }
-            rows = byCode.values().stream().map(row -> new TonTheoLo(row.itemId(), row.code(), row.name(),
-                    row.unit(), "", null, row.opening(), row.received(), row.issued(), row.ending())).toList();
+            cacDong = maTheo.values().stream().map(row -> new TonTheoLo(row.idMatHang(), row.ma(), row.ten(),
+                    row.donVi(), "", null, row.tonDauKy(), row.daNhan(), row.daXuat(), row.ketThuc())).toList();
         }
-        return rows.stream().filter(row -> switch (stockFilter) {
-            case 1 -> row.received().signum() != 0 || row.issued().signum() != 0;
-            case 2 -> row.received().add(row.issued()).signum() != 0;
-            case 3 -> row.opening().signum() != 0 || row.received().signum() != 0
-                    || row.issued().signum() != 0 || row.ending().signum() != 0;
+        return cacDong.stream().filter(row -> switch (stockFilter) {
+            case 1 -> row.daNhan().signum() != 0 || row.daXuat().signum() != 0;
+            case 2 -> row.daNhan().add(row.daXuat()).signum() != 0;
+            case 3 -> row.tonDauKy().signum() != 0 || row.daNhan().signum() != 0
+                    || row.daXuat().signum() != 0 || row.ketThuc().signum() != 0;
             default -> true;
         }).toList();
     }

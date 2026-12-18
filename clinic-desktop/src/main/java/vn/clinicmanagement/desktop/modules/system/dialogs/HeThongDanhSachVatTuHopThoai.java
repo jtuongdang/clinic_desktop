@@ -1,14 +1,15 @@
 package vn.clinicmanagement.desktop.modules.system.dialogs;
 
+import vn.clinicmanagement.desktop.modules.system.HeThongTieuDe;
+
 import vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocVatTuDanhMucRepository.VatTuRow;
 
 import vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocVatTuDanhMucRepository;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocBieuTuong;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.ThemThuocDesktop;
+import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
+import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.ThongTinThuocBieuMau;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
@@ -40,25 +41,25 @@ import java.util.List;
  * Bố cục đồng bộ với Danh Sách Thuốc và đọc dữ liệu thật từ bảng Item (loaiItem IN ('VAT_TU', 'HOA_CHAT')).
  */
 public final class HeThongDanhSachVatTuHopThoai extends JDialog {
-    private static final Color GRID = new Color(207, 210, 215);
-    private static final Color SELECTED = new Color(0, 145, 255);
-    private static final String[] COLUMNS = {
+    private static final Color LUOI = new Color(207, 210, 215);
+    private static final Color DA_CHON = new Color(0, 145, 255);
+    private static final String[] CAC_COT = {
             "Mã Vật Tư", "Mã Tương Đương", "Tên Vật Tư", "Đơn Vị", "Quy Cách", "Hãng SX", "Nước SX"
     };
-    private static final int[] COL_WIDTHS = {120, 110, 270, 90, 140, 140, 110};
+    private static final int[] COT_CAC_DO_RONG = {120, 110, 270, 90, 140, 140, 110};
 
-    private static final List<String> DEFAULT_TYPES = List.of(
+    private static final List<String> MAC_DINH_CAC_LOAI = List.of(
             "Vật tư y tế", "Vật tư tiêu hao", "Vật tư hóa chất", "Vật tư nhà thuốc", "Vật tư khác"
     );
 
-    private final JdbcConnectionProvider connections;
-    private final vn.clinicmanagement.infrastructure.persistence.inventory.VatTuHoaChatCauHinhRepository configuration;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
+    private final vn.clinicmanagement.infrastructure.persistence.inventory.VatTuHoaChatCauHinhRepository cauHinhThanhVien2;
 
-    final JCheckBox chkApprovalMap = new JCheckBox("Ánh Xạ Danh Mục Phê Duyệt");
-    final JCheckBox chkSummary = new JCheckBox("Hiển thị tổng hợp", true);
-    final JButton allBtn = new JButton("Tất Cả Vật Tư (0)");
-    final JTree tree = new JTree(new DefaultMutableTreeNode("root"));
-    final JTextField search = new JTextField() {
+    final JCheckBox chkHeThongDanhSachVatTuAnhXaDanhMucPhe = new JCheckBox("Ánh Xạ Danh Mục Phê Duyệt");
+    final JCheckBox chkHeThongDanhSachVatTuHienThiTongHop = new JCheckBox("Hiển thị tổng hợp", true);
+    final JButton btnHeThongDanhSachVatTuTatCaVatTu0 = new JButton("Tất Cả Vật Tư (0)");
+    final JTree treHeThongDanhSachVatTuNgay = new JTree(new DefaultMutableTreeNode("root"));
+    final JTextField txtHeThongDanhSachVatTuTimKiem = new JTextField() {
         @Override protected void paintComponent(Graphics g) {
             super.paintComponent(g);
             if (getText().isEmpty()) {
@@ -69,24 +70,24 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
             }
         }
     };
-    final DefaultTableModel model = new DefaultTableModel(COLUMNS, 0) {
+    final DefaultTableModel moHinhThanhVien = new DefaultTableModel(CAC_COT, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
-    final JTable table;
+    final JTable tblHeThongDanhSachVatTuNgay;
 
-    private List<VatTuRow> allSupplies = List.of();
-    private List<VatTuRow> displayed = List.of();
-    private String selectedGroupFilter = "",selectedItemType="";
-    private Boolean selectedBHYTFilter = null;
-    private boolean changingTree;
-    private int loadGen;
+    private List<VatTuRow> tatCaVatTu = List.of();
+    private List<VatTuRow> daHienThi = List.of();
+    private String daChonNhomBoLoc = "",loaiPhanTuDangChon="";
+    private Boolean daChonBhytBoLoc = null;
+    private boolean dangDoiCay;
+    private int taiTheHe;
 
     public HeThongDanhSachVatTuHopThoai(Window owner) {
-        super(owner, buildTitle(), ModalityType.APPLICATION_MODAL);
-        var tx = new JdbcGiaoDichQuanLy();
-        this.connections = new JdbcConnectionProvider(tx);
-        this.configuration=new vn.clinicmanagement.infrastructure.persistence.inventory.VatTuHoaChatCauHinhRepository(connections,tx,
-                new vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository(connections,vn.clinicmanagement.infrastructure.persistence.SqlConnection::getConnection));
+        super(owner, HeThongTieuDe.VAT_TU, ModalityType.APPLICATION_MODAL);
+        var giaoDich = new JdbcGiaoDichQuanLy();
+        this.nguonKetNoiThanhVien = new JdbcConnectionProvider(giaoDich);
+        this.cauHinhThanhVien2=new vn.clinicmanagement.infrastructure.persistence.inventory.VatTuHoaChatCauHinhRepository(nguonKetNoiThanhVien,giaoDich,
+                new vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository(nguonKetNoiThanhVien,vn.clinicmanagement.infrastructure.persistence.SqlConnection::getConnection));
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
@@ -95,54 +96,54 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
 
         add(buildToolbar(), BorderLayout.NORTH);
 
-        JPanel left = buildLeftPanel();
-        JPanel right = new JPanel(new BorderLayout());
-        right.setBackground(Color.WHITE);
+        JPanel pnlHeThongDanhSachVatTuTrai2 = buildLeftPanel();
+        JPanel pnlHeThongDanhSachVatTuPhai = new JPanel(new BorderLayout());
+        pnlHeThongDanhSachVatTuPhai.setBackground(Color.WHITE);
 
-        JPanel searchBar = new JPanel(new BorderLayout());
-        searchBar.setPreferredSize(new Dimension(100, 28));
-        search.setFont(UngDungPhongChu.BODY);
-        search.setBackground(new Color(255, 255, 193));
-        search.setBorder(BorderFactory.createCompoundBorder(
+        JPanel pnlHeThongDanhSachVatTuTimKiem = new JPanel(new BorderLayout());
+        pnlHeThongDanhSachVatTuTimKiem.setPreferredSize(new Dimension(100, 28));
+        txtHeThongDanhSachVatTuTimKiem.setFont(UngDungPhongChu.THAN);
+        txtHeThongDanhSachVatTuTimKiem.setBackground(new Color(255, 255, 193));
+        txtHeThongDanhSachVatTuTimKiem.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(172, 172, 151)),
                 new EmptyBorder(0, 6, 0, 4)));
-        JButton clearBtn = new JButton("✕");
-        clearBtn.setFont(UngDungPhongChu.BODY_BOLD);
-        clearBtn.setForeground(new Color(180, 40, 40));
-        clearBtn.setPreferredSize(new Dimension(28, 26));
-        clearBtn.setFocusPainted(false);
-        clearBtn.addActionListener(e -> {
-            search.setText("");
-            applyFilter();
+        JButton btnHeThongDanhSachVatTuXoa = new JButton("✕");
+        btnHeThongDanhSachVatTuXoa.setFont(UngDungPhongChu.THAN_DAM);
+        btnHeThongDanhSachVatTuXoa.setForeground(new Color(180, 40, 40));
+        btnHeThongDanhSachVatTuXoa.setPreferredSize(new Dimension(28, 26));
+        btnHeThongDanhSachVatTuXoa.setFocusPainted(false);
+        btnHeThongDanhSachVatTuXoa.addActionListener(e -> {
+            txtHeThongDanhSachVatTuTimKiem.setText("");
+            locHeThongDanhSachVatTuTheoBoLoc();
         });
-        searchBar.add(search, BorderLayout.CENTER);
-        searchBar.add(clearBtn, BorderLayout.EAST);
-        right.add(searchBar, BorderLayout.NORTH);
+        pnlHeThongDanhSachVatTuTimKiem.add(txtHeThongDanhSachVatTuTimKiem, BorderLayout.CENTER);
+        pnlHeThongDanhSachVatTuTimKiem.add(btnHeThongDanhSachVatTuXoa, BorderLayout.EAST);
+        pnlHeThongDanhSachVatTuPhai.add(pnlHeThongDanhSachVatTuTimKiem, BorderLayout.NORTH);
 
-        table = buildTable();
-        JScrollPane scroll = new JScrollPane(table,
+        tblHeThongDanhSachVatTuNgay = buildTable();
+        JScrollPane scrHeThongDanhSachVatTuCuon = new JScrollPane(tblHeThongDanhSachVatTuNgay,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        scroll.setColumnHeaderView(table.getTableHeader());
-        scroll.setBorder(BorderFactory.createLineBorder(GRID));
-        scroll.getViewport().setBackground(Color.WHITE);
-        right.add(scroll, BorderLayout.CENTER);
+        scrHeThongDanhSachVatTuCuon.setColumnHeaderView(tblHeThongDanhSachVatTuNgay.getTableHeader());
+        scrHeThongDanhSachVatTuCuon.setBorder(BorderFactory.createLineBorder(LUOI));
+        scrHeThongDanhSachVatTuCuon.getViewport().setBackground(Color.WHITE);
+        pnlHeThongDanhSachVatTuPhai.add(scrHeThongDanhSachVatTuCuon, BorderLayout.CENTER);
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
-        split.setBorder(null);
-        split.setDividerSize(3);
-        split.setContinuousLayout(true);
-        split.setDividerLocation(245);
-        add(split, BorderLayout.CENTER);
+        JSplitPane splHeThongDanhSachVatTuTach = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, pnlHeThongDanhSachVatTuTrai2, pnlHeThongDanhSachVatTuPhai);
+        splHeThongDanhSachVatTuTach.setBorder(null);
+        splHeThongDanhSachVatTuTach.setDividerSize(3);
+        splHeThongDanhSachVatTuTach.setContinuousLayout(true);
+        splHeThongDanhSachVatTuTach.setDividerLocation(245);
+        add(splHeThongDanhSachVatTuTach, BorderLayout.CENTER);
 
-        chkSummary.addActionListener(e -> {updateTree(chkSummary.isSelected()?deduplicateById(allSupplies):allSupplies);applyFilter();});
-        search.getDocument().addDocumentListener(new DocumentListener() {
+        chkHeThongDanhSachVatTuHienThiTongHop.addActionListener(e -> {updateTree(chkHeThongDanhSachVatTuHienThiTongHop.isSelected()?deduplicateById(tatCaVatTu):tatCaVatTu);locHeThongDanhSachVatTuTheoBoLoc();});
+        txtHeThongDanhSachVatTuTimKiem.getDocument().addDocumentListener(new DocumentListener() {
             // Cập nhật giao diện khi thêm chữ vào ô nhập
-            public void insertUpdate(DocumentEvent e) { applyFilter(); }
+            public void insertUpdate(DocumentEvent e) { locHeThongDanhSachVatTuTheoBoLoc(); }
             // Cập nhật giao diện khi xóa chữ trong ô nhập
-            public void removeUpdate(DocumentEvent e) { applyFilter(); }
+            public void removeUpdate(DocumentEvent e) { locHeThongDanhSachVatTuTheoBoLoc(); }
             // Cập nhật giao diện khi nội dung ô nhập thay đổi
-            public void changedUpdate(DocumentEvent e) { applyFilter(); }
+            public void changedUpdate(DocumentEvent e) { locHeThongDanhSachVatTuTheoBoLoc(); }
         });
 
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
@@ -152,8 +153,8 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
         getRootPane().getActionMap().put("find", new AbstractAction() {
             // Xử lý khi người dùng bấm nút
             public void actionPerformed(ActionEvent e) {
-                search.requestFocusInWindow();
-                search.selectAll();
+                txtHeThongDanhSachVatTuTimKiem.requestFocusInWindow();
+                txtHeThongDanhSachVatTuTimKiem.selectAll();
             }
         });
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
@@ -163,141 +164,141 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
             public void actionPerformed(ActionEvent e) { dispose(); }
         });
 
-        loadSupplies();
+        taiHeThongDanhSachVatTu();
     }
 
     // Dựng thanh công cụ
     private JPanel buildToolbar() {
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        bar.setBackground(new Color(248, 248, 248));
-        bar.setBorder(new MatteBorder(0, 0, 1, 0, GRID));
-        bar.setPreferredSize(new Dimension(100, 56));
+        JPanel pnlHeThongDanhSachVatTuKhung = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        pnlHeThongDanhSachVatTuKhung.setBackground(new Color(248, 248, 248));
+        pnlHeThongDanhSachVatTuKhung.setBorder(new MatteBorder(0, 0, 1, 0, LUOI));
+        pnlHeThongDanhSachVatTuKhung.setPreferredSize(new Dimension(100, 56));
 
-        JButton menuBtn = new JButton(scaleIcon(NhaThuocBieuTuong.createMenuIcon(), 22));
-        menuBtn.setPreferredSize(new Dimension(40, 46));
-        menuBtn.setFocusPainted(false);
-        menuBtn.setContentAreaFilled(false);
-        menuBtn.setBorder(new EmptyBorder(2, 4, 2, 4));
-        menuBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        JPopupMenu sysMenu = new JPopupMenu();
-        JMenuItem miRefresh = new JMenuItem("Làm mới");
-        miRefresh.setFont(UngDungPhongChu.BODY);
-        miRefresh.addActionListener(e -> loadSupplies());
-        JMenuItem miExport = new JMenuItem("Xuất CSV");
-        miExport.setFont(UngDungPhongChu.BODY);
-        miExport.addActionListener(e -> exportCsv());
-        JMenuItem miClose = new JMenuItem("Đóng");
-        miClose.setFont(UngDungPhongChu.BODY);
-        miClose.addActionListener(e -> dispose());
-        sysMenu.add(miRefresh);
-        sysMenu.add(miExport);
-        sysMenu.addSeparator();
-        sysMenu.add(miClose);
-        menuBtn.addActionListener(e -> sysMenu.show(menuBtn, 0, menuBtn.getHeight()));
+        JButton btnHeThongDanhSachVatTuThaoTac2 = new JButton(scaleIcon(NhaThuocBieuTuong.createMenuIcon(), 22));
+        btnHeThongDanhSachVatTuThaoTac2.setPreferredSize(new Dimension(40, 46));
+        btnHeThongDanhSachVatTuThaoTac2.setFocusPainted(false);
+        btnHeThongDanhSachVatTuThaoTac2.setContentAreaFilled(false);
+        btnHeThongDanhSachVatTuThaoTac2.setBorder(new EmptyBorder(2, 4, 2, 4));
+        btnHeThongDanhSachVatTuThaoTac2.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        JPopupMenu pumHeThongDanhSachVatTuHeThong = new JPopupMenu();
+        JMenuItem mniHeThongDanhSachVatTuLamMoi = new JMenuItem("Làm mới");
+        mniHeThongDanhSachVatTuLamMoi.setFont(UngDungPhongChu.THAN);
+        mniHeThongDanhSachVatTuLamMoi.addActionListener(e -> taiHeThongDanhSachVatTu());
+        JMenuItem mniHeThongDanhSachVatTuXuatCSV = new JMenuItem("Xuất CSV");
+        mniHeThongDanhSachVatTuXuatCSV.setFont(UngDungPhongChu.THAN);
+        mniHeThongDanhSachVatTuXuatCSV.addActionListener(e -> xuatHeThongDanhSachVatTuCsv());
+        JMenuItem mniHeThongDanhSachVatTuDong = new JMenuItem("Đóng");
+        mniHeThongDanhSachVatTuDong.setFont(UngDungPhongChu.THAN);
+        mniHeThongDanhSachVatTuDong.addActionListener(e -> dispose());
+        pumHeThongDanhSachVatTuHeThong.add(mniHeThongDanhSachVatTuLamMoi);
+        pumHeThongDanhSachVatTuHeThong.add(mniHeThongDanhSachVatTuXuatCSV);
+        pumHeThongDanhSachVatTuHeThong.addSeparator();
+        pumHeThongDanhSachVatTuHeThong.add(mniHeThongDanhSachVatTuDong);
+        btnHeThongDanhSachVatTuThaoTac2.addActionListener(e -> pumHeThongDanhSachVatTuHeThong.show(btnHeThongDanhSachVatTuThaoTac2, 0, btnHeThongDanhSachVatTuThaoTac2.getHeight()));
 
-        JButton refreshBtn = toolBtn("Làm Mới", refreshIcon(22), 62);
-        refreshBtn.addActionListener(e -> loadSupplies());
+        JButton btnHeThongDanhSachVatTuLamMoi = toolBtn("Làm Mới", refreshIcon(22), 62);
+        btnHeThongDanhSachVatTuLamMoi.addActionListener(e -> taiHeThongDanhSachVatTu());
 
-        JButton addBtn = toolBtn("Thêm", scaleIcon(NhaThuocBieuTuong.createPlusIcon(), 22), 54);
-        addBtn.addActionListener(e -> openAddSupply());
+        JButton btnHeThongDanhSachVatTuThem = toolBtn("Thêm", scaleIcon(NhaThuocBieuTuong.createPlusIcon(), 22), 54);
+        btnHeThongDanhSachVatTuThem.addActionListener(e -> themHeThongDanhSachVatTuMoi());
 
-        chkApprovalMap.setFont(UngDungPhongChu.BODY);
-        chkApprovalMap.setOpaque(false);
-        chkApprovalMap.setFocusPainted(false);chkApprovalMap.setEnabled(false);chkApprovalMap.setToolTipText("Chưa có danh mục phê duyệt để đối chiếu.");
-        chkSummary.setFont(UngDungPhongChu.BODY);
-        chkSummary.setOpaque(false);
-        chkSummary.setFocusPainted(false);
+        chkHeThongDanhSachVatTuAnhXaDanhMucPhe.setFont(UngDungPhongChu.THAN);
+        chkHeThongDanhSachVatTuAnhXaDanhMucPhe.setOpaque(false);
+        chkHeThongDanhSachVatTuAnhXaDanhMucPhe.setFocusPainted(false);chkHeThongDanhSachVatTuAnhXaDanhMucPhe.setEnabled(false);chkHeThongDanhSachVatTuAnhXaDanhMucPhe.setToolTipText("Chưa có danh mục phê duyệt để đối chiếu.");
+        chkHeThongDanhSachVatTuHienThiTongHop.setFont(UngDungPhongChu.THAN);
+        chkHeThongDanhSachVatTuHienThiTongHop.setOpaque(false);
+        chkHeThongDanhSachVatTuHienThiTongHop.setFocusPainted(false);
 
-        bar.add(menuBtn);
-        bar.add(refreshBtn);
-        bar.add(addBtn);
-        bar.add(Box.createHorizontalStrut(8));
-        bar.add(chkApprovalMap);
-        bar.add(Box.createHorizontalStrut(8));
-        bar.add(chkSummary);
+        pnlHeThongDanhSachVatTuKhung.add(btnHeThongDanhSachVatTuThaoTac2);
+        pnlHeThongDanhSachVatTuKhung.add(btnHeThongDanhSachVatTuLamMoi);
+        pnlHeThongDanhSachVatTuKhung.add(btnHeThongDanhSachVatTuThem);
+        pnlHeThongDanhSachVatTuKhung.add(Box.createHorizontalStrut(8));
+        pnlHeThongDanhSachVatTuKhung.add(chkHeThongDanhSachVatTuAnhXaDanhMucPhe);
+        pnlHeThongDanhSachVatTuKhung.add(Box.createHorizontalStrut(8));
+        pnlHeThongDanhSachVatTuKhung.add(chkHeThongDanhSachVatTuHienThiTongHop);
 
-        return bar;
+        return pnlHeThongDanhSachVatTuKhung;
     }
 
     // Dựng bên trái khung
     private JPanel buildLeftPanel() {
-        JPanel left = new JPanel(new BorderLayout());
-        left.setBackground(Color.WHITE);
-        left.setMinimumSize(new Dimension(190, 0));
+        JPanel pnlHeThongDanhSachVatTuTrai = new JPanel(new BorderLayout());
+        pnlHeThongDanhSachVatTuTrai.setBackground(Color.WHITE);
+        pnlHeThongDanhSachVatTuTrai.setMinimumSize(new Dimension(190, 0));
 
-        allBtn.setFont(UngDungPhongChu.BODY_BOLD);
-        allBtn.setHorizontalAlignment(SwingConstants.LEFT);
-        allBtn.setBorder(new EmptyBorder(3, 8, 3, 4));
-        allBtn.setPreferredSize(new Dimension(245, 25));
-        allBtn.setBackground(SELECTED);
-        allBtn.setForeground(Color.WHITE);
-        allBtn.setOpaque(true);
-        allBtn.setFocusPainted(false);
-        allBtn.addActionListener(e -> {
-            selectedGroupFilter = "";selectedItemType="";
-            selectedBHYTFilter = null;
-            tree.clearSelection();
-            allBtn.setBackground(SELECTED);
-            allBtn.setForeground(Color.WHITE);
-            applyFilter();
+        btnHeThongDanhSachVatTuTatCaVatTu0.setFont(UngDungPhongChu.THAN_DAM);
+        btnHeThongDanhSachVatTuTatCaVatTu0.setHorizontalAlignment(SwingConstants.LEFT);
+        btnHeThongDanhSachVatTuTatCaVatTu0.setBorder(new EmptyBorder(3, 8, 3, 4));
+        btnHeThongDanhSachVatTuTatCaVatTu0.setPreferredSize(new Dimension(245, 25));
+        btnHeThongDanhSachVatTuTatCaVatTu0.setBackground(DA_CHON);
+        btnHeThongDanhSachVatTuTatCaVatTu0.setForeground(Color.WHITE);
+        btnHeThongDanhSachVatTuTatCaVatTu0.setOpaque(true);
+        btnHeThongDanhSachVatTuTatCaVatTu0.setFocusPainted(false);
+        btnHeThongDanhSachVatTuTatCaVatTu0.addActionListener(e -> {
+            daChonNhomBoLoc = "";loaiPhanTuDangChon="";
+            daChonBhytBoLoc = null;
+            treHeThongDanhSachVatTuNgay.clearSelection();
+            btnHeThongDanhSachVatTuTatCaVatTu0.setBackground(DA_CHON);
+            btnHeThongDanhSachVatTuTatCaVatTu0.setForeground(Color.WHITE);
+            locHeThongDanhSachVatTuTheoBoLoc();
         });
-        left.add(allBtn, BorderLayout.NORTH);
+        pnlHeThongDanhSachVatTuTrai.add(btnHeThongDanhSachVatTuTatCaVatTu0, BorderLayout.NORTH);
 
-        tree.setRootVisible(false);
-        tree.setShowsRootHandles(true);
-        tree.setRowHeight(21);
-        tree.setFont(UngDungPhongChu.SMALL);
-        tree.setBackground(Color.WHITE);
-        tree.putClientProperty("JTree.lineStyle", "Angled");
-        if (tree.getUI() instanceof javax.swing.plaf.basic.BasicTreeUI ui) {
+        treHeThongDanhSachVatTuNgay.setRootVisible(false);
+        treHeThongDanhSachVatTuNgay.setShowsRootHandles(true);
+        treHeThongDanhSachVatTuNgay.setRowHeight(21);
+        treHeThongDanhSachVatTuNgay.setFont(UngDungPhongChu.NHO);
+        treHeThongDanhSachVatTuNgay.setBackground(Color.WHITE);
+        treHeThongDanhSachVatTuNgay.putClientProperty("JTree.lineStyle", "Angled");
+        if (treHeThongDanhSachVatTuNgay.getUI() instanceof javax.swing.plaf.basic.BasicTreeUI ui) {
             ui.setExpandedIcon(NhaThuocBieuTuong.createMinusBoxIcon());
             ui.setLeftChildIndent(10);
             ui.setRightChildIndent(16);
         }
-        tree.setCellRenderer(new DefaultTreeCellRenderer() {
+        treHeThongDanhSachVatTuNgay.setCellRenderer(new DefaultTreeCellRenderer() {
             // Hiển thị từng mục trên cây danh mục
             @Override
-            public Component getTreeCellRendererComponent(JTree t, Object value, boolean selected,
+            public Component getTreeCellRendererComponent(JTree treHeThongDanhSachVatTuDanhMuc, Object value, boolean selected,
                                                           boolean expanded, boolean leaf, int row, boolean focus) {
-                super.getTreeCellRendererComponent(t, value, selected, expanded, leaf, row, false);
+                super.getTreeCellRendererComponent(treHeThongDanhSachVatTuDanhMuc, value, selected, expanded, leaf, row, false);
                 setLeafIcon(null);
                 setClosedIcon(null);
                 setOpenIcon(null);
-                setFont(leaf ? UngDungPhongChu.SMALL : UngDungPhongChu.SMALL_BOLD);
-                boolean unsupported=value instanceof DefaultMutableTreeNode node&&("Trạng Thái Nhập Nhà Cung Cấp".equals(node.getUserObject())||"Được nhập mới".equals(node.getUserObject()));setEnabled(!unsupported);
+                setFont(leaf ? UngDungPhongChu.NHO : UngDungPhongChu.NHO_DAM);
+                boolean khongHoTro=value instanceof DefaultMutableTreeNode nutCay&&("Trạng Thái Nhập Nhà Cung Cấp".equals(nutCay.getUserObject())||"Được nhập mới".equals(nutCay.getUserObject()));setEnabled(!khongHoTro);
                 setTextSelectionColor(Color.WHITE);
-                setBackgroundSelectionColor(SELECTED);
+                setBackgroundSelectionColor(DA_CHON);
                 return this;
             }
         });
-        tree.addTreeSelectionListener(e -> {
-            if (changingTree) return;
-            var node = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
-            if (node == null) return;
-            if (node.getUserObject() instanceof TreeFilter tf) {
-                selectedGroupFilter = tf.group();selectedItemType=tf.itemType();
-                selectedBHYTFilter = tf.insured();
-                allBtn.setBackground(Color.WHITE);
-                allBtn.setForeground(Color.BLACK);
-                applyFilter();
+        treHeThongDanhSachVatTuNgay.addTreeSelectionListener(e -> {
+            if (dangDoiCay) return;
+            var nutCay = (DefaultMutableTreeNode) treHeThongDanhSachVatTuNgay.getLastSelectedPathComponent();
+            if (nutCay == null) return;
+            if (nutCay.getUserObject() instanceof TreeFilter tf) {
+                daChonNhomBoLoc = tf.group();loaiPhanTuDangChon=tf.itemType();
+                daChonBhytBoLoc = tf.insured();
+                btnHeThongDanhSachVatTuTatCaVatTu0.setBackground(Color.WHITE);
+                btnHeThongDanhSachVatTuTatCaVatTu0.setForeground(Color.BLACK);
+                locHeThongDanhSachVatTuTheoBoLoc();
             }
         });
 
-        JScrollPane scroll = new JScrollPane(tree);
-        scroll.setBorder(null);
-        left.add(scroll, BorderLayout.CENTER);
-        return left;
+        JScrollPane scrHeThongDanhSachVatTuCuon2 = new JScrollPane(treHeThongDanhSachVatTuNgay);
+        scrHeThongDanhSachVatTuCuon2.setBorder(null);
+        pnlHeThongDanhSachVatTuTrai.add(scrHeThongDanhSachVatTuCuon2, BorderLayout.CENTER);
+        return pnlHeThongDanhSachVatTuTrai;
     }
 
     // Dựng bảng
     private JTable buildTable() {
-        JTable t = new JTable(model) {
+        JTable tblHeThongDanhSachVatTuDanhSach = new JTable(moHinhThanhVien) {
             @Override protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 int y = getRowCount() * getRowHeight();
-                g.setColor(GRID);
-                for (int line = y; line < getHeight(); line += getRowHeight()) {
-                    g.drawLine(0, line, getWidth(), line);
+                g.setColor(LUOI);
+                for (int dongChiTiet = y; dongChiTiet < getHeight(); dongChiTiet += getRowHeight()) {
+                    g.drawLine(0, dongChiTiet, getWidth(), dongChiTiet);
                 }
                 int x = 0;
                 for (int c = 0; c < getColumnCount(); c++) {
@@ -306,38 +307,38 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
                 }
             }
         };
-        t.setRowHeight(23);
-        t.setFont(UngDungPhongChu.BODY);
-        t.setGridColor(GRID);
-        t.setShowGrid(true);
-        t.setIntercellSpacing(new Dimension(1, 1));
-        t.setFillsViewportHeight(true);
-        t.setBackground(Color.WHITE);
-        t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        t.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        tblHeThongDanhSachVatTuDanhSach.setRowHeight(23);
+        tblHeThongDanhSachVatTuDanhSach.setFont(UngDungPhongChu.THAN);
+        tblHeThongDanhSachVatTuDanhSach.setGridColor(LUOI);
+        tblHeThongDanhSachVatTuDanhSach.setShowGrid(true);
+        tblHeThongDanhSachVatTuDanhSach.setIntercellSpacing(new Dimension(1, 1));
+        tblHeThongDanhSachVatTuDanhSach.setFillsViewportHeight(true);
+        tblHeThongDanhSachVatTuDanhSach.setBackground(Color.WHITE);
+        tblHeThongDanhSachVatTuDanhSach.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tblHeThongDanhSachVatTuDanhSach.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 
-        t.getTableHeader().setFont(UngDungPhongChu.BODY_BOLD);
-        t.getTableHeader().setPreferredSize(new Dimension(100, 26));
-        t.getTableHeader().setReorderingAllowed(false);
-        t.getTableHeader().setBackground(new Color(250, 250, 250));
+        tblHeThongDanhSachVatTuDanhSach.getTableHeader().setFont(UngDungPhongChu.THAN_DAM);
+        tblHeThongDanhSachVatTuDanhSach.getTableHeader().setPreferredSize(new Dimension(100, 26));
+        tblHeThongDanhSachVatTuDanhSach.getTableHeader().setReorderingAllowed(false);
+        tblHeThongDanhSachVatTuDanhSach.getTableHeader().setBackground(new Color(250, 250, 250));
 
-        for (int i = 0; i < COL_WIDTHS.length; i++) {
-            var col = t.getColumnModel().getColumn(i);
-            col.setPreferredWidth(COL_WIDTHS[i]);
-            col.setWidth(COL_WIDTHS[i]);
+        for (int i = 0; i < COT_CAC_DO_RONG.length; i++) {
+            var col = tblHeThongDanhSachVatTuDanhSach.getColumnModel().getColumn(i);
+            col.setPreferredWidth(COT_CAC_DO_RONG[i]);
+            col.setWidth(COT_CAC_DO_RONG[i]);
         }
 
-        t.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+        tblHeThongDanhSachVatTuDanhSach.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             // Hiển thị nội dung từng ô trong bảng
             @Override
-            public Component getTableCellRendererComponent(JTable tbl, Object value, boolean selected,
+            public Component getTableCellRendererComponent(JTable tblHeThongDanhSachVatTuDanhSach2, Object value, boolean selected,
                                                            boolean focus, int row, int column) {
-                super.getTableCellRendererComponent(tbl, value, selected, false, row, column);
-                setFont(UngDungPhongChu.BODY);
+                super.getTableCellRendererComponent(tblHeThongDanhSachVatTuDanhSach2, value, selected, false, row, column);
+                setFont(UngDungPhongChu.THAN);
                 setBorder(new EmptyBorder(0, 5, 0, 5));
                 setHorizontalAlignment(column == 1 || column == 3 ? CENTER : LEFT);
                 if (selected) {
-                    setBackground(SELECTED);
+                    setBackground(DA_CHON);
                     setForeground(Color.WHITE);
                 } else {
                     setBackground(Color.WHITE);
@@ -346,53 +347,53 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
                 return this;
             }
         });
-        t.addMouseListener(new MouseAdapter() {
+        tblHeThongDanhSachVatTuDanhSach.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) openEditSupply();
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) suaHeThongDanhSachVatTuDaChon();
             }
         });
-        return t;
+        return tblHeThongDanhSachVatTuDanhSach;
     }
 
     // Tải vật tư y tế
-    private void loadSupplies() {
-        int gen = ++loadGen;
+    private void taiHeThongDanhSachVatTu() {
+        int theHe = ++taiTheHe;
         new SwingWorker<List<VatTuRow>, Void>() {
             @Override protected List<VatTuRow> doInBackground() {
-                return NhaThuocVatTuDanhMucRepository.load(connections);
+                return NhaThuocVatTuDanhMucRepository.load(nguonKetNoiThanhVien);
             }
 
             @Override protected void done() {
-                if (gen != loadGen || !isDisplayable()) return;
+                if (theHe != taiTheHe || !isDisplayable()) return;
                 try {
-                    allSupplies = get();
-                    updateTree(chkSummary.isSelected()?deduplicateById(allSupplies):allSupplies);applyFilter();
+                    tatCaVatTu = get();
+                    updateTree(chkHeThongDanhSachVatTuHienThiTongHop.isSelected()?deduplicateById(tatCaVatTu):tatCaVatTu);locHeThongDanhSachVatTuTheoBoLoc();
                 } catch (Exception ex) {
-                    allSupplies = List.of();
-                    updateTree(List.of());applyFilter();
-                    JOptionPane.showMessageDialog(HeThongDanhSachVatTuHopThoai.this,"Không tải được danh mục vật tư / hóa chất. Vui lòng làm mới để thử lại.","Danh Sách Vật Tư",JOptionPane.ERROR_MESSAGE);
+                    tatCaVatTu = List.of();
+                    updateTree(List.of());locHeThongDanhSachVatTuTheoBoLoc();
+                    JOptionPane.showMessageDialog(HeThongDanhSachVatTuHopThoai.this,"Không tải được danh mục vật tư / hóa chất. Vui lòng làm mới để thử lại.",HeThongTieuDe.VAT_TU,JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();
     }
 
     // Lọc danh sách theo điều kiện đang chọn
-    private void applyFilter() {
-        String q = normalize(search.getText());
-        List<VatTuRow> source = chkSummary.isSelected() ? deduplicateById(allSupplies) : allSupplies;
+    private void locHeThongDanhSachVatTuTheoBoLoc() {
+        String q = normalize(txtHeThongDanhSachVatTuTimKiem.getText());
+        List<VatTuRow> nguon = chkHeThongDanhSachVatTuHienThiTongHop.isSelected() ? deduplicateById(tatCaVatTu) : tatCaVatTu;
 
-        displayed = source.stream()
-                .filter(d -> selectedItemType.isEmpty()||selectedItemType.equals(d.itemType()))
-                .filter(d -> selectedGroupFilter.isEmpty() || selectedGroupFilter.equals(d.group()))
-                .filter(d -> selectedBHYTFilter == null || Objects.equals(selectedBHYTFilter,d.insured()))
+        daHienThi = nguon.stream()
+                .filter(d -> loaiPhanTuDangChon.isEmpty()||loaiPhanTuDangChon.equals(d.itemType()))
+                .filter(d -> daChonNhomBoLoc.isEmpty() || daChonNhomBoLoc.equals(d.group()))
+                .filter(d -> daChonBhytBoLoc == null || Objects.equals(daChonBhytBoLoc,d.insured()))
                 .filter(d -> q.isEmpty() || normalize(
                         d.code() + " " + d.equivalentCode() + " " + d.name() + " " + d.unit() + " " + d.packing())
                         .contains(q))
                 .toList();
 
-        model.setRowCount(0);
-        for (VatTuRow d : displayed) {
-            model.addRow(new Object[]{
+        moHinhThanhVien.setRowCount(0);
+        for (VatTuRow d : daHienThi) {
+            moHinhThanhVien.addRow(new Object[]{
                     Objects.toString(d.code(), ""),
                     Objects.toString(d.equivalentCode(), ""),
                     Objects.toString(d.name(), ""),
@@ -418,45 +419,45 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
 
     // Cập nhật cây danh mục
     private void updateTree(List<VatTuRow> source) {
-        allBtn.setText("Tất Cả Vật Tư (" + source.size() + ")");
-        changingTree = true;
-        var root = new DefaultMutableTreeNode("root");
+        btnHeThongDanhSachVatTuTatCaVatTu0.setText("Tất Cả Vật Tư (" + source.size() + ")");
+        dangDoiCay = true;
+        var goc = new DefaultMutableTreeNode("root");
 
-        var typeGroup = new DefaultMutableTreeNode("Loại Vật Tư");
-        typeGroup.add(new DefaultMutableTreeNode(new TreeFilter("Vật tư","",null,(int)source.stream().filter(d->"VAT_TU".equals(d.itemType())).count(),"VAT_TU")));
-        typeGroup.add(new DefaultMutableTreeNode(new TreeFilter("Hóa chất","",null,(int)source.stream().filter(d->"HOA_CHAT".equals(d.itemType())).count(),"HOA_CHAT")));
-        Set<String> groups = new LinkedHashSet<>(DEFAULT_TYPES);
+        var nhomLoai = new DefaultMutableTreeNode("Loại Vật Tư");
+        nhomLoai.add(new DefaultMutableTreeNode(new TreeFilter("Vật tư","",null,(int)source.stream().filter(d->"VAT_TU".equals(d.itemType())).count(),"VAT_TU")));
+        nhomLoai.add(new DefaultMutableTreeNode(new TreeFilter("Hóa chất","",null,(int)source.stream().filter(d->"HOA_CHAT".equals(d.itemType())).count(),"HOA_CHAT")));
+        Set<String> cacNhom = new LinkedHashSet<>(MAC_DINH_CAC_LOAI);
         for (VatTuRow d : source) {
-            if (d.group() != null && !d.group().isBlank()&&!Set.of("Vật tư","Hóa chất").contains(d.group())) groups.add(d.group());
+            if (d.group() != null && !d.group().isBlank()&&!Set.of("Vật tư","Hóa chất").contains(d.group())) cacNhom.add(d.group());
         }
-        for (String g : groups) {
+        for (String g : cacNhom) {
             int cnt = (int) source.stream().filter(d -> g.equals(d.group())).count();
-            typeGroup.add(new DefaultMutableTreeNode(new TreeFilter(g, g, null, cnt)));
+            nhomLoai.add(new DefaultMutableTreeNode(new TreeFilter(g, g, null, cnt)));
         }
 
-        var bhytGroup = new DefaultMutableTreeNode("Nhóm BHYT");
+        var nhomBhyt = new DefaultMutableTreeNode("Nhóm BHYT");
         int inBhyt = (int) source.stream().filter(d->Boolean.TRUE.equals(d.insured())).count();
-        int outBhyt = (int) source.stream().filter(d -> Boolean.FALSE.equals(d.insured())).count();
-        bhytGroup.add(new DefaultMutableTreeNode(new TreeFilter("Vật tư trong danh mục BHYT", "", Boolean.TRUE, inBhyt)));
-        bhytGroup.add(new DefaultMutableTreeNode(new TreeFilter("Vật tư ngoài danh mục", "", Boolean.FALSE, outBhyt)));
+        int dauRaBhyt = (int) source.stream().filter(d -> Boolean.FALSE.equals(d.insured())).count();
+        nhomBhyt.add(new DefaultMutableTreeNode(new TreeFilter("Vật tư trong danh mục BHYT", "", Boolean.TRUE, inBhyt)));
+        nhomBhyt.add(new DefaultMutableTreeNode(new TreeFilter("Vật tư ngoài danh mục", "", Boolean.FALSE, dauRaBhyt)));
 
-        var statusGroup = new DefaultMutableTreeNode("Trạng Thái Nhập Nhà Cung Cấp");
-        statusGroup.add(new DefaultMutableTreeNode("Được nhập mới"));
+        var nhomTrangThai = new DefaultMutableTreeNode("Trạng Thái Nhập Nhà Cung Cấp");
+        nhomTrangThai.add(new DefaultMutableTreeNode("Được nhập mới"));
 
-        root.add(typeGroup);
-        root.add(bhytGroup);
-        root.add(statusGroup);
-        tree.setModel(new DefaultTreeModel(root));
-        for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i);
-        changingTree = false;
+        goc.add(nhomLoai);
+        goc.add(nhomBhyt);
+        goc.add(nhomTrangThai);
+        treHeThongDanhSachVatTuNgay.setModel(new DefaultTreeModel(goc));
+        for (int i = 0; i < treHeThongDanhSachVatTuNgay.getRowCount(); i++) treHeThongDanhSachVatTuNgay.expandRow(i);
+        dangDoiCay = false;
     }
 
     // Mở thêm vật tư
-    private void openAddSupply() {
+    private void themHeThongDanhSachVatTuMoi() {
         JDialog dlg = new JDialog(this, "Thêm Vật Tư", ModalityType.APPLICATION_MODAL);
-        dlg.setContentPane(ThemThuocDesktop.forMaterials(configuration::save,null,null, () -> {
+        dlg.setContentPane(ThongTinThuocBieuMau.forMaterials(cauHinhThanhVien2::save,null,null, () -> {
             dlg.dispose();
-            loadSupplies();
+            taiHeThongDanhSachVatTu();
         }));
         dlg.pack();
         dlg.setLocationRelativeTo(this);
@@ -464,18 +465,18 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
     }
 
     // Mở sửa vật tư
-    private void openEditSupply() {
-        int row = table.getSelectedRow();
-        if (row < 0 || row >= displayed.size()) return;
-        VatTuRow selected = displayed.get(row);
-        var actor=KhamBenhPhienNguCanh.current();if(actor==null)return;
+    private void suaHeThongDanhSachVatTuDaChon() {
+        int dong = tblHeThongDanhSachVatTuNgay.getSelectedRow();
+        if (dong < 0 || dong >= daHienThi.size()) return;
+        VatTuRow daChon = daHienThi.get(dong);
+        var nguoiThucHien=KhamBenhPhienNguCanh.current();if(nguoiThucHien==null)return;
         new SwingWorker<Map<String,String>,Void>(){
-            protected Map<String,String> doInBackground(){return configuration.loadForm(selected.id(),actor);}
+            protected Map<String,String> doInBackground(){return cauHinhThanhVien2.loadForm(daChon.id(),nguoiThucHien);}
             protected void done(){
-                if(!isDisplayable()||!actor.equals(KhamBenhPhienNguCanh.current()))return;
+                if(!isDisplayable()||!nguoiThucHien.equals(KhamBenhPhienNguCanh.current()))return;
                 try{
-                    var values=get();JDialog dlg=new JDialog(HeThongDanhSachVatTuHopThoai.this,"Thông Tin Vật Tư / Hóa Chất - "+selected.code(),ModalityType.APPLICATION_MODAL);
-                    dlg.setContentPane(ThemThuocDesktop.forMaterials(configuration::save,selected.id(),values,()->{dlg.dispose();loadSupplies();}));
+                    var cacGiaTri=get();JDialog dlg=new JDialog(HeThongDanhSachVatTuHopThoai.this,"Thông Tin Vật Tư / Hóa Chất - "+daChon.code(),ModalityType.APPLICATION_MODAL);
+                    dlg.setContentPane(ThongTinThuocBieuMau.forMaterials(cauHinhThanhVien2::save,daChon.id(),cacGiaTri,()->{dlg.dispose();taiHeThongDanhSachVatTu();}));
                     dlg.pack();dlg.setLocationRelativeTo(HeThongDanhSachVatTuHopThoai.this);dlg.setVisible(true);
                 }catch(Exception ex){JOptionPane.showMessageDialog(HeThongDanhSachVatTuHopThoai.this,"Không tải được cấu hình vật tư / hóa chất. Vui lòng làm mới để thử lại.","Cấu Hình Vật Tư / Hóa Chất",JOptionPane.ERROR_MESSAGE);}
             }
@@ -483,21 +484,21 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
     }
 
     // Xuất file CSV
-    private void exportCsv() {
-        JFileChooser picker = new JFileChooser();
-        picker.setSelectedFile(new File("danh-sach-vat-tu.csv"));
-        if (picker.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        File file = picker.getSelectedFile();
-        try (var writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
-            writer.write('\ufeff');
-            for (int r = -1; r < model.getRowCount(); r++) {
-                for (int c = 0; c < model.getColumnCount(); c++) {
-                    if (c > 0) writer.write(',');
-                    String cell = String.valueOf(r < 0 ? model.getColumnName(c) : model.getValueAt(r, c));
-                    if (cell.matches("^[=+@\\-].*")) cell = "'" + cell;
-                    writer.write('"' + cell.replace("\"", "\"\"") + '"');
+    private void xuatHeThongDanhSachVatTuCsv() {
+        JFileChooser fchHeThongDanhSachVatTuBoChon = new JFileChooser();
+        fchHeThongDanhSachVatTuBoChon.setSelectedFile(new File("danh-sach-vat-tu.csv"));
+        if (fchHeThongDanhSachVatTuBoChon.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File tep = fchHeThongDanhSachVatTuBoChon.getSelectedFile();
+        try (var boGhi = new OutputStreamWriter(new FileOutputStream(tep), StandardCharsets.UTF_8)) {
+            boGhi.write('\ufeff');
+            for (int r = -1; r < moHinhThanhVien.getRowCount(); r++) {
+                for (int c = 0; c < moHinhThanhVien.getColumnCount(); c++) {
+                    if (c > 0) boGhi.write(',');
+                    String o = String.valueOf(r < 0 ? moHinhThanhVien.getColumnName(c) : moHinhThanhVien.getValueAt(r, c));
+                    if (o.matches("^[=+@\\-].*")) o = "'" + o;
+                    boGhi.write('"' + o.replace("\"", "\"\"") + '"');
                 }
-                writer.write("\r\n");
+                boGhi.write("\r\n");
             }
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "Không ghi được tệp CSV.", "Xuất CSV", JOptionPane.ERROR_MESSAGE);
@@ -512,17 +513,17 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
 
     // Xử lý tool nút
     private static JButton toolBtn(String text, Icon icon, int width) {
-        JButton b = new JButton(text, icon);
-        b.setFont(UngDungPhongChu.SMALL);
-        b.setHorizontalTextPosition(SwingConstants.CENTER);
-        b.setVerticalTextPosition(SwingConstants.BOTTOM);
-        b.setIconTextGap(2);
-        b.setPreferredSize(new Dimension(width, 46));
-        b.setFocusPainted(false);
-        b.setContentAreaFilled(false);
-        b.setBorder(new EmptyBorder(2, 4, 2, 4));
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return b;
+        JButton btnHeThongDanhSachVatTuThaoTac = new JButton(text, icon);
+        btnHeThongDanhSachVatTuThaoTac.setFont(UngDungPhongChu.NHO);
+        btnHeThongDanhSachVatTuThaoTac.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnHeThongDanhSachVatTuThaoTac.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnHeThongDanhSachVatTuThaoTac.setIconTextGap(2);
+        btnHeThongDanhSachVatTuThaoTac.setPreferredSize(new Dimension(width, 46));
+        btnHeThongDanhSachVatTuThaoTac.setFocusPainted(false);
+        btnHeThongDanhSachVatTuThaoTac.setContentAreaFilled(false);
+        btnHeThongDanhSachVatTuThaoTac.setBorder(new EmptyBorder(2, 4, 2, 4));
+        btnHeThongDanhSachVatTuThaoTac.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btnHeThongDanhSachVatTuThaoTac;
     }
 
     // Xử lý scale biểu tượng
@@ -531,11 +532,11 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
             @Override public int getIconWidth() { return size; }
             @Override public int getIconHeight() { return size; }
             @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-                Graphics2D copy = (Graphics2D) g.create();
-                copy.translate(x, y);
-                copy.scale((double) size / icon.getIconWidth(), (double) size / icon.getIconHeight());
-                icon.paintIcon(c, copy, 0, 0);
-                copy.dispose();
+                Graphics2D banSao = (Graphics2D) g.create();
+                banSao.translate(x, y);
+                banSao.scale((double) size / icon.getIconWidth(), (double) size / icon.getIconHeight());
+                icon.paintIcon(c, banSao, 0, 0);
+                banSao.dispose();
             }
         };
     }
@@ -562,10 +563,4 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
         };
     }
 
-    // Dựng tiêu đề
-    private static String buildTitle() {
-        String user = Objects.toString(NguoiDungPhien.getInstance().getFullName(), "").trim();
-        if (user.isEmpty()) user = "Quản Trị Hệ Thống";
-        return "JTuongTech - Danh Sách Vật Tư   ----- Đăng nhập : " + user + " -----";
-    }
 }

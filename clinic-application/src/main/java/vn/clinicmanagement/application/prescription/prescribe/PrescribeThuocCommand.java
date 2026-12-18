@@ -2,24 +2,24 @@ package vn.clinicmanagement.application.prescription.prescribe;
 
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 
 import java.util.List;
 import java.util.UUID;
 
 public record PrescribeThuocCommand(
-        int visitId,
-        int doctorId,
-        int facilityId,
-        Integer warehouseId,
+        int idLuotKham,
+        int idBacSi,
+        int idCoSo,
+        Integer idKho,
         String ghiChu,
         String loiDanDonThuoc,
-        boolean overrideAllergyWarning,
-        List<DonThuocMatHangDauVao> items,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext) implements Command<PrescribeThuocBienNhan> {
+        boolean ghiDeCanhBaoDiUng,
+        List<DonThuocMatHangDauVao> cacMatHang,
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<PrescribeThuocBienNhan> {
 
     public PrescribeThuocCommand(
             int visitId,
@@ -32,17 +32,17 @@ public record PrescribeThuocCommand(
             List<DonThuocMatHangDauVao> items,
             PhanQuyenNguCanh authorizationContext) {
         this(visitId, doctorId, facilityId, warehouseId, ghiChu, loiDanDonThuoc, overrideAllergyWarning, items,
-                authorizationContext, createAuditActor(authorizationContext));
+                authorizationContext, taoTacNhanKiemToan(authorizationContext));
     }
 
-    private static KiemToanTacNhanNguCanh createAuditActor(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(
-                        context.employeeId(),
-                        context.roleId(),
-                        context.roleCode(),
-                        context.facilityId(),
-                        context.departmentId(),
+                        context.idNhanVien(),
+                        context.idVaiTro(),
+                        context.maVaiTro(),
+                        context.idCoSo(),
+                        context.idKhoa(),
                         null,
                         UUID.randomUUID())
                 : null;

@@ -1,13 +1,13 @@
 package vn.clinicmanagement.application.reception.get;
 
-import vn.clinicmanagement.application.reception.BacSiHangDoiConnection;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.TiepDonReadKiemToan;
+import vn.clinicmanagement.application.reception.queue.BacSiHangDoiConnection;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
+import vn.clinicmanagement.application.reception.audit.TiepDonReadKiemToan;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -18,38 +18,38 @@ import java.util.List;
 
 /** Đọc hàng đợi nhóm bác sĩ đang hoạt động sau khi kiểm tra quyền và ghi kiểm toán. */
 public final class GetBacSiHangDoiHandler implements QueryHandler<GetBacSiHangDoiQuery, List<TiepDonHangDoiMatHang>> {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final ZoneId NGHIEP_VU_MUI_GIO = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    private final BacSiHangDoiConnection doctorQueue;
-    private final PhanQuyenDichVu authorization;
-    private final KiemToanWriteConnection audit;
+    private final BacSiHangDoiConnection bacSiHangDoi;
+    private final PhanQuyenDichVu phanQuyenThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public GetBacSiHangDoiHandler(BacSiHangDoiConnection doctorQueue, PhanQuyenDichVu authorization,
                                  KiemToanWriteConnection audit) {
-        this.doctorQueue = doctorQueue;
-        this.authorization = authorization;
-        this.audit = audit;
+        this.bacSiHangDoi = doctorQueue;
+        this.phanQuyenThanhVien = authorization;
+        this.kiemToanThanhVien = audit;
     }
 
     @Override
     public KetQua<List<TiepDonHangDoiMatHang>> handle(GetBacSiHangDoiQuery query) {
         if (query == null) return KetQua.failure("RECEPTION_QUEUE_FAILED", "Không thể tải hàng đợi bác sĩ.");
-        PhanQuyenQuyetDinh decision = TiepDonReadKiemToan.evaluate(query.authorizationContext(),
-                query.auditActorContext(), authorization, "RECEPTION");
-        if (!decision.allowed()) {
-            TiepDonReadKiemToan.denied(audit, query.auditActorContext(), decision);
+        PhanQuyenQuyetDinh quyetDinh = TiepDonReadKiemToan.evaluate(query.nguCanhPhanQuyen(),
+                query.nguCanhTacNhanKiemToan(), phanQuyenThanhVien, "RECEPTION");
+        if (!quyetDinh.duocPhep()) {
+            TiepDonReadKiemToan.denied(kiemToanThanhVien, query.nguCanhTacNhanKiemToan(), quyetDinh);
             return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép xem hàng đợi trong phiên hiện tại.");
         }
         try {
-            LocalDate today = LocalDate.now(BUSINESS_ZONE);
-            LocalDate date = query.date() == null ? today : query.date();
-            int facilityId = query.authorizationContext().facilityId();
-            int departmentId = query.authorizationContext().departmentId();
-            List<TiepDonHangDoiMatHang> items = !date.isBefore(today)
-                    ? doctorQueue.getActiveDoctorQueueWithCarryOver(date, facilityId, departmentId, 7)
-                    : doctorQueue.getActiveDoctorQueue(date, facilityId, departmentId);
-            TiepDonReadKiemToan.success(audit, query.auditActorContext(), KiemToanHanhDongMa.PATIENT_VIEW);
-            return KetQua.success(items);
+            LocalDate homNay = LocalDate.now(NGHIEP_VU_MUI_GIO);
+            LocalDate ngay = query.ngay() == null ? homNay : query.ngay();
+            int maCoSo = query.nguCanhPhanQuyen().idCoSo();
+            int maKhoa = query.nguCanhPhanQuyen().idKhoa();
+            List<TiepDonHangDoiMatHang> cacPhanTu = !ngay.isBefore(homNay)
+                    ? bacSiHangDoi.layHangDoiBacSiKemLuotTon(ngay, maCoSo, maKhoa, 7)
+                    : bacSiHangDoi.layHangDoiBacSiDangHoatDong(ngay, maCoSo, maKhoa);
+            TiepDonReadKiemToan.success(kiemToanThanhVien, query.nguCanhTacNhanKiemToan(), KiemToanHanhDongMa.PATIENT_VIEW);
+            return KetQua.success(cacPhanTu);
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure("DOCTOR_GET_QUEUE", "RECEPTION_QUEUE_FAILED",
                     correlationId(query), ex);
@@ -58,7 +58,7 @@ public final class GetBacSiHangDoiHandler implements QueryHandler<GetBacSiHangDo
     }
 
     private static String correlationId(GetBacSiHangDoiQuery query) {
-        return query.auditActorContext() == null || query.auditActorContext().correlationId() == null
-                ? null : query.auditActorContext().correlationId().toString();
+        return query.nguCanhTacNhanKiemToan() == null || query.nguCanhTacNhanKiemToan().maTuongQuan() == null
+                ? null : query.nguCanhTacNhanKiemToan().maTuongQuan().toString();
     }
 }

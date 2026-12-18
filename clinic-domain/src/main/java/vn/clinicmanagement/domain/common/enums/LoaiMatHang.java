@@ -5,20 +5,20 @@ public enum LoaiMatHang {
     VAT_TU(2, "Vật tư y tế"),
     HOA_CHAT(3, "Hóa chất");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     LoaiMatHang(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static LoaiMatHang fromValue(int value) {
-        for (LoaiMatHang item : values()) {
-            if (item.value == value) return item;
+        for (LoaiMatHang phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown LoaiItem value: " + value);
     }

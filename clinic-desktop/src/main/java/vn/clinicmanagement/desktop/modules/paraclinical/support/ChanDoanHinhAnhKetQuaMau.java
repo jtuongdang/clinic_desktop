@@ -18,13 +18,13 @@ public final class ChanDoanHinhAnhKetQuaMau {
     private ChanDoanHinhAnhKetQuaMau() {}
 
     public static boolean hoTro(String serviceName) {
-        String name = normalize(serviceName);
-        return name.contains("cdha") || name.contains("chan doan hinh anh")
-                || name.contains("x-quang") || name.contains("x quang") || name.contains("xray")
-                || name.contains("sieu am") || name.contains("doppler")
-                || name.contains("dien tam do") || name.contains("ecg") || name.contains("e.k.g")
-                || name.contains("ct scanner") || name.contains("chup ct") || name.contains("mri")
-                || name.contains("chup cong huong tu") || name.contains("noi soi");
+        String ten2 = normalize(serviceName);
+        return ten2.contains("cdha") || ten2.contains("chan doan hinh anh")
+                || ten2.contains("x-quang") || ten2.contains("x quang") || ten2.contains("xray")
+                || ten2.contains("sieu am") || ten2.contains("doppler")
+                || ten2.contains("dien tam do") || ten2.contains("ecg") || ten2.contains("e.k.g")
+                || ten2.contains("ct scanner") || ten2.contains("chup ct") || ten2.contains("mri")
+                || ten2.contains("chup cong huong tu") || ten2.contains("noi soi");
     }
 
     public static List<Object[]> dongTrong(String serviceName) {
@@ -35,14 +35,14 @@ public final class ChanDoanHinhAnhKetQuaMau {
 
     /** level: 0 = mẫu bình thường, 1 = bất thường nhẹ, 2 = bất thường nặng. */
     public static List<Object[]> mau(String serviceName, int level) {
-        List<Object[]> result = new ArrayList<>();
-        for (DongMau row : rowsFor(serviceName)) {
-            String value = level == 0 ? row.binhThuong() : "";
+        List<Object[]> ketQua = new ArrayList<>();
+        for (DongMau dong : rowsFor(serviceName)) {
+            String giaTri = level == 0 ? dong.binhThuong() : "";
             // Mức độ chung nằm ở phần kết luận; không gán nặng/nhẹ cho mọi cơ quan khảo sát.
-            String assessment = level == 0 && !value.isBlank() ? "Bình thường" : "";
-            result.add(new Object[]{row.ten(), value, row.thamChieu(), row.donVi(), assessment});
+            String danhGia = level == 0 && !giaTri.isBlank() ? "Bình thường" : "";
+            ketQua.add(new Object[]{dong.ten(), giaTri, dong.thamChieu(), dong.donVi(), danhGia});
         }
-        return List.copyOf(result);
+        return List.copyOf(ketQua);
     }
 
     public static String tieuDeBang() {
@@ -58,13 +58,13 @@ public final class ChanDoanHinhAnhKetQuaMau {
     }
 
     public static String moTaMau(String serviceName, int level) {
-        String service = serviceName == null || serviceName.isBlank() ? "khảo sát" : serviceName.trim();
+        String dichVu = serviceName == null || serviceName.isBlank() ? "khảo sát" : serviceName.trim();
         if (level == 0) {
-            return "Mẫu bình thường cho " + service
+            return "Mẫu bình thường cho " + dichVu
                     + " — [Xác nhận và chỉnh mô tả theo hình ảnh thực tế trước khi trả kết quả].";
         }
-        String severity = level == 1 ? "bất thường nhẹ" : "bất thường nặng";
-        return "Mẫu " + severity + " cho " + service
+        String mucDo = level == 1 ? "bất thường nhẹ" : "bất thường nặng";
+        return "Mẫu " + mucDo + " cho " + dichVu
                 + " — [Mô tả phát hiện thực tế: vị trí, đặc điểm, kích thước/mức độ và so sánh phim cũ nếu có].";
     }
 
@@ -77,9 +77,9 @@ public final class ChanDoanHinhAnhKetQuaMau {
     }
 
     public static boolean conNoiDungCho(String value) {
-        String text = normalize(value);
-        return text.contains("[nhap") || text.contains("[mo ta") || text.contains("[xac nhan")
-                || text.contains("[dien") || text.contains("[kiem tra") || text.contains("[chinh sua");
+        String vanBan = normalize(value);
+        return vanBan.contains("[nhap") || vanBan.contains("[mo ta") || vanBan.contains("[xac nhan")
+                || vanBan.contains("[dien") || vanBan.contains("[kiem tra") || vanBan.contains("[chinh sua");
     }
 
     public static boolean canCoPhatHien(int level) {
@@ -112,43 +112,43 @@ public final class ChanDoanHinhAnhKetQuaMau {
     }
 
     private static Nhom groupFor(String serviceName) {
-        String name = normalize(serviceName);
-        if (name.contains("dien tam do") || name.contains("ecg") || name.contains("e.k.g")) return Nhom.DIEN_TIM;
-        if (name.contains("sieu am") && (name.contains("tim") || name.contains("van tim"))) return Nhom.SIEU_AM_TIM;
-        if (name.contains("sieu am") && (name.contains("bung") || name.contains("gan") || name.contains("tiet nieu"))) return Nhom.SIEU_AM_BUNG;
-        if (name.contains("x-quang") || name.contains("x quang") || name.contains("xray")) return Nhom.X_QUANG;
+        String ten2 = normalize(serviceName);
+        if (ten2.contains("dien tam do") || ten2.contains("ecg") || ten2.contains("e.k.g")) return Nhom.DIEN_TIM;
+        if (ten2.contains("sieu am") && (ten2.contains("tim") || ten2.contains("van tim"))) return Nhom.SIEU_AM_TIM;
+        if (ten2.contains("sieu am") && (ten2.contains("bung") || ten2.contains("gan") || ten2.contains("tiet nieu"))) return Nhom.SIEU_AM_BUNG;
+        if (ten2.contains("x-quang") || ten2.contains("x quang") || ten2.contains("xray")) return Nhom.X_QUANG;
         return Nhom.CHUNG;
     }
 
     private static List<DongMau> xQuang() {
-        String reference = "Không có ngưỡng số chung; đối chiếu chỉ định, kỹ thuật chụp và phim cũ nếu có.";
+        String thamChieu2 = "Không có ngưỡng số chung; đối chiếu chỉ định, kỹ thuật chụp và phim cũ nếu có.";
         return List.of(
                 row("Kỹ thuật / chất lượng phim", "Đủ điều kiện đánh giá theo khảo sát", "Đánh giá tư thế, trường chụp và yếu tố hạn chế", ""),
-                row("Nhu mô phổi", "Chưa thấy đám mờ khu trú rõ trên phim", reference, ""),
-                row("Màng phổi", "Chưa thấy tràn dịch hoặc tràn khí rõ", reference, ""),
+                row("Nhu mô phổi", "Chưa thấy đám mờ khu trú rõ trên phim", thamChieu2, ""),
+                row("Màng phổi", "Chưa thấy tràn dịch hoặc tràn khí rõ", thamChieu2, ""),
                 row("Tim - trung thất", "Chưa thấy bất thường rõ trên phim", "Đánh giá theo tư thế và kỹ thuật chụp", ""),
-                row("Xương và mô mềm", "Chưa thấy bất thường rõ trên vùng khảo sát", reference, "")
+                row("Xương và mô mềm", "Chưa thấy bất thường rõ trên vùng khảo sát", thamChieu2, "")
         );
     }
 
     private static List<DongMau> sieuAmBung() {
-        String reference = "Theo tuổi, thể trạng, mặt phẳng đo và protocol của cơ sở; không có một ngưỡng chung.";
+        String thamChieu2 = "Theo tuổi, thể trạng, mặt phẳng đo và protocol của cơ sở; không có một ngưỡng chung.";
         return List.of(
-                row("Gan", "Chưa ghi nhận bất thường rõ trên khảo sát", reference, "mm / cm"),
-                row("Túi mật - đường mật", "Chưa ghi nhận bất thường rõ trên khảo sát", reference, "mm / cm"),
-                row("Tụy", "Chưa ghi nhận bất thường ở phần quan sát được", reference, "mm / cm"),
-                row("Lách", "Chưa ghi nhận bất thường rõ trên khảo sát", reference, "mm / cm"),
-                row("Thận - hệ tiết niệu", "Chưa ghi nhận bất thường rõ trên khảo sát", reference, "mm / cm"),
+                row("Gan", "Chưa ghi nhận bất thường rõ trên khảo sát", thamChieu2, "mm / cm"),
+                row("Túi mật - đường mật", "Chưa ghi nhận bất thường rõ trên khảo sát", thamChieu2, "mm / cm"),
+                row("Tụy", "Chưa ghi nhận bất thường ở phần quan sát được", thamChieu2, "mm / cm"),
+                row("Lách", "Chưa ghi nhận bất thường rõ trên khảo sát", thamChieu2, "mm / cm"),
+                row("Thận - hệ tiết niệu", "Chưa ghi nhận bất thường rõ trên khảo sát", thamChieu2, "mm / cm"),
                 row("Ổ bụng / dịch tự do", "Chưa ghi nhận dịch tự do ổ bụng", "Đánh giá toàn bộ vùng khảo sát theo chỉ định", "")
         );
     }
 
     private static List<DongMau> sieuAmTim() {
-        String reference = "Theo tuổi, giới, diện tích da cơ thể (BSA), phương pháp đo và protocol cơ sở.";
+        String thamChieu2 = "Theo tuổi, giới, diện tích da cơ thể (BSA), phương pháp đo và protocol cơ sở.";
         return List.of(
-                row("Buồng tim", "Chưa ghi nhận bất thường rõ theo khảo sát", reference, "mm"),
+                row("Buồng tim", "Chưa ghi nhận bất thường rõ theo khảo sát", thamChieu2, "mm"),
                 row("EF / chức năng thất trái", "", "Nhập trị số đo thực tế; đối chiếu tuổi, phương pháp và protocol cơ sở", "%"),
-                row("Chức năng thất phải", "Đánh giá theo protocol của cơ sở", reference, ""),
+                row("Chức năng thất phải", "Đánh giá theo protocol của cơ sở", thamChieu2, ""),
                 row("Van tim / Doppler", "Chưa ghi nhận bất thường đáng kể theo khảo sát", "Mô tả van, mức độ và vận tốc đo thực tế", ""),
                 row("Màng ngoài tim", "Chưa ghi nhận dịch màng ngoài tim", "Mô tả nếu có dịch hoặc dấu hiệu chèn ép", "")
         );
@@ -167,10 +167,10 @@ public final class ChanDoanHinhAnhKetQuaMau {
     }
 
     private static List<DongMau> chung() {
-        String reference = "Theo chỉ định, protocol kỹ thuật và tiêu chuẩn chuyên môn của cơ sở; đối chiếu khảo sát cũ nếu có.";
+        String thamChieu2 = "Theo chỉ định, protocol kỹ thuật và tiêu chuẩn chuyên môn của cơ sở; đối chiếu khảo sát cũ nếu có.";
         return List.of(
                 row("Kỹ thuật / chất lượng khảo sát", "Đủ điều kiện đánh giá theo khảo sát", "Ghi nhận hạn chế kỹ thuật nếu có", ""),
-                row("Vùng khảo sát / cấu trúc", "Chưa ghi nhận bất thường đáng kể trên vùng khảo sát", reference, ""),
+                row("Vùng khảo sát / cấu trúc", "Chưa ghi nhận bất thường đáng kể trên vùng khảo sát", thamChieu2, ""),
                 row("So sánh hình ảnh trước", "Chưa có / không áp dụng", "Ghi rõ lần khảo sát và thay đổi nếu có", ""),
                 row("Ghi chú", "", "Mô tả phát hiện, vị trí, kích thước và giới hạn khảo sát", "")
         );

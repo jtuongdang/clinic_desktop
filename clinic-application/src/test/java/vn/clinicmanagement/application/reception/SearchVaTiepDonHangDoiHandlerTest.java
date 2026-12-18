@@ -1,5 +1,21 @@
 package vn.clinicmanagement.application.reception;
 
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+
+import vn.clinicmanagement.application.reception.queue.PhongKhamPhongHangDoiTongHop;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiAnhChup;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
+import vn.clinicmanagement.application.reception.search.BenhNhanSearchMatHang;
+
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuery;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
@@ -8,8 +24,6 @@ import vn.clinicmanagement.application.reception.search.SearchBenhNhanHandler;
 import vn.clinicmanagement.application.reception.search.SearchBenhNhanQuery;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.*;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
@@ -28,334 +42,334 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SearchVaTiepDonHangDoiHandlerTest {
-    private static final int EMPLOYEE = 17, ROLE = 4, FACILITY = 3, DEPARTMENT = 8;
-    private static final String ROLE_CODE = "RECEPTIONIST";
-    private static final UUID SESSION = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
+    private static final int NHAN_VIEN = 17, VAI_TRO = 4, CO_SO_THANH_VIEN = 3, KHOA_THANH_VIEN = 8;
+    private static final String MA_VAI_TRO = "RECEPTIONIST";
+    private static final UUID PHIEN = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
 
     @Test
     void deniedAndStaleScopeReadsAuditDenialWithoutRunningProtectedQueries() {
         Fixture f = new Fixture();
-        f.permissions = List.of();
+        f.cacQuyenThanhVien = List.of();
         assertTrue(f.search("synthetic-term").isFailure());
-        assertEquals(0, f.patientQueries);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.audit.entries.get(0).actionCode());
-        assertNull(f.audit.entries.get(0).resourceId());
-        assertNull(f.audit.entries.get(0).resourceType());
+        assertEquals(0, f.benhNhanCacTruyVan);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
+        assertNull(f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).idTaiNguyen());
+        assertNull(f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).loaiTaiNguyen());
 
         f = new Fixture();
-        PhanQuyenNguCanh stale = new PhanQuyenNguCanh(EMPLOYEE, ROLE, ROLE_CODE,
-                FACILITY, DEPARTMENT + 1, SESSION);
-        assertTrue(f.search("private-search-term", stale).isFailure());
-        assertEquals(0, f.patientQueries);
-        assertEquals(1, f.audit.entries.size());
-        assertNull(f.audit.entries.get(0).resourceId());
+        PhanQuyenNguCanh daCu = new PhanQuyenNguCanh(NHAN_VIEN, VAI_TRO, MA_VAI_TRO,
+                CO_SO_THANH_VIEN, KHOA_THANH_VIEN + 1, PHIEN);
+        assertTrue(f.search("private-search-term", daCu).isFailure());
+        assertEquals(0, f.benhNhanCacTruyVan);
+        assertEquals(1, f.kiemToanThanhVien.cacBanGhiThanhVien.size());
+        assertNull(f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).idTaiNguyen());
     }
 
     @Test
     void inactiveSessionAndRevokedAssignmentSkipRepositoryReads() {
         Fixture f = new Fixture();
-        f.sessionActive = false;
+        f.phienHoatDong = false;
         assertTrue(f.search("synthetic").isFailure());
-        assertEquals(0, f.patientQueries);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.audit.entries.get(0).actionCode());
+        assertEquals(0, f.benhNhanCacTruyVan);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
 
         f = new Fixture();
-        f.assignmentValid = false;
+        f.phanCongHopLe = false;
         assertTrue(f.search("synthetic").isFailure());
-        assertEquals(0, f.patientQueries);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.audit.entries.get(0).actionCode());
+        assertEquals(0, f.benhNhanCacTruyVan);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
     }
 
     @Test
     void patientQueryPrecedesIndependentAuditAndOnlyThenReturnsResults() {
         Fixture f = new Fixture();
-        f.patientResults = List.of(patient(21));
-        KetQua<List<BenhNhanSearchMatHang>> result = f.search("  BN-SYN-21  ");
+        f.benhNhanCacKetQua = List.of(patient(21));
+        KetQua<List<BenhNhanSearchMatHang>> ketQua = f.search("  BN-SYN-21  ");
 
-        assertTrue(result.isSuccess());
-        assertEquals(List.of("query", "audit"), f.order);
-        assertEquals(1, result.valueOrThrow().size());
-        assertEquals(1, f.insuranceLookups);
-        assertEquals(KiemToanHanhDongMa.PATIENT_SEARCH, f.audit.entries.get(0).actionCode());
-        assertNull(f.audit.entries.get(0).resourceId());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(List.of("query", "audit"), f.chiDinhThanhVien);
+        assertEquals(1, ketQua.valueOrThrow().size());
+        assertEquals(1, f.baoHiemCacLanTraCuu);
+        assertEquals(KiemToanHanhDongMa.PATIENT_SEARCH, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
+        assertNull(f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).idTaiNguyen());
     }
 
     @Test
     void searchCapsScopedResultsAtFiftyAndProjectsLatestInsurance() {
         Fixture f = new Fixture();
-        List<BenhNhan> patients = new ArrayList<>();
-        for (int id = 1; id <= 60; id++) patients.add(patient(id));
-        f.patientResults = patients;
-        BaoHiem card = new BaoHiem();
-        card.setId(71);
-        card.setMaBenhNhan(1);
-        card.setSoBaoHiem("SYNTHETIC-CARD");
-        f.cardsByPatient.put(1, card);
+        List<BenhNhan> cacBenhNhan = new ArrayList<>();
+        for (int id = 1; id <= 60; id++) cacBenhNhan.add(patient(id));
+        f.benhNhanCacKetQua = cacBenhNhan;
+        BaoHiem the = new BaoHiem();
+        the.setId(71);
+        the.setMaBenhNhan(1);
+        the.setSoBaoHiem("SYNTHETIC-CARD");
+        f.cacTheTheoBenhNhan.put(1, the);
 
-        KetQua<List<BenhNhanSearchMatHang>> result = f.search("synthetic");
+        KetQua<List<BenhNhanSearchMatHang>> ketQua = f.search("synthetic");
 
-        assertTrue(result.isSuccess());
-        assertEquals(50, result.valueOrThrow().size());
-        assertSame(card, result.valueOrThrow().get(0).latestInsurance());
-        assertEquals(50, f.insuranceLookups);
-        assertEquals(50, f.requestedLimit);
+        assertTrue(ketQua.isSuccess());
+        assertEquals(50, ketQua.valueOrThrow().size());
+        assertSame(the, ketQua.valueOrThrow().get(0).baoHiemMoiNhat());
+        assertEquals(50, f.baoHiemCacLanTraCuu);
+        assertEquals(50, f.daYeuCauGioiHan);
     }
 
     @Test
     void insuranceReadFailureReturnsNoPartialPatientResultsOrSuccessAudit() {
         Fixture f = new Fixture();
-        f.patientResults = List.of(patient(23));
-        f.insuranceFailure = new IllegalStateException("synthetic insurance read failure");
+        f.benhNhanCacKetQua = List.of(patient(23));
+        f.baoHiemThatBai = new IllegalStateException("synthetic insurance read failure");
 
-        KetQua<List<BenhNhanSearchMatHang>> result = f.search("synthetic");
+        KetQua<List<BenhNhanSearchMatHang>> ketQua = f.search("synthetic");
 
-        assertTrue(result.isFailure());
-        assertTrue(result.getValue().isEmpty());
-        assertTrue(f.audit.entries.isEmpty());
+        assertTrue(ketQua.isFailure());
+        assertTrue(ketQua.getValue().isEmpty());
+        assertTrue(f.kiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
     }
 
     @Test
     void auditFailureReturnsNoProtectedData() {
         Fixture f = new Fixture();
-        f.patientResults = List.of(patient(22));
-        f.audit.failure = new IllegalStateException("synthetic audit storage failure");
+        f.benhNhanCacKetQua = List.of(patient(22));
+        f.kiemToanThanhVien.thatBaiThanhVien = new IllegalStateException("synthetic audit storage failure");
 
-        KetQua<List<BenhNhanSearchMatHang>> result = f.search("synthetic");
+        KetQua<List<BenhNhanSearchMatHang>> ketQua = f.search("synthetic");
 
-        assertTrue(result.isFailure());
-        assertTrue(result.getValue().isEmpty());
-        assertEquals(List.of("query", "audit"), f.order);
+        assertTrue(ketQua.isFailure());
+        assertTrue(ketQua.getValue().isEmpty());
+        assertEquals(List.of("query", "audit"), f.chiDinhThanhVien);
     }
 
     @Test
     void queueAndRoomAuditFailuresReturnNoProtectedData() {
         Fixture f = new Fixture();
-        f.permissions = List.of(grant("RECEPTION"));
-        f.audit.failure = new IllegalStateException("synthetic audit storage failure");
-        KetQua<TiepDonHangDoiAnhChup> queue = f.queueHandler().handle(f.queueQuery());
-        assertTrue(queue.isFailure());
-        assertTrue(queue.getValue().isEmpty());
+        f.cacQuyenThanhVien = List.of(grant("RECEPTION"));
+        f.kiemToanThanhVien.thatBaiThanhVien = new IllegalStateException("synthetic audit storage failure");
+        KetQua<TiepDonHangDoiAnhChup> hangDoi = f.queueHandler().handle(f.queueQuery());
+        assertTrue(hangDoi.isFailure());
+        assertTrue(hangDoi.getValue().isEmpty());
 
         f = new Fixture();
-        f.permissions = List.of(grant("CATALOG"));
-        f.audit.failure = new IllegalStateException("synthetic audit storage failure");
-        KetQua<List<PhongKham>> rooms = f.roomHandler().handle(f.roomQuery());
-        assertTrue(rooms.isFailure());
-        assertTrue(rooms.getValue().isEmpty());
+        f.cacQuyenThanhVien = List.of(grant("CATALOG"));
+        f.kiemToanThanhVien.thatBaiThanhVien = new IllegalStateException("synthetic audit storage failure");
+        KetQua<List<PhongKham>> cacPhong = f.roomHandler().handle(f.roomQuery());
+        assertTrue(cacPhong.isFailure());
+        assertTrue(cacPhong.getValue().isEmpty());
     }
 
     @Test
     void queryFailureDoesNotCreateSuccessfulReadAudit() {
         Fixture f = new Fixture();
-        f.queryFailure = new IllegalStateException("synthetic query failure");
+        f.truyVanThatBai = new IllegalStateException("synthetic query failure");
 
         assertTrue(f.search("synthetic").isFailure());
-        assertTrue(f.audit.entries.isEmpty());
+        assertTrue(f.kiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
     }
 
     @Test
     void emptyResultForValidSearchIsAudited() {
         Fixture f = new Fixture();
 
-        KetQua<List<BenhNhanSearchMatHang>> result = f.search("no-such-synthetic-patient");
+        KetQua<List<BenhNhanSearchMatHang>> ketQua = f.search("no-such-synthetic-patient");
 
-        assertTrue(result.isSuccess());
-        assertTrue(result.valueOrThrow().isEmpty());
-        assertEquals("no-such-synthetic-patient", f.lastKeyword);
-        assertEquals(List.of("query", "audit"), f.order);
-        assertEquals(KiemToanHanhDongMa.PATIENT_SEARCH, f.audit.entries.get(0).actionCode());
+        assertTrue(ketQua.isSuccess());
+        assertTrue(ketQua.valueOrThrow().isEmpty());
+        assertEquals("no-such-synthetic-patient", f.cuoiTuKhoa);
+        assertEquals(List.of("query", "audit"), f.chiDinhThanhVien);
+        assertEquals(KiemToanHanhDongMa.PATIENT_SEARCH, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
     }
 
     @Test
     void blankSearchInputDoesNotRunQueryOrCreateSuccessfulReadAudit() {
         Fixture f = new Fixture();
 
-        KetQua<List<BenhNhanSearchMatHang>> result = f.search("  \t ");
+        KetQua<List<BenhNhanSearchMatHang>> ketQua = f.search("  \t ");
 
-        assertTrue(result.isFailure());
-        assertEquals("SEARCH_KEYWORD_REQUIRED", result.getError().orElseThrow().code());
-        assertEquals(0, f.patientQueries);
-        assertTrue(f.audit.entries.isEmpty());
+        assertTrue(ketQua.isFailure());
+        assertEquals("SEARCH_KEYWORD_REQUIRED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, f.benhNhanCacTruyVan);
+        assertTrue(f.kiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
     }
 
     @Test
     void queueAndRoomReadsRequireTheirOwnGrantsAndAuditAfterQuery() {
         Fixture f = new Fixture();
-        f.permissions = List.of(grant("RECEPTION"));
-        KetQua<TiepDonHangDoiAnhChup> queueResult = f.queueHandler().handle(f.queueQuery());
-        assertTrue(queueResult.isSuccess());
-        assertEquals(List.of("queue", "summaries", "audit"), f.order);
-        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, f.audit.entries.get(0).actionCode());
-        assertEquals(FACILITY, f.queueFacility);
-        assertEquals(DEPARTMENT, f.queueDepartment);
-        assertEquals(FACILITY, f.summaryFacility);
-        assertEquals(DEPARTMENT, f.summaryDepartment);
+        f.cacQuyenThanhVien = List.of(grant("RECEPTION"));
+        KetQua<TiepDonHangDoiAnhChup> ketQuaHangDoi = f.queueHandler().handle(f.queueQuery());
+        assertTrue(ketQuaHangDoi.isSuccess());
+        assertEquals(List.of("queue", "summaries", "audit"), f.chiDinhThanhVien);
+        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
+        assertEquals(CO_SO_THANH_VIEN, f.hangDoiCoSo);
+        assertEquals(KHOA_THANH_VIEN, f.hangDoiKhoa);
+        assertEquals(CO_SO_THANH_VIEN, f.tongHopCoSo);
+        assertEquals(KHOA_THANH_VIEN, f.tongHopKhoa);
 
         f = new Fixture();
-        f.permissions = List.of();
+        f.cacQuyenThanhVien = List.of();
         assertTrue(f.queueHandler().handle(f.queueQuery()).isFailure());
-        assertEquals(List.of("audit"), f.order);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.audit.entries.get(0).actionCode());
+        assertEquals(List.of("audit"), f.chiDinhThanhVien);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
 
         f = new Fixture();
-        f.permissions = List.of();
+        f.cacQuyenThanhVien = List.of();
         assertTrue(f.roomHandler().handle(f.roomQuery()).isFailure());
-        assertEquals(List.of("audit"), f.order);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.audit.entries.get(0).actionCode());
+        assertEquals(List.of("audit"), f.chiDinhThanhVien);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
 
         f = new Fixture();
-        f.permissions = List.of(grant("CATALOG"));
-        KetQua<List<PhongKham>> roomResult = f.roomHandler().handle(f.roomQuery());
-        assertTrue(roomResult.isSuccess());
-        assertEquals(List.of("rooms", "audit"), f.order);
-        assertEquals(KiemToanHanhDongMa.CATALOG_VIEW, f.audit.entries.get(0).actionCode());
-        assertEquals(FACILITY, f.roomFacility);
-        assertEquals(DEPARTMENT, f.roomDepartment);
+        f.cacQuyenThanhVien = List.of(grant("CATALOG"));
+        KetQua<List<PhongKham>> ketQuaPhong = f.roomHandler().handle(f.roomQuery());
+        assertTrue(ketQuaPhong.isSuccess());
+        assertEquals(List.of("rooms", "audit"), f.chiDinhThanhVien);
+        assertEquals(KiemToanHanhDongMa.CATALOG_VIEW, f.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
+        assertEquals(CO_SO_THANH_VIEN, f.phongCoSo);
+        assertEquals(KHOA_THANH_VIEN, f.phongKhoa);
     }
 
     @Test
     void queueUsesRequestedDateAndQueryFailureDoesNotWriteSuccessfulAudit() {
         Fixture f = new Fixture();
-        f.permissions = List.of(grant("RECEPTION"));
-        LocalDate requestedDate = LocalDate.of(2026, 11, 5);
+        f.cacQuyenThanhVien = List.of(grant("RECEPTION"));
+        LocalDate ngayDaYeuCau = LocalDate.of(2026, 11, 5);
 
-        KetQua<TiepDonHangDoiAnhChup> result = f.queueHandler().handle(
-                new GetTiepDonHangDoiQuery(requestedDate, f.context, f.actor));
+        KetQua<TiepDonHangDoiAnhChup> ketQua = f.queueHandler().handle(
+                new GetTiepDonHangDoiQuery(ngayDaYeuCau, f.nguCanhThanhVien, f.nguoiThucHienThanhVien));
 
-        assertTrue(result.isSuccess());
-        assertEquals(requestedDate, f.queueDate);
-        assertEquals(requestedDate, f.summaryDate);
-        assertEquals(List.of("queue", "summaries", "audit"), f.order);
+        assertTrue(ketQua.isSuccess());
+        assertEquals(ngayDaYeuCau, f.ngayHangDoi);
+        assertEquals(ngayDaYeuCau, f.ngayTongHop);
+        assertEquals(List.of("queue", "summaries", "audit"), f.chiDinhThanhVien);
 
-        Fixture defaultDateFixture = new Fixture();
-        defaultDateFixture.permissions = List.of(grant("RECEPTION"));
-        LocalDate before = LocalDate.now();
-        KetQua<TiepDonHangDoiAnhChup> defaultDate = defaultDateFixture.queueHandler().handle(
-                new GetTiepDonHangDoiQuery(null, defaultDateFixture.context, defaultDateFixture.actor));
-        LocalDate after = LocalDate.now();
-        assertTrue(defaultDate.isSuccess());
-        assertTrue(!defaultDateFixture.queueDate.isBefore(before) && !defaultDateFixture.queueDate.isAfter(after));
-        assertEquals(defaultDateFixture.queueDate, defaultDateFixture.summaryDate);
+        Fixture macDinhNgayDuLieuKiemThu = new Fixture();
+        macDinhNgayDuLieuKiemThu.cacQuyenThanhVien = List.of(grant("RECEPTION"));
+        LocalDate truoc = LocalDate.now();
+        KetQua<TiepDonHangDoiAnhChup> ngayMacDinh = macDinhNgayDuLieuKiemThu.queueHandler().handle(
+                new GetTiepDonHangDoiQuery(null, macDinhNgayDuLieuKiemThu.nguCanhThanhVien, macDinhNgayDuLieuKiemThu.nguoiThucHienThanhVien));
+        LocalDate sau = LocalDate.now();
+        assertTrue(ngayMacDinh.isSuccess());
+        assertTrue(!macDinhNgayDuLieuKiemThu.ngayHangDoi.isBefore(truoc) && !macDinhNgayDuLieuKiemThu.ngayHangDoi.isAfter(sau));
+        assertEquals(macDinhNgayDuLieuKiemThu.ngayHangDoi, macDinhNgayDuLieuKiemThu.ngayTongHop);
 
         f = new Fixture();
-        f.permissions = List.of(grant("RECEPTION"));
-        f.queueFailure = new IllegalStateException("synthetic queue failure");
+        f.cacQuyenThanhVien = List.of(grant("RECEPTION"));
+        f.hangDoiThatBai = new IllegalStateException("synthetic queue failure");
 
         KetQua<TiepDonHangDoiAnhChup> failed = f.queueHandler().handle(f.queueQuery());
 
         assertTrue(failed.isFailure());
         assertTrue(failed.getValue().isEmpty());
-        assertTrue(f.audit.entries.isEmpty());
+        assertTrue(f.kiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
     }
 
     private static BenhNhan patient(int id) {
-        BenhNhan patient = new BenhNhan();
-        patient.setId(id);
-        patient.setMaBenhNhanFormat("BN-SYN-" + id);
-        patient.setHo("Họ Tổng Hợp");
-        patient.setTen("Người Bệnh");
-        return patient;
+        BenhNhan benhNhan = new BenhNhan();
+        benhNhan.setId(id);
+        benhNhan.setMaBenhNhanFormat("BN-SYN-" + id);
+        benhNhan.setHo("Họ Tổng Hợp");
+        benhNhan.setTen("Người Bệnh");
+        return benhNhan;
     }
 
     private static MaTranPhanQuyen grant(String module) {
-        MaTranPhanQuyen permission = new MaTranPhanQuyen();
-        permission.setMaVaiTro(ROLE);
-        permission.setPhanHe(module);
-        permission.setHanhDong(HanhDongQuyen.XEM);
-        permission.setDuocPhep(true);
-        permission.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
-        return permission;
+        MaTranPhanQuyen quyen = new MaTranPhanQuyen();
+        quyen.setMaVaiTro(VAI_TRO);
+        quyen.setPhanHe(module);
+        quyen.setHanhDong(HanhDongQuyen.XEM);
+        quyen.setDuocPhep(true);
+        quyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+        return quyen;
     }
 
     private static final class Fixture {
-        final PhanQuyenNguCanh context = new PhanQuyenNguCanh(EMPLOYEE, ROLE, ROLE_CODE, FACILITY, DEPARTMENT, SESSION);
-        final KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(EMPLOYEE, ROLE, ROLE_CODE, FACILITY, DEPARTMENT,
+        final PhanQuyenNguCanh nguCanhThanhVien = new PhanQuyenNguCanh(NHAN_VIEN, VAI_TRO, MA_VAI_TRO, CO_SO_THANH_VIEN, KHOA_THANH_VIEN, PHIEN);
+        final KiemToanTacNhanNguCanh nguoiThucHienThanhVien = new KiemToanTacNhanNguCanh(NHAN_VIEN, VAI_TRO, MA_VAI_TRO, CO_SO_THANH_VIEN, KHOA_THANH_VIEN,
                 "synthetic-workstation", UUID.randomUUID());
-        final List<String> order = new ArrayList<>();
-        final TestAudit audit = new TestAudit(order);
-        List<MaTranPhanQuyen> permissions = List.of(grant("PATIENT"), grant("RECEPTION"), grant("CATALOG"));
-        List<BenhNhan> patientResults = List.of();
-        final Map<Integer, BaoHiem> cardsByPatient = new HashMap<>();
-        RuntimeException queryFailure;
-        RuntimeException insuranceFailure;
-        int patientQueries, insuranceLookups;
-        int requestedLimit;
-        String lastKeyword;
-        int queueFacility, queueDepartment, roomFacility, roomDepartment;
-        int summaryFacility, summaryDepartment;
-        LocalDate queueDate, summaryDate;
-        RuntimeException queueFailure;
-        boolean sessionActive = true, assignmentValid = true;
+        final List<String> chiDinhThanhVien = new ArrayList<>();
+        final TestAudit kiemToanThanhVien = new TestAudit(chiDinhThanhVien);
+        List<MaTranPhanQuyen> cacQuyenThanhVien = List.of(grant("PATIENT"), grant("RECEPTION"), grant("CATALOG"));
+        List<BenhNhan> benhNhanCacKetQua = List.of();
+        final Map<Integer, BaoHiem> cacTheTheoBenhNhan = new HashMap<>();
+        RuntimeException truyVanThatBai;
+        RuntimeException baoHiemThatBai;
+        int benhNhanCacTruyVan, baoHiemCacLanTraCuu;
+        int daYeuCauGioiHan;
+        String cuoiTuKhoa;
+        int hangDoiCoSo, hangDoiKhoa, phongCoSo, phongKhoa;
+        int tongHopCoSo, tongHopKhoa;
+        LocalDate ngayHangDoi, ngayTongHop;
+        RuntimeException hangDoiThatBai;
+        boolean phienHoatDong = true, phanCongHopLe = true;
 
-        final IBenhNhanRepository patients = (IBenhNhanRepository) Proxy.newProxyInstance(
+        final IBenhNhanRepository cacBenhNhanThanhVien = (IBenhNhanRepository) Proxy.newProxyInstance(
                 IBenhNhanRepository.class.getClassLoader(), new Class<?>[]{IBenhNhanRepository.class}, (p, m, a) -> {
                     if (m.getName().equals("searchInScope")) {
-                        order.add("query"); patientQueries++; lastKeyword = (String) a[0]; requestedLimit = (int) a[3];
-                        if (queryFailure != null) throw queryFailure;
-                        return patientResults;
+                        chiDinhThanhVien.add("query"); benhNhanCacTruyVan++; cuoiTuKhoa = (String) a[0]; daYeuCauGioiHan = (int) a[3];
+                        if (truyVanThatBai != null) throw truyVanThatBai;
+                        return benhNhanCacKetQua;
                     }
                     return defaultValue(m.getReturnType());
                 });
-        final IBaoHiemRepository insurance = (IBaoHiemRepository) Proxy.newProxyInstance(
+        final IBaoHiemRepository baoHiemThanhVien = (IBaoHiemRepository) Proxy.newProxyInstance(
                 IBaoHiemRepository.class.getClassLoader(), new Class<?>[]{IBaoHiemRepository.class}, (p, m, a) -> {
                     if (m.getName().equals("getLatestByPatientId")) {
-                        insuranceLookups++;
-                        if (insuranceFailure != null) throw insuranceFailure;
-                        return Optional.ofNullable(cardsByPatient.get((int) a[0]));
+                        baoHiemCacLanTraCuu++;
+                        if (baoHiemThatBai != null) throw baoHiemThatBai;
+                        return Optional.ofNullable(cacTheTheoBenhNhan.get((int) a[0]));
                     }
                     return defaultValue(m.getReturnType());
                 });
-        final TiepDonHangDoiConnection queue = new TiepDonHangDoiConnection() {
+        final TiepDonHangDoiConnection hangDoiThanhVien = new TiepDonHangDoiConnection() {
             @Override public vn.clinicmanagement.domain.examination.LuotKham registerVisit(int p, int f, int d, int r,
                     String t, String reason, vn.clinicmanagement.domain.common.enums.DoiTuongKham payer, boolean priority, int by) { return null; }
             @Override public List<TiepDonHangDoiMatHang> getQueue(LocalDate date, int facility, int department) {
-                order.add("queue"); queueFacility = facility; queueDepartment = department; queueDate = date;
-                if (queueFailure != null) throw queueFailure;
+                chiDinhThanhVien.add("queue"); hangDoiCoSo = facility; hangDoiKhoa = department; ngayHangDoi = date;
+                if (hangDoiThatBai != null) throw hangDoiThatBai;
                 return List.of();
             }
             @Override public List<PhongKhamPhongHangDoiTongHop> getRoomSummaries(LocalDate date, int facility, int department) {
-                order.add("summaries"); summaryFacility = facility; summaryDepartment = department;
-                summaryDate = date; return List.of();
+                chiDinhThanhVien.add("summaries"); tongHopCoSo = facility; tongHopKhoa = department;
+                ngayTongHop = date; return List.of();
             }
         };
-        final IPhongKhamRepository rooms = (IPhongKhamRepository) Proxy.newProxyInstance(
+        final IPhongKhamRepository cacPhongThanhVien = (IPhongKhamRepository) Proxy.newProxyInstance(
                 IPhongKhamRepository.class.getClassLoader(), new Class<?>[]{IPhongKhamRepository.class}, (p, m, a) -> {
                     if (m.getName().equals("getActiveRoomsInScope")) {
-                        order.add("rooms"); roomFacility = (int) a[0]; roomDepartment = (int) a[1]; return List.of();
+                        chiDinhThanhVien.add("rooms"); phongCoSo = (int) a[0]; phongKhoa = (int) a[1]; return List.of();
                     }
                     return defaultValue(m.getReturnType());
                 });
-        final PhanQuyenDichVu authorization;
+        final PhanQuyenDichVu phanQuyenThanhVien;
 
         Fixture() {
-            NhanVien employee = new NhanVien(); employee.setId(EMPLOYEE);
-            VaiTro role = new VaiTro(); role.setId(ROLE); role.setTenVaiTro(ROLE_CODE);
-            INhanVienRepository employeeRepository = (INhanVienRepository) Proxy.newProxyInstance(
+            NhanVien nhanVien = new NhanVien(); nhanVien.setId(NHAN_VIEN);
+            VaiTro vaiTro = new VaiTro(); vaiTro.setId(VAI_TRO); vaiTro.setTenVaiTro(MA_VAI_TRO);
+            INhanVienRepository nhanVienKhoLuuTru = (INhanVienRepository) Proxy.newProxyInstance(
                     INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class}, (p, m, a) -> switch (m.getName()) {
-                        case "getById" -> Optional.of(employee);
-                        case "getAssignedRoles" -> List.of(role);
-                        case "getAssignedWorkScopes" -> assignmentValid
-                                ? List.of(new NhanVienWorkPhamVi(FACILITY, "Synthetic facility", DEPARTMENT, "Synthetic department"))
+                        case "getById" -> Optional.of(nhanVien);
+                        case "getAssignedRoles" -> List.of(vaiTro);
+                        case "getAssignedWorkScopes" -> phanCongHopLe
+                                ? List.of(new NhanVienWorkPhamVi(CO_SO_THANH_VIEN, "Synthetic facility", KHOA_THANH_VIEN, "Synthetic department"))
                                 : List.of();
                         default -> defaultValue(m.getReturnType());
                     });
-            IHeThongRepository system = new IHeThongRepository() {
-                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int id) { return permissions; }
+            IHeThongRepository heThong = new IHeThongRepository() {
+                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int id) { return cacQuyenThanhVien; }
                 @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
             };
-            authorization = new PhanQuyenDichVu(id -> Optional.of(new HoatDongPhienConnection.ActiveSession(
-                    SESSION, EMPLOYEE, ROLE, ROLE_CODE, FACILITY, DEPARTMENT, sessionActive, true, true)), employeeRepository, system);
+            phanQuyenThanhVien = new PhanQuyenDichVu(id -> Optional.of(new HoatDongPhienConnection.ActiveSession(
+                    PHIEN, NHAN_VIEN, VAI_TRO, MA_VAI_TRO, CO_SO_THANH_VIEN, KHOA_THANH_VIEN, phienHoatDong, true, true)), nhanVienKhoLuuTru, heThong);
         }
 
-        KetQua<List<BenhNhanSearchMatHang>> search(String keyword) { return search(keyword, context); }
+        KetQua<List<BenhNhanSearchMatHang>> search(String keyword) { return search(keyword, nguCanhThanhVien); }
         KetQua<List<BenhNhanSearchMatHang>> search(String keyword, PhanQuyenNguCanh auth) {
-            return new SearchBenhNhanHandler(patients, insurance, authorization, audit)
-                    .handle(new SearchBenhNhanQuery(keyword, auth, actor));
+            return new SearchBenhNhanHandler(cacBenhNhanThanhVien, baoHiemThanhVien, phanQuyenThanhVien, kiemToanThanhVien)
+                    .handle(new SearchBenhNhanQuery(keyword, auth, nguoiThucHienThanhVien));
         }
-        GetTiepDonHangDoiHandler queueHandler() { return new GetTiepDonHangDoiHandler(queue, authorization, audit); }
-        GetTiepDonHangDoiQuery queueQuery() { return new GetTiepDonHangDoiQuery(LocalDate.of(2026, 11, 5), context, actor); }
-        GetHoatDongTiepDonPhongHandler roomHandler() { return new GetHoatDongTiepDonPhongHandler(rooms, authorization, audit); }
-        GetHoatDongTiepDonPhongQuery roomQuery() { return new GetHoatDongTiepDonPhongQuery(context, actor); }
+        GetTiepDonHangDoiHandler queueHandler() { return new GetTiepDonHangDoiHandler(hangDoiThanhVien, phanQuyenThanhVien, kiemToanThanhVien); }
+        GetTiepDonHangDoiQuery queueQuery() { return new GetTiepDonHangDoiQuery(LocalDate.of(2026, 11, 5), nguCanhThanhVien, nguoiThucHienThanhVien); }
+        GetHoatDongTiepDonPhongHandler roomHandler() { return new GetHoatDongTiepDonPhongHandler(cacPhongThanhVien, phanQuyenThanhVien, kiemToanThanhVien); }
+        GetHoatDongTiepDonPhongQuery roomQuery() { return new GetHoatDongTiepDonPhongQuery(nguCanhThanhVien, nguoiThucHienThanhVien); }
     }
 
     private static Object defaultValue(Class<?> type) {
@@ -367,14 +381,14 @@ class SearchVaTiepDonHangDoiHandlerTest {
     }
 
     private static final class TestAudit implements KiemToanWriteConnection {
-        final List<String> order;
-        final List<HeThongKiemToanNhapLieu> entries = new ArrayList<>();
-        RuntimeException failure;
-        TestAudit(List<String> order) { this.order = order; }
+        final List<String> chiDinhThanhVien;
+        final List<HeThongKiemToanNhapLieu> cacBanGhiThanhVien = new ArrayList<>();
+        RuntimeException thatBaiThanhVien;
+        TestAudit(List<String> order) { this.chiDinhThanhVien = order; }
         @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            order.add("audit");
-            if (failure != null) throw failure;
-            entries.add(entry);
+            chiDinhThanhVien.add("audit");
+            if (thatBaiThanhVien != null) throw thatBaiThanhVien;
+            cacBanGhiThanhVien.add(entry);
         }
         @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { throw new UnsupportedOperationException(); }
         @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) { throw new UnsupportedOperationException(); }

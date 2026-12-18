@@ -4,7 +4,7 @@ import java.io.Serializable;
 
 /** Value Object bất biến biểu diễn họ và tên đầy đủ của cá nhân. */
 public record HoTen(String ho, String ten) implements Serializable {
-    public static final HoTen EMPTY = new HoTen(null, null);
+    public static final HoTen RONG = new HoTen(null, null);
 
     public HoTen {
         ho = ho != null ? ho.trim() : null;

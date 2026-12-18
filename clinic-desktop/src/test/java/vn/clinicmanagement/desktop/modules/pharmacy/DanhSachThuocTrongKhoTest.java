@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.pharmacy;
 import org.junit.jupiter.api.*;
-import vn.clinicmanagement.application.inventory.NhaThuocDanhSachReadConnection;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.DanhSachThuocTrongKhoDesktop;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection;
+import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.DanhSachThuocTrongKhoKhung;
 import vn.clinicmanagement.desktop.core.session.*;
 import javax.swing.*;
 import java.awt.*;
@@ -16,7 +16,7 @@ class DanhSachThuocTrongKhoTest {
  @AfterEach void logout(){NguoiDungPhien.getInstance().clearSession();}
  @Test void catalogSearchFiltersAndSummaryUseActualRowsAndRenderReferenceRatio()throws Exception{
   PhienThuNganKiemThu.login("PHARMACIST");
-  var read=new NhaThuocDanhSachReadConnection(){
+  var doc=new NhaThuocDanhSachReadConnection(){
    public List<Phieu> getTickets(int f,LocalDateTime from,LocalDateTime to){return List.of();}
    public Bang getList(DanhSach d,int f,Integer w,LocalDateTime from,LocalDateTime to){return new Bang(List.of(),List.of());}
    public List<Thuoc> getDrugDirectory(int facility,Integer warehouse){assertEquals(1,facility);return List.of(
@@ -24,31 +24,31 @@ class DanhSachThuocTrongKhoTest {
        drug(1,"TH159","Thuốc kiểm thử A","Thuốc Hô Hấp",true,"LO-2","15"),
        drug(2,"TH160","Thuốc kiểm thử B","Thuốc Kháng Sinh",null,"LO-3","20"));}
   };
-  DanhSachThuocTrongKhoDesktop[] holder=new DanhSachThuocTrongKhoDesktop[1];
-  SwingUtilities.invokeAndWait(()->holder[0]=new DanhSachThuocTrongKhoDesktop(read,NhaThuocCompositionRoot.createDefault(),null));
-  for(int i=0;i<100;i++){Thread.sleep(20);SwingUtilities.invokeAndWait(()->{});if(holder[0].getTable().getRowCount()==3)break;}
+  DanhSachThuocTrongKhoKhung[] boChua=new DanhSachThuocTrongKhoKhung[1];
+  SwingUtilities.invokeAndWait(()->boChua[0]=new DanhSachThuocTrongKhoKhung(doc,NhaThuocCompositionRoot.createDefault(),null));
+  for(int i=0;i<100;i++){Thread.sleep(20);SwingUtilities.invokeAndWait(()->{});if(boChua[0].getTable().getRowCount()==3)break;}
   SwingUtilities.invokeAndWait(()->{
-   var panel=holder[0];assertEquals(3,panel.getTable().getRowCount());
-   assertNotNull(label(panel.getSidebar(),"Tất Cả Thuốc (2)"));assertNotNull(label(panel.getSidebar(),"Thuốc Hô Hấp (1)"));
-   panel.getSearchField().setText("thuoc kiem thu B");assertEquals(1,panel.getTable().getRowCount());assertEquals("TH160",panel.getTable().getValueAt(0,0));panel.getSearchField().setText("");
-   panel.getSummaryCheckBox().doClick();assertEquals(2,panel.getTable().getRowCount());assertEquals(0,new BigDecimal("25").compareTo((BigDecimal)panel.getTable().getValueAt(0,11)));
-   var insured=label(panel.getSidebar(),"Trong danh mục BHYT (1)");click(insured);assertEquals(1,panel.getTable().getRowCount());
-   click(label(panel.getSidebar(),"Tất Cả Thuốc (2)"));panel.getSummaryCheckBox().doClick();assertEquals(3,panel.getTable().getRowCount());
-   for(Dimension size:List.of(new Dimension(1366,768),new Dimension(1280,720))){
-    panel.setSize(size);layout(panel);layout(panel);
-    assertTrue(panel.getSidebar().getWidth()<=245);
-    assertEquals(22,panel.getTable().getRowHeight());
-    var viewport=(JViewport)panel.getTable().getParent();
-    assertEquals(viewport.getWidth(),panel.getTable().getColumnModel().getTotalColumnWidth());
-    assertFalse(((JScrollPane)viewport.getParent()).getHorizontalScrollBar().isVisible());
-    assertEquals(13,panel.getTable().getColumnCount());
-    var image=new BufferedImage(size.width,size.height,BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();panel.printAll(g);g.dispose();
-    try{javax.imageio.ImageIO.write(image,"png",new java.io.File("/tmp/clinic-drug-directory-"+size.width+".png"));}catch(Exception ex){throw new RuntimeException(ex);}
+   var bangDieuKhien=boChua[0];assertEquals(3,bangDieuKhien.getTable().getRowCount());
+   assertNotNull(label(bangDieuKhien.getSidebar(),"Tất Cả Thuốc (2)"));assertNotNull(label(bangDieuKhien.getSidebar(),"Thuốc Hô Hấp (1)"));
+   bangDieuKhien.getSearchField().setText("thuoc kiem thu B");assertEquals(1,bangDieuKhien.getTable().getRowCount());assertEquals("TH160",bangDieuKhien.getTable().getValueAt(0,0));bangDieuKhien.getSearchField().setText("");
+   bangDieuKhien.getSummaryCheckBox().doClick();assertEquals(2,bangDieuKhien.getTable().getRowCount());assertEquals(0,new BigDecimal("25").compareTo((BigDecimal)bangDieuKhien.getTable().getValueAt(0,11)));
+   var coBaoHiem=label(bangDieuKhien.getSidebar(),"Trong danh mục BHYT (1)");click(coBaoHiem);assertEquals(1,bangDieuKhien.getTable().getRowCount());
+   click(label(bangDieuKhien.getSidebar(),"Tất Cả Thuốc (2)"));bangDieuKhien.getSummaryCheckBox().doClick();assertEquals(3,bangDieuKhien.getTable().getRowCount());
+   for(Dimension kichThuoc:List.of(new Dimension(1366,768),new Dimension(1280,720))){
+    bangDieuKhien.setSize(kichThuoc);layout(bangDieuKhien);layout(bangDieuKhien);
+    assertTrue(bangDieuKhien.getSidebar().getWidth()<=245);
+    assertEquals(22,bangDieuKhien.getTable().getRowHeight());
+    var khungNhin=(JViewport)bangDieuKhien.getTable().getParent();
+    assertEquals(khungNhin.getWidth(),bangDieuKhien.getTable().getColumnModel().getTotalColumnWidth());
+    assertFalse(((JScrollPane)khungNhin.getParent()).getHorizontalScrollBar().isVisible());
+    assertEquals(13,bangDieuKhien.getTable().getColumnCount());
+    var hinhAnh=new BufferedImage(kichThuoc.width,kichThuoc.height,BufferedImage.TYPE_INT_RGB);var g=hinhAnh.createGraphics();bangDieuKhien.printAll(g);g.dispose();
+    try{javax.imageio.ImageIO.write(hinhAnh,"png",new java.io.File("/tmp/clinic-drug-directory-"+kichThuoc.width+".png"));}catch(Exception ex){throw new RuntimeException(ex);}
    }
   });
  }
  static NhaThuocDanhSachReadConnection.Thuoc drug(int id,String code,String name,String group,Boolean insured,String batch,String stock){return new NhaThuocDanhSachReadConnection.Thuoc(id,0,code,"",name,"Hoạt chất kiểm thử","10 mg","","","Viên",group,insured,"","Kho kiểm thử",batch,LocalDate.of(2030,1,1),new BigDecimal(stock));}
- static JLabel label(Container c,String text){for(var child:c.getComponents()){if(child instanceof JLabel label&&text.equals(label.getText()))return label;if(child instanceof Container box){var result=label(box,text);if(result!=null)return result;}}return null;}
- static void click(JLabel label){assertNotNull(label);for(var listener:label.getMouseListeners())listener.mousePressed(new java.awt.event.MouseEvent(label,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,5,5,1,false));}
- static void layout(Container c){c.doLayout();for(var child:c.getComponents())if(child instanceof Container box)layout(box);}
+ static JLabel label(Container c,String text){for(var con:c.getComponents()){if(con instanceof JLabel nhan&&text.equals(nhan.getText()))return nhan;if(con instanceof Container box){var ketQua=label(box,text);if(ketQua!=null)return ketQua;}}return null;}
+ static void click(JLabel label){assertNotNull(label);for(var boLangNghe:label.getMouseListeners())boLangNghe.mousePressed(new java.awt.event.MouseEvent(label,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,5,5,1,false));}
+ static void layout(Container c){c.doLayout();for(var con:c.getComponents())if(con instanceof Container box)layout(box);}
 }

@@ -15,63 +15,63 @@ class BaseEntityMienNghiepVuSuKienTest {
 
     @Test
     void registersDomainEvent() {
-        TestEntity entity = new TestEntity();
-        IMienNghiepVuSuKien event = syntheticEvent();
+        TestEntity thucThe = new TestEntity();
+        IMienNghiepVuSuKien suKien = syntheticEvent();
 
-        entity.registerDomainEvent(event);
+        thucThe.registerDomainEvent(suKien);
 
-        assertEquals(List.of(event), entity.getDomainEvents());
+        assertEquals(List.of(suKien), thucThe.getDomainEvents());
     }
 
     @Test
     void rejectsNullEventWithoutChangingRegisteredEvents() {
-        TestEntity entity = new TestEntity();
-        IMienNghiepVuSuKien event = syntheticEvent();
-        entity.registerDomainEvent(event);
+        TestEntity thucThe = new TestEntity();
+        IMienNghiepVuSuKien suKien = syntheticEvent();
+        thucThe.registerDomainEvent(suKien);
 
-        assertThrows(NullPointerException.class, () -> entity.registerDomainEvent(null));
+        assertThrows(NullPointerException.class, () -> thucThe.registerDomainEvent(null));
 
-        assertEquals(List.of(event), entity.getDomainEvents());
+        assertEquals(List.of(suKien), thucThe.getDomainEvents());
     }
 
     @Test
     void getDomainEventsReturnsImmutableSnapshot() {
-        TestEntity entity = new TestEntity();
-        IMienNghiepVuSuKien firstEvent = syntheticEvent();
-        IMienNghiepVuSuKien secondEvent = syntheticEvent();
-        entity.registerDomainEvent(firstEvent);
+        TestEntity thucThe = new TestEntity();
+        IMienNghiepVuSuKien dauTienSuKien = syntheticEvent();
+        IMienNghiepVuSuKien thuHaiSuKien = syntheticEvent();
+        thucThe.registerDomainEvent(dauTienSuKien);
 
-        List<IMienNghiepVuSuKien> snapshot = entity.getDomainEvents();
-        entity.registerDomainEvent(secondEvent);
+        List<IMienNghiepVuSuKien> anhChup = thucThe.getDomainEvents();
+        thucThe.registerDomainEvent(thuHaiSuKien);
 
-        assertEquals(List.of(firstEvent), snapshot);
-        assertEquals(List.of(firstEvent, secondEvent), entity.getDomainEvents());
-        assertThrows(UnsupportedOperationException.class, () -> snapshot.add(syntheticEvent()));
+        assertEquals(List.of(dauTienSuKien), anhChup);
+        assertEquals(List.of(dauTienSuKien, thuHaiSuKien), thucThe.getDomainEvents());
+        assertThrows(UnsupportedOperationException.class, () -> anhChup.add(syntheticEvent()));
     }
 
     @Test
     void pullDomainEventsReturnsSnapshotAndClearsEntityEvents() {
-        TestEntity entity = new TestEntity();
-        IMienNghiepVuSuKien event = syntheticEvent();
-        entity.registerDomainEvent(event);
+        TestEntity thucThe = new TestEntity();
+        IMienNghiepVuSuKien suKien = syntheticEvent();
+        thucThe.registerDomainEvent(suKien);
 
-        List<IMienNghiepVuSuKien> pulledEvents = entity.pullDomainEvents();
+        List<IMienNghiepVuSuKien> cacSuKienDaLay = thucThe.pullDomainEvents();
 
-        assertEquals(List.of(event), pulledEvents);
-        assertEquals(List.of(), entity.getDomainEvents());
-        assertThrows(UnsupportedOperationException.class, () -> pulledEvents.add(syntheticEvent()));
+        assertEquals(List.of(suKien), cacSuKienDaLay);
+        assertEquals(List.of(), thucThe.getDomainEvents());
+        assertThrows(UnsupportedOperationException.class, () -> cacSuKienDaLay.add(syntheticEvent()));
     }
 
     @Test
     void repeatedPullReturnsEmptyImmutableSnapshot() {
-        TestEntity entity = new TestEntity();
-        entity.registerDomainEvent(syntheticEvent());
+        TestEntity thucThe = new TestEntity();
+        thucThe.registerDomainEvent(syntheticEvent());
 
-        entity.pullDomainEvents();
-        List<IMienNghiepVuSuKien> secondPull = entity.pullDomainEvents();
+        thucThe.pullDomainEvents();
+        List<IMienNghiepVuSuKien> cacSuKienLayLanHai = thucThe.pullDomainEvents();
 
-        assertEquals(List.of(), secondPull);
-        assertThrows(UnsupportedOperationException.class, () -> secondPull.add(syntheticEvent()));
+        assertEquals(List.of(), cacSuKienLayLanHai);
+        assertThrows(UnsupportedOperationException.class, () -> cacSuKienLayLanHai.add(syntheticEvent()));
     }
 
     private static IMienNghiepVuSuKien syntheticEvent() {

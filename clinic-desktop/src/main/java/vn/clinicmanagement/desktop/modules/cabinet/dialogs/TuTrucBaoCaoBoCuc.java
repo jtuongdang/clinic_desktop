@@ -5,40 +5,40 @@ import java.awt.*;
 
 /** Kích thước và vị trí thống nhất cho các hộp thoại tùy chọn báo cáo. */
 final class TuTrucBaoCaoBoCuc {
-    private static final int WIDTH = 920;
+    private static final int CHIEU_RONG_THANH_VIEN = 920;
 
     private TuTrucBaoCaoBoCuc() {}
 
-    static void prepare(JDialog dialog, Window owner, JPanel body) {
-        for (Component child : body.getComponents()) {
-            if (child instanceof JComponent component) component.setAlignmentX(Component.LEFT_ALIGNMENT);
-            if (child instanceof JPanel section) {
-                section.setMaximumSize(new Dimension(Integer.MAX_VALUE, section.getPreferredSize().height));
+    static void prepare(JDialog dialog, Window owner, JPanel pnlTuTrucBaoCaoCoThe) {
+        for (Component con : pnlTuTrucBaoCaoCoThe.getComponents()) {
+            if (con instanceof JComponent cmpTuTrucBaoCaoPhan) cmpTuTrucBaoCaoPhan.setAlignmentX(Component.LEFT_ALIGNMENT);
+            if (con instanceof JPanel pnlTuTrucBaoCaoMuc) {
+                pnlTuTrucBaoCaoMuc.setMaximumSize(new Dimension(Integer.MAX_VALUE, pnlTuTrucBaoCaoMuc.getPreferredSize().height));
             }
         }
-        body.setPreferredSize(new Dimension(WIDTH - 24, body.getPreferredSize().height));
-        dialog.remove(body);
-        JScrollPane scroll = new JScrollPane(body);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(20);
-        dialog.add(scroll, BorderLayout.CENTER);
+        pnlTuTrucBaoCaoCoThe.setPreferredSize(new Dimension(CHIEU_RONG_THANH_VIEN - 24, pnlTuTrucBaoCaoCoThe.getPreferredSize().height));
+        dialog.remove(pnlTuTrucBaoCaoCoThe);
+        JScrollPane scrTuTrucBaoCaoCuon = new JScrollPane(pnlTuTrucBaoCaoCoThe);
+        scrTuTrucBaoCaoCuon.setBorder(BorderFactory.createEmptyBorder());
+        scrTuTrucBaoCaoCuon.getVerticalScrollBar().setUnitIncrement(20);
+        dialog.add(scrTuTrucBaoCaoCuon, BorderLayout.CENTER);
         dialog.setResizable(false);
         dialog.pack();
 
-        GraphicsConfiguration configuration = owner == null ? dialog.getGraphicsConfiguration()
+        GraphicsConfiguration cauHinh = owner == null ? dialog.getGraphicsConfiguration()
                 : owner.getGraphicsConfiguration();
-        Rectangle available = new Rectangle(configuration.getBounds());
-        Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
-        available.x += insets.left;
-        available.y += insets.top;
-        available.width -= insets.left + insets.right;
-        available.height -= insets.top + insets.bottom;
-        dialog.setSize(Math.min(WIDTH, available.width - 32),
-                Math.min(dialog.getHeight(), available.height - 32));
+        Rectangle khaDung = new Rectangle(cauHinh.getBounds());
+        Insets le = Toolkit.getDefaultToolkit().getScreenInsets(cauHinh);
+        khaDung.x += le.left;
+        khaDung.y += le.top;
+        khaDung.width -= le.left + le.right;
+        khaDung.height -= le.top + le.bottom;
+        dialog.setSize(Math.min(CHIEU_RONG_THANH_VIEN, khaDung.width - 32),
+                Math.min(dialog.getHeight(), khaDung.height - 32));
         dialog.setLocationRelativeTo(owner);
-        Point location = dialog.getLocation();
-        dialog.setLocation(Math.max(available.x, Math.min(location.x, available.x + available.width - dialog.getWidth())),
-                Math.max(available.y, Math.min(location.y, available.y + available.height - dialog.getHeight())));
+        Point viTri = dialog.getLocation();
+        dialog.setLocation(Math.max(khaDung.x, Math.min(viTri.x, khaDung.x + khaDung.width - dialog.getWidth())),
+                Math.max(khaDung.y, Math.min(viTri.y, khaDung.y + khaDung.height - dialog.getHeight())));
         dialog.validate();
     }
 }

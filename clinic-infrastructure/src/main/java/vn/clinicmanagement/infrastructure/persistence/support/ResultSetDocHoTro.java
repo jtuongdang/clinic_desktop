@@ -60,10 +60,10 @@ public final class ResultSetDocHoTro {
 
     public static <E extends Enum<E>> E enumValue(
             ResultSet rs, String column, Class<E> enumType, E defaultValue) throws SQLException {
-        String raw = rs.getString(column);
-        if (raw == null || raw.isBlank()) return defaultValue;
+        String tho = rs.getString(column);
+        if (tho == null || tho.isBlank()) return defaultValue;
         try {
-            return Enum.valueOf(enumType, raw.trim());
+            return Enum.valueOf(enumType, tho.trim());
         } catch (IllegalArgumentException ex) {
             return defaultValue;
         }

@@ -14,35 +14,35 @@ public final class ThongTinCoSoInRepository {
 
     public static CoSo load(int fid) {
         if (fid <= 0) return new CoSo("", "", "", Map.of());
-        String dbFacilityName = "";
-        String dbAddress = "";
-        String dbPhone = "";
+        String dbTenCoSo = "";
+        String dbDiaChi = "";
+        String dbSoDienThoai = "";
         Map<String, String> params = new HashMap<>();
 
-        try (Connection conn = SqlConnection.getConnection()) {
+        try (Connection ketNoi = SqlConnection.getConnection()) {
             String coSoSql = "SELECT TOP 1 tenCoSo, diaChi, dienThoai FROM dbo.CoSo "
                     + "WHERE isDeleted = 0 AND hoatDong = 1 AND (? <= 0 OR id = ?) "
                     + "ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, id ASC";
-            try (PreparedStatement ps = conn.prepareStatement(coSoSql)) {
-                ps.setInt(1, fid);
-                ps.setInt(2, fid);
-                ps.setInt(3, fid);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        dbFacilityName = safe(rs.getString("tenCoSo"));
-                        dbAddress = safe(rs.getString("diaChi"));
-                        dbPhone = safe(rs.getString("dienThoai"));
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(coSoSql)) {
+                lenhTruyVan.setInt(1, fid);
+                lenhTruyVan.setInt(2, fid);
+                lenhTruyVan.setInt(3, fid);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) {
+                        dbTenCoSo = safe(ketQuaTruyVan.getString("tenCoSo"));
+                        dbDiaChi = safe(ketQuaTruyVan.getString("diaChi"));
+                        dbSoDienThoai = safe(ketQuaTruyVan.getString("dienThoai"));
                     }
                 }
             }
 
             String paramSql = "SELECT maThamSo, giaTri FROM dbo.ThamSoHeThong "
                     + "WHERE isDeleted = 0 AND maThamSo IN ('HOTLINE', 'PRINT_HEADER_SUB', 'SO_Y_TE', 'TEN_SO_Y_TE')";
-            try (PreparedStatement ps = conn.prepareStatement(paramSql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String k = safe(rs.getString("maThamSo"));
-                    String v = safe(rs.getString("giaTri"));
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(paramSql);
+                 ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String k = safe(ketQuaTruyVan.getString("maThamSo"));
+                    String v = safe(ketQuaTruyVan.getString("giaTri"));
                     if (!k.isEmpty() && !v.isEmpty()) {
                         params.put(k, v);
                     }
@@ -52,7 +52,7 @@ public final class ThongTinCoSoInRepository {
             throw new IllegalStateException("Không thể tải thông tin cơ sở từ CSDL.", ex);
         }
 
-        return new CoSo(dbFacilityName, dbAddress, dbPhone, params);
+        return new CoSo(dbTenCoSo, dbDiaChi, dbSoDienThoai, params);
     }
 
     private static String safe(String value) {

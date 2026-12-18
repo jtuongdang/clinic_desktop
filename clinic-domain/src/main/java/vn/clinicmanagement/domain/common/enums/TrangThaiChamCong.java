@@ -11,20 +11,20 @@ public enum TrangThaiChamCong {
     THIEU_CHECK_OUT(8, "Thiếu check-out"),
     CHO_XAC_NHAN(9, "Chờ xác nhận");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     TrangThaiChamCong(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static TrangThaiChamCong fromValue(int value) {
-        for (TrangThaiChamCong item : values()) {
-            if (item.value == value) return item;
+        for (TrangThaiChamCong phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown TrangThaiChamCong value: " + value);
     }

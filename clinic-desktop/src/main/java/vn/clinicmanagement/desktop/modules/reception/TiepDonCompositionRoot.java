@@ -2,13 +2,13 @@ package vn.clinicmanagement.desktop.modules.reception;
 
 import vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamHandler;
 
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 import vn.clinicmanagement.application.reception.search.SearchBenhNhanHandler;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
 import vn.clinicmanagement.desktop.modules.billing.VienPhiCompositionRoot;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
 import vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository;
@@ -35,25 +35,25 @@ import java.util.Optional;
  */
 public final class TiepDonCompositionRoot {
 
-    private final JdbcGiaoDichQuanLy transactionManager;
-    private final JdbcConnectionProvider connectionProvider;
-    private final JdbcKiemToanRepository auditRepository;
-    private final PhanQuyenDichVu authorizationService;
+    private final JdbcGiaoDichQuanLy giaoDichBoQuanLy;
+    private final JdbcConnectionProvider ketNoiNhaCungCapThanhVien2;
+    private final JdbcKiemToanRepository kiemToanKhoLuuTruThanhVien;
+    private final PhanQuyenDichVu phanQuyenDichVuThanhVien;
 
-    private final RegisterBenhNhanHandler registerPatientHandler;
-    private final SearchBenhNhanHandler searchPatientsHandler;
-    private final GetTiepDonHangDoiHandler getReceptionQueueHandler;
-    private final GetHoatDongTiepDonPhongHandler getActiveReceptionRoomsHandler;
-    private final IChiDinhDichVuRepository serviceRepository;
-    private final TiepDonHangDoiConnection queueRepository;
-    private final IHoaDonRepository invoiceRepository;
-    private final VienPhiCompositionRoot.Services billingServices;
+    private final RegisterBenhNhanHandler boXuLyDangKyBenhNhan;
+    private final SearchBenhNhanHandler boXuLyTimKiemCacBenhNhan;
+    private final GetTiepDonHangDoiHandler layTiepDonHangDoiBoXuLy;
+    private final GetHoatDongTiepDonPhongHandler layHoatDongTiepDonCacPhongBoXuLy;
+    private final IChiDinhDichVuRepository dichVuKhoLuuTruThanhVien;
+    private final TiepDonHangDoiConnection hangDoiKhoLuuTruThanhVien;
+    private final IHoaDonRepository hoaDonKhoLuuTruThanhVien2;
+    private final VienPhiCompositionRoot.Services vienPhiCacDichVu;
 
     /** Lắp ráp truy vấn phiếu với cùng quyền và bộ ghi kiểm toán của tiếp đón. */
     public vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamHandler getPrintSlipHandler() {
         return new vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamHandler(
-                new vn.clinicmanagement.infrastructure.persistence.reception.PhieuDangKyKhamRepository(connectionProvider),
-                authorizationService, auditRepository);
+                new vn.clinicmanagement.infrastructure.persistence.reception.PhieuDangKyKhamRepository(ketNoiNhaCungCapThanhVien2),
+                phanQuyenDichVuThanhVien, kiemToanKhoLuuTruThanhVien);
     }
 
     public TiepDonCompositionRoot(
@@ -70,34 +70,34 @@ public final class TiepDonCompositionRoot {
             JdbcKiemToanRepository auditRepository,
             PhanQuyenDichVu authorizationService,
             IChiDinhDichVuRepository serviceRepository) {
-        this.transactionManager = Objects.requireNonNull(transactionManager, "transactionManager");
-        this.connectionProvider = Objects.requireNonNull(connectionProvider, "connectionProvider");
-        this.auditRepository = Objects.requireNonNull(auditRepository, "auditRepository");
-        this.authorizationService = Objects.requireNonNull(authorizationService, "authorizationService");
-        this.serviceRepository = serviceRepository != null
+        this.giaoDichBoQuanLy = Objects.requireNonNull(transactionManager, "transactionManager");
+        this.ketNoiNhaCungCapThanhVien2 = Objects.requireNonNull(connectionProvider, "connectionProvider");
+        this.kiemToanKhoLuuTruThanhVien = Objects.requireNonNull(auditRepository, "auditRepository");
+        this.phanQuyenDichVuThanhVien = Objects.requireNonNull(authorizationService, "authorizationService");
+        this.dichVuKhoLuuTruThanhVien = serviceRepository != null
                 ? serviceRepository
                 : new ChiDinhDichVuRepository(connectionProvider);
 
-        BenhNhanRepository patientRepo = new BenhNhanRepository(connectionProvider);
-        BenhNhanCoSoRepository patientFacilityRepo = new BenhNhanCoSoRepository(connectionProvider);
-        BaoHiemRepository insuranceRepo = new BaoHiemRepository(connectionProvider);
-        PhongKhamRepository roomRepo = new PhongKhamRepository(connectionProvider);
-        TiepDonHangDoiRepository queueRepo = new TiepDonHangDoiRepository(connectionProvider);
-        this.queueRepository = queueRepo;
-        this.invoiceRepository = new HoaDonRepository(connectionProvider);
-        this.billingServices = VienPhiCompositionRoot.create(invoiceRepository,
+        BenhNhanRepository benhNhanKhoLuuTru = new BenhNhanRepository(connectionProvider);
+        BenhNhanCoSoRepository benhNhanCoSoKhoLuuTru = new BenhNhanCoSoRepository(connectionProvider);
+        BaoHiemRepository baoHiemKhoLuuTru = new BaoHiemRepository(connectionProvider);
+        PhongKhamRepository phongKhoLuuTru = new PhongKhamRepository(connectionProvider);
+        TiepDonHangDoiRepository hangDoiKhoLuuTru = new TiepDonHangDoiRepository(connectionProvider);
+        this.hangDoiKhoLuuTruThanhVien = hangDoiKhoLuuTru;
+        this.hoaDonKhoLuuTruThanhVien2 = new HoaDonRepository(connectionProvider);
+        this.vienPhiCacDichVu = VienPhiCompositionRoot.create(hoaDonKhoLuuTruThanhVien2,
                 new LuotKhamRepository(connectionProvider), auditRepository, transactionManager)
                 .withScreenRead(new vn.clinicmanagement.infrastructure.persistence.billing.VienPhiManHinhRepository(connectionProvider));
 
-        this.registerPatientHandler = new RegisterBenhNhanHandler(
-                patientRepo, patientFacilityRepo, insuranceRepo, roomRepo, queueRepo,
-                transactionManager, auditRepository, authorizationService, this.serviceRepository, invoiceRepository);
-        this.searchPatientsHandler = new SearchBenhNhanHandler(
-                patientRepo, insuranceRepo, authorizationService, auditRepository);
-        this.getReceptionQueueHandler = new GetTiepDonHangDoiHandler(
-                queueRepo, authorizationService, auditRepository);
-        this.getActiveReceptionRoomsHandler = new GetHoatDongTiepDonPhongHandler(
-                roomRepo, authorizationService, auditRepository);
+        this.boXuLyDangKyBenhNhan = new RegisterBenhNhanHandler(
+                benhNhanKhoLuuTru, benhNhanCoSoKhoLuuTru, baoHiemKhoLuuTru, phongKhoLuuTru, hangDoiKhoLuuTru,
+                transactionManager, auditRepository, authorizationService, this.dichVuKhoLuuTruThanhVien, hoaDonKhoLuuTruThanhVien2);
+        this.boXuLyTimKiemCacBenhNhan = new SearchBenhNhanHandler(
+                benhNhanKhoLuuTru, baoHiemKhoLuuTru, authorizationService, auditRepository);
+        this.layTiepDonHangDoiBoXuLy = new GetTiepDonHangDoiHandler(
+                hangDoiKhoLuuTru, authorizationService, auditRepository);
+        this.layHoatDongTiepDonCacPhongBoXuLy = new GetHoatDongTiepDonPhongHandler(
+                phongKhoLuuTru, authorizationService, auditRepository);
     }
 
     public TiepDonCompositionRoot(PhanQuyenDichVu authorizationService) {
@@ -121,30 +121,30 @@ public final class TiepDonCompositionRoot {
 
     // Tạo bundle với authz
     private static Bundle createBundleWithAuthz(PhanQuyenDichVu authorizationService) {
-        JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy();
-        JdbcConnectionProvider conn = new JdbcConnectionProvider(tx);
-        JdbcKiemToanRepository audit = new JdbcKiemToanRepository(conn, SqlConnection::getConnection);
-        return new Bundle(tx, conn, audit,
-                authorizationService != null ? authorizationService : createDefaultAuthz(null, conn));
+        JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider ketNoi = new JdbcConnectionProvider(giaoDich);
+        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(ketNoi, SqlConnection::getConnection);
+        return new Bundle(giaoDich, ketNoi, kiemToan,
+                authorizationService != null ? authorizationService : createDefaultAuthz(null, ketNoi));
     }
 
     // Tạo bundle với phiên làm việc
     private static Bundle createBundleWithSession(HoatDongPhienConnection sessionPort) {
-        JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy();
-        JdbcConnectionProvider conn = new JdbcConnectionProvider(tx);
-        JdbcKiemToanRepository audit = new JdbcKiemToanRepository(conn, SqlConnection::getConnection);
-        PhanQuyenDichVu authz = createDefaultAuthz(sessionPort, conn);
-        return new Bundle(tx, conn, audit, authz);
+        JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider ketNoi = new JdbcConnectionProvider(giaoDich);
+        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(ketNoi, SqlConnection::getConnection);
+        PhanQuyenDichVu authz = createDefaultAuthz(sessionPort, ketNoi);
+        return new Bundle(giaoDich, ketNoi, kiemToan, authz);
     }
 
     // Tạo mặc định authz
     private static PhanQuyenDichVu createDefaultAuthz(
             HoatDongPhienConnection sessionPort,
             JdbcConnectionProvider conn) {
-        NhanVienRepository employees = new NhanVienRepository(conn);
-        HeThongRepository system = new HeThongRepository(conn);
-        HoatDongPhienConnection port = sessionPort != null ? sessionPort : (sessionId -> Optional.empty());
-        return new PhanQuyenDichVu(port, employees, system);
+        NhanVienRepository cacNhanVien = new NhanVienRepository(conn);
+        HeThongRepository heThong = new HeThongRepository(conn);
+        HoatDongPhienConnection cong = sessionPort != null ? sessionPort : (sessionId -> Optional.empty());
+        return new PhanQuyenDichVu(cong, cacNhanVien, heThong);
     }
 
     // Tạo mới thành phần
@@ -163,106 +163,106 @@ public final class TiepDonCompositionRoot {
 
     // Lấy đăng ký khám bệnh nhân bộ xử lý
     public RegisterBenhNhanHandler getRegisterPatientHandler() {
-        return registerPatientHandler;
+        return boXuLyDangKyBenhNhan;
     }
 
     // Đăng ký bệnh nhân bộ xử lý
     public RegisterBenhNhanHandler registerPatientHandler() {
-        return registerPatientHandler;
+        return boXuLyDangKyBenhNhan;
     }
 
     // Lấy tìm kiếm danh sách bệnh nhân bộ xử lý
     public SearchBenhNhanHandler getSearchPatientsHandler() {
-        return searchPatientsHandler;
+        return boXuLyTimKiemCacBenhNhan;
     }
 
     // Tìm kiếm danh sách bệnh nhân bộ xử lý
     public SearchBenhNhanHandler searchPatientsHandler() {
-        return searchPatientsHandler;
+        return boXuLyTimKiemCacBenhNhan;
     }
 
     // Lấy get đón tiếp hàng chờ khám bộ xử lý
     public GetTiepDonHangDoiHandler getGetReceptionQueueHandler() {
-        return getReceptionQueueHandler;
+        return layTiepDonHangDoiBoXuLy;
     }
 
     // Lấy đón tiếp hàng chờ khám bộ xử lý
     public GetTiepDonHangDoiHandler getReceptionQueueHandler() {
-        return getReceptionQueueHandler;
+        return layTiepDonHangDoiBoXuLy;
     }
 
     // Lấy get đang hoạt động đón tiếp các phòng khám bộ xử lý
     public GetHoatDongTiepDonPhongHandler getGetActiveReceptionRoomsHandler() {
-        return getActiveReceptionRoomsHandler;
+        return layHoatDongTiepDonCacPhongBoXuLy;
     }
 
     // Lấy đang hoạt động đón tiếp các phòng khám bộ xử lý
     public GetHoatDongTiepDonPhongHandler getActiveReceptionRoomsHandler() {
-        return getActiveReceptionRoomsHandler;
+        return layHoatDongTiepDonCacPhongBoXuLy;
     }
 
     // Lấy dịch vụ kho dữ liệu
     public IChiDinhDichVuRepository getServiceRepository() {
-        return serviceRepository;
+        return dichVuKhoLuuTruThanhVien;
     }
 
     // Xử lý dịch vụ kho dữ liệu
     public IChiDinhDichVuRepository serviceRepository() {
-        return serviceRepository;
+        return dichVuKhoLuuTruThanhVien;
     }
 
     // Lấy hàng chờ khám kho dữ liệu
     public TiepDonHangDoiConnection getQueueRepository() {
-        return queueRepository;
+        return hangDoiKhoLuuTruThanhVien;
     }
 
     /** Dịch vụ viện phí dùng chung kho SQL và ranh giới giao dịch với đăng ký tiếp đón. */
     public VienPhiCompositionRoot.Services getBillingServices() {
-        return billingServices;
+        return vienPhiCacDichVu;
     }
 
     /** Kho lượt khám trong ngày dùng để đưa hóa đơn mới vào danh sách thu ngân. */
     public TiepDonHangDoiConnection getBillingQueueRepository() {
-        return queueRepository;
+        return hangDoiKhoLuuTruThanhVien;
     }
 
     // Lấy transaction bộ quản lý
     public JdbcGiaoDichQuanLy getTransactionManager() {
-        return transactionManager;
+        return giaoDichBoQuanLy;
     }
 
     // Xử lý transaction bộ quản lý
     public JdbcGiaoDichQuanLy transactionManager() {
-        return transactionManager;
+        return giaoDichBoQuanLy;
     }
 
     // Lấy cổng kết nối bộ cung cấp
     public JdbcConnectionProvider getConnectionProvider() {
-        return connectionProvider;
+        return ketNoiNhaCungCapThanhVien2;
     }
 
     // Xử lý cổng kết nối bộ cung cấp
     public JdbcConnectionProvider connectionProvider() {
-        return connectionProvider;
+        return ketNoiNhaCungCapThanhVien2;
     }
 
     // Lấy kiểm toán kho dữ liệu
     public JdbcKiemToanRepository getAuditRepository() {
-        return auditRepository;
+        return kiemToanKhoLuuTruThanhVien;
     }
 
     // Xử lý kiểm toán kho dữ liệu
     public JdbcKiemToanRepository auditRepository() {
-        return auditRepository;
+        return kiemToanKhoLuuTruThanhVien;
     }
 
     // Lấy authorization dịch vụ
     public PhanQuyenDichVu getAuthorizationService() {
-        return authorizationService;
+        return phanQuyenDichVuThanhVien;
     }
 
     // Xử lý authorization dịch vụ
     public PhanQuyenDichVu authorizationService() {
-        return authorizationService;
+        return phanQuyenDichVuThanhVien;
     }
 }

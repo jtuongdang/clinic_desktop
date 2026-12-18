@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.auth;
 
+import vn.clinicmanagement.application.auth.security.PBKDF2MatKhauBoBam;
+
 import org.junit.jupiter.api.Test;
 
 import javax.crypto.SecretKeyFactory;
@@ -14,107 +16,107 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PBKDF2MatKhauBoBamTest {
-    private static final char[] SYNTHETIC_CREDENTIAL = "synthetic-test-only-credential-alpha".toCharArray();
-    private static final byte[] SYNTHETIC_SALT_16B = "synthetic-salt16".getBytes(StandardCharsets.UTF_8);
-    private static final int MIN_VALID_ITERATIONS = 100_000;
+    private static final char[] TONG_HOP_THONG_TIN_XAC_THUC = "synthetic-test-only-credential-alpha".toCharArray();
+    private static final byte[] TONG_HOP_MUOI_BAM16_B = "synthetic-salt16".getBytes(StandardCharsets.UTF_8);
+    private static final int SO_LAN_LAP_HOP_LE_TOI_THIEU = 100_000;
 
-    private final PBKDF2MatKhauBoBam hasher = new PBKDF2MatKhauBoBam();
+    private final PBKDF2MatKhauBoBam boBamThanhVien = new PBKDF2MatKhauBoBam();
 
     @Test
     void verifiesDeterministicSyntheticTestVectorAndRejectsWrongOrTamperedCredentials() {
-        String encodedVector = encodeSyntheticVector(SYNTHETIC_CREDENTIAL, SYNTHETIC_SALT_16B, MIN_VALID_ITERATIONS);
-        String repeatedVector = encodeSyntheticVector(SYNTHETIC_CREDENTIAL, SYNTHETIC_SALT_16B, MIN_VALID_ITERATIONS);
+        String daMaHoaVecTo = encodeSyntheticVector(TONG_HOP_THONG_TIN_XAC_THUC, TONG_HOP_MUOI_BAM16_B, SO_LAN_LAP_HOP_LE_TOI_THIEU);
+        String daLapVecTo = encodeSyntheticVector(TONG_HOP_THONG_TIN_XAC_THUC, TONG_HOP_MUOI_BAM16_B, SO_LAN_LAP_HOP_LE_TOI_THIEU);
 
-        assertEquals(encodedVector, repeatedVector);
-        assertTrue(hasher.verify(SYNTHETIC_CREDENTIAL.clone(), encodedVector));
-        assertFalse(hasher.verify("synthetic-test-only-credential-beta".toCharArray(), encodedVector));
-        assertFalse(hasher.verify(new char[0], encodedVector));
+        assertEquals(daMaHoaVecTo, daLapVecTo);
+        assertTrue(boBamThanhVien.verify(TONG_HOP_THONG_TIN_XAC_THUC.clone(), daMaHoaVecTo));
+        assertFalse(boBamThanhVien.verify("synthetic-test-only-credential-beta".toCharArray(), daMaHoaVecTo));
+        assertFalse(boBamThanhVien.verify(new char[0], daMaHoaVecTo));
 
-        byte[] originalDigest = deriveDigest(SYNTHETIC_CREDENTIAL, SYNTHETIC_SALT_16B, MIN_VALID_ITERATIONS);
-        byte[] tamperedDigest = Arrays.copyOf(originalDigest, originalDigest.length);
-        tamperedDigest[tamperedDigest.length - 1] ^= 0x01;
-        String tamperedVector = formatEncoded("pbkdf2_sha256", MIN_VALID_ITERATIONS, SYNTHETIC_SALT_16B, tamperedDigest);
+        byte[] banGocGiaTriBam = deriveDigest(TONG_HOP_THONG_TIN_XAC_THUC, TONG_HOP_MUOI_BAM16_B, SO_LAN_LAP_HOP_LE_TOI_THIEU);
+        byte[] biSuaTraiPhepGiaTriBam = Arrays.copyOf(banGocGiaTriBam, banGocGiaTriBam.length);
+        biSuaTraiPhepGiaTriBam[biSuaTraiPhepGiaTriBam.length - 1] ^= 0x01;
+        String biSuaTraiPhepVecTo = formatEncoded("pbkdf2_sha256", SO_LAN_LAP_HOP_LE_TOI_THIEU, TONG_HOP_MUOI_BAM16_B, biSuaTraiPhepGiaTriBam);
 
-        assertFalse(hasher.verify(SYNTHETIC_CREDENTIAL.clone(), tamperedVector));
+        assertFalse(boBamThanhVien.verify(TONG_HOP_THONG_TIN_XAC_THUC.clone(), biSuaTraiPhepVecTo));
     }
 
     @Test
     void enforcesSaltLengthAndIterationBoundsFailClosed() {
-        byte[] salt15 = syntheticBytes(15);
-        byte[] salt16 = syntheticBytes(16);
-        byte[] salt64 = syntheticBytes(64);
-        byte[] salt65 = syntheticBytes(65);
-        byte[] validDigest = deriveDigest(SYNTHETIC_CREDENTIAL, SYNTHETIC_SALT_16B, MIN_VALID_ITERATIONS);
+        byte[] muoiBam15 = syntheticBytes(15);
+        byte[] muoiBam16 = syntheticBytes(16);
+        byte[] muoiBam64 = syntheticBytes(64);
+        byte[] muoiBam65 = syntheticBytes(65);
+        byte[] hopLeGiaTriBam = deriveDigest(TONG_HOP_THONG_TIN_XAC_THUC, TONG_HOP_MUOI_BAM16_B, SO_LAN_LAP_HOP_LE_TOI_THIEU);
 
-        assertTrue(hasher.verify(
-                SYNTHETIC_CREDENTIAL.clone(),
-                encodeSyntheticVector(SYNTHETIC_CREDENTIAL, salt16, MIN_VALID_ITERATIONS)
+        assertTrue(boBamThanhVien.verify(
+                TONG_HOP_THONG_TIN_XAC_THUC.clone(),
+                encodeSyntheticVector(TONG_HOP_THONG_TIN_XAC_THUC, muoiBam16, SO_LAN_LAP_HOP_LE_TOI_THIEU)
         ));
-        assertTrue(hasher.verify(
-                SYNTHETIC_CREDENTIAL.clone(),
-                encodeSyntheticVector(SYNTHETIC_CREDENTIAL, salt64, MIN_VALID_ITERATIONS)
+        assertTrue(boBamThanhVien.verify(
+                TONG_HOP_THONG_TIN_XAC_THUC.clone(),
+                encodeSyntheticVector(TONG_HOP_THONG_TIN_XAC_THUC, muoiBam64, SO_LAN_LAP_HOP_LE_TOI_THIEU)
         ));
 
-        assertFalse(hasher.verify(
-                SYNTHETIC_CREDENTIAL.clone(),
-                formatEncoded("pbkdf2_sha256", MIN_VALID_ITERATIONS, salt15, validDigest)
+        assertFalse(boBamThanhVien.verify(
+                TONG_HOP_THONG_TIN_XAC_THUC.clone(),
+                formatEncoded("pbkdf2_sha256", SO_LAN_LAP_HOP_LE_TOI_THIEU, muoiBam15, hopLeGiaTriBam)
         ));
-        assertFalse(hasher.verify(
-                SYNTHETIC_CREDENTIAL.clone(),
-                formatEncoded("pbkdf2_sha256", MIN_VALID_ITERATIONS, salt65, validDigest)
+        assertFalse(boBamThanhVien.verify(
+                TONG_HOP_THONG_TIN_XAC_THUC.clone(),
+                formatEncoded("pbkdf2_sha256", SO_LAN_LAP_HOP_LE_TOI_THIEU, muoiBam65, hopLeGiaTriBam)
         ));
-        assertFalse(hasher.verify(
-                SYNTHETIC_CREDENTIAL.clone(),
-                formatEncoded("pbkdf2_sha256", 99_999, SYNTHETIC_SALT_16B, validDigest)
+        assertFalse(boBamThanhVien.verify(
+                TONG_HOP_THONG_TIN_XAC_THUC.clone(),
+                formatEncoded("pbkdf2_sha256", 99_999, TONG_HOP_MUOI_BAM16_B, hopLeGiaTriBam)
         ));
-        assertFalse(hasher.verify(
-                SYNTHETIC_CREDENTIAL.clone(),
-                formatEncoded("pbkdf2_sha256", 1_000_001, SYNTHETIC_SALT_16B, validDigest)
+        assertFalse(boBamThanhVien.verify(
+                TONG_HOP_THONG_TIN_XAC_THUC.clone(),
+                formatEncoded("pbkdf2_sha256", 1_000_001, TONG_HOP_MUOI_BAM16_B, hopLeGiaTriBam)
         ));
-        assertFalse(hasher.verify(
-                SYNTHETIC_CREDENTIAL.clone(),
-                formatEncoded("pbkdf2_sha256", 0, SYNTHETIC_SALT_16B, validDigest)
+        assertFalse(boBamThanhVien.verify(
+                TONG_HOP_THONG_TIN_XAC_THUC.clone(),
+                formatEncoded("pbkdf2_sha256", 0, TONG_HOP_MUOI_BAM16_B, hopLeGiaTriBam)
         ));
-        assertFalse(hasher.verify(
-                SYNTHETIC_CREDENTIAL.clone(),
-                formatEncoded("pbkdf2_sha256", -100_000, SYNTHETIC_SALT_16B, validDigest)
+        assertFalse(boBamThanhVien.verify(
+                TONG_HOP_THONG_TIN_XAC_THUC.clone(),
+                formatEncoded("pbkdf2_sha256", -100_000, TONG_HOP_MUOI_BAM16_B, hopLeGiaTriBam)
         ));
     }
 
     @Test
     void rejectsNullMalformedAndUnsupportedEncodingsFailClosed() {
-        String validVector = encodeSyntheticVector(SYNTHETIC_CREDENTIAL, SYNTHETIC_SALT_16B, MIN_VALID_ITERATIONS);
-        String validSaltB64 = Base64.getEncoder().encodeToString(SYNTHETIC_SALT_16B);
-        byte[] validDigest = deriveDigest(SYNTHETIC_CREDENTIAL, SYNTHETIC_SALT_16B, MIN_VALID_ITERATIONS);
-        String validDigestB64 = Base64.getEncoder().encodeToString(validDigest);
+        String hopLeVecTo = encodeSyntheticVector(TONG_HOP_THONG_TIN_XAC_THUC, TONG_HOP_MUOI_BAM16_B, SO_LAN_LAP_HOP_LE_TOI_THIEU);
+        String muoiBamHopLeDangBase64 = Base64.getEncoder().encodeToString(TONG_HOP_MUOI_BAM16_B);
+        byte[] hopLeGiaTriBam = deriveDigest(TONG_HOP_THONG_TIN_XAC_THUC, TONG_HOP_MUOI_BAM16_B, SO_LAN_LAP_HOP_LE_TOI_THIEU);
+        String maBamHopLeDangBase64 = Base64.getEncoder().encodeToString(hopLeGiaTriBam);
 
-        assertFalse(hasher.verify(null, validVector));
-        assertFalse(hasher.verify(SYNTHETIC_CREDENTIAL.clone(), null));
+        assertFalse(boBamThanhVien.verify(null, hopLeVecTo));
+        assertFalse(boBamThanhVien.verify(TONG_HOP_THONG_TIN_XAC_THUC.clone(), null));
 
-        List<String> malformedOrUnsupported = List.of(
+        List<String> saiDinhDangHoacKhongHoTro = List.of(
                 "",
                 "   ",
-                "pbkdf2_sha512$100000$" + validSaltB64 + "$" + validDigestB64,
-                "bcrypt$100000$" + validSaltB64 + "$" + validDigestB64,
-                "pbkdf2_sha256$100000$" + validSaltB64,
-                "pbkdf2_sha256$100000$" + validSaltB64 + "$" + validDigestB64 + "$extra",
-                "pbkdf2_sha256$100000$" + validSaltB64 + "$" + validDigestB64 + "$",
-                "pbkdf2_sha256$not-an-int$" + validSaltB64 + "$" + validDigestB64,
-                "pbkdf2_sha256$100000$%%%not-base64%%%$" + validDigestB64,
-                "pbkdf2_sha256$100000$" + validSaltB64 + "$%%%not-base64%%%",
-                formatEncoded("pbkdf2_sha256", MIN_VALID_ITERATIONS, SYNTHETIC_SALT_16B, syntheticBytes(31)),
-                formatEncoded("pbkdf2_sha256", MIN_VALID_ITERATIONS, SYNTHETIC_SALT_16B, syntheticBytes(33))
+                "pbkdf2_sha512$100000$" + muoiBamHopLeDangBase64 + "$" + maBamHopLeDangBase64,
+                "bcrypt$100000$" + muoiBamHopLeDangBase64 + "$" + maBamHopLeDangBase64,
+                "pbkdf2_sha256$100000$" + muoiBamHopLeDangBase64,
+                "pbkdf2_sha256$100000$" + muoiBamHopLeDangBase64 + "$" + maBamHopLeDangBase64 + "$extra",
+                "pbkdf2_sha256$100000$" + muoiBamHopLeDangBase64 + "$" + maBamHopLeDangBase64 + "$",
+                "pbkdf2_sha256$not-an-int$" + muoiBamHopLeDangBase64 + "$" + maBamHopLeDangBase64,
+                "pbkdf2_sha256$100000$%%%not-base64%%%$" + maBamHopLeDangBase64,
+                "pbkdf2_sha256$100000$" + muoiBamHopLeDangBase64 + "$%%%not-base64%%%",
+                formatEncoded("pbkdf2_sha256", SO_LAN_LAP_HOP_LE_TOI_THIEU, TONG_HOP_MUOI_BAM16_B, syntheticBytes(31)),
+                formatEncoded("pbkdf2_sha256", SO_LAN_LAP_HOP_LE_TOI_THIEU, TONG_HOP_MUOI_BAM16_B, syntheticBytes(33))
         );
 
-        for (String candidate : malformedOrUnsupported) {
-            assertFalse(hasher.verify(SYNTHETIC_CREDENTIAL.clone(), candidate),
-                    "Expected malformed or unsupported hash to fail closed: " + candidate);
+        for (String ungVien : saiDinhDangHoacKhongHoTro) {
+            assertFalse(boBamThanhVien.verify(TONG_HOP_THONG_TIN_XAC_THUC.clone(), ungVien),
+                    "Expected malformed or unsupported hash to fail closed: " + ungVien);
         }
     }
 
     private static String encodeSyntheticVector(char[] password, byte[] salt, int iterations) {
-        byte[] digest = deriveDigest(password, salt, iterations);
-        return formatEncoded("pbkdf2_sha256", iterations, salt, digest);
+        byte[] giaTriBam = deriveDigest(password, salt, iterations);
+        return formatEncoded("pbkdf2_sha256", iterations, salt, giaTriBam);
     }
 
     private static String formatEncoded(String algorithm, int iterations, byte[] salt, byte[] digest) {
@@ -124,15 +126,15 @@ class PBKDF2MatKhauBoBamTest {
     }
 
     private static byte[] deriveDigest(char[] password, byte[] salt, int iterations) {
-        PBEKeySpec spec = new PBEKeySpec(password, salt, iterations, 256);
+        PBEKeySpec tieuChuan = new PBEKeySpec(password, salt, iterations, 256);
         try {
             return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                    .generateSecret(spec)
+                    .generateSecret(tieuChuan)
                     .getEncoded();
         } catch (Exception ex) {
             throw new IllegalStateException("Unable to derive synthetic PBKDF2 test vector", ex);
         } finally {
-            spec.clearPassword();
+            tieuChuan.clearPassword();
         }
     }
 

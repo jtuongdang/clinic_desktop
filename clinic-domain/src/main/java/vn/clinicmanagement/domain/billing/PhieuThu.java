@@ -5,9 +5,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class PhieuThu extends BaseEntity<Integer> {
-    private java.util.UUID requestId;
-    public java.util.UUID getRequestId() { return requestId; }
-    public void setRequestId(java.util.UUID requestId) { this.requestId = requestId; }
+    private java.util.UUID maYeuCau;
+    public java.util.UUID getRequestId() { return maYeuCau; }
+    public void setRequestId(java.util.UUID requestId) { this.maYeuCau = requestId; }
 
     private int maHoaDon;
     private BigDecimal soTien = BigDecimal.ZERO;

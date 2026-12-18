@@ -20,114 +20,114 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SqlConnectionTest {
-    private static final String SYNTHETIC_URL = "jdbc:synthetic:diagnostics-test";
+    private static final String URL_TONG_HOP = "jdbc:synthetic:diagnostics-test";
 
     @Test
     void fullConnectionStringUsesSingleArgumentConnectionOverload() throws SQLException {
-        FakeConnectionFactory factory = new FakeConnectionFactory();
-        CoSoDuLieuCauHinh.ConnectionTarget target = new CoSoDuLieuCauHinh.ConnectionTarget(
+        FakeConnectionFactory boTao = new FakeConnectionFactory();
+        CoSoDuLieuCauHinh.ConnectionTarget dich = new CoSoDuLieuCauHinh.ConnectionTarget(
                 CoSoDuLieuCauHinh.ConnectionMode.FULL_CONNECTION_STRING,
                 "jdbc:synthetic:full",
                 null,
                 null);
 
-        SqlConnection.openConnection(target, factory);
+        SqlConnection.openConnection(dich, boTao);
 
-        assertEquals("jdbc:synthetic:full", factory.singleArgument);
-        assertEquals(1, factory.singleArgumentCalls);
-        assertEquals(0, factory.credentialCalls);
+        assertEquals("jdbc:synthetic:full", boTao.doiSoDuyNhat);
+        assertEquals(1, boTao.soLanGoiMotDoiSo);
+        assertEquals(0, boTao.thongTinXacThucCacLanGoi);
     }
 
     @Test
     void splitConfigurationWithUsernameUsesCredentialOverload() throws SQLException {
-        FakeConnectionFactory factory = new FakeConnectionFactory();
-        CoSoDuLieuCauHinh.ConnectionTarget target = new CoSoDuLieuCauHinh.ConnectionTarget(
+        FakeConnectionFactory boTao = new FakeConnectionFactory();
+        CoSoDuLieuCauHinh.ConnectionTarget dich = new CoSoDuLieuCauHinh.ConnectionTarget(
                 CoSoDuLieuCauHinh.ConnectionMode.URL_WITH_CREDENTIALS,
                 "jdbc:synthetic:split",
                 "synthetic-user",
                 null);
 
-        SqlConnection.openConnection(target, factory);
+        SqlConnection.openConnection(dich, boTao);
 
-        assertEquals("jdbc:synthetic:split", factory.url);
-        assertEquals("synthetic-user", factory.username);
-        assertNull(factory.password);
-        assertEquals(0, factory.singleArgumentCalls);
-        assertEquals(1, factory.credentialCalls);
+        assertEquals("jdbc:synthetic:split", boTao.url);
+        assertEquals("synthetic-user", boTao.tenNguoiDungThanhVien);
+        assertNull(boTao.matKhauThanhVien);
+        assertEquals(0, boTao.soLanGoiMotDoiSo);
+        assertEquals(1, boTao.thongTinXacThucCacLanGoi);
     }
 
     @Test
     void splitConfigurationWithoutUsernameUsesSingleArgumentOverload() throws SQLException {
-        FakeConnectionFactory factory = new FakeConnectionFactory();
-        CoSoDuLieuCauHinh.ConnectionTarget target = new CoSoDuLieuCauHinh.ConnectionTarget(
+        FakeConnectionFactory boTao = new FakeConnectionFactory();
+        CoSoDuLieuCauHinh.ConnectionTarget dich = new CoSoDuLieuCauHinh.ConnectionTarget(
                 CoSoDuLieuCauHinh.ConnectionMode.URL_ONLY,
                 "jdbc:synthetic:url-only",
                 null,
                 null);
 
-        SqlConnection.openConnection(target, factory);
+        SqlConnection.openConnection(dich, boTao);
 
-        assertEquals("jdbc:synthetic:url-only", factory.singleArgument);
-        assertEquals(1, factory.singleArgumentCalls);
-        assertEquals(0, factory.credentialCalls);
+        assertEquals("jdbc:synthetic:url-only", boTao.doiSoDuyNhat);
+        assertEquals(1, boTao.soLanGoiMotDoiSo);
+        assertEquals(0, boTao.thongTinXacThucCacLanGoi);
     }
 
     @Test
     void testConnectionPrintsOnlyGenericSuccessDiagnostics() throws SQLException {
-        SyntheticDriver driver = new SyntheticDriver(SYNTHETIC_URL, false);
-        DriverManager.registerDriver(driver);
+        SyntheticDriver trinhDieuKhien = new SyntheticDriver(URL_TONG_HOP, false);
+        DriverManager.registerDriver(trinhDieuKhien);
         try {
-            CapturedOutput output = captureOutput(() -> SqlConnection.testConnection(
-                    () -> DriverManager.getConnection(SYNTHETIC_URL)));
+            CapturedOutput dauRa = captureOutput(() -> SqlConnection.testConnection(
+                    () -> DriverManager.getConnection(URL_TONG_HOP)));
 
-            assertTrue(output.result());
-            assertTrue(output.stdout().contains("KẾT NỐI THÀNH CÔNG!"));
-            assertFalse(output.stdout().contains("Synthetic Database"));
-            assertFalse(output.stdout().contains("synthetic-version-secret"));
-            assertFalse(output.stdout().contains("synthetic-user-secret"));
-            assertTrue(output.stderr().isEmpty());
-            assertEquals(1, driver.closeCount.get());
-            assertEquals(0, driver.metadataAccessCount.get());
+            assertTrue(dauRa.result());
+            assertTrue(dauRa.stdout().contains("KẾT NỐI THÀNH CÔNG!"));
+            assertFalse(dauRa.stdout().contains("Synthetic Database"));
+            assertFalse(dauRa.stdout().contains("synthetic-version-secret"));
+            assertFalse(dauRa.stdout().contains("synthetic-user-secret"));
+            assertTrue(dauRa.stderr().isEmpty());
+            assertEquals(1, trinhDieuKhien.soLuongDongThanhVien.get());
+            assertEquals(0, trinhDieuKhien.soLuongSieuDuLieuTruyCap.get());
         } finally {
-            DriverManager.deregisterDriver(driver);
+            DriverManager.deregisterDriver(trinhDieuKhien);
         }
     }
 
     @Test
     void testConnectionHidesJdbcFailureDetails() throws SQLException {
-        SyntheticDriver driver = new SyntheticDriver(SYNTHETIC_URL, true);
-        DriverManager.registerDriver(driver);
+        SyntheticDriver trinhDieuKhien = new SyntheticDriver(URL_TONG_HOP, true);
+        DriverManager.registerDriver(trinhDieuKhien);
         try {
-            CapturedOutput output = captureOutput(() -> SqlConnection.testConnection(
-                    () -> DriverManager.getConnection(SYNTHETIC_URL)));
+            CapturedOutput dauRa = captureOutput(() -> SqlConnection.testConnection(
+                    () -> DriverManager.getConnection(URL_TONG_HOP)));
 
-            assertFalse(output.result());
-            assertTrue(output.stderr().contains("KẾT NỐI THẤT BẠI!"));
-            assertFalse(output.stdout().contains("synthetic-error-secret"));
-            assertFalse(output.stdout().contains("synthetic-state-secret"));
-            assertFalse(output.stderr().contains("synthetic-error-secret"));
-            assertFalse(output.stderr().contains("synthetic-state-secret"));
-            assertFalse(output.stderr().contains("9876"));
+            assertFalse(dauRa.result());
+            assertTrue(dauRa.stderr().contains("KẾT NỐI THẤT BẠI!"));
+            assertFalse(dauRa.stdout().contains("synthetic-error-secret"));
+            assertFalse(dauRa.stdout().contains("synthetic-state-secret"));
+            assertFalse(dauRa.stderr().contains("synthetic-error-secret"));
+            assertFalse(dauRa.stderr().contains("synthetic-state-secret"));
+            assertFalse(dauRa.stderr().contains("9876"));
         } finally {
-            DriverManager.deregisterDriver(driver);
+            DriverManager.deregisterDriver(trinhDieuKhien);
         }
     }
 
     private static CapturedOutput captureOutput(BooleanSupplier action) {
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
-        PrintStream originalOut = System.out;
-        PrintStream originalErr = System.err;
-        try (PrintStream capturedOut = new PrintStream(stdout, true, StandardCharsets.UTF_8);
+        PrintStream dauRaGoc = System.out;
+        PrintStream banGocLoi = System.err;
+        try (PrintStream daGiuDauRa = new PrintStream(stdout, true, StandardCharsets.UTF_8);
              PrintStream capturedErr = new PrintStream(stderr, true, StandardCharsets.UTF_8)) {
-            System.setOut(capturedOut);
+            System.setOut(daGiuDauRa);
             System.setErr(capturedErr);
-            boolean result = action.getAsBoolean();
-            return new CapturedOutput(result, stdout.toString(StandardCharsets.UTF_8),
+            boolean ketQua = action.getAsBoolean();
+            return new CapturedOutput(ketQua, stdout.toString(StandardCharsets.UTF_8),
                     stderr.toString(StandardCharsets.UTF_8));
         } finally {
-            System.setOut(originalOut);
-            System.setErr(originalErr);
+            System.setOut(dauRaGoc);
+            System.setErr(banGocLoi);
         }
     }
 
@@ -139,41 +139,41 @@ class SqlConnectionTest {
     private record CapturedOutput(boolean result, String stdout, String stderr) {}
 
     private static final class FakeConnectionFactory implements SqlConnection.ConnectionFactory {
-        private String singleArgument;
-        private int singleArgumentCalls;
+        private String doiSoDuyNhat;
+        private int soLanGoiMotDoiSo;
         private String url;
-        private String username;
-        private String password;
-        private int credentialCalls;
+        private String tenNguoiDungThanhVien;
+        private String matKhauThanhVien;
+        private int thongTinXacThucCacLanGoi;
 
         @Override
         public Connection getConnection(String connectionString) {
-            singleArgument = connectionString;
-            singleArgumentCalls++;
+            doiSoDuyNhat = connectionString;
+            soLanGoiMotDoiSo++;
             return null;
         }
 
         @Override
         public Connection getConnection(String url, String username, String password) {
             this.url = url;
-            this.username = username;
-            this.password = password;
-            credentialCalls++;
+            this.tenNguoiDungThanhVien = username;
+            this.matKhauThanhVien = password;
+            thongTinXacThucCacLanGoi++;
             return null;
         }
     }
 
     private static final class SyntheticDriver implements Driver {
         private final String url;
-        private final boolean failOnConnect;
-        private final AtomicInteger closeCount = new AtomicInteger();
-        private final AtomicInteger metadataAccessCount = new AtomicInteger();
-        private final Connection connection;
+        private final boolean gayLoiKhiKetNoi;
+        private final AtomicInteger soLuongDongThanhVien = new AtomicInteger();
+        private final AtomicInteger soLuongSieuDuLieuTruyCap = new AtomicInteger();
+        private final Connection ketNoiThanhVien;
 
         private SyntheticDriver(String url, boolean failOnConnect) {
             this.url = url;
-            this.failOnConnect = failOnConnect;
-            DatabaseMetaData metadata = (DatabaseMetaData) java.lang.reflect.Proxy.newProxyInstance(
+            this.gayLoiKhiKetNoi = failOnConnect;
+            DatabaseMetaData sieuDuLieu = (DatabaseMetaData) java.lang.reflect.Proxy.newProxyInstance(
                     DatabaseMetaData.class.getClassLoader(), new Class<?>[]{DatabaseMetaData.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "getDatabaseProductName" -> "Synthetic Database";
@@ -181,17 +181,17 @@ class SqlConnectionTest {
                         case "getUserName" -> "synthetic-user-secret";
                         default -> throw new UnsupportedOperationException(method.getName());
                     });
-            this.connection = (Connection) java.lang.reflect.Proxy.newProxyInstance(
+            this.ketNoiThanhVien = (Connection) java.lang.reflect.Proxy.newProxyInstance(
                     Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "isClosed" -> false;
                         case "close" -> {
-                            closeCount.incrementAndGet();
+                            soLuongDongThanhVien.incrementAndGet();
                             yield null;
                         }
                         case "getMetaData" -> {
-                            metadataAccessCount.incrementAndGet();
-                            yield metadata;
+                            soLuongSieuDuLieuTruyCap.incrementAndGet();
+                            yield sieuDuLieu;
                         }
                         default -> throw new UnsupportedOperationException(method.getName());
                     });
@@ -200,10 +200,10 @@ class SqlConnectionTest {
         @Override
         public Connection connect(String url, Properties info) throws SQLException {
             if (!acceptsURL(url)) return null;
-            if (failOnConnect) {
+            if (gayLoiKhiKetNoi) {
                 throw new SQLException("synthetic-error-secret", "synthetic-state-secret", 9876);
             }
-            return connection;
+            return ketNoiThanhVien;
         }
 
         @Override

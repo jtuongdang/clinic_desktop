@@ -5,11 +5,11 @@ import vn.clinicmanagement.application.common.Command;
 import java.math.BigDecimal;
 
 public record CalculateTienLuongCommand(
-        int periodId,
-        int employeeId,
-        BigDecimal baseSalary,
-        BigDecimal salaryCoefficient,
-        BigDecimal totalAllowances,
-        BigDecimal totalExaminationFees,
-        BigDecimal totalDeductions
+        int idKyLuong,
+        int idNhanVien,
+        BigDecimal luongCoBan,
+        BigDecimal heSoLuong,
+        BigDecimal tongPhuCap,
+        BigDecimal tongPhiKham,
+        BigDecimal tongKhoanTru
 ) implements Command<CalculateTienLuongBienNhan> {}

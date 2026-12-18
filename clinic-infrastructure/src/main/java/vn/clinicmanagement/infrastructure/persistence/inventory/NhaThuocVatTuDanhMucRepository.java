@@ -23,24 +23,24 @@ public final class NhaThuocVatTuDanhMucRepository {
                 + "FROM dbo.Item i "
                 + "WHERE i.isDeleted = 0 AND i.loaiItem IN ('VAT_TU', 'HOA_CHAT') "
                 + "ORDER BY i.tenItem, i.id";
-        List<VatTuRow> rows = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql);
-             var rs = ps.executeQuery()) {
-            while (rs.next()) {
-                rows.add(new VatTuRow(
-                        rs.getInt(1),
-                        rs.getString(2),
-                        rs.getString(3),
-                        rs.getString(4),
-                        rs.getString(5),
-                        rs.getString(6),
-                        rs.getString(7),
-                        rs.getString(8),
-                        rs.getString(9),
-                        (Boolean)rs.getObject(10),vn.clinicmanagement.application.catalog.VatTuHaoPhi.inferItemType(rs.getString(11),rs.getString(2),rs.getString(9),"")));
+        List<VatTuRow> cacDong = new ArrayList<>();
+        try (var phienMuonKetNoi = connections.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql);
+             var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+            while (ketQuaTruyVan.next()) {
+                cacDong.add(new VatTuRow(
+                        ketQuaTruyVan.getInt(1),
+                        ketQuaTruyVan.getString(2),
+                        ketQuaTruyVan.getString(3),
+                        ketQuaTruyVan.getString(4),
+                        ketQuaTruyVan.getString(5),
+                        ketQuaTruyVan.getString(6),
+                        ketQuaTruyVan.getString(7),
+                        ketQuaTruyVan.getString(8),
+                        ketQuaTruyVan.getString(9),
+                        (Boolean)ketQuaTruyVan.getObject(10),vn.clinicmanagement.application.catalog.dto.VatTuHaoPhi.inferItemType(ketQuaTruyVan.getString(11),ketQuaTruyVan.getString(2),ketQuaTruyVan.getString(9),"")));
             }
-            return List.copyOf(rows);
+            return List.copyOf(cacDong);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được danh mục vật tư.", ex);
         }

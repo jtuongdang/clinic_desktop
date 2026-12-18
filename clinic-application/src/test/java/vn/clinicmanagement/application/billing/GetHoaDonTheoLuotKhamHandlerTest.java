@@ -1,12 +1,14 @@
 package vn.clinicmanagement.application.billing;
 
+import vn.clinicmanagement.application.billing.dto.HoaDonDTO;
+
 import vn.clinicmanagement.application.billing.get.GetHoaDonTheoLuotKhamHandler;
 import vn.clinicmanagement.application.billing.get.GetHoaDonTheoLuotKhamQuery;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.HoaDon;
@@ -25,39 +27,39 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GetHoaDonTheoLuotKhamHandlerTest {
 
-    private CreateHoaDonHandlerTest.InMemoryInvoiceRepo invoiceRepo;
-    private CreateHoaDonHandlerTest.RecordingAuditPort auditPort;
-    private GetHoaDonTheoLuotKhamHandler handler;
+    private CreateHoaDonHandlerTest.InMemoryInvoiceRepo hoaDonKhoLuuTruThanhVien;
+    private CreateHoaDonHandlerTest.RecordingAuditPort congKiemToanThanhVien;
+    private GetHoaDonTheoLuotKhamHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        invoiceRepo = new CreateHoaDonHandlerTest.InMemoryInvoiceRepo();
-        auditPort = new CreateHoaDonHandlerTest.RecordingAuditPort();
-        handler = new GetHoaDonTheoLuotKhamHandler(invoiceRepo, auditPort);
+        hoaDonKhoLuuTruThanhVien = new CreateHoaDonHandlerTest.InMemoryInvoiceRepo();
+        congKiemToanThanhVien = new CreateHoaDonHandlerTest.RecordingAuditPort();
+        boXuLyThanhVien = new GetHoaDonTheoLuotKhamHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
     }
 
     @Test
     @DisplayName("Returns invoice with lines and receipts for cashier")
     void returnsInvoiceWithLinesAndReceipts() {
-        HoaDon invoice = new HoaDon();
-        invoice.setId(10);
-        invoice.setSoHoaDon("HD261107-1001");
-        invoice.setMaLuotKham(201);
-        invoice.setMaBenhNhan(301);
-        invoice.setMaCoSo(1);
-        invoice.setTongTien(new BigDecimal("200000"));
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("200000"));
-        invoice.setDaThanhToan(new BigDecimal("100000"));
-        invoice.setTrangThai(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setId(10);
+        hoaDon.setSoHoaDon("HD261107-1001");
+        hoaDon.setMaLuotKham(201);
+        hoaDon.setMaBenhNhan(301);
+        hoaDon.setMaCoSo(1);
+        hoaDon.setTongTien(new BigDecimal("200000"));
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("200000"));
+        hoaDon.setDaThanhToan(new BigDecimal("100000"));
+        hoaDon.setTrangThai(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
 
-        ChiTietHoaDon item = new ChiTietHoaDon();
-        item.setId(1);
-        item.setLoaiDoiTuong("KHAM_BENH");
-        item.setMoTa("Khám lâm sàng tổng quát");
-        item.setSoLuong(BigDecimal.ONE);
-        item.setDonGia(new BigDecimal("200000"));
-        invoice.addChiTiet(item);
-        invoiceRepo.save(invoice);
+        ChiTietHoaDon phanTu = new ChiTietHoaDon();
+        phanTu.setId(1);
+        phanTu.setLoaiDoiTuong("KHAM_BENH");
+        phanTu.setMoTa("Khám lâm sàng tổng quát");
+        phanTu.setSoLuong(BigDecimal.ONE);
+        phanTu.setDonGia(new BigDecimal("200000"));
+        hoaDon.addChiTiet(phanTu);
+        hoaDonKhoLuuTruThanhVien.save(hoaDon);
 
         PhieuThu pt = new PhieuThu();
         pt.setId(5);
@@ -66,23 +68,23 @@ class GetHoaDonTheoLuotKhamHandlerTest {
         pt.setPhuongThuc(PhuongThucThanhToan.TIEN_MAT);
         pt.setNguoiThu(40);
         pt.setNgayThu(LocalDateTime.now());
-        invoiceRepo.savePhieuThu(pt);
+        hoaDonKhoLuuTruThanhVien.savePhieuThu(pt);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
-        GetHoaDonTheoLuotKhamQuery query = new GetHoaDonTheoLuotKhamQuery(201, auth, null);
+        GetHoaDonTheoLuotKhamQuery truyVan = new GetHoaDonTheoLuotKhamQuery(201, auth, null);
 
-        KetQua<HoaDonDuLieu> result = handler.handle(query);
-        assertTrue(result.isSuccess());
+        KetQua<HoaDonDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isSuccess());
 
-        HoaDonDuLieu dto = result.getValue().orElseThrow();
-        assertEquals("HD261107-1001", dto.invoiceNumber());
-        assertEquals(new BigDecimal("200000"), dto.totalAmount());
-        assertEquals(new BigDecimal("100000"), dto.amountPaid());
-        assertEquals(new BigDecimal("100000"), dto.remainingAmount());
-        assertEquals(1, dto.lines().size());
-        assertEquals(1, dto.receipts().size());
-        assertEquals(new BigDecimal("100000"), dto.receipts().get(0).amount());
+        HoaDonDTO dto = ketQua.getValue().orElseThrow();
+        assertEquals("HD261107-1001", dto.soHoaDon());
+        assertEquals(new BigDecimal("200000"), dto.tongSoTien());
+        assertEquals(new BigDecimal("100000"), dto.soTienDaThanhToan());
+        assertEquals(new BigDecimal("100000"), dto.soTienConLai());
+        assertEquals(1, dto.cacDong().size());
+        assertEquals(1, dto.cacPhieuThu().size());
+        assertEquals(new BigDecimal("100000"), dto.cacPhieuThu().get(0).soTien());
     }
 
     @Test
@@ -90,11 +92,11 @@ class GetHoaDonTheoLuotKhamHandlerTest {
     void invoiceNotFoundReturnsError() {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
-        GetHoaDonTheoLuotKhamQuery query = new GetHoaDonTheoLuotKhamQuery(999, auth, null);
+        GetHoaDonTheoLuotKhamQuery truyVan = new GetHoaDonTheoLuotKhamQuery(999, auth, null);
 
-        KetQua<HoaDonDuLieu> result = handler.handle(query);
-        assertTrue(result.isFailure());
-        assertEquals("INVOICE_NOT_FOUND", result.getErrorCode().orElse(""));
+        KetQua<HoaDonDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isFailure());
+        assertEquals("INVOICE_NOT_FOUND", ketQua.getErrorCode().orElse(""));
     }
 
     @Test
@@ -102,10 +104,10 @@ class GetHoaDonTheoLuotKhamHandlerTest {
     void unauthorizedRoleIsDenied() {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 50, 6, "PHARMACIST", 1, 1, UUID.randomUUID());
-        GetHoaDonTheoLuotKhamQuery query = new GetHoaDonTheoLuotKhamQuery(201, auth, null);
+        GetHoaDonTheoLuotKhamQuery truyVan = new GetHoaDonTheoLuotKhamQuery(201, auth, null);
 
-        KetQua<HoaDonDuLieu> result = handler.handle(query);
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getErrorCode().orElse(""));
+        KetQua<HoaDonDTO> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getErrorCode().orElse(""));
     }
 }

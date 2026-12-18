@@ -1,8 +1,8 @@
 package vn.clinicmanagement.application.reports;
 
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuThu;
@@ -34,42 +34,42 @@ import java.util.Optional;
 public final class BaoCaoTestHoTro {
 
     public static class InMemoryInvoiceRepository implements IHoaDonRepository {
-        public final Map<Integer, HoaDon> invoices = new HashMap<>();
-        public final List<PhieuThu> receipts = new ArrayList<>();
-        private int seq = 1;
+        public final Map<Integer, HoaDon> cacHoaDonThanhVien = new HashMap<>();
+        public final List<PhieuThu> cacPhieuThuThanhVien = new ArrayList<>();
+        private int boDemThanhVien2 = 1;
 
         @Override
         public Optional<HoaDon> getBySoHoaDon(String soHoaDon) {
-            return invoices.values().stream().filter(h -> soHoaDon.equals(h.getSoHoaDon())).findFirst();
+            return cacHoaDonThanhVien.values().stream().filter(h -> soHoaDon.equals(h.getSoHoaDon())).findFirst();
         }
 
         @Override
         public Optional<HoaDon> getByLuotKham(int maLuotKham) {
-            return invoices.values().stream().filter(h -> h.getMaLuotKham() == maLuotKham).findFirst();
+            return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaLuotKham() == maLuotKham).findFirst();
         }
 
         @Override
         public List<HoaDon> getByBenhNhan(int maBenhNhan) {
-            return invoices.values().stream().filter(h -> h.getMaBenhNhan() == maBenhNhan).toList();
+            return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaBenhNhan() == maBenhNhan).toList();
         }
 
         @Override
         public HoaDon save(HoaDon hoaDon) {
             if (hoaDon.getId() == null || hoaDon.getId() == 0) {
-                hoaDon.setId(seq++);
+                hoaDon.setId(boDemThanhVien2++);
             }
-            invoices.put(hoaDon.getId(), hoaDon);
+            cacHoaDonThanhVien.put(hoaDon.getId(), hoaDon);
             return hoaDon;
         }
 
         @Override
         public void savePhieuThu(PhieuThu phieuThu) {
-            receipts.add(phieuThu);
+            cacPhieuThuThanhVien.add(phieuThu);
         }
 
         @Override
         public List<PhieuThu> getPhieuThuByHoaDon(int maHoaDon) {
-            return receipts.stream().filter(p -> p.getMaHoaDon() == maHoaDon).toList();
+            return cacPhieuThuThanhVien.stream().filter(p -> p.getMaHoaDon() == maHoaDon).toList();
         }
 
         @Override
@@ -87,32 +87,32 @@ public final class BaoCaoTestHoTro {
 
         @Override
         public Optional<HoaDon> getById(int id) {
-            return Optional.ofNullable(invoices.get(id));
+            return Optional.ofNullable(cacHoaDonThanhVien.get(id));
         }
 
         @Override
         public List<HoaDon> getAll() {
-            return new ArrayList<>(invoices.values());
+            return new ArrayList<>(cacHoaDonThanhVien.values());
         }
 
         @Override
         public PhanTrangKetQua<HoaDon> getPaged(int pageIndex, int pageSize, ITieuChuan<HoaDon> specification) {
-            return new PhanTrangKetQua<>(new ArrayList<>(invoices.values()), invoices.size(), pageIndex, pageSize);
+            return new PhanTrangKetQua<>(new ArrayList<>(cacHoaDonThanhVien.values()), cacHoaDonThanhVien.size(), pageIndex, pageSize);
         }
 
         @Override
         public List<HoaDon> find(ITieuChuan<HoaDon> specification) {
-            return new ArrayList<>(invoices.values());
+            return new ArrayList<>(cacHoaDonThanhVien.values());
         }
 
         @Override
         public boolean exists(ITieuChuan<HoaDon> specification) {
-            return !invoices.isEmpty();
+            return !cacHoaDonThanhVien.isEmpty();
         }
 
         @Override
         public int count(ITieuChuan<HoaDon> specification) {
-            return invoices.size();
+            return cacHoaDonThanhVien.size();
         }
 
         @Override
@@ -128,63 +128,63 @@ public final class BaoCaoTestHoTro {
         @Override
         public void delete(HoaDon entity) {
             if (entity != null && entity.getId() != null) {
-                invoices.remove(entity.getId());
+                cacHoaDonThanhVien.remove(entity.getId());
             }
         }
     }
 
     public static class InMemoryVisitRepository implements ILuotKhamRepository {
-        public final Map<Integer, LuotKham> visits = new HashMap<>();
-        private int seq = 1;
+        public final Map<Integer, LuotKham> cacLuotKhamThanhVien = new HashMap<>();
+        private int boDemThanhVien2 = 1;
 
         public LuotKham save(LuotKham v) {
             if (v.getId() == null || v.getId() == 0) {
-                v.setId(seq++);
+                v.setId(boDemThanhVien2++);
             }
-            visits.put(v.getId(), v);
+            cacLuotKhamThanhVien.put(v.getId(), v);
             return v;
         }
 
         @Override
         public List<LuotKham> getVisitsByDoctor(int maBacSi, LocalDate date) {
-            return visits.values().stream()
+            return cacLuotKhamThanhVien.values().stream()
                     .filter(v -> v.getMaBacSi() != null && v.getMaBacSi() == maBacSi)
                     .toList();
         }
 
         @Override
         public int getNextQueueNumber(int maCoSo, int maKhoa, LocalDate date) {
-            return seq;
+            return boDemThanhVien2;
         }
 
         @Override
         public Optional<LuotKham> getById(int id) {
-            return Optional.ofNullable(visits.get(id));
+            return Optional.ofNullable(cacLuotKhamThanhVien.get(id));
         }
 
         @Override
         public List<LuotKham> getAll() {
-            return new ArrayList<>(visits.values());
+            return new ArrayList<>(cacLuotKhamThanhVien.values());
         }
 
         @Override
         public PhanTrangKetQua<LuotKham> getPaged(int pageIndex, int pageSize, ITieuChuan<LuotKham> specification) {
-            return new PhanTrangKetQua<>(new ArrayList<>(visits.values()), visits.size(), pageIndex, pageSize);
+            return new PhanTrangKetQua<>(new ArrayList<>(cacLuotKhamThanhVien.values()), cacLuotKhamThanhVien.size(), pageIndex, pageSize);
         }
 
         @Override
         public List<LuotKham> find(ITieuChuan<LuotKham> specification) {
-            return new ArrayList<>(visits.values());
+            return new ArrayList<>(cacLuotKhamThanhVien.values());
         }
 
         @Override
         public boolean exists(ITieuChuan<LuotKham> specification) {
-            return !visits.isEmpty();
+            return !cacLuotKhamThanhVien.isEmpty();
         }
 
         @Override
         public int count(ITieuChuan<LuotKham> specification) {
-            return visits.size();
+            return cacLuotKhamThanhVien.size();
         }
 
         @Override
@@ -200,39 +200,39 @@ public final class BaoCaoTestHoTro {
         @Override
         public void delete(LuotKham entity) {
             if (entity != null && entity.getId() != null) {
-                visits.remove(entity.getId());
+                cacLuotKhamThanhVien.remove(entity.getId());
             }
         }
     }
 
     public static class InMemoryKhoRepository implements IKhoRepository {
-        public final Map<Integer, MatHang> items = new HashMap<>();
-        public final Map<Integer, TonKho> batches = new HashMap<>();
-        private int itemSeq = 1;
-        private int batchSeq = 1;
+        public final Map<Integer, MatHang> cacPhanTuThanhVien = new HashMap<>();
+        public final Map<Integer, TonKho> cacLoThanhVien = new HashMap<>();
+        private int phanTuBoDem = 1;
+        private int loBoDem = 1;
 
         @Override
         public Optional<MatHang> getItemById(int id) {
-            return Optional.ofNullable(items.get(id));
+            return Optional.ofNullable(cacPhanTuThanhVien.get(id));
         }
 
         @Override
         public Optional<MatHang> getItemByCode(String code) {
-            return items.values().stream().filter(i -> code.equals(i.getMaItem())).findFirst();
+            return cacPhanTuThanhVien.values().stream().filter(i -> code.equals(i.getMaItem())).findFirst();
         }
 
         @Override
         public MatHang saveItem(MatHang item) {
             if (item.getId() == null || item.getId() == 0) {
-                item.setId(itemSeq++);
+                item.setId(phanTuBoDem++);
             }
-            items.put(item.getId(), item);
+            cacPhanTuThanhVien.put(item.getId(), item);
             return item;
         }
 
         @Override
         public List<MatHang> searchItems(String keyword, Boolean hoatDong) {
-            return new ArrayList<>(items.values());
+            return new ArrayList<>(cacPhanTuThanhVien.values());
         }
 
         @Override
@@ -242,29 +242,29 @@ public final class BaoCaoTestHoTro {
 
         @Override
         public List<TonKho> getAvailableBatches(int maKho, int maItem) {
-            return batches.values().stream()
+            return cacLoThanhVien.values().stream()
                     .filter(b -> b.getMaKho() == maKho && b.getMaItem() == maItem)
                     .toList();
         }
 
         @Override
         public List<TonKho> getBatchesByKho(int maKho) {
-            return batches.values().stream()
+            return cacLoThanhVien.values().stream()
                     .filter(b -> b.getMaKho() == maKho)
                     .toList();
         }
 
         @Override
         public Optional<TonKho> getBatchById(int id) {
-            return Optional.ofNullable(batches.get(id));
+            return Optional.ofNullable(cacLoThanhVien.get(id));
         }
 
         @Override
         public TonKho saveTonKho(TonKho tonKho) {
             if (tonKho.getId() == null || tonKho.getId() == 0) {
-                tonKho.setId(batchSeq++);
+                tonKho.setId(loBoDem++);
             }
-            batches.put(tonKho.getId(), tonKho);
+            cacLoThanhVien.put(tonKho.getId(), tonKho);
             return tonKho;
         }
 
@@ -294,27 +294,27 @@ public final class BaoCaoTestHoTro {
     }
 
     public static class RecordingAuditWritePort implements KiemToanWriteConnection {
-        public final List<HeThongKiemToanNhapLieu> systemAudits = new ArrayList<>();
-        public final List<YTeRecordKiemToanNhapLieu> medicalAudits = new ArrayList<>();
+        public final List<HeThongKiemToanNhapLieu> heThongCacKiemToan = new ArrayList<>();
+        public final List<YTeRecordKiemToanNhapLieu> benhAnCacKiemToan = new ArrayList<>();
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-            systemAudits.add(entry);
+            heThongCacKiemToan.add(entry);
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            systemAudits.add(entry);
+            heThongCacKiemToan.add(entry);
         }
 
         @Override
         public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
-            medicalAudits.add(entry);
+            benhAnCacKiemToan.add(entry);
         }
 
         @Override
         public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
-            medicalAudits.add(entry);
+            benhAnCacKiemToan.add(entry);
         }
     }
 }

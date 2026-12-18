@@ -21,58 +21,58 @@ class BenhNhanTest {
 
     @Test
     void defaultsPatientFieldsAndCollections() {
-        BenhNhan patient = new BenhNhan();
+        BenhNhan benhNhan = new BenhNhan();
 
-        assertEquals("", patient.getHo());
-        assertEquals("", patient.getTen());
-        assertNull(patient.getNgaySinh());
-        assertEquals(GioiTinh.M, patient.getGioiTinh());
-        assertEquals("", patient.getDienThoai());
-        assertNull(patient.getEmail());
-        assertNull(patient.getSoCCCD());
-        assertNull(patient.getDiaChi());
-        assertEquals("", patient.getMaBenhNhanFormat());
-        assertEquals("", patient.getNgheNghiep());
-        assertEquals("Kinh", patient.getDanToc());
-        assertEquals("Việt Nam", patient.getQuocTich());
-        assertEquals("", patient.getNoiSinh());
-        assertEquals("", patient.getSoNhaThonPho());
-        assertNull(patient.getNgayCapCCCD());
-        assertEquals("", patient.getNoiCapCCCD());
-        assertEquals("", patient.getNoiLamViec());
-        assertTrue(patient.getBenhNhanCoSo().isEmpty());
-        assertTrue(patient.getBaoHiems().isEmpty());
-        assertTrue(patient.getTienSuBenhs().isEmpty());
-        assertTrue(patient.getLuotKhams().isEmpty());
-        assertTrue(patient.getHoaDons().isEmpty());
-        assertFalse(patient.isDeleted());
-        assertNotNull(patient.getCreatedAt());
+        assertEquals("", benhNhan.getHo());
+        assertEquals("", benhNhan.getTen());
+        assertNull(benhNhan.getNgaySinh());
+        assertEquals(GioiTinh.M, benhNhan.getGioiTinh());
+        assertEquals("", benhNhan.getDienThoai());
+        assertNull(benhNhan.getEmail());
+        assertNull(benhNhan.getSoCCCD());
+        assertNull(benhNhan.getDiaChi());
+        assertEquals("", benhNhan.getMaBenhNhanFormat());
+        assertEquals("", benhNhan.getNgheNghiep());
+        assertEquals("Kinh", benhNhan.getDanToc());
+        assertEquals("Việt Nam", benhNhan.getQuocTich());
+        assertEquals("", benhNhan.getNoiSinh());
+        assertEquals("", benhNhan.getSoNhaThonPho());
+        assertNull(benhNhan.getNgayCapCCCD());
+        assertEquals("", benhNhan.getNoiCapCCCD());
+        assertEquals("", benhNhan.getNoiLamViec());
+        assertTrue(benhNhan.getBenhNhanCoSo().isEmpty());
+        assertTrue(benhNhan.getBaoHiems().isEmpty());
+        assertTrue(benhNhan.getTienSuBenhs().isEmpty());
+        assertTrue(benhNhan.getLuotKhams().isEmpty());
+        assertTrue(benhNhan.getHoaDons().isEmpty());
+        assertFalse(benhNhan.isDeleted());
+        assertNotNull(benhNhan.getCreatedAt());
     }
 
     @Test
     void constructorSetsPatientDataAndRegistersRegistrationEvent() {
-        LocalDate birthDate = LocalDate.of(1990, 5, 20);
-        BenhNhan patient = new BenhNhan(
-                "Nguyen", "An", birthDate, GioiTinh.F, "0900000000",
+        LocalDate ngaySinh = LocalDate.of(1990, 5, 20);
+        BenhNhan benhNhan = new BenhNhan(
+                "Nguyen", "An", ngaySinh, GioiTinh.F, "0900000000",
                 "an@example.test", "000000000001", "Synthetic address", 17);
 
-        assertEquals("Nguyen", patient.getHo());
-        assertEquals("An", patient.getTen());
-        assertEquals("Nguyen An", patient.getHoTen());
-        assertEquals(birthDate, patient.getNgaySinh());
-        assertEquals(GioiTinh.F, patient.getGioiTinh());
-        assertEquals("0900000000", patient.getDienThoai());
-        assertEquals("an@example.test", patient.getEmail());
-        assertEquals("000000000001", patient.getSoCCCD());
-        assertEquals("Synthetic address", patient.getDiaChi());
-        assertEquals(17, patient.getCreatedBy());
-        assertEquals(1, patient.getDomainEvents().size());
+        assertEquals("Nguyen", benhNhan.getHo());
+        assertEquals("An", benhNhan.getTen());
+        assertEquals("Nguyen An", benhNhan.getHoTen());
+        assertEquals(ngaySinh, benhNhan.getNgaySinh());
+        assertEquals(GioiTinh.F, benhNhan.getGioiTinh());
+        assertEquals("0900000000", benhNhan.getDienThoai());
+        assertEquals("an@example.test", benhNhan.getEmail());
+        assertEquals("000000000001", benhNhan.getSoCCCD());
+        assertEquals("Synthetic address", benhNhan.getDiaChi());
+        assertEquals(17, benhNhan.getCreatedBy());
+        assertEquals(1, benhNhan.getDomainEvents().size());
 
-        BenhNhanDaDangKySuKien event = assertInstanceOf(
-                BenhNhanDaDangKySuKien.class, patient.getDomainEvents().get(0));
-        assertEquals(0, event.getPatientId());
-        assertEquals("000000000001", event.getCccd());
-        assertEquals("Nguyen An", event.getFullName());
+        BenhNhanDaDangKySuKien suKien = assertInstanceOf(
+                BenhNhanDaDangKySuKien.class, benhNhan.getDomainEvents().get(0));
+        assertEquals(0, suKien.getPatientId());
+        assertEquals("000000000001", suKien.getCccd());
+        assertEquals("Nguyen An", suKien.getFullName());
     }
 
     @Test
@@ -87,108 +87,108 @@ class BenhNhanTest {
 
     @Test
     void calculatesAgeAndFullNameFromAvailablePatientData() {
-        BenhNhan patient = new BenhNhan();
+        BenhNhan benhNhan = new BenhNhan();
 
-        assertEquals(0, patient.getTuoi());
-        assertEquals("", patient.getHoTen());
-        patient.setHo("  Nguyen  ");
-        patient.setTen("  An  ");
-        assertEquals("Nguyen     An", patient.getHoTen());
+        assertEquals(0, benhNhan.getTuoi());
+        assertEquals("", benhNhan.getHoTen());
+        benhNhan.setHo("  Nguyen  ");
+        benhNhan.setTen("  An  ");
+        assertEquals("Nguyen     An", benhNhan.getHoTen());
 
-        LocalDate today = LocalDate.now();
-        patient.setNgaySinh(today.minusYears(30));
-        assertEquals(30, patient.getTuoi());
-        patient.setNgaySinh(today.minusYears(30).plusDays(1));
-        assertEquals(29, patient.getTuoi());
+        LocalDate homNay = LocalDate.now();
+        benhNhan.setNgaySinh(homNay.minusYears(30));
+        assertEquals(30, benhNhan.getTuoi());
+        benhNhan.setNgaySinh(homNay.minusYears(30).plusDays(1));
+        assertEquals(29, benhNhan.getTuoi());
     }
 
     @Test
     void exposesPatientPropertiesThroughGettersAndSetters() {
-        BenhNhan patient = new BenhNhan();
-        LocalDate date = LocalDate.of(2020, 2, 3);
-        List<BenhNhanCoSo> facilities = List.of(new BenhNhanCoSo());
-        List<BaoHiem> insurances = List.of(new BaoHiem());
-        List<TienSuBenh> histories = List.of(new TienSuBenh());
-        List<LuotKham> visits = List.of(new LuotKham());
-        List<HoaDon> invoices = List.of(new HoaDon());
+        BenhNhan benhNhan = new BenhNhan();
+        LocalDate ngay = LocalDate.of(2020, 2, 3);
+        List<BenhNhanCoSo> cacCoSo = List.of(new BenhNhanCoSo());
+        List<BaoHiem> cacBaoHiem = List.of(new BaoHiem());
+        List<TienSuBenh> cacLichSu = List.of(new TienSuBenh());
+        List<LuotKham> cacLuotKham = List.of(new LuotKham());
+        List<HoaDon> cacHoaDon = List.of(new HoaDon());
 
-        patient.setHo("Tran");
-        patient.setTen("Binh");
-        patient.setNgaySinh(date);
-        patient.setGioiTinh(GioiTinh.O);
-        patient.setDienThoai("0911111111");
-        patient.setEmail("binh@example.test");
-        patient.setSoCCCD("000000000002");
-        patient.setDiaChi("Another synthetic address");
-        patient.setNguoiLienHeTen("Synthetic contact");
-        patient.setNguoiLienHeDienThoai("0922222222");
-        patient.setUsername("synthetic-user");
-        patient.setPasswordHash("synthetic-hash");
-        patient.setMaBenhNhanFormat("BN-SYN-001");
-        patient.setNgheNghiep("Synthetic occupation");
-        patient.setDanToc("Synthetic ethnicity");
-        patient.setQuocTich("Synthetic nationality");
-        patient.setMaTinh("01");
-        patient.setMaHuyen("001");
-        patient.setMaXa("00001");
-        patient.setNoiSinh("Synthetic birthplace");
-        patient.setSoNhaThonPho("Synthetic street");
-        patient.setNgayCapCCCD(date);
-        patient.setNoiCapCCCD("Synthetic issuing authority");
-        patient.setNoiLamViec("Synthetic workplace");
-        patient.setBenhNhanCoSo(facilities);
-        patient.setBaoHiems(insurances);
-        patient.setTienSuBenhs(histories);
-        patient.setLuotKhams(visits);
-        patient.setHoaDons(invoices);
+        benhNhan.setHo("Tran");
+        benhNhan.setTen("Binh");
+        benhNhan.setNgaySinh(ngay);
+        benhNhan.setGioiTinh(GioiTinh.O);
+        benhNhan.setDienThoai("0911111111");
+        benhNhan.setEmail("binh@example.test");
+        benhNhan.setSoCCCD("000000000002");
+        benhNhan.setDiaChi("Another synthetic address");
+        benhNhan.setNguoiLienHeTen("Synthetic contact");
+        benhNhan.setNguoiLienHeDienThoai("0922222222");
+        benhNhan.setUsername("synthetic-user");
+        benhNhan.setPasswordHash("synthetic-hash");
+        benhNhan.setMaBenhNhanFormat("BN-SYN-001");
+        benhNhan.setNgheNghiep("Synthetic occupation");
+        benhNhan.setDanToc("Synthetic ethnicity");
+        benhNhan.setQuocTich("Synthetic nationality");
+        benhNhan.setMaTinh("01");
+        benhNhan.setMaHuyen("001");
+        benhNhan.setMaXa("00001");
+        benhNhan.setNoiSinh("Synthetic birthplace");
+        benhNhan.setSoNhaThonPho("Synthetic street");
+        benhNhan.setNgayCapCCCD(ngay);
+        benhNhan.setNoiCapCCCD("Synthetic issuing authority");
+        benhNhan.setNoiLamViec("Synthetic workplace");
+        benhNhan.setBenhNhanCoSo(cacCoSo);
+        benhNhan.setBaoHiems(cacBaoHiem);
+        benhNhan.setTienSuBenhs(cacLichSu);
+        benhNhan.setLuotKhams(cacLuotKham);
+        benhNhan.setHoaDons(cacHoaDon);
 
-        assertEquals("Tran", patient.getHo());
-        assertEquals("Binh", patient.getTen());
-        assertEquals(date, patient.getNgaySinh());
-        assertEquals(GioiTinh.O, patient.getGioiTinh());
-        assertEquals("0911111111", patient.getDienThoai());
-        assertEquals("binh@example.test", patient.getEmail());
-        assertEquals("000000000002", patient.getSoCCCD());
-        assertEquals("Another synthetic address", patient.getDiaChi());
-        assertEquals("Synthetic contact", patient.getNguoiLienHeTen());
-        assertEquals("0922222222", patient.getNguoiLienHeDienThoai());
-        assertEquals("synthetic-user", patient.getUsername());
-        assertEquals("synthetic-hash", patient.getPasswordHash());
-        assertEquals("BN-SYN-001", patient.getMaBenhNhanFormat());
-        assertEquals("Synthetic occupation", patient.getNgheNghiep());
-        assertEquals("Synthetic ethnicity", patient.getDanToc());
-        assertEquals("Synthetic nationality", patient.getQuocTich());
-        assertEquals("01", patient.getMaTinh());
-        assertEquals("001", patient.getMaHuyen());
-        assertEquals("00001", patient.getMaXa());
-        assertEquals("Synthetic birthplace", patient.getNoiSinh());
-        assertEquals("Synthetic street", patient.getSoNhaThonPho());
-        assertEquals(date, patient.getNgayCapCCCD());
-        assertEquals("Synthetic issuing authority", patient.getNoiCapCCCD());
-        assertEquals("Synthetic workplace", patient.getNoiLamViec());
-        assertEquals(facilities, patient.getBenhNhanCoSo());
-        assertEquals(insurances, patient.getBaoHiems());
-        assertEquals(histories, patient.getTienSuBenhs());
-        assertEquals(visits, patient.getLuotKhams());
-        assertEquals(invoices, patient.getHoaDons());
+        assertEquals("Tran", benhNhan.getHo());
+        assertEquals("Binh", benhNhan.getTen());
+        assertEquals(ngay, benhNhan.getNgaySinh());
+        assertEquals(GioiTinh.O, benhNhan.getGioiTinh());
+        assertEquals("0911111111", benhNhan.getDienThoai());
+        assertEquals("binh@example.test", benhNhan.getEmail());
+        assertEquals("000000000002", benhNhan.getSoCCCD());
+        assertEquals("Another synthetic address", benhNhan.getDiaChi());
+        assertEquals("Synthetic contact", benhNhan.getNguoiLienHeTen());
+        assertEquals("0922222222", benhNhan.getNguoiLienHeDienThoai());
+        assertEquals("synthetic-user", benhNhan.getUsername());
+        assertEquals("synthetic-hash", benhNhan.getPasswordHash());
+        assertEquals("BN-SYN-001", benhNhan.getMaBenhNhanFormat());
+        assertEquals("Synthetic occupation", benhNhan.getNgheNghiep());
+        assertEquals("Synthetic ethnicity", benhNhan.getDanToc());
+        assertEquals("Synthetic nationality", benhNhan.getQuocTich());
+        assertEquals("01", benhNhan.getMaTinh());
+        assertEquals("001", benhNhan.getMaHuyen());
+        assertEquals("00001", benhNhan.getMaXa());
+        assertEquals("Synthetic birthplace", benhNhan.getNoiSinh());
+        assertEquals("Synthetic street", benhNhan.getSoNhaThonPho());
+        assertEquals(ngay, benhNhan.getNgayCapCCCD());
+        assertEquals("Synthetic issuing authority", benhNhan.getNoiCapCCCD());
+        assertEquals("Synthetic workplace", benhNhan.getNoiLamViec());
+        assertEquals(cacCoSo, benhNhan.getBenhNhanCoSo());
+        assertEquals(cacBaoHiem, benhNhan.getBaoHiems());
+        assertEquals(cacLichSu, benhNhan.getTienSuBenhs());
+        assertEquals(cacLuotKham, benhNhan.getLuotKhams());
+        assertEquals(cacHoaDon, benhNhan.getHoaDons());
     }
 
     @Test
     void supportsUpdateSoftDeleteAndRestoreLifecycle() {
-        BenhNhan patient = new BenhNhan();
+        BenhNhan benhNhan = new BenhNhan();
 
-        patient.markAsUpdated(21);
-        assertEquals(21, patient.getUpdatedBy());
-        assertNotNull(patient.getUpdatedAt());
+        benhNhan.markAsUpdated(21);
+        assertEquals(21, benhNhan.getUpdatedBy());
+        assertNotNull(benhNhan.getUpdatedAt());
 
-        patient.softDelete(22);
-        assertTrue(patient.isDeleted());
-        assertEquals(22, patient.getDeletedBy());
-        assertNotNull(patient.getDeletedAt());
+        benhNhan.softDelete(22);
+        assertTrue(benhNhan.isDeleted());
+        assertEquals(22, benhNhan.getDeletedBy());
+        assertNotNull(benhNhan.getDeletedAt());
 
-        patient.restore();
-        assertFalse(patient.isDeleted());
-        assertNull(patient.getDeletedAt());
-        assertNull(patient.getDeletedBy());
+        benhNhan.restore();
+        assertFalse(benhNhan.isDeleted());
+        assertNull(benhNhan.getDeletedAt());
+        assertNull(benhNhan.getDeletedBy());
     }
 }

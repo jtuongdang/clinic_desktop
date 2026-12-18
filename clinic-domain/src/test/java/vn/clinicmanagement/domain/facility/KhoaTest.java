@@ -17,72 +17,72 @@ class KhoaTest {
 
     @Test
     void initializesDefaultsAndEmptyRoomCollection() {
-        Khoa department = new Khoa();
+        Khoa khoa = new Khoa();
 
-        assertEquals(0, department.getMaCoSo());
-        assertEquals("", department.getTenKhoa());
-        assertNull(department.getMoTa());
-        assertTrue(department.isHoatDong());
-        assertNull(department.getCoSo());
-        assertNotNull(department.getPhongKhams());
-        assertTrue(department.getPhongKhams().isEmpty());
-        assertFalse(department.isDeleted());
-        assertNotNull(department.getCreatedAt());
+        assertEquals(0, khoa.getMaCoSo());
+        assertEquals("", khoa.getTenKhoa());
+        assertNull(khoa.getMoTa());
+        assertTrue(khoa.isHoatDong());
+        assertNull(khoa.getCoSo());
+        assertNotNull(khoa.getPhongKhams());
+        assertTrue(khoa.getPhongKhams().isEmpty());
+        assertFalse(khoa.isDeleted());
+        assertNotNull(khoa.getCreatedAt());
     }
 
     @Test
     void exposesDepartmentPropertiesAndRoomCollectionThroughGettersAndSetters() {
-        Khoa department = new Khoa();
-        CoSo facility = new CoSo();
-        PhongKham room = new PhongKham();
-        List<PhongKham> rooms = new ArrayList<>(List.of(room));
+        Khoa khoa = new Khoa();
+        CoSo coSo = new CoSo();
+        PhongKham phong = new PhongKham();
+        List<PhongKham> cacPhong = new ArrayList<>(List.of(phong));
 
-        department.setId(23);
-        department.setMaCoSo(12);
-        department.setTenKhoa("Nội tổng quát");
-        department.setMoTa("Khoa khám bệnh tổng hợp");
-        department.setHoatDong(false);
-        department.setCoSo(facility);
-        department.setPhongKhams(rooms);
+        khoa.setId(23);
+        khoa.setMaCoSo(12);
+        khoa.setTenKhoa("Nội tổng quát");
+        khoa.setMoTa("Khoa khám bệnh tổng hợp");
+        khoa.setHoatDong(false);
+        khoa.setCoSo(coSo);
+        khoa.setPhongKhams(cacPhong);
 
-        assertEquals(23, department.getId());
-        assertEquals(12, department.getMaCoSo());
-        assertEquals("Nội tổng quát", department.getTenKhoa());
-        assertEquals("Khoa khám bệnh tổng hợp", department.getMoTa());
-        assertFalse(department.isHoatDong());
-        assertEquals(facility, department.getCoSo());
-        assertEquals(rooms, department.getPhongKhams());
-        assertEquals(room, department.getPhongKhams().get(0));
+        assertEquals(23, khoa.getId());
+        assertEquals(12, khoa.getMaCoSo());
+        assertEquals("Nội tổng quát", khoa.getTenKhoa());
+        assertEquals("Khoa khám bệnh tổng hợp", khoa.getMoTa());
+        assertFalse(khoa.isHoatDong());
+        assertEquals(coSo, khoa.getCoSo());
+        assertEquals(cacPhong, khoa.getPhongKhams());
+        assertEquals(phong, khoa.getPhongKhams().get(0));
 
-        department.setMoTa(null);
-        department.setCoSo(null);
-        department.setPhongKhams(null);
-        assertNull(department.getMoTa());
-        assertNull(department.getCoSo());
-        assertNull(department.getPhongKhams());
+        khoa.setMoTa(null);
+        khoa.setCoSo(null);
+        khoa.setPhongKhams(null);
+        assertNull(khoa.getMoTa());
+        assertNull(khoa.getCoSo());
+        assertNull(khoa.getPhongKhams());
     }
 
     @Test
     void supportsUpdateSoftDeleteAndRestoreLifecycleAndValidatesActors() {
-        Khoa department = new Khoa();
-        LocalDateTime beforeUpdate = LocalDateTime.now();
+        Khoa khoa = new Khoa();
+        LocalDateTime truocCapNhat = LocalDateTime.now();
 
-        department.markAsUpdated(51);
+        khoa.markAsUpdated(51);
 
-        assertEquals(51, department.getUpdatedBy());
-        assertNotNull(department.getUpdatedAt());
-        assertFalse(department.getUpdatedAt().isBefore(beforeUpdate));
-        assertThrows(IllegalArgumentException.class, () -> department.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> department.softDelete(-1));
+        assertEquals(51, khoa.getUpdatedBy());
+        assertNotNull(khoa.getUpdatedAt());
+        assertFalse(khoa.getUpdatedAt().isBefore(truocCapNhat));
+        assertThrows(IllegalArgumentException.class, () -> khoa.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> khoa.softDelete(-1));
 
-        department.softDelete(52);
-        assertTrue(department.isDeleted());
-        assertEquals(52, department.getDeletedBy());
-        assertNotNull(department.getDeletedAt());
+        khoa.softDelete(52);
+        assertTrue(khoa.isDeleted());
+        assertEquals(52, khoa.getDeletedBy());
+        assertNotNull(khoa.getDeletedAt());
 
-        department.restore();
-        assertFalse(department.isDeleted());
-        assertNull(department.getDeletedAt());
-        assertNull(department.getDeletedBy());
+        khoa.restore();
+        assertFalse(khoa.isDeleted());
+        assertNull(khoa.getDeletedAt());
+        assertNull(khoa.getDeletedBy());
     }
 }

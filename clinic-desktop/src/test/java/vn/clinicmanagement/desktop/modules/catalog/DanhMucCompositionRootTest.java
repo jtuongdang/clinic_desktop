@@ -4,13 +4,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.facility.create.CreatePhongCommand;
 import vn.clinicmanagement.application.facility.create.CreatePhongBienNhan;
 import vn.clinicmanagement.application.inventory.create.CreateMatHangCommand;
 import vn.clinicmanagement.application.inventory.create.CreateMatHangBienNhan;
 import vn.clinicmanagement.application.inventory.get.GetMatHangDanhMucQuery;
-import vn.clinicmanagement.application.inventory.MatHangTongHopDuLieu;
+import vn.clinicmanagement.application.inventory.dto.MatHangTongHopDTO;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.facility.PhongKham;
 import vn.clinicmanagement.domain.inventory.MatHang;
@@ -35,22 +35,22 @@ class DanhMucCompositionRootTest {
     @Test
     @DisplayName("CreateDefault must assemble all handlers and repositories cleanly with pre-seeded data")
     void testCreateDefaultAssemblesAllHandlersAndRepositories() {
-        DanhMucCompositionRoot.Services services = DanhMucCompositionRoot.createDefault();
+        DanhMucCompositionRoot.Services cacDichVu = DanhMucCompositionRoot.createDefault();
 
-        assertNotNull(services, "Services bundle must not be null");
-        assertNotNull(services.createItem(), "CreateItemHandler must be present");
-        assertNotNull(services.getItemCatalog(), "GetItemCatalogHandler must be present");
-        assertNotNull(services.createRoom(), "CreateRoomHandler must be present");
-        assertNotNull(services.inventoryRepository(), "IKhoRepository must be present");
-        assertNotNull(services.roomRepository(), "IPhongKhamRepository must be present");
-        assertNotNull(services.serviceRepository(), "IChiDinhDichVuRepository must be present");
+        assertNotNull(cacDichVu, "Services bundle must not be null");
+        assertNotNull(cacDichVu.createItem(), "CreateItemHandler must be present");
+        assertNotNull(cacDichVu.getItemCatalog(), "GetItemCatalogHandler must be present");
+        assertNotNull(cacDichVu.createRoom(), "CreateRoomHandler must be present");
+        assertNotNull(cacDichVu.inventoryRepository(), "IKhoRepository must be present");
+        assertNotNull(cacDichVu.roomRepository(), "IPhongKhamRepository must be present");
+        assertNotNull(cacDichVu.serviceRepository(), "IChiDinhDichVuRepository must be present");
 
         // Kiểm tra các mục đã được tạo sẵn.
-        assertFalse(services.inventoryRepository().searchItems(null, true).isEmpty());
+        assertFalse(cacDichVu.inventoryRepository().searchItems(null, true).isEmpty());
         // Kiểm tra các phòng đã được tạo sẵn.
-        assertFalse(services.roomRepository().getAll().isEmpty());
+        assertFalse(cacDichVu.roomRepository().getAll().isEmpty());
         // Kiểm tra các dịch vụ đã được tạo sẵn.
-        assertFalse(services.serviceRepository().searchDichVu(null, null).isEmpty());
+        assertFalse(cacDichVu.serviceRepository().searchDichVu(null, null).isEmpty());
     }
 
     @Test
@@ -60,9 +60,9 @@ class DanhMucCompositionRootTest {
         DanhMucCompositionRoot.Services s2 = DanhMucCompositionRoot.getInstance();
         assertSame(s1, s2, "getInstance must return identical singleton instance");
 
-        DanhMucCompositionRoot.Services custom = DanhMucCompositionRoot.createDefault();
-        DanhMucCompositionRoot.configure(custom);
-        assertSame(custom, DanhMucCompositionRoot.getInstance(), "configure must update instance");
+        DanhMucCompositionRoot.Services tuyChinh = DanhMucCompositionRoot.createDefault();
+        DanhMucCompositionRoot.configure(tuyChinh);
+        assertSame(tuyChinh, DanhMucCompositionRoot.getInstance(), "configure must update instance");
 
         DanhMucCompositionRoot.reset();
         DanhMucCompositionRoot.Services renewed = DanhMucCompositionRoot.getInstance();
@@ -72,15 +72,15 @@ class DanhMucCompositionRootTest {
     @Test
     @DisplayName("CreateItemHandler validates input and creates item successfully")
     void testCreateItemHandler() {
-        DanhMucCompositionRoot.Services services = DanhMucCompositionRoot.createDefault();
+        DanhMucCompositionRoot.Services cacDichVu = DanhMucCompositionRoot.createDefault();
 
         // Lệnh `null` -> `VALIDATION_ERROR`.
-        var nullResult = services.createItem().handle(null);
-        assertFalse(nullResult.isSuccess());
-        assertEquals("VALIDATION_ERROR", nullResult.getErrorCode().orElse(null));
+        var ketQuaRong = cacDichVu.createItem().handle(null);
+        assertFalse(ketQuaRong.isSuccess());
+        assertEquals("VALIDATION_ERROR", ketQuaRong.getErrorCode().orElse(null));
 
         // Lệnh hợp lệ với ngữ cảnh phân quyền `ADMIN`.
-        PhanQuyenNguCanh adminAuth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(
                 1, 1, "ADMIN", 1, 1, java.util.UUID.randomUUID());
 
         CreateMatHangCommand cmd = new CreateMatHangCommand(
@@ -99,48 +99,48 @@ class DanhMucCompositionRootTest {
                 "Việt Nam",
                 "Dược Hậu Giang",
                 "VD-12345-21",
-                adminAuth
+                xacThucQuanTri
         );
 
-        var result = services.createItem().handle(cmd);
-        assertTrue(result.isSuccess(), () -> "Tạo mặt hàng phải thành công: " + result.getError());
-        CreateMatHangBienNhan receipt = result.valueOrThrow();
-        assertEquals("MED-TEST-01", receipt.maItem());
-        assertTrue(receipt.itemId() > 0);
+        var ketQua = cacDichVu.createItem().handle(cmd);
+        assertTrue(ketQua.isSuccess(), () -> "Tạo mặt hàng phải thành công: " + ketQua.getError());
+        CreateMatHangBienNhan phieuThu = ketQua.valueOrThrow();
+        assertEquals("MED-TEST-01", phieuThu.maMatHang());
+        assertTrue(phieuThu.idMatHang() > 0);
 
         // Duplicate code -> DUPLICATE_CODE
-        var dupResult = services.createItem().handle(cmd);
-        assertFalse(dupResult.isSuccess());
-        assertEquals("DUPLICATE_CODE", dupResult.getErrorCode().orElse(null));
+        var ketQuaTrung = cacDichVu.createItem().handle(cmd);
+        assertFalse(ketQuaTrung.isSuccess());
+        assertEquals("DUPLICATE_CODE", ketQuaTrung.getErrorCode().orElse(null));
     }
 
     @Test
     @DisplayName("GetItemCatalogHandler validates query and queries catalog")
     void testGetItemCatalogHandler() {
-        DanhMucCompositionRoot.Services services = DanhMucCompositionRoot.createDefault();
+        DanhMucCompositionRoot.Services cacDichVu = DanhMucCompositionRoot.createDefault();
 
-        var nullResult = services.getItemCatalog().handle(null);
-        assertFalse(nullResult.isSuccess());
-        assertEquals("VALIDATION_ERROR", nullResult.getErrorCode().orElse(null));
+        var ketQuaRong = cacDichVu.getItemCatalog().handle(null);
+        assertFalse(ketQuaRong.isSuccess());
+        assertEquals("VALIDATION_ERROR", ketQuaRong.getErrorCode().orElse(null));
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 2, 2, "PHARMACIST", 1, 2, java.util.UUID.randomUUID());
-        GetMatHangDanhMucQuery query = new GetMatHangDanhMucQuery("Para", true, auth);
-        var result = services.getItemCatalog().handle(query);
-        assertTrue(result.isSuccess());
-        List<MatHangTongHopDuLieu> list = result.valueOrThrow();
-        assertFalse(list.isEmpty());
-        assertTrue(list.stream().anyMatch(i -> i.tenItem().contains("Paracetamol")));
+        GetMatHangDanhMucQuery truyVan = new GetMatHangDanhMucQuery("Para", true, auth);
+        var ketQua = cacDichVu.getItemCatalog().handle(truyVan);
+        assertTrue(ketQua.isSuccess());
+        List<MatHangTongHopDTO> danhSach = ketQua.valueOrThrow();
+        assertFalse(danhSach.isEmpty());
+        assertTrue(danhSach.stream().anyMatch(i -> i.tenMatHang().contains("Paracetamol")));
     }
 
     @Test
     @DisplayName("CreateRoomHandler validates input and creates room successfully")
     void testCreateRoomHandler() {
-        DanhMucCompositionRoot.Services services = DanhMucCompositionRoot.createDefault();
+        DanhMucCompositionRoot.Services cacDichVu = DanhMucCompositionRoot.createDefault();
 
-        var nullResult = services.createRoom().handle(null);
-        assertFalse(nullResult.isSuccess());
-        assertEquals("ROOM_INVALID", nullResult.getErrorCode().orElse(null));
+        var ketQuaRong = cacDichVu.createRoom().handle(null);
+        assertFalse(ketQuaRong.isSuccess());
+        assertEquals("ROOM_INVALID", ketQuaRong.getErrorCode().orElse(null));
 
         CreatePhongCommand cmd = new CreatePhongCommand(
                 "ADMIN",
@@ -151,38 +151,38 @@ class DanhMucCompositionRootTest {
                 "KHAM_BENH",
                 "Tầng 9"
         );
-        var result = services.createRoom().handle(cmd);
-        assertTrue(result.isSuccess(), () -> "Tạo phòng phải thành công: " + result.getError());
-        CreatePhongBienNhan receipt = result.valueOrThrow();
-        assertEquals("PK-999", receipt.getMaPhong());
-        assertTrue(services.roomRepository().existsByMaPhong("PK-999"));
+        var ketQua = cacDichVu.createRoom().handle(cmd);
+        assertTrue(ketQua.isSuccess(), () -> "Tạo phòng phải thành công: " + ketQua.getError());
+        CreatePhongBienNhan phieuThu = ketQua.valueOrThrow();
+        assertEquals("PK-999", phieuThu.getMaPhong());
+        assertTrue(cacDichVu.roomRepository().existsByMaPhong("PK-999"));
     }
 
     @Test
     @DisplayName("InMemory repositories behave correctly")
     void testInMemoryRepositories() {
         DanhMucCompositionRoot.InMemoryKhoRepository khoRepo = new DanhMucCompositionRoot.InMemoryKhoRepository();
-        MatHang item = new MatHang();
-        item.setMaItem("ITEM-01");
-        item.setTenItem("Khẩu trang y tế");
-        item.setLoaiItem(LoaiMatHang.VAT_TU);
-        item.setDonViCoBan("Hộp");
-        khoRepo.saveItem(item);
+        MatHang matHang = new MatHang();
+        matHang.setMaItem("ITEM-01");
+        matHang.setTenItem("Khẩu trang y tế");
+        matHang.setLoaiItem(LoaiMatHang.VAT_TU);
+        matHang.setDonViCoBan("Hộp");
+        khoRepo.saveItem(matHang);
 
         assertTrue(khoRepo.getItemByCode("ITEM-01").isPresent());
         assertEquals("Khẩu trang y tế", khoRepo.getItemByCode("ITEM-01").get().getTenItem());
         assertEquals(1, khoRepo.searchItems("khẩu", true).size());
 
-        DanhMucCompositionRoot.InMemoryPhongKhamRepository roomRepo =
+        DanhMucCompositionRoot.InMemoryPhongKhamRepository phongKhoLuuTru =
                 new DanhMucCompositionRoot.InMemoryPhongKhamRepository();
         PhongKham pk = new PhongKham();
         pk.setMaPhong("PK-TEST");
         pk.setTenPhong("Phòng Khám A");
         pk.setMaKhoa(5);
-        roomRepo.add(pk);
+        phongKhoLuuTru.add(pk);
 
-        assertTrue(roomRepo.existsByMaPhong("PK-TEST"));
-        assertTrue(roomRepo.getByMaPhong("PK-TEST").isPresent());
-        assertEquals(1, roomRepo.getByMaKhoa(5).size());
+        assertTrue(phongKhoLuuTru.existsByMaPhong("PK-TEST"));
+        assertTrue(phongKhoLuuTru.getByMaPhong("PK-TEST").isPresent());
+        assertEquals(1, phongKhoLuuTru.getByMaKhoa(5).size());
     }
 }

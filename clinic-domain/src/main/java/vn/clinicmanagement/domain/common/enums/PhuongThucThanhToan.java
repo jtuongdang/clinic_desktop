@@ -6,20 +6,20 @@ public enum PhuongThucThanhToan {
     THE(3, "Thẻ ngân hàng"),
     BAO_HIEM(4, "Bảo hiểm chi trả");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     PhuongThucThanhToan(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static PhuongThucThanhToan fromValue(int value) {
-        for (PhuongThucThanhToan item : values()) {
-            if (item.value == value) return item;
+        for (PhuongThucThanhToan phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown PhuongThucThanhToan value: " + value);
     }

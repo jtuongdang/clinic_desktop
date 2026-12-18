@@ -13,18 +13,18 @@ class DonThuocYeuCauKetNoiTest {
     @Test
     @DisplayName("PrescriptionOrderPanel initializes cleanly with default services")
     void prescriptionOrderPanelInitializesCleanly() {
-        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
-        DonThuocYeuCauDesktop panel = new DonThuocYeuCauDesktop(() -> {}, services);
-        assertNotNull(panel, "PrescriptionOrderPanel must not be null");
-        assertDoesNotThrow(() -> panel.setVisitContext(10, 2, 1));
+        KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
+        ChiDinhThuocBieuMau bangDieuKhien = new ChiDinhThuocBieuMau(() -> {}, cacDichVu);
+        assertNotNull(bangDieuKhien, "PrescriptionOrderPanel must not be null");
+        assertDoesNotThrow(() -> bangDieuKhien.setVisitContext(10, 2, 1));
     }
 
     @Test
     @DisplayName("PrescriptionOrderTabPanel initializes cleanly and accepts visit context")
     void prescriptionOrderTabPanelInitializesCleanly() {
-        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
-        DonThuocYeuCauTheDesktop panel = new DonThuocYeuCauTheDesktop(services);
-        assertNotNull(panel, "PrescriptionOrderTabPanel must not be null");
-        assertDoesNotThrow(() -> panel.setVisitContext(10, 2));
+        KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
+        KhamBenhThuocThe bangDieuKhien = new KhamBenhThuocThe(cacDichVu);
+        assertNotNull(bangDieuKhien, "PrescriptionOrderTabPanel must not be null");
+        assertDoesNotThrow(() -> bangDieuKhien.setVisitContext(10, 2));
     }
 }

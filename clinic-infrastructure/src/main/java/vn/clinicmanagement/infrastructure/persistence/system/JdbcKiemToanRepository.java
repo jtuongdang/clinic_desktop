@@ -1,8 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.system;
 
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.support.StatementGanHoTro;
 
@@ -15,73 +15,73 @@ import java.time.ZoneOffset;
 import java.util.Objects;
 
 public final class JdbcKiemToanRepository implements KiemToanWriteConnection {
-    private static final String INSERT_SYSTEM_EVENT = "INSERT INTO NhatKyHeThong "
+    private static final String CHEN_HE_THONG_SU_KIEN = "INSERT INTO NhatKyHeThong "
             + "(maNhanVien, hanhDong, chiTiet, ipAddress, version, createdBy, updatedAt, updatedBy, "
             + "isDeleted, deletedAt, deletedBy, maVaiTro, maVaiTroCode, maCoSo, maKhoa, loaiDoiTuong, "
             + "maDoiTuong, ketQua, maLyDo, workstationId, correlationId, occurredAtUtc) "
             + "VALUES (?, ?, NULL, NULL, 0, NULL, NULL, NULL, 0, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    private static final String INSERT_MEDICAL_RECORD_EVENT = "INSERT INTO NhatKyHoSoBenhAn "
+    private static final String CHEN_BENH_AN_BAN_GHI_SU_KIEN = "INSERT INTO NhatKyHoSoBenhAn "
             + "(maLuotKham, maNhanVien, hanhDong, lyDo, version, createdBy, updatedAt, updatedBy, "
             + "isDeleted, deletedAt, deletedBy, maVaiTro, maVaiTroCode, maCoSo, maKhoa, loaiDoiTuong, "
             + "maDoiTuong, ketQua, maLyDo, workstationId, correlationId, occurredAtUtc) "
             + "VALUES (?, ?, ?, NULL, 0, NULL, NULL, NULL, 0, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-    private final JdbcConnectionProvider connections;
-    private final IndependentConnectionSupplier independentConnections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
+    private final IndependentConnectionSupplier docLapNguonKetNoi;
 
     public JdbcKiemToanRepository(
             JdbcConnectionProvider connections,
             IndependentConnectionSupplier independentConnections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
-        this.independentConnections = Objects.requireNonNull(independentConnections, "independentConnections");
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections, "connections");
+        this.docLapNguonKetNoi = Objects.requireNonNull(independentConnections, "independentConnections");
     }
 
     @Override
-    public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+    public void ghiTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
         Objects.requireNonNull(entry, "entry");
         requireActiveTransaction();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire()) {
-            insertSystemEvent(lease.connection(), entry);
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            insertSystemEvent(phienMuonKetNoi.connection(), entry);
         } catch (SQLException exception) {
             throw persistenceFailure(exception);
         }
     }
 
     @Override
-    public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+    public void ghiDocLap(HeThongKiemToanNhapLieu entry) {
         Objects.requireNonNull(entry, "entry");
         appendIndependently(connection -> insertSystemEvent(connection, entry));
     }
 
     @Override
-    public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+    public void ghiBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
         Objects.requireNonNull(entry, "entry");
         requireActiveTransaction();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire()) {
-            insertMedicalRecordEvent(lease.connection(), entry);
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            insertMedicalRecordEvent(phienMuonKetNoi.connection(), entry);
         } catch (SQLException exception) {
             throw persistenceFailure(exception);
         }
     }
 
     @Override
-    public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+    public void ghiBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
         Objects.requireNonNull(entry, "entry");
         appendIndependently(connection -> insertMedicalRecordEvent(connection, entry));
     }
 
     private void appendIndependently(SqlInsert insert) {
-        try (Connection connection = independentConnections.get()) {
-            if (connection == null) {
+        try (Connection ketNoi = docLapNguonKetNoi.get()) {
+            if (ketNoi == null) {
                 throw new IllegalStateException("Independent audit connection supplier returned no connection.");
             }
-            requireIndependentConnection(connection);
-            connection.setAutoCommit(false);
+            requireIndependentConnection(ketNoi);
+            ketNoi.setAutoCommit(false);
             try {
-                insert.execute(connection);
-                connection.commit();
+                insert.execute(ketNoi);
+                ketNoi.commit();
             } catch (SQLException | RuntimeException failure) {
-                rollback(connection, failure);
+                rollback(ketNoi, failure);
                 throw failure;
             }
         } catch (SQLException exception) {
@@ -90,15 +90,15 @@ public final class JdbcKiemToanRepository implements KiemToanWriteConnection {
     }
 
     private void requireActiveTransaction() {
-        if (!connections.isTransactionActive()) {
+        if (!nguonKetNoiThanhVien.isTransactionActive()) {
             throw new IllegalStateException("An active transaction is required for this audit append.");
         }
     }
 
     private void requireIndependentConnection(Connection independentConnection) throws SQLException {
-        if (!connections.isTransactionActive()) return;
-        try (JdbcConnectionProvider.Lease lease = connections.acquire()) {
-            if (independentConnection == lease.connection()) {
+        if (!nguonKetNoiThanhVien.isTransactionActive()) return;
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            if (independentConnection == phienMuonKetNoi.connection()) {
                 throw new IllegalStateException(
                         "Independent audit append cannot reuse the active transaction connection.");
             }
@@ -106,29 +106,29 @@ public final class JdbcKiemToanRepository implements KiemToanWriteConnection {
     }
 
     private static void insertSystemEvent(Connection connection, HeThongKiemToanNhapLieu entry) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(INSERT_SYSTEM_EVENT)) {
-            setNullableInteger(statement, 1, entry.actorEmployeeId());
-            statement.setString(2, entry.actionCode().name());
-            bindSharedMetadata(statement, 3, entry.roleId(), entry.roleCode(), entry.facilityId(),
-                    entry.departmentId(), entry.resourceType() == null ? null : entry.resourceType().name(),
-                    entry.resourceId(), entry.outcome().name(), entry.reasonCode() == null ? null
-                            : entry.reasonCode().name(), entry.workstationId(), entry.correlationId().toString(),
-                    entry.occurredAtUtc());
-            requireSingleInsert(statement.executeUpdate());
+        try (PreparedStatement cauLenh = connection.prepareStatement(CHEN_HE_THONG_SU_KIEN)) {
+            setNullableInteger(cauLenh, 1, entry.idNhanVienTacDong());
+            cauLenh.setString(2, entry.maHanhDong().name());
+            bindSharedMetadata(cauLenh, 3, entry.idVaiTro(), entry.maVaiTro(), entry.idCoSo(),
+                    entry.idKhoa(), entry.loaiTaiNguyen() == null ? null : entry.loaiTaiNguyen().name(),
+                    entry.idTaiNguyen(), entry.ketQua().name(), entry.maLyDo() == null ? null
+                            : entry.maLyDo().name(), entry.idMayTram(), entry.maTuongQuan().toString(),
+                    entry.thoiDiemPhatSinhUTC());
+            requireSingleInsert(cauLenh.executeUpdate());
         }
     }
 
     private static void insertMedicalRecordEvent(
             Connection connection, YTeRecordKiemToanNhapLieu entry) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(INSERT_MEDICAL_RECORD_EVENT)) {
-            statement.setInt(1, entry.visitId());
-            statement.setInt(2, entry.actorEmployeeId());
-            statement.setString(3, entry.actionCode().name());
-            bindSharedMetadata(statement, 4, entry.roleId(), entry.roleCode(), entry.facilityId(),
-                    entry.departmentId(), entry.resourceType().name(), entry.resourceId(),
-                    entry.outcome().name(), entry.reasonCode() == null ? null : entry.reasonCode().name(),
-                    entry.workstationId(), entry.correlationId().toString(), entry.occurredAtUtc());
-            requireSingleInsert(statement.executeUpdate());
+        try (PreparedStatement cauLenh = connection.prepareStatement(CHEN_BENH_AN_BAN_GHI_SU_KIEN)) {
+            cauLenh.setInt(1, entry.idLuotKham());
+            cauLenh.setInt(2, entry.idNhanVienTacDong());
+            cauLenh.setString(3, entry.maHanhDong().name());
+            bindSharedMetadata(cauLenh, 4, entry.idVaiTro(), entry.maVaiTro(), entry.idCoSo(),
+                    entry.idKhoa(), entry.resourceType().name(), entry.resourceId(),
+                    entry.ketQua().name(), entry.maLyDo() == null ? null : entry.maLyDo().name(),
+                    entry.idMayTram(), entry.maTuongQuan().toString(), entry.thoiDiemPhatSinhUTC());
+            requireSingleInsert(cauLenh.executeUpdate());
         }
     }
 

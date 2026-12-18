@@ -12,65 +12,65 @@ class ChiTietDonThuocTest {
 
     @Test
     void defaultsQuantitiesAndDosageFieldsToSafeEmptyValues() {
-        ChiTietDonThuoc lineItem = new ChiTietDonThuoc();
+        ChiTietDonThuoc dongChiTietPhanTu = new ChiTietDonThuoc();
 
-        assertEquals(BigDecimal.ZERO, lineItem.getSoLuongKe());
-        assertEquals(BigDecimal.ZERO, lineItem.getSoLuongDaXuat());
-        assertEquals(BigDecimal.ZERO, lineItem.getDonGiaKe());
-        assertEquals("", lineItem.getLieuDung());
-        assertEquals("", lineItem.getTanSuat());
-        assertNull(lineItem.getSoNgay());
-        assertEquals("", lineItem.getHuongDan());
-        assertEquals("Uống", lineItem.getDuongDung());
-        assertEquals(BigDecimal.ZERO, lineItem.getSang());
-        assertEquals(BigDecimal.ZERO, lineItem.getTrua());
-        assertEquals(BigDecimal.ZERO, lineItem.getChieu());
-        assertEquals(BigDecimal.ZERO, lineItem.getToi());
-        assertNull(lineItem.getDonThuoc());
-        assertNull(lineItem.getItem());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getSoLuongKe());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getSoLuongDaXuat());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getDonGiaKe());
+        assertEquals("", dongChiTietPhanTu.getLieuDung());
+        assertEquals("", dongChiTietPhanTu.getTanSuat());
+        assertNull(dongChiTietPhanTu.getSoNgay());
+        assertEquals("", dongChiTietPhanTu.getHuongDan());
+        assertEquals("Uống", dongChiTietPhanTu.getDuongDung());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getSang());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getTrua());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getChieu());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getToi());
+        assertNull(dongChiTietPhanTu.getDonThuoc());
+        assertNull(dongChiTietPhanTu.getItem());
     }
 
     @Test
     void storesPrescriptionItemQuantitiesAndCompleteDosageInstructions() {
-        ChiTietDonThuoc lineItem = new ChiTietDonThuoc();
-        DonThuoc prescription = new DonThuoc();
-        MatHang item = new MatHang();
+        ChiTietDonThuoc dongChiTietPhanTu = new ChiTietDonThuoc();
+        DonThuoc donThuoc = new DonThuoc();
+        MatHang matHang = new MatHang();
         BigDecimal prescribed = new BigDecimal("12.50");
         BigDecimal dispensed = new BigDecimal("4.25");
-        BigDecimal price = new BigDecimal("1500.00");
+        BigDecimal gia = new BigDecimal("1500.00");
 
-        lineItem.setMaDonThuoc(42);
-        lineItem.setMaItem(17);
-        lineItem.setSoLuongKe(prescribed);
-        lineItem.setSoLuongDaXuat(dispensed);
-        lineItem.setDonGiaKe(price);
-        lineItem.setLieuDung("1 viên");
-        lineItem.setTanSuat("Ngày 2 lần");
-        lineItem.setSoNgay(7);
-        lineItem.setHuongDan("Dùng sau ăn");
-        lineItem.setDuongDung("Uống");
-        lineItem.setSang(new BigDecimal("1"));
-        lineItem.setTrua(BigDecimal.ZERO);
-        lineItem.setChieu(new BigDecimal("1"));
-        lineItem.setToi(BigDecimal.ZERO);
-        lineItem.setDonThuoc(prescription);
-        lineItem.setItem(item);
+        dongChiTietPhanTu.setMaDonThuoc(42);
+        dongChiTietPhanTu.setMaItem(17);
+        dongChiTietPhanTu.setSoLuongKe(prescribed);
+        dongChiTietPhanTu.setSoLuongDaXuat(dispensed);
+        dongChiTietPhanTu.setDonGiaKe(gia);
+        dongChiTietPhanTu.setLieuDung("1 viên");
+        dongChiTietPhanTu.setTanSuat("Ngày 2 lần");
+        dongChiTietPhanTu.setSoNgay(7);
+        dongChiTietPhanTu.setHuongDan("Dùng sau ăn");
+        dongChiTietPhanTu.setDuongDung("Uống");
+        dongChiTietPhanTu.setSang(new BigDecimal("1"));
+        dongChiTietPhanTu.setTrua(BigDecimal.ZERO);
+        dongChiTietPhanTu.setChieu(new BigDecimal("1"));
+        dongChiTietPhanTu.setToi(BigDecimal.ZERO);
+        dongChiTietPhanTu.setDonThuoc(donThuoc);
+        dongChiTietPhanTu.setItem(matHang);
 
-        assertEquals(42, lineItem.getMaDonThuoc());
-        assertEquals(17, lineItem.getMaItem());
-        assertEquals(prescribed, lineItem.getSoLuongKe());
-        assertEquals(dispensed, lineItem.getSoLuongDaXuat());
-        assertEquals(price, lineItem.getDonGiaKe());
-        assertEquals("1 viên", lineItem.getLieuDung());
-        assertEquals("Ngày 2 lần", lineItem.getTanSuat());
-        assertEquals(7, lineItem.getSoNgay());
-        assertEquals("Dùng sau ăn", lineItem.getHuongDan());
-        assertEquals("Uống", lineItem.getDuongDung());
-        assertEquals(new BigDecimal("1"), lineItem.getSang());
-        assertEquals(BigDecimal.ZERO, lineItem.getTrua());
-        assertEquals(new BigDecimal("1"), lineItem.getChieu());
-        assertEquals(BigDecimal.ZERO, lineItem.getToi());
-        assertEquals(prescription, lineItem.getDonThuoc());
-        assertEquals(item, lineItem.getItem());
+        assertEquals(42, dongChiTietPhanTu.getMaDonThuoc());
+        assertEquals(17, dongChiTietPhanTu.getMaItem());
+        assertEquals(prescribed, dongChiTietPhanTu.getSoLuongKe());
+        assertEquals(dispensed, dongChiTietPhanTu.getSoLuongDaXuat());
+        assertEquals(gia, dongChiTietPhanTu.getDonGiaKe());
+        assertEquals("1 viên", dongChiTietPhanTu.getLieuDung());
+        assertEquals("Ngày 2 lần", dongChiTietPhanTu.getTanSuat());
+        assertEquals(7, dongChiTietPhanTu.getSoNgay());
+        assertEquals("Dùng sau ăn", dongChiTietPhanTu.getHuongDan());
+        assertEquals("Uống", dongChiTietPhanTu.getDuongDung());
+        assertEquals(new BigDecimal("1"), dongChiTietPhanTu.getSang());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getTrua());
+        assertEquals(new BigDecimal("1"), dongChiTietPhanTu.getChieu());
+        assertEquals(BigDecimal.ZERO, dongChiTietPhanTu.getToi());
+        assertEquals(donThuoc, dongChiTietPhanTu.getDonThuoc());
+        assertEquals(matHang, dongChiTietPhanTu.getItem());
     }
 }

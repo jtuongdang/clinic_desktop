@@ -6,15 +6,15 @@ import vn.clinicmanagement.application.examination.transfer.TransferLuotKhamHand
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -41,90 +41,90 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TransferLuotKhamHandlerTest {
-    private static final int FACILITY_ID = 10;
-    private static final int DEPARTMENT_ID = 20;
-    private static final int CURRENT_ROOM_ID = 101;
-    private static final int TARGET_ROOM_ID = 102;
-    private static final int VISIT_ID = 501;
+    private static final int MA_CO_SO = 10;
+    private static final int MA_KHOA = 20;
+    private static final int HIEN_TAI_MA_PHONG = 101;
+    private static final int DICH_MA_PHONG = 102;
+    private static final int MA_LUOT_KHAM = 501;
 
-    private static final UUID SESSION_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
-    private static final UUID CORRELATION_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final UUID MA_PHIEN = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
-    private static final PhanQuyenNguCanh RECEPTIONIST_CONTEXT =
-            new PhanQuyenNguCanh(1, 10, "RECEPTIONIST", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+    private static final PhanQuyenNguCanh TIEP_DON_NGU_CANH =
+            new PhanQuyenNguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
-    private static final PhanQuyenNguCanh DOCTOR_CONTEXT =
-            new PhanQuyenNguCanh(2, 20, "DOCTOR", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+    private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
+            new PhanQuyenNguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
-    private static final KiemToanTacNhanNguCanh AUDIT_ACTOR =
-            new KiemToanTacNhanNguCanh(1, 10, "RECEPTIONIST", FACILITY_ID, DEPARTMENT_ID, "WS-01", CORRELATION_ID);
+    private static final KiemToanTacNhanNguCanh KIEM_TOAN_NGUOI_THUC_HIEN =
+            new KiemToanTacNhanNguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, "WS-01", MA_LIEN_KET);
 
-    private LuotKham visit;
-    private PhongKham destinationRoom;
-    private final AtomicInteger visitUpdates = new AtomicInteger();
-    private final AtomicInteger transactionCalls = new AtomicInteger();
-    private final List<HeThongKiemToanNhapLieu> transactionalAudits = new ArrayList<>();
-    private final List<HeThongKiemToanNhapLieu> independentAudits = new ArrayList<>();
+    private LuotKham luotKhamThanhVien;
+    private PhongKham dichPhongThanhVien2;
+    private final AtomicInteger luotKhamCacCapNhat = new AtomicInteger();
+    private final AtomicInteger giaoDichCacLanGoi = new AtomicInteger();
+    private final List<HeThongKiemToanNhapLieu> kiemToanTrongGiaoDich = new ArrayList<>();
+    private final List<HeThongKiemToanNhapLieu> docLapCacKiemToan = new ArrayList<>();
 
-    private ILuotKhamRepository visitRepository;
-    private IPhongKhamRepository roomRepository;
-    private TransactionBoundary transactionBoundary;
-    private KiemToanWriteConnection auditWritePort;
-    private TransferLuotKhamHandler handler;
+    private ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
+    private IPhongKhamRepository phongKhoLuuTruThanhVien;
+    private TransactionBoundary giaoDichRanhGioiThanhVien2;
+    private KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private TransferLuotKhamHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        visitUpdates.set(0);
-        transactionCalls.set(0);
-        transactionalAudits.clear();
-        independentAudits.clear();
+        luotKhamCacCapNhat.set(0);
+        giaoDichCacLanGoi.set(0);
+        kiemToanTrongGiaoDich.clear();
+        docLapCacKiemToan.clear();
 
-        visit = createVisit(VISIT_ID, CURRENT_ROOM_ID, TrangThaiLuotKham.CHO_KHAM);
-        destinationRoom = createRoom(TARGET_ROOM_ID, FACILITY_ID, DEPARTMENT_ID, true);
+        luotKhamThanhVien = createVisit(MA_LUOT_KHAM, HIEN_TAI_MA_PHONG, TrangThaiLuotKham.CHO_KHAM);
+        dichPhongThanhVien2 = createRoom(DICH_MA_PHONG, MA_CO_SO, MA_KHOA, true);
 
-        visitRepository = proxy(ILuotKhamRepository.class, (method, args) -> {
+        luotKhamKhoLuuTruThanhVien2 = proxy(ILuotKhamRepository.class, (method, args) -> {
             if ("getById".equals(method)) {
                 int id = (int) args[0];
-                if (visit != null && visit.getId() != null && visit.getId() == id) {
-                    return Optional.of(visit);
+                if (luotKhamThanhVien != null && luotKhamThanhVien.getId() != null && luotKhamThanhVien.getId() == id) {
+                    return Optional.of(luotKhamThanhVien);
                 }
                 return Optional.empty();
             }
             if ("update".equals(method)) {
-                visitUpdates.incrementAndGet();
+                luotKhamCacCapNhat.incrementAndGet();
                 return null;
             }
             return null;
         });
 
-        roomRepository = proxy(IPhongKhamRepository.class, (method, args) -> {
+        phongKhoLuuTruThanhVien = proxy(IPhongKhamRepository.class, (method, args) -> {
             if ("getById".equals(method)) {
                 int id = (int) args[0];
-                if (destinationRoom != null && destinationRoom.getId() != null && destinationRoom.getId() == id) {
-                    return Optional.of(destinationRoom);
+                if (dichPhongThanhVien2 != null && dichPhongThanhVien2.getId() != null && dichPhongThanhVien2.getId() == id) {
+                    return Optional.of(dichPhongThanhVien2);
                 }
                 return Optional.empty();
             }
             return null;
         });
 
-        transactionBoundary = new TransactionBoundary() {
+        giaoDichRanhGioiThanhVien2 = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-                transactionCalls.incrementAndGet();
+                giaoDichCacLanGoi.incrementAndGet();
                 return operation.get();
             }
         };
 
-        auditWritePort = new KiemToanWriteConnection() {
+        congGhiKiemToanThanhVien = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-                transactionalAudits.add(entry);
+                kiemToanTrongGiaoDich.add(entry);
             }
 
             @Override
             public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-                independentAudits.add(entry);
+                docLapCacKiemToan.add(entry);
             }
 
             @Override
@@ -136,332 +136,332 @@ class TransferLuotKhamHandlerTest {
             }
         };
 
-        handler = new TransferLuotKhamHandler(visitRepository, roomRepository, transactionBoundary, auditWritePort);
+        boXuLyThanhVien = new TransferLuotKhamHandler(luotKhamKhoLuuTruThanhVien2, phongKhoLuuTruThanhVien, giaoDichRanhGioiThanhVien2, congGhiKiemToanThanhVien);
     }
 
     @Test
     void successfulTransferByReceptionistWithTriageCorrection() {
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                "Dieu chinh sai phong", RECEPTIONIST_CONTEXT, AUDIT_ACTOR);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                "Dieu chinh sai phong", TIEP_DON_NGU_CANH, KIEM_TOAN_NGUOI_THUC_HIEN);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        TransferLuotKhamBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(VISIT_ID, receipt.visitId());
-        assertEquals(CURRENT_ROOM_ID, receipt.previousRoomId());
-        assertEquals(CURRENT_ROOM_ID, receipt.sourceRoomId());
-        assertEquals(TARGET_ROOM_ID, receipt.destinationRoomId());
-        assertEquals(TARGET_ROOM_ID, receipt.targetRoomId());
-        assertEquals(TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION, receipt.reasonCode());
-        assertEquals("Dieu chinh sai phong", receipt.transferNote());
+        assertTrue(ketQua.isSuccess());
+        TransferLuotKhamBienNhan phieuThu = ketQua.getValue().orElseThrow();
+        assertEquals(MA_LUOT_KHAM, phieuThu.idLuotKham());
+        assertEquals(HIEN_TAI_MA_PHONG, phieuThu.idPhongTruoc());
+        assertEquals(HIEN_TAI_MA_PHONG, phieuThu.sourceRoomId());
+        assertEquals(DICH_MA_PHONG, phieuThu.idPhongDichDen());
+        assertEquals(DICH_MA_PHONG, phieuThu.targetRoomId());
+        assertEquals(TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION, phieuThu.maLyDo());
+        assertEquals("Dieu chinh sai phong", phieuThu.ghiChuChuyen());
 
-        assertEquals(TARGET_ROOM_ID, visit.getMaPhongKham());
-        assertTrue(visit.getLyDoChuyenTuyen().contains("RECEPTION_TRIAGE_CORRECTION"));
-        assertTrue(visit.getLyDoChuyenTuyen().contains("Dieu chinh sai phong"));
-        assertEquals(1, visitUpdates.get());
-        assertEquals(1, transactionCalls.get());
-        assertEquals(1, transactionalAudits.size());
+        assertEquals(DICH_MA_PHONG, luotKhamThanhVien.getMaPhongKham());
+        assertTrue(luotKhamThanhVien.getLyDoChuyenTuyen().contains("RECEPTION_TRIAGE_CORRECTION"));
+        assertTrue(luotKhamThanhVien.getLyDoChuyenTuyen().contains("Dieu chinh sai phong"));
+        assertEquals(1, luotKhamCacCapNhat.get());
+        assertEquals(1, giaoDichCacLanGoi.get());
+        assertEquals(1, kiemToanTrongGiaoDich.size());
 
-        HeThongKiemToanNhapLieu auditEntry = transactionalAudits.get(0);
-        assertEquals(KiemToanHanhDongMa.VISIT_TRANSFERRED, auditEntry.actionCode());
-        assertEquals(KiemToanKetQua.SUCCESS, auditEntry.outcome());
-        assertEquals(KiemToanTaiNguyenLoai.VISIT, auditEntry.resourceType());
-        assertEquals(TARGET_ROOM_ID, auditEntry.resourceId());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = kiemToanTrongGiaoDich.get(0);
+        assertEquals(KiemToanHanhDongMa.VISIT_TRANSFERRED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.SUCCESS, kiemToanBanGhi.ketQua());
+        assertEquals(KiemToanTaiNguyenLoai.VISIT, kiemToanBanGhi.loaiTaiNguyen());
+        assertEquals(DICH_MA_PHONG, kiemToanBanGhi.idTaiNguyen());
     }
 
     @Test
     void successfulTransferByDoctorWithSpecialtyReferral() {
-        visit.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,
-                "Chuyen kham chuyen khoa", DOCTOR_CONTEXT);
+        luotKhamThanhVien.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,
+                "Chuyen kham chuyen khoa", BAC_SI_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        TransferLuotKhamBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(TARGET_ROOM_ID, receipt.destinationRoomId());
-        assertEquals(TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, receipt.reasonCode());
+        assertTrue(ketQua.isSuccess());
+        TransferLuotKhamBienNhan phieuThu = ketQua.getValue().orElseThrow();
+        assertEquals(DICH_MA_PHONG, phieuThu.idPhongDichDen());
+        assertEquals(TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, phieuThu.maLyDo());
 
-        assertEquals(TARGET_ROOM_ID, visit.getMaPhongKham());
-        assertEquals(1, visitUpdates.get());
-        assertEquals(1, transactionCalls.get());
-        assertEquals(1, transactionalAudits.size());
+        assertEquals(DICH_MA_PHONG, luotKhamThanhVien.getMaPhongKham());
+        assertEquals(1, luotKhamCacCapNhat.get());
+        assertEquals(1, giaoDichCacLanGoi.get());
+        assertEquals(1, kiemToanTrongGiaoDich.size());
 
-        HeThongKiemToanNhapLieu auditEntry = transactionalAudits.get(0);
-        assertEquals(KiemToanHanhDongMa.VISIT_TRANSFERRED, auditEntry.actionCode());
-        assertEquals(KiemToanKetQua.SUCCESS, auditEntry.outcome());
-        assertEquals(TARGET_ROOM_ID, auditEntry.resourceId());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = kiemToanTrongGiaoDich.get(0);
+        assertEquals(KiemToanHanhDongMa.VISIT_TRANSFERRED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.SUCCESS, kiemToanBanGhi.ketQua());
+        assertEquals(DICH_MA_PHONG, kiemToanBanGhi.idTaiNguyen());
     }
 
     @Test
     void denialWhenReceptionistAttemptsClinicalSpecialtyReferral() {
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,
-                "Can kham chuyen khoa", RECEPTIONIST_CONTEXT, AUDIT_ACTOR);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,
+                "Can kham chuyen khoa", TIEP_DON_NGU_CANH, KIEM_TOAN_NGUOI_THUC_HIEN);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
-        assertEquals(0, transactionalAudits.size());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
+        assertEquals(0, kiemToanTrongGiaoDich.size());
 
-        assertEquals(1, independentAudits.size());
-        HeThongKiemToanNhapLieu deniedAudit = independentAudits.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, deniedAudit.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, deniedAudit.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, deniedAudit.reasonCode());
-        assertEquals("RECEPTIONIST", deniedAudit.roleCode());
+        assertEquals(1, docLapCacKiemToan.size());
+        HeThongKiemToanNhapLieu tuChoiKiemToan = docLapCacKiemToan.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, tuChoiKiemToan.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, tuChoiKiemToan.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, tuChoiKiemToan.maLyDo());
+        assertEquals("RECEPTIONIST", tuChoiKiemToan.maVaiTro());
     }
 
     @Test
     void denialWhenDestinationRoomIsInactive() {
-        destinationRoom.setHoatDong(false);
+        dichPhongThanhVien2.setHoatDong(false);
 
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                null, RECEPTIONIST_CONTEXT);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                null, TIEP_DON_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("ROOM_UNAVAILABLE", result.getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
+        assertTrue(ketQua.isFailure());
+        assertEquals("ROOM_UNAVAILABLE", ketQua.getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void denialWhenDestinationRoomIsAcrossFacilities() {
-        PhongKham otherFacilityRoom = createRoom(TARGET_ROOM_ID, FACILITY_ID + 999, DEPARTMENT_ID, true);
-        destinationRoom = otherFacilityRoom;
+        PhongKham khacCoSoPhong = createRoom(DICH_MA_PHONG, MA_CO_SO + 999, MA_KHOA, true);
+        dichPhongThanhVien2 = khacCoSoPhong;
 
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                null, RECEPTIONIST_CONTEXT);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                null, TIEP_DON_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("ROOM_UNAVAILABLE", result.getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
+        assertTrue(ketQua.isFailure());
+        assertEquals("ROOM_UNAVAILABLE", ketQua.getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void denialWhenDestinationRoomNotFound() {
-        destinationRoom = null;
+        dichPhongThanhVien2 = null;
 
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                null, RECEPTIONIST_CONTEXT);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                null, TIEP_DON_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("ROOM_UNAVAILABLE", result.getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
+        assertTrue(ketQua.isFailure());
+        assertEquals("ROOM_UNAVAILABLE", ketQua.getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void denialWhenDestinationRoomIsIdenticalToCurrentRoom() {
-        destinationRoom = createRoom(CURRENT_ROOM_ID, FACILITY_ID, DEPARTMENT_ID, true);
+        dichPhongThanhVien2 = createRoom(HIEN_TAI_MA_PHONG, MA_CO_SO, MA_KHOA, true);
 
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, CURRENT_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                null, RECEPTIONIST_CONTEXT);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, HIEN_TAI_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                null, TIEP_DON_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("SAME_ROOM", result.getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
+        assertTrue(ketQua.isFailure());
+        assertEquals("SAME_ROOM", ketQua.getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void denialWhenVisitIsCompleted() {
-        visit.setTrangThai(TrangThaiLuotKham.HOAN_THANH);
+        luotKhamThanhVien.setTrangThai(TrangThaiLuotKham.HOAN_THANH);
 
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                null, RECEPTIONIST_CONTEXT);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                null, TIEP_DON_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("INVALID_STATE", result.getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
+        assertTrue(ketQua.isFailure());
+        assertEquals("INVALID_STATE", ketQua.getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void denialWhenVisitIsCancelled() {
-        visit.setTrangThai(TrangThaiLuotKham.DA_HUY);
+        luotKhamThanhVien.setTrangThai(TrangThaiLuotKham.DA_HUY);
 
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                null, RECEPTIONIST_CONTEXT);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                null, TIEP_DON_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("INVALID_STATE", result.getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
+        assertTrue(ketQua.isFailure());
+        assertEquals("INVALID_STATE", ketQua.getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void verificationThatVisitTransferredIsRecordedWithDestinationRoomId() {
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                "Transfer note", RECEPTIONIST_CONTEXT, AUDIT_ACTOR);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                "Transfer note", TIEP_DON_NGU_CANH, KIEM_TOAN_NGUOI_THUC_HIEN);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, transactionalAudits.size());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, kiemToanTrongGiaoDich.size());
 
-        HeThongKiemToanNhapLieu auditEntry = transactionalAudits.get(0);
-        assertEquals(KiemToanHanhDongMa.VISIT_TRANSFERRED, auditEntry.actionCode());
-        assertEquals(KiemToanKetQua.SUCCESS, auditEntry.outcome());
-        assertEquals(KiemToanTaiNguyenLoai.VISIT, auditEntry.resourceType());
-        assertEquals(TARGET_ROOM_ID, auditEntry.resourceId(), "resourceId must record destination roomId");
-        assertEquals(FACILITY_ID, auditEntry.facilityId());
-        assertEquals(DEPARTMENT_ID, auditEntry.departmentId());
-        assertEquals("WS-01", auditEntry.workstationId());
-        assertEquals(CORRELATION_ID, auditEntry.correlationId());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = kiemToanTrongGiaoDich.get(0);
+        assertEquals(KiemToanHanhDongMa.VISIT_TRANSFERRED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.SUCCESS, kiemToanBanGhi.ketQua());
+        assertEquals(KiemToanTaiNguyenLoai.VISIT, kiemToanBanGhi.loaiTaiNguyen());
+        assertEquals(DICH_MA_PHONG, kiemToanBanGhi.idTaiNguyen(), "resourceId must record destination roomId");
+        assertEquals(MA_CO_SO, kiemToanBanGhi.idCoSo());
+        assertEquals(MA_KHOA, kiemToanBanGhi.idKhoa());
+        assertEquals("WS-01", kiemToanBanGhi.idMayTram());
+        assertEquals(MA_LIEN_KET, kiemToanBanGhi.maTuongQuan());
     }
 
     @Test
     void denialWhenVisitNotFound() {
-        visit = null;
+        luotKhamThanhVien = null;
 
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                null, RECEPTIONIST_CONTEXT);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                null, TIEP_DON_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("NOT_FOUND", result.getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
+        assertTrue(ketQua.isFailure());
+        assertEquals("NOT_FOUND", ketQua.getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void existingReasonIsAppendedCorrectly() {
-        visit.setLyDoChuyenTuyen("Ly do cu");
+        luotKhamThanhVien.setLyDoChuyenTuyen("Ly do cu");
 
-        TransferLuotKhamCommand command = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
-                "Ghi chu moi", RECEPTIONIST_CONTEXT);
+        TransferLuotKhamCommand lenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION,
+                "Ghi chu moi", TIEP_DON_NGU_CANH);
 
-        KetQua<TransferLuotKhamBienNhan> result = handler.handle(command);
+        KetQua<TransferLuotKhamBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        assertEquals("Ly do cu; RECEPTION_TRIAGE_CORRECTION: Ghi chu moi", visit.getLyDoChuyenTuyen());
+        assertTrue(ketQua.isSuccess());
+        assertEquals("Ly do cu; RECEPTION_TRIAGE_CORRECTION: Ghi chu moi", luotKhamThanhVien.getLyDoChuyenTuyen());
     }
 
     @Test
     void nullCommandOrNullReasonCodeIsRejected() {
-        KetQua<TransferLuotKhamBienNhan> nullCmdResult = handler.handle(null);
-        assertTrue(nullCmdResult.isFailure());
-        assertEquals("COMMAND_INVALID", nullCmdResult.getErrorCode().orElse(null));
+        KetQua<TransferLuotKhamBienNhan> ketQuaRongLenh = boXuLyThanhVien.handle(null);
+        assertTrue(ketQuaRongLenh.isFailure());
+        assertEquals("COMMAND_INVALID", ketQuaRongLenh.getErrorCode().orElse(null));
 
-        TransferLuotKhamCommand nullReasonCmd = new TransferLuotKhamCommand(
-                VISIT_ID, TARGET_ROOM_ID, null, null, RECEPTIONIST_CONTEXT);
-        KetQua<TransferLuotKhamBienNhan> nullReasonResult = handler.handle(nullReasonCmd);
-        assertTrue(nullReasonResult.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", nullReasonResult.getErrorCode().orElse(null));
+        TransferLuotKhamCommand rongLyDoLenh = new TransferLuotKhamCommand(
+                MA_LUOT_KHAM, DICH_MA_PHONG, null, null, TIEP_DON_NGU_CANH);
+        KetQua<TransferLuotKhamBienNhan> ketQuaRongLyDo = boXuLyThanhVien.handle(rongLyDoLenh);
+        assertTrue(ketQuaRongLyDo.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQuaRongLyDo.getErrorCode().orElse(null));
     }
 
     @Test
     void transferAcrossDepartmentsUpdatesBothIdsAndNavigationObjects() {
-        destinationRoom = createRoom(TARGET_ROOM_ID, FACILITY_ID, DEPARTMENT_ID + 1, true);
-        var result = handler.handle(new TransferLuotKhamCommand(VISIT_ID, TARGET_ROOM_ID,
-                TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, "Khám chuyên khoa khác", DOCTOR_CONTEXT));
-        assertTrue(result.isSuccess());
-        assertEquals(DEPARTMENT_ID + 1, visit.getMaKhoa());
-        assertEquals(TARGET_ROOM_ID, visit.getMaPhongKham());
-        org.junit.jupiter.api.Assertions.assertSame(destinationRoom.getKhoa(), visit.getKhoa());
-        org.junit.jupiter.api.Assertions.assertSame(destinationRoom, visit.getPhongKham());
-        assertEquals(DEPARTMENT_ID + 1, transactionalAudits.get(0).departmentId());
-        assertEquals(1, visitUpdates.get());
+        dichPhongThanhVien2 = createRoom(DICH_MA_PHONG, MA_CO_SO, MA_KHOA + 1, true);
+        var ketQua = boXuLyThanhVien.handle(new TransferLuotKhamCommand(MA_LUOT_KHAM, DICH_MA_PHONG,
+                TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, "Khám chuyên khoa khác", BAC_SI_NGU_CANH));
+        assertTrue(ketQua.isSuccess());
+        assertEquals(MA_KHOA + 1, luotKhamThanhVien.getMaKhoa());
+        assertEquals(DICH_MA_PHONG, luotKhamThanhVien.getMaPhongKham());
+        org.junit.jupiter.api.Assertions.assertSame(dichPhongThanhVien2.getKhoa(), luotKhamThanhVien.getKhoa());
+        org.junit.jupiter.api.Assertions.assertSame(dichPhongThanhVien2, luotKhamThanhVien.getPhongKham());
+        assertEquals(MA_KHOA + 1, kiemToanTrongGiaoDich.get(0).idKhoa());
+        assertEquals(1, luotKhamCacCapNhat.get());
     }
 
     @Test
     void receptionistCorrectionAlsoUsesDestinationDepartment() {
-        destinationRoom = createRoom(TARGET_ROOM_ID, FACILITY_ID, DEPARTMENT_ID + 2, true);
-        var result = handler.handle(new TransferLuotKhamCommand(VISIT_ID, TARGET_ROOM_ID,
-                TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION, RECEPTIONIST_CONTEXT));
-        assertTrue(result.isSuccess());assertEquals(DEPARTMENT_ID + 2, visit.getMaKhoa());
-        assertEquals(TARGET_ROOM_ID, visit.getMaPhongKham());
+        dichPhongThanhVien2 = createRoom(DICH_MA_PHONG, MA_CO_SO, MA_KHOA + 2, true);
+        var ketQua = boXuLyThanhVien.handle(new TransferLuotKhamCommand(MA_LUOT_KHAM, DICH_MA_PHONG,
+                TransferLyDoMa.RECEPTION_TRIAGE_CORRECTION, TIEP_DON_NGU_CANH));
+        assertTrue(ketQua.isSuccess());assertEquals(MA_KHOA + 2, luotKhamThanhVien.getMaKhoa());
+        assertEquals(DICH_MA_PHONG, luotKhamThanhVien.getMaPhongKham());
     }
 
     @Test
     void missingOrInconsistentDestinationDepartmentIsRejectedWithoutChanges() {
-        for (int invalid : new int[]{0, -1, DEPARTMENT_ID + 99}) {
-            destinationRoom.getKhoa().setId(invalid);
-            var result = handler.handle(new TransferLuotKhamCommand(VISIT_ID, TARGET_ROOM_ID,
-                    TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, DOCTOR_CONTEXT));
-            assertEquals("ROOM_UNAVAILABLE", result.getErrorCode().orElse(null));
-            assertEquals(DEPARTMENT_ID, visit.getMaKhoa());assertEquals(CURRENT_ROOM_ID, visit.getMaPhongKham());
+        for (int khongHopLe : new int[]{0, -1, MA_KHOA + 99}) {
+            dichPhongThanhVien2.getKhoa().setId(khongHopLe);
+            var ketQua = boXuLyThanhVien.handle(new TransferLuotKhamCommand(MA_LUOT_KHAM, DICH_MA_PHONG,
+                    TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, BAC_SI_NGU_CANH));
+            assertEquals("ROOM_UNAVAILABLE", ketQua.getErrorCode().orElse(null));
+            assertEquals(MA_KHOA, luotKhamThanhVien.getMaKhoa());assertEquals(HIEN_TAI_MA_PHONG, luotKhamThanhVien.getMaPhongKham());
         }
-        destinationRoom.getKhoa().setId(null);
-        assertEquals("ROOM_UNAVAILABLE", handler.handle(new TransferLuotKhamCommand(VISIT_ID, TARGET_ROOM_ID,
-                TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, DOCTOR_CONTEXT)).getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());assertEquals(0, visitUpdates.get());
+        dichPhongThanhVien2.getKhoa().setId(null);
+        assertEquals("ROOM_UNAVAILABLE", boXuLyThanhVien.handle(new TransferLuotKhamCommand(MA_LUOT_KHAM, DICH_MA_PHONG,
+                TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, BAC_SI_NGU_CANH)).getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void inactiveDestinationDepartmentIsRejected() {
-        destinationRoom.getKhoa().setHoatDong(false);
-        assertEquals("ROOM_UNAVAILABLE", handler.handle(new TransferLuotKhamCommand(VISIT_ID, TARGET_ROOM_ID,
-                TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, DOCTOR_CONTEXT)).getErrorCode().orElse(null));
-        assertEquals(0, visitUpdates.get());
+        dichPhongThanhVien2.getKhoa().setHoatDong(false);
+        assertEquals("ROOM_UNAVAILABLE", boXuLyThanhVien.handle(new TransferLuotKhamCommand(MA_LUOT_KHAM, DICH_MA_PHONG,
+                TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, BAC_SI_NGU_CANH)).getErrorCode().orElse(null));
+        assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void sourceVisitFromAnotherFacilityCannotBeMovedIntoCurrentFacility() {
-        visit.setMaCoSo(FACILITY_ID + 1);
-        assertEquals("AUTHORIZATION_DENIED", handler.handle(new TransferLuotKhamCommand(VISIT_ID, TARGET_ROOM_ID,
-                TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, DOCTOR_CONTEXT)).getErrorCode().orElse(null));
-        assertEquals(0, transactionCalls.get());assertEquals(0, visitUpdates.get());
+        luotKhamThanhVien.setMaCoSo(MA_CO_SO + 1);
+        assertEquals("AUTHORIZATION_DENIED", boXuLyThanhVien.handle(new TransferLuotKhamCommand(MA_LUOT_KHAM, DICH_MA_PHONG,
+                TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, BAC_SI_NGU_CANH)).getErrorCode().orElse(null));
+        assertEquals(0, giaoDichCacLanGoi.get());assertEquals(0, luotKhamCacCapNhat.get());
     }
 
     @Test
     void failedWriteRestoresDepartmentRoomAndTransferReason() {
-        destinationRoom = createRoom(TARGET_ROOM_ID, FACILITY_ID, DEPARTMENT_ID + 1, true);
-        Khoa oldDepartment = visit.getKhoa();PhongKham oldRoom = visit.getPhongKham();visit.setLyDoChuyenTuyen("Ghi chú cũ");
-        ILuotKhamRepository failing = proxy(ILuotKhamRepository.class, (method,args) -> {
-            if ("getById".equals(method)) return Optional.of(visit);
+        dichPhongThanhVien2 = createRoom(DICH_MA_PHONG, MA_CO_SO, MA_KHOA + 1, true);
+        Khoa cuKhoa = luotKhamThanhVien.getKhoa();PhongKham cuPhong = luotKhamThanhVien.getPhongKham();luotKhamThanhVien.setLyDoChuyenTuyen("Ghi chú cũ");
+        ILuotKhamRepository dangLoi = proxy(ILuotKhamRepository.class, (method,args) -> {
+            if ("getById".equals(method)) return Optional.of(luotKhamThanhVien);
             if ("update".equals(method)) throw new IllegalStateException("Version conflict");
             return null;
         });
-        var result = new TransferLuotKhamHandler(failing,roomRepository,transactionBoundary,auditWritePort)
-                .handle(new TransferLuotKhamCommand(VISIT_ID,TARGET_ROOM_ID,TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,"Mới",DOCTOR_CONTEXT));
-        assertTrue(result.isFailure());assertEquals(DEPARTMENT_ID,visit.getMaKhoa());assertEquals(CURRENT_ROOM_ID,visit.getMaPhongKham());
-        org.junit.jupiter.api.Assertions.assertSame(oldDepartment,visit.getKhoa());org.junit.jupiter.api.Assertions.assertSame(oldRoom,visit.getPhongKham());
-        assertEquals("Ghi chú cũ",visit.getLyDoChuyenTuyen());assertTrue(transactionalAudits.isEmpty());
+        var ketQua = new TransferLuotKhamHandler(dangLoi,phongKhoLuuTruThanhVien,giaoDichRanhGioiThanhVien2,congGhiKiemToanThanhVien)
+                .handle(new TransferLuotKhamCommand(MA_LUOT_KHAM,DICH_MA_PHONG,TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,"Mới",BAC_SI_NGU_CANH));
+        assertTrue(ketQua.isFailure());assertEquals(MA_KHOA,luotKhamThanhVien.getMaKhoa());assertEquals(HIEN_TAI_MA_PHONG,luotKhamThanhVien.getMaPhongKham());
+        org.junit.jupiter.api.Assertions.assertSame(cuKhoa,luotKhamThanhVien.getKhoa());org.junit.jupiter.api.Assertions.assertSame(cuPhong,luotKhamThanhVien.getPhongKham());
+        assertEquals("Ghi chú cũ",luotKhamThanhVien.getLyDoChuyenTuyen());assertTrue(kiemToanTrongGiaoDich.isEmpty());
     }
 
     @Test
     void failedCommitAlsoRestoresTheLoadedEntity() {
-        destinationRoom = createRoom(TARGET_ROOM_ID, FACILITY_ID, DEPARTMENT_ID + 1, true);
-        TransactionBoundary failedCommit = new TransactionBoundary() {
+        dichPhongThanhVien2 = createRoom(DICH_MA_PHONG, MA_CO_SO, MA_KHOA + 1, true);
+        TransactionBoundary thatBaiXacNhanGiaoDich = new TransactionBoundary() {
             @Override public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 operation.get();return KetQua.failure("COMMIT_FAILED","Rollback");
             }
         };
-        var result = new TransferLuotKhamHandler(visitRepository,roomRepository,failedCommit,auditWritePort)
-                .handle(new TransferLuotKhamCommand(VISIT_ID,TARGET_ROOM_ID,TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,DOCTOR_CONTEXT));
-        assertTrue(result.isFailure());assertEquals(DEPARTMENT_ID,visit.getMaKhoa());assertEquals(CURRENT_ROOM_ID,visit.getMaPhongKham());
-        assertEquals("",visit.getLyDoChuyenTuyen());
+        var ketQua = new TransferLuotKhamHandler(luotKhamKhoLuuTruThanhVien2,phongKhoLuuTruThanhVien,thatBaiXacNhanGiaoDich,congGhiKiemToanThanhVien)
+                .handle(new TransferLuotKhamCommand(MA_LUOT_KHAM,DICH_MA_PHONG,TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,BAC_SI_NGU_CANH));
+        assertTrue(ketQua.isFailure());assertEquals(MA_KHOA,luotKhamThanhVien.getMaKhoa());assertEquals(HIEN_TAI_MA_PHONG,luotKhamThanhVien.getMaPhongKham());
+        assertEquals("",luotKhamThanhVien.getLyDoChuyenTuyen());
     }
 
     private static PhongKham createRoom(int roomId, int facilityId, int departmentId, boolean active) {
@@ -473,22 +473,22 @@ class TransferLuotKhamHandlerTest {
         khoa.setMaCoSo(facilityId);
         khoa.setCoSo(coSo);
 
-        PhongKham room = new PhongKham();
-        room.setId(roomId);
-        room.setMaKhoa(departmentId);
-        room.setKhoa(khoa);
-        room.setHoatDong(active);
-        return room;
+        PhongKham phong2 = new PhongKham();
+        phong2.setId(roomId);
+        phong2.setMaKhoa(departmentId);
+        phong2.setKhoa(khoa);
+        phong2.setHoatDong(active);
+        return phong2;
     }
 
     private static LuotKham createVisit(int visitId, int roomId, TrangThaiLuotKham state) {
         LuotKham v = new LuotKham();
         v.setId(visitId);
-        v.setMaCoSo(FACILITY_ID);
-        v.setMaKhoa(DEPARTMENT_ID);
-        PhongKham originalRoom = createRoom(roomId, FACILITY_ID, DEPARTMENT_ID, true);
-        v.setKhoa(originalRoom.getKhoa());
-        v.setPhongKham(originalRoom);
+        v.setMaCoSo(MA_CO_SO);
+        v.setMaKhoa(MA_KHOA);
+        PhongKham banGocPhong = createRoom(roomId, MA_CO_SO, MA_KHOA, true);
+        v.setKhoa(banGocPhong.getKhoa());
+        v.setPhongKham(banGocPhong);
         v.setMaPhongKham(roomId);
         v.setTrangThai(state);
         v.setLyDoChuyenTuyen("");
@@ -501,7 +501,7 @@ class TransferLuotKhamHandlerTest {
     }
 
     private static <T> T proxy(Class<T> type, Invocation invocation) {
-        Object proxy = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, args) -> {
+        Object doiTuongDaiDien = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, args) -> {
             if (method.getDeclaringClass() == Object.class) {
                 return switch (method.getName()) {
                     case "equals" -> instance == args[0];
@@ -512,6 +512,6 @@ class TransferLuotKhamHandlerTest {
             }
             return invocation.invoke(method.getName(), args);
         });
-        return type.cast(proxy);
+        return type.cast(doiTuongDaiDien);
     }
 }

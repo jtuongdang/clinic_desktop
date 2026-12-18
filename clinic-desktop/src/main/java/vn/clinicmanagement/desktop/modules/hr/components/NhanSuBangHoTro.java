@@ -18,9 +18,9 @@ import java.util.function.Consumer;
  * Tiện ích dùng chung cho các panel con trong phân hệ Quản Lý Nhân Sự.
  */
 public final class NhanSuBangHoTro {
-    public static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    public static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    public static final DecimalFormat MONEY_FMT = new DecimalFormat("#,##0");
+    public static final DateTimeFormatter NGAY_DINH_DANG = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    public static final DateTimeFormatter DINH_DANG_NGAY_GIO = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    public static final DecimalFormat TIEN_DINH_DANG = new DecimalFormat("#,##0");
 
     public enum ViewSection {
         ALL_EMPLOYEES("Danh Sách Nhân Viên"),
@@ -30,35 +30,35 @@ public final class NhanSuBangHoTro {
         ATTENDANCE("Bảng Chấm Công Tháng"),
         PAYROLL("Kỳ Lương & Bảng Lương");
 
-        public final String label;
+        public final String nhanThanhVien;
 
         ViewSection(String label) {
-            this.label = label;
+            this.nhanThanhVien = label;
         }
 
         // Chuyển đối tượng thành chuỗi hiển thị
         @Override
         public String toString() {
-            return label;
+            return nhanThanhVien;
         }
     }
 
     private NhanSuBangHoTro() {}
 
     // Thêm menu mục
-    public static void addMenuItem(JPopupMenu menu, String title, Runnable action) {
-        JMenuItem item = new JMenuItem(title);
-        item.setFont(UngDungPhongChu.BODY);
-        item.addActionListener(e -> action.run());
-        menu.add(item);
+    public static void addMenuItem(JPopupMenu pumNhanSuBangTrinhDon, String title, Runnable action) {
+        JMenuItem mniNhanSuBangPhanTu = new JMenuItem(title);
+        mniNhanSuBangPhanTu.setFont(UngDungPhongChu.THAN);
+        mniNhanSuBangPhanTu.addActionListener(e -> action.run());
+        pumNhanSuBangTrinhDon.add(mniNhanSuBangPhanTu);
     }
 
     // Cuộn tới của
-    public static JScrollPane scrollOf(JTable tbl) {
-        JScrollPane sp = new JScrollPane(tbl);
-        sp.setBorder(BorderFactory.createEmptyBorder());
-        sp.getViewport().setBackground(Color.WHITE);
-        return sp;
+    public static JScrollPane scrollOf(JTable tblNhanSuBangDanhSach2) {
+        JScrollPane scrNhanSuBangVungCuon = new JScrollPane(tblNhanSuBangDanhSach2);
+        scrNhanSuBangVungCuon.setBorder(BorderFactory.createEmptyBorder());
+        scrNhanSuBangVungCuon.getViewport().setBackground(Color.WHITE);
+        return scrNhanSuBangVungCuon;
     }
 
     // Đọc chỉ mô hình dữ liệu
@@ -74,31 +74,31 @@ public final class NhanSuBangHoTro {
 
     // Tạo styled bảng
     public static JTable createStyledTable(DefaultTableModel model) {
-        JTable tbl = new JTable(model);
-        tbl.setRowHeight(25);
-        tbl.setFont(UngDungPhongChu.BODY);
-        tbl.setGridColor(new Color(235, 238, 242));
-        tbl.setShowVerticalLines(false);
-        tbl.setSelectionBackground(new Color(214, 232, 250));
-        tbl.setSelectionForeground(Color.BLACK);
-        tbl.getTableHeader().setFont(UngDungPhongChu.BODY_BOLD);
-        tbl.getTableHeader().setBackground(new Color(240, 244, 248));
-        tbl.getTableHeader().setReorderingAllowed(false);
-        return tbl;
+        JTable tblNhanSuBangDanhSach = new JTable(model);
+        tblNhanSuBangDanhSach.setRowHeight(25);
+        tblNhanSuBangDanhSach.setFont(UngDungPhongChu.THAN);
+        tblNhanSuBangDanhSach.setGridColor(new Color(235, 238, 242));
+        tblNhanSuBangDanhSach.setShowVerticalLines(false);
+        tblNhanSuBangDanhSach.setSelectionBackground(new Color(214, 232, 250));
+        tblNhanSuBangDanhSach.setSelectionForeground(Color.BLACK);
+        tblNhanSuBangDanhSach.getTableHeader().setFont(UngDungPhongChu.THAN_DAM);
+        tblNhanSuBangDanhSach.getTableHeader().setBackground(new Color(240, 244, 248));
+        tblNhanSuBangDanhSach.getTableHeader().setReorderingAllowed(false);
+        return tblNhanSuBangDanhSach;
     }
 
     // Xuất bảng file CSV
-    public static void exportTableCsv(Component parent, JTable target, String fileName, Consumer<String> onStatus) {
-        if (GraphicsEnvironment.isHeadless() || target == null) return;
-        JFileChooser fc = new JFileChooser();
-        fc.setSelectedFile(new File(fileName));
-        if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return;
-        try (var w = Files.newBufferedWriter(fc.getSelectedFile().toPath(), StandardCharsets.UTF_8)) {
+    public static void exportTableCsv(Component parent, JTable tblNhanSuBangDich, String fileName, Consumer<String> onStatus) {
+        if (GraphicsEnvironment.isHeadless() || tblNhanSuBangDich == null) return;
+        JFileChooser fchNhanSuBangFc = new JFileChooser();
+        fchNhanSuBangFc.setSelectedFile(new File(fileName));
+        if (fchNhanSuBangFc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return;
+        try (var w = Files.newBufferedWriter(fchNhanSuBangFc.getSelectedFile().toPath(), StandardCharsets.UTF_8)) {
             w.write('\ufeff');
-            for (int r = -1; r < target.getRowCount(); r++) {
-                for (int c = 0; c < target.getColumnCount(); c++) {
+            for (int r = -1; r < tblNhanSuBangDich.getRowCount(); r++) {
+                for (int c = 0; c < tblNhanSuBangDich.getColumnCount(); c++) {
                     if (c > 0) w.write(',');
-                    String v = Objects.toString(r < 0 ? target.getColumnModel().getColumn(c).getHeaderValue() : target.getValueAt(r, c), "");
+                    String v = Objects.toString(r < 0 ? tblNhanSuBangDich.getColumnModel().getColumn(c).getHeaderValue() : tblNhanSuBangDich.getValueAt(r, c), "");
                     if (v.startsWith("=") || v.startsWith("+") || v.startsWith("-") || v.startsWith("@")) v = "'" + v;
                     w.write("\"" + v.replace("\"", "\"\"") + "\"");
                 }

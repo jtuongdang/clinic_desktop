@@ -1,14 +1,17 @@
 package vn.clinicmanagement.application.reception;
 
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.register.DangKyBienNhan;
+
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
@@ -43,94 +46,94 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RegisterBenhNhanTrungLapCCCDTest {
-    private static final UUID SESSION_ID =
+    private static final UUID MA_PHIEN =
             UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
-    private static final PhanQuyenNguCanh CONTEXT =
-            new PhanQuyenNguCanh(1, 31, "RECEPTIONIST", 1, 2, SESSION_ID);
+    private static final PhanQuyenNguCanh NGU_CANH =
+            new PhanQuyenNguCanh(1, 31, "RECEPTIONIST", 1, 2, MA_PHIEN);
 
     @Test
     void duplicateDuringPatientInsertReturnsGuidanceAndRollsBackBeforeInsuranceOrVisit() {
-        AtomicInteger insuranceCalls = new AtomicInteger();
-        AtomicInteger visitCalls = new AtomicInteger();
-        AtomicInteger patientInsertCalls = new AtomicInteger();
+        AtomicInteger baoHiemCacLanGoi = new AtomicInteger();
+        AtomicInteger luotKhamCacLanGoi = new AtomicInteger();
+        AtomicInteger benhNhanChenCacLanGoi = new AtomicInteger();
 
-        IBenhNhanRepository patients = proxy(IBenhNhanRepository.class, (method, args) -> {
+        IBenhNhanRepository cacBenhNhan = proxy(IBenhNhanRepository.class, (method, args) -> {
             if (method.equals("getByCCCDInScope")) return Optional.empty();
             if (method.equals("add")) {
-                patientInsertCalls.incrementAndGet();
+                benhNhanChenCacLanGoi.incrementAndGet();
                 throw new BenhNhanDinhDanhXungDotNgoaiLe();
             }
             return defaultValue(method);
         });
-        IBaoHiemRepository insurance = proxy(IBaoHiemRepository.class, (method, args) -> {
-            insuranceCalls.incrementAndGet();
+        IBaoHiemRepository baoHiem = proxy(IBaoHiemRepository.class, (method, args) -> {
+            baoHiemCacLanGoi.incrementAndGet();
             return defaultValue(method);
         });
-        IPhongKhamRepository rooms = proxy(IPhongKhamRepository.class, (method, args) -> {
+        IPhongKhamRepository cacPhong = proxy(IPhongKhamRepository.class, (method, args) -> {
             if (method.equals("getById")) return Optional.of(activeRoom());
             return defaultValue(method);
         });
-        TiepDonHangDoiConnection queue = proxy(TiepDonHangDoiConnection.class, (method, args) -> {
-            if (method.equals("registerVisit")) visitCalls.incrementAndGet();
+        TiepDonHangDoiConnection hangDoi = proxy(TiepDonHangDoiConnection.class, (method, args) -> {
+            if (method.equals("registerVisit")) luotKhamCacLanGoi.incrementAndGet();
             return method.equals("getQueue") || method.equals("getRoomSummaries") ? List.of() : defaultValue(method);
         });
-        AtomicInteger rollbackCalls = new AtomicInteger();
-        TransactionBoundary transactions = new TransactionBoundary() {
+        AtomicInteger hoanTacCacLanGoi = new AtomicInteger();
+        TransactionBoundary quanLyGiaoDich = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
-                KetQua<T> result = operation.get();
-                if (result.isFailure()) rollbackCalls.incrementAndGet();
-                return result;
+                KetQua<T> ketQua = operation.get();
+                if (ketQua.isFailure()) hoanTacCacLanGoi.incrementAndGet();
+                return ketQua;
             }
         };
-        IBenhNhanCoSoRepository patientFacilities = proxy(IBenhNhanCoSoRepository.class,
+        IBenhNhanCoSoRepository benhNhanCacCoSo = proxy(IBenhNhanCoSoRepository.class,
                 (method, args) -> method.equals("ensureActiveLink") ? true : defaultValue(method));
-        RegisterBenhNhanHandler handler = new RegisterBenhNhanHandler(patients, patientFacilities, insurance, rooms,
-                queue, transactions, noOpAudit(), authorizationService(),
+        RegisterBenhNhanHandler boXuLy = new RegisterBenhNhanHandler(cacBenhNhan, benhNhanCacCoSo, baoHiem, cacPhong,
+                hangDoi, quanLyGiaoDich, noOpAudit(), authorizationService(),
                 proxy(vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository.class, (method, args) -> {
-                    var service = new vn.clinicmanagement.domain.service.DanhMucDichVu(); service.setId(11);
-                    service.setLoaiDichVu(vn.clinicmanagement.domain.common.enums.LoaiDichVu.KHAM); service.setHoatDong(true);
-                    return method.equals("getDichVuById") ? Optional.of(service) : defaultValue(method);
+                    var dichVu = new vn.clinicmanagement.domain.service.DanhMucDichVu(); dichVu.setId(11);
+                    dichVu.setLoaiDichVu(vn.clinicmanagement.domain.common.enums.LoaiDichVu.KHAM); dichVu.setHoatDong(true);
+                    return method.equals("getDichVuById") ? Optional.of(dichVu) : defaultValue(method);
                 }));
 
-        BenhNhan patient = new BenhNhan();
-        patient.setHo("Nguyen");
-        patient.setTen("Synthetic");
-        patient.setNgaySinh(LocalDate.of(1990, 1, 1));
-        patient.setSoCCCD("synthetic-cccd");
-        BaoHiem card = new BaoHiem();
-        card.setSoBaoHiem("synthetic-insurance");
-        card.setNgayHetHan(LocalDate.of(2030, 1, 1));
-        RegisterBenhNhanCommand command = new RegisterBenhNhanCommand(patient, card, 3, 11,
-                "Khám bệnh", "Synthetic test", DoiTuongKham.BHYT, false, 1, CONTEXT,
-                new KiemToanTacNhanNguCanh(1, 31, "RECEPTIONIST", 1, 2, "test-station", SESSION_ID));
+        BenhNhan benhNhan = new BenhNhan();
+        benhNhan.setHo("Nguyen");
+        benhNhan.setTen("Synthetic");
+        benhNhan.setNgaySinh(LocalDate.of(1990, 1, 1));
+        benhNhan.setSoCCCD("synthetic-cccd");
+        BaoHiem the = new BaoHiem();
+        the.setSoBaoHiem("synthetic-insurance");
+        the.setNgayHetHan(LocalDate.of(2030, 1, 1));
+        RegisterBenhNhanCommand lenh = new RegisterBenhNhanCommand(benhNhan, the, 3, 11,
+                "Khám bệnh", "Synthetic test", DoiTuongKham.BHYT, false, 1, NGU_CANH,
+                new KiemToanTacNhanNguCanh(1, 31, "RECEPTIONIST", 1, 2, "test-station", MA_PHIEN));
 
-        KetQua<DangKyBienNhan> result = handler.handle(command);
+        KetQua<DangKyBienNhan> ketQua = boXuLy.handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("PATIENT_REGISTRATION_FAILED", result.getError().orElseThrow().code());
-        assertFalse(result.getError().orElseThrow().message().toLowerCase().contains("cccd"));
-        assertEquals(1, patientInsertCalls.get());
-        assertEquals(1, rollbackCalls.get());
-        assertEquals(0, insuranceCalls.get());
-        assertEquals(0, visitCalls.get());
-        assertFalse(result.getError().orElseThrow().message().contains("synthetic-cccd"));
+        assertTrue(ketQua.isFailure());
+        assertEquals("PATIENT_REGISTRATION_FAILED", ketQua.getError().orElseThrow().ma());
+        assertFalse(ketQua.getError().orElseThrow().thongDiep().toLowerCase().contains("cccd"));
+        assertEquals(1, benhNhanChenCacLanGoi.get());
+        assertEquals(1, hoanTacCacLanGoi.get());
+        assertEquals(0, baoHiemCacLanGoi.get());
+        assertEquals(0, luotKhamCacLanGoi.get());
+        assertFalse(ketQua.getError().orElseThrow().thongDiep().contains("synthetic-cccd"));
     }
 
     private static PhanQuyenDichVu authorizationService() {
-        NhanVien employee = new NhanVien();
-        employee.setId(CONTEXT.employeeId());
-        VaiTro role = new VaiTro();
-        role.setId(CONTEXT.roleId());
-        role.setTenVaiTro(CONTEXT.roleCode());
-        INhanVienRepository employeeRepository = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
-            case "getById" -> Optional.of(employee);
-            case "getAssignedRoles" -> List.of(role);
+        NhanVien nhanVien = new NhanVien();
+        nhanVien.setId(NGU_CANH.idNhanVien());
+        VaiTro vaiTro = new VaiTro();
+        vaiTro.setId(NGU_CANH.idVaiTro());
+        vaiTro.setTenVaiTro(NGU_CANH.maVaiTro());
+        INhanVienRepository nhanVienKhoLuuTru = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
+            case "getById" -> Optional.of(nhanVien);
+            case "getAssignedRoles" -> List.of(vaiTro);
             case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(
                     1, "Synthetic facility", 2, "Synthetic department"));
             default -> defaultValue(method);
         });
-        IHeThongRepository systemRepository = new IHeThongRepository() {
+        IHeThongRepository heThongKhoLuuTru = new IHeThongRepository() {
             @Override
             public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
                 return List.of(permission("PATIENT", HanhDongQuyen.TAO),
@@ -138,49 +141,49 @@ class RegisterBenhNhanTrungLapCCCDTest {
             }
             @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
         };
-        HoatDongPhienConnection activeSessionPort = id -> Optional.of(new HoatDongPhienConnection.ActiveSession(
-                id, CONTEXT.employeeId(), CONTEXT.roleId(), CONTEXT.roleCode(),
-                CONTEXT.facilityId(), CONTEXT.departmentId(), true, true, true));
-        return new PhanQuyenDichVu(activeSessionPort, employeeRepository, systemRepository);
+        HoatDongPhienConnection congHoatDongPhien = id -> Optional.of(new HoatDongPhienConnection.ActiveSession(
+                id, NGU_CANH.idNhanVien(), NGU_CANH.idVaiTro(), NGU_CANH.maVaiTro(),
+                NGU_CANH.idCoSo(), NGU_CANH.idKhoa(), true, true, true));
+        return new PhanQuyenDichVu(congHoatDongPhien, nhanVienKhoLuuTru, heThongKhoLuuTru);
     }
 
     private static KiemToanWriteConnection noOpAudit() {
         return new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu entry) {}
+            @Override public void appendInCurrentTransaction(vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu entry) {}
+            @Override public void appendIndependently(vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu entry) {}
             @Override public void appendMedicalRecordInCurrentTransaction(
-                    vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu entry) {}
+                    vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu entry) {}
             @Override public void appendMedicalRecordIndependently(
-                    vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu entry) {}
+                    vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu entry) {}
         };
     }
 
     private static MaTranPhanQuyen permission(String module, HanhDongQuyen action) {
-        MaTranPhanQuyen permission = new MaTranPhanQuyen();
-        permission.setId(1);
-        permission.setMaVaiTro(CONTEXT.roleId());
-        permission.setPhanHe(module);
-        permission.setHanhDong(action);
-        permission.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
-        permission.setDuocPhep(true);
-        return permission;
+        MaTranPhanQuyen quyen = new MaTranPhanQuyen();
+        quyen.setId(1);
+        quyen.setMaVaiTro(NGU_CANH.idVaiTro());
+        quyen.setPhanHe(module);
+        quyen.setHanhDong(action);
+        quyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+        quyen.setDuocPhep(true);
+        return quyen;
     }
 
     private static PhongKham activeRoom() {
-        CoSo facility = new CoSo();
-        facility.setId(1);
-        Khoa department = new Khoa();
-        department.setId(2);
-        department.setCoSo(facility);
-        PhongKham room = new PhongKham();
-        room.setId(3);
-        room.setMaKhoa(2);
-        room.setKhoa(department);
-        return room;
+        CoSo coSo = new CoSo();
+        coSo.setId(1);
+        Khoa khoa = new Khoa();
+        khoa.setId(2);
+        khoa.setCoSo(coSo);
+        PhongKham phong = new PhongKham();
+        phong.setId(3);
+        phong.setMaKhoa(2);
+        phong.setKhoa(khoa);
+        return phong;
     }
 
     private static <T> T proxy(Class<T> type, Invocation invocation) {
-        Object proxy = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, args) -> {
+        Object doiTuongDaiDien = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, args) -> {
             if (method.getDeclaringClass() == Object.class) {
                 return switch (method.getName()) {
                     case "equals" -> instance == args[0];
@@ -191,7 +194,7 @@ class RegisterBenhNhanTrungLapCCCDTest {
             }
             return invocation.invoke(method.getName(), args);
         });
-        return type.cast(proxy);
+        return type.cast(doiTuongDaiDien);
     }
 
     private static Object defaultValue(String method) {

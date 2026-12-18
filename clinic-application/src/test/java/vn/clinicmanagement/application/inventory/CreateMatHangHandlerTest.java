@@ -1,12 +1,20 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+
 import vn.clinicmanagement.application.inventory.create.CreateMatHangBienNhan;
 import vn.clinicmanagement.application.inventory.create.CreateMatHangCommand;
 import vn.clinicmanagement.application.inventory.create.CreateMatHangHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
@@ -22,8 +30,8 @@ import java.lang.reflect.Proxy;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CreateMatHangHandlerTest {
-    private static final UUID SESSION_ID = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
-    private static final UUID CORRELATION_ID = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
+    private static final UUID MA_PHIEN = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
+    private static final UUID MA_LIEN_KET = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
 
     @Test
     void createsItemForAdminAndAuditsIndependently() {
@@ -37,132 +45,132 @@ class CreateMatHangHandlerTest {
 
     @Test
     void rejectsNullOrBlankRequiredFieldsBeforeRepositoryOrTransaction() {
-        Fixture fixture = new Fixture();
-        CreateMatHangCommand[] commands = {
+        Fixture duLieuKiemThu = new Fixture();
+        CreateMatHangCommand[] cacLenh = {
                 null,
-                fixture.command(null, "Synthetic item", "EA", "ADMIN"),
-                fixture.command("   ", "Synthetic item", "EA", "ADMIN"),
-                fixture.command("SYN-ITEM", null, "EA", "ADMIN"),
-                fixture.command("SYN-ITEM", "  ", "EA", "ADMIN"),
-                fixture.command("SYN-ITEM", "Synthetic item", null, "ADMIN"),
-                fixture.command("SYN-ITEM", "Synthetic item", " ", "ADMIN")
+                duLieuKiemThu.command(null, "Synthetic item", "EA", "ADMIN"),
+                duLieuKiemThu.command("   ", "Synthetic item", "EA", "ADMIN"),
+                duLieuKiemThu.command("SYN-ITEM", null, "EA", "ADMIN"),
+                duLieuKiemThu.command("SYN-ITEM", "  ", "EA", "ADMIN"),
+                duLieuKiemThu.command("SYN-ITEM", "Synthetic item", null, "ADMIN"),
+                duLieuKiemThu.command("SYN-ITEM", "Synthetic item", " ", "ADMIN")
         };
 
-        for (CreateMatHangCommand command : commands) {
-            KetQua<CreateMatHangBienNhan> result = fixture.handler().handle(command);
-            assertFailure(result, "VALIDATION_ERROR", "Thông tin danh mục không hợp lệ.");
+        for (CreateMatHangCommand lenh : cacLenh) {
+            KetQua<CreateMatHangBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
+            assertFailure(ketQua, "VALIDATION_ERROR", "Thông tin danh mục không hợp lệ.");
         }
 
-        assertEquals(0, fixture.transactions.calls);
-        assertEquals(0, fixture.codeLookups);
-        assertNull(fixture.saved);
-        assertNull(fixture.audit.entry);
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(0, duLieuKiemThu.maCacLanTraCuu);
+        assertNull(duLieuKiemThu.daLuuThanhVien);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void rejectsDuplicateItemCodeWithoutSaving() {
-        Fixture fixture = new Fixture();
-        fixture.existingItem = new MatHang();
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.hienCoPhanTu = new MatHang();
 
-        KetQua<CreateMatHangBienNhan> result = fixture.handler().handle(fixture.command());
+        KetQua<CreateMatHangBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command());
 
-        assertFailure(result, "DUPLICATE_CODE", "Mã hàng đã tồn tại trên hệ thống.");
-        assertEquals("SYN-ITEM", fixture.lookedUpCode);
-        assertEquals(1, fixture.codeLookups);
-        assertEquals(0, fixture.transactions.calls);
-        assertNull(fixture.saved);
-        assertNull(fixture.audit.entry);
+        assertFailure(ketQua, "DUPLICATE_CODE", "Mã hàng đã tồn tại trên hệ thống.");
+        assertEquals("SYN-ITEM", duLieuKiemThu.maDaTraCuu);
+        assertEquals(1, duLieuKiemThu.maCacLanTraCuu);
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertNull(duLieuKiemThu.daLuuThanhVien);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void deniesDoctorAndReceptionistAndWritesForbiddenAudit() {
-        for (String role : new String[]{"DOCTOR", "RECEPTIONIST"}) {
-            Fixture fixture = new Fixture();
+        for (String vaiTro : new String[]{"DOCTOR", "RECEPTIONIST"}) {
+            Fixture duLieuKiemThu = new Fixture();
 
-            KetQua<CreateMatHangBienNhan> result = fixture.handler().handle(fixture.command(role));
+            KetQua<CreateMatHangBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command(vaiTro));
 
-            assertFailure(result, "AUTHORIZATION_DENIED",
+            assertFailure(ketQua, "AUTHORIZATION_DENIED",
                     "Không được phép tạo danh mục hàng hóa trong phiên hiện tại.");
-            assertEquals(0, fixture.codeLookups);
-            assertEquals(0, fixture.transactions.calls);
-            assertNull(fixture.saved);
-            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, fixture.audit.entry.actionCode());
-            assertEquals(KiemToanKetQua.DENIED, fixture.audit.entry.outcome());
-            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, fixture.audit.entry.reasonCode());
+            assertEquals(0, duLieuKiemThu.maCacLanTraCuu);
+            assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+            assertNull(duLieuKiemThu.daLuuThanhVien);
+            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+            assertEquals(KiemToanKetQua.DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.ketQua());
+            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maLyDo());
         }
     }
 
     private static void assertItemCreated(String role) {
-        Fixture fixture = new Fixture();
+        Fixture duLieuKiemThu = new Fixture();
 
-        KetQua<CreateMatHangBienNhan> result = fixture.handler().handle(fixture.command(role));
+        KetQua<CreateMatHangBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command(role));
 
-        assertTrue(result.isSuccess());
-        assertEquals(new CreateMatHangBienNhan(91, "SYN-ITEM", "Synthetic item"), result.valueOrThrow());
-        assertEquals("SYN-ITEM", fixture.saved.getMaItem());
-        assertEquals("Synthetic item", fixture.saved.getTenItem());
-        assertEquals(LoaiMatHang.THUOC, fixture.saved.getLoaiItem());
-        assertEquals("Synthetic ingredient", fixture.saved.getHoatChat());
-        assertEquals("10 mg", fixture.saved.getHamLuong());
-        assertEquals("EA", fixture.saved.getDonViCoBan());
-        assertEquals("Box of 10", fixture.saved.getQuyCachDongGoi());
-        assertEquals(new BigDecimal("2.50"), fixture.saved.getGiaNhapMacDinh());
-        assertEquals(new BigDecimal("3.75"), fixture.saved.getGiaBanMacDinh());
-        assertEquals(new BigDecimal("2"), fixture.saved.getTonToiThieu());
-        assertEquals(new BigDecimal("200"), fixture.saved.getTonToiDa());
-        assertEquals("Tablet", fixture.saved.getDangBaoChe());
-        assertEquals("Synthetic country", fixture.saved.getNuocSanXuat());
-        assertEquals("Synthetic manufacturer", fixture.saved.getHangSanXuat());
-        assertEquals("REG-SYN-01", fixture.saved.getSoDangKy());
-        assertEquals(1, fixture.transactions.calls);
-        assertEquals(1, fixture.codeLookups);
-        assertEquals(KiemToanHanhDongMa.INV_ITEM_CREATED, fixture.audit.entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.ITEM, fixture.audit.entry.resourceType());
-        assertEquals(91, fixture.audit.entry.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, fixture.audit.entry.outcome());
-        assertEquals(1, fixture.audit.independentWrites);
-        assertEquals(0, fixture.audit.inTransactionWrites);
+        assertTrue(ketQua.isSuccess());
+        assertEquals(new CreateMatHangBienNhan(91, "SYN-ITEM", "Synthetic item"), ketQua.valueOrThrow());
+        assertEquals("SYN-ITEM", duLieuKiemThu.daLuuThanhVien.getMaItem());
+        assertEquals("Synthetic item", duLieuKiemThu.daLuuThanhVien.getTenItem());
+        assertEquals(LoaiMatHang.THUOC, duLieuKiemThu.daLuuThanhVien.getLoaiItem());
+        assertEquals("Synthetic ingredient", duLieuKiemThu.daLuuThanhVien.getHoatChat());
+        assertEquals("10 mg", duLieuKiemThu.daLuuThanhVien.getHamLuong());
+        assertEquals("EA", duLieuKiemThu.daLuuThanhVien.getDonViCoBan());
+        assertEquals("Box of 10", duLieuKiemThu.daLuuThanhVien.getQuyCachDongGoi());
+        assertEquals(new BigDecimal("2.50"), duLieuKiemThu.daLuuThanhVien.getGiaNhapMacDinh());
+        assertEquals(new BigDecimal("3.75"), duLieuKiemThu.daLuuThanhVien.getGiaBanMacDinh());
+        assertEquals(new BigDecimal("2"), duLieuKiemThu.daLuuThanhVien.getTonToiThieu());
+        assertEquals(new BigDecimal("200"), duLieuKiemThu.daLuuThanhVien.getTonToiDa());
+        assertEquals("Tablet", duLieuKiemThu.daLuuThanhVien.getDangBaoChe());
+        assertEquals("Synthetic country", duLieuKiemThu.daLuuThanhVien.getNuocSanXuat());
+        assertEquals("Synthetic manufacturer", duLieuKiemThu.daLuuThanhVien.getHangSanXuat());
+        assertEquals("REG-SYN-01", duLieuKiemThu.daLuuThanhVien.getSoDangKy());
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(1, duLieuKiemThu.maCacLanTraCuu);
+        assertEquals(KiemToanHanhDongMa.INV_ITEM_CREATED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.ITEM, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.loaiTaiNguyen());
+        assertEquals(91, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.ketQua());
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
+        assertEquals(0, duLieuKiemThu.kiemToanThanhVien.inGiaoDichCacLanGhi);
     }
 
     private static void assertFailure(KetQua<CreateMatHangBienNhan> result, String code, String message) {
         assertTrue(result.isFailure());
-        assertEquals(code, result.getError().orElseThrow().code());
-        assertEquals(message, result.getError().orElseThrow().message());
+        assertEquals(code, result.getError().orElseThrow().ma());
+        assertEquals(message, result.getError().orElseThrow().thongDiep());
     }
 
     private static PhanQuyenNguCanh context(String role) {
-        return new PhanQuyenNguCanh(17, 4, role, 3, 8, SESSION_ID);
+        return new PhanQuyenNguCanh(17, 4, role, 3, 8, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String role) {
-        return new KiemToanTacNhanNguCanh(17, 4, role, 3, 8, "station-1", CORRELATION_ID);
+        return new KiemToanTacNhanNguCanh(17, 4, role, 3, 8, "station-1", MA_LIEN_KET);
     }
 
     private static final class Fixture {
-        final TransactionFixture transactions = new TransactionFixture();
-        final AuditFixture audit = new AuditFixture(transactions);
-        int codeLookups;
-        String lookedUpCode;
-        MatHang existingItem;
-        MatHang saved;
-        final IKhoRepository inventory = (IKhoRepository) Proxy.newProxyInstance(
+        final TransactionFixture quanLyGiaoDichThanhVien = new TransactionFixture();
+        final AuditFixture kiemToanThanhVien = new AuditFixture(quanLyGiaoDichThanhVien);
+        int maCacLanTraCuu;
+        String maDaTraCuu;
+        MatHang hienCoPhanTu;
+        MatHang daLuuThanhVien;
+        final IKhoRepository tonKhoThanhVien = (IKhoRepository) Proxy.newProxyInstance(
                 IKhoRepository.class.getClassLoader(), new Class<?>[]{IKhoRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "getItemByCode" -> {
-                        codeLookups++;
-                        lookedUpCode = (String) args[0];
-                        yield Optional.ofNullable(existingItem);
+                        maCacLanTraCuu++;
+                        maDaTraCuu = (String) args[0];
+                        yield Optional.ofNullable(hienCoPhanTu);
                     }
                     case "saveItem" -> {
-                        saved = (MatHang) args[0];
-                        saved.setId(91);
-                        yield saved;
+                        daLuuThanhVien = (MatHang) args[0];
+                        daLuuThanhVien.setId(91);
+                        yield daLuuThanhVien;
                     }
                     default -> null;
                 });
 
         CreateMatHangHandler handler() {
-            return new CreateMatHangHandler(inventory, transactions, audit);
+            return new CreateMatHangHandler(tonKhoThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
         }
 
         CreateMatHangCommand command() {
@@ -182,41 +190,41 @@ class CreateMatHangHandlerTest {
     }
 
     private static final class TransactionFixture implements TransactionBoundary {
-        boolean current;
-        int calls;
+        boolean hienTaiThanhVien2;
+        int cacLanGoiThanhVien;
 
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-            calls++;
-            current = true;
+            cacLanGoiThanhVien++;
+            hienTaiThanhVien2 = true;
             try {
                 return operation.get();
             } finally {
-                current = false;
+                hienTaiThanhVien2 = false;
             }
         }
     }
 
     private static final class AuditFixture implements KiemToanWriteConnection {
-        private final TransactionFixture transactions;
-        int independentWrites;
-        int inTransactionWrites;
-        HeThongKiemToanNhapLieu entry;
+        private final TransactionFixture quanLyGiaoDichThanhVien;
+        int docLapCacLanGhi;
+        int inGiaoDichCacLanGhi;
+        HeThongKiemToanNhapLieu banGhiThanhVien2;
 
         AuditFixture(TransactionFixture transactions) {
-            this.transactions = transactions;
+            this.quanLyGiaoDichThanhVien = transactions;
         }
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
-            inTransactionWrites++;
-            entry = auditEntry;
+            inGiaoDichCacLanGhi++;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
-            independentWrites++;
-            entry = auditEntry;
+            docLapCacLanGhi++;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override

@@ -1,14 +1,14 @@
 package vn.clinicmanagement.application.examination.update;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 
 import java.util.UUID;
 
 public record UpdateEMRLamSangRecordCommand(
-        int visitId,
-        int doctorId,
+        int idLuotKham,
+        int idBacSi,
         String quaTrinhBenhLy,
         String tienSuBanThan,
         String tienSuGiaDinh,
@@ -17,8 +17,8 @@ public record UpdateEMRLamSangRecordCommand(
         String tomTatBenhAn,
         String huongDieuTri,
         String loiDanBacSi,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
 ) implements Command<UpdateEMRLamSangRecordBienNhan> {
 
     public UpdateEMRLamSangRecordCommand(
@@ -36,17 +36,17 @@ public record UpdateEMRLamSangRecordCommand(
     ) {
         this(visitId, doctorId, quaTrinhBenhLy, tienSuBanThan, tienSuGiaDinh,
                 khamToanThan, khamBoPhan, tomTatBenhAn, huongDieuTri, loiDanBacSi,
-                authorizationContext, createAuditActor(authorizationContext));
+                authorizationContext, taoTacNhanKiemToan(authorizationContext));
     }
 
-    private static KiemToanTacNhanNguCanh createAuditActor(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(
-                        context.employeeId(),
-                        context.roleId(),
-                        context.roleCode(),
-                        context.facilityId(),
-                        context.departmentId(),
+                        context.idNhanVien(),
+                        context.idVaiTro(),
+                        context.maVaiTro(),
+                        context.idCoSo(),
+                        context.idKhoa(),
                         null,
                         UUID.randomUUID())
                 : null;

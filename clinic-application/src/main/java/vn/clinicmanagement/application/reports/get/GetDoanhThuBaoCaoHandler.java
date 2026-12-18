@@ -1,13 +1,13 @@
 package vn.clinicmanagement.application.reports.get;
 
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.QueryHandler;
-import vn.clinicmanagement.application.reports.DoanhThuBaoCaoDuLieu;
-import vn.clinicmanagement.application.reports.DoanhThuBaoCaoMatHangDuLieu;
-import vn.clinicmanagement.application.reports.IDoanhThuBaoCaoDuLieuNguon;
+import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoDTO;
+import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoMatHangDTO;
+import vn.clinicmanagement.application.reports.ports.IDoanhThuBaoCaoDuLieuNguon;
 import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuThu;
@@ -27,16 +27,16 @@ import java.util.Set;
  * Xử lý truy vấn báo cáo doanh thu tài chính phòng khám (RPT-01).
  * Thẩm quyền yêu cầu: ADMIN, DIRECTOR, ACCOUNTANT.
  */
-public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuBaoCaoQuery, DoanhThuBaoCaoDuLieu> {
+public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuBaoCaoQuery, DoanhThuBaoCaoDTO> {
 
-    private static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "DIRECTOR", "ACCOUNTANT");
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "DIRECTOR", "ACCOUNTANT");
 
-    private final IDoanhThuBaoCaoDuLieuNguon dataSource;
-    private final KiemToanWriteConnection auditWritePort;
+    private final IDoanhThuBaoCaoDuLieuNguon duLieuNguon;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
 
     public GetDoanhThuBaoCaoHandler(IDoanhThuBaoCaoDuLieuNguon dataSource, KiemToanWriteConnection auditWritePort) {
-        this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
-        this.auditWritePort = auditWritePort;
+        this.duLieuNguon = Objects.requireNonNull(dataSource, "dataSource");
+        this.congGhiKiemToanThanhVien = auditWritePort;
     }
 
     public GetDoanhThuBaoCaoHandler(IDoanhThuBaoCaoDuLieuNguon dataSource) {
@@ -62,9 +62,9 @@ public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuB
     private static IDoanhThuBaoCaoDuLieuNguon fromRepository(IHoaDonRepository invoiceRepository) {
         Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         return (from, to, facId, deptId) -> {
-            List<HoaDon> all = invoiceRepository.getAll();
-            if (all == null) return List.of();
-            return all.stream()
+            List<HoaDon> tatCa = invoiceRepository.getAll();
+            if (tatCa == null) return List.of();
+            return tatCa.stream()
                     .filter(Objects::nonNull)
                     .filter(h -> !h.isDeleted())
                     .filter(h -> h.getTrangThai() != TrangThaiHoaDon.DA_HUY)
@@ -79,129 +79,129 @@ public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuB
     }
 
     @Override
-    public KetQua<DoanhThuBaoCaoDuLieu> handle(GetDoanhThuBaoCaoQuery query) {
+    public KetQua<DoanhThuBaoCaoDTO> handle(GetDoanhThuBaoCaoQuery query) {
         if (query == null) {
             return KetQua.failure("QUERY_INVALID", "Truy vấn báo cáo doanh thu không được để trống.");
         }
 
-        if (!BaoCaoTruyVanHoTro.isRoleAllowed(query.getEffectiveRole(), ALLOWED_ROLES)) {
-            BaoCaoTruyVanHoTro.logAudit(auditWritePort, query.getAuditActorContext(),
+        if (!BaoCaoTruyVanHoTro.vaiTroDuocPhepThucHien(query.getEffectiveRole(), DUOC_PHEP_CAC_VAI_TRO)) {
+            BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                     null, null, KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHZ_DENIED",
                     "Chỉ Quản trị viên (ADMIN), Giám đốc (DIRECTOR) hoặc Kế toán (ACCOUNTANT) mới có quyền xem báo cáo doanh thu.");
         }
 
-        LocalDate fromDate = query.getFromDate() != null ? query.getFromDate() : LocalDate.now().withDayOfMonth(1);
-        LocalDate toDate = query.getToDate() != null ? query.getToDate() : LocalDate.now();
-        if (fromDate.isAfter(toDate)) {
+        LocalDate tuNgay = query.getFromDate() != null ? query.getFromDate() : LocalDate.now().withDayOfMonth(1);
+        LocalDate denNgay = query.getToDate() != null ? query.getToDate() : LocalDate.now();
+        if (tuNgay.isAfter(denNgay)) {
             return KetQua.failure("INVALID_DATE_RANGE", "Từ ngày không được lớn hơn đến ngày.");
         }
 
-        List<HoaDon> invoices;
+        List<HoaDon> cacHoaDon;
         try {
-            invoices = dataSource.getInvoices(fromDate, toDate, query.getFacilityId(), query.getDepartmentId());
-            if (invoices == null) invoices = List.of();
+            cacHoaDon = duLieuNguon.layHoaDonTheoKhoangNgay(tuNgay, denNgay, query.getFacilityId(), query.getDepartmentId());
+            if (cacHoaDon == null) cacHoaDon = List.of();
         } catch (Exception ex) {
             return KetQua.failure("DATA_FETCH_FAILED", "Không thể lấy dữ liệu hóa đơn: " + ex.getMessage());
         }
 
-        BigDecimal totalRevenue = BigDecimal.ZERO;
-        BigDecimal consultationRevenue = BigDecimal.ZERO;
-        BigDecimal paraclinicalRevenue = BigDecimal.ZERO;
-        BigDecimal medicationRevenue = BigDecimal.ZERO;
-        BigDecimal otherRevenue = BigDecimal.ZERO;
+        BigDecimal tongDoanhThu = BigDecimal.ZERO;
+        BigDecimal tuVanDoanhThu = BigDecimal.ZERO;
+        BigDecimal canLamSangDoanhThu = BigDecimal.ZERO;
+        BigDecimal thuocDoanhThu = BigDecimal.ZERO;
+        BigDecimal khacDoanhThu = BigDecimal.ZERO;
 
-        BigDecimal totalInsurance = BigDecimal.ZERO;
-        BigDecimal totalPatient = BigDecimal.ZERO;
-        BigDecimal totalCash = BigDecimal.ZERO;
-        BigDecimal totalTransfer = BigDecimal.ZERO;
-        BigDecimal totalDiscount = BigDecimal.ZERO;
-        BigDecimal totalAdvance = BigDecimal.ZERO;
+        BigDecimal tongBaoHiem = BigDecimal.ZERO;
+        BigDecimal tongBenhNhan = BigDecimal.ZERO;
+        BigDecimal tongTienMat = BigDecimal.ZERO;
+        BigDecimal tongChuyen = BigDecimal.ZERO;
+        BigDecimal tongGiamGia = BigDecimal.ZERO;
+        BigDecimal tongTamUng = BigDecimal.ZERO;
 
-        long consultationCount = 0, paraclinicalCount = 0, medicationCount = 0, otherCount = 0;
-        long paidInvoices = 0;
-        long totalInvoices = invoices.size();
+        long soLuongTuVan = 0, soLuongCanLamSang = 0, soLuongThuoc = 0, soLuongKhac = 0;
+        long daTraCacHoaDon = 0;
+        long tongCacHoaDon = cacHoaDon.size();
 
-        for (HoaDon hd : invoices) {
+        for (HoaDon hd : cacHoaDon) {
             if (hd == null) continue;
-            BigDecimal invoiceTotal = hd.getTongTien() != null ? hd.getTongTien() : BigDecimal.ZERO;
-            totalRevenue = totalRevenue.add(invoiceTotal);
-            if (hd.getSoTienBaoHiemChiTra() != null) totalInsurance = totalInsurance.add(hd.getSoTienBaoHiemChiTra());
-            if (hd.getSoTienBenhNhanChiTra() != null) totalPatient = totalPatient.add(hd.getSoTienBenhNhanChiTra());
-            if (hd.getSoTienGiamGia() != null) totalDiscount = totalDiscount.add(hd.getSoTienGiamGia());
-            if (hd.getSoTienTamUng() != null) totalAdvance = totalAdvance.add(hd.getSoTienTamUng());
-            if (hd.getTrangThai() == TrangThaiHoaDon.DA_THANH_TOAN) paidInvoices++;
+            BigDecimal tongHoaDon = hd.getTongTien() != null ? hd.getTongTien() : BigDecimal.ZERO;
+            tongDoanhThu = tongDoanhThu.add(tongHoaDon);
+            if (hd.getSoTienBaoHiemChiTra() != null) tongBaoHiem = tongBaoHiem.add(hd.getSoTienBaoHiemChiTra());
+            if (hd.getSoTienBenhNhanChiTra() != null) tongBenhNhan = tongBenhNhan.add(hd.getSoTienBenhNhanChiTra());
+            if (hd.getSoTienGiamGia() != null) tongGiamGia = tongGiamGia.add(hd.getSoTienGiamGia());
+            if (hd.getSoTienTamUng() != null) tongTamUng = tongTamUng.add(hd.getSoTienTamUng());
+            if (hd.getTrangThai() == TrangThaiHoaDon.DA_THANH_TOAN) daTraCacHoaDon++;
 
             if (hd.getPhieuThus() != null) {
                 for (PhieuThu pt : hd.getPhieuThus()) {
                     if (pt == null || pt.getSoTien() == null) continue;
                     if (pt.getPhuongThuc() == PhuongThucThanhToan.TIEN_MAT) {
-                        totalCash = totalCash.add(pt.getSoTien());
+                        tongTienMat = tongTienMat.add(pt.getSoTien());
                     } else if (pt.getPhuongThuc() == PhuongThucThanhToan.CHUYEN_KHOAN || pt.getPhuongThuc() == PhuongThucThanhToan.THE) {
-                        totalTransfer = totalTransfer.add(pt.getSoTien());
+                        tongChuyen = tongChuyen.add(pt.getSoTien());
                     }
                 }
             }
 
-            List<ChiTietHoaDon> details = hd.getChiTietHoaDons();
-            if (details != null && !details.isEmpty()) {
-                for (ChiTietHoaDon d : details) {
+            List<ChiTietHoaDon> cacChiTiet = hd.getChiTietHoaDons();
+            if (cacChiTiet != null && !cacChiTiet.isEmpty()) {
+                for (ChiTietHoaDon d : cacChiTiet) {
                     if (d == null) continue;
                     BigDecimal qty = d.getSoLuong() != null ? d.getSoLuong() : BigDecimal.ONE;
-                    BigDecimal price = d.getDonGia() != null ? d.getDonGia() : BigDecimal.ZERO;
-                    BigDecimal lineAmount = qty.multiply(price);
-                    long lineCount = qty.longValue() > 0 ? qty.longValue() : 1;
+                    BigDecimal gia = d.getDonGia() != null ? d.getDonGia() : BigDecimal.ZERO;
+                    BigDecimal soTienDongChiTiet = qty.multiply(gia);
+                    long soLuongDongChiTiet = qty.longValue() > 0 ? qty.longValue() : 1;
 
-                    String type = d.getLoaiDoiTuong() != null ? d.getLoaiDoiTuong().trim().toUpperCase(Locale.ROOT) : "";
+                    String loai = d.getLoaiDoiTuong() != null ? d.getLoaiDoiTuong().trim().toUpperCase(Locale.ROOT) : "";
                     String desc = d.getMoTa() != null ? d.getMoTa().trim().toLowerCase(Locale.ROOT) : "";
 
-                    if (type.contains("KHAM") || type.equals("CONSULTATION") || (type.isBlank() && desc.contains("khám"))) {
-                        consultationRevenue = consultationRevenue.add(lineAmount);
-                        consultationCount += lineCount;
-                    } else if (type.contains("CLS") || type.contains("CAN_LAM_SANG") || type.contains("DICH_VU")
-                            || type.contains("XET_NGHIEM") || type.contains("SIEU_AM") || type.contains("XQUANG")
+                    if (loai.contains("KHAM") || loai.equals("CONSULTATION") || (loai.isBlank() && desc.contains("khám"))) {
+                        tuVanDoanhThu = tuVanDoanhThu.add(soTienDongChiTiet);
+                        soLuongTuVan += soLuongDongChiTiet;
+                    } else if (loai.contains("CLS") || loai.contains("CAN_LAM_SANG") || loai.contains("DICH_VU")
+                            || loai.contains("XET_NGHIEM") || loai.contains("SIEU_AM") || loai.contains("XQUANG")
                             || desc.contains("xét nghiệm") || desc.contains("siêu âm") || desc.contains("chụp")) {
-                        paraclinicalRevenue = paraclinicalRevenue.add(lineAmount);
-                        paraclinicalCount += lineCount;
-                    } else if (type.contains("THUOC") || type.contains("DUOC") || type.contains("MEDICATION")
+                        canLamSangDoanhThu = canLamSangDoanhThu.add(soTienDongChiTiet);
+                        soLuongCanLamSang += soLuongDongChiTiet;
+                    } else if (loai.contains("THUOC") || loai.contains("DUOC") || loai.contains("MEDICATION")
                             || desc.contains("thuốc") || desc.contains("viên") || desc.contains("gói")) {
-                        medicationRevenue = medicationRevenue.add(lineAmount);
-                        medicationCount += lineCount;
+                        thuocDoanhThu = thuocDoanhThu.add(soTienDongChiTiet);
+                        soLuongThuoc += soLuongDongChiTiet;
                     } else {
-                        otherRevenue = otherRevenue.add(lineAmount);
-                        otherCount += lineCount;
+                        khacDoanhThu = khacDoanhThu.add(soTienDongChiTiet);
+                        soLuongKhac += soLuongDongChiTiet;
                     }
                 }
             } else {
-                otherRevenue = otherRevenue.add(invoiceTotal);
-                otherCount++;
+                khacDoanhThu = khacDoanhThu.add(tongHoaDon);
+                soLuongKhac++;
             }
         }
 
-        List<DoanhThuBaoCaoMatHangDuLieu> items = new ArrayList<>();
-        items.add(new DoanhThuBaoCaoMatHangDuLieu(1, "Doanh thu dịch vụ khám bệnh", "VNĐ", consultationCount,
-                consultationRevenue, BigDecimal.ZERO, null, BigDecimal.ZERO, consultationRevenue,
-                BaoCaoTruyVanHoTro.calcPercent(consultationRevenue, totalRevenue), "Công khám ban đầu & chuyên khoa"));
-        items.add(new DoanhThuBaoCaoMatHangDuLieu(2, "Doanh thu cận lâm sàng & kỹ thuật", "VNĐ", paraclinicalCount,
-                paraclinicalRevenue, BigDecimal.ZERO, null, BigDecimal.ZERO, paraclinicalRevenue,
-                BaoCaoTruyVanHoTro.calcPercent(paraclinicalRevenue, totalRevenue), "Xét nghiệm, CĐHA, TDCN"));
-        items.add(new DoanhThuBaoCaoMatHangDuLieu(3, "Doanh thu thuốc & vật tư y tế", "VNĐ", medicationCount,
-                medicationRevenue, BigDecimal.ZERO, null, BigDecimal.ZERO, medicationRevenue,
-                BaoCaoTruyVanHoTro.calcPercent(medicationRevenue, totalRevenue), "Dược phẩm bán lẻ & cấp phát ngoại trú"));
-        if (otherRevenue.compareTo(BigDecimal.ZERO) > 0) {
-            items.add(new DoanhThuBaoCaoMatHangDuLieu(4, "Doanh thu dịch vụ khác", "VNĐ", otherCount,
-                    otherRevenue, BigDecimal.ZERO, null, BigDecimal.ZERO, otherRevenue,
-                    BaoCaoTruyVanHoTro.calcPercent(otherRevenue, totalRevenue), "Dịch vụ phát sinh ngoài"));
+        List<DoanhThuBaoCaoMatHangDTO> cacPhanTu = new ArrayList<>();
+        cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(1, "Doanh thu dịch vụ khám bệnh", "VNĐ", soLuongTuVan,
+                tuVanDoanhThu, BigDecimal.ZERO, null, BigDecimal.ZERO, tuVanDoanhThu,
+                BaoCaoTruyVanHoTro.calcPercent(tuVanDoanhThu, tongDoanhThu), "Công khám ban đầu & chuyên khoa"));
+        cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(2, "Doanh thu cận lâm sàng & kỹ thuật", "VNĐ", soLuongCanLamSang,
+                canLamSangDoanhThu, BigDecimal.ZERO, null, BigDecimal.ZERO, canLamSangDoanhThu,
+                BaoCaoTruyVanHoTro.calcPercent(canLamSangDoanhThu, tongDoanhThu), "Xét nghiệm, CĐHA, TDCN"));
+        cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(3, "Doanh thu thuốc & vật tư y tế", "VNĐ", soLuongThuoc,
+                thuocDoanhThu, BigDecimal.ZERO, null, BigDecimal.ZERO, thuocDoanhThu,
+                BaoCaoTruyVanHoTro.calcPercent(thuocDoanhThu, tongDoanhThu), "Dược phẩm bán lẻ & cấp phát ngoại trú"));
+        if (khacDoanhThu.compareTo(BigDecimal.ZERO) > 0) {
+            cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(4, "Doanh thu dịch vụ khác", "VNĐ", soLuongKhac,
+                    khacDoanhThu, BigDecimal.ZERO, null, BigDecimal.ZERO, khacDoanhThu,
+                    BaoCaoTruyVanHoTro.calcPercent(khacDoanhThu, tongDoanhThu), "Dịch vụ phát sinh ngoài"));
         }
-        items.add(new DoanhThuBaoCaoMatHangDuLieu(items.size() + 1, "Tổng doanh thu viện phí", "VNĐ", totalInvoices,
-                totalRevenue, BigDecimal.ZERO, null, totalInsurance, totalPatient, 100.0, "Đã gồm BHYT chi trả và bệnh nhân chi trả"));
+        cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(cacPhanTu.size() + 1, "Tổng doanh thu viện phí", "VNĐ", tongCacHoaDon,
+                tongDoanhThu, BigDecimal.ZERO, null, tongBaoHiem, tongBenhNhan, 100.0, "Đã gồm BHYT chi trả và bệnh nhân chi trả"));
 
-        DoanhThuBaoCaoDuLieu dto = new DoanhThuBaoCaoDuLieu(
-                fromDate, toDate, totalRevenue, consultationRevenue, paraclinicalRevenue, medicationRevenue,
-                otherRevenue, totalInsurance, totalPatient, totalCash, totalTransfer, totalDiscount, totalAdvance,
-                totalInvoices, paidInvoices, items);
+        DoanhThuBaoCaoDTO dto = new DoanhThuBaoCaoDTO(
+                tuNgay, denNgay, tongDoanhThu, tuVanDoanhThu, canLamSangDoanhThu, thuocDoanhThu,
+                khacDoanhThu, tongBaoHiem, tongBenhNhan, tongTienMat, tongChuyen, tongGiamGia, tongTamUng,
+                tongCacHoaDon, daTraCacHoaDon, cacPhanTu);
 
-        BaoCaoTruyVanHoTro.logAudit(auditWritePort, query.getAuditActorContext(),
+        BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                 null, null, KiemToanKetQua.SUCCESS, null);
         return KetQua.success(dto);
     }

@@ -15,19 +15,19 @@ class MainGiaoDienVaCamNhanTest {
 
     @Test
     void rethrowsFatalErrorFromLookAndFeelSetup() {
-        AssertionError expectedFailure = FatalLookAndFeel.FAILURE;
+        AssertionError mongDoiThatBai = FatalLookAndFeel.THAT_BAI;
 
-        AssertionError actualFailure = assertThrows(AssertionError.class,
+        AssertionError thucTeThatBai = assertThrows(AssertionError.class,
                 () -> Main.configureLookAndFeel(FatalLookAndFeel.class.getName()));
 
-        assertSame(expectedFailure, actualFailure);
+        assertSame(mongDoiThatBai, thucTeThatBai);
     }
 
     public static class FatalLookAndFeel {
-        private static final AssertionError FAILURE = new AssertionError("synthetic setup failure");
+        private static final AssertionError THAT_BAI = new AssertionError("synthetic setup failure");
 
         public static void setup() {
-            throw FAILURE;
+            throw THAT_BAI;
         }
     }
 }

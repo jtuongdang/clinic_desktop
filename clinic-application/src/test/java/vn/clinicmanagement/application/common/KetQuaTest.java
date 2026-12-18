@@ -10,62 +10,62 @@ class KetQuaTest {
 
     @Test
     void successWithValueReturnsSuccessfulResultWithValue() {
-        KetQua<String> result = KetQua.success("synthetic-value");
+        KetQua<String> ketQua = KetQua.success("synthetic-value");
 
-        assertTrue(result.isSuccess());
-        assertFalse(result.isFailure());
-        assertEquals(Optional.of("synthetic-value"), result.getValue());
-        assertEquals("synthetic-value", result.valueOrThrow());
-        assertTrue(result.getError().isEmpty());
+        assertTrue(ketQua.isSuccess());
+        assertFalse(ketQua.isFailure());
+        assertEquals(Optional.of("synthetic-value"), ketQua.getValue());
+        assertEquals("synthetic-value", ketQua.valueOrThrow());
+        assertTrue(ketQua.getError().isEmpty());
     }
 
     @Test
     void successWithNullValueReturnsSuccessfulResultWithEmptyOptional() {
-        KetQua<String> result = KetQua.success(null);
+        KetQua<String> ketQua = KetQua.success(null);
 
-        assertTrue(result.isSuccess());
-        assertFalse(result.isFailure());
-        assertTrue(result.getValue().isEmpty());
-        assertNull(result.valueOrThrow());
-        assertTrue(result.getError().isEmpty());
+        assertTrue(ketQua.isSuccess());
+        assertFalse(ketQua.isFailure());
+        assertTrue(ketQua.getValue().isEmpty());
+        assertNull(ketQua.valueOrThrow());
+        assertTrue(ketQua.getError().isEmpty());
     }
 
     @Test
     void failureWithCodeAndMessageReturnsFailureResultWithExpectedError() {
-        KetQua<Integer> result = KetQua.failure("INVALID_INPUT", "Synthetic input error description");
+        KetQua<Integer> ketQua = KetQua.failure("INVALID_INPUT", "Synthetic input error description");
 
-        assertFalse(result.isSuccess());
-        assertTrue(result.isFailure());
-        assertTrue(result.getValue().isEmpty());
-        assertTrue(result.getError().isPresent());
+        assertFalse(ketQua.isSuccess());
+        assertTrue(ketQua.isFailure());
+        assertTrue(ketQua.getValue().isEmpty());
+        assertTrue(ketQua.getError().isPresent());
 
-        KetQua.ApplicationError error = result.getError().get();
-        assertEquals("INVALID_INPUT", error.code());
-        assertEquals("Synthetic input error description", error.message());
+        KetQua.ApplicationError loi = ketQua.getError().get();
+        assertEquals("INVALID_INPUT", loi.ma());
+        assertEquals("Synthetic input error description", loi.thongDiep());
     }
 
     @Test
     void failureMatchesApplicationErrorRecord() {
-        KetQua.ApplicationError expectedError = new KetQua.ApplicationError("ROOM_CATALOG_FAILED", "Không thể tải danh sách phòng khám.");
-        KetQua<String> result = KetQua.failure("ROOM_CATALOG_FAILED", "Không thể tải danh sách phòng khám.");
+        KetQua.ApplicationError mongDoiLoi = new KetQua.ApplicationError("ROOM_CATALOG_FAILED", "Không thể tải danh sách phòng khám.");
+        KetQua<String> ketQua = KetQua.failure("ROOM_CATALOG_FAILED", "Không thể tải danh sách phòng khám.");
 
-        assertTrue(result.isFailure());
-        assertEquals(expectedError, result.getError().orElseThrow());
+        assertTrue(ketQua.isFailure());
+        assertEquals(mongDoiLoi, ketQua.getError().orElseThrow());
     }
 
     @Test
     void valueOrThrowOnFailureThrowsIllegalStateExceptionWithCodeAndMessage() {
-        KetQua<String> result = KetQua.failure("ACCESS_DENIED", "Permission missing");
+        KetQua<String> ketQua = KetQua.failure("ACCESS_DENIED", "Permission missing");
 
-        IllegalStateException exception = assertThrows(IllegalStateException.class, result::valueOrThrow);
-        assertEquals("ACCESS_DENIED: Permission missing", exception.getMessage());
+        IllegalStateException ngoaiLe = assertThrows(IllegalStateException.class, ketQua::valueOrThrow);
+        assertEquals("ACCESS_DENIED: Permission missing", ngoaiLe.getMessage());
     }
 
     @Test
     void applicationErrorRecordValidatesNonNullCodeAndMessage() {
-        KetQua.ApplicationError error = new KetQua.ApplicationError("CODE_01", "Valid message");
-        assertEquals("CODE_01", error.code());
-        assertEquals("Valid message", error.message());
+        KetQua.ApplicationError loi = new KetQua.ApplicationError("CODE_01", "Valid message");
+        assertEquals("CODE_01", loi.ma());
+        assertEquals("Valid message", loi.thongDiep());
 
         assertThrows(NullPointerException.class, () -> new KetQua.ApplicationError(null, "Valid message"));
         assertThrows(NullPointerException.class, () -> new KetQua.ApplicationError("CODE_01", null));

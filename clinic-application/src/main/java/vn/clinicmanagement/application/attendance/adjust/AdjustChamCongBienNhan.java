@@ -9,25 +9,25 @@ import java.time.LocalDateTime;
  * Biên lai xác nhận kết quả điều chỉnh chấm công.
  */
 public record AdjustChamCongBienNhan(
-        int attendanceId,
+        int idChamCong,
         int maLichLamViec,
-        LocalDateTime checkInTime,
-        LocalDateTime checkOutTime,
+        LocalDateTime gioVao,
+        LocalDateTime gioRa,
         BigDecimal soGioLam,
         BigDecimal soGioDiMuon,
         BigDecimal soGioVeSom,
         TrangThaiChamCong trangThai,
-        String reason,
-        LocalDateTime adjustedAt
+        String lyDo,
+        LocalDateTime thoiDiemDieuChinh
 ) {
-    public int getAttendanceId() { return attendanceId; }
+    public int getAttendanceId() { return idChamCong; }
     public int getMaLichLamViec() { return maLichLamViec; }
-    public LocalDateTime getCheckInTime() { return checkInTime; }
-    public LocalDateTime getCheckOutTime() { return checkOutTime; }
+    public LocalDateTime getCheckInTime() { return gioVao; }
+    public LocalDateTime getCheckOutTime() { return gioRa; }
     public BigDecimal getSoGioLam() { return soGioLam; }
     public BigDecimal getSoGioDiMuon() { return soGioDiMuon; }
     public BigDecimal getSoGioVeSom() { return soGioVeSom; }
     public TrangThaiChamCong getTrangThai() { return trangThai; }
-    public String getReason() { return reason; }
-    public LocalDateTime getAdjustedAt() { return adjustedAt; }
+    public String getReason() { return lyDo; }
+    public LocalDateTime getAdjustedAt() { return thoiDiemDieuChinh; }
 }

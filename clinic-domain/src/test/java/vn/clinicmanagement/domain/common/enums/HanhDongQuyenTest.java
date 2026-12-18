@@ -18,8 +18,8 @@ class HanhDongQuyenTest {
         assertEquals(8, HanhDongQuyen.MO_KHOA_EMR.getValue());
         assertEquals(9, HanhDongQuyen.AUDIT_READ.getValue());
 
-        for (HanhDongQuyen action : HanhDongQuyen.values()) {
-            assertEquals(action, HanhDongQuyen.fromValue(action.getValue()));
+        for (HanhDongQuyen hanhDong : HanhDongQuyen.values()) {
+            assertEquals(hanhDong, HanhDongQuyen.fromValue(hanhDong.getValue()));
         }
     }
 }

@@ -41,47 +41,47 @@ public final class DichVuChiDinhDocRepository {
                 WHERE cd.isDeleted=0 AND lk.isDeleted=0 AND lk.maCoSo=?
                   AND dv.loaiDichVu IN ('CDHA','CHAN_DOAN_HINH_ANH','DICH_VU_KY_THUAT')
                 """;
-        var result = new java.util.HashMap<Integer, ImagingInfo>();
-        try (var c = SqlConnection.getConnection(); var ps = c.prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    var birth = rs.getDate("ngaySinh");
-                    var ordered = rs.getTimestamp("thoiGianChiDinh");
-                    var performed = rs.getTimestamp("thoiGianThucHien");
-                    var released = rs.getTimestamp("thoiGianTraKetQua");
-                    result.put(rs.getInt("id"), new ImagingInfo(rs.getString("maBenhNhanFormat"),
-                            rs.getString("gioiTinh"), birth == null ? null : birth.toLocalDate(),
-                            rs.getString("diaChi"), rs.getString("doiTuongKham"), rs.getString("diagnosis"),
-                            rs.getString("maPhieuChiDinh"), rs.getString("soBarcode"),
-                            ordered == null ? null : ordered.toLocalDateTime(),
+        var ketQua2 = new java.util.HashMap<Integer, ImagingInfo>();
+        try (var c = SqlConnection.getConnection(); var lenhTruyVan = c.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    var sinh = ketQuaTruyVan.getDate("ngaySinh");
+                    var daChiDinh = ketQuaTruyVan.getTimestamp("thoiGianChiDinh");
+                    var performed = ketQuaTruyVan.getTimestamp("thoiGianThucHien");
+                    var released = ketQuaTruyVan.getTimestamp("thoiGianTraKetQua");
+                    ketQua2.put(ketQuaTruyVan.getInt("id"), new ImagingInfo(ketQuaTruyVan.getString("maBenhNhanFormat"),
+                            ketQuaTruyVan.getString("gioiTinh"), sinh == null ? null : sinh.toLocalDate(),
+                            ketQuaTruyVan.getString("diaChi"), ketQuaTruyVan.getString("doiTuongKham"), ketQuaTruyVan.getString("diagnosis"),
+                            ketQuaTruyVan.getString("maPhieuChiDinh"), ketQuaTruyVan.getString("soBarcode"),
+                            daChiDinh == null ? null : daChiDinh.toLocalDateTime(),
                             performed == null ? null : performed.toLocalDateTime(),
-                            released == null ? null : released.toLocalDateTime(), rs.getString("tenKhoa"),
-                            rs.getString("tenPhong"), rs.getString("performer"), rs.getBigDecimal("soLuong"),
-                            rs.getString("ketQua"), rs.getString("ketLuan")));
+                            released == null ? null : released.toLocalDateTime(), ketQuaTruyVan.getString("tenKhoa"),
+                            ketQuaTruyVan.getString("tenPhong"), ketQuaTruyVan.getString("performer"), ketQuaTruyVan.getBigDecimal("soLuong"),
+                            ketQuaTruyVan.getString("ketQua"), ketQuaTruyVan.getString("ketLuan")));
                 }
             }
         }
-        return result;
+        return ketQua2;
     }
 
     public static List<DichVu> loadCatalog() throws SQLException {
         List<DichVu> catalog = new ArrayList<>();
-        try (var connection = SqlConnection.getConnection();
-             var statement = connection.prepareStatement(
+        try (var ketNoi = SqlConnection.getConnection();
+             var cauLenh = ketNoi.prepareStatement(
                      "SELECT id, maDichVu, tenDichVu, loaiDichVu, " +
                      "COALESCE(NULLIF(LTRIM(RTRIM(nhomDichVu)), ''), N'Khác') AS nhomDichVu, " +
                      "donGia, giaBHYT, COALESCE(moTa, N'') AS moTa " +
                      "FROM DanhMucDichVu WHERE hoatDong=1 AND isDeleted=0 " +
                      "AND loaiDichVu IN ('XET_NGHIEM','CDHA','CHAN_DOAN_HINH_ANH','DVKHAC','DICH_VU_KY_THUAT') " +
                      "ORDER BY loaiDichVu DESC, nhomDichVu, tenDichVu");
-             var rows = statement.executeQuery()) {
-            while (rows.next()) {
-                BigDecimal price = rows.getBigDecimal("donGia");
-                BigDecimal insurancePrice = rows.getBigDecimal("giaBHYT");
-                catalog.add(new DichVu(rows.getInt("id"), rows.getString("maDichVu"), rows.getString("tenDichVu"),
-                        rows.getString("loaiDichVu"), rows.getString("nhomDichVu"),
-                        price == null ? BigDecimal.ZERO : price, insurancePrice == null ? BigDecimal.ZERO : insurancePrice));
+             var cacDong = cauLenh.executeQuery()) {
+            while (cacDong.next()) {
+                BigDecimal gia = cacDong.getBigDecimal("donGia");
+                BigDecimal giaBaoHiem = cacDong.getBigDecimal("giaBHYT");
+                catalog.add(new DichVu(cacDong.getInt("id"), cacDong.getString("maDichVu"), cacDong.getString("tenDichVu"),
+                        cacDong.getString("loaiDichVu"), cacDong.getString("nhomDichVu"),
+                        gia == null ? BigDecimal.ZERO : gia, giaBaoHiem == null ? BigDecimal.ZERO : giaBaoHiem));
             }
         }
         return catalog;
@@ -91,13 +91,13 @@ public final class DichVuChiDinhDocRepository {
         if (serviceCode == null || serviceCode.isBlank()) {
             return 0;
         }
-        try (var connection = SqlConnection.getConnection();
-             var ps = connection.prepareStatement(
+        try (var ketNoi = SqlConnection.getConnection();
+             var lenhTruyVan = ketNoi.prepareStatement(
                      "SELECT id FROM DanhMucDichVu WHERE maDichVu=? AND hoatDong=1 AND isDeleted=0")) {
-            ps.setString(1, serviceCode);
-            try (var result = ps.executeQuery()) {
-                if (result.next()) {
-                    return result.getInt(1);
+            lenhTruyVan.setString(1, serviceCode);
+            try (var ketQua2 = lenhTruyVan.executeQuery()) {
+                if (ketQua2.next()) {
+                    return ketQua2.getInt(1);
                 }
             }
         } catch (Exception ignored) {
@@ -106,9 +106,9 @@ public final class DichVuChiDinhDocRepository {
     }
 
     public static List<ChiDinh> loadOrders(int facilityId) throws SQLException {
-        List<ChiDinh> orders = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
+        List<ChiDinh> cacChiDinh = new ArrayList<>();
+        try (Connection ketNoi2 = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi2.prepareStatement(
                      "SELECT cd.id, bn.ho + ' ' + bn.ten AS tenBenhNhan, dv.tenDichVu, " +
                      "       ISNULL(nv.ho + ' ' + nv.ten, N'Bác sĩ điều trị') AS bacSiChiDinh, cd.trangThai, " +
                      "       inv.invoiceId, inv.invoiceStatus, inv.remaining " +
@@ -127,15 +127,15 @@ public final class DichVuChiDinhDocRepository {
                      "WHERE cd.isDeleted=0 AND lk.isDeleted=0 AND lk.maCoSo=? " +
                      "AND dv.loaiDichVu IN ('CDHA', 'CHAN_DOAN_HINH_ANH', 'DICH_VU_KY_THUAT') " +
                      "ORDER BY cd.id DESC")) {
-            ps.setInt(1, facilityId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    orders.add(new ChiDinh(rs.getInt("id"), rs.getString("tenBenhNhan"), rs.getString("tenDichVu"),
-                            rs.getString("bacSiChiDinh"), rs.getString("trangThai"), rs.getObject("invoiceId") != null,
-                            rs.getString("invoiceStatus"), rs.getBigDecimal("remaining")));
+            lenhTruyVan.setInt(1, facilityId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacChiDinh.add(new ChiDinh(ketQuaTruyVan.getInt("id"), ketQuaTruyVan.getString("tenBenhNhan"), ketQuaTruyVan.getString("tenDichVu"),
+                            ketQuaTruyVan.getString("bacSiChiDinh"), ketQuaTruyVan.getString("trangThai"), ketQuaTruyVan.getObject("invoiceId") != null,
+                            ketQuaTruyVan.getString("invoiceStatus"), ketQuaTruyVan.getBigDecimal("remaining")));
                 }
             }
         }
-        return orders;
+        return cacChiDinh;
     }
 }

@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.paraclinical.support;
 
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
@@ -23,11 +23,11 @@ public final class XetNghiemDuLieuNguon {
 
     // Tạo mới thành phần
     public static XetNghiemRepository create(boolean databaseBacked, HoatDongPhienConnection activeSessions) {
-        var transactions = new JdbcGiaoDichQuanLy();
-        var connections = new JdbcConnectionProvider(transactions);
-        var authorization = new PhanQuyenDichVu(activeSessions, new NhanVienRepository(connections),
-                new HeThongRepository(connections));
-        return new XetNghiemRepository(databaseBacked, connections, transactions,
-                new PhamViGhiClsRepository(connections, authorization));
+        var quanLyGiaoDich = new JdbcGiaoDichQuanLy();
+        var nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        var phanQuyen = new PhanQuyenDichVu(activeSessions, new NhanVienRepository(nguonKetNoi),
+                new HeThongRepository(nguonKetNoi));
+        return new XetNghiemRepository(databaseBacked, nguonKetNoi, quanLyGiaoDich,
+                new PhamViGhiClsRepository(nguonKetNoi, phanQuyen));
     }
 }

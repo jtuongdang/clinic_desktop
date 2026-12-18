@@ -5,34 +5,34 @@ import java.sql.SQLException;
 
 /** Cho repository mượn connection của transaction hiện tại hoặc một connection độc lập. */
 public final class JdbcConnectionProvider {
-    private final JdbcGiaoDichQuanLy transactions;
+    private final JdbcGiaoDichQuanLy quanLyGiaoDichThanhVien;
 
     public JdbcConnectionProvider(JdbcGiaoDichQuanLy transactions) {
-        this.transactions = transactions;
+        this.quanLyGiaoDichThanhVien = transactions;
     }
 
     public Lease acquire() throws SQLException {
-        Connection transactionConnection = transactions.currentConnection();
-        if (transactionConnection != null) return new Lease(transactionConnection, false);
+        Connection giaoDichKetNoi = quanLyGiaoDichThanhVien.currentConnection();
+        if (giaoDichKetNoi != null) return new Lease(giaoDichKetNoi, false);
         return new Lease(SqlConnection.getConnection(), true);
     }
 
-    public boolean isTransactionActive() { return transactions.currentConnection() != null; }
+    public boolean isTransactionActive() { return quanLyGiaoDichThanhVien.currentConnection() != null; }
 
     public static final class Lease implements AutoCloseable {
-        private final Connection connection;
-        private final boolean owned;
+        private final Connection ketNoiThanhVien;
+        private final boolean thuocSoHuu;
 
         private Lease(Connection connection, boolean owned) {
-            this.connection = connection;
-            this.owned = owned;
+            this.ketNoiThanhVien = connection;
+            this.thuocSoHuu = owned;
         }
 
-        public Connection connection() { return connection; }
+        public Connection connection() { return ketNoiThanhVien; }
 
         @Override
         public void close() throws SQLException {
-            if (owned) connection.close();
+            if (thuocSoHuu) ketNoiThanhVien.close();
         }
     }
 }

@@ -14,35 +14,35 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class QuyenMaTranDiCuKichBanTest {
 
-    private static final String SCRIPT_PATH = "migrations/V7__Harden_Permission_Matrix_Defaults.sql";
+    private static final String DUONG_DAN_KICH_BAN = "migrations/V7__Harden_Permission_Matrix_Defaults.sql";
 
     @Test
     void validatesUnsafeDataBeforeSchemaChangesAndNeverRewritesPermissionRows() throws IOException {
-        String script = readScript();
-        String validationSection = script.substring(0, script.toUpperCase().indexOf("\nGO"));
-        String upperScript = script.toUpperCase();
+        String kichBan = readScript();
+        String kiemTraMuc = kichBan.substring(0, kichBan.toUpperCase().indexOf("\nGO"));
+        String trenKichBan = kichBan.toUpperCase();
 
-        assertTrue(validationSection.contains("phamViDuLieu IS NULL OR phamViDuLieu <> 'KHOA_PHONG'"));
-        assertTrue(validationSection.contains("HAVING COUNT_BIG(*) > 1"));
-        assertTrue(validationSection.indexOf("THROW 51070") < validationSection.indexOf("THROW 51071"));
-        assertTrue(Pattern.compile("(?is)IF EXISTS.*?THROW 51070").matcher(validationSection).find());
-        assertTrue(Pattern.compile("(?is)IF EXISTS.*?THROW 51071").matcher(validationSection).find());
+        assertTrue(kiemTraMuc.contains("phamViDuLieu IS NULL OR phamViDuLieu <> 'KHOA_PHONG'"));
+        assertTrue(kiemTraMuc.contains("HAVING COUNT_BIG(*) > 1"));
+        assertTrue(kiemTraMuc.indexOf("THROW 51070") < kiemTraMuc.indexOf("THROW 51071"));
+        assertTrue(Pattern.compile("(?is)IF EXISTS.*?THROW 51070").matcher(kiemTraMuc).find());
+        assertTrue(Pattern.compile("(?is)IF EXISTS.*?THROW 51071").matcher(kiemTraMuc).find());
 
-        int firstDdl = upperScript.indexOf("ALTER TABLE");
-        assertTrue(firstDdl > validationSection.length(), "All validation must precede schema DDL");
-        assertTrue(!upperScript.contains("INSERT INTO DBO.MATRANPHANQUYEN"));
-        assertTrue(!upperScript.contains("UPDATE DBO.MATRANPHANQUYEN"));
-        assertTrue(!upperScript.contains("DELETE FROM DBO.MATRANPHANQUYEN"));
-        assertTrue(upperScript.contains("CHECK (ISDELETED = 1 OR DUOCPHEP = 0"));
-        assertTrue(upperScript.contains("WHERE ISDELETED = 0"));
-        assertTrue(upperScript.contains("CREATE UNIQUE INDEX UX_MATRANPHANQUYEN_ACTIVE_ROLE_MODULE_ACTION"));
+        int lenhDdlDauTien = trenKichBan.indexOf("ALTER TABLE");
+        assertTrue(lenhDdlDauTien > kiemTraMuc.length(), "All validation must precede schema DDL");
+        assertTrue(!trenKichBan.contains("INSERT INTO DBO.MATRANPHANQUYEN"));
+        assertTrue(!trenKichBan.contains("UPDATE DBO.MATRANPHANQUYEN"));
+        assertTrue(!trenKichBan.contains("DELETE FROM DBO.MATRANPHANQUYEN"));
+        assertTrue(trenKichBan.contains("CHECK (ISDELETED = 1 OR DUOCPHEP = 0"));
+        assertTrue(trenKichBan.contains("WHERE ISDELETED = 0"));
+        assertTrue(trenKichBan.contains("CREATE UNIQUE INDEX UX_MATRANPHANQUYEN_ACTIVE_ROLE_MODULE_ACTION"));
     }
 
     @Test
     void migrationRunnerRegistersPackagedStartupScriptsInOrder() throws ReflectiveOperationException {
-        var field = CoSoDuLieuDiCuChay.class.getDeclaredField("MIGRATION_FILES");
-        field.setAccessible(true);
-        String[] migrationFiles = (String[]) field.get(null);
+        var truong = CoSoDuLieuDiCuChay.class.getDeclaredField("DI_CU_CAC_TEP");
+        truong.setAccessible(true);
+        String[] diCuCacTep = (String[]) truong.get(null);
 
         assertEquals(List.of(
                 "migrations/V1__Initial_Clinic_Schema.sql",
@@ -91,18 +91,19 @@ class QuyenMaTranDiCuKichBanTest {
             "migrations/V47__Separate_Inpatient_Bed_Assignments.sql",
             "migrations/V48__Add_Department_Treatment_Intake.sql",
             "migrations/V49__Grant_Director_Departments_In_Assigned_Facilities.sql",
-            "migrations/V50__Admin_All_Operational_Functions_And_Departments.sql"
-        ), List.of(migrationFiles));
-        for (String migrationFile : migrationFiles) {
-            assertNotNull(CoSoDuLieuDiCuChay.class.getClassLoader().getResource(migrationFile), migrationFile);
+            "migrations/V50__Admin_All_Operational_Functions_And_Departments.sql",
+            "migrations/V51__Retire_Unused_Auto_Logout_Parameter.sql"
+        ), List.of(diCuCacTep));
+        for (String tepDiCu : diCuCacTep) {
+            assertNotNull(CoSoDuLieuDiCuChay.class.getClassLoader().getResource(tepDiCu), tepDiCu);
         }
     }
 
     private static String readScript() throws IOException {
-        try (InputStream input = QuyenMaTranDiCuKichBanTest.class.getClassLoader()
-                .getResourceAsStream(SCRIPT_PATH)) {
-            if (input == null) throw new AssertionError("Missing migration script: " + SCRIPT_PATH);
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        try (InputStream dauVao = QuyenMaTranDiCuKichBanTest.class.getClassLoader()
+                .getResourceAsStream(DUONG_DAN_KICH_BAN)) {
+            if (dauVao == null) throw new AssertionError("Missing migration script: " + DUONG_DAN_KICH_BAN);
+            return new String(dauVao.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 }

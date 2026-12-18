@@ -14,37 +14,37 @@ class PhieuThuTest {
 
     @Test
     void defaultsToCashReceiptWithZeroAmount() {
-        PhieuThu receipt = new PhieuThu();
+        PhieuThu phieuThu = new PhieuThu();
 
-        assertEquals(0, receipt.getMaHoaDon());
-        assertEquals(BigDecimal.ZERO, receipt.getSoTien());
-        assertNotNull(receipt.getNgayThu());
-        assertEquals(PhuongThucThanhToan.TIEN_MAT, receipt.getPhuongThuc());
-        assertEquals(0, receipt.getNguoiThu());
-        assertNull(receipt.getGhiChu());
-        assertNull(receipt.getHoaDon());
+        assertEquals(0, phieuThu.getMaHoaDon());
+        assertEquals(BigDecimal.ZERO, phieuThu.getSoTien());
+        assertNotNull(phieuThu.getNgayThu());
+        assertEquals(PhuongThucThanhToan.TIEN_MAT, phieuThu.getPhuongThuc());
+        assertEquals(0, phieuThu.getNguoiThu());
+        assertNull(phieuThu.getGhiChu());
+        assertNull(phieuThu.getHoaDon());
     }
 
     @Test
     void storesReceiptPropertiesAndInvoiceAssociation() {
-        PhieuThu receipt = new PhieuThu();
-        HoaDon invoice = new HoaDon();
-        LocalDateTime receivedAt = LocalDateTime.of(2026, 11, 7, 10, 15);
+        PhieuThu phieuThu = new PhieuThu();
+        HoaDon hoaDon = new HoaDon();
+        LocalDateTime daNhanTai = LocalDateTime.of(2026, 11, 7, 10, 15);
 
-        receipt.setMaHoaDon(42);
-        receipt.setSoTien(new BigDecimal("275.50"));
-        receipt.setNgayThu(receivedAt);
-        receipt.setPhuongThuc(PhuongThucThanhToan.THE);
-        receipt.setNguoiThu(9);
-        receipt.setGhiChu("Synthetic receipt");
-        receipt.setHoaDon(invoice);
+        phieuThu.setMaHoaDon(42);
+        phieuThu.setSoTien(new BigDecimal("275.50"));
+        phieuThu.setNgayThu(daNhanTai);
+        phieuThu.setPhuongThuc(PhuongThucThanhToan.THE);
+        phieuThu.setNguoiThu(9);
+        phieuThu.setGhiChu("Synthetic receipt");
+        phieuThu.setHoaDon(hoaDon);
 
-        assertEquals(42, receipt.getMaHoaDon());
-        assertEquals(new BigDecimal("275.50"), receipt.getSoTien());
-        assertEquals(receivedAt, receipt.getNgayThu());
-        assertEquals(PhuongThucThanhToan.THE, receipt.getPhuongThuc());
-        assertEquals(9, receipt.getNguoiThu());
-        assertEquals("Synthetic receipt", receipt.getGhiChu());
-        assertEquals(invoice, receipt.getHoaDon());
+        assertEquals(42, phieuThu.getMaHoaDon());
+        assertEquals(new BigDecimal("275.50"), phieuThu.getSoTien());
+        assertEquals(daNhanTai, phieuThu.getNgayThu());
+        assertEquals(PhuongThucThanhToan.THE, phieuThu.getPhuongThuc());
+        assertEquals(9, phieuThu.getNguoiThu());
+        assertEquals("Synthetic receipt", phieuThu.getGhiChu());
+        assertEquals(hoaDon, phieuThu.getHoaDon());
     }
 }

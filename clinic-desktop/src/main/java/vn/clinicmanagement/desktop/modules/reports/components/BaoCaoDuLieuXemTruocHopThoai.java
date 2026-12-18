@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.reports.components;
 import vn.clinicmanagement.infrastructure.persistence.reports.BaoCaoXemTruocRepository;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.application.reports.BaoCaoMau;
+import vn.clinicmanagement.application.reports.print.BaoCaoMau;
 
 import javax.swing.*;
 import javax.swing.border.CompoundBorder;
@@ -25,21 +25,21 @@ import java.util.Objects;
  */
 public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
 
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-    private final BaoCaoMau report;
-    private final JTextField txtFrom = new JTextField(LocalDate.now().minusDays(30).format(DATE_FMT), 10);
-    private final JTextField txtTo = new JTextField(LocalDate.now().format(DATE_FMT), 10);
-    private final JLabel lblCount = new JLabel("Đang tải dữ liệu...");
-    private final DefaultTableModel model = new DefaultTableModel() {
+    private static final DateTimeFormatter NGAY_DINH_DANG = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private final BaoCaoMau baoCaoThanhVien;
+    private final JTextField txtBaoCaoDuLieuTu = new JTextField(LocalDate.now().minusDays(30).format(NGAY_DINH_DANG), 10);
+    private final JTextField txtBaoCaoDuLieuDen = new JTextField(LocalDate.now().format(NGAY_DINH_DANG), 10);
+    private final JLabel lblBaoCaoDuLieuDangTaiDuLieu = new JLabel("Đang tải dữ liệu...");
+    private final DefaultTableModel moHinhThanhVien = new DefaultTableModel() {
         @Override public boolean isCellEditable(int row, int col) { return false; }
     };
-    private final JTable table = new JTable(model);
+    private final JTable tblBaoCaoDuLieu = new JTable(moHinhThanhVien);
 
     public BaoCaoDuLieuXemTruocHopThoai(Window owner, BaoCaoMau report) {
-        super(owner, "Dữ Liệu Báo Cáo: " + report.name(), ModalityType.APPLICATION_MODAL);
-        this.report = report;
+        super(owner, "Dữ Liệu Báo Cáo: " + report.ten(), ModalityType.APPLICATION_MODAL);
+        this.baoCaoThanhVien = report;
         initUI();
-        loadData();
+        taiBaoCaoXemTruocDuLieu();
     }
 
     // Khởi tạo bố cục các thành phần giao diện
@@ -49,113 +49,113 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
         setLayout(new BorderLayout(0, 0));
         getContentPane().setBackground(Color.WHITE);
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
-        top.setBackground(new Color(246, 248, 252));
-        top.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(205, 214, 226)));
+        JPanel pnlBaoCaoDuLieuTren = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
+        pnlBaoCaoDuLieuTren.setBackground(new Color(246, 248, 252));
+        pnlBaoCaoDuLieuTren.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(205, 214, 226)));
 
-        JLabel title = new JLabel(report.name() + (report.reportId().isBlank() ? "" : " (ID: " + report.reportId() + ")"));
-        title.setFont(UngDungPhongChu.BODY_BOLD);
-        title.setForeground(new Color(20, 75, 145));
+        JLabel lblBaoCaoDuLieuTieuDe = new JLabel(baoCaoThanhVien.ten() + (baoCaoThanhVien.maBaoCao().isBlank() ? "" : " (ID: " + baoCaoThanhVien.maBaoCao() + ")"));
+        lblBaoCaoDuLieuTieuDe.setFont(UngDungPhongChu.THAN_DAM);
+        lblBaoCaoDuLieuTieuDe.setForeground(new Color(20, 75, 145));
 
-        JButton btnReload = new JButton("Xem Dữ Liệu");
-        btnReload.setFont(UngDungPhongChu.SMALL_BOLD);
-        btnReload.addActionListener(e -> loadData());
+        JButton btnBaoCaoDuLieuXemDuLieu = new JButton("Xem Dữ Liệu");
+        btnBaoCaoDuLieuXemDuLieu.setFont(UngDungPhongChu.NHO_DAM);
+        btnBaoCaoDuLieuXemDuLieu.addActionListener(e -> taiBaoCaoXemTruocDuLieu());
 
-        JButton btnExport = new JButton("Xuất Excel / CSV");
-        btnExport.setFont(UngDungPhongChu.SMALL_BOLD);
-        btnExport.setForeground(new Color(20, 120, 55));
-        btnExport.addActionListener(e -> exportCsv());
+        JButton btnBaoCaoDuLieuXuatExcelCSV = new JButton("Xuất Excel / CSV");
+        btnBaoCaoDuLieuXuatExcelCSV.setFont(UngDungPhongChu.NHO_DAM);
+        btnBaoCaoDuLieuXuatExcelCSV.setForeground(new Color(20, 120, 55));
+        btnBaoCaoDuLieuXuatExcelCSV.addActionListener(e -> xuatBaoCaoXemTruocCsv());
 
-        top.add(title);
-        top.add(new JLabel("   Từ ngày:"));
-        top.add(txtFrom);
-        top.add(new JLabel("Đến ngày:"));
-        top.add(txtTo);
-        top.add(btnReload);
-        top.add(btnExport);
-        add(top, BorderLayout.NORTH);
+        pnlBaoCaoDuLieuTren.add(lblBaoCaoDuLieuTieuDe);
+        pnlBaoCaoDuLieuTren.add(new JLabel("   Từ ngày:"));
+        pnlBaoCaoDuLieuTren.add(txtBaoCaoDuLieuTu);
+        pnlBaoCaoDuLieuTren.add(new JLabel("Đến ngày:"));
+        pnlBaoCaoDuLieuTren.add(txtBaoCaoDuLieuDen);
+        pnlBaoCaoDuLieuTren.add(btnBaoCaoDuLieuXemDuLieu);
+        pnlBaoCaoDuLieuTren.add(btnBaoCaoDuLieuXuatExcelCSV);
+        add(pnlBaoCaoDuLieuTren, BorderLayout.NORTH);
 
-        table.setRowHeight(24);
-        table.setFont(UngDungPhongChu.BODY);
-        table.getTableHeader().setFont(UngDungPhongChu.BODY_BOLD);
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        tblBaoCaoDuLieu.setRowHeight(24);
+        tblBaoCaoDuLieu.setFont(UngDungPhongChu.THAN);
+        tblBaoCaoDuLieu.getTableHeader().setFont(UngDungPhongChu.THAN_DAM);
+        tblBaoCaoDuLieu.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        add(new JScrollPane(tblBaoCaoDuLieu), BorderLayout.CENTER);
 
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.setBackground(Color.WHITE);
-        bottom.setBorder(new CompoundBorder(
+        JPanel pnlBaoCaoDuLieuDuoi = new JPanel(new BorderLayout());
+        pnlBaoCaoDuLieuDuoi.setBackground(Color.WHITE);
+        pnlBaoCaoDuLieuDuoi.setBorder(new CompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(210, 218, 228)),
                 new EmptyBorder(6, 12, 6, 12)));
-        lblCount.setFont(UngDungPhongChu.SMALL);
-        bottom.add(lblCount, BorderLayout.WEST);
+        lblBaoCaoDuLieuDangTaiDuLieu.setFont(UngDungPhongChu.NHO);
+        pnlBaoCaoDuLieuDuoi.add(lblBaoCaoDuLieuDangTaiDuLieu, BorderLayout.WEST);
 
-        JButton btnClose = new JButton("Đóng");
-        btnClose.setFont(UngDungPhongChu.SMALL);
-        btnClose.addActionListener(e -> dispose());
-        bottom.add(btnClose, BorderLayout.EAST);
-        add(bottom, BorderLayout.SOUTH);
+        JButton btnBaoCaoDuLieuDong = new JButton("Đóng");
+        btnBaoCaoDuLieuDong.setFont(UngDungPhongChu.NHO);
+        btnBaoCaoDuLieuDong.addActionListener(e -> dispose());
+        pnlBaoCaoDuLieuDuoi.add(btnBaoCaoDuLieuDong, BorderLayout.EAST);
+        add(pnlBaoCaoDuLieuDuoi, BorderLayout.SOUTH);
     }
 
     // Tải dữ liệu từ hệ thống lên giao diện
-    private void loadData() {
-        LocalDate fromDate;
-        LocalDate toDate;
+    private void taiBaoCaoXemTruocDuLieu() {
+        LocalDate tuNgay;
+        LocalDate denNgay;
         try {
-            fromDate = LocalDate.parse(txtFrom.getText().trim(), DATE_FMT);
-            toDate = LocalDate.parse(txtTo.getText().trim(), DATE_FMT);
+            tuNgay = LocalDate.parse(txtBaoCaoDuLieuTu.getText().trim(), NGAY_DINH_DANG);
+            denNgay = LocalDate.parse(txtBaoCaoDuLieuDen.getText().trim(), NGAY_DINH_DANG);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Ngày phải có định dạng yyyy-MM-dd.", "Lỗi định dạng", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        lblCount.setText("Đang truy vấn CSDL...");
+        lblBaoCaoDuLieuDangTaiDuLieu.setText("Đang truy vấn CSDL...");
 
         new SwingWorker<Void, Void>() {
-            private String[] columns = {};
-            private java.util.List<Object[]> rows = new java.util.ArrayList<>();
-            private String error;
+            private String[] cacCotThanhVien = {};
+            private java.util.List<Object[]> cacDongThanhVien = new java.util.ArrayList<>();
+            private String loiThanhVien;
 
             @Override protected Void doInBackground() {
                 try {
-                    var data = BaoCaoXemTruocRepository.load(report, fromDate, toDate);
-                    columns = data.columns();
-                    rows = data.rows();
+                    var duLieu = BaoCaoXemTruocRepository.load(baoCaoThanhVien, tuNgay, denNgay);
+                    cacCotThanhVien = duLieu.columns();
+                    cacDongThanhVien = duLieu.rows();
                 } catch (Exception ex) {
-                    error = ex.getMessage();
+                    loiThanhVien = ex.getMessage();
                 }
                 return null;
             }
 
             @Override protected void done() {
-                if (error != null) {
-                    lblCount.setText("Lỗi truy vấn: " + error);
+                if (loiThanhVien != null) {
+                    lblBaoCaoDuLieuDangTaiDuLieu.setText("Lỗi truy vấn: " + loiThanhVien);
                     return;
                 }
-                model.setDataVector(rows.toArray(new Object[0][]), columns);
-                lblCount.setText("Tổng số dòng từ CSDL: " + rows.size());
+                moHinhThanhVien.setDataVector(cacDongThanhVien.toArray(new Object[0][]), cacCotThanhVien);
+                lblBaoCaoDuLieuDangTaiDuLieu.setText("Tổng số dòng từ CSDL: " + cacDongThanhVien.size());
             }
         }.execute();
     }
 
     // Xuất file CSV
-    private void exportCsv() {
-        if (model.getRowCount() == 0) {
+    private void xuatBaoCaoXemTruocCsv() {
+        if (moHinhThanhVien.getRowCount() == 0) {
             JOptionPane.showMessageDialog(this, "Không có dữ liệu để xuất.", "Xuất Báo Cáo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File("baocao-" + report.reportId() + ".csv"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try (var w = Files.newBufferedWriter(chooser.getSelectedFile().toPath(), StandardCharsets.UTF_8)) {
+        JFileChooser fchBaoCaoDuLieuBoChon = new JFileChooser();
+        fchBaoCaoDuLieuBoChon.setSelectedFile(new File("baocao-" + baoCaoThanhVien.maBaoCao() + ".csv"));
+        if (fchBaoCaoDuLieuBoChon.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try (var w = Files.newBufferedWriter(fchBaoCaoDuLieuBoChon.getSelectedFile().toPath(), StandardCharsets.UTF_8)) {
             w.write('\ufeff');
-            for (int c = 0; c < model.getColumnCount(); c++) {
+            for (int c = 0; c < moHinhThanhVien.getColumnCount(); c++) {
                 if (c > 0) w.write(',');
-                w.write(csvCell(model.getColumnName(c)));
+                w.write(csvCell(moHinhThanhVien.getColumnName(c)));
             }
             w.newLine();
-            for (int r = 0; r < model.getRowCount(); r++) {
-                for (int c = 0; c < model.getColumnCount(); c++) {
+            for (int r = 0; r < moHinhThanhVien.getRowCount(); r++) {
+                for (int c = 0; c < moHinhThanhVien.getColumnCount(); c++) {
                     if (c > 0) w.write(',');
-                    w.write(csvCell(Objects.toString(model.getValueAt(r, c), "")));
+                    w.write(csvCell(Objects.toString(moHinhThanhVien.getValueAt(r, c), "")));
                 }
                 w.newLine();
             }

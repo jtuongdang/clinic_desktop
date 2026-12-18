@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.authorization;
 
+import vn.clinicmanagement.application.authorization.model.DaDuyetVaiTroMa;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,11 +24,11 @@ class DaDuyetVaiTroMaTest {
     @Test
     @DisplayName("Private constructor should be private and instantiable via reflection")
     void constructor_isPrivate() throws Exception {
-        Constructor<DaDuyetVaiTroMa> constructor = DaDuyetVaiTroMa.class.getDeclaredConstructor();
-        assertTrue(Modifier.isPrivate(constructor.getModifiers()));
-        constructor.setAccessible(true);
-        DaDuyetVaiTroMa instance = constructor.newInstance();
-        assertNotNull(instance);
+        Constructor<DaDuyetVaiTroMa> hamKhoiTao = DaDuyetVaiTroMa.class.getDeclaredConstructor();
+        assertTrue(Modifier.isPrivate(hamKhoiTao.getModifiers()));
+        hamKhoiTao.setAccessible(true);
+        DaDuyetVaiTroMa theHien = hamKhoiTao.newInstance();
+        assertNotNull(theHien);
     }
 
     @Test
@@ -35,9 +37,9 @@ class DaDuyetVaiTroMaTest {
         Set<String> expected = Set.of(
                 "ADMIN", "DOCTOR", "RECEPTIONIST", "PHARMACIST", "CASHIER", "LAB_TECH"
         );
-        assertEquals(expected, DaDuyetVaiTroMa.ALLOWED);
-        assertEquals(6, DaDuyetVaiTroMa.ALLOWED.size());
-        assertThrows(UnsupportedOperationException.class, () -> DaDuyetVaiTroMa.ALLOWED.add("UNAPPROVED_ROLE"));
+        assertEquals(expected, DaDuyetVaiTroMa.DUOC_PHEP);
+        assertEquals(6, DaDuyetVaiTroMa.DUOC_PHEP.size());
+        assertThrows(UnsupportedOperationException.class, () -> DaDuyetVaiTroMa.DUOC_PHEP.add("UNAPPROVED_ROLE"));
     }
 
     @ParameterizedTest

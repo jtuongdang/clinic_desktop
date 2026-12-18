@@ -7,20 +7,20 @@ public enum TrangThaiDonDatHang {
     HOAN_THANH(4, "Hoàn thành"),
     DA_HUY(5, "Đã hủy");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     TrangThaiDonDatHang(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static TrangThaiDonDatHang fromValue(int value) {
-        for (TrangThaiDonDatHang item : values()) {
-            if (item.value == value) return item;
+        for (TrangThaiDonDatHang phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown TrangThaiDonDatHang value: " + value);
     }

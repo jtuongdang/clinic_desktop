@@ -9,19 +9,19 @@ import java.time.LocalDateTime;
  * Biên lai xác nhận kết quả ghi nhận chấm công.
  */
 public record RecordChamCongBienNhan(
-        int attendanceId,
+        int idChamCong,
         int maLichLamViec,
-        LocalDateTime checkInTime,
-        LocalDateTime checkOutTime,
+        LocalDateTime gioVao,
+        LocalDateTime gioRa,
         BigDecimal soGioLam,
         BigDecimal soGioDiMuon,
         BigDecimal soGioVeSom,
         TrangThaiChamCong trangThai
 ) {
-    public int getAttendanceId() { return attendanceId; }
+    public int getAttendanceId() { return idChamCong; }
     public int getMaLichLamViec() { return maLichLamViec; }
-    public LocalDateTime getCheckInTime() { return checkInTime; }
-    public LocalDateTime getCheckOutTime() { return checkOutTime; }
+    public LocalDateTime getCheckInTime() { return gioVao; }
+    public LocalDateTime getCheckOutTime() { return gioRa; }
     public BigDecimal getSoGioLam() { return soGioLam; }
     public BigDecimal getSoGioDiMuon() { return soGioDiMuon; }
     public BigDecimal getSoGioVeSom() { return soGioVeSom; }

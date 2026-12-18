@@ -5,10 +5,10 @@ import vn.clinicmanagement.desktop.modules.reception.TiepDonSQLMayChuLuuTruTest.
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuery;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
-import vn.clinicmanagement.application.reception.BenhNhanSearchMatHang;
+import vn.clinicmanagement.application.reception.search.BenhNhanSearchMatHang;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.GioiTinh;
@@ -42,148 +42,148 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TiepDonSQLMayChuProcessKhoiDongLaiTest {
-    private static final String OPT_IN_PROPERTY = "clinic.test.sqlserver";
-    private static final String DATABASE_PROPERTY = "clinic.test.sqlserver.databaseName";
-    private static final Pattern SAFE_DATABASE_NAME =
+    private static final String TUY_CHON_IN_THUOC_TINH = "clinic.test.sqlserver";
+    private static final String CSDL_THUOC_TINH = "clinic.test.sqlserver.databaseName";
+    private static final Pattern HOP_LE_TEN_CSDL =
             Pattern.compile("(?:clinic_orchestrator_review_|clinic_test_)[A-Za-z0-9_]+");
-    private static final Pattern DATABASE_NAME_PARAMETER = Pattern.compile("(?i)(databaseName\\s*=)[^;]*");
-    private static final Pattern URL_CREDENTIAL_PARAMETER =
+    private static final Pattern TEN_CSDL_THAM_SO = Pattern.compile("(?i)(databaseName\\s*=)[^;]*");
+    private static final Pattern URL_THONG_TIN_XAC_THUC_THAM_SO =
             Pattern.compile("(?i);\\s*(?:user|username|password)\\s*=[^;]*");
-    private static final String ENV_URL = "DB_URL";
-    private static final String ENV_USERNAME = "DB_USERNAME";
-    private static final String ENV_PASSWORD = "DB_PASSWORD";
-    private static final String ENV_DATABASE = "CLINIC_TEST_DATABASE_NAME";
-    private static final String ENV_CCCD = "CLINIC_TEST_SYNTHETIC_CCCD";
-    private static final String ENV_PATIENT_ID = "CLINIC_TEST_SYNTHETIC_PATIENT_ID";
-    private static final String ENV_CARD_ID = "CLINIC_TEST_SYNTHETIC_CARD_ID";
-    private static final String ENV_VISIT_ID = "CLINIC_TEST_SYNTHETIC_VISIT_ID";
-    private static final String ENV_ACTOR_SCOPE = "CLINIC_TEST_SYNTHETIC_ACTOR_SCOPE";
-    private static final String PROBE_SUCCESS = "RECEPTION_PROBE_OK";
+    private static final String BIEN_MOI_TRUONG_URL = "DB_URL";
+    private static final String BIEN_MOI_TRUONG_TEN_DANG_NHAP = "DB_USERNAME";
+    private static final String BIEN_MOI_TRUONG_MAT_KHAU = "DB_PASSWORD";
+    private static final String BIEN_MOI_TRUONG_CSDL = "CLINIC_TEST_DATABASE_NAME";
+    private static final String BIEN_MOI_TRUONG_CCCD = "CLINIC_TEST_SYNTHETIC_CCCD";
+    private static final String BIEN_MOI_TRUONG_MA_BENH_NHAN = "CLINIC_TEST_SYNTHETIC_PATIENT_ID";
+    private static final String BIEN_MOI_TRUONG_MA_THE = "CLINIC_TEST_SYNTHETIC_CARD_ID";
+    private static final String BIEN_MOI_TRUONG_MA_LUOT_KHAM = "CLINIC_TEST_SYNTHETIC_VISIT_ID";
+    private static final String BIEN_MOI_TRUONG_PHAM_VI_NGUOI_THUC_HIEN = "CLINIC_TEST_SYNTHETIC_ACTOR_SCOPE";
+    private static final String LAN_KIEM_TRA_THANH_CONG = "RECEPTION_PROBE_OK";
 
     @Test
     void syntheticRegistrationSurvivesASecondJvmWhenExplicitlyEnabled() throws Exception {
-        Assumptions.assumeTrue(Boolean.parseBoolean(System.getProperty(OPT_IN_PROPERTY)),
+        Assumptions.assumeTrue(Boolean.parseBoolean(System.getProperty(TUY_CHON_IN_THUOC_TINH)),
                 "SQL Server process restart test requires explicit opt-in");
 
-        String databaseName = System.getProperty(DATABASE_PROPERTY);
-        assertNotNull(databaseName, "An explicit synthetic SQL Server database name is required");
-        assertTrue(SAFE_DATABASE_NAME.matcher(databaseName).matches(),
+        String tenCsdl = System.getProperty(CSDL_THUOC_TINH);
+        assertNotNull(tenCsdl, "An explicit synthetic SQL Server database name is required");
+        assertTrue(HOP_LE_TEN_CSDL.matcher(tenCsdl).matches(),
                 "SQL Server target must use an approved synthetic database name");
 
-        DatabaseCredentials credentials = loadCredentials(databaseName);
+        DatabaseCredentials thongTinXacThuc = loadCredentials(tenCsdl);
         SqlConnection.setConnectionString("");
-        SqlConnection.configure(credentials.url(), credentials.username(), credentials.password());
+        SqlConnection.configure(thongTinXacThuc.url(), thongTinXacThuc.username(), thongTinXacThuc.password());
         assertTrue(runMigrationsWithoutLogging(), "Database migrations did not complete");
 
-        String generatedSuffix = Long.toString(ThreadLocalRandom.current().nextLong(10_000_000L, 100_000_000L));
-        String syntheticCccd = "0000" + generatedSuffix;
-        int patientId = 0;
-        int cardId = 0;
-        int visitId = 0;
-        BenhNhan generatedPatient = null;
-        BaoHiem generatedInsurance = null;
-        SyntheticActor actor = TiepDonSQLMayChuLuuTruTest.createSyntheticActor("restart-" + generatedSuffix);
+        String daTaoHauTo = Long.toString(ThreadLocalRandom.current().nextLong(10_000_000L, 100_000_000L));
+        String tongHopCccd = "0000" + daTaoHauTo;
+        int maBenhNhan2 = 0;
+        int maThe = 0;
+        int maLuotKham = 0;
+        BenhNhan daTaoBenhNhan = null;
+        BaoHiem daTaoBaoHiem = null;
+        SyntheticActor nguoiThucHien = TiepDonSQLMayChuLuuTruTest.createSyntheticActor("restart-" + daTaoHauTo);
         try {
-            PhienVongDoiDichVu lifecycle = TiepDonSQLMayChuLuuTruTest.syntheticLifecycle(actor);
-            PhanQuyenNguCanh authorizationContext = lifecycle.currentAuthorizationContext().orElseThrow();
-            TiepDonCompositionRoot services = new TiepDonCompositionRoot(lifecycle);
-            var room = services.getActiveReceptionRoomsHandler().handle(new GetHoatDongTiepDonPhongQuery(
-                    authorizationContext, lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow().stream().findFirst()
+            PhienVongDoiDichVu vongDoi = TiepDonSQLMayChuLuuTruTest.syntheticLifecycle(nguoiThucHien);
+            PhanQuyenNguCanh phanQuyenNguCanh = vongDoi.currentAuthorizationContext().orElseThrow();
+            TiepDonCompositionRoot cacDichVu = new TiepDonCompositionRoot(vongDoi);
+            var phong = cacDichVu.getActiveReceptionRoomsHandler().handle(new GetHoatDongTiepDonPhongQuery(
+                    phanQuyenNguCanh, vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow().stream().findFirst()
                     .orElseThrow(() -> new AssertionError("No active seeded clinic room is available"));
 
-            BenhNhan patient = new BenhNhan();
-            generatedPatient = patient;
-            patient.setHo("Synthetic");
-            patient.setTen("ProcessProbe" + generatedSuffix);
-            patient.setNgaySinh(LocalDate.of(1990, 1, 2));
-            patient.setGioiTinh(GioiTinh.M);
-            patient.setDienThoai("09" + generatedSuffix);
-            patient.setSoCCCD(syntheticCccd);
-            patient.setDiaChi("Synthetic process restart test");
+            BenhNhan benhNhan = new BenhNhan();
+            daTaoBenhNhan = benhNhan;
+            benhNhan.setHo("Synthetic");
+            benhNhan.setTen("ProcessProbe" + daTaoHauTo);
+            benhNhan.setNgaySinh(LocalDate.of(1990, 1, 2));
+            benhNhan.setGioiTinh(GioiTinh.M);
+            benhNhan.setDienThoai("09" + daTaoHauTo);
+            benhNhan.setSoCCCD(tongHopCccd);
+            benhNhan.setDiaChi("Synthetic process restart test");
 
-            BaoHiem insurance = new BaoHiem();
-            generatedInsurance = insurance;
-            insurance.setLoaiBaoHiem(LoaiBaoHiem.BHYT);
-            insurance.setSoBaoHiem("SYNTH" + generatedSuffix);
-            insurance.setNgayBatDau(LocalDate.now().minusDays(1));
-            insurance.setNgayHetHan(LocalDate.now().plusYears(1));
-            insurance.setMucHuong(80);
+            BaoHiem baoHiem = new BaoHiem();
+            daTaoBaoHiem = baoHiem;
+            baoHiem.setLoaiBaoHiem(LoaiBaoHiem.BHYT);
+            baoHiem.setSoBaoHiem("SYNTH" + daTaoHauTo);
+            baoHiem.setNgayBatDau(LocalDate.now().minusDays(1));
+            baoHiem.setNgayHetHan(LocalDate.now().plusYears(1));
+            baoHiem.setMucHuong(80);
 
-            var result = services.registerPatientHandler().handle(new RegisterBenhNhanCommand(patient, insurance,
-                    room.getId(), TiepDonSQLMayChuLuuTruTest.seededConsultation().getId(), "WALK_IN", "Synthetic process restart test", DoiTuongKham.BHYT, false,
-                    authorizationContext.employeeId(),
-                    authorizationContext, lifecycle.currentAuditActorContext().orElseThrow()));
-            assertTrue(result.isSuccess(), "Synthetic reception registration failed");
-            var receipt = result.valueOrThrow();
-            patientId = receipt.patientId();
-            cardId = insurance.getId();
-            visitId = receipt.visitId();
-            assertTrue(patientId > 0 && cardId > 0 && visitId > 0,
+            var ketQua = cacDichVu.registerPatientHandler().handle(new RegisterBenhNhanCommand(benhNhan, baoHiem,
+                    phong.getId(), TiepDonSQLMayChuLuuTruTest.seededConsultation().getId(), "WALK_IN", "Synthetic process restart test", DoiTuongKham.BHYT, false,
+                    phanQuyenNguCanh.idNhanVien(),
+                    phanQuyenNguCanh, vongDoi.currentAuditActorContext().orElseThrow()));
+            assertTrue(ketQua.isSuccess(), "Synthetic reception registration failed");
+            var phieuThu = ketQua.valueOrThrow();
+            maBenhNhan2 = phieuThu.idBenhNhan();
+            maThe = baoHiem.getId();
+            maLuotKham = phieuThu.idLuotKham();
+            assertTrue(maBenhNhan2 > 0 && maThe > 0 && maLuotKham > 0,
                     "Registration did not return all generated identifiers");
 
-            Process probe = startProbe(credentials, databaseName, syntheticCccd, patientId, cardId, visitId, actor);
-            boolean exited = probe.waitFor(45, TimeUnit.SECONDS);
+            Process lanKiemTra = startProbe(thongTinXacThuc, tenCsdl, tongHopCccd, maBenhNhan2, maThe, maLuotKham, nguoiThucHien);
+            boolean exited = lanKiemTra.waitFor(45, TimeUnit.SECONDS);
             if (!exited) {
-                probe.destroyForcibly();
-                probe.waitFor(5, TimeUnit.SECONDS);
+                lanKiemTra.destroyForcibly();
+                lanKiemTra.waitFor(5, TimeUnit.SECONDS);
             }
-            byte[] outputBytes = probe.getInputStream().readAllBytes();
-            String output = new String(outputBytes, StandardCharsets.UTF_8).trim();
+            byte[] dauRaCacByte = lanKiemTra.getInputStream().readAllBytes();
+            String dauRa = new String(dauRaCacByte, StandardCharsets.UTF_8).trim();
             assertTrue(exited, "Reception process probe did not finish");
-            assertEquals(0, probe.exitValue(), "Reception process probe failed");
-            assertEquals(PROBE_SUCCESS, output, "Reception process probe returned unexpected output");
+            assertEquals(0, lanKiemTra.exitValue(), "Reception process probe failed");
+            assertEquals(LAN_KIEM_TRA_THANH_CONG, dauRa, "Reception process probe returned unexpected output");
         } finally {
             // Thực thể có thể đã được cấp ID trước khi bước sau thất bại; chỉ dọn các ID mới đã ghi nhận.
-            if (patientId <= 0 && generatedPatient != null && generatedPatient.getId() != null) {
-                patientId = generatedPatient.getId();
+            if (maBenhNhan2 <= 0 && daTaoBenhNhan != null && daTaoBenhNhan.getId() != null) {
+                maBenhNhan2 = daTaoBenhNhan.getId();
             }
-            if (cardId <= 0 && generatedInsurance != null && generatedInsurance.getId() != null) {
-                cardId = generatedInsurance.getId();
+            if (maThe <= 0 && daTaoBaoHiem != null && daTaoBaoHiem.getId() != null) {
+                maThe = daTaoBaoHiem.getId();
             }
             try {
-                softDeleteGeneratedRecords(patientId, cardId, visitId);
+                softDeleteGeneratedRecords(maBenhNhan2, maThe, maLuotKham);
             } finally {
-                TiepDonSQLMayChuLuuTruTest.softDeleteGeneratedEmployee(actor.employeeId());
+                TiepDonSQLMayChuLuuTruTest.softDeleteGeneratedEmployee(nguoiThucHien.employeeId());
             }
         }
     }
 
     private static DatabaseCredentials loadCredentials(String databaseName) throws Exception {
-        Properties properties = new Properties();
-        try (InputStream input = TiepDonSQLMayChuProcessKhoiDongLaiTest.class.getClassLoader()
+        Properties cacThuocTinh = new Properties();
+        try (InputStream dauVao = TiepDonSQLMayChuProcessKhoiDongLaiTest.class.getClassLoader()
                 .getResourceAsStream("db.properties")) {
-            if (input == null) {
+            if (dauVao == null) {
                 throw new IllegalStateException("Local classpath db.properties is required for the opt-in test");
             }
-            properties.load(input);
+            cacThuocTinh.load(dauVao);
         }
 
-        String configuredUrl = properties.getProperty("db.url");
-        String username = properties.getProperty("db.username");
-        String credentialValue = properties.getProperty("db." + "password");
+        String configuredUrl = cacThuocTinh.getProperty("db.url");
+        String tenNguoiDung = cacThuocTinh.getProperty("db.username");
+        String giaTriThongTinXacThuc = cacThuocTinh.getProperty("db." + "password");
         if (configuredUrl == null || !configuredUrl.toLowerCase(Locale.ROOT).startsWith("jdbc:sqlserver:")
-                || username == null || username.isBlank() || credentialValue == null || credentialValue.isBlank()) {
+                || tenNguoiDung == null || tenNguoiDung.isBlank() || giaTriThongTinXacThuc == null || giaTriThongTinXacThuc.isBlank()) {
             throw new IllegalStateException("Local classpath db.properties must contain SQL Server credentials");
         }
 
-        String url = URL_CREDENTIAL_PARAMETER.matcher(configuredUrl).replaceAll("");
-        Matcher matcher = DATABASE_NAME_PARAMETER.matcher(url);
-        String targetUrl = matcher.find()
-                ? matcher.replaceAll("$1" + Matcher.quoteReplacement(databaseName))
+        String url = URL_THONG_TIN_XAC_THUC_THAM_SO.matcher(configuredUrl).replaceAll("");
+        Matcher boDoiChieu = TEN_CSDL_THAM_SO.matcher(url);
+        String urlDich = boDoiChieu.find()
+                ? boDoiChieu.replaceAll("$1" + Matcher.quoteReplacement(databaseName))
                 : url + ";databaseName=" + databaseName;
-        return new DatabaseCredentials(targetUrl, username, credentialValue);
+        return new DatabaseCredentials(urlDich, tenNguoiDung, giaTriThongTinXacThuc);
     }
 
     private static boolean runMigrationsWithoutLogging() {
-        PrintStream originalOut = System.out;
-        PrintStream originalErr = System.err;
-        try (PrintStream sink = new PrintStream(OutputStream.nullOutputStream())) {
-            System.setOut(sink);
-            System.setErr(sink);
+        PrintStream dauRaGoc = System.out;
+        PrintStream banGocLoi = System.err;
+        try (PrintStream dich = new PrintStream(OutputStream.nullOutputStream())) {
+            System.setOut(dich);
+            System.setErr(dich);
             return CoSoDuLieuDiCuChay.runMigrations();
         } finally {
-            System.setOut(originalOut);
-            System.setErr(originalErr);
+            System.setOut(dauRaGoc);
+            System.setErr(banGocLoi);
         }
     }
 
@@ -191,41 +191,41 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
                                       int patientId, int cardId, int visitId, SyntheticActor actor) throws Exception {
         String classpath = System.getProperty("surefire.test.class.path",
                 System.getProperty("java.class.path"));
-        String javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        ProcessBuilder builder = new ProcessBuilder(javaExecutable, "-Djava.awt.headless=true", "-cp", classpath,
+        String chuongTrinhJava = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        ProcessBuilder boTao = new ProcessBuilder(chuongTrinhJava, "-Djava.awt.headless=true", "-cp", classpath,
                 ProcessProbe.class.getName());
-        builder.redirectErrorStream(true);
-        Map<String, String> environment = builder.environment();
-        environment.remove("DB_CONNECTION_STRING");
-        environment.put(ENV_URL, credentials.url());
-        environment.put(ENV_USERNAME, credentials.username());
-        environment.put(ENV_PASSWORD, credentials.password());
-        environment.put(ENV_DATABASE, databaseName);
-        environment.put(ENV_CCCD, cccd);
-        environment.put(ENV_PATIENT_ID, Integer.toString(patientId));
-        environment.put(ENV_CARD_ID, Integer.toString(cardId));
-        environment.put(ENV_VISIT_ID, Integer.toString(visitId));
-        environment.put(ENV_ACTOR_SCOPE, actor.employeeId() + ":" + actor.roleId()
+        boTao.redirectErrorStream(true);
+        Map<String, String> moiTruong = boTao.environment();
+        moiTruong.remove("DB_CONNECTION_STRING");
+        moiTruong.put(BIEN_MOI_TRUONG_URL, credentials.url());
+        moiTruong.put(BIEN_MOI_TRUONG_TEN_DANG_NHAP, credentials.username());
+        moiTruong.put(BIEN_MOI_TRUONG_MAT_KHAU, credentials.password());
+        moiTruong.put(BIEN_MOI_TRUONG_CSDL, databaseName);
+        moiTruong.put(BIEN_MOI_TRUONG_CCCD, cccd);
+        moiTruong.put(BIEN_MOI_TRUONG_MA_BENH_NHAN, Integer.toString(patientId));
+        moiTruong.put(BIEN_MOI_TRUONG_MA_THE, Integer.toString(cardId));
+        moiTruong.put(BIEN_MOI_TRUONG_MA_LUOT_KHAM, Integer.toString(visitId));
+        moiTruong.put(BIEN_MOI_TRUONG_PHAM_VI_NGUOI_THUC_HIEN, actor.employeeId() + ":" + actor.roleId()
                 + ":" + actor.facilityId() + ":" + actor.departmentId());
-        return builder.start();
+        return boTao.start();
     }
 
     private static void softDeleteGeneratedRecords(int patientId, int cardId, int visitId) throws SQLException {
         if (patientId <= 0) return;
-        try (Connection connection = SqlConnection.getConnection()) {
-            connection.setAutoCommit(false);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
             try {
-                softDeleteGeneratedRecord(connection, "LuotKham", visitId, patientId);
-                softDeleteGeneratedRecord(connection, "BaoHiem", cardId, patientId);
-                try (PreparedStatement statement = connection.prepareStatement(
+                softDeleteGeneratedRecord(ketNoi, "LuotKham", visitId, patientId);
+                softDeleteGeneratedRecord(ketNoi, "BaoHiem", cardId, patientId);
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "UPDATE BenhNhan SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, version=version+1 "
                                 + "WHERE id=? AND isDeleted=0")) {
-                    statement.setInt(1, patientId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, patientId);
+                    cauLenh.executeUpdate();
                 }
-                connection.commit();
+                ketNoi.commit();
             } catch (SQLException | RuntimeException ex) {
-                connection.rollback();
+                ketNoi.rollback();
                 throw ex;
             }
         }
@@ -237,10 +237,10 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
         String sql = "UPDATE " + table
                 + " SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=NULL, version=version+1 "
                 + "WHERE id=? AND maBenhNhan=? AND isDeleted=0";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, recordId);
-            statement.setInt(2, patientId);
-            statement.executeUpdate();
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setInt(1, recordId);
+            cauLenh.setInt(2, patientId);
+            cauLenh.executeUpdate();
         }
     }
 
@@ -255,66 +255,66 @@ class TiepDonSQLMayChuProcessKhoiDongLaiTest {
                 System.err.print("RECEPTION_PROBE_FAILED");
                 System.exit(2);
             }
-            PrintStream originalOut = System.out;
-            PrintStream originalErr = System.err;
-            try (PrintStream sink = new PrintStream(OutputStream.nullOutputStream())) {
-                System.setOut(sink);
-                System.setErr(sink);
+            PrintStream dauRaGoc = System.out;
+            PrintStream banGocLoi = System.err;
+            try (PrintStream dich = new PrintStream(OutputStream.nullOutputStream())) {
+                System.setOut(dich);
+                System.setErr(dich);
                 verifyPersistedRegistration();
             } catch (Throwable ignored) {
-                System.setOut(originalOut);
-                System.setErr(originalErr);
+                System.setOut(dauRaGoc);
+                System.setErr(banGocLoi);
                 System.err.print("RECEPTION_PROBE_FAILED");
                 System.exit(1);
                 return;
             } finally {
-                System.setOut(originalOut);
-                System.setErr(originalErr);
+                System.setOut(dauRaGoc);
+                System.setErr(banGocLoi);
             }
-            System.out.print(PROBE_SUCCESS);
+            System.out.print(LAN_KIEM_TRA_THANH_CONG);
         }
 
         private static void verifyPersistedRegistration() {
-            String databaseName = requiredEnvironment(ENV_DATABASE);
-            if (!SAFE_DATABASE_NAME.matcher(databaseName).matches()) {
+            String tenCsdl = requiredEnvironment(BIEN_MOI_TRUONG_CSDL);
+            if (!HOP_LE_TEN_CSDL.matcher(tenCsdl).matches()) {
                 throw new IllegalStateException();
             }
-            requiredEnvironment(ENV_URL);
-            requiredEnvironment(ENV_USERNAME);
-            requiredEnvironment(ENV_PASSWORD);
-            String cccd = requiredEnvironment(ENV_CCCD);
-            int patientId = Integer.parseInt(requiredEnvironment(ENV_PATIENT_ID));
-            int cardId = Integer.parseInt(requiredEnvironment(ENV_CARD_ID));
-            int visitId = Integer.parseInt(requiredEnvironment(ENV_VISIT_ID));
+            requiredEnvironment(BIEN_MOI_TRUONG_URL);
+            requiredEnvironment(BIEN_MOI_TRUONG_TEN_DANG_NHAP);
+            requiredEnvironment(BIEN_MOI_TRUONG_MAT_KHAU);
+            String cccd = requiredEnvironment(BIEN_MOI_TRUONG_CCCD);
+            int maBenhNhan2 = Integer.parseInt(requiredEnvironment(BIEN_MOI_TRUONG_MA_BENH_NHAN));
+            int maThe = Integer.parseInt(requiredEnvironment(BIEN_MOI_TRUONG_MA_THE));
+            int maLuotKham = Integer.parseInt(requiredEnvironment(BIEN_MOI_TRUONG_MA_LUOT_KHAM));
 
-            String[] scope = requiredEnvironment(ENV_ACTOR_SCOPE).split(":");
-            var actor = new SyntheticActor(Integer.parseInt(scope[0]), "synthetic-reception", Integer.parseInt(scope[1]),
-                    Integer.parseInt(scope[2]), "Synthetic facility", Integer.parseInt(scope[3]), "Synthetic department");
-            PhienVongDoiDichVu lifecycle = TiepDonSQLMayChuLuuTruTest.syntheticLifecycle(actor);
-            TiepDonCompositionRoot services = new TiepDonCompositionRoot(lifecycle);
-            List<BenhNhanSearchMatHang> matches = services.searchPatientsHandler()
+            String[] phamVi = requiredEnvironment(BIEN_MOI_TRUONG_PHAM_VI_NGUOI_THUC_HIEN).split(":");
+            var nguoiThucHien = new SyntheticActor(Integer.parseInt(phamVi[0]), "synthetic-reception", Integer.parseInt(phamVi[1]),
+                    Integer.parseInt(phamVi[2]), "Synthetic facility", Integer.parseInt(phamVi[3]), "Synthetic department");
+            PhienVongDoiDichVu vongDoi = TiepDonSQLMayChuLuuTruTest.syntheticLifecycle(nguoiThucHien);
+            TiepDonCompositionRoot cacDichVu = new TiepDonCompositionRoot(vongDoi);
+            List<BenhNhanSearchMatHang> matches = cacDichVu.searchPatientsHandler()
                     .handle(new vn.clinicmanagement.application.reception.search.SearchBenhNhanQuery(cccd,
-                            lifecycle.currentAuthorizationContext().orElseThrow(),
-                            lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow();
+                            vongDoi.currentAuthorizationContext().orElseThrow(),
+                            vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow();
             assertEquals(1, matches.size());
-            BenhNhanSearchMatHang match = matches.get(0);
-            assertEquals(patientId, match.patient().getId());
-            assertEquals(cccd, match.patient().getSoCCCD());
-            assertNotNull(match.latestInsurance());
-            assertEquals(cardId, match.latestInsurance().getId());
-            assertEquals(LoaiBaoHiem.BHYT, match.latestInsurance().getLoaiBaoHiem());
-            List<vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang> queue =
-                    services.getReceptionQueueHandler()
+            BenhNhanSearchMatHang ketQuaKhop = matches.get(0);
+            assertEquals(maBenhNhan2, ketQuaKhop.benhNhan().getId());
+            assertEquals(cccd, ketQuaKhop.benhNhan().getSoCCCD());
+            assertNotNull(ketQuaKhop.baoHiemMoiNhat());
+            assertEquals(maThe, ketQuaKhop.baoHiemMoiNhat().getId());
+            assertEquals(LoaiBaoHiem.BHYT, ketQuaKhop.baoHiemMoiNhat().getLoaiBaoHiem());
+            List<vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang> hangDoi =
+                    cacDichVu.getReceptionQueueHandler()
                     .handle(new GetTiepDonHangDoiQuery(LocalDate.now(),
-                            lifecycle.currentAuthorizationContext().orElseThrow(),
-                            lifecycle.currentAuditActorContext().orElseThrow())).valueOrThrow().queue();
-            assertTrue(queue.stream().anyMatch(item -> item.visitId() == visitId && item.patientId() == patientId));
+                            vongDoi.currentAuthorizationContext().orElseThrow(),
+                            vongDoi.currentAuditActorContext().orElseThrow())).valueOrThrow().hangDoi();
+            assertTrue(hangDoi.stream().anyMatch(item -> item.idLuotKham() == maLuotKham && item.idBenhNhan() == maBenhNhan2));
         }
 
         private static String requiredEnvironment(String name) {
-            String value = System.getenv(name);
-            if (value == null || value.isBlank()) throw new IllegalStateException();
-            return value;
+            String giaTri = System.getenv(name);
+            if (giaTri == null || giaTri.isBlank()) throw new IllegalStateException();
+            return giaTri;
         }
     }
 }

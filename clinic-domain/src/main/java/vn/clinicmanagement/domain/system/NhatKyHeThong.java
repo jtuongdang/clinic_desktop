@@ -6,7 +6,7 @@ public class NhatKyHeThong extends BaseEntity<Integer> {
     private Integer maNhanVien;
     private String hanhDong = "";
     private String chiTiet = "";
-    private String ipAddress;
+    private String diaChiIp;
     private LocalDateTime thoiGian = LocalDateTime.now();
     public NhatKyHeThong() {}
     @Override
@@ -31,8 +31,8 @@ public class NhatKyHeThong extends BaseEntity<Integer> {
     public void setHanhDong(String hanhDong) { this.hanhDong = hanhDong; }
     public String getChiTiet() { return chiTiet; }
     public void setChiTiet(String chiTiet) { this.chiTiet = chiTiet; }
-    public String getIpAddress() { return ipAddress; }
-    public void setIpAddress(String ipAddress) { this.ipAddress = ipAddress; }
+    public String getIpAddress() { return diaChiIp; }
+    public void setIpAddress(String ipAddress) { this.diaChiIp = ipAddress; }
     public LocalDateTime getThoiGian() { return thoiGian; }
     public void setThoiGian(LocalDateTime thoiGian) { this.thoiGian = thoiGian; }
 }

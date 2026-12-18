@@ -13,42 +13,42 @@ import java.util.*;
  * - Khi truyền `Path` cụ thể (hoặc chạy test): lưu/đọc file XML cục bộ.
  */
 public final class DichVuThuTuRepository {
-    private final Path path;
-    private final boolean databaseBacked;
+    private final Path duongDanThanhVien;
+    private final boolean coCsdl;
 
     public DichVuThuTuRepository(Path path, boolean databaseBacked) {
-        this.path = path;
-        this.databaseBacked = databaseBacked;
+        this.duongDanThanhVien = path;
+        this.coCsdl = databaseBacked;
     }
 
     public Map<Integer, Integer> load() throws IOException {
-        if (databaseBacked) {
+        if (coCsdl) {
             try {
-                Map<Integer, Integer> orderMap = loadOrderFromDb();
-                if (!orderMap.isEmpty()) return orderMap;
+                Map<Integer, Integer> anhXaChiDinh = loadOrderFromDb();
+                if (!anhXaChiDinh.isEmpty()) return anhXaChiDinh;
             } catch (SQLException ignored) {
                 // Fallback sang XML nếu mất kết nối tạm thời
             }
         }
-        if (!Files.exists(path)) return Map.of();
+        if (!Files.exists(duongDanThanhVien)) return Map.of();
         Properties p = new Properties();
-        try (var input = Files.newInputStream(path)) {
-            p.loadFromXML(input);
+        try (var dauVao = Files.newInputStream(duongDanThanhVien)) {
+            p.loadFromXML(dauVao);
         }
-        Map<Integer, Integer> orderMap = new HashMap<>();
-        for (String key : p.stringPropertyNames()) {
+        Map<Integer, Integer> anhXaChiDinh = new HashMap<>();
+        for (String khoa : p.stringPropertyNames()) {
             try {
-                int id = Integer.parseInt(key);
-                if (key.equals(String.valueOf(id))) orderMap.put(id, Integer.parseInt(p.getProperty(key)));
+                int id = Integer.parseInt(khoa);
+                if (khoa.equals(String.valueOf(id))) anhXaChiDinh.put(id, Integer.parseInt(p.getProperty(khoa)));
             } catch (NumberFormatException ignored) {
                 // Invalid keys and order values do not affect display order.
             }
         }
-        return orderMap;
+        return anhXaChiDinh;
     }
 
     public void save(List<Integer> ids) throws IOException {
-        if (databaseBacked) {
+        if (coCsdl) {
             try {
                 saveOrderToDb(ids);
                 return;
@@ -58,17 +58,17 @@ public final class DichVuThuTuRepository {
         }
         Properties p = new Properties();
         for (int i = 0; i < ids.size(); i++) p.setProperty(String.valueOf(ids.get(i)), String.valueOf(i));
-        Path parent = path.toAbsolutePath().getParent();
-        Files.createDirectories(parent);
-        Path temp = Files.createTempFile(parent, "service-order-", ".xml");
+        Path cha = duongDanThanhVien.toAbsolutePath().getParent();
+        Files.createDirectories(cha);
+        Path temp = Files.createTempFile(cha, "service-order-", ".xml");
         try {
-            try (var output = Files.newOutputStream(temp)) {
-                p.storeToXML(output, "Thứ tự hiển thị danh mục dịch vụ", "UTF-8");
+            try (var dauRa = Files.newOutputStream(temp)) {
+                p.storeToXML(dauRa, "Thứ tự hiển thị danh mục dịch vụ", "UTF-8");
             }
             try {
-                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temp, duongDanThanhVien, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ex) {
-                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temp, duongDanThanhVien, StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
             Files.deleteIfExists(temp);
@@ -76,33 +76,33 @@ public final class DichVuThuTuRepository {
     }
 
     private Map<Integer, Integer> loadOrderFromDb() throws SQLException {
-        Map<Integer, Integer> map = new HashMap<>();
+        Map<Integer, Integer> anhXa = new HashMap<>();
         String sql = "SELECT id, thuTuHienThi FROM dbo.DanhMucDichVu WHERE isDeleted = 0 AND thuTuHienThi IS NOT NULL";
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                map.put(rs.getInt("id"), rs.getInt("thuTuHienThi"));
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql);
+             ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+            while (ketQuaTruyVan.next()) {
+                anhXa.put(ketQuaTruyVan.getInt("id"), ketQuaTruyVan.getInt("thuTuHienThi"));
             }
         }
-        return map;
+        return anhXa;
     }
 
     private void saveOrderToDb(List<Integer> ids) throws SQLException {
         String sql = "UPDATE dbo.DanhMucDichVu SET thuTuHienThi = ?, updatedAt = SYSDATETIME() WHERE id = ? AND isDeleted = 0";
-        try (Connection conn = SqlConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
                 for (int i = 0; i < ids.size(); i++) {
                     if (ids.get(i) > 0) {
-                        ps.setInt(1, i + 1);
-                        ps.setInt(2, ids.get(i));
-                        ps.addBatch();
+                        lenhTruyVan.setInt(1, i + 1);
+                        lenhTruyVan.setInt(2, ids.get(i));
+                        lenhTruyVan.addBatch();
                     }
                 }
-                ps.executeBatch();
+                lenhTruyVan.executeBatch();
             }
-            conn.commit();
+            ketNoi.commit();
         }
     }
 }

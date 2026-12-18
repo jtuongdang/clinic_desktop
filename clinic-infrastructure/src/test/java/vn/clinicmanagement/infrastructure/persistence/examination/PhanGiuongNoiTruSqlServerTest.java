@@ -14,159 +14,159 @@ import static org.junit.jupiter.api.Assertions.*;
 /** All fixtures live in a newly created QA database, removed after this class. */
 @EnabledIfSystemProperty(named = "clinic.qa.beds.sql", matches = "true")
 class PhanGiuongNoiTruSqlServerTest {
-    private static final String DATABASE = "clinic_qa_beds_" + UUID.randomUUID().toString().replace("-", "");
-    private static String originalUrl, username, password;
-    private static int facility, department, otherFacility, otherDepartment, patient, actor;
-    private static boolean created;
-    private KhamBenhQueueActionsRepository repository;
+    private static final String CSDL_THANH_VIEN = "clinic_qa_beds_" + UUID.randomUUID().toString().replace("-", "");
+    private static String urlBanGoc, tenNguoiDungThanhVien, matKhauThanhVien;
+    private static int coSoThanhVien, khoaThanhVien, khacCoSoThanhVien, khacKhoaThanhVien, benhNhanThanhVien, nguoiThucHienThanhVien;
+    private static boolean daTao;
+    private KhamBenhQueueActionsRepository khoLuuTruThanhVien;
 
     @BeforeAll static void createDatabase() throws Exception {
-        var properties = new Properties();
-        try (var input = SqlConnection.class.getClassLoader().getResourceAsStream("db.properties")) {
-            assertNotNull(input);
-            properties.load(input);
+        var cacThuocTinh = new Properties();
+        try (var dauVao = SqlConnection.class.getClassLoader().getResourceAsStream("db.properties")) {
+            assertNotNull(dauVao);
+            cacThuocTinh.load(dauVao);
         }
-        originalUrl = System.getenv().getOrDefault("DB_URL", properties.getProperty("db.url"));
-        username = System.getenv().getOrDefault("DB_USERNAME", properties.getProperty("db.username"));
-        password = System.getenv().getOrDefault("DB_PASSWORD", properties.getProperty("db.password"));
-        try (var c = SqlConnection.getConnection(); var statement = c.createStatement()) {
-            statement.execute("CREATE DATABASE [" + DATABASE + "]");
-            created = true;
+        urlBanGoc = System.getenv().getOrDefault("DB_URL", cacThuocTinh.getProperty("db.url"));
+        tenNguoiDungThanhVien = System.getenv().getOrDefault("DB_USERNAME", cacThuocTinh.getProperty("db.username"));
+        matKhauThanhVien = System.getenv().getOrDefault("DB_PASSWORD", cacThuocTinh.getProperty("db.password"));
+        try (var c = SqlConnection.getConnection(); var cauLenh = c.createStatement()) {
+            cauLenh.execute("CREATE DATABASE [" + CSDL_THANH_VIEN + "]");
+            daTao = true;
         }
-        String qaUrl = originalUrl.replaceAll("(?i)databaseName=[^;]*", "databaseName=" + DATABASE);
-        assertNotEquals(originalUrl, qaUrl);
-        SqlConnection.configure(qaUrl, username, password);
+        String qaUrl = urlBanGoc.replaceAll("(?i)databaseName=[^;]*", "databaseName=" + CSDL_THANH_VIEN);
+        assertNotEquals(urlBanGoc, qaUrl);
+        SqlConnection.configure(qaUrl, tenNguoiDungThanhVien, matKhauThanhVien);
         try (var c = SqlConnection.getConnection()) {
-            assertEquals(DATABASE, c.getCatalog());
+            assertEquals(CSDL_THANH_VIEN, c.getCatalog());
             executeScript(c, resource("migrations/V1__Initial_Clinic_Schema.sql"));
             executeScript(c, resource("migrations/V47__Separate_Inpatient_Bed_Assignments.sql"));
-            facility = insert(c, "INSERT CoSo(tenCoSo) OUTPUT inserted.id VALUES(N'QA giường A')");
-            otherFacility = insert(c, "INSERT CoSo(tenCoSo) OUTPUT inserted.id VALUES(N'QA giường B')");
-            department = insert(c, "INSERT Khoa(maCoSo,tenKhoa) OUTPUT inserted.id VALUES(?,N'QA Nội')", facility);
-            otherDepartment = insert(c, "INSERT Khoa(maCoSo,tenKhoa) OUTPUT inserted.id VALUES(?,N'QA Nội B')", otherFacility);
-            patient = insert(c, "INSERT BenhNhan(ho,ten,ngaySinh,gioiTinh) OUTPUT inserted.id VALUES(N'QA',N'Giường','1990-01-01','M')");
-            actor = insert(c, "INSERT NhanVien(maNhanVien,ho,ten,username) OUTPUT inserted.id VALUES('QA-BED',N'QA',N'Admin','qa.bed')");
-            int role = insert(c, "INSERT VaiTro(tenVaiTro) OUTPUT inserted.id VALUES('ADMIN')");
-            execute(c, "INSERT NhanVienVaiTro(maNhanVien,maVaiTro) VALUES(?,?)", actor, role);
-            execute(c, "INSERT PhanQuyenCoSo(maNhanVien,maCoSo) VALUES(?,?)", actor, facility);
+            coSoThanhVien = insert(c, "INSERT CoSo(tenCoSo) OUTPUT inserted.id VALUES(N'QA giường A')");
+            khacCoSoThanhVien = insert(c, "INSERT CoSo(tenCoSo) OUTPUT inserted.id VALUES(N'QA giường B')");
+            khoaThanhVien = insert(c, "INSERT Khoa(maCoSo,tenKhoa) OUTPUT inserted.id VALUES(?,N'QA Nội')", coSoThanhVien);
+            khacKhoaThanhVien = insert(c, "INSERT Khoa(maCoSo,tenKhoa) OUTPUT inserted.id VALUES(?,N'QA Nội B')", khacCoSoThanhVien);
+            benhNhanThanhVien = insert(c, "INSERT BenhNhan(ho,ten,ngaySinh,gioiTinh) OUTPUT inserted.id VALUES(N'QA',N'Giường','1990-01-01','M')");
+            nguoiThucHienThanhVien = insert(c, "INSERT NhanVien(maNhanVien,ho,ten,username) OUTPUT inserted.id VALUES('QA-BED',N'QA',N'Admin','qa.bed')");
+            int vaiTro = insert(c, "INSERT VaiTro(tenVaiTro) OUTPUT inserted.id VALUES('ADMIN')");
+            execute(c, "INSERT NhanVienVaiTro(maNhanVien,maVaiTro) VALUES(?,?)", nguoiThucHienThanhVien, vaiTro);
+            execute(c, "INSERT PhanQuyenCoSo(maNhanVien,maCoSo) VALUES(?,?)", nguoiThucHienThanhVien, coSoThanhVien);
         }
     }
 
     @AfterAll static void dropDatabase() throws Exception {
-        SqlConnection.configure(originalUrl, username, password);
-        if (created) {
-            try (var c = SqlConnection.getConnection(); var statement = c.createStatement()) {
-                statement.execute("ALTER DATABASE [" + DATABASE + "] SET SINGLE_USER WITH ROLLBACK IMMEDIATE");
-                statement.execute("DROP DATABASE [" + DATABASE + "]");
+        SqlConnection.configure(urlBanGoc, tenNguoiDungThanhVien, matKhauThanhVien);
+        if (daTao) {
+            try (var c = SqlConnection.getConnection(); var cauLenh = c.createStatement()) {
+                cauLenh.execute("ALTER DATABASE [" + CSDL_THANH_VIEN + "] SET SINGLE_USER WITH ROLLBACK IMMEDIATE");
+                cauLenh.execute("DROP DATABASE [" + CSDL_THANH_VIEN + "]");
             }
         }
     }
 
     @BeforeEach void reset() throws Exception {
         try (var c = SqlConnection.getConnection()) {
-            assertEquals(DATABASE, c.getCatalog());
+            assertEquals(CSDL_THANH_VIEN, c.getCatalog());
             execute(c, "DELETE PhanGiuongNoiTru");
             execute(c, "DELETE LuotKham");
         }
-        repository = new KhamBenhQueueActionsRepository(new JdbcConnectionProvider(new JdbcGiaoDichQuanLy()));
+        khoLuuTruThanhVien = new KhamBenhQueueActionsRepository(new JdbcConnectionProvider(new JdbcGiaoDichQuanLy()));
     }
 
     @Test void assignmentPersistsSeparatelyAndKeepsClinicalSummary() throws Exception {
-        int visit = visit(facility, department, "NOI_TRU");
-        repository.assignInpatientBed(visit, facility, "Buồng 101", "g01", "Theo dõi", actor);
-        repository.assignInpatientBed(visit, "Buồng 101", "G01", "Theo dõi", actor);
-        var row = repository.listInpatientAdmissions(facility).get(0);
-        assertEquals(String.valueOf(visit), row.visitCode());
-        assertEquals("Buồng: Buồng 101 | Giường: G01 (Theo dõi)", row.bedAssignment());
+        int luotKham = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU");
+        khoLuuTruThanhVien.assignInpatientBed(luotKham, coSoThanhVien, "Buồng 101", "g01", "Theo dõi", nguoiThucHienThanhVien);
+        khoLuuTruThanhVien.assignInpatientBed(luotKham, "Buồng 101", "G01", "Theo dõi", nguoiThucHienThanhVien);
+        var dong = khoLuuTruThanhVien.listInpatientAdmissions(coSoThanhVien).get(0);
+        assertEquals(String.valueOf(luotKham), dong.visitCode());
+        assertEquals("Buồng: Buồng 101 | Giường: G01 (Theo dõi)", dong.bedAssignment());
         try (var c = SqlConnection.getConnection()) {
-            assertEquals("Tóm tắt lâm sàng QA", text(c, "SELECT tomTatBenhAn FROM LuotKham WHERE id=?", visit));
-            assertEquals("1", text(c, "SELECT COUNT(*) FROM PhanGiuongNoiTru WHERE maLuotKham=?", visit));
+            assertEquals("Tóm tắt lâm sàng QA", text(c, "SELECT tomTatBenhAn FROM LuotKham WHERE id=?", luotKham));
+            assertEquals("1", text(c, "SELECT COUNT(*) FROM PhanGiuongNoiTru WHERE maLuotKham=?", luotKham));
         }
     }
 
     @Test void occupiedBedIsRejectedUntilReleaseIncludingCompletedConsultation() throws Exception {
-        int first = visit(facility, department, "NOI_TRU"), second = visit(facility, department, "NOI_TRU");
-        repository.assignInpatientBed(first, facility, "Buồng 101", "G01", "", actor);
+        int dauTien = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU"), thuHai = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU");
+        khoLuuTruThanhVien.assignInpatientBed(dauTien, coSoThanhVien, "Buồng 101", "G01", "", nguoiThucHienThanhVien);
         try (var c = SqlConnection.getConnection()) {
-            execute(c, "UPDATE LuotKham SET trangThai='HOAN_THANH' WHERE id=?", first);
+            execute(c, "UPDATE LuotKham SET trangThai='HOAN_THANH' WHERE id=?", dauTien);
         }
-        assertThrows(IllegalStateException.class, () -> repository.assignInpatientBed(second, facility, " Buồng   101 ", "g01", "", actor));
-        repository.releaseInpatientBed(first, facility, actor);
-        repository.assignInpatientBed(second, facility, "Buồng 101", "G01", "", actor);
-        assertTrue(repository.listInpatientAdmissions(facility).stream().filter(r -> r.visitId()==first).findFirst().orElseThrow().bedAssignment().isEmpty());
+        assertThrows(IllegalStateException.class, () -> khoLuuTruThanhVien.assignInpatientBed(thuHai, coSoThanhVien, " Buồng   101 ", "g01", "", nguoiThucHienThanhVien));
+        khoLuuTruThanhVien.releaseInpatientBed(dauTien, coSoThanhVien, nguoiThucHienThanhVien);
+        khoLuuTruThanhVien.assignInpatientBed(thuHai, coSoThanhVien, "Buồng 101", "G01", "", nguoiThucHienThanhVien);
+        assertTrue(khoLuuTruThanhVien.listInpatientAdmissions(coSoThanhVien).stream().filter(r -> r.visitId()==dauTien).findFirst().orElseThrow().bedAssignment().isEmpty());
     }
 
     @Test void movingPatientFreesPreviousBedAndFailedMovePreservesAssignment() throws Exception {
-        int first = visit(facility, department, "NOI_TRU"), second = visit(facility, department, "NOI_TRU");
-        repository.assignInpatientBed(first, facility, "A", "1", "", actor);
-        repository.assignInpatientBed(first, facility, "A", "2", "", actor);
-        repository.assignInpatientBed(second, facility, "A", "1", "", actor);
-        assertThrows(IllegalStateException.class, () -> repository.assignInpatientBed(first, facility, "A", "1", "", actor));
-        assertTrue(repository.listInpatientAdmissions(facility).stream().filter(r -> r.visitId()==first).findFirst().orElseThrow().bedAssignment().endsWith("Giường: 2"));
+        int dauTien = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU"), thuHai = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU");
+        khoLuuTruThanhVien.assignInpatientBed(dauTien, coSoThanhVien, "A", "1", "", nguoiThucHienThanhVien);
+        khoLuuTruThanhVien.assignInpatientBed(dauTien, coSoThanhVien, "A", "2", "", nguoiThucHienThanhVien);
+        khoLuuTruThanhVien.assignInpatientBed(thuHai, coSoThanhVien, "A", "1", "", nguoiThucHienThanhVien);
+        assertThrows(IllegalStateException.class, () -> khoLuuTruThanhVien.assignInpatientBed(dauTien, coSoThanhVien, "A", "1", "", nguoiThucHienThanhVien));
+        assertTrue(khoLuuTruThanhVien.listInpatientAdmissions(coSoThanhVien).stream().filter(r -> r.visitId()==dauTien).findFirst().orElseThrow().bedAssignment().endsWith("Giường: 2"));
     }
 
     @Test void rejectsWrongFacilityOutpatientInactiveActorAndInvalidInput() throws Exception {
-        int outside = visit(otherFacility, otherDepartment, "NOI_TRU");
-        int outpatient = visit(facility, department, "NGOAI_TRU");
-        int inpatient = visit(facility, department, "NOI_TRU");
-        assertThrows(IllegalStateException.class, () -> repository.assignInpatientBed(outside, facility, "A", "1", "", actor));
-        assertThrows(IllegalStateException.class, () -> repository.assignInpatientBed(outside, otherFacility, "A", "1", "", actor));
-        assertThrows(IllegalStateException.class, () -> repository.assignInpatientBed(outpatient, facility, "A", "1", "", actor));
-        assertThrows(IllegalArgumentException.class, () -> repository.assignInpatientBed(inpatient, facility, " ", "1", "", actor));
+        int benNgoai = visit(khacCoSoThanhVien, khacKhoaThanhVien, "NOI_TRU");
+        int ngoaiTru = visit(coSoThanhVien, khoaThanhVien, "NGOAI_TRU");
+        int noiTru = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU");
+        assertThrows(IllegalStateException.class, () -> khoLuuTruThanhVien.assignInpatientBed(benNgoai, coSoThanhVien, "A", "1", "", nguoiThucHienThanhVien));
+        assertThrows(IllegalStateException.class, () -> khoLuuTruThanhVien.assignInpatientBed(benNgoai, khacCoSoThanhVien, "A", "1", "", nguoiThucHienThanhVien));
+        assertThrows(IllegalStateException.class, () -> khoLuuTruThanhVien.assignInpatientBed(ngoaiTru, coSoThanhVien, "A", "1", "", nguoiThucHienThanhVien));
+        assertThrows(IllegalArgumentException.class, () -> khoLuuTruThanhVien.assignInpatientBed(noiTru, coSoThanhVien, " ", "1", "", nguoiThucHienThanhVien));
         try (var c = SqlConnection.getConnection()) {
-            execute(c, "UPDATE NhanVien SET hoatDong=0 WHERE id=?", actor);
+            execute(c, "UPDATE NhanVien SET hoatDong=0 WHERE id=?", nguoiThucHienThanhVien);
             try {
-                assertThrows(IllegalStateException.class, () -> repository.assignInpatientBed(inpatient, facility, "A", "1", "", actor));
-            } finally { execute(c, "UPDATE NhanVien SET hoatDong=1 WHERE id=?", actor); }
+                assertThrows(IllegalStateException.class, () -> khoLuuTruThanhVien.assignInpatientBed(noiTru, coSoThanhVien, "A", "1", "", nguoiThucHienThanhVien));
+            } finally { execute(c, "UPDATE NhanVien SET hoatDong=1 WHERE id=?", nguoiThucHienThanhVien); }
         }
     }
 
     @Test void concurrentClaimsAllowExactlyOnePatient() throws Exception {
-        int first = visit(facility, department, "NOI_TRU"), second = visit(facility, department, "NOI_TRU");
-        var executor = Executors.newFixedThreadPool(2);
-        var start = new CountDownLatch(1);
+        int dauTien = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU"), thuHai = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU");
+        var boThucThi = Executors.newFixedThreadPool(2);
+        var batDau = new CountDownLatch(1);
         try {
-            var attempts = new ArrayList<Future<Boolean>>();
-            for (int id : List.of(first, second)) {
-                attempts.add(executor.submit(() -> {
-                    start.await();
-                    try { repository.assignInpatientBed(id, facility, "A", "1", "", actor); return true; }
+            var cacLanThu = new ArrayList<Future<Boolean>>();
+            for (int id : List.of(dauTien, thuHai)) {
+                cacLanThu.add(boThucThi.submit(() -> {
+                    batDau.await();
+                    try { khoLuuTruThanhVien.assignInpatientBed(id, coSoThanhVien, "A", "1", "", nguoiThucHienThanhVien); return true; }
                     catch (IllegalStateException ex) { return false; }
                 }));
             }
-            start.countDown();
+            batDau.countDown();
             int successes = 0;
-            for (var attempt : attempts) if (attempt.get(20, TimeUnit.SECONDS)) successes++;
+            for (var lanThu : cacLanThu) if (lanThu.get(20, TimeUnit.SECONDS)) successes++;
             assertEquals(1, successes);
-        } finally { executor.shutdownNow(); }
+        } finally { boThucThi.shutdownNow(); }
     }
 
     @Test void legacyAssignmentIsCopiedWithoutChangingSummary() throws Exception {
-        int visit = visit(facility, department, "NOI_TRU");
-        String legacy = "Buồng: Buồng 101 | Giường: G01 (Theo dõi)";
+        int luotKham = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU");
+        String cu = "Buồng: Buồng 101 | Giường: G01 (Theo dõi)";
         try (var c = SqlConnection.getConnection()) {
-            execute(c, "UPDATE LuotKham SET tomTatBenhAn=? WHERE id=?", legacy, visit);
+            execute(c, "UPDATE LuotKham SET tomTatBenhAn=? WHERE id=?", cu, luotKham);
             executeScript(c, resource("migrations/V47__Separate_Inpatient_Bed_Assignments.sql").split("(?m)^GO\\s*$", 2)[1]);
-            assertEquals(legacy, text(c, "SELECT tomTatBenhAn FROM LuotKham WHERE id=?", visit));
+            assertEquals(cu, text(c, "SELECT tomTatBenhAn FROM LuotKham WHERE id=?", luotKham));
         }
-        assertEquals(legacy, repository.listInpatientAdmissions(facility).get(0).bedAssignment());
+        assertEquals(cu, khoLuuTruThanhVien.listInpatientAdmissions(coSoThanhVien).get(0).bedAssignment());
     }
 
     @Test void assignmentInsideAnExistingTransactionCanBeRolledBack() throws Exception {
-        int visit = visit(facility, department, "NOI_TRU");
-        var transactions = new JdbcGiaoDichQuanLy();
-        var field = JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection");
-        field.setAccessible(true);
-        @SuppressWarnings("unchecked") var current = (ThreadLocal<Connection>) field.get(transactions);
-        var nestedRepository = new KhamBenhQueueActionsRepository(new JdbcConnectionProvider(transactions));
+        int luotKham = visit(coSoThanhVien, khoaThanhVien, "NOI_TRU");
+        var quanLyGiaoDich = new JdbcGiaoDichQuanLy();
+        var truong = JdbcGiaoDichQuanLy.class.getDeclaredField("hienTaiKetNoi");
+        truong.setAccessible(true);
+        @SuppressWarnings("unchecked") var hienTai = (ThreadLocal<Connection>) truong.get(quanLyGiaoDich);
+        var khoLuuTruLong = new KhamBenhQueueActionsRepository(new JdbcConnectionProvider(quanLyGiaoDich));
         try (var c = SqlConnection.getConnection()) {
             c.setAutoCommit(false);
-            current.set(c);
+            hienTai.set(c);
             try {
-                nestedRepository.assignInpatientBed(visit, facility, "A", "1", "", actor);
+                khoLuuTruLong.assignInpatientBed(luotKham, coSoThanhVien, "A", "1", "", nguoiThucHienThanhVien);
                 assertEquals("1", text(c, "SELECT COUNT(*) FROM PhanGiuongNoiTru"));
                 c.rollback();
-            } finally { current.remove(); }
+            } finally { hienTai.remove(); }
         }
         try (var c = SqlConnection.getConnection()) {
             assertEquals("0", text(c, "SELECT COUNT(*) FROM PhanGiuongNoiTru"));
@@ -175,38 +175,38 @@ class PhanGiuongNoiTruSqlServerTest {
 
     private static int visit(int f, int d, String type) throws Exception {
         try (var c = SqlConnection.getConnection()) {
-            return insert(c, "INSERT LuotKham(maBenhNhan,maCoSo,maKhoa,hinhThucDieuTri,trangThai,tomTatBenhAn) OUTPUT inserted.id VALUES(?,?,?,?,'DANG_KHAM',N'Tóm tắt lâm sàng QA')", patient, f, d, type);
+            return insert(c, "INSERT LuotKham(maBenhNhan,maCoSo,maKhoa,hinhThucDieuTri,trangThai,tomTatBenhAn) OUTPUT inserted.id VALUES(?,?,?,?,'DANG_KHAM',N'Tóm tắt lâm sàng QA')", benhNhanThanhVien, f, d, type);
         }
     }
 
     private static String resource(String path) throws Exception {
-        try (var stream = SqlConnection.class.getClassLoader().getResourceAsStream(path)) {
-            assertNotNull(stream);
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        try (var luong = SqlConnection.class.getClassLoader().getResourceAsStream(path)) {
+            assertNotNull(luong);
+            return new String(luong.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 
     private static void executeScript(Connection c, String script) throws Exception {
-        try (var ps = c.createStatement()) {
-            for (String batch : script.split("(?m)^GO\\s*$")) if (!batch.isBlank()) ps.execute(batch);
+        try (var lenhTruyVan = c.createStatement()) {
+            for (String lo : script.split("(?m)^GO\\s*$")) if (!lo.isBlank()) lenhTruyVan.execute(lo);
         }
     }
 
     private static PreparedStatement statement(Connection c, String sql, Object... args) throws Exception {
-        var ps = c.prepareStatement(sql);
-        for (int i=0; i<args.length; i++) ps.setObject(i+1,args[i]);
-        return ps;
+        var lenhTruyVan = c.prepareStatement(sql);
+        for (int i=0; i<args.length; i++) lenhTruyVan.setObject(i+1,args[i]);
+        return lenhTruyVan;
     }
 
     private static int insert(Connection c, String sql, Object... args) throws Exception {
-        try (var ps = statement(c, sql, args); var rows = ps.executeQuery()) { assertTrue(rows.next()); return rows.getInt(1); }
+        try (var lenhTruyVan = statement(c, sql, args); var cacDong = lenhTruyVan.executeQuery()) { assertTrue(cacDong.next()); return cacDong.getInt(1); }
     }
 
     private static void execute(Connection c, String sql, Object... args) throws Exception {
-        try (var ps = statement(c, sql, args)) { ps.executeUpdate(); }
+        try (var lenhTruyVan = statement(c, sql, args)) { lenhTruyVan.executeUpdate(); }
     }
 
     private static String text(Connection c, String sql, Object... args) throws Exception {
-        try (var ps = statement(c, sql, args); var rows = ps.executeQuery()) { assertTrue(rows.next()); return rows.getString(1); }
+        try (var lenhTruyVan = statement(c, sql, args); var cacDong = lenhTruyVan.executeQuery()) { assertTrue(cacDong.next()); return cacDong.getString(1); }
     }
 }

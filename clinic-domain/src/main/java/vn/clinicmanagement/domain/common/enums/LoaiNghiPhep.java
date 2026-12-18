@@ -6,20 +6,20 @@ public enum LoaiNghiPhep {
     PHEP_RIENG(3, "Phép riêng"),
     KHONG_LUONG(4, "Không lương");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     LoaiNghiPhep(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static LoaiNghiPhep fromValue(int value) {
-        for (LoaiNghiPhep item : values()) {
-            if (item.value == value) return item;
+        for (LoaiNghiPhep phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown LoaiNghiPhep value: " + value);
     }

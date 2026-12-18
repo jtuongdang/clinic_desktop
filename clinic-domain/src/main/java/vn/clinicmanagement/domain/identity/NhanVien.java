@@ -20,8 +20,8 @@ public class NhanVien extends BaseEntity<Integer> implements IAggregateRoot {
     private GioiTinh gioiTinh = GioiTinh.M;
     private LocalDate ngaySinh;
     private Integer maChucVu;
-    private String username = "";
-    private String passwordHash = "";
+    private String tenNguoiDungThanhVien = "";
+    private String matKhauMaBam = "";
     private boolean hoatDong = true;
     private LocalDateTime dangNhapCuoi;
     private String chungChiHanhNghe;
@@ -52,10 +52,10 @@ public class NhanVien extends BaseEntity<Integer> implements IAggregateRoot {
     public void setNgaySinh(LocalDate ngaySinh) { this.ngaySinh = ngaySinh; }
     public Integer getMaChucVu() { return maChucVu; }
     public void setMaChucVu(Integer maChucVu) { this.maChucVu = maChucVu; }
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-    public String getPasswordHash() { return passwordHash; }
-    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public String getUsername() { return tenNguoiDungThanhVien; }
+    public void setUsername(String username) { this.tenNguoiDungThanhVien = username; }
+    public String getPasswordHash() { return matKhauMaBam; }
+    public void setPasswordHash(String passwordHash) { this.matKhauMaBam = passwordHash; }
     public boolean isHoatDong() { return hoatDong; }
     public void setHoatDong(boolean hoatDong) { this.hoatDong = hoatDong; }
     public LocalDateTime getDangNhapCuoi() { return dangNhapCuoi; }
@@ -75,9 +75,9 @@ public class NhanVien extends BaseEntity<Integer> implements IAggregateRoot {
     public HoTen getHoTenVO() { return new HoTen(ho, ten); }
 
     public void capNhatHoTen(HoTen hoTen) {
-        HoTen safe = hoTen != null ? hoTen : HoTen.EMPTY;
-        this.ho = safe.ho() != null ? safe.ho() : "";
-        this.ten = safe.ten() != null ? safe.ten() : "";
+        HoTen hopLe = hoTen != null ? hoTen : HoTen.RONG;
+        this.ho = hopLe.ho() != null ? hopLe.ho() : "";
+        this.ten = hopLe.ten() != null ? hopLe.ten() : "";
     }
 
     public DienThoaiSo getDienThoaiSo() {
@@ -89,10 +89,10 @@ public class NhanVien extends BaseEntity<Integer> implements IAggregateRoot {
     }
 
     public void capNhatThongTinLuong(ThongTinLuongNhanVien luong) {
-        ThongTinLuongNhanVien safe = luong != null ? luong : ThongTinLuongNhanVien.EMPTY;
-        this.luongCoBan = safe.luongCoBan();
-        this.heSoLuong = safe.heSoLuong();
-        this.phuCap = safe.phuCap();
+        ThongTinLuongNhanVien hopLe = luong != null ? luong : ThongTinLuongNhanVien.RONG;
+        this.luongCoBan = hopLe.luongCoBan();
+        this.heSoLuong = hopLe.heSoLuong();
+        this.phuCap = hopLe.phuCap();
     }
 
     public ThongTinCongTac getThongTinCongTac() {

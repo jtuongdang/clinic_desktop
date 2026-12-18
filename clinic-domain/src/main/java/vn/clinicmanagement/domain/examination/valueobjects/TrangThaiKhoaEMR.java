@@ -10,7 +10,7 @@ public record TrangThaiKhoaEMR(
         Integer lockedBy,
         String signature
 ) implements Serializable {
-    public static final TrangThaiKhoaEMR UNLOCKED = new TrangThaiKhoaEMR(false, null, null, null);
+    public static final TrangThaiKhoaEMR DA_MO_KHOA = new TrangThaiKhoaEMR(false, null, null, null);
 
     public static TrangThaiKhoaEMR lock(int doctorId, String signature, LocalDateTime at) {
         if (doctorId <= 0) throw new IllegalArgumentException("Mã bác sĩ khóa bệnh án không hợp lệ.");

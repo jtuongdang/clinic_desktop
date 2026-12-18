@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 
 public class ChiTietDonThuoc extends BaseEntity<Integer> {
     private int maDonThuoc;
-    private int maItem;
+    private int maPhanTuThanhVien2;
     private BigDecimal soLuongKe = BigDecimal.ZERO;
     private BigDecimal soLuongDaXuat = BigDecimal.ZERO;
     private String lieuDung = "";
@@ -26,14 +26,14 @@ public class ChiTietDonThuoc extends BaseEntity<Integer> {
     private BigDecimal toi = BigDecimal.ZERO;
 
     private DonThuoc donThuoc;
-    private MatHang item;
+    private MatHang phanTuThanhVien;
 
     public ChiTietDonThuoc() {}
 
     public int getMaDonThuoc() { return maDonThuoc; }
     public void setMaDonThuoc(int maDonThuoc) { this.maDonThuoc = maDonThuoc; }
-    public int getMaItem() { return maItem; }
-    public void setMaItem(int maItem) { this.maItem = maItem; }
+    public int getMaItem() { return maPhanTuThanhVien2; }
+    public void setMaItem(int maItem) { this.maPhanTuThanhVien2 = maItem; }
     public BigDecimal getSoLuongKe() { return soLuongKe; }
     public void setSoLuongKe(BigDecimal soLuongKe) { this.soLuongKe = soLuongKe; }
     public BigDecimal getSoLuongDaXuat() { return soLuongDaXuat; }
@@ -65,26 +65,26 @@ public class ChiTietDonThuoc extends BaseEntity<Integer> {
     }
 
     public void capNhatLieuDung(LieuDungThuoc vo) {
-        LieuDungThuoc safe = vo != null ? vo : LieuDungThuoc.EMPTY;
-        this.duongDung = safe.duongDung() != null ? safe.duongDung() : "Uống";
-        this.lieuDung = safe.lieuDung() != null ? safe.lieuDung() : "";
-        this.tanSuat = safe.tanSuat() != null ? safe.tanSuat() : "";
-        this.soNgay = safe.soNgay();
-        this.sang = safe.sang() != null ? safe.sang() : BigDecimal.ZERO;
-        this.trua = safe.trua() != null ? safe.trua() : BigDecimal.ZERO;
-        this.chieu = safe.chieu() != null ? safe.chieu() : BigDecimal.ZERO;
-        this.toi = safe.toi() != null ? safe.toi() : BigDecimal.ZERO;
-        this.huongDan = safe.huongDan() != null ? safe.huongDan() : "";
+        LieuDungThuoc hopLe = vo != null ? vo : LieuDungThuoc.RONG;
+        this.duongDung = hopLe.duongDung() != null ? hopLe.duongDung() : "Uống";
+        this.lieuDung = hopLe.lieuDung() != null ? hopLe.lieuDung() : "";
+        this.tanSuat = hopLe.tanSuat() != null ? hopLe.tanSuat() : "";
+        this.soNgay = hopLe.soNgay();
+        this.sang = hopLe.sang() != null ? hopLe.sang() : BigDecimal.ZERO;
+        this.trua = hopLe.trua() != null ? hopLe.trua() : BigDecimal.ZERO;
+        this.chieu = hopLe.chieu() != null ? hopLe.chieu() : BigDecimal.ZERO;
+        this.toi = hopLe.toi() != null ? hopLe.toi() : BigDecimal.ZERO;
+        this.huongDan = hopLe.huongDan() != null ? hopLe.huongDan() : "";
     }
 
     public Tien getThanhTienVO() {
         BigDecimal qty = soLuongKe != null ? soLuongKe : BigDecimal.ZERO;
-        BigDecimal price = donGiaKe != null ? donGiaKe : BigDecimal.ZERO;
-        return new Tien(qty.multiply(price));
+        BigDecimal gia = donGiaKe != null ? donGiaKe : BigDecimal.ZERO;
+        return new Tien(qty.multiply(gia));
     }
 
     public DonThuoc getDonThuoc() { return donThuoc; }
     public void setDonThuoc(DonThuoc donThuoc) { this.donThuoc = donThuoc; }
-    public MatHang getItem() { return item; }
-    public void setItem(MatHang item) { this.item = item; }
+    public MatHang getItem() { return phanTuThanhVien; }
+    public void setItem(MatHang item) { this.phanTuThanhVien = item; }
 }

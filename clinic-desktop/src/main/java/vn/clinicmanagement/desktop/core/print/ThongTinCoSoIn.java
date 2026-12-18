@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Cung cấp thông tin cơ sở y tế đồng nhất cho toàn bộ phiếu in và xuất DOCX,
+ * Cung cấp thông tin cơ sở y tế đồng nhất cho toàn bộ phiếu in và xuất PDF,
  * lấy tên cơ sở từ dbo.CoSo và các thông tin tiêu đề khác từ dbo.ThamSoHeThong.
  */
 public final class ThongTinCoSoIn {
@@ -31,46 +31,46 @@ public final class ThongTinCoSoIn {
         }
     }
 
-    private static volatile int cachedFacilityId = Integer.MIN_VALUE;
-    private static volatile FacilityInfo cachedInfo;
-    private static volatile FacilityInfo testOverride;
+    private static volatile int daLuuDemMaCoSo = Integer.MIN_VALUE;
+    private static volatile FacilityInfo thongTinDaLuuTam;
+    private static volatile FacilityInfo kiemThuGhiDe;
 
     private ThongTinCoSoIn() {}
 
     // Xóa trắng bộ nhớ đệm
     public static void clearCache() {
-        cachedFacilityId = Integer.MIN_VALUE;
-        cachedInfo = null;
+        daLuuDemMaCoSo = Integer.MIN_VALUE;
+        thongTinDaLuuTam = null;
     }
 
     // Gán override cho tests
     public static void setOverrideForTests(FacilityInfo info) {
-        testOverride = info;
+        kiemThuGhiDe = info;
     }
 
     // Lấy thông tin hiện tại
     public static FacilityInfo current() {
-        FacilityInfo override = testOverride;
-        if (override != null) {
-            return override;
+        FacilityInfo ghiDe = kiemThuGhiDe;
+        if (ghiDe != null) {
+            return ghiDe;
         }
-        NguoiDungPhien session = NguoiDungPhien.getInstance();
-        int facilityId = session.getFacilityId();
-        FacilityInfo cached = cachedInfo;
-        if (cached != null && cachedFacilityId == facilityId) {
+        NguoiDungPhien phien = NguoiDungPhien.getInstance();
+        int maCoSo = phien.getFacilityId();
+        FacilityInfo cached = thongTinDaLuuTam;
+        if (cached != null && daLuuDemMaCoSo == maCoSo) {
             return cached;
         }
-        FacilityInfo loaded = loadFromSessionAndDatabase(session);
-        cachedFacilityId = facilityId;
-        cachedInfo = loaded;
-        return loaded;
+        FacilityInfo daTai = loadFromSessionAndDatabase(phien);
+        daLuuDemMaCoSo = maCoSo;
+        thongTinDaLuuTam = daTai;
+        return daTai;
     }
 
     public static FacilityInfo forFacility(int facilityId) {
-        FacilityInfo override = testOverride;
-        if (override != null) return override;
-        var data = ThongTinCoSoInRepository.load(facilityId);
-        return resolveFromValues("", data.name(), data.address(), data.phone(), data.parameters());
+        FacilityInfo ghiDe = kiemThuGhiDe;
+        if (ghiDe != null) return ghiDe;
+        var duLieu = ThongTinCoSoInRepository.load(facilityId);
+        return resolveFromValues("", duLieu.name(), duLieu.address(), duLieu.phone(), duLieu.parameters());
     }
 
     // Xác định từ các giá trị
@@ -80,31 +80,31 @@ public final class ThongTinCoSoIn {
             String dbAddress,
             String dbPhone,
             Map<String, String> params) {
-        Map<String, String> safeParams = params != null ? params : Map.of();
+        Map<String, String> hopLeCacThamSo = params != null ? params : Map.of();
 
-        String facilityName = firstNonBlank(
+        String tenCoSo = firstNonBlank(
                 dbFacilityName,
                 "");
-        String address = firstNonBlank(dbAddress, "");
-        String phone = firstNonBlank(safeParams.get("HOTLINE"), dbPhone, "");
-        String subHeader = firstNonBlank(
-                safeParams.get("PRINT_HEADER_SUB"),
+        String diaChi = firstNonBlank(dbAddress, "");
+        String soDienThoai = firstNonBlank(hopLeCacThamSo.get("HOTLINE"), dbPhone, "");
+        String tieuDePhu = firstNonBlank(
+                hopLeCacThamSo.get("PRINT_HEADER_SUB"),
                 sessionDeptName,
                 "");
 
-        String governingBody = firstNonBlank(safeParams.get("SO_Y_TE"), safeParams.get("TEN_SO_Y_TE"), "");
-        return new FacilityInfo(governingBody, facilityName, address, phone, subHeader);
+        String coQuanChuQuan = firstNonBlank(hopLeCacThamSo.get("SO_Y_TE"), hopLeCacThamSo.get("TEN_SO_Y_TE"), "");
+        return new FacilityInfo(coQuanChuQuan, tenCoSo, diaChi, soDienThoai, tieuDePhu);
     }
 
     // Tải từ phiên làm việc và database
     private static FacilityInfo loadFromSessionAndDatabase(NguoiDungPhien session) {
-        var data = ThongTinCoSoInRepository.load(session.getFacilityId());
+        var duLieu = ThongTinCoSoInRepository.load(session.getFacilityId());
         return resolveFromValues(
                 session.getDepartmentName(),
-                data.name(),
-                data.address(),
-                data.phone(),
-                data.parameters());
+                duLieu.name(),
+                duLieu.address(),
+                duLieu.phone(),
+                duLieu.parameters());
     }
 
     // Xử lý đầu tiên không trống

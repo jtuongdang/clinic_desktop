@@ -1,14 +1,21 @@
 package vn.clinicmanagement.application.reception;
 
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuery;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
@@ -30,253 +37,253 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GetHoatDongTiepDonPhongHandlerTest {
-    private static final int EMPLOYEE_ID = 42;
-    private static final int ROLE_ID = 5;
-    private static final String ROLE_CODE = "RECEPTIONIST";
-    private static final int FACILITY_ID = 10;
-    private static final int DEPARTMENT_ID = 20;
-    private static final String WORKSTATION_ID = "ws-reception-01";
-    private static final UUID SESSION_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
-    private static final UUID CORRELATION_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final int MA_NHAN_VIEN = 42;
+    private static final int MA_VAI_TRO_THANH_VIEN = 5;
+    private static final String MA_VAI_TRO = "RECEPTIONIST";
+    private static final int MA_CO_SO = 10;
+    private static final int MA_KHOA = 20;
+    private static final String MA_MAY_TRAM = "ws-reception-01";
+    private static final UUID MA_PHIEN = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
-    private FakePhongKhamRepository roomsRepository;
-    private FakeAuditWritePort auditPort;
-    private AuthorizationFixture authFixture;
-    private GetHoatDongTiepDonPhongHandler handler;
+    private FakePhongKhamRepository cacPhongKhoLuuTruThanhVien;
+    private FakeAuditWritePort congKiemToanThanhVien;
+    private AuthorizationFixture xacThucDuLieuKiemThu;
+    private GetHoatDongTiepDonPhongHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        roomsRepository = new FakePhongKhamRepository();
-        auditPort = new FakeAuditWritePort();
-        authFixture = new AuthorizationFixture();
-        handler = new GetHoatDongTiepDonPhongHandler(roomsRepository, authFixture.authorizationService, auditPort);
+        cacPhongKhoLuuTruThanhVien = new FakePhongKhamRepository();
+        congKiemToanThanhVien = new FakeAuditWritePort();
+        xacThucDuLieuKiemThu = new AuthorizationFixture();
+        boXuLyThanhVien = new GetHoatDongTiepDonPhongHandler(cacPhongKhoLuuTruThanhVien, xacThucDuLieuKiemThu.phanQuyenDichVuThanhVien, congKiemToanThanhVien);
     }
 
     @Test
     void handleNullQueryReturnsRoomCatalogFailedWithoutInvokingDependencies() {
-        KetQua<List<PhongKham>> result = handler.handle(null);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(null);
 
-        assertTrue(result.isFailure());
-        assertFalse(result.isSuccess());
-        assertTrue(result.getError().isPresent());
-        assertEquals("ROOM_CATALOG_FAILED", result.getError().get().code());
-        assertEquals("Không thể tải danh sách phòng khám.", result.getError().get().message());
+        assertTrue(ketQua.isFailure());
+        assertFalse(ketQua.isSuccess());
+        assertTrue(ketQua.getError().isPresent());
+        assertEquals("ROOM_CATALOG_FAILED", ketQua.getError().get().ma());
+        assertEquals("Không thể tải danh sách phòng khám.", ketQua.getError().get().thongDiep());
 
-        assertEquals(0, roomsRepository.callCount);
-        assertTrue(auditPort.independentEntries.isEmpty());
-        assertTrue(auditPort.currentTransactionEntries.isEmpty());
+        assertEquals(0, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertTrue(congKiemToanThanhVien.docLapCacBanGhi.isEmpty());
+        assertTrue(congKiemToanThanhVien.hienTaiGiaoDichCacBanGhi.isEmpty());
     }
 
     @Test
     void handleMismatchedActorContextRecordsDeniedAuditAndReturnsAuthorizationDenied() {
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                999, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-        KiemToanTacNhanNguCanh actorContext = new KiemToanTacNhanNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, WORKSTATION_ID, CORRELATION_ID);
-        GetHoatDongTiepDonPhongQuery query = new GetHoatDongTiepDonPhongQuery(authContext, actorContext);
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                999, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        KiemToanTacNhanNguCanh nguoiThucHienNguCanh = new KiemToanTacNhanNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
+        GetHoatDongTiepDonPhongQuery truyVan = new GetHoatDongTiepDonPhongQuery(xacThucNguCanh, nguoiThucHienNguCanh);
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-        assertEquals("Không được phép xem danh mục phòng trong phiên hiện tại.", result.getError().get().message());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals("Không được phép xem danh mục phòng trong phiên hiện tại.", ketQua.getError().get().thongDiep());
 
-        assertEquals(0, roomsRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
+        assertEquals(0, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
 
-        HeThongKiemToanNhapLieu auditEntry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, auditEntry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, auditEntry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, auditEntry.reasonCode());
-        assertEquals(EMPLOYEE_ID, auditEntry.actorEmployeeId());
-        assertEquals(ROLE_CODE, auditEntry.roleCode());
-        assertEquals(FACILITY_ID, auditEntry.facilityId());
-        assertEquals(DEPARTMENT_ID, auditEntry.departmentId());
-        assertEquals(CORRELATION_ID, auditEntry.correlationId());
-        assertEquals(WORKSTATION_ID, auditEntry.workstationId());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, kiemToanBanGhi.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, kiemToanBanGhi.maLyDo());
+        assertEquals(MA_NHAN_VIEN, kiemToanBanGhi.idNhanVienTacDong());
+        assertEquals(MA_VAI_TRO, kiemToanBanGhi.maVaiTro());
+        assertEquals(MA_CO_SO, kiemToanBanGhi.idCoSo());
+        assertEquals(MA_KHOA, kiemToanBanGhi.idKhoa());
+        assertEquals(MA_LIEN_KET, kiemToanBanGhi.maTuongQuan());
+        assertEquals(MA_MAY_TRAM, kiemToanBanGhi.idMayTram());
     }
 
     @Test
     void handleMismatchedRoleCodeRecordsDeniedAuditAndReturnsAuthorizationDenied() {
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, "DOCTOR", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-        KiemToanTacNhanNguCanh actorContext = new KiemToanTacNhanNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, WORKSTATION_ID, CORRELATION_ID);
-        GetHoatDongTiepDonPhongQuery query = new GetHoatDongTiepDonPhongQuery(authContext, actorContext);
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
+        KiemToanTacNhanNguCanh nguoiThucHienNguCanh = new KiemToanTacNhanNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
+        GetHoatDongTiepDonPhongQuery truyVan = new GetHoatDongTiepDonPhongQuery(xacThucNguCanh, nguoiThucHienNguCanh);
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, roomsRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, auditPort.independentEntries.get(0).reasonCode());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, congKiemToanThanhVien.docLapCacBanGhi.get(0).maLyDo());
     }
 
     @Test
     void handleMismatchedFacilityRecordsDeniedAuditAndReturnsAuthorizationDenied() {
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, 999, DEPARTMENT_ID, SESSION_ID);
-        KiemToanTacNhanNguCanh actorContext = new KiemToanTacNhanNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, WORKSTATION_ID, CORRELATION_ID);
-        GetHoatDongTiepDonPhongQuery query = new GetHoatDongTiepDonPhongQuery(authContext, actorContext);
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, 999, MA_KHOA, MA_PHIEN);
+        KiemToanTacNhanNguCanh nguoiThucHienNguCanh = new KiemToanTacNhanNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
+        GetHoatDongTiepDonPhongQuery truyVan = new GetHoatDongTiepDonPhongQuery(xacThucNguCanh, nguoiThucHienNguCanh);
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, roomsRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
     }
 
     @Test
     void handleMismatchedDepartmentRecordsDeniedAuditAndReturnsAuthorizationDenied() {
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, 999, SESSION_ID);
-        KiemToanTacNhanNguCanh actorContext = new KiemToanTacNhanNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, WORKSTATION_ID, CORRELATION_ID);
-        GetHoatDongTiepDonPhongQuery query = new GetHoatDongTiepDonPhongQuery(authContext, actorContext);
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, 999, MA_PHIEN);
+        KiemToanTacNhanNguCanh nguoiThucHienNguCanh = new KiemToanTacNhanNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
+        GetHoatDongTiepDonPhongQuery truyVan = new GetHoatDongTiepDonPhongQuery(xacThucNguCanh, nguoiThucHienNguCanh);
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, roomsRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
     }
 
     @Test
     void handleUnauthorizedDecisionRecordsDeniedAuditAndReturnsAuthorizationDenied() {
-        authFixture.permissionGranted = false;
-        GetHoatDongTiepDonPhongQuery query = validQuery();
+        xacThucDuLieuKiemThu.daCapQuyen = false;
+        GetHoatDongTiepDonPhongQuery truyVan = validQuery();
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, roomsRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
 
-        HeThongKiemToanNhapLieu entry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, entry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, entry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, entry.reasonCode());
+        HeThongKiemToanNhapLieu banGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, banGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, banGhi.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, banGhi.maLyDo());
     }
 
     @Test
     void handleScopeMismatchDecisionRecordsScopeMismatchReasonCode() {
-        authFixture.scopes = List.of(new NhanVienWorkPhamVi(FACILITY_ID + 1, "Other Facility", DEPARTMENT_ID, "Dept"));
-        GetHoatDongTiepDonPhongQuery query = validQuery();
+        xacThucDuLieuKiemThu.cacPhamViThanhVien = List.of(new NhanVienWorkPhamVi(MA_CO_SO + 1, "Other Facility", MA_KHOA, "Dept"));
+        GetHoatDongTiepDonPhongQuery truyVan = validQuery();
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, roomsRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
 
-        HeThongKiemToanNhapLieu entry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, entry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, entry.outcome());
-        assertEquals(KiemToanLyDoMa.SCOPE_MISMATCH, entry.reasonCode());
+        HeThongKiemToanNhapLieu banGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, banGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, banGhi.ketQua());
+        assertEquals(KiemToanLyDoMa.SCOPE_MISMATCH, banGhi.maLyDo());
     }
 
     @Test
     void handleAuthorizedReceptionistReturnsScopedRoomsAndRecordsCatalogViewSuccessAudit() {
-        PhongKham room1 = new PhongKham();
-        room1.setId(101);
-        room1.setTenPhong("Phòng Khám Nội 1");
-        room1.setMaKhoa(DEPARTMENT_ID);
-        room1.setHoatDong(true);
+        PhongKham phong1 = new PhongKham();
+        phong1.setId(101);
+        phong1.setTenPhong("Phòng Khám Nội 1");
+        phong1.setMaKhoa(MA_KHOA);
+        phong1.setHoatDong(true);
 
-        PhongKham room2 = new PhongKham();
-        room2.setId(102);
-        room2.setTenPhong("Phòng Khám Ngoại 1");
-        room2.setMaKhoa(DEPARTMENT_ID);
-        room2.setHoatDong(true);
+        PhongKham phong2 = new PhongKham();
+        phong2.setId(102);
+        phong2.setTenPhong("Phòng Khám Ngoại 1");
+        phong2.setMaKhoa(MA_KHOA);
+        phong2.setHoatDong(true);
 
-        roomsRepository.rooms = List.of(room1, room2);
-        GetHoatDongTiepDonPhongQuery query = validQuery();
+        cacPhongKhoLuuTruThanhVien.cacPhongThanhVien = List.of(phong1, phong2);
+        GetHoatDongTiepDonPhongQuery truyVan = validQuery();
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isSuccess());
-        assertFalse(result.isFailure());
-        assertTrue(result.getValue().isPresent());
-        List<PhongKham> returnedRooms = result.getValue().get();
-        assertEquals(2, returnedRooms.size());
-        assertEquals(101, returnedRooms.get(0).getId());
-        assertEquals(102, returnedRooms.get(1).getId());
+        assertTrue(ketQua.isSuccess());
+        assertFalse(ketQua.isFailure());
+        assertTrue(ketQua.getValue().isPresent());
+        List<PhongKham> daTraCacPhong = ketQua.getValue().get();
+        assertEquals(2, daTraCacPhong.size());
+        assertEquals(101, daTraCacPhong.get(0).getId());
+        assertEquals(102, daTraCacPhong.get(1).getId());
 
-        assertEquals(1, roomsRepository.callCount);
-        assertEquals(FACILITY_ID, roomsRepository.capturedFacilityId);
-        assertEquals(DEPARTMENT_ID, roomsRepository.capturedDepartmentId);
+        assertEquals(1, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertEquals(MA_CO_SO, cacPhongKhoLuuTruThanhVien.daGiuMaCoSo);
+        assertEquals(MA_KHOA, cacPhongKhoLuuTruThanhVien.daGiuMaKhoa);
 
-        assertEquals(1, auditPort.independentEntries.size());
-        HeThongKiemToanNhapLieu entry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.CATALOG_VIEW, entry.actionCode());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
-        assertNull(entry.reasonCode());
-        assertEquals(EMPLOYEE_ID, entry.actorEmployeeId());
-        assertEquals(ROLE_ID, entry.roleId());
-        assertEquals(ROLE_CODE, entry.roleCode());
-        assertEquals(FACILITY_ID, entry.facilityId());
-        assertEquals(DEPARTMENT_ID, entry.departmentId());
-        assertEquals(WORKSTATION_ID, entry.workstationId());
-        assertEquals(CORRELATION_ID, entry.correlationId());
-        assertNotNull(entry.occurredAtUtc());
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu banGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.CATALOG_VIEW, banGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.SUCCESS, banGhi.ketQua());
+        assertNull(banGhi.maLyDo());
+        assertEquals(MA_NHAN_VIEN, banGhi.idNhanVienTacDong());
+        assertEquals(MA_VAI_TRO_THANH_VIEN, banGhi.idVaiTro());
+        assertEquals(MA_VAI_TRO, banGhi.maVaiTro());
+        assertEquals(MA_CO_SO, banGhi.idCoSo());
+        assertEquals(MA_KHOA, banGhi.idKhoa());
+        assertEquals(MA_MAY_TRAM, banGhi.idMayTram());
+        assertEquals(MA_LIEN_KET, banGhi.maTuongQuan());
+        assertNotNull(banGhi.thoiDiemPhatSinhUTC());
     }
 
     @Test
     void handleRepositoryRuntimeExceptionCaughtAndReturnsSafeRoomCatalogFailedWithoutLeakingRawMessage() {
-        roomsRepository.exceptionToThrow = new RuntimeException(
+        cacPhongKhoLuuTruThanhVien.loiCanNem = new RuntimeException(
                 "SQL Server deadlocked / table locked: connection string jdbc:sqlserver://secret-host:1433;user=sa;pass=secretPass123");
-        GetHoatDongTiepDonPhongQuery query = validQuery();
+        GetHoatDongTiepDonPhongQuery truyVan = validQuery();
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertFalse(result.isSuccess());
-        assertTrue(result.getError().isPresent());
-        assertEquals("ROOM_CATALOG_FAILED", result.getError().get().code());
-        assertEquals("Không thể tải danh sách phòng khám.", result.getError().get().message());
+        assertTrue(ketQua.isFailure());
+        assertFalse(ketQua.isSuccess());
+        assertTrue(ketQua.getError().isPresent());
+        assertEquals("ROOM_CATALOG_FAILED", ketQua.getError().get().ma());
+        assertEquals("Không thể tải danh sách phòng khám.", ketQua.getError().get().thongDiep());
 
-        assertFalse(result.getError().get().message().contains("SQL"));
-        assertFalse(result.getError().get().message().contains("secret-host"));
-        assertFalse(result.getError().get().message().contains("secretPass123"));
-        assertFalse(result.getError().get().message().contains("deadlocked"));
+        assertFalse(ketQua.getError().get().thongDiep().contains("SQL"));
+        assertFalse(ketQua.getError().get().thongDiep().contains("secret-host"));
+        assertFalse(ketQua.getError().get().thongDiep().contains("secretPass123"));
+        assertFalse(ketQua.getError().get().thongDiep().contains("deadlocked"));
 
-        assertEquals(1, roomsRepository.callCount);
-        assertTrue(auditPort.independentEntries.isEmpty(), "No success audit must be written when repository fails");
+        assertEquals(1, cacPhongKhoLuuTruThanhVien.soLuongLanGoi);
+        assertTrue(congKiemToanThanhVien.docLapCacBanGhi.isEmpty(), "No success audit must be written when repository fails");
     }
 
     @Test
     void handleAuditFailureDuringDenialStillReturnsAuthorizationDeniedSafely() {
-        auditPort.appendException = new RuntimeException("synthetic audit store connection drop");
-        authFixture.permissionGranted = false;
-        GetHoatDongTiepDonPhongQuery query = validQuery();
+        congKiemToanThanhVien.loiKhiGhi = new RuntimeException("synthetic audit store connection drop");
+        xacThucDuLieuKiemThu.daCapQuyen = false;
+        GetHoatDongTiepDonPhongQuery truyVan = validQuery();
 
-        KetQua<List<PhongKham>> result = handler.handle(query);
+        KetQua<List<PhongKham>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-        assertEquals("Không được phép xem danh mục phòng trong phiên hiện tại.", result.getError().get().message());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals("Không được phép xem danh mục phòng trong phiên hiện tại.", ketQua.getError().get().thongDiep());
     }
 
     private static GetHoatDongTiepDonPhongQuery validQuery() {
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-        KiemToanTacNhanNguCanh actorContext = new KiemToanTacNhanNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, WORKSTATION_ID, CORRELATION_ID);
-        return new GetHoatDongTiepDonPhongQuery(authContext, actorContext);
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        KiemToanTacNhanNguCanh nguoiThucHienNguCanh = new KiemToanTacNhanNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
+        return new GetHoatDongTiepDonPhongQuery(xacThucNguCanh, nguoiThucHienNguCanh);
     }
 
     private static final class FakePhongKhamRepository implements IPhongKhamRepository {
-        List<PhongKham> rooms = List.of();
-        RuntimeException exceptionToThrow;
-        int callCount;
-        int capturedFacilityId = -1;
-        int capturedDepartmentId = -1;
+        List<PhongKham> cacPhongThanhVien = List.of();
+        RuntimeException loiCanNem;
+        int soLuongLanGoi;
+        int daGiuMaCoSo = -1;
+        int daGiuMaKhoa = -1;
 
         @Override
         public Optional<PhongKham> getById(int id) {
@@ -285,89 +292,89 @@ class GetHoatDongTiepDonPhongHandlerTest {
 
         @Override
         public List<PhongKham> getActiveRooms() {
-            return rooms;
+            return cacPhongThanhVien;
         }
 
         @Override
         public List<PhongKham> getActiveRoomsInScope(int facilityId, int departmentId) {
-            callCount++;
-            capturedFacilityId = facilityId;
-            capturedDepartmentId = departmentId;
-            if (exceptionToThrow != null) {
-                throw exceptionToThrow;
+            soLuongLanGoi++;
+            daGiuMaCoSo = facilityId;
+            daGiuMaKhoa = departmentId;
+            if (loiCanNem != null) {
+                throw loiCanNem;
             }
-            return rooms;
+            return cacPhongThanhVien;
         }
     }
 
     private static final class FakeAuditWritePort implements KiemToanWriteConnection {
-        final List<HeThongKiemToanNhapLieu> currentTransactionEntries = new ArrayList<>();
-        final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
-        RuntimeException appendException;
+        final List<HeThongKiemToanNhapLieu> hienTaiGiaoDichCacBanGhi = new ArrayList<>();
+        final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
+        RuntimeException loiKhiGhi;
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-            if (appendException != null) throw appendException;
-            currentTransactionEntries.add(entry);
+            if (loiKhiGhi != null) throw loiKhiGhi;
+            hienTaiGiaoDichCacBanGhi.add(entry);
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            if (appendException != null) throw appendException;
-            independentEntries.add(entry);
+            if (loiKhiGhi != null) throw loiKhiGhi;
+            docLapCacBanGhi.add(entry);
         }
 
         @Override
         public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
-            if (appendException != null) throw appendException;
+            if (loiKhiGhi != null) throw loiKhiGhi;
         }
 
         @Override
         public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
-            if (appendException != null) throw appendException;
+            if (loiKhiGhi != null) throw loiKhiGhi;
         }
     }
 
     private static final class AuthorizationFixture {
-        private final PhanQuyenDichVu authorizationService;
-        private boolean permissionGranted = true;
-        private List<NhanVienWorkPhamVi> scopes = List.of(
-                new NhanVienWorkPhamVi(FACILITY_ID, "Synthetic Facility", DEPARTMENT_ID, "Synthetic Dept"));
+        private final PhanQuyenDichVu phanQuyenDichVuThanhVien;
+        private boolean daCapQuyen = true;
+        private List<NhanVienWorkPhamVi> cacPhamViThanhVien = List.of(
+                new NhanVienWorkPhamVi(MA_CO_SO, "Synthetic Facility", MA_KHOA, "Synthetic Dept"));
 
         private AuthorizationFixture() {
-            NhanVien employee = new NhanVien();
-            employee.setId(EMPLOYEE_ID);
-            employee.setHoatDong(true);
+            NhanVien nhanVien = new NhanVien();
+            nhanVien.setId(MA_NHAN_VIEN);
+            nhanVien.setHoatDong(true);
 
-            VaiTro role = new VaiTro();
-            role.setId(ROLE_ID);
-            role.setTenVaiTro(ROLE_CODE);
+            VaiTro vaiTro = new VaiTro();
+            vaiTro.setId(MA_VAI_TRO_THANH_VIEN);
+            vaiTro.setTenVaiTro(MA_VAI_TRO);
 
-            HoatDongPhienConnection sessionPort = sessionId -> Optional.of(
+            HoatDongPhienConnection congPhien = sessionId -> Optional.of(
                     new HoatDongPhienConnection.ActiveSession(
-                            SESSION_ID, EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID,
+                            MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA,
                             true, true, true));
 
-            INhanVienRepository employeeRepo = (INhanVienRepository) Proxy.newProxyInstance(
+            INhanVienRepository nhanVienKhoLuuTru = (INhanVienRepository) Proxy.newProxyInstance(
                     INhanVienRepository.class.getClassLoader(),
                     new Class<?>[]{INhanVienRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "getById" -> Optional.of(employee);
-                        case "getAssignedRoles" -> List.of(role);
-                        case "getAssignedWorkScopes" -> scopes;
+                        case "getById" -> Optional.of(nhanVien);
+                        case "getAssignedRoles" -> List.of(vaiTro);
+                        case "getAssignedWorkScopes" -> cacPhamViThanhVien;
                         default -> null;
                     });
 
-            IHeThongRepository systemRepo = new IHeThongRepository() {
+            IHeThongRepository heThongKhoLuuTru = new IHeThongRepository() {
                 @Override
                 public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
-                    MaTranPhanQuyen grant = new MaTranPhanQuyen();
-                    grant.setMaVaiTro(ROLE_ID);
-                    grant.setPhanHe("CATALOG");
-                    grant.setHanhDong(HanhDongQuyen.XEM);
-                    grant.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
-                    grant.setDuocPhep(permissionGranted);
-                    return List.of(grant);
+                    MaTranPhanQuyen capQuyen = new MaTranPhanQuyen();
+                    capQuyen.setMaVaiTro(MA_VAI_TRO_THANH_VIEN);
+                    capQuyen.setPhanHe("CATALOG");
+                    capQuyen.setHanhDong(HanhDongQuyen.XEM);
+                    capQuyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+                    capQuyen.setDuocPhep(daCapQuyen);
+                    return List.of(capQuyen);
                 }
 
                 @Override
@@ -376,7 +383,7 @@ class GetHoatDongTiepDonPhongHandlerTest {
                 }
             };
 
-            this.authorizationService = new PhanQuyenDichVu(sessionPort, employeeRepo, systemRepo);
+            this.phanQuyenDichVuThanhVien = new PhanQuyenDichVu(congPhien, nhanVienKhoLuuTru, heThongKhoLuuTru);
         }
     }
 }

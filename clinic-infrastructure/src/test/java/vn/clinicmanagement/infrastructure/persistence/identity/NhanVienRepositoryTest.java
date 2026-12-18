@@ -23,35 +23,35 @@ class NhanVienRepositoryTest {
     @Test
     void successfulDeleteAdvancesDatabaseAndEntityVersionsOnce() {
         SyntheticJdbc jdbc = new SyntheticJdbc(4, true);
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        NhanVienRepository repository = new NhanVienRepository(
-                new JdbcConnectionProvider(transactions));
-        NhanVien employee = employee(42, 4L);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        NhanVienRepository khoLuuTru = new NhanVienRepository(
+                new JdbcConnectionProvider(quanLyGiaoDich));
+        NhanVien nhanVien = employee(42, 4L);
 
-        KetQua<Integer> result = transactions.inTransaction(() -> {
-            repository.delete(employee);
+        KetQua<Integer> ketQua = quanLyGiaoDich.inTransaction(() -> {
+            khoLuuTru.delete(nhanVien);
             return KetQua.success(1);
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, result.getValue().orElseThrow());
-        assertEquals(5L, jdbc.databaseVersion);
-        assertEquals(5L, employee.getVersion());
-        assertTrue(jdbc.databaseDeleted);
-        assertTrue(employee.isDeleted());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, ketQua.getValue().orElseThrow());
+        assertEquals(5L, jdbc.phienBanCsdl);
+        assertEquals(5L, nhanVien.getVersion());
+        assertTrue(jdbc.daXoaKhoiCsdl);
+        assertTrue(nhanVien.isDeleted());
     }
 
     @Test
     void staleDeleteLeavesDatabaseAndEntityStateUnchanged() {
         SyntheticJdbc jdbc = new SyntheticJdbc(5, true);
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        NhanVienRepository repository = new NhanVienRepository(
-                new JdbcConnectionProvider(transactions));
-        NhanVien employee = employee(42, 4L);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        NhanVienRepository khoLuuTru = new NhanVienRepository(
+                new JdbcConnectionProvider(quanLyGiaoDich));
+        NhanVien nhanVien = employee(42, 4L);
 
-        KetQua<Integer> result = transactions.inTransaction(() -> {
+        KetQua<Integer> ketQua = quanLyGiaoDich.inTransaction(() -> {
             try {
-                repository.delete(employee);
+                khoLuuTru.delete(nhanVien);
                 throw new AssertionError("Expected stale-version conflict.");
             } catch (IllegalStateException conflict) {
                 assertEquals("Nhân viên không tồn tại hoặc dữ liệu đã được cập nhật bởi người khác.",
@@ -60,25 +60,25 @@ class NhanVienRepositoryTest {
             }
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(0, result.getValue().orElseThrow());
-        assertEquals(5L, jdbc.databaseVersion);
-        assertFalse(jdbc.databaseDeleted);
-        assertEquals(4L, employee.getVersion());
-        assertFalse(employee.isDeleted());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(0, ketQua.getValue().orElseThrow());
+        assertEquals(5L, jdbc.phienBanCsdl);
+        assertFalse(jdbc.daXoaKhoiCsdl);
+        assertEquals(4L, nhanVien.getVersion());
+        assertFalse(nhanVien.isDeleted());
     }
 
     @Test
     void missingOutputIdFailsBeforeRecordingUnitOfWorkChange() {
         SyntheticJdbc jdbc = new SyntheticJdbc(0, false);
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        NhanVienRepository repository = new NhanVienRepository(
-                new JdbcConnectionProvider(transactions));
-        NhanVien employee = new NhanVien();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        NhanVienRepository khoLuuTru = new NhanVienRepository(
+                new JdbcConnectionProvider(quanLyGiaoDich));
+        NhanVien nhanVien = new NhanVien();
 
-        KetQua<Integer> result = transactions.inTransaction(() -> {
+        KetQua<Integer> ketQua = quanLyGiaoDich.inTransaction(() -> {
             try {
-                repository.add(employee);
+                khoLuuTru.add(nhanVien);
                 throw new AssertionError("Expected missing OUTPUT INSERTED.id failure.");
             } catch (IllegalStateException failure) {
                 assertEquals("Không nhận được ID nhân viên sau khi lưu.", failure.getMessage());
@@ -86,47 +86,47 @@ class NhanVienRepositoryTest {
             }
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(0, result.getValue().orElseThrow());
-        assertNull(employee.getId());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(0, ketQua.getValue().orElseThrow());
+        assertNull(nhanVien.getId());
     }
 
     private static NhanVien employee(int id, long version) {
-        NhanVien employee = new NhanVien();
-        employee.setId(id);
-        employee.setVersion(version);
-        return employee;
+        NhanVien nhanVien = new NhanVien();
+        nhanVien.setId(id);
+        nhanVien.setVersion(version);
+        return nhanVien;
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
             Connection connection) {
         try {
-            Class<?> supplierType = Class.forName(
+            Class<?> loaiNhaCungCap = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
-            Object supplier = Proxy.newProxyInstance(
-                    supplierType.getClassLoader(),
-                    new Class<?>[]{supplierType},
+            Object nhaCungCap = Proxy.newProxyInstance(
+                    loaiNhaCungCap.getClassLoader(),
+                    new Class<?>[]{loaiNhaCungCap},
                     (proxy, method, args) -> connection);
-            Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(supplierType);
-            constructor.setAccessible(true);
-            return constructor.newInstance(supplier);
+            Constructor<JdbcGiaoDichQuanLy> hamKhoiTao = JdbcGiaoDichQuanLy.class
+                    .getDeclaredConstructor(loaiNhaCungCap);
+            hamKhoiTao.setAccessible(true);
+            return hamKhoiTao.newInstance(nhaCungCap);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }
     }
 
     private static final class SyntheticJdbc {
-        private final Connection connection;
-        private long databaseVersion;
-        private final boolean outputId;
-        private boolean databaseDeleted;
-        private final Map<Integer, Object> parameters = new LinkedHashMap<>();
+        private final Connection ketNoiThanhVien;
+        private long phienBanCsdl;
+        private final boolean maDauRa;
+        private boolean daXoaKhoiCsdl;
+        private final Map<Integer, Object> cacThamSoThanhVien = new LinkedHashMap<>();
 
         private SyntheticJdbc(long version, boolean outputId) {
-            databaseVersion = version;
-            this.outputId = outputId;
-            connection = (Connection) Proxy.newProxyInstance(
+            phienBanCsdl = version;
+            this.maDauRa = outputId;
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
@@ -145,17 +145,17 @@ class NhanVienRepositoryTest {
                     PreparedStatement.class.getClassLoader(),
                     new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> {
-                        String name = method.getName();
-                        if (name.startsWith("set")) {
-                            parameters.put((int) args[0], args.length > 1 ? args[1] : null);
+                        String ten = method.getName();
+                        if (ten.startsWith("set")) {
+                            cacThamSoThanhVien.put((int) args[0], args.length > 1 ? args[1] : null);
                             return null;
                         }
-                        return switch (name) {
+                        return switch (ten) {
                             case "executeUpdate" -> {
-                                long expectedVersion = ((Number) parameters.get(3)).longValue();
-                                if (expectedVersion == databaseVersion && !databaseDeleted) {
-                                    databaseVersion++;
-                                    databaseDeleted = true;
+                                long phienBanMongDoi = ((Number) cacThamSoThanhVien.get(3)).longValue();
+                                if (phienBanMongDoi == phienBanCsdl && !daXoaKhoiCsdl) {
+                                    phienBanCsdl++;
+                                    daXoaKhoiCsdl = true;
                                     yield 1;
                                 }
                                 yield 0;
@@ -165,18 +165,18 @@ class NhanVienRepositoryTest {
                             case "toString" -> "SyntheticPreparedStatement";
                             case "hashCode" -> System.identityHashCode(proxy);
                             case "equals" -> proxy == args[0];
-                            default -> throw new UnsupportedOperationException(name);
+                            default -> throw new UnsupportedOperationException(ten);
                         };
                     });
         }
 
         private ResultSet resultSet() {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(),
                     new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> outputId && ++cursor[0] == 0;
+                        case "next" -> maDauRa && ++conTro[0] == 0;
                         case "getInt" -> 66;
                         case "close" -> null;
                         case "toString" -> "SyntheticResultSet";

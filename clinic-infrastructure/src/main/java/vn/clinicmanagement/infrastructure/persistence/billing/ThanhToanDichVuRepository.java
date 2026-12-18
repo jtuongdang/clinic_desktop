@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.billing;
 
-import vn.clinicmanagement.application.billing.ThanhToanDichVuReadConnection;
+import vn.clinicmanagement.application.billing.ports.ThanhToanDichVuReadConnection;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.io.ByteArrayInputStream;
@@ -11,10 +11,10 @@ import java.util.*;
 
 /** Read-only source metadata and patient insurance lookup, restricted by invoice, visit and facility. */
 public final class ThanhToanDichVuRepository implements ThanhToanDichVuReadConnection {
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public ThanhToanDichVuRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections);
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections);
     }
 
     static final String SQL = """
@@ -50,7 +50,7 @@ public final class ThanhToanDichVuRepository implements ThanhToanDichVuReadConne
         ORDER BY ct.id
         """;
 
-    static final String INSURANCE_SQL = """
+    static final String SQL_BAO_HIEM = """
         SELECT TOP 1 soBaoHiem, ngayBatDau, ngayHetHan, mucHuong
         FROM BaoHiem
         WHERE maBenhNhan=? AND isDeleted=0
@@ -58,67 +58,67 @@ public final class ThanhToanDichVuRepository implements ThanhToanDichVuReadConne
         """;
 
     @Override
-    public Map<Integer, NguonDong> getByInvoice(int invoiceId, int visitId, int facilityId) {
-        Map<Integer, NguonDong> result = new LinkedHashMap<>();
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(SQL)) {
-            ps.setInt(1, invoiceId);
-            ps.setInt(2, visitId);
-            ps.setInt(3, facilityId);
-            ps.setInt(4, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Timestamp at = rs.getTimestamp("orderedAt");
-                    BigDecimal insPrice = rs.getBigDecimal("catalogInsurancePrice");
-                    BigDecimal svcPrice = rs.getBigDecimal("catalogServicePrice");
-                    String drugXml = rs.getString("thongTinThuoc");
-                    Boolean drugInsured = (Boolean) rs.getObject("thuocBHYT");
-                    if (drugXml != null && !drugXml.isBlank()) {
-                        Properties props = parseXmlProps(drugXml);
+    public Map<Integer, NguonDong> layHoaDonTheoMa(int invoiceId, int visitId, int facilityId) {
+        Map<Integer, NguonDong> ketQua = new LinkedHashMap<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire(); var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(SQL)) {
+            lenhTruyVan.setInt(1, invoiceId);
+            lenhTruyVan.setInt(2, visitId);
+            lenhTruyVan.setInt(3, facilityId);
+            lenhTruyVan.setInt(4, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    Timestamp at = ketQuaTruyVan.getTimestamp("orderedAt");
+                    BigDecimal giaBaoHiem = ketQuaTruyVan.getBigDecimal("catalogInsurancePrice");
+                    BigDecimal giaDichVu = ketQuaTruyVan.getBigDecimal("catalogServicePrice");
+                    String thuocXml = ketQuaTruyVan.getString("thongTinThuoc");
+                    Boolean thuocCoBaoHiem = (Boolean) ketQuaTruyVan.getObject("thuocBHYT");
+                    if (thuocXml != null && !thuocXml.isBlank()) {
+                        Properties props = parseXmlProps(thuocXml);
                         BigDecimal xmlBhyt = parseDecimal(props.getProperty("giaBHYT"));
                         BigDecimal xmlVienPhi = parseDecimal(props.getProperty("giaVienPhi"));
-                        if (xmlBhyt != null && xmlBhyt.signum() > 0 && (insPrice == null || insPrice.signum() <= 0)) {
-                            insPrice = xmlBhyt;
+                        if (xmlBhyt != null && xmlBhyt.signum() > 0 && (giaBaoHiem == null || giaBaoHiem.signum() <= 0)) {
+                            giaBaoHiem = xmlBhyt;
                         }
                         if (xmlVienPhi != null && xmlVienPhi.signum() > 0) {
-                            svcPrice = xmlVienPhi;
+                            giaDichVu = xmlVienPhi;
                         }
                     }
-                    if ((insPrice == null || insPrice.signum() <= 0) && Boolean.TRUE.equals(drugInsured)
-                            && svcPrice != null && svcPrice.signum() > 0) {
-                        insPrice = svcPrice;
+                    if ((giaBaoHiem == null || giaBaoHiem.signum() <= 0) && Boolean.TRUE.equals(thuocCoBaoHiem)
+                            && giaDichVu != null && giaDichVu.signum() > 0) {
+                        giaBaoHiem = giaDichVu;
                     }
-                    result.put(rs.getInt("id"), new NguonDong(
+                    ketQua.put(ketQuaTruyVan.getInt("id"), new NguonDong(
                             at == null ? null : at.toLocalDateTime(),
-                            rs.getString("equivalentCode"),
-                            rs.getString("category"),
-                            rs.getString("unit"),
-                            rs.getString("department"),
-                            rs.getString("doctor"),
-                            insPrice,
-                            svcPrice
+                            ketQuaTruyVan.getString("equivalentCode"),
+                            ketQuaTruyVan.getString("category"),
+                            ketQuaTruyVan.getString("unit"),
+                            ketQuaTruyVan.getString("department"),
+                            ketQuaTruyVan.getString("doctor"),
+                            giaBaoHiem,
+                            giaDichVu
                     ));
                 }
             }
-            return Map.copyOf(result);
+            return Map.copyOf(ketQua);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải thông tin dịch vụ của hóa đơn.", ex);
         }
     }
 
     @Override
-    public Optional<ThongTinBaoHiemBenhNhan> getActiveInsuranceByPatient(int patientId) {
+    public Optional<ThongTinBaoHiemBenhNhan> layBaoHiemDangHoatDongCuaBenhNhan(int patientId) {
         if (patientId <= 0) return Optional.empty();
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(INSURANCE_SQL)) {
-            ps.setInt(1, patientId);
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next()) return Optional.empty();
-                java.sql.Date start = rs.getDate("ngayBatDau");
-                java.sql.Date end = rs.getDate("ngayHetHan");
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire(); var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(SQL_BAO_HIEM)) {
+            lenhTruyVan.setInt(1, patientId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return Optional.empty();
+                java.sql.Date batDau = ketQuaTruyVan.getDate("ngayBatDau");
+                java.sql.Date ketThuc = ketQuaTruyVan.getDate("ngayHetHan");
                 return Optional.of(new ThongTinBaoHiemBenhNhan(
-                        rs.getString("soBaoHiem"),
-                        start != null ? start.toLocalDate() : null,
-                        end != null ? end.toLocalDate() : null,
-                        rs.getInt("mucHuong")
+                        ketQuaTruyVan.getString("soBaoHiem"),
+                        batDau != null ? batDau.toLocalDate() : null,
+                        ketThuc != null ? ketThuc.toLocalDate() : null,
+                        ketQuaTruyVan.getInt("mucHuong")
                 ));
             }
         } catch (SQLException ex) {

@@ -1,25 +1,25 @@
 package vn.clinicmanagement.application.examination.add;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 
 import java.util.UUID;
 
 public record AddChanDoanCommand(
-        int visitId,
-        int doctorId,
-        Integer icdId,
-        String chanDoanText,
+        int idLuotKham,
+        int idBacSi,
+        Integer idICD,
+        String chanDoanDangChu,
         boolean laChinh,
         String loaiChanDoan,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext) implements Command<AddChanDoanBienNhan> {
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<AddChanDoanBienNhan> {
 
     public AddChanDoanCommand(int visitId, int doctorId, Integer icdId, String chanDoanText,
                                boolean laChinh, String loaiChanDoan, PhanQuyenNguCanh authorizationContext) {
         this(visitId, doctorId, icdId, chanDoanText, laChinh, loaiChanDoan, authorizationContext,
-                createAuditActor(authorizationContext));
+                taoTacNhanKiemToan(authorizationContext));
     }
 
     public AddChanDoanCommand(int visitId, int doctorId, String chanDoanText, boolean laChinh,
@@ -27,14 +27,14 @@ public record AddChanDoanCommand(
         this(visitId, doctorId, null, chanDoanText, laChinh, null, authorizationContext);
     }
 
-    private static KiemToanTacNhanNguCanh createAuditActor(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(
-                        context.employeeId(),
-                        context.roleId(),
-                        context.roleCode(),
-                        context.facilityId(),
-                        context.departmentId(),
+                        context.idNhanVien(),
+                        context.idVaiTro(),
+                        context.maVaiTro(),
+                        context.idCoSo(),
+                        context.idKhoa(),
                         null,
                         UUID.randomUUID())
                 : null;

@@ -17,15 +17,15 @@ import java.util.function.Consumer;
  * - Khi được chọn: đổ nền vàng cam nhạt (#FDE8B8 -> #F9D18B) với viền cam (#D89B48)
  */
 public class ThanhBangNut extends JButton {
-    private final String viewKey;
-    private boolean isSelected = false;
-    private boolean isHovered = false;
-    private JPopupMenu popupMenu = null;
+    private final String khoaKhungHienThi;
+    private boolean laDaChonThanhVien = false;
+    private boolean dangReChuot = false;
+    private JPopupMenu pumDungChungThanhBangNutCuaSoBatLen = null;
 
     public ThanhBangNut(String text, String iconEmoji, String viewKey, Consumer<String> onClickAction) {
         super(text, new RibbonVectorIcon(viewKey));
-        this.viewKey = viewKey;
-        setFont(UngDungPhongChu.SMALL);
+        this.khoaKhungHienThi = viewKey;
+        setFont(UngDungPhongChu.NHO);
         setForeground(new Color(20, 20, 20));
         setHorizontalAlignment(SwingConstants.CENTER);
         setIconTextGap(4);
@@ -40,20 +40,20 @@ public class ThanhBangNut extends JButton {
             // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
-                isHovered = true;
+                dangReChuot = true;
                 repaint();
             }
 
             // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
-                isHovered = false;
+                dangReChuot = false;
                 repaint();
             }
         });
         addActionListener(event -> {
-            if (popupMenu != null) {
-                popupMenu.show(this, 0, getHeight());
+            if (pumDungChungThanhBangNutCuaSoBatLen != null) {
+                pumDungChungThanhBangNutCuaSoBatLen.show(this, 0, getHeight());
             } else if (onClickAction != null) {
                 onClickAction.accept(viewKey);
             }
@@ -65,28 +65,28 @@ public class ThanhBangNut extends JButton {
     }
 
     // Gán bật lên menu
-    public void setPopupMenu(JPopupMenu menu) {
-        this.popupMenu = menu;
-        if (menu != null) {
-            menu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+    public void setPopupMenu(JPopupMenu pumDungChungThanhBangNutTrinhDon) {
+        this.pumDungChungThanhBangNutCuaSoBatLen = pumDungChungThanhBangNutTrinhDon;
+        if (pumDungChungThanhBangNutTrinhDon != null) {
+            pumDungChungThanhBangNutTrinhDon.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
                 // Hiển thị menu bật lên menu will become hiển thị
                 @Override
                 public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
-                    isSelected = true;
+                    laDaChonThanhVien = true;
                     repaint();
                 }
 
                 // Hiển thị menu bật lên menu will become invisible
                 @Override
                 public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
-                    isSelected = false;
+                    laDaChonThanhVien = false;
                     repaint();
                 }
 
                 // Hiển thị menu bật lên menu canceled
                 @Override
                 public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
-                    isSelected = false;
+                    laDaChonThanhVien = false;
                     repaint();
                 }
             });
@@ -94,12 +94,12 @@ public class ThanhBangNut extends JButton {
     }
 
     // Lấy khung hiển thị khóa
-    public String getViewKey() { return viewKey; }
+    public String getViewKey() { return khoaKhungHienThi; }
 
     // Gán đang chọn
     @Override
     public void setSelected(boolean b) {
-        this.isSelected = b;
+        this.laDaChonThanhVien = b;
         repaint();
     }
 
@@ -119,7 +119,7 @@ public class ThanhBangNut extends JButton {
         int w = getWidth();
         int h = getHeight();
 
-        if (isSelected) {
+        if (laDaChonThanhVien) {
             GradientPaint gp = new GradientPaint(
                     0, 1, new Color(255, 242, 204),
                     0, h - 2, new Color(248, 210, 138)
@@ -128,7 +128,7 @@ public class ThanhBangNut extends JButton {
             g2.fill(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, 4, 4));
             g2.setColor(new Color(215, 160, 75));
             g2.draw(new RoundRectangle2D.Float(1, 1, w - 3, h - 3, 4, 4));
-        } else if (isHovered) {
+        } else if (dangReChuot) {
             g2.setColor(new Color(225, 234, 246));
             g2.fill(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, 4, 4));
             g2.setColor(new Color(180, 198, 220));
@@ -148,8 +148,8 @@ public class ThanhBangNut extends JButton {
      * Bộ icon vector 16x16 cho thanh Ribbon (không phụ thuộc emoji hệ điều hành)
      */
     private static class RibbonVectorIcon implements Icon {
-        private final String key;
-        RibbonVectorIcon(String key) { this.key = key != null ? key.toLowerCase() : ""; }
+        private final String khoaThanhVien3;
+        RibbonVectorIcon(String key) { this.khoaThanhVien3 = key != null ? key.toLowerCase() : ""; }
 
         @Override public int getIconWidth() { return 16; }
         @Override public int getIconHeight() { return 16; }
@@ -161,7 +161,7 @@ public class ThanhBangNut extends JButton {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.translate(x, y);
 
-            switch (key) {
+            switch (khoaThanhVien3) {
                 case "home":
                     // Ngôi nhà cam-vàng
                     g2.setColor(new Color(220, 120, 40));

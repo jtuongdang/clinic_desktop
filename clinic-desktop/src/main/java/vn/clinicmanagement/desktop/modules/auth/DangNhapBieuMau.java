@@ -5,16 +5,16 @@ import vn.clinicmanagement.desktop.core.config.GiaoDienHangSo;
 import vn.clinicmanagement.desktop.core.diagnostics.MayTinhTacVuNenChanDoanLoi;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
-import vn.clinicmanagement.desktop.modules.dashboard.MainBangDieuKhienCuaSo;
+import vn.clinicmanagement.desktop.modules.dashboard.BangDieuKhienChinhManHinh;
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungCommand;
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungHandler;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice;
 import vn.clinicmanagement.application.auth.complete.CompleteDangNhapPhienCommand;
 import vn.clinicmanagement.application.auth.complete.CompleteDangNhapPhienHandler;
-import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
-import vn.clinicmanagement.application.authorization.DieuHuongQuyenHandler;
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.authorization.navigation.DieuHuongQuyenHandler;
 import vn.clinicmanagement.application.common.KetQua;
 
 import javax.imageio.ImageIO;
@@ -38,25 +38,26 @@ import java.util.prefs.Preferences;
  * Full-screen Login Screen - JTuongTech / JIEXIANGTECH Clinic Management System
  */
 public class DangNhapBieuMau extends JFrame {
+    public static final String TIEU_DE = "Đăng nhập — Phòng khám JTuongTech";
 
-    private static final Color CARD_TITLE_COLOR = new Color(15, 41, 66);
-    private static final Color INPUT_BORDER_COLOR = new Color(203, 213, 225);
-    private static final Color INPUT_FOCUS_COLOR = new Color(24, 119, 242);
-    private static final Color MUTED_TEXT_COLOR = new Color(100, 116, 139);
-    private static final Color LINK_COLOR = new Color(24, 119, 242);
-    private static final Color DIVIDER_COLOR = new Color(226, 232, 240);
-    private static final String PREF_REMEMBER_USER = "rememberedUsername";
+    private static final Color MAU_THE_TIEU_DE = new Color(15, 41, 66);
+    private static final Color MAU_DAU_VAO_VIEN = new Color(203, 213, 225);
+    private static final Color MAU_O_NHAP_DANG_CHON = new Color(24, 119, 242);
+    private static final Color MAU_CHU_NHAT = new Color(100, 116, 139);
+    private static final Color MAU_LIEN_KET = new Color(24, 119, 242);
+    private static final Color MAU_VACH_NGAN = new Color(226, 232, 240);
+    private static final String CAI_DAT_NHO_NGUOI_DUNG = "rememberedUsername";
 
-    private static BufferedImage bgImage = loadBackgroundImage();
+    private static BufferedImage mauNenHinhAnh = loadBackgroundImage();
 
-    private JTextField txtUsername;
-    private JPasswordField txtPassword;
-    private JCheckBox chkRemember;
-    private JButton btnLogin;
-    private long attemptGeneration;
-    private boolean loginPending;
-    private final AuthenticateNguoiDungHandler authenticateUserHandler;
-    private final CompleteDangNhapPhienHandler completeLoginSessionHandler;
+    private JTextField txtDangNhapTenTaiKhoan;
+    private JPasswordField pwdDangNhapMatKhau;
+    private JCheckBox chkDangNhapGhiNhoTaiKhoan;
+    private JButton btnDangNhapXacThuc;
+    private long lanThuTheHe;
+    private boolean dangNhapDangCho;
+    private final AuthenticateNguoiDungHandler boXuLyXacThucNguoiDung;
+    private final CompleteDangNhapPhienHandler boXuLyHoanTatDangNhapPhien;
 
     // Tải nền hình ảnh
     private static BufferedImage loadBackgroundImage() {
@@ -67,13 +68,13 @@ public class DangNhapBieuMau extends JFrame {
                     return ImageIO.read(is);
                 }
             }
-            File file = new File("desktop/clinic-desktop/src/main/resources/images/jtuongtech_login_bg.png");
-            if (file.exists()) {
-                return ImageIO.read(file);
+            File tep = new File("desktop/clinic-desktop/src/main/resources/images/jtuongtech_login_bg.png");
+            if (tep.exists()) {
+                return ImageIO.read(tep);
             }
-            File fileAlt = new File("src/main/resources/images/jtuongtech_login_bg.png");
-            if (fileAlt.exists()) {
-                return ImageIO.read(fileAlt);
+            File tepThayThe = new File("src/main/resources/images/jtuongtech_login_bg.png");
+            if (tepThayThe.exists()) {
+                return ImageIO.read(tepThayThe);
             }
         } catch (Exception ignored) {
             // Fallback to gradient background if image cannot be loaded
@@ -90,27 +91,27 @@ public class DangNhapBieuMau extends JFrame {
     DangNhapBieuMau(
             AuthenticateNguoiDungHandler authenticateUserHandler,
             CompleteDangNhapPhienHandler completeLoginSessionHandler) {
-        this.authenticateUserHandler = Objects.requireNonNull(authenticateUserHandler, "authenticateUserHandler");
-        this.completeLoginSessionHandler = Objects.requireNonNull(
+        this.boXuLyXacThucNguoiDung = Objects.requireNonNull(authenticateUserHandler, "authenticateUserHandler");
+        this.boXuLyHoanTatDangNhapPhien = Objects.requireNonNull(
                 completeLoginSessionHandler, "completeLoginSessionHandler");
         NguoiDungPhien.getInstance().clearSession();
         initUI();
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent event) {
-                attemptGeneration++;
+                lanThuTheHe++;
                 NguoiDungPhien.getInstance().clearSession();
             }
         });
     }
 
     @Override public void dispose() {
-        attemptGeneration++;
+        lanThuTheHe++;
         super.dispose();
     }
 
     // Khởi tạo bố cục các thành phần giao diện
     private void initUI() {
-        setTitle("Sign In - JTuongTech Clinic Management");
+        setTitle(TIEU_DE);
         setSize(1280, 760);
         setMinimumSize(new Dimension(960, 600));
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
@@ -118,7 +119,7 @@ public class DangNhapBieuMau extends JFrame {
         setResizable(true);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
 
-        JPanel rootPanel = new JPanel(new GridBagLayout()) {
+        JPanel pnlDangNhapKhungChinh = new JPanel(new GridBagLayout()) {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -128,13 +129,13 @@ public class DangNhapBieuMau extends JFrame {
                 g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
                 int w = getWidth();
                 int h = getHeight();
-                if (bgImage != null) {
-                    double scale = Math.max((double) w / bgImage.getWidth(), (double) h / bgImage.getHeight());
-                    int dw = Math.max(1, (int) Math.round(bgImage.getWidth() * scale));
-                    int dh = Math.max(1, (int) Math.round(bgImage.getHeight() * scale));
+                if (mauNenHinhAnh != null) {
+                    double tyLe = Math.max((double) w / mauNenHinhAnh.getWidth(), (double) h / mauNenHinhAnh.getHeight());
+                    int dw = Math.max(1, (int) Math.round(mauNenHinhAnh.getWidth() * tyLe));
+                    int dh = Math.max(1, (int) Math.round(mauNenHinhAnh.getHeight() * tyLe));
                     int dx = (w - dw) / 2;
                     int dy = (h - dh) / 2;
-                    g2.drawImage(bgImage, dx, dy, dw, dh, null);
+                    g2.drawImage(mauNenHinhAnh, dx, dy, dw, dh, null);
                 } else {
                     g2.setPaint(new GradientPaint(0, 0, new Color(215, 234, 250), w, h, new Color(240, 247, 255)));
                     g2.fillRect(0, 0, w, h);
@@ -144,118 +145,118 @@ public class DangNhapBieuMau extends JFrame {
         };
 
         // Floating rounded white Sign In card on the right side
-        JPanel card = new JPanel(new GridBagLayout()) {
+        JPanel pnlDangNhapTheNoiDung = new JPanel(new GridBagLayout()) {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                int shadow = 14;
-                int w = getWidth() - shadow * 2;
-                int h = getHeight() - shadow * 2;
-                for (int i = shadow; i >= 1; i--) {
-                    int alpha = Math.max(2, 22 - i * 2);
-                    g2.setColor(new Color(15, 23, 42, alpha));
-                    g2.fill(new RoundRectangle2D.Float(shadow - i + 2, shadow - i + 4, w + i * 2 - 4, h + i * 2 - 4, 24, 24));
+                int bong = 14;
+                int w = getWidth() - bong * 2;
+                int h = getHeight() - bong * 2;
+                for (int i = bong; i >= 1; i--) {
+                    int doTrongSuot = Math.max(2, 22 - i * 2);
+                    g2.setColor(new Color(15, 23, 42, doTrongSuot));
+                    g2.fill(new RoundRectangle2D.Float(bong - i + 2, bong - i + 4, w + i * 2 - 4, h + i * 2 - 4, 24, 24));
                 }
                 g2.setColor(new Color(255, 255, 255, 248));
-                g2.fill(new RoundRectangle2D.Float(shadow, shadow, w, h, 20, 20));
+                g2.fill(new RoundRectangle2D.Float(bong, bong, w, h, 20, 20));
                 g2.setColor(new Color(226, 232, 240, 180));
-                g2.draw(new RoundRectangle2D.Float(shadow, shadow, w, h, 20, 20));
+                g2.draw(new RoundRectangle2D.Float(bong, bong, w, h, 20, 20));
                 g2.dispose();
                 super.paintComponent(g);
             }
         };
-        card.setOpaque(false);
-        card.setBorder(new EmptyBorder(46, 48, 42, 48));
-        card.setPreferredSize(new Dimension(438, 478));
+        pnlDangNhapTheNoiDung.setOpaque(false);
+        pnlDangNhapTheNoiDung.setBorder(new EmptyBorder(46, 48, 42, 48));
+        pnlDangNhapTheNoiDung.setPreferredSize(new Dimension(438, 478));
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
 
-        JLabel lblTitle = new JLabel("Sign In");
-        lblTitle.setFont(new Font(UngDungPhongChu.FAMILY, Font.BOLD, 28));
-        lblTitle.setForeground(CARD_TITLE_COLOR);
+        JLabel lblDangNhapTieuDe = new JLabel("Sign In");
+        lblDangNhapTieuDe.setFont(new Font(UngDungPhongChu.HO_PHONG_CHU, Font.BOLD, 28));
+        lblDangNhapTieuDe.setForeground(MAU_THE_TIEU_DE);
         gbc.gridy = 0;
         gbc.insets = new Insets(0, 0, 4, 0);
-        card.add(lblTitle, gbc);
+        pnlDangNhapTheNoiDung.add(lblDangNhapTieuDe, gbc);
 
-        JLabel lblSub = new JLabel("Access your system account");
-        lblSub.setFont(new Font(UngDungPhongChu.FAMILY, Font.PLAIN, 14));
-        lblSub.setForeground(MUTED_TEXT_COLOR);
+        JLabel lblDangNhapMoTa = new JLabel("Access your system account");
+        lblDangNhapMoTa.setFont(new Font(UngDungPhongChu.HO_PHONG_CHU, Font.PLAIN, 14));
+        lblDangNhapMoTa.setForeground(MAU_CHU_NHAT);
         gbc.gridy = 1;
         gbc.insets = new Insets(0, 0, 24, 0);
-        card.add(lblSub, gbc);
+        pnlDangNhapTheNoiDung.add(lblDangNhapMoTa, gbc);
 
         // Username field with icon + placeholder
-        txtUsername = createPlaceholderTextField("Username");
-        txtUsername.getAccessibleContext().setAccessibleName("Username");
-        JPanel userFieldWrap = createInputWrapper(createUserIcon(), txtUsername, null);
+        txtDangNhapTenTaiKhoan = createPlaceholderTextField("Username");
+        txtDangNhapTenTaiKhoan.getAccessibleContext().setAccessibleName("Username");
+        JPanel pnlDangNhapKhungTaiKhoan = createInputWrapper(createUserIcon(), txtDangNhapTenTaiKhoan, null);
         gbc.gridy = 2;
         gbc.insets = new Insets(0, 0, 14, 0);
-        card.add(userFieldWrap, gbc);
+        pnlDangNhapTheNoiDung.add(pnlDangNhapKhungTaiKhoan, gbc);
 
         // Password field with lock icon + placeholder + eye toggle
-        txtPassword = createPlaceholderPasswordField("Password");
-        txtPassword.getAccessibleContext().setAccessibleName("Password");
-        char defaultEcho = txtPassword.getEchoChar();
-        JButton btnTogglePass = new JButton(createEyeIcon(false));
-        btnTogglePass.setBorderPainted(false);
-        btnTogglePass.setContentAreaFilled(false);
-        btnTogglePass.setToolTipText("Show password");
-        btnTogglePass.getAccessibleContext().setAccessibleName("Show password");
-        btnTogglePass.setOpaque(false);
-        btnTogglePass.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnTogglePass.setPreferredSize(new Dimension(32, 32));
-        btnTogglePass.addActionListener(e -> {
-            boolean hidden = txtPassword.getEchoChar() != 0;
-            txtPassword.setEchoChar(hidden ? (char) 0 : defaultEcho);
-            btnTogglePass.setIcon(createEyeIcon(hidden));
-            String action = hidden ? "Hide password" : "Show password";
-            btnTogglePass.setToolTipText(action);
-            btnTogglePass.getAccessibleContext().setAccessibleName(action);
+        pwdDangNhapMatKhau = createPlaceholderPasswordField("Password");
+        pwdDangNhapMatKhau.getAccessibleContext().setAccessibleName("Password");
+        char kyTuCheMacDinh = pwdDangNhapMatKhau.getEchoChar();
+        JButton btnDangNhapAnHienMatKhau = new JButton(createEyeIcon(false));
+        btnDangNhapAnHienMatKhau.setBorderPainted(false);
+        btnDangNhapAnHienMatKhau.setContentAreaFilled(false);
+        btnDangNhapAnHienMatKhau.setToolTipText("Show password");
+        btnDangNhapAnHienMatKhau.getAccessibleContext().setAccessibleName("Show password");
+        btnDangNhapAnHienMatKhau.setOpaque(false);
+        btnDangNhapAnHienMatKhau.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnDangNhapAnHienMatKhau.setPreferredSize(new Dimension(32, 32));
+        btnDangNhapAnHienMatKhau.addActionListener(e -> {
+            boolean daAn = pwdDangNhapMatKhau.getEchoChar() != 0;
+            pwdDangNhapMatKhau.setEchoChar(daAn ? (char) 0 : kyTuCheMacDinh);
+            btnDangNhapAnHienMatKhau.setIcon(createEyeIcon(daAn));
+            String hanhDong = daAn ? "Hide password" : "Show password";
+            btnDangNhapAnHienMatKhau.setToolTipText(hanhDong);
+            btnDangNhapAnHienMatKhau.getAccessibleContext().setAccessibleName(hanhDong);
         });
-        JPanel passFieldWrap = createInputWrapper(createLockIcon(), txtPassword, btnTogglePass);
+        JPanel pnlDangNhapKhungMatKhau = createInputWrapper(createLockIcon(), pwdDangNhapMatKhau, btnDangNhapAnHienMatKhau);
         gbc.gridy = 3;
         gbc.insets = new Insets(0, 0, 14, 0);
-        card.add(passFieldWrap, gbc);
+        pnlDangNhapTheNoiDung.add(pnlDangNhapKhungMatKhau, gbc);
 
         // Remember me & Forgot password row
-        JPanel optionsRow = new JPanel(new BorderLayout());
-        optionsRow.setOpaque(false);
+        JPanel pnlDangNhapTuyChon = new JPanel(new BorderLayout());
+        pnlDangNhapTuyChon.setOpaque(false);
 
-        chkRemember = new JCheckBox("Remember me");
-        chkRemember.setOpaque(false);
-        chkRemember.setFocusPainted(false);
-        chkRemember.setFont(new Font(UngDungPhongChu.FAMILY, Font.PLAIN, 13));
-        chkRemember.setForeground(new Color(71, 85, 105));
+        chkDangNhapGhiNhoTaiKhoan = new JCheckBox("Remember me");
+        chkDangNhapGhiNhoTaiKhoan.setOpaque(false);
+        chkDangNhapGhiNhoTaiKhoan.setFocusPainted(false);
+        chkDangNhapGhiNhoTaiKhoan.setFont(new Font(UngDungPhongChu.HO_PHONG_CHU, Font.PLAIN, 13));
+        chkDangNhapGhiNhoTaiKhoan.setForeground(new Color(71, 85, 105));
 
-        String savedUser = Preferences.userNodeForPackage(DangNhapBieuMau.class).get(PREF_REMEMBER_USER, "");
-        if (!savedUser.isBlank()) {
-            txtUsername.setText(savedUser);
-            chkRemember.setSelected(true);
+        String daLuuNguoiDung = Preferences.userNodeForPackage(DangNhapBieuMau.class).get(CAI_DAT_NHO_NGUOI_DUNG, "");
+        if (!daLuuNguoiDung.isBlank()) {
+            txtDangNhapTenTaiKhoan.setText(daLuuNguoiDung);
+            chkDangNhapGhiNhoTaiKhoan.setSelected(true);
         }
 
-        JButton btnForgot = new JButton("Forgot password?");
-        btnForgot.setFont(new Font(UngDungPhongChu.FAMILY, Font.PLAIN, 13));
-        btnForgot.setForeground(LINK_COLOR);
-        btnForgot.setContentAreaFilled(false);
-        btnForgot.setBorder(new EmptyBorder(0, 2, 0, 2));
-        btnForgot.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnForgot.addActionListener(event -> JOptionPane.showMessageDialog(this,
+        JButton btnDangNhapQuenMatKhau = new JButton("Forgot password?");
+        btnDangNhapQuenMatKhau.setFont(new Font(UngDungPhongChu.HO_PHONG_CHU, Font.PLAIN, 13));
+        btnDangNhapQuenMatKhau.setForeground(MAU_LIEN_KET);
+        btnDangNhapQuenMatKhau.setContentAreaFilled(false);
+        btnDangNhapQuenMatKhau.setBorder(new EmptyBorder(0, 2, 0, 2));
+        btnDangNhapQuenMatKhau.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnDangNhapQuenMatKhau.addActionListener(event -> JOptionPane.showMessageDialog(this,
                 "Please contact your system administrator to reset your password.",
                 "Password Recovery", JOptionPane.INFORMATION_MESSAGE));
 
-        optionsRow.add(chkRemember, BorderLayout.WEST);
-        optionsRow.add(btnForgot, BorderLayout.EAST);
+        pnlDangNhapTuyChon.add(chkDangNhapGhiNhoTaiKhoan, BorderLayout.WEST);
+        pnlDangNhapTuyChon.add(btnDangNhapQuenMatKhau, BorderLayout.EAST);
         gbc.gridy = 4;
         gbc.insets = new Insets(0, 0, 22, 0);
-        card.add(optionsRow, gbc);
+        pnlDangNhapTheNoiDung.add(pnlDangNhapTuyChon, gbc);
 
         // Primary rounded blue Sign In button
-        btnLogin = new JButton("Sign In") {
+        btnDangNhapXacThuc = new JButton("Sign In") {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -273,49 +274,49 @@ public class DangNhapBieuMau extends JFrame {
                 super.paintComponent(g);
             }
         };
-        btnLogin.setFont(new Font(UngDungPhongChu.FAMILY, Font.BOLD, 15));
-        btnLogin.setForeground(Color.WHITE);
-        btnLogin.setFocusPainted(false);
-        btnLogin.setBorderPainted(false);
-        btnLogin.setContentAreaFilled(false);
-        btnLogin.setOpaque(false);
-        btnLogin.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnLogin.setPreferredSize(new Dimension(200, 44));
-        btnLogin.addActionListener(e -> onLogin());
+        btnDangNhapXacThuc.setFont(new Font(UngDungPhongChu.HO_PHONG_CHU, Font.BOLD, 15));
+        btnDangNhapXacThuc.setForeground(Color.WHITE);
+        btnDangNhapXacThuc.setFocusPainted(false);
+        btnDangNhapXacThuc.setBorderPainted(false);
+        btnDangNhapXacThuc.setContentAreaFilled(false);
+        btnDangNhapXacThuc.setOpaque(false);
+        btnDangNhapXacThuc.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnDangNhapXacThuc.setPreferredSize(new Dimension(200, 44));
+        btnDangNhapXacThuc.addActionListener(e -> dangNhapBieuMauXuLyDangNhap());
         gbc.gridy = 5;
         gbc.insets = new Insets(0, 0, 26, 0);
-        card.add(btnLogin, gbc);
+        pnlDangNhapTheNoiDung.add(btnDangNhapXacThuc, gbc);
 
         // Divider + Copyright footer
-        JSeparator sep = new JSeparator();
-        sep.setForeground(DIVIDER_COLOR);
+        JSeparator sepDangNhapPhanCach = new JSeparator();
+        sepDangNhapPhanCach.setForeground(MAU_VACH_NGAN);
         gbc.gridy = 6;
         gbc.insets = new Insets(0, 0, 14, 0);
-        card.add(sep, gbc);
+        pnlDangNhapTheNoiDung.add(sepDangNhapPhanCach, gbc);
 
-        JLabel lblFooter = new JLabel("© 2026 JTuongTech · JIEXIANGTECH", SwingConstants.CENTER);
-        lblFooter.setFont(new Font(UngDungPhongChu.FAMILY, Font.PLAIN, 12));
-        lblFooter.setForeground(MUTED_TEXT_COLOR);
+        JLabel lblDangNhapChanTrang = new JLabel("© 2026 JTuongTech · JIEXIANGTECH", SwingConstants.CENTER);
+        lblDangNhapChanTrang.setFont(new Font(UngDungPhongChu.HO_PHONG_CHU, Font.PLAIN, 12));
+        lblDangNhapChanTrang.setForeground(MAU_CHU_NHAT);
         gbc.gridy = 7;
         gbc.insets = new Insets(0, 0, 0, 0);
-        card.add(lblFooter, gbc);
+        pnlDangNhapTheNoiDung.add(lblDangNhapChanTrang, gbc);
 
-        GridBagConstraints rootGbc = new GridBagConstraints();
-        rootGbc.gridx = 0;
-        rootGbc.gridy = 0;
-        rootGbc.weightx = 1.0;
-        rootGbc.weighty = 1.0;
-        rootGbc.anchor = GridBagConstraints.EAST;
-        rootGbc.insets = new Insets(24, 24, 24, 72);
-        rootPanel.add(card, rootGbc);
+        GridBagConstraints rangBuocBoCucGoc = new GridBagConstraints();
+        rangBuocBoCucGoc.gridx = 0;
+        rangBuocBoCucGoc.gridy = 0;
+        rangBuocBoCucGoc.weightx = 1.0;
+        rangBuocBoCucGoc.weighty = 1.0;
+        rangBuocBoCucGoc.anchor = GridBagConstraints.EAST;
+        rangBuocBoCucGoc.insets = new Insets(24, 24, 24, 72);
+        pnlDangNhapKhungChinh.add(pnlDangNhapTheNoiDung, rangBuocBoCucGoc);
 
-        setContentPane(rootPanel);
-        getRootPane().setDefaultButton(btnLogin);
+        setContentPane(pnlDangNhapKhungChinh);
+        getRootPane().setDefaultButton(btnDangNhapXacThuc);
     }
 
     // Tạo chữ gợi ý nội dung chữ ô nhập
     private JTextField createPlaceholderTextField(String placeholder) {
-        JTextField field = new JTextField() {
+        JTextField txtDangNhapNoiDungNhap = new JTextField() {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -331,15 +332,15 @@ public class DangNhapBieuMau extends JFrame {
                 }
             }
         };
-        field.setFont(new Font(UngDungPhongChu.FAMILY, Font.PLAIN, 14));
-        field.setBorder(new EmptyBorder(4, 6, 4, 6));
-        field.setOpaque(false);
-        return field;
+        txtDangNhapNoiDungNhap.setFont(new Font(UngDungPhongChu.HO_PHONG_CHU, Font.PLAIN, 14));
+        txtDangNhapNoiDungNhap.setBorder(new EmptyBorder(4, 6, 4, 6));
+        txtDangNhapNoiDungNhap.setOpaque(false);
+        return txtDangNhapNoiDungNhap;
     }
 
     // Tạo chữ gợi ý password ô nhập
     private JPasswordField createPlaceholderPasswordField(String placeholder) {
-        JPasswordField field = new JPasswordField() {
+        JPasswordField pwdDangNhapTruongMatKhau = new JPasswordField() {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -355,15 +356,15 @@ public class DangNhapBieuMau extends JFrame {
                 }
             }
         };
-        field.setFont(new Font(UngDungPhongChu.FAMILY, Font.PLAIN, 14));
-        field.setBorder(new EmptyBorder(4, 6, 4, 6));
-        field.setOpaque(false);
-        return field;
+        pwdDangNhapTruongMatKhau.setFont(new Font(UngDungPhongChu.HO_PHONG_CHU, Font.PLAIN, 14));
+        pwdDangNhapTruongMatKhau.setBorder(new EmptyBorder(4, 6, 4, 6));
+        pwdDangNhapTruongMatKhau.setOpaque(false);
+        return pwdDangNhapTruongMatKhau;
     }
 
     // Tạo ô nhập khung bọc
-    private JPanel createInputWrapper(Icon leftIcon, JComponent input, JComponent rightComponent) {
-        JPanel wrap = new JPanel(new BorderLayout(4, 0)) {
+    private JPanel createInputWrapper(Icon leftIcon, JComponent cmpDangNhapTruongNhap, JComponent cmpDangNhapDieuKhienPhu) {
+        JPanel pnlDangNhapBaoQuanhTruongNhap = new JPanel(new BorderLayout(4, 0)) {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -371,25 +372,25 @@ public class DangNhapBieuMau extends JFrame {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(new Color(248, 250, 252));
                 g2.fill(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, 10, 10));
-                g2.setColor(input.isFocusOwner() ? INPUT_FOCUS_COLOR : INPUT_BORDER_COLOR);
+                g2.setColor(cmpDangNhapTruongNhap.isFocusOwner() ? MAU_O_NHAP_DANG_CHON : MAU_DAU_VAO_VIEN);
                 g2.draw(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, 10, 10));
                 g2.dispose();
                 super.paintComponent(g);
             }
         };
-        wrap.setOpaque(false);
-        wrap.setPreferredSize(new Dimension(200, 44));
-        wrap.setBorder(new EmptyBorder(2, 10, 2, 8));
-        input.addFocusListener(new java.awt.event.FocusAdapter() {
-            @Override public void focusGained(java.awt.event.FocusEvent e) { wrap.repaint(); }
-            @Override public void focusLost(java.awt.event.FocusEvent e) { wrap.repaint(); }
+        pnlDangNhapBaoQuanhTruongNhap.setOpaque(false);
+        pnlDangNhapBaoQuanhTruongNhap.setPreferredSize(new Dimension(200, 44));
+        pnlDangNhapBaoQuanhTruongNhap.setBorder(new EmptyBorder(2, 10, 2, 8));
+        cmpDangNhapTruongNhap.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override public void focusGained(java.awt.event.FocusEvent e) { pnlDangNhapBaoQuanhTruongNhap.repaint(); }
+            @Override public void focusLost(java.awt.event.FocusEvent e) { pnlDangNhapBaoQuanhTruongNhap.repaint(); }
         });
-        JLabel iconLbl = new JLabel(leftIcon);
-        iconLbl.setBorder(new EmptyBorder(0, 2, 0, 2));
-        wrap.add(iconLbl, BorderLayout.WEST);
-        wrap.add(input, BorderLayout.CENTER);
-        if (rightComponent != null) wrap.add(rightComponent, BorderLayout.EAST);
-        return wrap;
+        JLabel lblDangNhapBieuTuong = new JLabel(leftIcon);
+        lblDangNhapBieuTuong.setBorder(new EmptyBorder(0, 2, 0, 2));
+        pnlDangNhapBaoQuanhTruongNhap.add(lblDangNhapBieuTuong, BorderLayout.WEST);
+        pnlDangNhapBaoQuanhTruongNhap.add(cmpDangNhapTruongNhap, BorderLayout.CENTER);
+        if (cmpDangNhapDieuKhienPhu != null) pnlDangNhapBaoQuanhTruongNhap.add(cmpDangNhapDieuKhienPhu, BorderLayout.EAST);
+        return pnlDangNhapBaoQuanhTruongNhap;
     }
 
     // Tạo người dùng biểu tượng
@@ -403,7 +404,7 @@ public class DangNhapBieuMau extends JFrame {
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(MUTED_TEXT_COLOR);
+                g2.setColor(MAU_CHU_NHAT);
                 g2.setStroke(new BasicStroke(1.5f));
                 g2.draw(new Ellipse2D.Float(x + 5.5f, y + 2.5f, 7, 7));
                 g2.drawArc(x + 2, y + 10, 14, 9, 0, 180);
@@ -423,7 +424,7 @@ public class DangNhapBieuMau extends JFrame {
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(MUTED_TEXT_COLOR);
+                g2.setColor(MAU_CHU_NHAT);
                 g2.setStroke(new BasicStroke(1.5f));
                 g2.draw(new RoundRectangle2D.Float(x + 3, y + 8, 12, 8, 3, 3));
                 g2.drawArc(x + 5, y + 2, 8, 9, 0, 180);
@@ -443,7 +444,7 @@ public class DangNhapBieuMau extends JFrame {
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(MUTED_TEXT_COLOR);
+                g2.setColor(MAU_CHU_NHAT);
                 g2.setStroke(new BasicStroke(1.4f));
                 g2.drawArc(x + 1, y + 4, 16, 10, 0, 180);
                 g2.drawArc(x + 1, y + 4, 16, 10, 180, 180);
@@ -455,58 +456,58 @@ public class DangNhapBieuMau extends JFrame {
     }
 
     // Xử lý sự kiện đăng nhập
-    private void onLogin() {
-        if (loginPending || !isDisplayable()) return;
-        final long generation = ++attemptGeneration;
+    private void dangNhapBieuMauXuLyDangNhap() {
+        if (dangNhapDangCho || !isDisplayable()) return;
+        final long theHe = ++lanThuTheHe;
         NguoiDungPhien.getInstance().clearSession();
-        String username = txtUsername.getText().trim();
-        char[] password = txtPassword.getPassword();
+        String tenNguoiDung = txtDangNhapTenTaiKhoan.getText().trim();
+        char[] matKhau = pwdDangNhapMatKhau.getPassword();
 
-        if (!validateAndScrubIfInvalid(username, password)) {
+        if (!validateAndScrubIfInvalid(tenNguoiDung, matKhau)) {
             JOptionPane.showMessageDialog(this, "Please enter both username and password.", "Warning", JOptionPane.WARNING_MESSAGE);
-            (username.isEmpty() ? txtUsername : txtPassword).requestFocusInWindow();
+            (tenNguoiDung.isEmpty() ? txtDangNhapTenTaiKhoan : pwdDangNhapMatKhau).requestFocusInWindow();
             return;
         }
         Preferences prefs = Preferences.userNodeForPackage(DangNhapBieuMau.class);
-        if (chkRemember.isSelected()) prefs.put(PREF_REMEMBER_USER, username);
-        else prefs.remove(PREF_REMEMBER_USER);
+        if (chkDangNhapGhiNhoTaiKhoan.isSelected()) prefs.put(CAI_DAT_NHO_NGUOI_DUNG, tenNguoiDung);
+        else prefs.remove(CAI_DAT_NHO_NGUOI_DUNG);
 
-        loginPending = true;
+        dangNhapDangCho = true;
         setLoginControlsEnabled(false);
-        txtPassword.setText("");
-        AuthenticateNguoiDungCommand command = new AuthenticateNguoiDungCommand(username, password);
-        java.util.Arrays.fill(password, '\0');
+        pwdDangNhapMatKhau.setText("");
+        AuthenticateNguoiDungCommand lenh = new AuthenticateNguoiDungCommand(tenNguoiDung, matKhau);
+        java.util.Arrays.fill(matKhau, '\0');
 
         new SwingWorker<KetQua<DaXacThucNguoiDung>, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected KetQua<DaXacThucNguoiDung> doInBackground() {
-                return authenticateUserHandler.handle(command);
+                return boXuLyXacThucNguoiDung.handle(lenh);
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
-                if (!isDisplayable() || generation != attemptGeneration) return;
+                if (!isDisplayable() || theHe != lanThuTheHe) return;
                 boolean finalizing = false;
                 try {
-                    KetQua<DaXacThucNguoiDung> result = get();
-                    if (result.isFailure()) {
-                        String message = toLoginFailureMessage(result, "Unable to sign in.");
-                        JOptionPane.showMessageDialog(DangNhapBieuMau.this, message, "Sign In Failed", JOptionPane.ERROR_MESSAGE);
+                    KetQua<DaXacThucNguoiDung> ketQua = get();
+                    if (ketQua.isFailure()) {
+                        String thongBao = toLoginFailureMessage(ketQua, "Unable to sign in.");
+                        JOptionPane.showMessageDialog(DangNhapBieuMau.this, thongBao, "Đăng nhập thất bại", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
 
-                    DaXacThucNguoiDung user = result.valueOrThrow();
-                    RoleChoice role = chooseRole(user.roles());
-                    if (role == null) return;
-                    WorkScopeChoice scope = chooseWorkScope(user.workScopes(), choices -> JOptionPane.showInputDialog(
+                    DaXacThucNguoiDung nguoiDung = ketQua.valueOrThrow();
+                    RoleChoice vaiTro = chooseRole(nguoiDung.cacVaiTro());
+                    if (vaiTro == null) return;
+                    WorkScopeChoice phamVi = chooseWorkScope(nguoiDung.cacPhamViLamViec(), choices -> JOptionPane.showInputDialog(
                             DangNhapBieuMau.this, "Chọn cơ sở làm việc:", "Chọn cơ sở",
                             JOptionPane.QUESTION_MESSAGE, null, choices, null));
-                    if (scope == null || !isDisplayable() || generation != attemptGeneration) return;
+                    if (phamVi == null || !isDisplayable() || theHe != lanThuTheHe) return;
 
                     finalizing = true;
-                    finalizeLoginSession(user, role, scope, generation);
+                    finalizeLoginSession(nguoiDung, vaiTro, phamVi, theHe);
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     JOptionPane.showMessageDialog(DangNhapBieuMau.this, "Sign-in process was interrupted.", "Error", JOptionPane.ERROR_MESSAGE);
@@ -518,9 +519,9 @@ public class DangNhapBieuMau extends JFrame {
                     NguoiDungPhien.getInstance().clearSession();
                 } finally {
                     if (!finalizing) {
-                        loginPending = false;
+                        dangNhapDangCho = false;
                         setLoginControlsEnabled(true);
-                        txtUsername.requestFocusInWindow();
+                        txtDangNhapTenTaiKhoan.requestFocusInWindow();
                     }
                 }
             }
@@ -529,42 +530,42 @@ public class DangNhapBieuMau extends JFrame {
 
     // Xử lý finalize đăng nhập phiên làm việc
     private void finalizeLoginSession(DaXacThucNguoiDung user, RoleChoice role, WorkScopeChoice scope, long generation) {
-        CompleteDangNhapPhienCommand finalizeCommand = new CompleteDangNhapPhienCommand(user, role, scope);
+        CompleteDangNhapPhienCommand lenhHoanTat = new CompleteDangNhapPhienCommand(user, role, scope);
         new SwingWorker<FinalizedLoginAttempt, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected FinalizedLoginAttempt doInBackground() {
-                FinalizedLoginAttempt attempt = prepareSession(finalizeCommand,
-                        completeLoginSessionHandler::handle,
+                FinalizedLoginAttempt lanThu = prepareSession(lenhHoanTat,
+                        boXuLyHoanTatDangNhapPhien::handle,
                         completed -> XacThucCompositionRoot.createNavigationPermissionsHandler().handle(
-                                completed.role().id(), completed.role().code()),
+                                completed.vaiTro().id(), completed.vaiTro().ma()),
                         () -> XacThucCompositionRoot.createSessionLifecycleService(NguoiDungPhien.getInstance()));
-                if (attempt.lifecycle() != null) {
+                if (lanThu.lifecycle() != null) {
                     // Giải mã tài nguyên chào mừng ngoài EDT trước khi dựng giao diện Swing.
-                    try { Class.forName("vn.clinicmanagement.desktop.modules.home.TrangChuChaoMungDesktop"); }
+                    try { Class.forName("vn.clinicmanagement.desktop.modules.home.TrangChuChaoMungManHinh"); }
                     catch (ClassNotFoundException ex) { throw new IllegalStateException("Welcome view unavailable."); }
                 }
-                return attempt;
+                return lanThu;
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
-                if (!isDisplayable() || generation != attemptGeneration) return;
+                if (!isDisplayable() || generation != lanThuTheHe) return;
                 PhienVongDoiDichVu activated = null;
                 try {
-                    FinalizedLoginAttempt attempt = get();
-                    KetQua<DaHoanTatDangNhapPhien> result = attempt.result();
-                    if (result.isFailure()) {
+                    FinalizedLoginAttempt lanThu = get();
+                    KetQua<DaHoanTatDangNhapPhien> ketQua = lanThu.result();
+                    if (ketQua.isFailure()) {
                         NguoiDungPhien.getInstance().clearSession();
-                        String message = toLoginFailureMessage(result, "Unable to complete sign in.");
+                        String thongBao = toLoginFailureMessage(ketQua, "Unable to complete sign in.");
                         JOptionPane.showMessageDialog(
-                                DangNhapBieuMau.this, message, "Sign In Failed", JOptionPane.ERROR_MESSAGE);
+                                DangNhapBieuMau.this, thongBao, "Đăng nhập thất bại", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
 
-                    KetQua<Set<String>> navigationResult = attempt.navigationResult();
-                    if (navigationResult == null || navigationResult.isFailure()) {
+                    KetQua<Set<String>> ketQuaDieuHuong = lanThu.navigationResult();
+                    if (ketQuaDieuHuong == null || ketQuaDieuHuong.isFailure()) {
                         NguoiDungPhien.getInstance().clearSession();
                         JOptionPane.showMessageDialog(
                                 DangNhapBieuMau.this,
@@ -574,14 +575,14 @@ public class DangNhapBieuMau extends JFrame {
                         return;
                     }
 
-                    DaHoanTatDangNhapPhien completed = result.valueOrThrow();
-                    PhienVongDoiDichVu lifecycle = attempt.lifecycle();
-                    if (!attempt.activateIfCurrent(() -> isDisplayable() && generation == attemptGeneration)) return;
-                    activated = lifecycle;
+                    DaHoanTatDangNhapPhien completed = ketQua.valueOrThrow();
+                    PhienVongDoiDichVu vongDoi = lanThu.lifecycle();
+                    if (!lanThu.activateIfCurrent(() -> isDisplayable() && generation == lanThuTheHe)) return;
+                    activated = vongDoi;
 
-                    MainBangDieuKhienCuaSo dashboard = new MainBangDieuKhienCuaSo(
-                            completed, navigationResult.valueOrThrow(), lifecycle);
-                    dashboard.setVisible(true);
+                    BangDieuKhienChinhManHinh bangDieuKhien = new BangDieuKhienChinhManHinh(
+                            completed, ketQuaDieuHuong.valueOrThrow(), vongDoi);
+                    bangDieuKhien.setVisible(true);
                     dispose();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -599,10 +600,10 @@ public class DangNhapBieuMau extends JFrame {
                     MayTinhTacVuNenChanDoanLoi.logLoginSessionCompletionFailure(ex);
                     JOptionPane.showMessageDialog(DangNhapBieuMau.this, "Unable to complete sign in.", "Error", JOptionPane.ERROR_MESSAGE);
                 } finally {
-                    loginPending = false;
+                    dangNhapDangCho = false;
                     if (isDisplayable()) {
                         setLoginControlsEnabled(true);
-                        txtUsername.requestFocusInWindow();
+                        txtDangNhapTenTaiKhoan.requestFocusInWindow();
                     }
                 }
             }
@@ -611,9 +612,9 @@ public class DangNhapBieuMau extends JFrame {
 
     // Gán đăng nhập controls cho phép thao tác
     private void setLoginControlsEnabled(boolean enabled) {
-        btnLogin.setEnabled(enabled);
-        txtUsername.setEnabled(enabled);
-        txtPassword.setEnabled(enabled);
+        btnDangNhapXacThuc.setEnabled(enabled);
+        txtDangNhapTenTaiKhoan.setEnabled(enabled);
+        pwdDangNhapMatKhau.setEnabled(enabled);
     }
 
     // Kiểm tra hợp lệ và scrub nếu không hợp lệ
@@ -627,7 +628,7 @@ public class DangNhapBieuMau extends JFrame {
 
     // Chuyển sang đăng nhập failure thông báo
     static String toLoginFailureMessage(KetQua<?> result, String fallback) {
-        return result == null ? fallback : result.getError().map(KetQua.ApplicationError::message).orElse(fallback);
+        return result == null ? fallback : result.getError().map(KetQua.ApplicationError::thongDiep).orElse(fallback);
     }
 
     // Xử lý prepare phiên làm việc
@@ -637,19 +638,19 @@ public class DangNhapBieuMau extends JFrame {
             java.util.function.Function<DaHoanTatDangNhapPhien, KetQua<Set<String>>> loadGrants,
             java.util.function.Supplier<PhienVongDoiDichVu> createLifecycle) {
         if (SwingUtilities.isEventDispatchThread()) throw new IllegalStateException("Login I/O requires a worker.");
-        KetQua<DaHoanTatDangNhapPhien> result = complete.apply(command);
-        if (result.isFailure()) return new FinalizedLoginAttempt(result, null, null);
-        KetQua<Set<String>> navigation = loadGrants.apply(result.valueOrThrow());
-        if (navigation.isFailure()) return new FinalizedLoginAttempt(result, navigation, null);
-        return new FinalizedLoginAttempt(result, navigation, Objects.requireNonNull(createLifecycle.get()));
+        KetQua<DaHoanTatDangNhapPhien> ketQua = complete.apply(command);
+        if (ketQua.isFailure()) return new FinalizedLoginAttempt(ketQua, null, null);
+        KetQua<Set<String>> dieuHuong = loadGrants.apply(ketQua.valueOrThrow());
+        if (dieuHuong.isFailure()) return new FinalizedLoginAttempt(ketQua, dieuHuong, null);
+        return new FinalizedLoginAttempt(ketQua, dieuHuong, Objects.requireNonNull(createLifecycle.get()));
     }
 
     // Chọn assigned
     static <T> T chooseAssigned(java.util.List<T> choices, java.util.function.Function<Object[], Object> prompt) {
         if (choices.size() == 1) return choices.get(0);
         if (choices.isEmpty()) return null;
-        Object selected = prompt.apply(choices.toArray());
-        return choices.stream().filter(choice -> choice == selected).findFirst().orElse(null);
+        Object daChon = prompt.apply(choices.toArray());
+        return choices.stream().filter(choice -> choice == daChon).findFirst().orElse(null);
     }
 
     record FinalizedLoginAttempt(
@@ -673,20 +674,20 @@ public class DangNhapBieuMau extends JFrame {
     }
 
     static WorkScopeChoice chooseWorkScope(List<WorkScopeChoice> scopes, Function<Object[], Object> prompt) {
-        var scopeByFacility = new LinkedHashMap<Integer, WorkScopeChoice>();
-        for (WorkScopeChoice scope : scopes) {
+        var phamViTheoCoSo = new LinkedHashMap<Integer, WorkScopeChoice>();
+        for (WorkScopeChoice phamVi : scopes) {
             // Khi có nhiều khoa tại một cơ sở, dùng mã khoa nhỏ nhất trong các khoa được gán.
-            scopeByFacility.merge(scope.facilityId(), scope,
-                    (current, candidate) -> current.departmentId() <= candidate.departmentId() ? current : candidate);
+            phamViTheoCoSo.merge(phamVi.idCoSo(), phamVi,
+                    (current, candidate) -> current.idKhoa() <= candidate.idKhoa() ? current : candidate);
         }
 
         record FacilityOption(WorkScopeChoice scope) {
             @Override public String toString() {
-                return scope.facilityName();
+                return scope.tenCoSo();
             }
         }
-        List<FacilityOption> options = scopeByFacility.values().stream().map(FacilityOption::new).toList();
-        FacilityOption selected = chooseAssigned(options, prompt);
-        return selected == null ? null : selected.scope();
+        List<FacilityOption> tuyChon = phamViTheoCoSo.values().stream().map(FacilityOption::new).toList();
+        FacilityOption daChon = chooseAssigned(tuyChon, prompt);
+        return daChon == null ? null : daChon.scope();
     }
 }

@@ -10,24 +10,24 @@ import java.util.regex.Pattern;
 
 /** Ghi chẩn đoán có giới hạn, không làm lộ nội dung ngoại lệ hoặc dữ liệu nghiệp vụ. */
 public final class UngDungThatBaiChanDoanLoi {
-    static final int MAX_STACK_FRAMES = 8;
-    private static final int MAX_EXCEPTION_TYPES = 5;
-    private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
-    private static final Pattern UUID_TEXT =
+    static final int TOI_DA_NGAN_XEP_CAC_KHUNG = 8;
+    private static final int TOI_DA_NGOAI_LE_CAC_LOAI = 5;
+    private static final Pattern MA = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
+    private static final Pattern VAN_BAN_UUID =
             Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-    private static final Pattern CLASS_NAME =
+    private static final Pattern TEN_LOP =
             Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*");
-    private static final Pattern METHOD_NAME = Pattern.compile("<init>|<clinit>|[A-Za-z_$][A-Za-z0-9_$]*");
-    private static final String UNKNOWN_OPERATION = "UNKNOWN_OPERATION";
-    private static final String UNKNOWN_RESULT = "UNKNOWN_RESULT";
-    private static final Logger LOGGER = Logger.getLogger(UngDungThatBaiChanDoanLoi.class.getName());
+    private static final Pattern TEN_PHUONG_THUC = Pattern.compile("<init>|<clinit>|[A-Za-z_$][A-Za-z0-9_$]*");
+    private static final String CHUA_RO_THAO_TAC = "UNKNOWN_OPERATION";
+    private static final String KET_QUA_CHUA_RO = "UNKNOWN_RESULT";
+    private static final Logger BO_GHI_NHAT_KY = Logger.getLogger(UngDungThatBaiChanDoanLoi.class.getName());
 
     private UngDungThatBaiChanDoanLoi() {}
 
     public static void logUnexpectedFailure(String operationCode, String resultCode,
                                             String correlationId, Throwable failure) {
         logUnexpectedFailure(operationCode, resultCode, correlationId, failure,
-                record -> LOGGER.warning(record));
+                record -> BO_GHI_NHAT_KY.warning(record));
     }
 
     static void logUnexpectedFailure(String operationCode, String resultCode,
@@ -40,49 +40,49 @@ public final class UngDungThatBaiChanDoanLoi {
     }
 
     static String format(String operationCode, String resultCode, String correlationId, Throwable failure) {
-        StringBuilder record = new StringBuilder()
-                .append("operation=").append(sanitizeCode(operationCode, UNKNOWN_OPERATION))
-                .append(" result=").append(sanitizeCode(resultCode, UNKNOWN_RESULT));
-        String validCorrelationId = sanitizeCorrelationId(correlationId);
-        if (validCorrelationId != null) record.append(" correlationId=").append(validCorrelationId);
+        StringBuilder banGhi = new StringBuilder()
+                .append("operation=").append(sanitizeCode(operationCode, CHUA_RO_THAO_TAC))
+                .append(" result=").append(sanitizeCode(resultCode, KET_QUA_CHUA_RO));
+        String hopLeMaLienKet = sanitizeCorrelationId(correlationId);
+        if (hopLeMaLienKet != null) banGhi.append(" correlationId=").append(hopLeMaLienKet);
 
         Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        StringBuilder exceptionTypes = new StringBuilder("[");
-        StringBuilder frames = new StringBuilder("[");
-        int exceptionCount = 0;
-        int frameCount = 0;
-        Throwable current = failure;
-        while (current != null && visited.add(current) && exceptionCount < MAX_EXCEPTION_TYPES) {
-            if (exceptionCount > 0) exceptionTypes.append(',');
-            exceptionTypes.append(sanitizeClassName(current.getClass().getName()));
-            exceptionCount++;
+        StringBuilder ngoaiLeCacLoai = new StringBuilder("[");
+        StringBuilder cacKhung = new StringBuilder("[");
+        int soLuongNgoaiLe = 0;
+        int soLuongKhung = 0;
+        Throwable hienTai = failure;
+        while (hienTai != null && visited.add(hienTai) && soLuongNgoaiLe < TOI_DA_NGOAI_LE_CAC_LOAI) {
+            if (soLuongNgoaiLe > 0) ngoaiLeCacLoai.append(',');
+            ngoaiLeCacLoai.append(sanitizeClassName(hienTai.getClass().getName()));
+            soLuongNgoaiLe++;
 
-            if (frameCount < MAX_STACK_FRAMES) {
-                StackTraceElement[] stack = current.getStackTrace();
-                if (stack != null) {
-                    for (StackTraceElement frame : stack) {
-                        if (frameCount >= MAX_STACK_FRAMES) break;
-                        String safeFrame = formatFrame(frame);
-                        if (safeFrame == null) continue;
-                        if (frameCount > 0) frames.append(',');
-                        frames.append(safeFrame);
-                        frameCount++;
+            if (soLuongKhung < TOI_DA_NGAN_XEP_CAC_KHUNG) {
+                StackTraceElement[] nganXep = hienTai.getStackTrace();
+                if (nganXep != null) {
+                    for (StackTraceElement khung : nganXep) {
+                        if (soLuongKhung >= TOI_DA_NGAN_XEP_CAC_KHUNG) break;
+                        String hopLeKhung = formatFrame(khung);
+                        if (hopLeKhung == null) continue;
+                        if (soLuongKhung > 0) cacKhung.append(',');
+                        cacKhung.append(hopLeKhung);
+                        soLuongKhung++;
                     }
                 }
             }
-            current = current.getCause();
+            hienTai = hienTai.getCause();
         }
-        record.append(" exceptions=").append(exceptionTypes.append(']'))
-                .append(" frames=").append(frames.append(']'));
-        return record.toString();
+        banGhi.append(" exceptions=").append(ngoaiLeCacLoai.append(']'))
+                .append(" frames=").append(cacKhung.append(']'));
+        return banGhi.toString();
     }
 
     private static String sanitizeCode(String value, String fallback) {
-        return value != null && CODE.matcher(value).matches() ? value : fallback;
+        return value != null && MA.matcher(value).matches() ? value : fallback;
     }
 
     private static String sanitizeCorrelationId(String value) {
-        if (value == null || !UUID_TEXT.matcher(value).matches()) return null;
+        if (value == null || !VAN_BAN_UUID.matcher(value).matches()) return null;
         try {
             return UUID.fromString(value).toString();
         } catch (IllegalArgumentException ignored) {
@@ -91,19 +91,19 @@ public final class UngDungThatBaiChanDoanLoi {
     }
 
     private static String sanitizeClassName(String value) {
-        return value != null && value.length() <= 160 && CLASS_NAME.matcher(value).matches()
+        return value != null && value.length() <= 160 && TEN_LOP.matcher(value).matches()
                 ? value : "unknown";
     }
 
     private static String formatFrame(StackTraceElement frame) {
         if (frame == null) return null;
-        String className = frame.getClassName();
-        String methodName = frame.getMethodName();
-        if (className == null || className.length() > 160 || !CLASS_NAME.matcher(className).matches()
-                || methodName == null || methodName.length() > 160
-                || !METHOD_NAME.matcher(methodName).matches()) {
+        String tenLop = frame.getClassName();
+        String tenPhuongThuc = frame.getMethodName();
+        if (tenLop == null || tenLop.length() > 160 || !TEN_LOP.matcher(tenLop).matches()
+                || tenPhuongThuc == null || tenPhuongThuc.length() > 160
+                || !TEN_PHUONG_THUC.matcher(tenPhuongThuc).matches()) {
             return null;
         }
-        return className + "#" + methodName + ":" + frame.getLineNumber();
+        return tenLop + "#" + tenPhuongThuc + ":" + frame.getLineNumber();
     }
 }

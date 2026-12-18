@@ -70,16 +70,16 @@ public class ChiDinhDichVu extends BaseEntity<Integer> implements IAggregateRoot
     }
 
     public void capNhatKetQuaCanLamSang(KetQuaCanLamSang kq) {
-        KetQuaCanLamSang safe = kq != null ? kq : KetQuaCanLamSang.EMPTY;
-        this.ketQua = safe.ketQua();
-        this.ketLuan = safe.ketLuan();
-        this.danhSachHinhAnhUrl = safe.danhSachHinhAnhUrl() != null ? safe.danhSachHinhAnhUrl() : "";
+        KetQuaCanLamSang hopLe = kq != null ? kq : KetQuaCanLamSang.RONG;
+        this.ketQua = hopLe.ketQua();
+        this.ketLuan = hopLe.ketLuan();
+        this.danhSachHinhAnhUrl = hopLe.danhSachHinhAnhUrl() != null ? hopLe.danhSachHinhAnhUrl() : "";
     }
 
     public Tien getThanhTienVO() {
         BigDecimal qty = soLuong != null ? soLuong : BigDecimal.ONE;
-        BigDecimal price = donGia != null ? donGia : BigDecimal.ZERO;
-        return new Tien(qty.multiply(price));
+        BigDecimal gia = donGia != null ? donGia : BigDecimal.ZERO;
+        return new Tien(qty.multiply(gia));
     }
 
     public boolean coTheHuy() {

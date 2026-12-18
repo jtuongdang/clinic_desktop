@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,122 +17,122 @@ class DieuTriXuTriKetNoiTest {
     @Test
     @DisplayName("TreatmentResolutionTabPanel initializes cleanly with default constructor and services overload")
     void treatmentResolutionTabPanelInitializesCleanly() {
-        DieuTriXuTriTheDesktop defaultPanel = new DieuTriXuTriTheDesktop();
-        assertNotNull(defaultPanel, "TreatmentResolutionTabPanel default instance must not be null");
-        assertNotNull(defaultPanel.getServices(), "Services must be initialized via fallback");
+        KhamBenhXuTriThe bangDieuKhienMacDinh = new KhamBenhXuTriThe();
+        assertNotNull(bangDieuKhienMacDinh, "TreatmentResolutionTabPanel default instance must not be null");
+        assertNotNull(bangDieuKhienMacDinh.getServices(), "Services must be initialized via fallback");
 
-        KhamBenhCompositionRoot.Services customServices = KhamBenhCompositionRoot.createDefault();
-        DieuTriXuTriTheDesktop panel = new DieuTriXuTriTheDesktop(customServices);
-        assertNotNull(panel, "TreatmentResolutionTabPanel custom services instance must not be null");
-        assertSame(customServices, panel.getServices(), "Services must match injected instance");
+        KhamBenhCompositionRoot.Services cacDichVuTuyChinh = KhamBenhCompositionRoot.createDefault();
+        KhamBenhXuTriThe bangDieuKhien = new KhamBenhXuTriThe(cacDichVuTuyChinh);
+        assertNotNull(bangDieuKhien, "TreatmentResolutionTabPanel custom services instance must not be null");
+        assertSame(cacDichVuTuyChinh, bangDieuKhien.getServices(), "Services must match injected instance");
 
-        assertDoesNotThrow(() -> panel.setVisitContext(105, 12));
-        assertEquals(105, panel.getCurrentVisitId(), "Visit ID must be updated");
-        assertEquals(12, panel.getCurrentDoctorId(), "Doctor ID must be updated");
+        assertDoesNotThrow(() -> bangDieuKhien.setVisitContext(105, 12));
+        assertEquals(105, bangDieuKhien.getCurrentVisitId(), "Visit ID must be updated");
+        assertEquals(12, bangDieuKhien.getCurrentDoctorId(), "Doctor ID must be updated");
     }
 
     @Test
     @DisplayName("ExaminationPanel properly wires services into TreatmentResolution tab")
     void examinationPanelWiresServicesIntoTabs() {
-        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
-        KhamBenhDesktop examPanel = new KhamBenhDesktop(services);
-        assertNotNull(examPanel, "ExaminationPanel must not be null");
+        KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
+        KhamBenhManHinh bangDieuKhienKham = new KhamBenhManHinh(cacDichVu);
+        assertNotNull(bangDieuKhienKham, "ExaminationPanel must not be null");
 
-        DieuTriXuTriTheDesktop trPanel = examPanel.getTreatmentResolutionTabPanel();
-        assertNotNull(trPanel, "TreatmentResolutionTabPanel in ExaminationPanel must not be null");
-        assertSame(services, trPanel.getServices(), "TreatmentResolutionTabPanel must receive examination services");
+        KhamBenhXuTriThe theXuTriDieuTri = bangDieuKhienKham.getTreatmentResolutionTabPanel();
+        assertNotNull(theXuTriDieuTri, "TreatmentResolutionTabPanel in ExaminationPanel must not be null");
+        assertSame(cacDichVu, theXuTriDieuTri.getServices(), "TreatmentResolutionTabPanel must receive examination services");
 
-        assertDoesNotThrow(() -> examPanel.selectPatientByIndex(0));
-        assertNotNull(trPanel.getTxtChanDoanXacDinh());
+        assertDoesNotThrow(() -> bangDieuKhienKham.selectPatientByIndex(0));
+        assertNotNull(theXuTriDieuTri.getTxtChanDoanXacDinh());
     }
 
     @Test
     void invalidReexamDateDoesNotRollBackToEndOfMonth() {
-        assertNull(DieuTriXuTriTheDesktop.parseReexamDate("31/02/2026"));
-        assertNull(DieuTriXuTriTheDesktop.parseReexamDate("29/02/2026"));
+        assertNull(KhamBenhXuTriThe.parseReexamDate("31/02/2026"));
+        assertNull(KhamBenhXuTriThe.parseReexamDate("29/02/2026"));
         assertEquals(java.time.LocalDate.of(2028, 2, 29),
-                DieuTriXuTriTheDesktop.parseReexamDate("29/02/2028"));
+                KhamBenhXuTriThe.parseReexamDate("29/02/2028"));
         assertEquals(java.time.LocalDate.of(2028, 2, 29),
-                DieuTriXuTriTheDesktop.parseReexamDate("2028-02-29"));
+                KhamBenhXuTriThe.parseReexamDate("2028-02-29"));
     }
 
     @Test
     void validatesDispositionTimestampAndRestoresResultWhenLeavingDeathOption() throws Exception {
         org.junit.jupiter.api.Assertions.assertThrows(java.time.format.DateTimeParseException.class,
-                () -> DieuTriXuTriTheDesktop.parseDispositionTime("08:00 31/02/2026"));
+                () -> KhamBenhXuTriThe.parseDispositionTime("08:00 31/02/2026"));
         assertEquals(java.time.LocalDateTime.of(2028, 2, 29, 8, 0),
-                DieuTriXuTriTheDesktop.parseDispositionTime("08:00 29/02/2028"));
+                KhamBenhXuTriThe.parseDispositionTime("08:00 29/02/2028"));
         javax.swing.SwingUtilities.invokeAndWait(() -> {
-            var panel = new DieuTriXuTriTheDesktop(KhamBenhCompositionRoot.createDefault());
-            var choices = panel.getCboHinhThucXuTri();
-            for (int i = 0; i < choices.getItemCount(); i++) {
-                org.junit.jupiter.api.Assertions.assertFalse(choices.getItemAt(i).toLowerCase(java.util.Locale.ROOT)
+            var bangDieuKhien = new KhamBenhXuTriThe(KhamBenhCompositionRoot.createDefault());
+            var cacLuaChon = bangDieuKhien.getCboHinhThucXuTri();
+            for (int i = 0; i < cacLuaChon.getItemCount(); i++) {
+                org.junit.jupiter.api.Assertions.assertFalse(cacLuaChon.getItemAt(i).toLowerCase(java.util.Locale.ROOT)
                         .contains("cấp giấy"));
             }
-            panel.getCboKetQuaDieuTri().setSelectedItem("Đỡ, giảm");
-            choices.setSelectedItem("Tử vong");
-            assertEquals("Tử vong", panel.getCboKetQuaDieuTri().getSelectedItem());
-            choices.setSelectedItem("Cấp toa cho về");
-            assertEquals("Đỡ, giảm", panel.getCboKetQuaDieuTri().getSelectedItem());
+            bangDieuKhien.getCboKetQuaDieuTri().setSelectedItem("Đỡ, giảm");
+            cacLuaChon.setSelectedItem("Tử vong");
+            assertEquals("Tử vong", bangDieuKhien.getCboKetQuaDieuTri().getSelectedItem());
+            cacLuaChon.setSelectedItem("Cấp toa cho về");
+            assertEquals("Đỡ, giảm", bangDieuKhien.getCboKetQuaDieuTri().getSelectedItem());
         });
     }
 
     @Test
     @DisplayName("TreatmentResolutionTabPanel syncs Sau N ngay <-> Ngay hen tai kham cleanly")
     void reexamDaysAndDateSyncBidirectionally() {
-        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
-        DieuTriXuTriTheDesktop panel = new DieuTriXuTriTheDesktop(services);
+        KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
+        KhamBenhXuTriThe bangDieuKhien = new KhamBenhXuTriThe(cacDichVu);
 
         java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        java.time.LocalDate in5Days = java.time.LocalDate.now().plusDays(5);
-        panel.getTxtSoNgayTaiKham().setText("5");
-        assertEquals(in5Days.format(fmt), panel.getTxtNgayHenTaiKham().getText());
-        assertEquals(in5Days, panel.resolveReexamDateForSave());
+        java.time.LocalDate soNgayIn5 = java.time.LocalDate.now().plusDays(5);
+        bangDieuKhien.getTxtSoNgayTaiKham().setText("5");
+        assertEquals(soNgayIn5.format(fmt), bangDieuKhien.getTxtNgayHenTaiKham().getText());
+        assertEquals(soNgayIn5, bangDieuKhien.resolveReexamDateForSave());
 
-        java.time.LocalDate in14Days = java.time.LocalDate.now().plusDays(14);
-        panel.getTxtNgayHenTaiKham().setText(in14Days.format(fmt));
-        assertEquals("14", panel.getTxtSoNgayTaiKham().getText());
-        assertEquals(in14Days, panel.resolveReexamDateForSave());
+        java.time.LocalDate soNgayIn14 = java.time.LocalDate.now().plusDays(14);
+        bangDieuKhien.getTxtNgayHenTaiKham().setText(soNgayIn14.format(fmt));
+        assertEquals("14", bangDieuKhien.getTxtSoNgayTaiKham().getText());
+        assertEquals(soNgayIn14, bangDieuKhien.resolveReexamDateForSave());
 
-        panel.setReexamDate(null);
-        assertEquals("", panel.getTxtNgayHenTaiKham().getText());
-        assertEquals("0", panel.getTxtSoNgayTaiKham().getText());
-        org.junit.jupiter.api.Assertions.assertNull(panel.resolveReexamDateForSave());
+        bangDieuKhien.setReexamDate(null);
+        assertEquals("", bangDieuKhien.getTxtNgayHenTaiKham().getText());
+        assertEquals("0", bangDieuKhien.getTxtSoNgayTaiKham().getText());
+        org.junit.jupiter.api.Assertions.assertNull(bangDieuKhien.resolveReexamDateForSave());
     }
 
     @Test
     @DisplayName("TreatmentResolutionTabPanel clears sample A00.9 default and syncs patient diagnosis from DB")
     void syncsPatientDiagnosisIntoTreatmentResolutionTab() {
-        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
-        DieuTriXuTriTheDesktop panel = new DieuTriXuTriTheDesktop(services);
+        KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
+        KhamBenhXuTriThe bangDieuKhien = new KhamBenhXuTriThe(cacDichVu);
 
-        assertEquals("", panel.getTxtMaIcdChinh().getText());
-        assertEquals("", panel.getTxtTenIcdChinh().getText());
+        assertEquals("", bangDieuKhien.getTxtMaIcdChinh().getText());
+        assertEquals("", bangDieuKhien.getTxtTenIcdChinh().getText());
 
-        panel.setPatientInfo("BN260002", "TRẦN MINH KHÔI", "4", "Nam", "TP Bắc Ninh", "ADMIN #1", "J02 - Viêm họng cấp");
-        assertEquals("J02", panel.getTxtMaIcdChinh().getText());
-        assertEquals("Viêm họng cấp", panel.getTxtTenIcdChinh().getText());
-        assertEquals("Viêm họng cấp (J02)", panel.getTxtChanDoanXacDinh().getText());
+        bangDieuKhien.setPatientInfo("BN260002", "TRẦN MINH KHÔI", "4", "Nam", "TP Bắc Ninh", "ADMIN #1", "J02 - Viêm họng cấp");
+        assertEquals("J02", bangDieuKhien.getTxtMaIcdChinh().getText());
+        assertEquals("Viêm họng cấp", bangDieuKhien.getTxtTenIcdChinh().getText());
+        assertEquals("Viêm họng cấp (J02)", bangDieuKhien.getTxtChanDoanXacDinh().getText());
 
-        vn.clinicmanagement.domain.examination.LuotKham visit = new vn.clinicmanagement.domain.examination.LuotKham();
-        visit.setQuaTrinhBenhLy("Sốt cao, ho khan");
-        visit.setKhamBoPhan("Amidan sưng đỏ");
-        visit.setKetQuaDieuTri(vn.clinicmanagement.domain.common.enums.KetQuaDieuTri.DO_GIAM);
-        visit.setHuongXuTri(vn.clinicmanagement.domain.common.enums.HuongXuTri.NHAP_VIEN_NOI_TRU);
-        visit.setHuongDieuTri("Nhập viện - Khoa Nhi");
+        vn.clinicmanagement.domain.examination.LuotKham luotKham = new vn.clinicmanagement.domain.examination.LuotKham();
+        luotKham.setQuaTrinhBenhLy("Sốt cao, ho khan");
+        luotKham.setKhamBoPhan("Amidan sưng đỏ");
+        luotKham.setKetQuaDieuTri(vn.clinicmanagement.domain.common.enums.KetQuaDieuTri.DO_GIAM);
+        luotKham.setHuongXuTri(vn.clinicmanagement.domain.common.enums.HuongXuTri.NHAP_VIEN_NOI_TRU);
+        luotKham.setHuongDieuTri("Nhập viện - Khoa Nhi");
         vn.clinicmanagement.domain.examination.ChanDoan sec = new vn.clinicmanagement.domain.examination.ChanDoan();
         sec.setLaChinh(false);
         sec.setLoaiChanDoan("KEM_THEO");
         sec.setChanDoanText("Rối loạn tiêu hóa");
-        visit.setChanDoans(java.util.List.of(sec));
+        luotKham.setChanDoans(java.util.List.of(sec));
 
-        panel.applyVisitDetail(visit);
-        assertEquals("Sốt cao, ho khan", panel.getTxtTrieuChung().getText());
-        assertEquals("Amidan sưng đỏ", panel.getTxtKhamLamSang().getText());
-        assertEquals("Nhập viện", panel.getCboHinhThucXuTri().getSelectedItem());
+        bangDieuKhien.applyVisitDetail(luotKham);
+        assertEquals("Sốt cao, ho khan", bangDieuKhien.getTxtTrieuChung().getText());
+        assertEquals("Amidan sưng đỏ", bangDieuKhien.getTxtKhamLamSang().getText());
+        assertEquals("Nhập viện", bangDieuKhien.getCboHinhThucXuTri().getSelectedItem());
 
-        panel.getCboHinhThucXuTri().setSelectedItem("Tử vong");
-        org.junit.jupiter.api.Assertions.assertFalse(panel.getTxtNgayHenTaiKham().isEnabled());
-        org.junit.jupiter.api.Assertions.assertNull(panel.resolveReexamDateForSave());
+        bangDieuKhien.getCboHinhThucXuTri().setSelectedItem("Tử vong");
+        org.junit.jupiter.api.Assertions.assertFalse(bangDieuKhien.getTxtNgayHenTaiKham().isEnabled());
+        org.junit.jupiter.api.Assertions.assertNull(bangDieuKhien.resolveReexamDateForSave());
     }
 }

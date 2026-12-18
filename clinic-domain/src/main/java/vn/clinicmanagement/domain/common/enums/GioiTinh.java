@@ -5,20 +5,20 @@ public enum GioiTinh {
     F(2, "Nữ"),
     O(3, "Khác");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     GioiTinh(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static GioiTinh fromValue(int value) {
-        for (GioiTinh item : values()) {
-            if (item.value == value) return item;
+        for (GioiTinh phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown GioiTinh value: " + value);
     }

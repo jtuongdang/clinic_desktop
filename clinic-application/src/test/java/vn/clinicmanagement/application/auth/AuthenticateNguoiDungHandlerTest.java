@@ -1,16 +1,20 @@
 package vn.clinicmanagement.application.auth;
 
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
+import vn.clinicmanagement.application.auth.ports.TaiKhoanDangNhapGioiHanTanSuatLuuTru;
+import vn.clinicmanagement.application.auth.security.MatKhauBoBam;
+
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungCommand;
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
@@ -37,230 +41,230 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AuthenticateNguoiDungHandlerTest {
-    private static final int EMPLOYEE_ID = 701;
-    private static final String USERNAME = "synthetic.user.701";
-    private static final String HASH = "synthetic-hash-only";
-    private static final String INVALID_MESSAGE = "Tên đăng nhập hoặc mật khẩu không đúng.";
-    private static final LocalDateTime START = LocalDateTime.of(2026, 1, 15, 8, 0);
+    private static final int MA_NHAN_VIEN = 701;
+    private static final String TEN_NGUOI_DUNG = "synthetic.user.701";
+    private static final String MA_BAM = "synthetic-hash-only";
+    private static final String THONG_BAO_KHONG_HOP_LE = "Tên đăng nhập hoặc mật khẩu không đúng.";
+    private static final LocalDateTime BAT_DAU = LocalDateTime.of(2026, 1, 15, 8, 0);
 
     @Test
     void fifthFailureStartsThirtySecondDelayAndFirstFiveFailuresHaveNoDelay() {
-        Fixture fixture = new Fixture();
+        Fixture duLieuKiemThu = new Fixture();
 
-        for (int failure = 1; failure <= 5; failure++) {
-            KetQua<DaXacThucNguoiDung> result = fixture.handle("wrong");
-            assertInvalid(result);
-            assertEquals(failure, fixture.throttle.state.failureCount());
-            assertEquals(failure == 5 ? 30 : 0, fixture.throttle.state.delaySeconds());
-            assertEquals(START, fixture.throttle.state.windowStartedAt());
+        for (int thatBai = 1; thatBai <= 5; thatBai++) {
+            KetQua<DaXacThucNguoiDung> ketQua = duLieuKiemThu.handle("wrong");
+            assertInvalid(ketQua);
+            assertEquals(thatBai, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
+            assertEquals(thatBai == 5 ? 30 : 0, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.soGiayTre());
+            assertEquals(BAT_DAU, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.thoiDiemMoCuaSo());
         }
 
-        assertEquals(5, fixture.verifierCalls.get());
-        assertEquals(5, fixture.audit.entries.size());
-        for (HeThongKiemToanNhapLieu entry : fixture.audit.entries) {
-            assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_FAILED, entry.actionCode());
-            assertEquals(KiemToanLyDoMa.AUTH_INVALID, entry.reasonCode());
-            assertEquals(KiemToanKetQua.FAILURE, entry.outcome());
-            assertEquals(EMPLOYEE_ID, entry.resourceId());
-            assertEquals(KiemToanTaiNguyenLoai.EMPLOYEE, entry.resourceType());
-            assertNull(entry.roleCode());
-            assertNull(entry.workstationId());
+        assertEquals(5, duLieuKiemThu.boXacMinhCacLanGoi.get());
+        assertEquals(5, duLieuKiemThu.kiemToanThanhVien.cacBanGhiThanhVien.size());
+        for (HeThongKiemToanNhapLieu banGhi : duLieuKiemThu.kiemToanThanhVien.cacBanGhiThanhVien) {
+            assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_FAILED, banGhi.maHanhDong());
+            assertEquals(KiemToanLyDoMa.AUTH_INVALID, banGhi.maLyDo());
+            assertEquals(KiemToanKetQua.FAILURE, banGhi.ketQua());
+            assertEquals(MA_NHAN_VIEN, banGhi.idTaiNguyen());
+            assertEquals(KiemToanTaiNguyenLoai.EMPLOYEE, banGhi.loaiTaiNguyen());
+            assertNull(banGhi.maVaiTro());
+            assertNull(banGhi.idMayTram());
         }
     }
 
     @Test
     void fixedWindowIsHalfOpenAtExactlyFifteenMinutes() {
-        Fixture beforeBoundary = new Fixture();
-        beforeBoundary.throttle.state = state(START.plusMinutes(14).plusSeconds(59), START, 4,
-                START.plusMinutes(14).plusSeconds(59), 0, null);
-        assertInvalid(beforeBoundary.handle("wrong"));
-        assertEquals(5, beforeBoundary.throttle.state.failureCount());
-        assertEquals(30, beforeBoundary.throttle.state.delaySeconds());
+        Fixture truocRanhGioi = new Fixture();
+        truocRanhGioi.gioiHanTanSuat.trangThaiThanhVien = state(BAT_DAU.plusMinutes(14).plusSeconds(59), BAT_DAU, 4,
+                BAT_DAU.plusMinutes(14).plusSeconds(59), 0, null);
+        assertInvalid(truocRanhGioi.handle("wrong"));
+        assertEquals(5, truocRanhGioi.gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
+        assertEquals(30, truocRanhGioi.gioiHanTanSuat.trangThaiThanhVien.soGiayTre());
 
-        Fixture atBoundary = new Fixture();
-        atBoundary.throttle.now = START.plusMinutes(15);
-        atBoundary.throttle.state = state(atBoundary.throttle.now, START, 4,
-                atBoundary.throttle.now.minusSeconds(1), 0, null);
-        assertInvalid(atBoundary.handle("wrong"));
-        assertEquals(1, atBoundary.throttle.state.failureCount());
-        assertEquals(atBoundary.throttle.now, atBoundary.throttle.state.windowStartedAt());
-        assertEquals(0, atBoundary.throttle.state.delaySeconds());
+        Fixture taiRanhGioi = new Fixture();
+        taiRanhGioi.gioiHanTanSuat.hienTaiThanhVien = BAT_DAU.plusMinutes(15);
+        taiRanhGioi.gioiHanTanSuat.trangThaiThanhVien = state(taiRanhGioi.gioiHanTanSuat.hienTaiThanhVien, BAT_DAU, 4,
+                taiRanhGioi.gioiHanTanSuat.hienTaiThanhVien.minusSeconds(1), 0, null);
+        assertInvalid(taiRanhGioi.handle("wrong"));
+        assertEquals(1, taiRanhGioi.gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
+        assertEquals(taiRanhGioi.gioiHanTanSuat.hienTaiThanhVien, taiRanhGioi.gioiHanTanSuat.trangThaiThanhVien.thoiDiemMoCuaSo());
+        assertEquals(0, taiRanhGioi.gioiHanTanSuat.trangThaiThanhVien.soGiayTre());
     }
 
     @Test
     void activeDelayIsGenericAuditedAndDoesNotVerifyOrMutateState() {
-        Fixture fixture = new Fixture();
-        fixture.throttle.state = state(START, START, 5, START, 30, START.plusSeconds(30));
-        fixture.throttle.now = START.plusSeconds(29);
-        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot before = fixture.throttle.state;
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien = state(BAT_DAU, BAT_DAU, 5, BAT_DAU, 30, BAT_DAU.plusSeconds(30));
+        duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien = BAT_DAU.plusSeconds(29);
+        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot truoc = duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien;
 
-        KetQua<DaXacThucNguoiDung> result = fixture.handle("correct");
+        KetQua<DaXacThucNguoiDung> ketQua = duLieuKiemThu.handle("correct");
 
-        assertInvalid(result);
-        assertEquals(0, fixture.verifierCalls.get());
-        assertEquals(before, fixture.throttle.state);
-        HeThongKiemToanNhapLieu entry = fixture.audit.entries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_FAILED, entry.actionCode());
-        assertEquals(KiemToanLyDoMa.AUTH_THROTTLED, entry.reasonCode());
-        assertEquals(KiemToanKetQua.FAILURE, entry.outcome());
-        assertNoCredentialMetadata(entry);
+        assertInvalid(ketQua);
+        assertEquals(0, duLieuKiemThu.boXacMinhCacLanGoi.get());
+        assertEquals(truoc, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien);
+        HeThongKiemToanNhapLieu banGhi = duLieuKiemThu.kiemToanThanhVien.cacBanGhiThanhVien.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_FAILED, banGhi.maHanhDong());
+        assertEquals(KiemToanLyDoMa.AUTH_THROTTLED, banGhi.maLyDo());
+        assertEquals(KiemToanKetQua.FAILURE, banGhi.ketQua());
+        assertNoCredentialMetadata(banGhi);
     }
 
     @Test
     void expiredDelaysEscalateToCapAndRemainThere() {
-        Fixture fixture = new Fixture();
-        for (int i = 0; i < 5; i++) assertInvalid(fixture.handle("wrong"));
-        assertEquals(30, fixture.throttle.state.delaySeconds());
+        Fixture duLieuKiemThu = new Fixture();
+        for (int i = 0; i < 5; i++) assertInvalid(duLieuKiemThu.handle("wrong"));
+        assertEquals(30, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.soGiayTre());
 
-        for (int delay : List.of(60, 120, 240, 480, 900, 900)) {
-            LocalDateTime eligibleAt = fixture.throttle.state.nextAllowedAt();
-            fixture.throttle.now = eligibleAt.minusSeconds(1);
-            TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot before = fixture.throttle.state;
-            int verifierCallsBeforeWait = fixture.verifierCalls.get();
-            assertInvalid(fixture.handle("correct"));
-            assertEquals(before, fixture.throttle.state);
-            assertEquals(verifierCallsBeforeWait, fixture.verifierCalls.get());
+        for (int doTre : List.of(60, 120, 240, 480, 900, 900)) {
+            LocalDateTime thoiDiemDuDieuKien = duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.thoiDiemDuocPhepTiepTheo();
+            duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien = thoiDiemDuDieuKien.minusSeconds(1);
+            TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot truoc = duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien;
+            int boXacMinhCacLanGoiTruocCho = duLieuKiemThu.boXacMinhCacLanGoi.get();
+            assertInvalid(duLieuKiemThu.handle("correct"));
+            assertEquals(truoc, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien);
+            assertEquals(boXacMinhCacLanGoiTruocCho, duLieuKiemThu.boXacMinhCacLanGoi.get());
 
-            fixture.throttle.now = eligibleAt;
-            assertInvalid(fixture.handle("wrong"));
-            assertEquals(delay, fixture.throttle.state.delaySeconds());
-            assertEquals(eligibleAt, fixture.throttle.state.lastFailureAt());
-            assertEquals(eligibleAt.plusSeconds(delay), fixture.throttle.state.nextAllowedAt());
+            duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien = thoiDiemDuDieuKien;
+            assertInvalid(duLieuKiemThu.handle("wrong"));
+            assertEquals(doTre, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.soGiayTre());
+            assertEquals(thoiDiemDuDieuKien, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.thoiDiemThatBaiGanNhat());
+            assertEquals(thoiDiemDuDieuKien.plusSeconds(doTre), duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.thoiDiemDuocPhepTiepTheo());
         }
     }
 
     @Test
     void sequenceExpiresAtTwentyFourHoursAndStartsANewWindow() {
-        Fixture fixture = new Fixture();
-        fixture.throttle.now = START.plusHours(24);
-        fixture.throttle.state = state(fixture.throttle.now, START, 5, START, 900,
-                fixture.throttle.now.minusSeconds(1));
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien = BAT_DAU.plusHours(24);
+        duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien = state(duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien, BAT_DAU, 5, BAT_DAU, 900,
+                duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien.minusSeconds(1));
 
-        assertInvalid(fixture.handle("wrong"));
+        assertInvalid(duLieuKiemThu.handle("wrong"));
 
-        assertEquals(1, fixture.throttle.state.failureCount());
-        assertEquals(fixture.throttle.now, fixture.throttle.state.windowStartedAt());
-        assertEquals(0, fixture.throttle.state.delaySeconds());
-        assertNull(fixture.throttle.state.nextAllowedAt());
-        assertEquals(1, fixture.verifierCalls.get());
+        assertEquals(1, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
+        assertEquals(duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.thoiDiemMoCuaSo());
+        assertEquals(0, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.soGiayTre());
+        assertNull(duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.thoiDiemDuocPhepTiepTheo());
+        assertEquals(1, duLieuKiemThu.boXacMinhCacLanGoi.get());
     }
 
     @Test
     void successfulVerificationResetsThrottleBeforeRoleAndScopeChecks() {
-        Fixture noRole = new Fixture();
-        noRole.throttle.state = state(START, START, 5, START, 30, START);
-        noRole.employeeHasRole = false;
-        noRole.assertResetBeforeAssignments = true;
+        Fixture vaiTroNo = new Fixture();
+        vaiTroNo.gioiHanTanSuat.trangThaiThanhVien = state(BAT_DAU, BAT_DAU, 5, BAT_DAU, 30, BAT_DAU);
+        vaiTroNo.vaiTroNhanVienCo = false;
+        vaiTroNo.kiemTraDatLaiTruocPhanCong = true;
 
-        KetQua<DaXacThucNguoiDung> noRoleResult = noRole.handle("correct");
+        KetQua<DaXacThucNguoiDung> ketQuaNoVaiTro = vaiTroNo.handle("correct");
 
-        assertEquals("AUTH_NO_ROLE", noRoleResult.getError().orElseThrow().code());
-        assertEquals(1, noRole.throttle.resetCalls);
-        assertEquals(0, noRole.throttle.state.failureCount());
-        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_DENIED_NO_ROLE, noRole.audit.entries.get(0).actionCode());
+        assertEquals("AUTH_NO_ROLE", ketQuaNoVaiTro.getError().orElseThrow().ma());
+        assertEquals(1, vaiTroNo.gioiHanTanSuat.datLaiCacLanGoi);
+        assertEquals(0, vaiTroNo.gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
+        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_DENIED_NO_ROLE, vaiTroNo.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
 
-        Fixture noScope = new Fixture();
-        noScope.throttle.state = state(START, START, 5, START, 30, START);
-        noScope.employeeHasScope = false;
-        noScope.assertResetBeforeAssignments = true;
-        KetQua<DaXacThucNguoiDung> noScopeResult = noScope.handle("correct");
-        assertEquals("AUTH_NO_SCOPE", noScopeResult.getError().orElseThrow().code());
-        assertEquals(1, noScope.throttle.resetCalls);
-        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_DENIED_NO_SCOPE, noScope.audit.entries.get(0).actionCode());
+        Fixture phamViNo = new Fixture();
+        phamViNo.gioiHanTanSuat.trangThaiThanhVien = state(BAT_DAU, BAT_DAU, 5, BAT_DAU, 30, BAT_DAU);
+        phamViNo.phamViNhanVienCo = false;
+        phamViNo.kiemTraDatLaiTruocPhanCong = true;
+        KetQua<DaXacThucNguoiDung> ketQuaNoPhamVi = phamViNo.handle("correct");
+        assertEquals("AUTH_NO_SCOPE", ketQuaNoPhamVi.getError().orElseThrow().ma());
+        assertEquals(1, phamViNo.gioiHanTanSuat.datLaiCacLanGoi);
+        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_DENIED_NO_SCOPE, phamViNo.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
     }
 
     @Test
     void inactiveOrDeletedAccountNeverVerifiesOrResetsThrottle() {
         for (boolean deleted : List.of(false, true)) {
-            Fixture fixture = new Fixture();
-            fixture.employee.setHoatDong(false);
-            if (deleted) fixture.employee.softDelete(77);
-            fixture.throttle.state = state(START, START, 5, START, 30, START);
+            Fixture duLieuKiemThu = new Fixture();
+            duLieuKiemThu.nhanVienThanhVien.setHoatDong(false);
+            if (deleted) duLieuKiemThu.nhanVienThanhVien.softDelete(77);
+            duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien = state(BAT_DAU, BAT_DAU, 5, BAT_DAU, 30, BAT_DAU);
 
-            assertInvalid(fixture.handle("correct"));
+            assertInvalid(duLieuKiemThu.handle("correct"));
 
-            assertEquals(0, fixture.verifierCalls.get());
-            assertEquals(0, fixture.throttle.resetCalls);
-            assertEquals(5, fixture.throttle.state.failureCount());
+            assertEquals(0, duLieuKiemThu.boXacMinhCacLanGoi.get());
+            assertEquals(0, duLieuKiemThu.gioiHanTanSuat.datLaiCacLanGoi);
+            assertEquals(5, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
         }
     }
 
     @Test
     void auditOrThrottlePersistenceFailureFailsClosedAndRollsBackState() {
-        Fixture auditFailure = new Fixture();
-        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot initial = auditFailure.throttle.state;
-        auditFailure.audit.failure = new IllegalStateException("synthetic audit failure");
+        Fixture kiemToanThatBai = new Fixture();
+        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot banDau = kiemToanThatBai.gioiHanTanSuat.trangThaiThanhVien;
+        kiemToanThatBai.kiemToanThanhVien.thatBaiThanhVien = new IllegalStateException("synthetic audit failure");
 
-        KetQua<DaXacThucNguoiDung> auditResult = auditFailure.handle("wrong");
+        KetQua<DaXacThucNguoiDung> ketQuaKiemToan = kiemToanThatBai.handle("wrong");
 
-        assertUnavailable(auditResult);
-        assertEquals(initial, auditFailure.throttle.state);
-        assertTrue(auditFailure.audit.entries.isEmpty());
+        assertUnavailable(ketQuaKiemToan);
+        assertEquals(banDau, kiemToanThatBai.gioiHanTanSuat.trangThaiThanhVien);
+        assertTrue(kiemToanThatBai.kiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
 
-        Fixture stateFailure = new Fixture();
-        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot initialState = stateFailure.throttle.state;
-        stateFailure.throttle.failure = new IllegalStateException("synthetic persistence failure");
+        Fixture trangThaiThatBai = new Fixture();
+        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot banDauTrangThai = trangThaiThatBai.gioiHanTanSuat.trangThaiThanhVien;
+        trangThaiThatBai.gioiHanTanSuat.thatBaiThanhVien = new IllegalStateException("synthetic persistence failure");
 
-        KetQua<DaXacThucNguoiDung> stateResult = stateFailure.handle("wrong");
+        KetQua<DaXacThucNguoiDung> ketQuaTrangThai = trangThaiThatBai.handle("wrong");
 
-        assertUnavailable(stateResult);
-        assertEquals(initialState, stateFailure.throttle.state);
-        assertTrue(stateFailure.audit.entries.isEmpty());
+        assertUnavailable(ketQuaTrangThai);
+        assertEquals(banDauTrangThai, trangThaiThatBai.gioiHanTanSuat.trangThaiThanhVien);
+        assertTrue(trangThaiThatBai.kiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
     }
 
     @Test
     void unknownAndThrottledAccountsShareGenericPublicFailure() {
-        Fixture unknown = new Fixture();
-        unknown.employee = null;
+        Fixture chuaRo = new Fixture();
+        chuaRo.nhanVienThanhVien = null;
         Fixture throttled = new Fixture();
-        throttled.throttle.state = state(START, START, 5, START, 30, START.plusSeconds(30));
-        throttled.throttle.now = START;
+        throttled.gioiHanTanSuat.trangThaiThanhVien = state(BAT_DAU, BAT_DAU, 5, BAT_DAU, 30, BAT_DAU.plusSeconds(30));
+        throttled.gioiHanTanSuat.hienTaiThanhVien = BAT_DAU;
 
-        KetQua<DaXacThucNguoiDung> unknownResult = unknown.handle("synthetic-missing");
-        KetQua<DaXacThucNguoiDung> throttledResult = throttled.handle("correct");
+        KetQua<DaXacThucNguoiDung> ketQuaChuaRo = chuaRo.handle("synthetic-missing");
+        KetQua<DaXacThucNguoiDung> ketQuaGioiHan = throttled.handle("correct");
 
-        assertEquals(unknownResult.getError().orElseThrow(), throttledResult.getError().orElseThrow());
-        assertEquals(INVALID_MESSAGE, throttledResult.getError().orElseThrow().message());
-        assertEquals(0, throttled.verifierCalls.get());
-        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_FAILED, unknown.audit.entries.get(0).actionCode());
-        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_FAILED, throttled.audit.entries.get(0).actionCode());
-        assertEquals(KiemToanLyDoMa.AUTH_THROTTLED, throttled.audit.entries.get(0).reasonCode());
+        assertEquals(ketQuaChuaRo.getError().orElseThrow(), ketQuaGioiHan.getError().orElseThrow());
+        assertEquals(THONG_BAO_KHONG_HOP_LE, ketQuaGioiHan.getError().orElseThrow().thongDiep());
+        assertEquals(0, throttled.boXacMinhCacLanGoi.get());
+        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_FAILED, chuaRo.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
+        assertEquals(KiemToanHanhDongMa.AUTH_LOGIN_FAILED, throttled.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maHanhDong());
+        assertEquals(KiemToanLyDoMa.AUTH_THROTTLED, throttled.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maLyDo());
     }
 
     @Test
     void blankUsernameUsesAnonymousAuditAndClosesOnlyCommandOwnedPasswordBuffer() {
-        Fixture fixture = new Fixture();
-        char[] callerPassword = "synthetic-secret".toCharArray();
-        AuthenticateNguoiDungCommand blank = new AuthenticateNguoiDungCommand("  \t ", callerPassword);
+        Fixture duLieuKiemThu = new Fixture();
+        char[] benGoiMatKhau = "synthetic-secret".toCharArray();
+        AuthenticateNguoiDungCommand trong = new AuthenticateNguoiDungCommand("  \t ", benGoiMatKhau);
 
-        KetQua<DaXacThucNguoiDung> result = fixture.handler.handle(blank);
+        KetQua<DaXacThucNguoiDung> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(trong);
 
-        assertInvalid(result);
-        assertEquals(0, fixture.verifierCalls.get());
-        assertEquals(0, fixture.throttle.state.failureCount());
-        assertEquals(1, fixture.audit.entries.size());
-        assertNull(fixture.audit.entries.get(0).actorEmployeeId());
-        assertEquals(KiemToanLyDoMa.AUTH_INVALID, fixture.audit.entries.get(0).reasonCode());
-        assertArrayEquals(new char["synthetic-secret".length()], blank.passwordCopy());
-        assertArrayEquals("synthetic-secret".toCharArray(), callerPassword,
+        assertInvalid(ketQua);
+        assertEquals(0, duLieuKiemThu.boXacMinhCacLanGoi.get());
+        assertEquals(0, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.cacBanGhiThanhVien.size());
+        assertNull(duLieuKiemThu.kiemToanThanhVien.cacBanGhiThanhVien.get(0).idNhanVienTacDong());
+        assertEquals(KiemToanLyDoMa.AUTH_INVALID, duLieuKiemThu.kiemToanThanhVien.cacBanGhiThanhVien.get(0).maLyDo());
+        assertArrayEquals(new char["synthetic-secret".length()], trong.passwordCopy());
+        assertArrayEquals("synthetic-secret".toCharArray(), benGoiMatKhau,
                 "The command owns and clears a copy without mutating caller memory");
 
-        KetQua<DaXacThucNguoiDung> nullCommand = fixture.handler.handle(null);
-        assertInvalid(nullCommand);
-        assertEquals(2, fixture.audit.entries.size());
+        KetQua<DaXacThucNguoiDung> rongLenh = duLieuKiemThu.boXuLyThanhVien.handle(null);
+        assertInvalid(rongLenh);
+        assertEquals(2, duLieuKiemThu.kiemToanThanhVien.cacBanGhiThanhVien.size());
     }
 
     @Test
     void wrongPasswordClearsVerifierCopyAndCommandOwnedPassword() {
-        Fixture fixture = new Fixture();
-        char[] callerPassword = "synthetic-secret".toCharArray();
-        AuthenticateNguoiDungCommand command = new AuthenticateNguoiDungCommand(USERNAME, callerPassword);
+        Fixture duLieuKiemThu = new Fixture();
+        char[] benGoiMatKhau = "synthetic-secret".toCharArray();
+        AuthenticateNguoiDungCommand lenh = new AuthenticateNguoiDungCommand(TEN_NGUOI_DUNG, benGoiMatKhau);
 
-        assertInvalid(fixture.handler.handle(command));
+        assertInvalid(duLieuKiemThu.boXuLyThanhVien.handle(lenh));
 
-        assertArrayEquals(new char["synthetic-secret".length()], fixture.lastPasswordPassedToVerifier);
-        assertArrayEquals(new char["synthetic-secret".length()], command.passwordCopy());
-        assertArrayEquals("synthetic-secret".toCharArray(), callerPassword);
+        assertArrayEquals(new char["synthetic-secret".length()], duLieuKiemThu.matKhauCuoiTruyenBoXacMinh);
+        assertArrayEquals(new char["synthetic-secret".length()], lenh.passwordCopy());
+        assertArrayEquals("synthetic-secret".toCharArray(), benGoiMatKhau);
     }
 
     private static TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot state(
@@ -271,39 +275,39 @@ class AuthenticateNguoiDungHandlerTest {
 
     private static void assertInvalid(KetQua<DaXacThucNguoiDung> result) {
         assertTrue(result.isFailure());
-        assertEquals("AUTH_INVALID", result.getError().orElseThrow().code());
-        assertEquals(INVALID_MESSAGE, result.getError().orElseThrow().message());
+        assertEquals("AUTH_INVALID", result.getError().orElseThrow().ma());
+        assertEquals(THONG_BAO_KHONG_HOP_LE, result.getError().orElseThrow().thongDiep());
     }
 
     private static void assertUnavailable(KetQua<DaXacThucNguoiDung> result) {
         assertTrue(result.isFailure());
-        assertEquals("AUTH_UNAVAILABLE", result.getError().orElseThrow().code());
-        assertFalse(result.getError().orElseThrow().message().contains("synthetic"));
+        assertEquals("AUTH_UNAVAILABLE", result.getError().orElseThrow().ma());
+        assertFalse(result.getError().orElseThrow().thongDiep().contains("synthetic"));
     }
 
     private static void assertNoCredentialMetadata(HeThongKiemToanNhapLieu entry) {
-        assertNull(entry.roleCode());
-        assertNull(entry.facilityId());
-        assertNull(entry.departmentId());
-        assertNull(entry.workstationId());
+        assertNull(entry.maVaiTro());
+        assertNull(entry.idCoSo());
+        assertNull(entry.idKhoa());
+        assertNull(entry.idMayTram());
     }
 
     private static NhanVien syntheticEmployee() {
-        NhanVien employee = new NhanVien();
-        employee.setId(EMPLOYEE_ID);
-        employee.setUsername(USERNAME);
-        employee.setHo("Sample");
-        employee.setTen("Employee");
-        employee.setPasswordHash(HASH);
-        employee.setHoatDong(true);
-        return employee;
+        NhanVien nhanVien = new NhanVien();
+        nhanVien.setId(MA_NHAN_VIEN);
+        nhanVien.setUsername(TEN_NGUOI_DUNG);
+        nhanVien.setHo("Sample");
+        nhanVien.setTen("Employee");
+        nhanVien.setPasswordHash(MA_BAM);
+        nhanVien.setHoatDong(true);
+        return nhanVien;
     }
 
     private static VaiTro role() {
-        VaiTro role = new VaiTro();
-        role.setId(31);
-        role.setTenVaiTro("ADMIN");
-        return role;
+        VaiTro vaiTro = new VaiTro();
+        vaiTro.setId(31);
+        vaiTro.setTenVaiTro("ADMIN");
+        return vaiTro;
     }
 
     private static NhanVienWorkPhamVi scope() {
@@ -330,96 +334,96 @@ class AuthenticateNguoiDungHandlerTest {
     }
 
     private final class Fixture {
-        private NhanVien employee = syntheticEmployee();
-        private final AtomicInteger verifierCalls = new AtomicInteger();
-        private char[] lastPasswordPassedToVerifier;
-        private final FakeThrottleStore throttle = new FakeThrottleStore();
-        private final FakeAudit audit = new FakeAudit();
-        private final FakeTransaction transaction = new FakeTransaction(throttle, audit);
-        private boolean passwordCorrect;
-        private boolean employeeHasRole = true;
-        private boolean employeeHasScope = true;
-        private boolean assertResetBeforeAssignments;
-        private final AuthenticateNguoiDungHandler handler;
+        private NhanVien nhanVienThanhVien = syntheticEmployee();
+        private final AtomicInteger boXacMinhCacLanGoi = new AtomicInteger();
+        private char[] matKhauCuoiTruyenBoXacMinh;
+        private final FakeThrottleStore gioiHanTanSuat = new FakeThrottleStore();
+        private final FakeAudit kiemToanThanhVien = new FakeAudit();
+        private final FakeTransaction giaoDichThanhVien2 = new FakeTransaction(gioiHanTanSuat, kiemToanThanhVien);
+        private boolean matKhauDung;
+        private boolean vaiTroNhanVienCo = true;
+        private boolean phamViNhanVienCo = true;
+        private boolean kiemTraDatLaiTruocPhanCong;
+        private final AuthenticateNguoiDungHandler boXuLyThanhVien;
 
         private Fixture() {
-            INhanVienRepository repository = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
-                case "getByUsername" -> employee != null && !employee.isDeleted()
-                        ? Optional.of(employee) : Optional.empty();
-                case "getById" -> employee != null && !employee.isDeleted()
-                        ? Optional.of(employee) : Optional.empty();
+            INhanVienRepository khoLuuTru = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
+                case "getByUsername" -> nhanVienThanhVien != null && !nhanVienThanhVien.isDeleted()
+                        ? Optional.of(nhanVienThanhVien) : Optional.empty();
+                case "getById" -> nhanVienThanhVien != null && !nhanVienThanhVien.isDeleted()
+                        ? Optional.of(nhanVienThanhVien) : Optional.empty();
                 case "getAssignedRoles" -> {
-                    if (assertResetBeforeAssignments) {
-                        assertEquals(0, throttle.state.failureCount());
-                        assertFalse(transaction.active);
+                    if (kiemTraDatLaiTruocPhanCong) {
+                        assertEquals(0, gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
+                        assertFalse(giaoDichThanhVien2.hoatDongThanhVien);
                     }
-                    yield employeeHasRole ? List.of(role()) : List.of();
+                    yield vaiTroNhanVienCo ? List.of(role()) : List.of();
                 }
-                case "getAssignedWorkScopes" -> employeeHasScope ? List.of(scope()) : List.of();
+                case "getAssignedWorkScopes" -> phamViNhanVienCo ? List.of(scope()) : List.of();
                 case "getAll", "getActiveDoctors", "find", "getRoleNames" -> List.of();
                 case "count" -> 0;
                 case "exists" -> false;
                 default -> null;
             });
-            MatKhauBoBam hasher = (password, passwordHash) -> {
-                verifierCalls.incrementAndGet();
-                lastPasswordPassedToVerifier = password;
-                return passwordCorrect && HASH.equals(passwordHash)
+            MatKhauBoBam boBam = (password, passwordHash) -> {
+                boXacMinhCacLanGoi.incrementAndGet();
+                matKhauCuoiTruyenBoXacMinh = password;
+                return matKhauDung && MA_BAM.equals(passwordHash)
                         && Arrays.equals(password, "correct".toCharArray());
             };
-            handler = new AuthenticateNguoiDungHandler(repository, throttle, hasher, transaction,
-                    audit, ClockHolder.CLOCK);
+            boXuLyThanhVien = new AuthenticateNguoiDungHandler(khoLuuTru, gioiHanTanSuat, boBam, giaoDichThanhVien2,
+                    kiemToanThanhVien, ClockHolder.DONG_HO);
         }
 
         private KetQua<DaXacThucNguoiDung> handle(String secret) {
-            passwordCorrect = "correct".equals(secret);
-            char[] chars = secret.toCharArray();
-            return handler.handle(new AuthenticateNguoiDungCommand(USERNAME, chars));
+            matKhauDung = "correct".equals(secret);
+            char[] cacKyTu = secret.toCharArray();
+            return boXuLyThanhVien.handle(new AuthenticateNguoiDungCommand(TEN_NGUOI_DUNG, cacKyTu));
         }
     }
 
     private static final class FakeThrottleStore implements TaiKhoanDangNhapGioiHanTanSuatLuuTru {
-        private LocalDateTime now = START;
-        private Snapshot state = new Snapshot(START, null, 0, null, 0, null);
-        private int resetCalls;
-        private RuntimeException failure;
+        private LocalDateTime hienTaiThanhVien = BAT_DAU;
+        private Snapshot trangThaiThanhVien = new Snapshot(BAT_DAU, null, 0, null, 0, null);
+        private int datLaiCacLanGoi;
+        private RuntimeException thatBaiThanhVien;
 
         @Override
         public Optional<Snapshot> lockForUpdate(int employeeId) {
-            if (failure != null) throw failure;
-            return Optional.of(new Snapshot(now, state.windowStartedAt(), state.failureCount(),
-                    state.lastFailureAt(), state.delaySeconds(), state.nextAllowedAt()));
+            if (thatBaiThanhVien != null) throw thatBaiThanhVien;
+            return Optional.of(new Snapshot(hienTaiThanhVien, trangThaiThanhVien.thoiDiemMoCuaSo(), trangThaiThanhVien.soLanThatBai(),
+                    trangThaiThanhVien.thoiDiemThatBaiGanNhat(), trangThaiThanhVien.soGiayTre(), trangThaiThanhVien.thoiDiemDuocPhepTiepTheo()));
         }
 
         @Override
         public void recordFailure(int employeeId, LocalDateTime windowStartedAt, int failureCount, int delaySeconds) {
-            if (failure != null) throw failure;
-            state = new Snapshot(now, windowStartedAt, failureCount, now, delaySeconds,
-                    delaySeconds == 0 ? null : now.plusSeconds(delaySeconds));
+            if (thatBaiThanhVien != null) throw thatBaiThanhVien;
+            trangThaiThanhVien = new Snapshot(hienTaiThanhVien, windowStartedAt, failureCount, hienTaiThanhVien, delaySeconds,
+                    delaySeconds == 0 ? null : hienTaiThanhVien.plusSeconds(delaySeconds));
         }
 
         @Override
         public void reset(int employeeId) {
-            if (failure != null) throw failure;
-            resetCalls++;
-            state = new Snapshot(now, null, 0, null, 0, null);
+            if (thatBaiThanhVien != null) throw thatBaiThanhVien;
+            datLaiCacLanGoi++;
+            trangThaiThanhVien = new Snapshot(hienTaiThanhVien, null, 0, null, 0, null);
         }
     }
 
     private static final class FakeAudit implements KiemToanWriteConnection {
-        private final List<HeThongKiemToanNhapLieu> entries = new ArrayList<>();
-        private RuntimeException failure;
+        private final List<HeThongKiemToanNhapLieu> cacBanGhiThanhVien = new ArrayList<>();
+        private RuntimeException thatBaiThanhVien;
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-            if (failure != null) throw failure;
-            entries.add(entry);
+            if (thatBaiThanhVien != null) throw thatBaiThanhVien;
+            cacBanGhiThanhVien.add(entry);
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            if (failure != null) throw failure;
-            entries.add(entry);
+            if (thatBaiThanhVien != null) throw thatBaiThanhVien;
+            cacBanGhiThanhVien.add(entry);
         }
 
         @Override
@@ -434,37 +438,37 @@ class AuthenticateNguoiDungHandlerTest {
     }
 
     private static final class FakeTransaction implements TransactionBoundary {
-        private final FakeThrottleStore throttle;
-        private final FakeAudit audit;
-        private boolean active;
+        private final FakeThrottleStore gioiHanTanSuat;
+        private final FakeAudit kiemToanThanhVien;
+        private boolean hoatDongThanhVien;
 
         private FakeTransaction(FakeThrottleStore throttle, FakeAudit audit) {
-            this.throttle = throttle;
-            this.audit = audit;
+            this.gioiHanTanSuat = throttle;
+            this.kiemToanThanhVien = audit;
         }
 
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-            TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot before = throttle.state;
-            int resetBefore = throttle.resetCalls;
-            List<HeThongKiemToanNhapLieu> auditsBefore = new ArrayList<>(audit.entries);
-            active = true;
+            TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot truoc = gioiHanTanSuat.trangThaiThanhVien;
+            int datLaiTruoc = gioiHanTanSuat.datLaiCacLanGoi;
+            List<HeThongKiemToanNhapLieu> cacKiemToanTruoc = new ArrayList<>(kiemToanThanhVien.cacBanGhiThanhVien);
+            hoatDongThanhVien = true;
             try {
                 return operation.get();
             } catch (RuntimeException ex) {
-                throttle.state = before;
-                throttle.resetCalls = resetBefore;
-                audit.entries.clear();
-                audit.entries.addAll(auditsBefore);
+                gioiHanTanSuat.trangThaiThanhVien = truoc;
+                gioiHanTanSuat.datLaiCacLanGoi = datLaiTruoc;
+                kiemToanThanhVien.cacBanGhiThanhVien.clear();
+                kiemToanThanhVien.cacBanGhiThanhVien.addAll(cacKiemToanTruoc);
                 return KetQua.failure("TRANSACTION_FAILED", "synthetic transaction failure");
             } finally {
-                active = false;
+                hoatDongThanhVien = false;
             }
         }
     }
 
     private static final class ClockHolder {
-        private static final java.time.Clock CLOCK = java.time.Clock.fixed(
+        private static final java.time.Clock DONG_HO = java.time.Clock.fixed(
                 Instant.parse("2026-01-15T08:00:00Z"), ZoneOffset.UTC);
     }
 }

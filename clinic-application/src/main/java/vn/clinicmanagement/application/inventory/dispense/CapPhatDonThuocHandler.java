@@ -10,10 +10,10 @@ public final class CapPhatDonThuocHandler {
     public static KetQua<DispenseDonThuocBienNhan> dispense(ApproveDonThuocHandler approve,
             DispenseDonThuocHandler dispense, ApproveDonThuocCommand approval, DispenseDonThuocCommand command) {
         if (approval != null) {
-            var result = approve.handle(approval);
-            if (result.isFailure()) {
-                var error = result.getError().orElseThrow();
-                return KetQua.failure(error.code(), error.message());
+            var ketQua = approve.handle(approval);
+            if (ketQua.isFailure()) {
+                var loi = ketQua.getError().orElseThrow();
+                return KetQua.failure(loi.ma(), loi.thongDiep());
             }
         }
         return dispense.handle(command);

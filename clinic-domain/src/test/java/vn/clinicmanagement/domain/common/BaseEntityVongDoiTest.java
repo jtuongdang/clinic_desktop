@@ -13,64 +13,64 @@ class BaseEntityVongDoiTest {
 
     @Test
     void lifecycleActorsMustBePositiveAndLifecycleDoesNotAdvanceVersion() {
-        TestEntity entity = new TestEntity();
-        entity.setVersion(7L);
+        TestEntity thucThe = new TestEntity();
+        thucThe.setVersion(7L);
 
-        entity.markAsUpdated(12);
-        assertEquals(12, entity.getUpdatedBy());
-        assertEquals(7L, entity.getVersion());
+        thucThe.markAsUpdated(12);
+        assertEquals(12, thucThe.getUpdatedBy());
+        assertEquals(7L, thucThe.getVersion());
 
-        entity.softDelete(13);
-        assertTrue(entity.isDeleted());
-        assertEquals(13, entity.getDeletedBy());
-        assertEquals(7L, entity.getVersion());
+        thucThe.softDelete(13);
+        assertTrue(thucThe.isDeleted());
+        assertEquals(13, thucThe.getDeletedBy());
+        assertEquals(7L, thucThe.getVersion());
 
-        entity.restore();
-        assertFalse(entity.isDeleted());
-        assertNull(entity.getDeletedBy());
-        assertEquals(7L, entity.getVersion());
+        thucThe.restore();
+        assertFalse(thucThe.isDeleted());
+        assertNull(thucThe.getDeletedBy());
+        assertEquals(7L, thucThe.getVersion());
     }
 
     @Test
     void rejectsNonPositiveActorsInLifecycleMethodsAndNullableMetadataSetters() {
-        TestEntity entity = new TestEntity();
+        TestEntity thucThe = new TestEntity();
 
-        assertThrows(IllegalArgumentException.class, () -> entity.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> entity.markAsUpdated(-1));
-        assertThrows(IllegalArgumentException.class, () -> entity.softDelete(0));
-        assertThrows(IllegalArgumentException.class, () -> entity.softDelete(-1));
-        assertThrows(IllegalArgumentException.class, () -> entity.setUpdatedBy(0));
-        assertThrows(IllegalArgumentException.class, () -> entity.setUpdatedBy(-1));
-        assertThrows(IllegalArgumentException.class, () -> entity.setDeletedBy(0));
-        assertThrows(IllegalArgumentException.class, () -> entity.setDeletedBy(-1));
+        assertThrows(IllegalArgumentException.class, () -> thucThe.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> thucThe.markAsUpdated(-1));
+        assertThrows(IllegalArgumentException.class, () -> thucThe.softDelete(0));
+        assertThrows(IllegalArgumentException.class, () -> thucThe.softDelete(-1));
+        assertThrows(IllegalArgumentException.class, () -> thucThe.setUpdatedBy(0));
+        assertThrows(IllegalArgumentException.class, () -> thucThe.setUpdatedBy(-1));
+        assertThrows(IllegalArgumentException.class, () -> thucThe.setDeletedBy(0));
+        assertThrows(IllegalArgumentException.class, () -> thucThe.setDeletedBy(-1));
 
-        entity.setUpdatedBy(null);
-        entity.setDeletedBy(null);
-        assertNull(entity.getUpdatedBy());
-        assertNull(entity.getDeletedBy());
+        thucThe.setUpdatedBy(null);
+        thucThe.setDeletedBy(null);
+        assertNull(thucThe.getUpdatedBy());
+        assertNull(thucThe.getDeletedBy());
     }
 
     @Test
     void equalityUsesConcreteClassAndPreservesNullIdBehavior() {
-        TestEntity first = new TestEntity();
-        TestEntity second = new TestEntity();
-        OtherTestEntity otherClass = new OtherTestEntity();
+        TestEntity dauTien = new TestEntity();
+        TestEntity thuHai = new TestEntity();
+        OtherTestEntity thucTheKhacLop = new OtherTestEntity();
 
-        assertEquals(first, first);
-        assertNotEquals(first, second);
-        assertNotEquals(first, otherClass);
-        int transientHashCode = first.hashCode();
+        assertEquals(dauTien, dauTien);
+        assertNotEquals(dauTien, thuHai);
+        assertNotEquals(dauTien, thucTheKhacLop);
+        int maBamTruocKhiLuu = dauTien.hashCode();
 
-        first.setId(42);
-        second.setId(42);
-        otherClass.setId(42);
-        assertEquals(first, second);
-        assertNotEquals(first, otherClass);
-        assertEquals(transientHashCode, first.hashCode());
+        dauTien.setId(42);
+        thuHai.setId(42);
+        thucTheKhacLop.setId(42);
+        assertEquals(dauTien, thuHai);
+        assertNotEquals(dauTien, thucTheKhacLop);
+        assertEquals(maBamTruocKhiLuu, dauTien.hashCode());
 
-        second.setId(43);
-        assertNotEquals(first, second);
-        assertEquals(transientHashCode, second.hashCode());
+        thuHai.setId(43);
+        assertNotEquals(dauTien, thuHai);
+        assertEquals(maBamTruocKhiLuu, thuHai.hashCode());
     }
 
     private static class TestEntity extends BaseEntity<Integer> {

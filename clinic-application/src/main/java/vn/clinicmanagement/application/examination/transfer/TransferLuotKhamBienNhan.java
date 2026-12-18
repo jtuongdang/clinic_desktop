@@ -3,11 +3,11 @@ package vn.clinicmanagement.application.examination.transfer;
 import vn.clinicmanagement.domain.examination.TransferLyDoMa;
 
 public record TransferLuotKhamBienNhan(
-        int visitId,
-        int previousRoomId,
-        int destinationRoomId,
-        TransferLyDoMa reasonCode,
-        String transferNote) {
+        int idLuotKham,
+        int idPhongTruoc,
+        int idPhongDichDen,
+        TransferLyDoMa maLyDo,
+        String ghiChuChuyen) {
 
     public TransferLuotKhamBienNhan(int visitId, int previousRoomId, int destinationRoomId,
                                 TransferLyDoMa reasonCode) {
@@ -19,10 +19,10 @@ public record TransferLuotKhamBienNhan(
     }
 
     public int sourceRoomId() {
-        return previousRoomId;
+        return idPhongTruoc;
     }
 
     public int targetRoomId() {
-        return destinationRoomId;
+        return idPhongDichDen;
     }
 }

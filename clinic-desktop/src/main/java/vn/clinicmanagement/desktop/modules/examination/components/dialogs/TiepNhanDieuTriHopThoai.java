@@ -1,11 +1,11 @@
 package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.examination.KhamBenhHangDoiConnection;
-import vn.clinicmanagement.application.examination.TiepNhanDieuTriConnection.ChiDinh;
-import vn.clinicmanagement.application.examination.TiepNhanDieuTriConnection.DaTiepNhan;
-import vn.clinicmanagement.application.examination.TiepNhanDieuTriDichVu;
+import vn.clinicmanagement.application.examination.queue.KhamBenhHangDoiConnection;
+import vn.clinicmanagement.application.examination.treatment.TiepNhanDieuTriConnection.ChiDinh;
+import vn.clinicmanagement.application.examination.treatment.TiepNhanDieuTriConnection.DaTiepNhan;
+import vn.clinicmanagement.application.examination.treatment.TiepNhanDieuTriDichVu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.domain.common.enums.HinhThucDieuTri;
 
@@ -20,18 +20,18 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 public final class TiepNhanDieuTriHopThoai extends JDialog {
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    private final TiepNhanDieuTriDichVu intake;
-    private final KhamBenhHangDoiConnection queue;
-    private final PhanQuyenNguCanh scope;
-    private final Consumer<DaTiepNhan> openVisit;
-    private final IntakeModel model = new IntakeModel();
-    private final JTable table = new JTable(model);
-    private final JComboBox<RoomChoice> rooms = new JComboBox<>();
-    private final JButton refresh = new JButton("Làm mới");
-    private final JButton receive = new JButton("Tiếp nhận");
-    private final JLabel status = new JLabel(" ");
-    private boolean busy;
+    private static final DateTimeFormatter THOI_GIAN = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private final TiepNhanDieuTriDichVu tiepNhanThanhVien;
+    private final KhamBenhHangDoiConnection hangDoiThanhVien;
+    private final PhanQuyenNguCanh phamViThanhVien;
+    private final Consumer<DaTiepNhan> moLuotKham;
+    private final IntakeModel moHinhThanhVien = new IntakeModel();
+    private final JTable tblKhamBenhTiepNhanDieuTri = new JTable(moHinhThanhVien);
+    private final JComboBox<RoomChoice> cmpKhamBenhTiepNhanDieuTriPhong = new JComboBox<>();
+    private final JButton btnKhamBenhTiepNhanDieuTriLamMoi = new JButton("Làm mới");
+    private final JButton btnKhamBenhTiepNhanDieuTriTiepNhan = new JButton("Tiếp nhận");
+    private final JLabel lblKhamBenhTiepNhanDieuTriTrangThaiVien2 = new JLabel(" ");
+    private boolean dangBanThanhVien;
 
     record RoomChoice(Integer id, String name) {
         @Override public String toString() { return name; }
@@ -42,74 +42,74 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
     public TiepNhanDieuTriHopThoai(Window owner, TiepNhanDieuTriDichVu intake, KhamBenhHangDoiConnection queue,
             PhanQuyenNguCanh scope, Consumer<DaTiepNhan> openVisit) {
         super(owner, "Tiếp nhận điều trị", ModalityType.APPLICATION_MODAL);
-        this.intake = intake;
-        this.queue = queue;
-        this.scope = scope;
-        this.openVisit = openVisit;
+        this.tiepNhanThanhVien = intake;
+        this.hangDoiThanhVien = queue;
+        this.phamViThanhVien = scope;
+        this.moLuotKham = openVisit;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1000, 500);
         setLocationRelativeTo(owner);
-        var body = new JPanel(new BorderLayout(0, 8));
-        body.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        var header = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        header.add(new JLabel("Phòng tiếp nhận"));
-        rooms.setPrototypeDisplayValue(new RoomChoice(null, "Chưa phân phòng khám"));
-        header.add(rooms);
-        header.add(refresh);
-        body.add(header, BorderLayout.NORTH);
+        var pnlKhamBenhTiepNhanDieuTriThan = new JPanel(new BorderLayout(0, 8));
+        pnlKhamBenhTiepNhanDieuTriThan.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        var pnlKhamBenhTiepNhanDieuTriTieuDe = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        pnlKhamBenhTiepNhanDieuTriTieuDe.add(new JLabel("Phòng tiếp nhận"));
+        cmpKhamBenhTiepNhanDieuTriPhong.setPrototypeDisplayValue(new RoomChoice(null, "Chưa phân phòng khám"));
+        pnlKhamBenhTiepNhanDieuTriTieuDe.add(cmpKhamBenhTiepNhanDieuTriPhong);
+        pnlKhamBenhTiepNhanDieuTriTieuDe.add(btnKhamBenhTiepNhanDieuTriLamMoi);
+        pnlKhamBenhTiepNhanDieuTriThan.add(pnlKhamBenhTiepNhanDieuTriTieuDe, BorderLayout.NORTH);
 
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setAutoCreateRowSorter(true);
-        table.setRowHeight(26);
-        table.getColumnModel().getColumn(2).setPreferredWidth(150);
-        table.getColumnModel().getColumn(5).setPreferredWidth(200);
-        body.add(new JScrollPane(table), BorderLayout.CENTER);
+        tblKhamBenhTiepNhanDieuTri.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tblKhamBenhTiepNhanDieuTri.setAutoCreateRowSorter(true);
+        tblKhamBenhTiepNhanDieuTri.setRowHeight(26);
+        tblKhamBenhTiepNhanDieuTri.getColumnModel().getColumn(2).setPreferredWidth(150);
+        tblKhamBenhTiepNhanDieuTri.getColumnModel().getColumn(5).setPreferredWidth(200);
+        pnlKhamBenhTiepNhanDieuTriThan.add(new JScrollPane(tblKhamBenhTiepNhanDieuTri), BorderLayout.CENTER);
 
-        var footer = new JPanel(new BorderLayout(8, 0));
-        footer.add(status, BorderLayout.CENTER);
-        var actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        var close = new JButton("Đóng");
-        actions.add(receive);
-        actions.add(close);
-        footer.add(actions, BorderLayout.EAST);
-        body.add(footer, BorderLayout.SOUTH);
-        setContentPane(body);
-        close.addActionListener(e -> dispose());
-        refresh.addActionListener(e -> reload());
-        table.getSelectionModel().addListSelectionListener(e -> updateActions());
-        receive.addActionListener(e -> receiveSelected());
-        reload();
+        var pnlKhamBenhTiepNhanDieuTriChanTrang = new JPanel(new BorderLayout(8, 0));
+        pnlKhamBenhTiepNhanDieuTriChanTrang.add(lblKhamBenhTiepNhanDieuTriTrangThaiVien2, BorderLayout.CENTER);
+        var pnlKhamBenhTiepNhanDieuTriHanhDong = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        var btnKhamBenhTiepNhanDieuTriDong = new JButton("Đóng");
+        pnlKhamBenhTiepNhanDieuTriHanhDong.add(btnKhamBenhTiepNhanDieuTriTiepNhan);
+        pnlKhamBenhTiepNhanDieuTriHanhDong.add(btnKhamBenhTiepNhanDieuTriDong);
+        pnlKhamBenhTiepNhanDieuTriChanTrang.add(pnlKhamBenhTiepNhanDieuTriHanhDong, BorderLayout.EAST);
+        pnlKhamBenhTiepNhanDieuTriThan.add(pnlKhamBenhTiepNhanDieuTriChanTrang, BorderLayout.SOUTH);
+        setContentPane(pnlKhamBenhTiepNhanDieuTriThan);
+        btnKhamBenhTiepNhanDieuTriDong.addActionListener(e -> dispose());
+        btnKhamBenhTiepNhanDieuTriLamMoi.addActionListener(e -> taiLaiKhamBenhTiepNhanDieuTri());
+        tblKhamBenhTiepNhanDieuTri.getSelectionModel().addListSelectionListener(e -> updateActions());
+        btnKhamBenhTiepNhanDieuTriTiepNhan.addActionListener(e -> receiveSelected());
+        taiLaiKhamBenhTiepNhanDieuTri();
     }
 
-    private void reload() {
+    private void taiLaiKhamBenhTiepNhanDieuTri() {
         setBusy(true);
-        status.setText("Đang tải chỉ định của khoa…");
+        lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText("Đang tải chỉ định của khoa…");
         new SwingWorker<Data, Void>() {
             @Override protected Data doInBackground() {
-                var result = intake.list(scope);
-                var activeRooms = result.isSuccess() ? queue.getActiveClinicRooms(scope.facilityId(), scope.departmentId())
+                var ketQua = tiepNhanThanhVien.layDanhSachTiepNhanDieuTri(phamViThanhVien);
+                var hoatDongCacPhong = ketQua.isSuccess() ? hangDoiThanhVien.layDanhSachPhongKhamDangHoatDong(phamViThanhVien.idCoSo(), phamViThanhVien.idKhoa())
                         .stream().map(room -> new RoomChoice(room.getId(), room.getTenPhong())).toList() : List.<RoomChoice>of();
-                return new Data(result, activeRooms);
+                return new Data(ketQua, hoatDongCacPhong);
             }
 
             @Override protected void done() {
                 try {
                     if (!isCurrent()) return;
-                    var data = get();
-                    if (data.result().isFailure()) {
-                        status.setText(message(data.result(), "Không thể tải chỉ định."));
-                        model.replace(List.of());
+                    var duLieu = get();
+                    if (duLieu.result().isFailure()) {
+                        lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText(message(duLieu.result(), "Không thể tải chỉ định."));
+                        moHinhThanhVien.replace(List.of());
                         return;
                     }
-                    rooms.removeAllItems();
-                    rooms.addItem(new RoomChoice(null, "Chưa phân phòng"));
-                    data.rooms().forEach(rooms::addItem);
-                    var rows = data.result().valueOrThrow();
-                    model.replace(rows);
-                    status.setText(rows.isEmpty() ? "Khoa hiện chưa có chỉ định tiếp nhận." : rows.size() + " chỉ định");
+                    cmpKhamBenhTiepNhanDieuTriPhong.removeAllItems();
+                    cmpKhamBenhTiepNhanDieuTriPhong.addItem(new RoomChoice(null, "Chưa phân phòng"));
+                    duLieu.rooms().forEach(cmpKhamBenhTiepNhanDieuTriPhong::addItem);
+                    var cacDong = duLieu.result().valueOrThrow();
+                    moHinhThanhVien.replace(cacDong);
+                    lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText(cacDong.isEmpty() ? "Khoa hiện chưa có chỉ định tiếp nhận." : cacDong.size() + " chỉ định");
                 } catch (Exception ex) {
-                    status.setText("Không thể tải chỉ định. Vui lòng thử lại.");
-                    model.replace(List.of());
+                    lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText("Không thể tải chỉ định. Vui lòng thử lại.");
+                    moHinhThanhVien.replace(List.of());
                 } finally {
                     setBusy(false);
                 }
@@ -118,37 +118,37 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
     }
 
     private void receiveSelected() {
-        var selected = selected();
-        if (selected == null || busy || !isCurrent()) return;
-        if (selected.destinationVisitId() != null) {
-            if (selected.destinationVisitDate() != null)
-                open(new DaTiepNhan(selected.destinationVisitId(), selected.destinationVisitDate()));
+        var daChon = selected();
+        if (daChon == null || dangBanThanhVien || !isCurrent()) return;
+        if (daChon.idLuotKhamDichDen() != null) {
+            if (daChon.ngayKhamDichDen() != null)
+                moKhamBenhHopThoaiTiepNhanDieuTri(new DaTiepNhan(daChon.idLuotKhamDichDen(), daChon.ngayKhamDichDen()));
             return;
         }
-        var room = (RoomChoice) rooms.getSelectedItem();
-        String roomName = room == null ? "Chưa phân phòng" : room.name();
-        String kind = treatmentLabel(selected.treatmentType());
-        if (JOptionPane.showConfirmDialog(this, "Tiếp nhận " + kind.toLowerCase(java.util.Locale.ROOT)
-                + " cho " + selected.patientName() + " (" + Objects.toString(selected.patientCode(), "") + ")?\n" + roomName,
+        var phong = (RoomChoice) cmpKhamBenhTiepNhanDieuTriPhong.getSelectedItem();
+        String tenPhong = phong == null ? "Chưa phân phòng" : phong.name();
+        String loai = treatmentLabel(daChon.loaiDieuTri());
+        if (JOptionPane.showConfirmDialog(this, "Tiếp nhận " + loai.toLowerCase(java.util.Locale.ROOT)
+                + " cho " + daChon.tenBenhNhan() + " (" + Objects.toString(daChon.maBenhNhan(), "") + ")?\n" + tenPhong,
                 "Xác nhận tiếp nhận", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION || !isCurrent()) return;
         setBusy(true);
-        status.setText("Đang tiếp nhận…");
+        lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText("Đang tiếp nhận…");
         new SwingWorker<KetQua<DaTiepNhan>, Void>() {
             @Override protected KetQua<DaTiepNhan> doInBackground() {
-                return intake.accept(selected.sourceVisitId(), room != null ? room.id() : null, scope);
+                return tiepNhanThanhVien.accept(daChon.idLuotKhamNguon(), phong != null ? phong.id() : null, phamViThanhVien);
             }
 
             @Override protected void done() {
                 try {
                     if (!isCurrent()) return;
-                    var result = get();
-                    if (result.isSuccess()) {
-                        open(result.valueOrThrow());
+                    var ketQua = get();
+                    if (ketQua.isSuccess()) {
+                        moKhamBenhHopThoaiTiepNhanDieuTri(ketQua.valueOrThrow());
                     } else {
-                        status.setText(message(result, "Không thể tiếp nhận."));
+                        lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText(message(ketQua, "Không thể tiếp nhận."));
                     }
                 } catch (Exception ex) {
-                    status.setText("Không thể xác nhận kết quả. Hãy làm mới danh sách.");
+                    lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText("Không thể xác nhận kết quả. Hãy làm mới danh sách.");
                 } finally {
                     setBusy(false);
                 }
@@ -156,38 +156,38 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
         }.execute();
     }
 
-    private void open(DaTiepNhan visit) {
+    private void moKhamBenhHopThoaiTiepNhanDieuTri(DaTiepNhan visit) {
         dispose();
-        openVisit.accept(visit);
+        moLuotKham.accept(visit);
     }
 
     private boolean isCurrent() {
-        if (scope.equals(KhamBenhPhienNguCanh.current())) return isDisplayable();
+        if (phamViThanhVien.equals(KhamBenhPhienNguCanh.current())) return isDisplayable();
         dispose();
         return false;
     }
 
     private ChiDinh selected() {
-        int row = table.getSelectedRow();
-        return row < 0 ? null : model.rows.get(table.convertRowIndexToModel(row));
+        int dong2 = tblKhamBenhTiepNhanDieuTri.getSelectedRow();
+        return dong2 < 0 ? null : moHinhThanhVien.cacDongThanhVien.get(tblKhamBenhTiepNhanDieuTri.convertRowIndexToModel(dong2));
     }
 
     private void setBusy(boolean value) {
-        busy = value;
-        refresh.setEnabled(!value);
+        dangBanThanhVien = value;
+        btnKhamBenhTiepNhanDieuTriLamMoi.setEnabled(!value);
         updateActions();
     }
 
     private void updateActions() {
-        var row = selected();
-        boolean pending = row != null && row.destinationVisitId() == null;
-        receive.setText(pending || row == null ? "Tiếp nhận" : "Mở lượt điều trị");
-        receive.setEnabled(!busy && row != null && (pending || row.destinationVisitDate() != null));
-        rooms.setEnabled(!busy && pending);
+        var dong2 = selected();
+        boolean dangCho = dong2 != null && dong2.idLuotKhamDichDen() == null;
+        btnKhamBenhTiepNhanDieuTriTiepNhan.setText(dangCho || dong2 == null ? "Tiếp nhận" : "Mở lượt điều trị");
+        btnKhamBenhTiepNhanDieuTriTiepNhan.setEnabled(!dangBanThanhVien && dong2 != null && (dangCho || dong2.ngayKhamDichDen() != null));
+        cmpKhamBenhTiepNhanDieuTriPhong.setEnabled(!dangBanThanhVien && dangCho);
     }
 
     private static String message(KetQua<?> result, String fallback) {
-        return result.getError().map(error -> error.message()).orElse(fallback);
+        return result.getError().map(error -> error.thongDiep()).orElse(fallback);
     }
 
     private static String treatmentLabel(HinhThucDieuTri type) {
@@ -195,28 +195,28 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
     }
 
     private static final class IntakeModel extends AbstractTableModel {
-        private static final String[] COLUMNS = {"Giờ chỉ định", "Mã BN", "Người bệnh", "Khoa gửi",
+        private static final String[] CAC_COT = {"Giờ chỉ định", "Mã BN", "Người bệnh", "Khoa gửi",
                 "Loại điều trị", "Chẩn đoán", "Lượt gửi", "Trạng thái"};
-        private List<ChiDinh> rows = List.of();
+        private List<ChiDinh> cacDongThanhVien = List.of();
 
         void replace(List<ChiDinh> newRows) {
-            rows = newRows;
+            cacDongThanhVien = newRows;
             fireTableDataChanged();
         }
-        @Override public int getRowCount() { return rows.size(); }
-        @Override public int getColumnCount() { return COLUMNS.length; }
-        @Override public String getColumnName(int col) { return COLUMNS[col]; }
+        @Override public int getRowCount() { return cacDongThanhVien.size(); }
+        @Override public int getColumnCount() { return CAC_COT.length; }
+        @Override public String getColumnName(int col) { return CAC_COT[col]; }
         @Override public Object getValueAt(int row, int col) {
-            var item = rows.get(row);
+            var phanTu = cacDongThanhVien.get(row);
             return switch (col) {
-                case 0 -> TIME.format(item.orderedAt());
-                case 1 -> item.patientCode();
-                case 2 -> item.patientName();
-                case 3 -> item.sourceDepartment();
-                case 4 -> treatmentLabel(item.treatmentType());
-                case 5 -> item.diagnosis();
-                case 6 -> "#" + item.sourceVisitId();
-                case 7 -> item.destinationVisitId() == null ? "Chờ tiếp nhận" : "Đã nhận #" + item.destinationVisitId();
+                case 0 -> THOI_GIAN.format(phanTu.thoiDiemChiDinh());
+                case 1 -> phanTu.maBenhNhan();
+                case 2 -> phanTu.tenBenhNhan();
+                case 3 -> phanTu.khoaNguon();
+                case 4 -> treatmentLabel(phanTu.loaiDieuTri());
+                case 5 -> phanTu.chanDoan();
+                case 6 -> "#" + phanTu.idLuotKhamNguon();
+                case 7 -> phanTu.idLuotKhamDichDen() == null ? "Chờ tiếp nhận" : "Đã nhận #" + phanTu.idLuotKhamDichDen();
                 default -> null;
             };
         }

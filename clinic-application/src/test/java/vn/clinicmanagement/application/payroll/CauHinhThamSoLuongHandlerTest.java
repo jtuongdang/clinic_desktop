@@ -1,10 +1,15 @@
 package vn.clinicmanagement.application.payroll;
 
+import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
+import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
+import vn.clinicmanagement.application.payroll.ports.CauHinhThamSoLuongRepository;
+
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection.ActiveSession;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.identity.NhanVien;
@@ -25,56 +30,56 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class CauHinhThamSoLuongHandlerTest {
-    private static final UUID SESSION_ID = UUID.randomUUID();
-    private static final PhanQuyenNguCanh ADMIN = new PhanQuyenNguCanh(1, 1, "ADMIN", 1, 1, SESSION_ID);
-    private static final PhanQuyenNguCanh DOCTOR = new PhanQuyenNguCanh(2, 2, "DOCTOR", 1, 1, SESSION_ID);
+    private static final UUID MA_PHIEN = UUID.randomUUID();
+    private static final PhanQuyenNguCanh QUAN_TRI = new PhanQuyenNguCanh(1, 1, "ADMIN", 1, 1, MA_PHIEN);
+    private static final PhanQuyenNguCanh BAC_SI_THANH_VIEN = new PhanQuyenNguCanh(2, 2, "DOCTOR", 1, 1, MA_PHIEN);
 
     @Test
     void adminSavesValidPolicyWithBhxhAndOtAndAudits() {
-        var savedCount = new AtomicInteger();
-        var auditCount = new AtomicInteger();
-        var handler = new CauHinhThamSoLuongHandler(
-                repo(savedCount), auth(ADMIN), audit(auditCount), directTx());
+        var soLuongDaLuu = new AtomicInteger();
+        var soLuongKiemToan = new AtomicInteger();
+        var boXuLy = new CauHinhThamSoLuongHandler(
+                repo(soLuongDaLuu), auth(QUAN_TRI), audit(soLuongKiemToan), directTx());
 
-        var policy = new CauHinhThamSoLuongDuLieu(
+        var chinhSach = new CauHinhThamSoLuongDTO(
                 0, 2, "DOCTOR", 5, "Nội tổng hợp",
                 new BigDecimal("45000"), new BigDecimal("26"), new BigDecimal("208"),
                 new BigDecimal("1.50"), new BigDecimal("250000"), new BigDecimal("500000"),
-                CauHinhThamSoLuongDuLieu.DEFAULT_SOCIAL_INSURANCE_RATE, true);
+                CauHinhThamSoLuongDTO.TY_LE_BAO_HIEM_XA_HOI_MAC_DINH, true);
 
-        var res = handler.save(policy, ADMIN);
+        var res = boXuLy.save(chinhSach, QUAN_TRI);
         assertTrue(res.isSuccess());
-        assertEquals(1, savedCount.get());
-        assertEquals(1, auditCount.get());
+        assertEquals(1, soLuongDaLuu.get());
+        assertEquals(1, soLuongKiemToan.get());
     }
 
     @Test
     void rejectsInvalidValuesAndNonAdminRole() {
-        var savedCount = new AtomicInteger();
-        var handler = new CauHinhThamSoLuongHandler(
-                repo(savedCount), auth(ADMIN), audit(new AtomicInteger()), directTx());
+        var soLuongDaLuu = new AtomicInteger();
+        var boXuLy = new CauHinhThamSoLuongHandler(
+                repo(soLuongDaLuu), auth(QUAN_TRI), audit(new AtomicInteger()), directTx());
 
-        var invalidBhxh = new CauHinhThamSoLuongDuLieu(
+        var khongHopLeBhxh = new CauHinhThamSoLuongDTO(
                 0, null, "", null, "",
                 new BigDecimal("30000"), new BigDecimal("26"), new BigDecimal("208"),
                 new BigDecimal("1.50"), BigDecimal.ZERO, BigDecimal.ZERO,
                 new BigDecimal("1.20"), true);
-        assertEquals("INVALID_PAYROLL_POLICY", handler.save(invalidBhxh, ADMIN).getErrorCode().orElseThrow());
+        assertEquals("INVALID_PAYROLL_POLICY", boXuLy.save(khongHopLeBhxh, QUAN_TRI).getErrorCode().orElseThrow());
 
-        var valid = new CauHinhThamSoLuongDuLieu(
+        var hopLe = new CauHinhThamSoLuongDTO(
                 0, null, "", null, "",
                 new BigDecimal("30000"), new BigDecimal("26"), new BigDecimal("208"),
                 new BigDecimal("1.50"), BigDecimal.ZERO, BigDecimal.ZERO,
                 new BigDecimal("0.1050"), true);
-        assertEquals("AUTHORIZATION_DENIED", handler.save(valid, DOCTOR).getErrorCode().orElseThrow());
-        assertEquals("AUTHORIZATION_DENIED", handler.delete(2, DOCTOR).getErrorCode().orElseThrow());
-        assertEquals(0, savedCount.get());
+        assertEquals("AUTHORIZATION_DENIED", boXuLy.save(hopLe, BAC_SI_THANH_VIEN).getErrorCode().orElseThrow());
+        assertEquals("AUTHORIZATION_DENIED", boXuLy.delete(2, BAC_SI_THANH_VIEN).getErrorCode().orElseThrow());
+        assertEquals(0, soLuongDaLuu.get());
     }
 
     private static CauHinhThamSoLuongRepository repo(AtomicInteger savedCount) {
         return new CauHinhThamSoLuongRepository() {
-            @Override public List<CauHinhThamSoLuongDuLieu> listAll() { return List.of(); }
-            @Override public KetQua<Integer> save(CauHinhThamSoLuongDuLieu policy, int actorId) {
+            @Override public List<CauHinhThamSoLuongDTO> listAll() { return List.of(); }
+            @Override public KetQua<Integer> save(CauHinhThamSoLuongDTO policy, int actorId) {
                 savedCount.incrementAndGet();
                 return KetQua.success(policy.id() > 0 ? policy.id() : 9);
             }
@@ -98,26 +103,26 @@ final class CauHinhThamSoLuongHandlerTest {
     }
 
     private static PhanQuyenDichVu auth(PhanQuyenNguCanh ctx) {
-        var session = new ActiveSession(ctx.sessionId(), ctx.employeeId(), ctx.roleId(), ctx.roleCode(),
-                ctx.facilityId(), ctx.departmentId(), true, true, true);
+        var phien = new ActiveSession(ctx.idPhien(), ctx.idNhanVien(), ctx.idVaiTro(), ctx.maVaiTro(),
+                ctx.idCoSo(), ctx.idKhoa(), true, true, true);
         var nv = new NhanVien();
-        nv.setId(ctx.employeeId());
+        nv.setId(ctx.idNhanVien());
         nv.setHoatDong(true);
-        var role = new VaiTro();
-        role.setId(ctx.roleId());
-        role.setTenVaiTro(ctx.roleCode());
+        var vaiTro = new VaiTro();
+        vaiTro.setId(ctx.idVaiTro());
+        vaiTro.setTenVaiTro(ctx.maVaiTro());
         var empRepo = (INhanVienRepository) Proxy.newProxyInstance(
                 INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                 (p, m, a) -> switch (m.getName()) {
                     case "getById" -> Optional.of(nv);
-                    case "getAssignedRoles" -> List.of(role);
-                    case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(ctx.facilityId(), "A", ctx.departmentId(), "K1"));
+                    case "getAssignedRoles" -> List.of(vaiTro);
+                    case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(ctx.idCoSo(), "A", ctx.idKhoa(), "K1"));
                     default -> null;
                 });
         var sysRepo = new IHeThongRepository() {
             @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int id) { return List.of(); }
             @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
         };
-        return new PhanQuyenDichVu(id -> Optional.of(session), empRepo, sysRepo);
+        return new PhanQuyenDichVu(id -> Optional.of(phien), empRepo, sysRepo);
     }
 }

@@ -69,8 +69,8 @@ public final class Tien implements Serializable, Comparable<Tien> {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
-        Tien money = (Tien) o;
-        return Objects.equals(amount, money.amount) && Objects.equals(currency, money.currency);
+        Tien tien = (Tien) o;
+        return Objects.equals(amount, tien.amount) && Objects.equals(currency, tien.currency);
     }
 
     @Override

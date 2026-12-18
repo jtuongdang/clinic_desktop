@@ -13,27 +13,27 @@ public final class HoaDonDieuChinhRepository {
     public static String checkInsuranceCard(int patientId) {
         String sql = "SELECT TOP 1 soBaoHiem, mucHuong, ngayBatDau, ngayHetHan, maNoiDangKyKCB, noiDangKyKCB, dungTuyen, mienCungChiTra "
                 + "FROM dbo.BaoHiem WHERE maBenhNhan = ? AND isDeleted = 0 ORDER BY ngayHetHan DESC, id DESC";
-        try (var conn = SqlConnection.getConnection();
-             var ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, patientId);
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next()) {
+        try (var ketNoi = SqlConnection.getConnection();
+             var lenhTruyVan = ketNoi.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, patientId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) {
                     return "Bệnh nhân chưa có thông tin thẻ BHYT trong hệ thống (đối tượng Thu phí).";
                 }
-                String soThe = safe(rs.getString("soBaoHiem"));
-                int muc = rs.getInt("mucHuong");
-                var tuNgay = rs.getDate("ngayBatDau");
-                var denNgay = rs.getDate("ngayHetHan");
-                String maNoi = safe(rs.getString("maNoiDangKyKCB"));
-                String tenNoi = safe(rs.getString("noiDangKyKCB"));
-                boolean dungTuyen = rs.getBoolean("dungTuyen");
-                boolean valid = denNgay == null || !denNgay.toLocalDate().isBefore(java.time.LocalDate.now());
+                String soThe = safe(ketQuaTruyVan.getString("soBaoHiem"));
+                int muc = ketQuaTruyVan.getInt("mucHuong");
+                var tuNgay = ketQuaTruyVan.getDate("ngayBatDau");
+                var denNgay = ketQuaTruyVan.getDate("ngayHetHan");
+                String maNoi = safe(ketQuaTruyVan.getString("maNoiDangKyKCB"));
+                String tenNoi = safe(ketQuaTruyVan.getString("noiDangKyKCB"));
+                boolean dungTuyen = ketQuaTruyVan.getBoolean("dungTuyen");
+                boolean hopLe = denNgay == null || !denNgay.toLocalDate().isBefore(java.time.LocalDate.now());
                 return "KẾT QUẢ KIỂM TRA THẺ BHYT (CSDL NỘI BỘ)\n"
                         + "- Số thẻ BHYT: " + soThe + "\n"
                         + "- Mức hưởng: " + muc + "% (" + (dungTuyen ? "Đúng tuyến" : "Trái tuyến") + ")\n"
                         + "- Hiệu lực: " + (tuNgay != null ? tuNgay : "-") + " → " + (denNgay != null ? denNgay : "-") + "\n"
                         + "- Nơi ĐK KCB BĐ: " + maNoi + (tenNoi.isEmpty() ? "" : " - " + tenNoi) + "\n"
-                        + "- Trạng thái: " + (valid ? "HỢP LỆ (Còn hạn sử dụng)" : "HẾT HẠN SỬ DỤNG");
+                        + "- Trạng thái: " + (hopLe ? "HỢP LỆ (Còn hạn sử dụng)" : "HẾT HẠN SỬ DỤNG");
             }
         } catch (Exception ex) {
             throw new IllegalStateException("Không tra cứu được thông tin thẻ BHYT: " + ex.getMessage(), ex);
@@ -42,18 +42,18 @@ public final class HoaDonDieuChinhRepository {
 
     /** Hủy một dòng chi tiết hóa đơn (soft-delete) và đồng bộ lại tổng tiền hóa đơn. */
     public static void cancelInvoiceLine(int invoiceId, int lineId, int employeeId) {
-        String softDelete = "UPDATE dbo.ChiTietHoaDon SET isDeleted = 1, deletedAt = SYSDATETIME(), deletedBy = ? "
+        String memXoa = "UPDATE dbo.ChiTietHoaDon SET isDeleted = 1, deletedAt = SYSDATETIME(), deletedBy = ? "
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
-        try (var conn = SqlConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            try (var ps = conn.prepareStatement(softDelete)) {
-                ps.setInt(1, employeeId);
-                ps.setInt(2, lineId);
-                ps.setInt(3, invoiceId);
-                if (ps.executeUpdate() == 0) throw new IllegalStateException("Không tìm thấy dòng dịch vụ cần hủy.");
+        try (var ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            try (var lenhTruyVan = ketNoi.prepareStatement(memXoa)) {
+                lenhTruyVan.setInt(1, employeeId);
+                lenhTruyVan.setInt(2, lineId);
+                lenhTruyVan.setInt(3, invoiceId);
+                if (lenhTruyVan.executeUpdate() == 0) throw new IllegalStateException("Không tìm thấy dòng dịch vụ cần hủy.");
             }
-            recalculateInvoiceTotals(conn, invoiceId, employeeId);
-            conn.commit();
+            recalculateInvoiceTotals(ketNoi, invoiceId, employeeId);
+            ketNoi.commit();
         } catch (Exception ex) {
             throw new IllegalStateException("Không hủy được dòng dịch vụ: " + ex.getMessage(), ex);
         }
@@ -63,24 +63,24 @@ public final class HoaDonDieuChinhRepository {
     public static void applyLineDiscount(int invoiceId, int lineId, BigDecimal discountAmount, int employeeId) {
         if (discountAmount == null || discountAmount.signum() < 0)
             throw new IllegalArgumentException("Số tiền giảm giá không hợp lệ.");
-        String updateLine = "UPDATE dbo.ChiTietHoaDon "
+        String capNhatDongChiTiet = "UPDATE dbo.ChiTietHoaDon "
                 + "SET soTienMienGiam = ?, "
                 + "    soTienBenhNhan = CASE WHEN (soLuong * donGia - ISNULL(soTienBHYT,0) - ?) < 0 THEN 0 ELSE (soLuong * donGia - ISNULL(soTienBHYT,0) - ?) END, "
                 + "    updatedAt = SYSDATETIME(), updatedBy = ? "
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
-        try (var conn = SqlConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            try (var ps = conn.prepareStatement(updateLine)) {
-                ps.setBigDecimal(1, discountAmount);
-                ps.setBigDecimal(2, discountAmount);
-                ps.setBigDecimal(3, discountAmount);
-                ps.setInt(4, employeeId);
-                ps.setInt(5, lineId);
-                ps.setInt(6, invoiceId);
-                if (ps.executeUpdate() == 0) throw new IllegalStateException("Không tìm thấy dòng dịch vụ cần giảm giá.");
+        try (var ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            try (var lenhTruyVan = ketNoi.prepareStatement(capNhatDongChiTiet)) {
+                lenhTruyVan.setBigDecimal(1, discountAmount);
+                lenhTruyVan.setBigDecimal(2, discountAmount);
+                lenhTruyVan.setBigDecimal(3, discountAmount);
+                lenhTruyVan.setInt(4, employeeId);
+                lenhTruyVan.setInt(5, lineId);
+                lenhTruyVan.setInt(6, invoiceId);
+                if (lenhTruyVan.executeUpdate() == 0) throw new IllegalStateException("Không tìm thấy dòng dịch vụ cần giảm giá.");
             }
-            recalculateInvoiceTotals(conn, invoiceId, employeeId);
-            conn.commit();
+            recalculateInvoiceTotals(ketNoi, invoiceId, employeeId);
+            ketNoi.commit();
         } catch (Exception ex) {
             throw new IllegalStateException("Không áp dụng được giảm giá: " + ex.getMessage(), ex);
         }
@@ -90,25 +90,25 @@ public final class HoaDonDieuChinhRepository {
     public static void updateLinePrice(int invoiceId, int lineId, BigDecimal newPrice, int employeeId) {
         if (newPrice == null || newPrice.signum() < 0)
             throw new IllegalArgumentException("Đơn giá mới không hợp lệ.");
-        String updateLine = "UPDATE dbo.ChiTietHoaDon "
+        String capNhatDongChiTiet = "UPDATE dbo.ChiTietHoaDon "
                 + "SET donGia = ?, "
                 + "    soTienBenhNhan = CASE WHEN (soLuong * ? - ISNULL(soTienBHYT,0) - ISNULL(soTienMienGiam,0)) < 0 THEN 0 "
                 + "                          ELSE (soLuong * ? - ISNULL(soTienBHYT,0) - ISNULL(soTienMienGiam,0)) END, "
                 + "    updatedAt = SYSDATETIME(), updatedBy = ? "
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
-        try (var conn = SqlConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            try (var ps = conn.prepareStatement(updateLine)) {
-                ps.setBigDecimal(1, newPrice);
-                ps.setBigDecimal(2, newPrice);
-                ps.setBigDecimal(3, newPrice);
-                ps.setInt(4, employeeId);
-                ps.setInt(5, lineId);
-                ps.setInt(6, invoiceId);
-                if (ps.executeUpdate() == 0) throw new IllegalStateException("Không tìm thấy dòng dịch vụ cần đổi giá.");
+        try (var ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            try (var lenhTruyVan = ketNoi.prepareStatement(capNhatDongChiTiet)) {
+                lenhTruyVan.setBigDecimal(1, newPrice);
+                lenhTruyVan.setBigDecimal(2, newPrice);
+                lenhTruyVan.setBigDecimal(3, newPrice);
+                lenhTruyVan.setInt(4, employeeId);
+                lenhTruyVan.setInt(5, lineId);
+                lenhTruyVan.setInt(6, invoiceId);
+                if (lenhTruyVan.executeUpdate() == 0) throw new IllegalStateException("Không tìm thấy dòng dịch vụ cần đổi giá.");
             }
-            recalculateInvoiceTotals(conn, invoiceId, employeeId);
-            conn.commit();
+            recalculateInvoiceTotals(ketNoi, invoiceId, employeeId);
+            ketNoi.commit();
         } catch (Exception ex) {
             throw new IllegalStateException("Không cập nhật được đơn giá: " + ex.getMessage(), ex);
         }
@@ -116,10 +116,10 @@ public final class HoaDonDieuChinhRepository {
 
     /** Tính toán lại tổng chi phí hóa đơn từ các dòng ChiTietHoaDon hiện hành. */
     public static void recalculateInvoice(int invoiceId, int employeeId) {
-        try (var conn = SqlConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            recalculateInvoiceTotals(conn, invoiceId, employeeId);
-            conn.commit();
+        try (var ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            recalculateInvoiceTotals(ketNoi, invoiceId, employeeId);
+            ketNoi.commit();
         } catch (Exception ex) {
             throw new IllegalStateException("Không cập nhật lại được chi phí hóa đơn: " + ex.getMessage(), ex);
         }
@@ -132,24 +132,24 @@ public final class HoaDonDieuChinhRepository {
                 + "WHERE (bangTacDong = 'HoaDon' OR bangTacDong = 'ChiTietHoaDon' OR bangTacDong = 'PhieuThu') "
                 + "  AND (idBanGhi = ? OR moTa LIKE ?) "
                 + "ORDER BY createdAt DESC, id DESC";
-        List<Object[]> rows = new ArrayList<>();
-        try (var conn = SqlConnection.getConnection();
-             var ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, invoiceId);
-            ps.setString(2, "%" + invoiceId + "%");
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    var ts = rs.getTimestamp(1);
-                    rows.add(new Object[]{
+        List<Object[]> cacDong = new ArrayList<>();
+        try (var ketNoi = SqlConnection.getConnection();
+             var lenhTruyVan = ketNoi.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, invoiceId);
+            lenhTruyVan.setString(2, "%" + invoiceId + "%");
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    var ts = ketQuaTruyVan.getTimestamp(1);
+                    cacDong.add(new Object[]{
                             ts != null ? ts.toLocalDateTime().toString().replace('T', ' ') : "",
-                            rs.getString(2), rs.getString(3), rs.getString(4)
+                            ketQuaTruyVan.getString(2), ketQuaTruyVan.getString(3), ketQuaTruyVan.getString(4)
                     });
                 }
             }
         } catch (Exception ex) {
             throw new IllegalStateException("Không tải được nhật ký lịch sử dịch vụ: " + ex.getMessage(), ex);
         }
-        return rows;
+        return cacDong;
     }
 
     private static String safe(String value) {
@@ -175,10 +175,10 @@ public final class HoaDonDieuChinhRepository {
                 + "  FROM dbo.ChiTietHoaDon WHERE maHoaDon = h.id AND isDeleted = 0 "
                 + ") c "
                 + "WHERE h.id = ? AND h.isDeleted = 0";
-        try (var ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, employeeId);
-            ps.setInt(2, invoiceId);
-            ps.executeUpdate();
+        try (var lenhTruyVan = conn.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, employeeId);
+            lenhTruyVan.setInt(2, invoiceId);
+            lenhTruyVan.executeUpdate();
         }
     }
 }

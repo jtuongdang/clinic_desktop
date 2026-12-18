@@ -11,168 +11,168 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CoSoDuLieuCauHinhTest {
     @Test
     void resolveUsesPropertiesAsUntrimmedBaseValues() {
-        Properties properties = properties(
+        Properties cacThuocTinh = properties(
                 " jdbc:synthetic:base ", " base-user ", " base-password ", " base-driver ");
 
-        CoSoDuLieuCauHinh.ResolvedConfiguration resolved =
-                CoSoDuLieuCauHinh.resolve(properties, Map.of());
+        CoSoDuLieuCauHinh.ResolvedConfiguration daXacDinh =
+                CoSoDuLieuCauHinh.resolve(cacThuocTinh, Map.of());
 
-        assertEquals(" jdbc:synthetic:base ", resolved.url());
-        assertEquals(" base-user ", resolved.username());
-        assertEquals(" base-password ", resolved.password());
-        assertEquals(" base-driver ", resolved.driver());
+        assertEquals(" jdbc:synthetic:base ", daXacDinh.url());
+        assertEquals(" base-user ", daXacDinh.username());
+        assertEquals(" base-password ", daXacDinh.password());
+        assertEquals(" base-driver ", daXacDinh.driver());
     }
 
     @Test
     void eachSplitEnvironmentValueOverridesOnlyItsMatchingProperty() {
-        Properties properties = properties("base-url", "base-user", "base-password", "base-driver");
-        Map<String, String> values = Map.of(
+        Properties cacThuocTinh = properties("base-url", "base-user", "base-password", "base-driver");
+        Map<String, String> cacGiaTri = Map.of(
                 "DB_URL", "  env-url  ",
                 "DB_USERNAME", "  env-user  ",
                 "DB_PASSWORD", "  env-password  ",
                 "DB_DRIVER", "  env-driver  ");
 
-        CoSoDuLieuCauHinh.ResolvedConfiguration resolved =
-                CoSoDuLieuCauHinh.resolve(properties, values);
+        CoSoDuLieuCauHinh.ResolvedConfiguration daXacDinh =
+                CoSoDuLieuCauHinh.resolve(cacThuocTinh, cacGiaTri);
 
-        assertEquals("env-url", resolved.url());
-        assertEquals("env-user", resolved.username());
-        assertEquals("env-password", resolved.password());
-        assertEquals("env-driver", resolved.driver());
+        assertEquals("env-url", daXacDinh.url());
+        assertEquals("env-user", daXacDinh.username());
+        assertEquals("env-password", daXacDinh.password());
+        assertEquals("env-driver", daXacDinh.driver());
     }
 
     @Test
     void blankEnvironmentValuesKeepPropertiesAndNonblankValuesAreTrimmed() {
-        Properties properties = properties(" property-url ", "property-user", "property-password", "property-driver");
-        Map<String, String> values = Map.of(
+        Properties cacThuocTinh = properties(" property-url ", "property-user", "property-password", "property-driver");
+        Map<String, String> cacGiaTri = Map.of(
                 "DB_URL", " \t ",
                 "DB_USERNAME", "\n",
                 "DB_PASSWORD", "  override-password \t",
                 "DB_DRIVER", "");
 
-        CoSoDuLieuCauHinh.ResolvedConfiguration resolved =
-                CoSoDuLieuCauHinh.resolve(properties, values);
+        CoSoDuLieuCauHinh.ResolvedConfiguration daXacDinh =
+                CoSoDuLieuCauHinh.resolve(cacThuocTinh, cacGiaTri);
 
-        assertEquals(" property-url ", resolved.url());
-        assertEquals("property-user", resolved.username());
-        assertEquals("override-password", resolved.password());
-        assertEquals("property-driver", resolved.driver());
+        assertEquals(" property-url ", daXacDinh.url());
+        assertEquals("property-user", daXacDinh.username());
+        assertEquals("override-password", daXacDinh.password());
+        assertEquals("property-driver", daXacDinh.driver());
     }
 
     @Test
     void nonblankFullConnectionStringIsPreservedAndPrecedesSplitValues() {
-        CoSoDuLieuCauHinh.ResolvedConfiguration resolved = CoSoDuLieuCauHinh.resolve(
+        CoSoDuLieuCauHinh.ResolvedConfiguration daXacDinh = CoSoDuLieuCauHinh.resolve(
                 properties("split-url", "split-user", "split-password", "driver"),
                 Map.of("DB_CONNECTION_STRING", "  jdbc:synthetic:full;option=value  "));
 
-        assertEquals("  jdbc:synthetic:full;option=value  ", resolved.connectionString());
+        assertEquals("  jdbc:synthetic:full;option=value  ", daXacDinh.connectionString());
         assertEquals(
                 CoSoDuLieuCauHinh.ConnectionMode.FULL_CONNECTION_STRING,
-                resolved.connectionTarget().mode());
-        assertEquals("  jdbc:synthetic:full;option=value  ", resolved.connectionTarget().value());
+                daXacDinh.connectionTarget().mode());
+        assertEquals("  jdbc:synthetic:full;option=value  ", daXacDinh.connectionTarget().value());
     }
 
     @Test
     void blankFullConnectionStringDoesNotOverrideProperties() {
-        CoSoDuLieuCauHinh.ResolvedConfiguration resolved = CoSoDuLieuCauHinh.resolve(
+        CoSoDuLieuCauHinh.ResolvedConfiguration daXacDinh = CoSoDuLieuCauHinh.resolve(
                 properties("split-url", "split-user", "split-password", "driver"),
                 Map.of("DB_CONNECTION_STRING", " \t "));
 
-        assertEquals("", resolved.connectionString());
+        assertEquals("", daXacDinh.connectionString());
         assertEquals(CoSoDuLieuCauHinh.ConnectionMode.URL_WITH_CREDENTIALS,
-                resolved.connectionTarget().mode());
+                daXacDinh.connectionTarget().mode());
     }
 
     @Test
     void configurationAndConnectionTargetStringRepresentationsRedactAllValues() {
-        CoSoDuLieuCauHinh.ResolvedConfiguration resolved = CoSoDuLieuCauHinh.resolve(
+        CoSoDuLieuCauHinh.ResolvedConfiguration daXacDinh = CoSoDuLieuCauHinh.resolve(
                 properties("jdbc:synthetic:url-marker", "synthetic-user-marker",
                         "synthetic-password-marker", "synthetic-driver-marker"),
                 Map.of("DB_CONNECTION_STRING", "jdbc:synthetic:connection-marker;password=synthetic-secret-marker"));
 
-        String configurationText = resolved.toString();
-        String targetText = resolved.connectionTarget().toString();
-        for (String marker : new String[]{
+        String vanBanCauHinh = daXacDinh.toString();
+        String vanBanDich = daXacDinh.connectionTarget().toString();
+        for (String dauDanhDau : new String[]{
                 "url-marker", "user-marker", "password-marker", "driver-marker",
                 "connection-marker", "secret-marker"}) {
-            org.junit.jupiter.api.Assertions.assertFalse(configurationText.contains(marker));
-            org.junit.jupiter.api.Assertions.assertFalse(targetText.contains(marker));
+            org.junit.jupiter.api.Assertions.assertFalse(vanBanCauHinh.contains(dauDanhDau));
+            org.junit.jupiter.api.Assertions.assertFalse(vanBanDich.contains(dauDanhDau));
         }
     }
 
     @Test
     void programmaticStringSetBeforeConfigureSurvivesLoadingAndConfigure() {
-        CoSoDuLieuCauHinh configuration = configuration(
+        CoSoDuLieuCauHinh cauHinh = configuration(
                 properties("property-url", "property-user", "property-password", "driver"),
                 Map.of("DB_CONNECTION_STRING", "environment-full"));
 
-        configuration.setConnectionString("  programmatic-full  ");
-        assertEquals("programmatic-full", configuration.getConfiguration().connectionString());
+        cauHinh.setConnectionString("  programmatic-full  ");
+        assertEquals("programmatic-full", cauHinh.getConfiguration().connectionString());
 
-        configuration.configure("configured-url", "configured-user", "configured-password");
+        cauHinh.configure("configured-url", "configured-user", "configured-password");
 
-        CoSoDuLieuCauHinh.ResolvedConfiguration resolved = configuration.getConfiguration();
-        assertEquals("programmatic-full", resolved.connectionString());
-        assertEquals("configured-url", resolved.url());
-        assertEquals("configured-user", resolved.username());
-        assertEquals("configured-password", resolved.password());
+        CoSoDuLieuCauHinh.ResolvedConfiguration daXacDinh = cauHinh.getConfiguration();
+        assertEquals("programmatic-full", daXacDinh.connectionString());
+        assertEquals("configured-url", daXacDinh.url());
+        assertEquals("configured-user", daXacDinh.username());
+        assertEquals("configured-password", daXacDinh.password());
     }
 
     @Test
     void programmaticStringSetAfterConfigureOverridesEnvironmentAndCanBeCleared() {
-        CoSoDuLieuCauHinh configuration = configuration(
+        CoSoDuLieuCauHinh cauHinh = configuration(
                 properties("property-url", "property-user", "property-password", "driver"),
                 Map.of("DB_CONNECTION_STRING", "environment-full"));
 
-        configuration.configure("configured-url", "configured-user", "configured-password");
-        configuration.setConnectionString("  programmatic-full  ");
-        assertEquals("programmatic-full", configuration.getConfiguration().connectionString());
+        cauHinh.configure("configured-url", "configured-user", "configured-password");
+        cauHinh.setConnectionString("  programmatic-full  ");
+        assertEquals("programmatic-full", cauHinh.getConfiguration().connectionString());
 
-        configuration.setConnectionString(null);
-        assertEquals("environment-full", configuration.getConfiguration().connectionString());
-        assertEquals("configured-url", configuration.getConfiguration().url());
+        cauHinh.setConnectionString(null);
+        assertEquals("environment-full", cauHinh.getConfiguration().connectionString());
+        assertEquals("configured-url", cauHinh.getConfiguration().url());
     }
 
     @Test
     void configureDoesNotClearProgrammaticStringAndEmptySetterRestoresEnvironmentString() {
-        CoSoDuLieuCauHinh configuration = configuration(
+        CoSoDuLieuCauHinh cauHinh = configuration(
                 properties("property-url", "property-user", "property-password", "driver"),
                 Map.of("DB_CONNECTION_STRING", "environment-full"));
 
-        configuration.setConnectionString("programmatic-full");
-        configuration.configure("configured-url", "configured-user", "configured-password");
-        assertEquals("programmatic-full", configuration.getConfiguration().connectionString());
+        cauHinh.setConnectionString("programmatic-full");
+        cauHinh.configure("configured-url", "configured-user", "configured-password");
+        assertEquals("programmatic-full", cauHinh.getConfiguration().connectionString());
 
-        configuration.setConnectionString("  ");
-        assertEquals("environment-full", configuration.getConfiguration().connectionString());
+        cauHinh.setConnectionString("  ");
+        assertEquals("environment-full", cauHinh.getConfiguration().connectionString());
     }
 
     @Test
     void sourcesLoadLazilyOnceAndProgrammaticStringCanBeUsedBeforeLoading() {
-        AtomicInteger propertiesCalls = new AtomicInteger();
-        AtomicInteger environmentCalls = new AtomicInteger();
-        CoSoDuLieuCauHinh configuration = new CoSoDuLieuCauHinh(
+        AtomicInteger cacThuocTinhCacLanGoi = new AtomicInteger();
+        AtomicInteger moiTruongCacLanGoi = new AtomicInteger();
+        CoSoDuLieuCauHinh cauHinh = new CoSoDuLieuCauHinh(
                 () -> {
-                    propertiesCalls.incrementAndGet();
+                    cacThuocTinhCacLanGoi.incrementAndGet();
                     return properties("property-url", "property-user", "property-password", "driver");
                 },
                 () -> {
-                    environmentCalls.incrementAndGet();
+                    moiTruongCacLanGoi.incrementAndGet();
                     return Map.of("DB_URL", "environment-url");
                 });
 
-        configuration.setConnectionString("programmatic-full");
-        assertEquals("programmatic-full", configuration.getConfiguration().connectionString());
-        assertEquals(0, propertiesCalls.get());
-        assertEquals(0, environmentCalls.get());
+        cauHinh.setConnectionString("programmatic-full");
+        assertEquals("programmatic-full", cauHinh.getConfiguration().connectionString());
+        assertEquals(0, cacThuocTinhCacLanGoi.get());
+        assertEquals(0, moiTruongCacLanGoi.get());
 
-        configuration.setConnectionString("");
-        assertEquals("environment-url", configuration.getConfiguration().url());
-        configuration.configure("configured-url", "configured-user", "configured-password");
-        configuration.getConfiguration();
+        cauHinh.setConnectionString("");
+        assertEquals("environment-url", cauHinh.getConfiguration().url());
+        cauHinh.configure("configured-url", "configured-user", "configured-password");
+        cauHinh.getConfiguration();
 
-        assertEquals(1, propertiesCalls.get());
-        assertEquals(1, environmentCalls.get());
+        assertEquals(1, cacThuocTinhCacLanGoi.get());
+        assertEquals(1, moiTruongCacLanGoi.get());
     }
 
     private static CoSoDuLieuCauHinh configuration(Properties properties, Map<String, String> environment) {
@@ -180,11 +180,11 @@ class CoSoDuLieuCauHinhTest {
     }
 
     private static Properties properties(String url, String username, String password, String driver) {
-        Properties properties = new Properties();
-        properties.setProperty("db.url", url);
-        properties.setProperty("db.username", username);
-        properties.setProperty("db.password", password);
-        properties.setProperty("db.driver", driver);
-        return properties;
+        Properties cacThuocTinh = new Properties();
+        cacThuocTinh.setProperty("db.url", url);
+        cacThuocTinh.setProperty("db.username", username);
+        cacThuocTinh.setProperty("db.password", password);
+        cacThuocTinh.setProperty("db.driver", driver);
+        return cacThuocTinh;
     }
 }

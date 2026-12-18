@@ -1,10 +1,12 @@
 package vn.clinicmanagement.desktop.modules.pharmacy;
 
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocPhieuBangDesktop;
+import vn.clinicmanagement.desktop.modules.pharmacy.phieu.ChiTietPhieuKhoThuocKhung;
 
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocDanhMucCayDesktop.CategoryFilter;
+import vn.clinicmanagement.desktop.modules.pharmacy.phieu.DanhSachPhieuKhoThuocKhung;
 
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocDanhMucCayDesktop;
+import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.CayDanhMucKhoThuoc.CategoryFilter;
+
+import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.CayDanhMucKhoThuoc;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,24 +27,24 @@ class NhaThuocPhieuBangKetNoiTest {
     @Test
     @DisplayName("PharmacyTicketTablePanel initializes cleanly with default and injected services")
     void tablePanelInitializesCleanly() {
-        NhaThuocPhieuBangDesktop defaultPanel = new NhaThuocPhieuBangDesktop();
-        assertNotNull(defaultPanel, "Default table panel must not be null");
-        assertNotNull(defaultPanel.getServices(), "Services must be initialized via fallback");
+        DanhSachPhieuKhoThuocKhung bangDieuKhienMacDinh = new DanhSachPhieuKhoThuocKhung();
+        assertNotNull(bangDieuKhienMacDinh, "Default table panel must not be null");
+        assertNotNull(bangDieuKhienMacDinh.getServices(), "Services must be initialized via fallback");
 
-        NhaThuocCompositionRoot.Services customServices = NhaThuocCompositionRoot.createDefault();
-        NhaThuocPhieuBangDesktop panel = new NhaThuocPhieuBangDesktop(customServices);
-        assertNotNull(panel, "Custom services table panel must not be null");
-        assertSame(customServices, panel.getServices(), "Services must match injected instance");
+        NhaThuocCompositionRoot.Services cacDichVuTuyChinh = NhaThuocCompositionRoot.createDefault();
+        DanhSachPhieuKhoThuocKhung bangDieuKhien = new DanhSachPhieuKhoThuocKhung(cacDichVuTuyChinh);
+        assertNotNull(bangDieuKhien, "Custom services table panel must not be null");
+        assertSame(cacDichVuTuyChinh, bangDieuKhien.getServices(), "Services must match injected instance");
 
-        assertNotNull(panel.getTable(), "JTable must be initialized");
-        assertNotNull(panel.getTableModel(), "TableModel must be initialized");
-        assertNotNull(panel.getTxtSearch(), "Search field must be initialized");
+        assertNotNull(bangDieuKhien.getTable(), "JTable must be initialized");
+        assertNotNull(bangDieuKhien.getTableModel(), "TableModel must be initialized");
+        assertNotNull(bangDieuKhien.getTxtSearch(), "Search field must be initialized");
     }
 
     @Test
     @DisplayName("PharmacyTicketTablePanel filters by CategoryFilter properly")
     void tablePanelFiltersByCategory() {
-        NhaThuocCompositionRoot.Services customServices = NhaThuocCompositionRoot.createDefault();
+        NhaThuocCompositionRoot.Services cacDichVuTuyChinh = NhaThuocCompositionRoot.createDefault();
 
         // Tạo dữ liệu ban đầu cho đơn thuốc trong repository.
         DonThuoc dt = new DonThuoc();
@@ -50,44 +52,44 @@ class NhaThuocPhieuBangKetNoiTest {
         dt.setMaLuotKham(100);
         dt.setMaBacSi(1);
         dt.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
-        customServices.prescriptionRepository().add(dt);
+        cacDichVuTuyChinh.prescriptionRepository().add(dt);
 
-        NhaThuocPhieuBangDesktop panel = new NhaThuocPhieuBangDesktop(customServices);
-        NhaThuocDanhMucCayDesktop treePanel = new NhaThuocDanhMucCayDesktop();
-        panel.setCategoryTreePanel(treePanel);
+        DanhSachPhieuKhoThuocKhung bangDieuKhien = new DanhSachPhieuKhoThuocKhung(cacDichVuTuyChinh);
+        CayDanhMucKhoThuoc bangDieuKhienCay = new CayDanhMucKhoThuoc();
+        bangDieuKhien.setCategoryTreePanel(bangDieuKhienCay);
 
-        assertDoesNotThrow(() -> panel.loadData());
+        assertDoesNotThrow(() -> bangDieuKhien.loadData());
 
         // Kiểm tra chức năng lọc.
-        assertDoesNotThrow(() -> panel.applyFilter(new CategoryFilter(null, CategoryFilter.NHAP_KHO)));
-        assertEquals(CategoryFilter.NHAP_KHO, panel.getCurrentFilter().ticketType());
+        assertDoesNotThrow(() -> bangDieuKhien.applyFilter(new CategoryFilter(null, CategoryFilter.NHAP_KHO)));
+        assertEquals(CategoryFilter.NHAP_KHO, bangDieuKhien.getCurrentFilter().ticketType());
 
-        assertDoesNotThrow(() -> panel.applyFilter(new CategoryFilter(null, CategoryFilter.DON_THUOC)));
-        assertEquals(CategoryFilter.DON_THUOC, panel.getCurrentFilter().ticketType());
+        assertDoesNotThrow(() -> bangDieuKhien.applyFilter(new CategoryFilter(null, CategoryFilter.DON_THUOC)));
+        assertEquals(CategoryFilter.DON_THUOC, bangDieuKhien.getCurrentFilter().ticketType());
 
-        assertDoesNotThrow(() -> panel.applyFilter(new CategoryFilter(null, CategoryFilter.ALL)));
-        assertEquals(CategoryFilter.ALL, panel.getCurrentFilter().ticketType());
+        assertDoesNotThrow(() -> bangDieuKhien.applyFilter(new CategoryFilter(null, CategoryFilter.TAT_CA_THANH_VIEN)));
+        assertEquals(CategoryFilter.TAT_CA_THANH_VIEN, bangDieuKhien.getCurrentFilter().ticketType());
     }
 
     @Test
     @DisplayName("PharmacyTicketTablePanel handles prescription dispensing safely")
     void tablePanelHandlesDispensingSafely() {
-        NhaThuocCompositionRoot.Services customServices = NhaThuocCompositionRoot.createDefault();
-        NhaThuocPhieuBangDesktop panel = new NhaThuocPhieuBangDesktop(customServices);
+        NhaThuocCompositionRoot.Services cacDichVuTuyChinh = NhaThuocCompositionRoot.createDefault();
+        DanhSachPhieuKhoThuocKhung bangDieuKhien = new DanhSachPhieuKhoThuocKhung(cacDichVuTuyChinh);
 
         // Kiểm tra hợp lệ khi chưa chọn dòng nào.
-        assertDoesNotThrow(() -> panel.dispensePrescription(null));
+        assertDoesNotThrow(() -> bangDieuKhien.dispensePrescription(null));
 
         // Khi truyền vào một dòng không phải đơn thuốc.
-        NhaThuocPhieuBangDesktop.TicketRow nonRxRow = new NhaThuocPhieuBangDesktop.TicketRow(
+        DanhSachPhieuKhoThuocKhung.TicketRow dongKhongDonThuoc = new DanhSachPhieuKhoThuocKhung.TicketRow(
                 1, "NHAP_KHO", "Đã nhập kho", "10:00", "2021-09-14", "PNK01", "", "Nhập kho",
                 "Nội bộ", "Khoa Dược", "Kho Tổng", 1, null, false
         );
-        assertDoesNotThrow(() -> panel.dispensePrescription(nonRxRow));
+        assertDoesNotThrow(() -> bangDieuKhien.dispensePrescription(dongKhongDonThuoc));
 
-        var detailPanel = new vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocChiTietPhieuDesktop(
-                nonRxRow, null, customServices, null);
-        assertEquals(13, detailPanel.getTable().getColumnCount());
-        assertNotNull(detailPanel.getSearchField());
+        var bangDieuKhienChiTiet = new vn.clinicmanagement.desktop.modules.pharmacy.phieu.ChiTietPhieuKhoThuocKhung(
+                dongKhongDonThuoc, null, cacDichVuTuyChinh, null);
+        assertEquals(13, bangDieuKhienChiTiet.getTable().getColumnCount());
+        assertNotNull(bangDieuKhienChiTiet.getSearchField());
     }
 }

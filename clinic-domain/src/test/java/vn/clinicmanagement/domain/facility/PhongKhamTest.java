@@ -15,64 +15,64 @@ class PhongKhamTest {
 
     @Test
     void initializesDefaultsAndUnassignedDepartment() {
-        PhongKham room = new PhongKham();
+        PhongKham phong = new PhongKham();
 
-        assertEquals(0, room.getMaKhoa());
-        assertEquals("", room.getTenPhong());
-        assertNull(room.getViTri());
-        assertTrue(room.isHoatDong());
-        assertNull(room.getKhoa());
-        assertEquals(0L, room.getVersion());
-        assertNotNull(room.getCreatedAt());
-        assertFalse(room.isDeleted());
+        assertEquals(0, phong.getMaKhoa());
+        assertEquals("", phong.getTenPhong());
+        assertNull(phong.getViTri());
+        assertTrue(phong.isHoatDong());
+        assertNull(phong.getKhoa());
+        assertEquals(0L, phong.getVersion());
+        assertNotNull(phong.getCreatedAt());
+        assertFalse(phong.isDeleted());
     }
 
     @Test
     void exposesRoomPropertiesThroughGettersAndSetters() {
-        PhongKham room = new PhongKham();
-        Khoa department = new Khoa();
+        PhongKham phong = new PhongKham();
+        Khoa khoa = new Khoa();
 
-        room.setId(17);
-        room.setMaKhoa(8);
-        room.setTenPhong("Phòng khám tổng hợp");
-        room.setViTri("Tầng 2");
-        room.setHoatDong(false);
-        room.setKhoa(department);
+        phong.setId(17);
+        phong.setMaKhoa(8);
+        phong.setTenPhong("Phòng khám tổng hợp");
+        phong.setViTri("Tầng 2");
+        phong.setHoatDong(false);
+        phong.setKhoa(khoa);
 
-        assertEquals(17, room.getId());
-        assertEquals(8, room.getMaKhoa());
-        assertEquals("Phòng khám tổng hợp", room.getTenPhong());
-        assertEquals("Tầng 2", room.getViTri());
-        assertFalse(room.isHoatDong());
-        assertEquals(department, room.getKhoa());
+        assertEquals(17, phong.getId());
+        assertEquals(8, phong.getMaKhoa());
+        assertEquals("Phòng khám tổng hợp", phong.getTenPhong());
+        assertEquals("Tầng 2", phong.getViTri());
+        assertFalse(phong.isHoatDong());
+        assertEquals(khoa, phong.getKhoa());
 
-        room.setViTri(null);
-        room.setKhoa(null);
-        assertNull(room.getViTri());
-        assertNull(room.getKhoa());
+        phong.setViTri(null);
+        phong.setKhoa(null);
+        assertNull(phong.getViTri());
+        assertNull(phong.getKhoa());
     }
 
     @Test
     void supportsUpdateSoftDeleteAndRestoreLifecycleAndValidatesActors() {
-        PhongKham room = new PhongKham();
-        LocalDateTime beforeUpdate = LocalDateTime.now();
+        PhongKham phong = new PhongKham();
+        LocalDateTime truocCapNhat = LocalDateTime.now();
 
-        room.markAsUpdated(41);
+        phong.markAsUpdated(41);
 
-        assertEquals(41, room.getUpdatedBy());
-        assertNotNull(room.getUpdatedAt());
-        assertFalse(room.getUpdatedAt().isBefore(beforeUpdate));
-        assertThrows(IllegalArgumentException.class, () -> room.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> room.softDelete(-1));
+        assertEquals(41, phong.getUpdatedBy());
+        assertNotNull(phong.getUpdatedAt());
+        assertFalse(phong.getUpdatedAt().isBefore(truocCapNhat));
+        assertThrows(IllegalArgumentException.class, () -> phong.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> phong.softDelete(-1));
 
-        room.softDelete(42);
-        assertTrue(room.isDeleted());
-        assertEquals(42, room.getDeletedBy());
-        assertNotNull(room.getDeletedAt());
+        phong.softDelete(42);
+        assertTrue(phong.isDeleted());
+        assertEquals(42, phong.getDeletedBy());
+        assertNotNull(phong.getDeletedAt());
 
-        room.restore();
-        assertFalse(room.isDeleted());
-        assertNull(room.getDeletedAt());
-        assertNull(room.getDeletedBy());
+        phong.restore();
+        assertFalse(phong.isDeleted());
+        assertNull(phong.getDeletedAt());
+        assertNull(phong.getDeletedBy());
     }
 }

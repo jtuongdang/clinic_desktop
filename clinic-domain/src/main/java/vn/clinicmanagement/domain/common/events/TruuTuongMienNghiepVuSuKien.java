@@ -7,20 +7,20 @@ import java.util.Objects;
 import java.util.UUID;
 
 public abstract class TruuTuongMienNghiepVuSuKien implements IMienNghiepVuSuKien {
-    private final UUID eventId = UUID.randomUUID();
-    private final LocalDateTime occurredOn;
+    private final UUID maSuKienThanhVien = UUID.randomUUID();
+    private final LocalDateTime thoiDiemXayRa;
 
     protected TruuTuongMienNghiepVuSuKien() {
         this(Clock.systemUTC());
     }
 
     protected TruuTuongMienNghiepVuSuKien(Clock clock) {
-        Clock eventClock = Objects.requireNonNull(clock, "clock must not be null");
-        this.occurredOn = LocalDateTime.ofInstant(eventClock.instant(), ZoneOffset.UTC);
+        Clock suKienDongHo = Objects.requireNonNull(clock, "clock must not be null");
+        this.thoiDiemXayRa = LocalDateTime.ofInstant(suKienDongHo.instant(), ZoneOffset.UTC);
     }
 
     @Override
-    public UUID getEventId() { return eventId; }
+    public UUID getEventId() { return maSuKienThanhVien; }
     @Override
-    public LocalDateTime getOccurredOn() { return occurredOn; }
+    public LocalDateTime getOccurredOn() { return thoiDiemXayRa; }
 }

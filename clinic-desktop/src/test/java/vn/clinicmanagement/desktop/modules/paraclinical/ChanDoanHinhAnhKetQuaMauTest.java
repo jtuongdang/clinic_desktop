@@ -35,13 +35,13 @@ class ChanDoanHinhAnhKetQuaMauTest {
 
     @Test
     void providesThreeTemplatesAndRequiresRealFindingsForAbnormalOnes() {
-        var normal = ChanDoanHinhAnhKetQuaMau.mau("Chụp X-Quang ngực thẳng", 0);
-        var mild = ChanDoanHinhAnhKetQuaMau.mau("Chụp X-Quang ngực thẳng", 1);
-        var severe = ChanDoanHinhAnhKetQuaMau.mau("Chụp X-Quang ngực thẳng", 2);
+        var binhThuong = ChanDoanHinhAnhKetQuaMau.mau("Chụp X-Quang ngực thẳng", 0);
+        var nhe = ChanDoanHinhAnhKetQuaMau.mau("Chụp X-Quang ngực thẳng", 1);
+        var nang = ChanDoanHinhAnhKetQuaMau.mau("Chụp X-Quang ngực thẳng", 2);
 
-        assertTrue(normal.stream().anyMatch(row -> !row[1].toString().isBlank()));
-        assertTrue(mild.stream().allMatch(row -> row[1].toString().isBlank() && row[4].toString().isBlank()));
-        assertTrue(severe.stream().allMatch(row -> row[1].toString().isBlank() && row[4].toString().isBlank()));
+        assertTrue(binhThuong.stream().anyMatch(row -> !row[1].toString().isBlank()));
+        assertTrue(nhe.stream().allMatch(row -> row[1].toString().isBlank() && row[4].toString().isBlank()));
+        assertTrue(nang.stream().allMatch(row -> row[1].toString().isBlank() && row[4].toString().isBlank()));
         assertTrue(ChanDoanHinhAnhKetQuaMau.ketLuanMau(1).contains("Bất thường nhẹ"));
         assertTrue(ChanDoanHinhAnhKetQuaMau.ketLuanMau(2).contains("Bất thường nặng"));
         assertTrue(ChanDoanHinhAnhKetQuaMau.loiTruocKhiLuu(2,
@@ -55,9 +55,9 @@ class ChanDoanHinhAnhKetQuaMauTest {
 
     @Test
     void doesNotUseUnqualifiedAdultEcgRangesAsPediatricThresholds() {
-        List<Object[]> rows = ChanDoanHinhAnhKetQuaMau.dongTrong("ECG 12 chuyển đạo");
-        assertTrue(rows.get(3)[2].toString().contains("Người lớn thường 120–200 ms"));
-        assertTrue(rows.get(3)[2].toString().contains("trẻ em dùng chuẩn theo tuổi"));
-        assertTrue(rows.get(4)[2].toString().contains("trẻ em dùng chuẩn theo tuổi"));
+        List<Object[]> cacDong = ChanDoanHinhAnhKetQuaMau.dongTrong("ECG 12 chuyển đạo");
+        assertTrue(cacDong.get(3)[2].toString().contains("Người lớn thường 120–200 ms"));
+        assertTrue(cacDong.get(3)[2].toString().contains("trẻ em dùng chuẩn theo tuổi"));
+        assertTrue(cacDong.get(4)[2].toString().contains("trẻ em dùng chuẩn theo tuổi"));
     }
 }

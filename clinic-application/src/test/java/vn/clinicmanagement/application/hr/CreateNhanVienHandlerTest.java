@@ -1,11 +1,14 @@
 package vn.clinicmanagement.application.hr;
 
+import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanHanhDong;
+import vn.clinicmanagement.application.hr.security.PBKDF2NhanVienMatKhauBoBam;
+
 import vn.clinicmanagement.application.hr.create.CreateNhanVienBienNhan;
 import vn.clinicmanagement.application.hr.create.CreateNhanVienCommand;
 import vn.clinicmanagement.application.hr.create.CreateNhanVienHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.auth.PBKDF2MatKhauBoBam;
+import vn.clinicmanagement.application.auth.security.PBKDF2MatKhauBoBam;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.identity.NhanVien;
 
@@ -15,60 +18,60 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CreateNhanVienHandlerTest extends NhanSuHandlerTestHoTro {
     private CreateNhanVienHandler handler() {
-        return new CreateNhanVienHandler(employees, password -> "synthetic-hash",
-                authorization, auditLog, transactions);
+        return new CreateNhanVienHandler(cacNhanVienThanhVien, password -> "synthetic-hash",
+                phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);
     }
 
     @Test
     void createsEmployeeAndAuditsWithoutPersistingPlaintextPassword() {
-        char[] originalPassword = "synthetic-password".toCharArray();
-        CreateNhanVienCommand command = new CreateNhanVienCommand(7, "NV-NEW", "Tran", "Synthetic",
-                "0000000000", "synthetic@example.test", 3, "New.User", originalPassword);
+        char[] banGocMatKhau = "synthetic-password".toCharArray();
+        CreateNhanVienCommand lenh = new CreateNhanVienCommand(7, "NV-NEW", "Tran", "Synthetic",
+                "0000000000", "synthetic@example.test", 3, "New.User", banGocMatKhau);
 
-        KetQua<CreateNhanVienBienNhan> result = handler().handle(command);
+        KetQua<CreateNhanVienBienNhan> ketQua = handler().handle(lenh);
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, employees.getAll().size());
-        NhanVien saved = employees.getAll().get(0);
-        assertEquals("new.user", saved.getUsername());
-        assertEquals("synthetic-hash", saved.getPasswordHash());
-        assertFalse(Arrays.equals(command.passwordCopy(), "synthetic-password".toCharArray()));
-        assertEquals(NhanSuKiemToanHanhDong.USER_CREATED, audits.get(0).action());
-        assertEquals(saved.getId(), result.valueOrThrow().employeeId());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, cacNhanVienThanhVien.getAll().size());
+        NhanVien daLuu = cacNhanVienThanhVien.getAll().get(0);
+        assertEquals("new.user", daLuu.getUsername());
+        assertEquals("synthetic-hash", daLuu.getPasswordHash());
+        assertFalse(Arrays.equals(lenh.passwordCopy(), "synthetic-password".toCharArray()));
+        assertEquals(NhanSuKiemToanHanhDong.USER_CREATED, cacKiemToan.get(0).hanhDong());
+        assertEquals(daLuu.getId(), ketQua.valueOrThrow().idNhanVien());
     }
 
     @Test
     void rejectsDuplicateEmployeeCodeAndUsername() {
-        employees.add(employee(1, "NV-1", "existing", true));
-        CreateNhanVienCommand duplicateCode = new CreateNhanVienCommand(7, "NV-1", "Tran", "A",
+        cacNhanVienThanhVien.add(employee(1, "NV-1", "existing", true));
+        CreateNhanVienCommand maTrung = new CreateNhanVienCommand(7, "NV-1", "Tran", "A",
                 "", null, null, "different", "pass".toCharArray());
-        CreateNhanVienCommand duplicateUsername = new CreateNhanVienCommand(7, "NV-2", "Tran", "B",
+        CreateNhanVienCommand trungTenNguoiDung = new CreateNhanVienCommand(7, "NV-2", "Tran", "B",
                 "", null, null, "EXISTING", "pass".toCharArray());
 
-        assertEquals("HR_DUPLICATE_EMPLOYEE_CODE", handler().handle(duplicateCode)
-                .getError().orElseThrow().code());
-        assertEquals("HR_DUPLICATE_USERNAME", handler().handle(duplicateUsername)
-                .getError().orElseThrow().code());
-        assertEquals(1, employees.getAll().size());
-        assertTrue(audits.isEmpty());
+        assertEquals("HR_DUPLICATE_EMPLOYEE_CODE", handler().handle(maTrung)
+                .getError().orElseThrow().ma());
+        assertEquals("HR_DUPLICATE_USERNAME", handler().handle(trungTenNguoiDung)
+                .getError().orElseThrow().ma());
+        assertEquals(1, cacNhanVienThanhVien.getAll().size());
+        assertTrue(cacKiemToan.isEmpty());
     }
 
     @Test
     void deniesUnauthorisedCreate() {
-        authorized = false;
-        CreateNhanVienCommand command = new CreateNhanVienCommand(7, "NV-NEW", "Tran", "A",
+        daCapQuyenThanhVien = false;
+        CreateNhanVienCommand lenh = new CreateNhanVienCommand(7, "NV-NEW", "Tran", "A",
                 "", null, null, "new", "pass".toCharArray());
 
-        assertEquals("HR_FORBIDDEN", handler().handle(command).getError().orElseThrow().code());
-        assertTrue(employees.getAll().isEmpty());
-        assertTrue(audits.isEmpty());
+        assertEquals("HR_FORBIDDEN", handler().handle(lenh).getError().orElseThrow().ma());
+        assertTrue(cacNhanVienThanhVien.getAll().isEmpty());
+        assertTrue(cacKiemToan.isEmpty());
     }
 
     @Test
     void createsPasswordHashCompatibleWithAuthenticationVerifier() {
-        char[] password = "synthetic-password".toCharArray();
-        String encoded = new PBKDF2NhanVienMatKhauBoBam().hash(password);
+        char[] matKhau = "synthetic-password".toCharArray();
+        String encoded = new PBKDF2NhanVienMatKhauBoBam().hash(matKhau);
 
-        assertTrue(new PBKDF2MatKhauBoBam().verify(password, encoded));
+        assertTrue(new PBKDF2MatKhauBoBam().verify(matKhau, encoded));
     }
 }

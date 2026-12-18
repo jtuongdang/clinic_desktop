@@ -1,23 +1,23 @@
 package vn.clinicmanagement.desktop.modules.examination.components;
 
-import vn.clinicmanagement.desktop.modules.examination.components.tabs.DonThuocYeuCauTheDesktop;
-import vn.clinicmanagement.desktop.modules.examination.components.tabs.VatTuYeuCauTheDesktop;
+import vn.clinicmanagement.desktop.modules.examination.components.tabs.KhamBenhThuocThe;
+import vn.clinicmanagement.desktop.modules.examination.components.tabs.KhamBenhVatTuThe;
 
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ReopenYTeRecordDesktop.ReopenRecordRequest;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.MoLaiBenhAnBieuMau.ReopenRecordRequest;
 
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ReopenYTeRecordDesktop;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.MoLaiBenhAnBieuMau;
 
-import vn.clinicmanagement.desktop.modules.examination.components.dialogs.YTeVatTuYeuCauDesktop;
+import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ChiDinhVatTuYTeBieuMau;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.prescription.DonThuocDuLieu;
-import vn.clinicmanagement.application.prescription.DonThuocMatHangDuLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.prescription.DonThuocDTO;
+import vn.clinicmanagement.application.prescription.DonThuocMatHangDTO;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.AdminPatientItem;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.inventory.MatHang;
@@ -69,201 +69,201 @@ class VatTuVaReopenKetNoiTest {
     }
 
     @Test
-    @DisplayName("VatTuYeuCauTheDesktop: Khởi tạo và nạp phiếu vật tư thật từ DonThuocDuLieu")
+    @DisplayName("KhamBenhVatTuThe: Khởi tạo và nạp phiếu vật tư thật từ DonThuocDTO")
     void testSuppliesOrderTabPanelPatientAndRealDataBinding() {
-        AdminPatientItem patient = createTestPatient();
-        VatTuYeuCauTheDesktop panel = new VatTuYeuCauTheDesktop(patient);
-        panel.setSuppressDialogs(true);
+        AdminPatientItem benhNhan = createTestPatient();
+        KhamBenhVatTuThe bangDieuKhien = new KhamBenhVatTuThe(benhNhan);
+        bangDieuKhien.setSuppressDialogs(true);
 
-        AtomicInteger supplyCount = new AtomicInteger(-1);
-        panel.setOnSupplyCountChanged(supplyCount::set);
+        AtomicInteger soLuongVatTu = new AtomicInteger(-1);
+        bangDieuKhien.setOnSupplyCountChanged(soLuongVatTu::set);
 
-        assertNotNull(panel.getTableModel());
-        assertNotNull(panel.getSuppliesTable());
-        assertEquals("K29-Viêm dạ dày tá tràng", panel.getLblChanDoan().getText());
-        assertEquals(patient, panel.getPatient());
+        assertNotNull(bangDieuKhien.getTableModel());
+        assertNotNull(bangDieuKhien.getSuppliesTable());
+        assertEquals("K29-Viêm dạ dày tá tràng", bangDieuKhien.getLblChanDoan().getText());
+        assertEquals(benhNhan, bangDieuKhien.getPatient());
 
         // Phiếu thuốc thông thường không được hiển thị ở tab Vật Tư
-        DonThuocDuLieu rxDrugOnly = new DonThuocDuLieu(
+        DonThuocDTO donThuocThuocDuyNhat = new DonThuocDTO(
                 90, 105, 2, "BS. Nguyễn Văn A", 1, 1,
                 TrangThaiDonThuoc.TAM, LocalDateTime.of(2026, 11, 18, 15, 5),
                 "Kê đơn từ bàn khám", "", new BigDecimal("7500"),
-                List.of(new DonThuocMatHangDuLieu(
+                List.of(new DonThuocMatHangDTO(
                         1, 1, "THUOC001", "Lactulose 10g", "Gói",
                         BigDecimal.ONE, BigDecimal.ZERO, new BigDecimal("7500"), new BigDecimal("7500"),
                         "Uống", "1 gói", "", 1, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, "",
                         LoaiMatHang.THUOC)));
 
         // Phiếu vật tư y tế phải hiển thị ở tab Vật Tư
-        DonThuocDuLieu rxSupply = new DonThuocDuLieu(
+        DonThuocDTO donThuocVatTu = new DonThuocDTO(
                 91, 105, 2, "BS. Nguyễn Văn A", 1, 4,
                 TrangThaiDonThuoc.TAM, LocalDateTime.of(2026, 11, 18, 15, 10),
                 "[VAT_TU] Chỉ định vật tư y tế từ bàn khám", "", new BigDecimal("1470"),
-                List.of(new DonThuocMatHangDuLieu(
+                List.of(new DonThuocMatHangDTO(
                         2, 16, "VT001", "Bơm tiêm sử dụng một lần 5ml (Vinahankook)", "Cái",
                         new BigDecimal("2"), BigDecimal.ZERO, new BigDecimal("735"), new BigDecimal("1470"),
                         "Vật tư y tế", "Số lượng 2 Cái", "", 1, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                         "Xuất từ Kho Vật Tư Y Tế", LoaiMatHang.VAT_TU)));
 
-        panel.applyLoadedSupplyOrders(List.of(rxDrugOnly, rxSupply));
+        bangDieuKhien.applyLoadedSupplyOrders(List.of(donThuocThuocDuyNhat, donThuocVatTu));
 
-        assertEquals(1, supplyCount.get());
-        assertEquals("VT-91", panel.getLblMaPhieu().getText());
-        assertEquals("VT001", panel.getTableModel().getValueAt(0, 1));
-        assertTrue(panel.getTableModel().getValueAt(0, 2).toString().contains("Bơm tiêm sử dụng một lần 5ml"));
-        assertEquals("2", panel.getTableModel().getValueAt(0, 4));
-        assertDoesNotThrow(panel::executePrint);
+        assertEquals(1, soLuongVatTu.get());
+        assertEquals("VT-91", bangDieuKhien.getLblMaPhieu().getText());
+        assertEquals("VT001", bangDieuKhien.getTableModel().getValueAt(0, 1));
+        assertTrue(bangDieuKhien.getTableModel().getValueAt(0, 2).toString().contains("Bơm tiêm sử dụng một lần 5ml"));
+        assertEquals("2", bangDieuKhien.getTableModel().getValueAt(0, 4));
+        assertDoesNotThrow(bangDieuKhien::executePrint);
 
-        // Ngược lại, DonThuocYeuCauTheDesktop phải lọc bỏ phiếu VAT_TU
-        DonThuocYeuCauTheDesktop drugTab = new DonThuocYeuCauTheDesktop(KhamBenhCompositionRoot.createDefault());
-        AtomicInteger drugCount = new AtomicInteger(-1);
-        drugTab.setOnPrescriptionCountChanged(drugCount::set);
-        drugTab.applyLoadedPrescriptions(List.of(rxDrugOnly, rxSupply));
-        assertEquals(1, drugCount.get());
+        // Ngược lại, KhamBenhThuocThe phải lọc bỏ phiếu VAT_TU
+        KhamBenhThuocThe theThuoc = new KhamBenhThuocThe(KhamBenhCompositionRoot.createDefault());
+        AtomicInteger soLuongThuoc = new AtomicInteger(-1);
+        theThuoc.setOnPrescriptionCountChanged(soLuongThuoc::set);
+        theThuoc.applyLoadedPrescriptions(List.of(donThuocThuocDuyNhat, donThuocVatTu));
+        assertEquals(1, soLuongThuoc.get());
     }
 
     @Test
-    @DisplayName("VatTuYeuCauTheDesktop: Hủy phiếu cập nhật trạng thái và dòng bảng")
+    @DisplayName("KhamBenhVatTuThe: Hủy phiếu cập nhật trạng thái và dòng bảng")
     void testSuppliesOrderTabPanelCancelFlow() {
-        AdminPatientItem patient = createTestPatient();
-        VatTuYeuCauTheDesktop panel = new VatTuYeuCauTheDesktop(patient);
-        panel.setSuppressDialogs(true);
+        AdminPatientItem benhNhan = createTestPatient();
+        KhamBenhVatTuThe bangDieuKhien = new KhamBenhVatTuThe(benhNhan);
+        bangDieuKhien.setSuppressDialogs(true);
 
-        List<Object[]> rows = new java.util.ArrayList<>();
-        rows.add(new Object[]{"1", "VT001", "Bơm tiêm sử dụng một lần 5ml", "Cái", "2"});
-        panel.setSupplies(rows);
+        List<Object[]> cacDong = new java.util.ArrayList<>();
+        cacDong.add(new Object[]{"1", "VT001", "Bơm tiêm sử dụng một lần 5ml", "Cái", "2"});
+        bangDieuKhien.setSupplies(cacDong);
 
-        assertFalse(panel.isCancelled());
-        panel.executeCancel();
+        assertFalse(bangDieuKhien.isCancelled());
+        bangDieuKhien.executeCancel();
 
-        assertTrue(panel.isCancelled());
-        assertTrue(panel.getLblTrangThai().getText().contains("ĐÃ HỦY PHIẾU"));
+        assertTrue(bangDieuKhien.isCancelled());
+        assertTrue(bangDieuKhien.getLblTrangThai().getText().contains("ĐÃ HỦY PHIẾU"));
 
-        DefaultTableModel model = panel.getTableModel();
-        String itemCol = (String) model.getValueAt(0, 2);
-        assertTrue(itemCol.contains("[Đã hủy]"), "Dòng vật tư phải có nhãn [Đã hủy]");
+        DefaultTableModel moHinh = bangDieuKhien.getTableModel();
+        String phanTuCot = (String) moHinh.getValueAt(0, 2);
+        assertTrue(phanTuCot.contains("[Đã hủy]"), "Dòng vật tư phải có nhãn [Đã hủy]");
     }
 
     @Test
-    @DisplayName("YTeVatTuYeuCauDesktop: Nạp danh mục VAT_TU từ IKhoRepository, thêm nháp và tạo PrescribeThuocCommand")
+    @DisplayName("ChiDinhVatTuYTeBieuMau: Nạp danh mục VAT_TU từ IKhoRepository, thêm nháp và tạo PrescribeThuocCommand")
     void testMedicalSuppliesOrderPanelCatalogDraftAndCommand() {
-        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
-        MatHang syringe = new MatHang();
-        syringe.setId(16);
-        syringe.setMaItem("VT001");
-        syringe.setTenItem("Bơm tiêm sử dụng một lần 5ml (Vinahankook)");
-        syringe.setLoaiItem(LoaiMatHang.VAT_TU);
-        syringe.setHoatChat("Vật tư tiêu hao");
-        syringe.setDonViCoBan("Cái");
-        syringe.setGiaBanMacDinh(new BigDecimal("735"));
-        syringe.setHoatDong(true);
+        KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
+        MatHang ongTiem = new MatHang();
+        ongTiem.setId(16);
+        ongTiem.setMaItem("VT001");
+        ongTiem.setTenItem("Bơm tiêm sử dụng một lần 5ml (Vinahankook)");
+        ongTiem.setLoaiItem(LoaiMatHang.VAT_TU);
+        ongTiem.setHoatChat("Vật tư tiêu hao");
+        ongTiem.setDonViCoBan("Cái");
+        ongTiem.setGiaBanMacDinh(new BigDecimal("735"));
+        ongTiem.setHoatDong(true);
         TonKho tk = new TonKho();
         tk.setId(10);
         tk.setMaKho(4);
         tk.setMaItem(16);
         tk.setSoLuongTon(new BigDecimal("1000"));
         tk.setHanSuDung(LocalDate.of(2028, 12, 31));
-        syringe.setTonKhos(List.of(tk));
-        services.inventoryRepository().saveItem(syringe);
+        ongTiem.setTonKhos(List.of(tk));
+        cacDichVu.inventoryRepository().saveItem(ongTiem);
 
         // Thuốc không được hiển thị trong danh mục Vật Tư
-        MatHang drug = new MatHang();
-        drug.setId(1);
-        drug.setMaItem("THUOC001");
-        drug.setTenItem("Paracetamol 500mg");
-        drug.setLoaiItem(LoaiMatHang.THUOC);
-        drug.setDonViCoBan("Viên");
-        drug.setGiaBanMacDinh(new BigDecimal("1000"));
-        drug.setHoatDong(true);
-        services.inventoryRepository().saveItem(drug);
+        MatHang thuoc = new MatHang();
+        thuoc.setId(1);
+        thuoc.setMaItem("THUOC001");
+        thuoc.setTenItem("Paracetamol 500mg");
+        thuoc.setLoaiItem(LoaiMatHang.THUOC);
+        thuoc.setDonViCoBan("Viên");
+        thuoc.setGiaBanMacDinh(new BigDecimal("1000"));
+        thuoc.setHoatDong(true);
+        cacDichVu.inventoryRepository().saveItem(thuoc);
 
-        AdminPatientItem patient = createTestPatient();
-        YTeVatTuYeuCauDesktop orderPanel = new YTeVatTuYeuCauDesktop(() -> {}, services);
-        orderPanel.setSuppressDialogs(true);
-        orderPanel.setVisitContext(105, 2, 1);
-        orderPanel.setPatient(patient);
+        AdminPatientItem benhNhan = createTestPatient();
+        ChiDinhVatTuYTeBieuMau bangDieuKhienChiDinh = new ChiDinhVatTuYTeBieuMau(() -> {}, cacDichVu);
+        bangDieuKhienChiDinh.setSuppressDialogs(true);
+        bangDieuKhienChiDinh.setVisitContext(105, 2, 1);
+        bangDieuKhienChiDinh.setPatient(benhNhan);
 
-        assertEquals(1, orderPanel.getAllSupplies().size());
-        assertEquals("VT001", orderPanel.getAllSupplies().get(0).code());
-        assertFalse(orderPanel.getTxtStore().getText().equals("Cái"), "Ô Tên kho không được hiển thị nhầm đơn vị Cái");
+        assertEquals(1, bangDieuKhienChiDinh.getAllSupplies().size());
+        assertEquals("VT001", bangDieuKhienChiDinh.getAllSupplies().get(0).code());
+        assertFalse(bangDieuKhienChiDinh.getTxtStore().getText().equals("Cái"), "Ô Tên kho không được hiển thị nhầm đơn vị Cái");
 
-        orderPanel.getTxtQty().setText("3");
-        orderPanel.confirmSupplyDraft(orderPanel.getAllSupplies().get(0), new BigDecimal("3"));
+        bangDieuKhienChiDinh.getTxtQty().setText("3");
+        bangDieuKhienChiDinh.confirmSupplyDraft(bangDieuKhienChiDinh.getAllSupplies().get(0), new BigDecimal("3"));
 
-        assertEquals(1, orderPanel.getDraftSupplyItems().size());
-        assertEquals("2,205", orderPanel.getLblTotalCostVal().getText());
+        assertEquals(1, bangDieuKhienChiDinh.getDraftSupplyItems().size());
+        assertEquals("2,205", bangDieuKhienChiDinh.getLblTotalCostVal().getText());
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(2, 1, "DOCTOR", 1, 1, UUID.randomUUID());
-        PrescribeThuocCommand cmd = orderPanel.buildPrescribeCommand(auth);
+        PrescribeThuocCommand cmd = bangDieuKhienChiDinh.buildPrescribeCommand(auth);
 
-        assertNotNull(orderPanel.getBtnClose());
-        assertEquals(" Đóng", orderPanel.getBtnClose().getText());
-        assertEquals(105, cmd.visitId());
-        assertEquals(4, cmd.warehouseId());
+        assertNotNull(bangDieuKhienChiDinh.getBtnClose());
+        assertEquals(" Đóng", bangDieuKhienChiDinh.getBtnClose().getText());
+        assertEquals(105, cmd.idLuotKham());
+        assertEquals(4, cmd.idKho());
         assertTrue(cmd.ghiChu().startsWith("[VAT_TU]"));
-        assertEquals(1, cmd.items().size());
-        assertEquals(16, cmd.items().get(0).itemId());
-        assertEquals(0, cmd.items().get(0).soLuongKe().compareTo(new BigDecimal("3")));
+        assertEquals(1, cmd.cacMatHang().size());
+        assertEquals(16, cmd.cacMatHang().get(0).idMatHang());
+        assertEquals(0, cmd.cacMatHang().get(0).soLuongKe().compareTo(new BigDecimal("3")));
 
-        AtomicBoolean closed = new AtomicBoolean(false);
-        YTeVatTuYeuCauDesktop closeOrderPanel = new YTeVatTuYeuCauDesktop(() -> closed.set(true), services);
-        closeOrderPanel.setSuppressDialogs(true);
-        closeOrderPanel.getBtnClose().doClick();
-        assertTrue(closed.get(), "Bấm Đóng phải quay lại màn hình Khám Bệnh mà không cần lưu");
+        AtomicBoolean daDong = new AtomicBoolean(false);
+        ChiDinhVatTuYTeBieuMau bangDieuKhienDongChiDinh = new ChiDinhVatTuYTeBieuMau(() -> daDong.set(true), cacDichVu);
+        bangDieuKhienDongChiDinh.setSuppressDialogs(true);
+        bangDieuKhienDongChiDinh.getBtnClose().doClick();
+        assertTrue(daDong.get(), "Bấm Đóng phải quay lại màn hình Khám Bệnh mà không cần lưu");
     }
 
     @Test
-    @DisplayName("Đấu nối callback nội bộ giữa YTeVatTuYeuCauDesktop và VatTuYeuCauTheDesktop")
+    @DisplayName("Đấu nối callback nội bộ giữa ChiDinhVatTuYTeBieuMau và KhamBenhVatTuThe")
     void testSuppliesWiringEndToEndFallback() {
-        AdminPatientItem patient = createTestPatient();
-        VatTuYeuCauTheDesktop tabPanel = new VatTuYeuCauTheDesktop(patient);
-        tabPanel.setSuppressDialogs(true);
+        AdminPatientItem benhNhan = createTestPatient();
+        KhamBenhVatTuThe bangDieuKhienThe = new KhamBenhVatTuThe(benhNhan);
+        bangDieuKhienThe.setSuppressDialogs(true);
 
-        YTeVatTuYeuCauDesktop orderPanel = new YTeVatTuYeuCauDesktop();
-        orderPanel.setSuppressDialogs(true);
-        orderPanel.setPatient(patient);
-        orderPanel.loadSupplyCatalogItems(List.of(
-                new YTeVatTuYeuCauDesktop.SupplyCatalogItem(
+        ChiDinhVatTuYTeBieuMau bangDieuKhienChiDinh = new ChiDinhVatTuYTeBieuMau();
+        bangDieuKhienChiDinh.setSuppressDialogs(true);
+        bangDieuKhienChiDinh.setPatient(benhNhan);
+        bangDieuKhienChiDinh.loadSupplyCatalogItems(List.of(
+                new ChiDinhVatTuYTeBieuMau.SupplyCatalogItem(
                         16, "VT001", "Bơm tiêm sử dụng một lần 5ml", "Cái", "Vật tư tiêu hao",
                         4, "Kho Vật Tư Y Tế", new BigDecimal("1000"), new BigDecimal("735"))));
-        orderPanel.setOnSuppliesSavedCallback(tabPanel::setSupplies);
+        bangDieuKhienChiDinh.setOnSuppliesSavedCallback(bangDieuKhienThe::setSupplies);
 
-        orderPanel.confirmSupplyDraft(orderPanel.getAllSupplies().get(0), new BigDecimal("2"));
-        orderPanel.executeSave();
+        bangDieuKhienChiDinh.confirmSupplyDraft(bangDieuKhienChiDinh.getAllSupplies().get(0), new BigDecimal("2"));
+        bangDieuKhienChiDinh.executeSave();
 
-        assertFalse(tabPanel.isCancelled());
-        DefaultTableModel tabModel = tabPanel.getTableModel();
-        assertEquals("VT001", tabModel.getValueAt(0, 1));
-        assertTrue(tabModel.getValueAt(0, 2).toString().contains("Bơm tiêm sử dụng một lần 5ml"));
-        assertEquals("2", tabModel.getValueAt(0, 4));
+        assertFalse(bangDieuKhienThe.isCancelled());
+        DefaultTableModel moHinhThe = bangDieuKhienThe.getTableModel();
+        assertEquals("VT001", moHinhThe.getValueAt(0, 1));
+        assertTrue(moHinhThe.getValueAt(0, 2).toString().contains("Bơm tiêm sử dụng một lần 5ml"));
+        assertEquals("2", moHinhThe.getValueAt(0, 4));
     }
 
     @Test
     @DisplayName("ReopenMedicalRecordPanel: Kiểm tra xác thực lý do và kích hoạt mở bệnh án")
     void testReopenMedicalRecordPanelFlow() {
-        AdminPatientItem patient = createTestPatient();
-        AtomicReference<ReopenRecordRequest> requestRef = new AtomicReference<>();
-        AtomicBoolean closedRef = new AtomicBoolean(false);
+        AdminPatientItem benhNhan = createTestPatient();
+        AtomicReference<ReopenRecordRequest> yeuCauThamChieu = new AtomicReference<>();
+        AtomicBoolean daDongThamChieu = new AtomicBoolean(false);
 
-        ReopenYTeRecordDesktop reopenPanel = new ReopenYTeRecordDesktop(
-                patient,
-                requestRef::set,
-                () -> closedRef.set(true)
+        MoLaiBenhAnBieuMau bangDieuKhienMoLai = new MoLaiBenhAnBieuMau(
+                benhNhan,
+                yeuCauThamChieu::set,
+                () -> daDongThamChieu.set(true)
         );
-        reopenPanel.setSuppressDialogs(true);
+        bangDieuKhienMoLai.setSuppressDialogs(true);
 
-        reopenPanel.getTxtReason().setText("");
-        reopenPanel.executeSave();
-        assertNull(requestRef.get(), "Không được kích hoạt callback khi lý do trống");
-        assertFalse(closedRef.get());
+        bangDieuKhienMoLai.getTxtReason().setText("");
+        bangDieuKhienMoLai.executeSave();
+        assertNull(yeuCauThamChieu.get(), "Không được kích hoạt callback khi lý do trống");
+        assertFalse(daDongThamChieu.get());
 
-        reopenPanel.getTxtReason().setText("Bác sĩ yêu cầu bổ sung kết quả xét nghiệm");
-        reopenPanel.executeSave();
+        bangDieuKhienMoLai.getTxtReason().setText("Bác sĩ yêu cầu bổ sung kết quả xét nghiệm");
+        bangDieuKhienMoLai.executeSave();
 
-        assertNotNull(requestRef.get(), "Callback phải nhận được request");
-        assertEquals("22001122", requestRef.get().patientCode);
-        assertEquals("NGUYỄN VĂN AN", requestRef.get().patientName);
-        assertEquals("Bác sĩ yêu cầu bổ sung kết quả xét nghiệm", requestRef.get().reason);
-        assertTrue(closedRef.get(), "Hộp thoại phải được đóng lại sau khi lưu thành công");
+        assertNotNull(yeuCauThamChieu.get(), "Callback phải nhận được request");
+        assertEquals("22001122", yeuCauThamChieu.get().maBenhNhanThanhVien);
+        assertEquals("NGUYỄN VĂN AN", yeuCauThamChieu.get().tenBenhNhanThanhVien);
+        assertEquals("Bác sĩ yêu cầu bổ sung kết quả xét nghiệm", yeuCauThamChieu.get().lyDoThanhVien);
+        assertTrue(daDongThamChieu.get(), "Hộp thoại phải được đóng lại sau khi lưu thành công");
     }
 }

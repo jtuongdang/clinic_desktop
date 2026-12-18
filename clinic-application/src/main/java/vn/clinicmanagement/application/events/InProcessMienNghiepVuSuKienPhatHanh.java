@@ -15,7 +15,7 @@ import java.util.function.Consumer;
  * Phát sự kiện miền đồng bộ tới các handler đã đăng ký đúng lớp sự kiện. Đăng ký chỉ thuộc publisher hiện tại và được thực hiện theo thứ tự đăng ký.
  */
 public final class InProcessMienNghiepVuSuKienPhatHanh implements IMienNghiepVuSuKienPhatHanh {
-    private final Map<Class<? extends IMienNghiepVuSuKien>, List<Consumer<IMienNghiepVuSuKien>>> handlersByEventType =
+    private final Map<Class<? extends IMienNghiepVuSuKien>, List<Consumer<IMienNghiepVuSuKien>>> loaiCacBoXuLyTheoSuKien =
             new HashMap<>();
 
     /**
@@ -27,7 +27,7 @@ public final class InProcessMienNghiepVuSuKienPhatHanh implements IMienNghiepVuS
         Objects.requireNonNull(eventType, "eventType must not be null");
         Objects.requireNonNull(handler, "handler must not be null");
 
-        handlersByEventType.computeIfAbsent(eventType, ignored -> new ArrayList<>())
+        loaiCacBoXuLyTheoSuKien.computeIfAbsent(eventType, ignored -> new ArrayList<>())
                 .add(event -> handler.handle(eventType.cast(event)));
     }
 
@@ -38,13 +38,13 @@ public final class InProcessMienNghiepVuSuKienPhatHanh implements IMienNghiepVuS
     public void publish(IMienNghiepVuSuKien event) {
         Objects.requireNonNull(event, "event must not be null");
 
-        List<Consumer<IMienNghiepVuSuKien>> handlers = handlersByEventType.get(event.getClass());
-        if (handlers == null) {
+        List<Consumer<IMienNghiepVuSuKien>> cacBoXuLy = loaiCacBoXuLyTheoSuKien.get(event.getClass());
+        if (cacBoXuLy == null) {
             return;
         }
 
-        for (Consumer<IMienNghiepVuSuKien> handler : handlers) {
-            handler.accept(event);
+        for (Consumer<IMienNghiepVuSuKien> boXuLy : cacBoXuLy) {
+            boXuLy.accept(event);
         }
     }
 }

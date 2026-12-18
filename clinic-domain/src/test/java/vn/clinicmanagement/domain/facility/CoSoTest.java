@@ -20,73 +20,73 @@ class CoSoTest {
 
     @Test
     void initializesDefaultsAndEmptyDepartmentCollection() {
-        CoSo facility = new CoSo();
+        CoSo coSo = new CoSo();
 
-        assertInstanceOf(IAggregateRoot.class, facility);
-        assertEquals("", facility.getTenCoSo());
-        assertEquals("", facility.getDiaChi());
-        assertEquals("", facility.getDienThoai());
-        assertNull(facility.getEmail());
-        assertEquals(LoaiCoSo.PHONG_KHAM_DA_KHOA, facility.getLoaiCoSo());
-        assertTrue(facility.isHoatDong());
-        assertNotNull(facility.getKhoas());
-        assertTrue(facility.getKhoas().isEmpty());
-        assertFalse(facility.isDeleted());
-        assertNotNull(facility.getCreatedAt());
+        assertInstanceOf(IAggregateRoot.class, coSo);
+        assertEquals("", coSo.getTenCoSo());
+        assertEquals("", coSo.getDiaChi());
+        assertEquals("", coSo.getDienThoai());
+        assertNull(coSo.getEmail());
+        assertEquals(LoaiCoSo.PHONG_KHAM_DA_KHOA, coSo.getLoaiCoSo());
+        assertTrue(coSo.isHoatDong());
+        assertNotNull(coSo.getKhoas());
+        assertTrue(coSo.getKhoas().isEmpty());
+        assertFalse(coSo.isDeleted());
+        assertNotNull(coSo.getCreatedAt());
     }
 
     @Test
     void exposesFacilityPropertiesAndDepartmentCollectionThroughGettersAndSetters() {
-        CoSo facility = new CoSo();
-        Khoa department = new Khoa();
-        List<Khoa> departments = new ArrayList<>(List.of(department));
+        CoSo coSo = new CoSo();
+        Khoa khoa = new Khoa();
+        List<Khoa> cacKhoa = new ArrayList<>(List.of(khoa));
 
-        facility.setId(31);
-        facility.setTenCoSo("Phòng khám mẫu");
-        facility.setDiaChi("Đường Tổng hợp");
-        facility.setDienThoai("0281234567");
-        facility.setEmail("clinic@example.test");
-        facility.setLoaiCoSo(LoaiCoSo.PHONG_KHAM_DA_KHOA);
-        facility.setHoatDong(false);
-        facility.setKhoas(departments);
+        coSo.setId(31);
+        coSo.setTenCoSo("Phòng khám mẫu");
+        coSo.setDiaChi("Đường Tổng hợp");
+        coSo.setDienThoai("0281234567");
+        coSo.setEmail("clinic@example.test");
+        coSo.setLoaiCoSo(LoaiCoSo.PHONG_KHAM_DA_KHOA);
+        coSo.setHoatDong(false);
+        coSo.setKhoas(cacKhoa);
 
-        assertEquals(31, facility.getId());
-        assertEquals("Phòng khám mẫu", facility.getTenCoSo());
-        assertEquals("Đường Tổng hợp", facility.getDiaChi());
-        assertEquals("0281234567", facility.getDienThoai());
-        assertEquals("clinic@example.test", facility.getEmail());
-        assertEquals(LoaiCoSo.PHONG_KHAM_DA_KHOA, facility.getLoaiCoSo());
-        assertFalse(facility.isHoatDong());
-        assertEquals(departments, facility.getKhoas());
-        assertEquals(department, facility.getKhoas().get(0));
+        assertEquals(31, coSo.getId());
+        assertEquals("Phòng khám mẫu", coSo.getTenCoSo());
+        assertEquals("Đường Tổng hợp", coSo.getDiaChi());
+        assertEquals("0281234567", coSo.getDienThoai());
+        assertEquals("clinic@example.test", coSo.getEmail());
+        assertEquals(LoaiCoSo.PHONG_KHAM_DA_KHOA, coSo.getLoaiCoSo());
+        assertFalse(coSo.isHoatDong());
+        assertEquals(cacKhoa, coSo.getKhoas());
+        assertEquals(khoa, coSo.getKhoas().get(0));
 
-        facility.setEmail(null);
-        facility.setKhoas(null);
-        assertNull(facility.getEmail());
-        assertNull(facility.getKhoas());
+        coSo.setEmail(null);
+        coSo.setKhoas(null);
+        assertNull(coSo.getEmail());
+        assertNull(coSo.getKhoas());
     }
 
     @Test
     void supportsUpdateSoftDeleteAndRestoreLifecycleAndValidatesActors() {
-        CoSo facility = new CoSo();
-        LocalDateTime beforeUpdate = LocalDateTime.now();
+        CoSo coSo = new CoSo();
+        LocalDateTime truocCapNhat = LocalDateTime.now();
 
-        facility.markAsUpdated(61);
+        coSo.markAsUpdated(61);
 
-        assertEquals(61, facility.getUpdatedBy());
-        assertNotNull(facility.getUpdatedAt());
-        assertFalse(facility.getUpdatedAt().isBefore(beforeUpdate));
-        assertThrows(IllegalArgumentException.class, () -> facility.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> facility.softDelete(-1));
+        assertEquals(61, coSo.getUpdatedBy());
+        assertNotNull(coSo.getUpdatedAt());
+        assertFalse(coSo.getUpdatedAt().isBefore(truocCapNhat));
+        assertThrows(IllegalArgumentException.class, () -> coSo.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> coSo.softDelete(-1));
 
-        facility.softDelete(62);
-        assertTrue(facility.isDeleted());
-        assertEquals(62, facility.getDeletedBy());
-        assertNotNull(facility.getDeletedAt());
+        coSo.softDelete(62);
+        assertTrue(coSo.isDeleted());
+        assertEquals(62, coSo.getDeletedBy());
+        assertNotNull(coSo.getDeletedAt());
 
-        facility.restore();
-        assertFalse(facility.isDeleted());
-        assertNull(facility.getDeletedAt());
-        assertNull(facility.getDeletedBy());
+        coSo.restore();
+        assertFalse(coSo.isDeleted());
+        assertNull(coSo.getDeletedAt());
+        assertNull(coSo.getDeletedBy());
     }
 }

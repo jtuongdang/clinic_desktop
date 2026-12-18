@@ -28,11 +28,11 @@ public class BenhNhan extends BaseEntity<Integer> implements IAggregateRoot {
     private String diaChi;
     private String nguoiLienHeTen;
     private String nguoiLienHeDienThoai;
-    private String username;
-    private String passwordHash;
+    private String tenNguoiDungThanhVien;
+    private String matKhauMaBam;
 
     // Chuẩn hồ sơ hành chính Bộ Y Tế & Barcode
-    private String maBenhNhanFormat = "";
+    private String maBenhNhanDinhDang = "";
     private String ngheNghiep = "";
     private String danToc = "Kinh";
     private String quocTich = "Việt Nam";
@@ -73,35 +73,35 @@ public class BenhNhan extends BaseEntity<Integer> implements IAggregateRoot {
     public HoTen getHoTenVO() { return new HoTen(ho, ten); }
 
     public void capNhatHoTen(HoTen hoTen) {
-        HoTen safe = hoTen != null ? hoTen : HoTen.EMPTY;
-        this.ho = safe.ho() != null ? safe.ho() : "";
-        this.ten = safe.ten() != null ? safe.ten() : "";
+        HoTen hopLe = hoTen != null ? hoTen : HoTen.RONG;
+        this.ho = hopLe.ho() != null ? hopLe.ho() : "";
+        this.ten = hopLe.ten() != null ? hopLe.ten() : "";
     }
 
     public DiaChi getDiaChiVO() { return new DiaChi(soNhaThonPho, maXa, diaChi); }
 
     public void capNhatDiaChi(DiaChi diaChiVO) {
-        DiaChi safe = diaChiVO != null ? diaChiVO : DiaChi.EMPTY;
-        this.soNhaThonPho = safe.soNhaThonPho() != null ? safe.soNhaThonPho() : "";
-        this.maXa = safe.maXa();
-        this.diaChi = safe.diaChiDayDu();
+        DiaChi hopLe = diaChiVO != null ? diaChiVO : DiaChi.RONG;
+        this.soNhaThonPho = hopLe.soNhaThonPho() != null ? hopLe.soNhaThonPho() : "";
+        this.maXa = hopLe.maXa();
+        this.diaChi = hopLe.diaChiDayDu();
     }
 
     public GiayToCccd getGiayToCccd() { return new GiayToCccd(soCCCD, ngayCapCCCD, noiCapCCCD); }
 
     public void capNhatCccd(GiayToCccd cccd) {
-        GiayToCccd safe = cccd != null ? cccd : GiayToCccd.EMPTY;
-        this.soCCCD = safe.soCccd();
-        this.ngayCapCCCD = safe.ngayCap();
-        this.noiCapCCCD = safe.noiCap() != null ? safe.noiCap() : "";
+        GiayToCccd hopLe = cccd != null ? cccd : GiayToCccd.RONG;
+        this.soCCCD = hopLe.soCccd();
+        this.ngayCapCCCD = hopLe.ngayCap();
+        this.noiCapCCCD = hopLe.noiCap() != null ? hopLe.noiCap() : "";
     }
 
     public LienHeKhanCap getLienHeKhanCap() { return new LienHeKhanCap(nguoiLienHeTen, nguoiLienHeDienThoai); }
 
     public void capNhatLienHeKhanCap(LienHeKhanCap lienHe) {
-        LienHeKhanCap safe = lienHe != null ? lienHe : LienHeKhanCap.EMPTY;
-        this.nguoiLienHeTen = safe.ten();
-        this.nguoiLienHeDienThoai = safe.dienThoai();
+        LienHeKhanCap hopLe = lienHe != null ? lienHe : LienHeKhanCap.RONG;
+        this.nguoiLienHeTen = hopLe.ten();
+        this.nguoiLienHeDienThoai = hopLe.dienThoai();
     }
 
     public DienThoaiSo getDienThoaiSo() {
@@ -133,13 +133,13 @@ public class BenhNhan extends BaseEntity<Integer> implements IAggregateRoot {
     public void setNguoiLienHeTen(String nguoiLienHeTen) { this.nguoiLienHeTen = nguoiLienHeTen; }
     public String getNguoiLienHeDienThoai() { return nguoiLienHeDienThoai; }
     public void setNguoiLienHeDienThoai(String nguoiLienHeDienThoai) { this.nguoiLienHeDienThoai = nguoiLienHeDienThoai; }
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-    public String getPasswordHash() { return passwordHash; }
-    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public String getUsername() { return tenNguoiDungThanhVien; }
+    public void setUsername(String username) { this.tenNguoiDungThanhVien = username; }
+    public String getPasswordHash() { return matKhauMaBam; }
+    public void setPasswordHash(String passwordHash) { this.matKhauMaBam = passwordHash; }
 
-    public String getMaBenhNhanFormat() { return maBenhNhanFormat; }
-    public void setMaBenhNhanFormat(String maBenhNhanFormat) { this.maBenhNhanFormat = maBenhNhanFormat; }
+    public String getMaBenhNhanFormat() { return maBenhNhanDinhDang; }
+    public void setMaBenhNhanFormat(String maBenhNhanFormat) { this.maBenhNhanDinhDang = maBenhNhanFormat; }
     public String getNgheNghiep() { return ngheNghiep; }
     public void setNgheNghiep(String ngheNghiep) { this.ngheNghiep = ngheNghiep; }
     public String getDanToc() { return danToc; }

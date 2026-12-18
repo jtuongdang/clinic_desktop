@@ -39,8 +39,8 @@ public final class NgayKhoang implements Serializable {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
-        NgayKhoang dateRange = (NgayKhoang) o;
-        return Objects.equals(startDate, dateRange.startDate) && Objects.equals(endDate, dateRange.endDate);
+        NgayKhoang ngayKhoang = (NgayKhoang) o;
+        return Objects.equals(startDate, ngayKhoang.startDate) && Objects.equals(endDate, ngayKhoang.endDate);
     }
 
     @Override
@@ -48,8 +48,8 @@ public final class NgayKhoang implements Serializable {
 
     @Override
     public String toString() {
-        String start = startDate != null ? startDate.toString() : "Chưa rõ";
-        String end = endDate != null ? endDate.toString() : "Hiện tại";
-        return start + " -> " + end;
+        String batDau = startDate != null ? startDate.toString() : "Chưa rõ";
+        String ketThuc = endDate != null ? endDate.toString() : "Hiện tại";
+        return batDau + " -> " + ketThuc;
     }
 }

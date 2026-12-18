@@ -1,11 +1,11 @@
 package vn.clinicmanagement.infrastructure.persistence.service;
 
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.cls.PhamViGhiCls;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.cls.ports.PhamViGhiCls;
 import vn.clinicmanagement.application.common.KetQua;
 
-import vn.clinicmanagement.application.cls.PhieuXetNghiem;
-import vn.clinicmanagement.application.cls.PhieuXetNghiem.DongXetNghiem;
+import vn.clinicmanagement.application.cls.dto.PhieuXetNghiem;
+import vn.clinicmanagement.application.cls.dto.PhieuXetNghiem.DongXetNghiem;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
@@ -18,31 +18,31 @@ import java.util.*;
 
 /** Existing laboratory queue query shared by the two distinct screens, upgraded for V20 specimen workflow. */
 public final class XetNghiemRepository {
-    private final boolean databaseBacked;
-    private final JdbcConnectionProvider connections;
-    private final JdbcGiaoDichQuanLy transactions;
-    private final PhamViGhiCls writeScope;
+    private final boolean coCsdl;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
+    private final JdbcGiaoDichQuanLy quanLyGiaoDichThanhVien;
+    private final PhamViGhiCls phamViGhiThanhVien;
 
     public XetNghiemRepository(boolean databaseBacked, JdbcConnectionProvider connections,
                                JdbcGiaoDichQuanLy transactions, PhamViGhiCls writeScope) {
-        this.databaseBacked = databaseBacked;
-        this.connections = Objects.requireNonNull(connections);
-        this.transactions = Objects.requireNonNull(transactions);
-        this.writeScope = Objects.requireNonNull(writeScope);
+        this.coCsdl = databaseBacked;
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections);
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions);
+        this.phamViGhiThanhVien = Objects.requireNonNull(writeScope);
     }
 
     public List<PhieuXetNghiem> load(PhanQuyenNguCanh context, LocalDate start, LocalDate end, int dateTypeIdx) {
-        if (!databaseBacked || context == null || !context.isValid()) {
+        if (!coCsdl || context == null || !context.isValid()) {
             return List.of();
         }
-        String dateCol = switch (dateTypeIdx) {
+        String ngayCot = switch (dateTypeIdx) {
             case 1 -> "COALESCE(cd.thoiGianBatDauLayMau, cd.thoiGianThucHien, cd.thoiGianChiDinh)";
             case 2 -> "COALESCE(cd.thoiGianTraKetQua, cd.thoiGianChiDinh)";
             default -> "cd.thoiGianChiDinh";
         };
-        String role = context.roleCode() != null ? context.roleCode().trim() : "";
-        boolean facilityWideLab = "ADMIN".equalsIgnoreCase(role);
-        String deptClause = facilityWideLab
+        String vaiTro = context.maVaiTro() != null ? context.maVaiTro().trim() : "";
+        boolean toanCoSoXetNghiem = "ADMIN".equalsIgnoreCase(vaiTro);
+        String khoaMenhDe = toanCoSoXetNghiem
                 ? ""
                 : "AND (cd.maPhongThucHien IS NULL AND lk.maKhoa=? OR EXISTS ("
                 + "    SELECT 1 FROM dbo.PhongKham rp JOIN dbo.Khoa rk ON rk.id=rp.maKhoa "
@@ -83,105 +83,105 @@ public final class XetNghiemRepository {
                 + "             FROM dbo.ChanDoan c2 LEFT JOIN dbo.ICD icd ON icd.id = c2.maICD "
                 + "             WHERE c2.maLuotKham = lk.id AND c2.isDeleted = 0 ORDER BY c2.laChinh DESC, c2.id DESC) diag "
                 + "WHERE cd.isDeleted = 0 AND lk.isDeleted=0 AND lk.maCoSo = ? "
-                + deptClause
-                + "AND " + dateCol + " >= ? AND " + dateCol + " < ? "
+                + khoaMenhDe
+                + "AND " + ngayCot + " >= ? AND " + ngayCot + " < ? "
                 + "ORDER BY CASE WHEN cd.trangThai IN ('CHO_THUC_HIEN', 'DA_CHI_DINH') THEN 0 "
                 + "              WHEN cd.trangThai IN ('DA_LAY_MAU', 'DANG_THUC_HIEN', 'CHO_KET_QUA') THEN 1 "
                 + "              WHEN cd.trangThai = 'DA_CO_KET_QUA' THEN 2 ELSE 3 END ASC, "
                 + "cd.thoiGianChiDinh DESC, cd.id ASC";
 
-        Map<String, PhieuXetNghiem> grouped = new LinkedHashMap<>();
+        Map<String, PhieuXetNghiem> daNhom = new LinkedHashMap<>();
         try (Connection c = SqlConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+             PreparedStatement lenhTruyVan = c.prepareStatement(sql)) {
             int p = 1;
-            ps.setInt(p++, context.facilityId());
-            if (!facilityWideLab) {
-                ps.setInt(p++, context.departmentId());
-                ps.setInt(p++, context.departmentId());
+            lenhTruyVan.setInt(p++, context.idCoSo());
+            if (!toanCoSoXetNghiem) {
+                lenhTruyVan.setInt(p++, context.idKhoa());
+                lenhTruyVan.setInt(p++, context.idKhoa());
             }
-            ps.setTimestamp(p++, Timestamp.valueOf(start.atStartOfDay()));
-            ps.setTimestamp(p++, Timestamp.valueOf(end.plusDays(1).atStartOfDay()));
-            try (ResultSet rs = ps.executeQuery()) {
-                DateTimeFormatter codeDay = DateTimeFormatter.ofPattern("yyMMdd");
-                while (rs.next()) {
-                    int id = rs.getInt("id");
-                    int visitId = rs.getInt("maLuotKham");
-                    LocalDateTime ordAt = ts(rs, "thoiGianChiDinh");
-                    String dayPart = ordAt != null ? ordAt.format(codeDay) : start.format(codeDay);
-                    String dbCode = str(rs, "maPhieuChiDinh");
-                    String code = !dbCode.isEmpty() ? dbCode : ("XN" + dayPart + "." + id);
-                    String dbBar = str(rs, "soBarcode");
-                    String barcode = !dbBar.isEmpty() ? dbBar : ("H" + String.format("%05d", id));
-                    String groupKey = visitId + "::" + barcode;
+            lenhTruyVan.setTimestamp(p++, Timestamp.valueOf(start.atStartOfDay()));
+            lenhTruyVan.setTimestamp(p++, Timestamp.valueOf(end.plusDays(1).atStartOfDay()));
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                DateTimeFormatter maDay = DateTimeFormatter.ofPattern("yyMMdd");
+                while (ketQuaTruyVan.next()) {
+                    int id = ketQuaTruyVan.getInt("id");
+                    int maLuotKham2 = ketQuaTruyVan.getInt("maLuotKham");
+                    LocalDateTime ordAt = ts(ketQuaTruyVan, "thoiGianChiDinh");
+                    String dayPhan = ordAt != null ? ordAt.format(maDay) : start.format(maDay);
+                    String maDb = str(ketQuaTruyVan, "maPhieuChiDinh");
+                    String ma = !maDb.isEmpty() ? maDb : ("XN" + dayPhan + "." + id);
+                    String dbThanh = str(ketQuaTruyVan, "soBarcode");
+                    String barcode = !dbThanh.isEmpty() ? dbThanh : ("H" + String.format("%05d", id));
+                    String khoaNhom = maLuotKham2 + "::" + barcode;
 
-                    String note = str(rs, "ghiChuChiDinh");
-                    if (note.isEmpty()) note = str(rs, "ketLuan");
-                    LocalDateTime cStart = ts(rs, "thoiGianBatDauLayMau");
-                    if (cStart == null) cStart = ts(rs, "thoiGianThucHien");
-                    LocalDateTime cEnd = ts(rs, "thoiGianKetThucLayMau");
-                    LocalDateTime resAt = ts(rs, "thoiGianTraKetQua");
-                    String performer = str(rs, "tenNguoiThucHien");
-                    String collector = str(rs, "tenNguoiLayMau");
-                    TrangThaiChiDinhDichVu lineStatus = TrangThaiChiDinhDichVu.fromCode(str(rs, "trangThai"));
-                    DongXetNghiem line = new DongXetNghiem(
+                    String ghiChu = str(ketQuaTruyVan, "ghiChuChiDinh");
+                    if (ghiChu.isEmpty()) ghiChu = str(ketQuaTruyVan, "ketLuan");
+                    LocalDateTime batDauLayMau = ts(ketQuaTruyVan, "thoiGianBatDauLayMau");
+                    if (batDauLayMau == null) batDauLayMau = ts(ketQuaTruyVan, "thoiGianThucHien");
+                    LocalDateTime ketThucLayMau = ts(ketQuaTruyVan, "thoiGianKetThucLayMau");
+                    LocalDateTime resAt = ts(ketQuaTruyVan, "thoiGianTraKetQua");
+                    String nguoiThucHien = str(ketQuaTruyVan, "tenNguoiThucHien");
+                    String boThu = str(ketQuaTruyVan, "tenNguoiLayMau");
+                    TrangThaiChiDinhDichVu trangThaiDongChiTiet = TrangThaiChiDinhDichVu.fromCode(str(ketQuaTruyVan, "trangThai"));
+                    DongXetNghiem dongChiTiet = new DongXetNghiem(
                             id,
-                            str(rs, "maDichVu"),
-                            str(rs, "tenDichVu"),
-                            rs.getBigDecimal("soLuong") != null ? rs.getBigDecimal("soLuong") : BigDecimal.ONE,
-                            str(rs, "loaiBenhPham"),
-                            note,
-                            lineStatus,
-                            str(rs, "ketQua"),
-                            str(rs, "ketLuan"),
+                            str(ketQuaTruyVan, "maDichVu"),
+                            str(ketQuaTruyVan, "tenDichVu"),
+                            ketQuaTruyVan.getBigDecimal("soLuong") != null ? ketQuaTruyVan.getBigDecimal("soLuong") : BigDecimal.ONE,
+                            str(ketQuaTruyVan, "loaiBenhPham"),
+                            ghiChu,
+                            trangThaiDongChiTiet,
+                            str(ketQuaTruyVan, "ketQua"),
+                            str(ketQuaTruyVan, "ketLuan"),
                             resAt,
-                            performer);
+                            nguoiThucHien);
 
-                    PhieuXetNghiem existing = grouped.get(groupKey);
+                    PhieuXetNghiem existing = daNhom.get(khoaNhom);
                     if (existing != null) {
-                        List<DongXetNghiem> merged = new ArrayList<>(existing.tests());
-                        merged.add(line);
-                        TrangThaiChiDinhDichVu aggStatus = aggregateStatus(merged);
-                        LocalDateTime aggCollected = existing.collectedAt() != null ? existing.collectedAt() : cStart;
-                        LocalDateTime aggCollectEnd = existing.collectEndAt() != null ? existing.collectEndAt() : cEnd;
-                        LocalDateTime aggResultAt = existing.resultAt() != null ? existing.resultAt() : resAt;
-                        String aggPerformer = !existing.performerName().isBlank() ? existing.performerName() : performer;
-                        String aggCollector = !existing.collectorName().isBlank() ? existing.collectorName() : collector;
-                        String aggResultText = !existing.resultText().isBlank() ? existing.resultText() : line.resultText();
-                        String aggConclusion = !existing.conclusionText().isBlank() ? existing.conclusionText() : line.conclusionText();
-                        grouped.put(groupKey, new PhieuXetNghiem(
-                                existing.orderId(), existing.visitId(), existing.orderCode(), existing.barcode(),
-                                existing.queueNumber(), existing.patientCode(), existing.patientName(),
-                                existing.birthDate(), existing.gender(), existing.address(), existing.subject(),
-                                existing.bhytNumber(), existing.bhytRate(), existing.bhytExpiry(),
-                                existing.treatmentType(), existing.departmentName(), existing.roomName(),
-                                existing.diagnosis(), existing.serviceName(), existing.quantity(),
-                                existing.specimenType(), existing.note(), aggStatus,
-                                existing.orderedAt(), aggCollected, aggResultAt,
-                                existing.orderedByName(), aggPerformer, aggResultText,
-                                aggConclusion, existing.collectPlace(), existing.testGroupName(),
-                                aggCollectEnd, aggCollector, existing.paid(), List.copyOf(merged)));
+                        List<DongXetNghiem> merged = new ArrayList<>(existing.xetNghiem());
+                        merged.add(dongChiTiet);
+                        TrangThaiChiDinhDichVu trangThaiTongHop = aggregateStatus(merged);
+                        LocalDateTime tongHopDaThu = existing.thoiDiemThuMau() != null ? existing.thoiDiemThuMau() : batDauLayMau;
+                        LocalDateTime tongHopThuKetThuc = existing.thoiDiemKetThucLayMau() != null ? existing.thoiDiemKetThucLayMau() : ketThucLayMau;
+                        LocalDateTime tongHopKetQuaTai = existing.thoiDiemCoKetQua() != null ? existing.thoiDiemCoKetQua() : resAt;
+                        String tongHopNguoiThucHien = !existing.tenNguoiThucHien().isBlank() ? existing.tenNguoiThucHien() : nguoiThucHien;
+                        String tongHopBoThu = !existing.tenNguoiThuMau().isBlank() ? existing.tenNguoiThuMau() : boThu;
+                        String tongHopNoiDungKetQua = !existing.ketQuaDangChu().isBlank() ? existing.ketQuaDangChu() : dongChiTiet.ketQuaDangChu();
+                        String tongHopKetLuan = !existing.ketLuanDangChu().isBlank() ? existing.ketLuanDangChu() : dongChiTiet.ketLuanDangChu();
+                        daNhom.put(khoaNhom, new PhieuXetNghiem(
+                                existing.idChiDinh(), existing.idLuotKham(), existing.maChiDinh(), existing.maVach(),
+                                existing.soThuTu(), existing.maBenhNhan(), existing.tenBenhNhan(),
+                                existing.ngaySinh(), existing.gioiTinh(), existing.diaChi(), existing.doiTuong(),
+                                existing.soTheBHYT(), existing.tyLeBHYT(), existing.ngayHetHanBHYT(),
+                                existing.loaiDieuTri(), existing.tenKhoa(), existing.tenPhong(),
+                                existing.chanDoan(), existing.tenDichVu(), existing.soLuong(),
+                                existing.loaiBenhPham(), existing.ghiChu(), trangThaiTongHop,
+                                existing.thoiDiemChiDinh(), tongHopDaThu, tongHopKetQuaTai,
+                                existing.tenNguoiChiDinh(), tongHopNguoiThucHien, tongHopNoiDungKetQua,
+                                tongHopKetLuan, existing.noiLayMau(), existing.tenNhomXetNghiem(),
+                                tongHopThuKetThuc, tongHopBoThu, existing.daThanhToan(), List.copyOf(merged)));
                     } else {
-                        grouped.put(groupKey, new PhieuXetNghiem(
-                                id, visitId, code, barcode, rs.getInt("soThuTu"),
-                                str(rs, "maBenhNhan"), str(rs, "tenBenhNhan"), date(rs, "ngaySinh"),
-                                str(rs, "gioiTinh"), str(rs, "diaChi"), str(rs, "doiTuongKham"),
-                                str(rs, "soBaoHiem"), rs.getInt("mucHuong"), date(rs, "ngayHetHan"),
-                                str(rs, "hinhThucDieuTri"), str(rs, "tenKhoa"), str(rs, "tenPhong"),
-                                str(rs, "chanDoan"), line.serviceName(), line.quantity(),
-                                line.specimenType(), line.note(), lineStatus,
-                                ordAt, cStart, resAt,
-                                str(rs, "tenBacSi"), performer,
-                                line.resultText(), line.conclusionText(),
-                                str(rs, "noiLayMau"), str(rs, "nhomDichVu"),
-                                cEnd, collector, rs.getInt("isPaid") == 1,
-                                List.of(line)));
+                        daNhom.put(khoaNhom, new PhieuXetNghiem(
+                                id, maLuotKham2, ma, barcode, ketQuaTruyVan.getInt("soThuTu"),
+                                str(ketQuaTruyVan, "maBenhNhan"), str(ketQuaTruyVan, "tenBenhNhan"), date(ketQuaTruyVan, "ngaySinh"),
+                                str(ketQuaTruyVan, "gioiTinh"), str(ketQuaTruyVan, "diaChi"), str(ketQuaTruyVan, "doiTuongKham"),
+                                str(ketQuaTruyVan, "soBaoHiem"), ketQuaTruyVan.getInt("mucHuong"), date(ketQuaTruyVan, "ngayHetHan"),
+                                str(ketQuaTruyVan, "hinhThucDieuTri"), str(ketQuaTruyVan, "tenKhoa"), str(ketQuaTruyVan, "tenPhong"),
+                                str(ketQuaTruyVan, "chanDoan"), dongChiTiet.tenDichVu(), dongChiTiet.soLuong(),
+                                dongChiTiet.loaiBenhPham(), dongChiTiet.ghiChu(), trangThaiDongChiTiet,
+                                ordAt, batDauLayMau, resAt,
+                                str(ketQuaTruyVan, "tenBacSi"), nguoiThucHien,
+                                dongChiTiet.ketQuaDangChu(), dongChiTiet.ketLuanDangChu(),
+                                str(ketQuaTruyVan, "noiLayMau"), str(ketQuaTruyVan, "nhomDichVu"),
+                                ketThucLayMau, boThu, ketQuaTruyVan.getInt("isPaid") == 1,
+                                List.of(dongChiTiet)));
                     }
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Lỗi truy vấn danh sách xét nghiệm.", ex);
         }
-        return new ArrayList<>(grouped.values());
+        return new ArrayList<>(daNhom.values());
     }
 
     public List<PhieuXetNghiem> loadCollectedForLab(PhanQuyenNguCanh context, LocalDate start, LocalDate end, int dateTypeIdx) {
@@ -191,38 +191,38 @@ public final class XetNghiemRepository {
     }
 
     private static TrangThaiChiDinhDichVu aggregateStatus(List<DongXetNghiem> lines) {
-        boolean allCancelled = true;
-        boolean allCompleted = true;
-        boolean allApprovedOrDone = true;
-        boolean anyExecuting = false;
-        boolean anyApproved = false;
-        boolean anyCollected = false;
+        boolean tatCaDaHuy = true;
+        boolean tatCaDaHoanTat = true;
+        boolean tatCaDaDuyetHoacHoanTat = true;
+        boolean batKyDangThucThi = false;
+        boolean batKyDaDuyet = false;
+        boolean batKyDaThu = false;
         for (DongXetNghiem l : lines) {
             TrangThaiChiDinhDichVu st = l.statusEnum();
             if (!st.isCancelled()) {
-                allCancelled = false;
+                tatCaDaHuy = false;
                 if (!st.isResultReleased()) {
-                    allCompleted = false;
+                    tatCaDaHoanTat = false;
                 }
                 if (!(st.isApproved() || st.isResultReleased())) {
-                    allApprovedOrDone = false;
+                    tatCaDaDuyetHoacHoanTat = false;
                 }
                 if (st.isExecuting()) {
-                    anyExecuting = true;
+                    batKyDangThucThi = true;
                 } else if (st.isApproved()) {
-                    anyApproved = true;
-                    anyCollected = true;
+                    batKyDaDuyet = true;
+                    batKyDaThu = true;
                 } else if (st.isSampleCollectedWaitingExec() || st.isResultReleased()) {
-                    anyCollected = true;
+                    batKyDaThu = true;
                 }
             }
         }
-        if (allCancelled) return TrangThaiChiDinhDichVu.DA_HUY;
-        if (allCompleted) return TrangThaiChiDinhDichVu.DA_CO_KET_QUA;
-        if (allApprovedOrDone && anyApproved) return TrangThaiChiDinhDichVu.DA_DUYET_KET_QUA;
-        if (anyExecuting) return TrangThaiChiDinhDichVu.DANG_THUC_HIEN;
-        if (anyApproved) return TrangThaiChiDinhDichVu.DA_DUYET_KET_QUA;
-        if (anyCollected) return TrangThaiChiDinhDichVu.DA_LAY_MAU;
+        if (tatCaDaHuy) return TrangThaiChiDinhDichVu.DA_HUY;
+        if (tatCaDaHoanTat) return TrangThaiChiDinhDichVu.DA_CO_KET_QUA;
+        if (tatCaDaDuyetHoacHoanTat && batKyDaDuyet) return TrangThaiChiDinhDichVu.DA_DUYET_KET_QUA;
+        if (batKyDangThucThi) return TrangThaiChiDinhDichVu.DANG_THUC_HIEN;
+        if (batKyDaDuyet) return TrangThaiChiDinhDichVu.DA_DUYET_KET_QUA;
+        if (batKyDaThu) return TrangThaiChiDinhDichVu.DA_LAY_MAU;
         return TrangThaiChiDinhDichVu.CHO_THUC_HIEN;
     }
 
@@ -256,29 +256,29 @@ public final class XetNghiemRepository {
         RELEASE("DA_CO_KET_QUA", "DA_DUYET_KET_QUA", "DA_DUYET_KET_QUA", "thoiGianTraKetQua=SYSDATETIME()"),
         REOPEN("DANG_THUC_HIEN", "DA_DUYET_KET_QUA", "DA_CO_KET_QUA", "thoiGianTraKetQua=NULL");
 
-        private final String status;
-        private final String prior;
-        private final String alternatePrior;
-        private final String dates;
+        private final String trangThaiThanhVien2;
+        private final String truocDoThanhVien;
+        private final String thayTheTruocDo;
+        private final String cacNgayThanhVien;
 
         Transition(String status, String prior, String alternatePrior, String dates) {
-            this.status = status;
-            this.prior = prior;
-            this.alternatePrior = alternatePrior;
-            this.dates = dates;
+            this.trangThaiThanhVien2 = status;
+            this.truocDoThanhVien = prior;
+            this.thayTheTruocDo = alternatePrior;
+            this.cacNgayThanhVien = dates;
         }
     }
 
     private boolean transition(PhanQuyenNguCanh context, int visitId, String barcode, int orderId,
                                Transition change) {
-        if (!databaseBacked || context == null || !context.isValid() || visitId <= 0 || orderId <= 0) return false;
-        return transactions.inTransaction(() -> {
-            if (!writeScope.canRecord(context, orderId)) {
+        if (!coCsdl || context == null || !context.isValid() || visitId <= 0 || orderId <= 0) return false;
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            if (!phamViGhiThanhVien.coQuyenGhiNhanKetQuaDichVu(context, orderId)) {
                 return KetQua.failure("AUTH_ACCESS_DENIED", "Phiếu xét nghiệm ngoài phạm vi của phiên.");
             }
-            String role = context.roleCode() != null ? context.roleCode().trim() : "";
-            boolean facilityWideLab = "ADMIN".equalsIgnoreCase(role);
-            String deptScopeClause = facilityWideLab ? "" : " AND COALESCE(p.maKhoa,v.maKhoa)=? ";
+            String vaiTro = context.maVaiTro() != null ? context.maVaiTro().trim() : "";
+            boolean toanCoSoXetNghiem = "ADMIN".equalsIgnoreCase(vaiTro);
+            String khoaPhamViMenhDe = toanCoSoXetNghiem ? "" : " AND COALESCE(p.maKhoa,v.maKhoa)=? ";
             // Barcode của chỉ định gốc xác định nhóm mẫu. Chỉ ADMIN có phạm vi toàn cơ sở; các dòng chung barcode vẫn phải thuộc khoa thực hiện.
             String sql = """
                     UPDATE o SET trangThai=?,updatedAt=SYSDATETIME(),updatedBy=a.id,version=o.version+1,%s
@@ -295,25 +295,25 @@ public final class XetNghiemRepository {
                       %s
                       AND (o.maPhongThucHien IS NULL OR (k.maCoSo=v.maCoSo AND p.isDeleted=0 AND k.isDeleted=0))
                       AND o.trangThai IN (?,?)
-                    """.formatted(change.dates, deptScopeClause);
-            try (var lease = connections.acquire(); var statement = lease.connection().prepareStatement(sql)) {
+                    """.formatted(change.cacNgayThanhVien, khoaPhamViMenhDe);
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire(); var cauLenh = phienMuonKetNoi.connection().prepareStatement(sql)) {
                 int p = 1;
-                statement.setString(p++, change.status);
-                statement.setInt(p++, context.employeeId());
-                statement.setInt(p++, orderId);
-                statement.setInt(p++, visitId);
-                statement.setString(p++, barcode);
-                statement.setInt(p++, context.facilityId());
-                if (!facilityWideLab) {
-                    statement.setInt(p++, context.departmentId());
+                cauLenh.setString(p++, change.trangThaiThanhVien2);
+                cauLenh.setInt(p++, context.idNhanVien());
+                cauLenh.setInt(p++, orderId);
+                cauLenh.setInt(p++, visitId);
+                cauLenh.setString(p++, barcode);
+                cauLenh.setInt(p++, context.idCoSo());
+                if (!toanCoSoXetNghiem) {
+                    cauLenh.setInt(p++, context.idKhoa());
                 }
-                statement.setString(p++, change.prior);
-                statement.setString(p++, change.alternatePrior);
-                if (statement.executeUpdate() == 0) {
+                cauLenh.setString(p++, change.truocDoThanhVien);
+                cauLenh.setString(p++, change.thayTheTruocDo);
+                if (cauLenh.executeUpdate() == 0) {
                     return KetQua.failure("INVALID_STATE", "Trạng thái phiếu đã thay đổi hoặc mã mẫu không khớp.");
                 }
                 if (change == Transition.RELEASE || change == Transition.REOPEN) {
-                    synchronizeVisit(lease.connection(), visitId, context.employeeId(), change == Transition.REOPEN);
+                    synchronizeVisit(phienMuonKetNoi.connection(), visitId, context.idNhanVien(), change == Transition.REOPEN);
                 }
                 return KetQua.success(Boolean.TRUE);
             } catch (SQLException ex) {
@@ -336,10 +336,10 @@ public final class XetNghiemRepository {
                         AND o.trangThai NOT IN ('DA_CO_KET_QUA','DA_HUY')
                   )
                 """;
-        try (var ps = c.prepareStatement(sql)) {
-            ps.setInt(1, employeeId);
-            ps.setInt(2, visitId);
-            ps.executeUpdate();
+        try (var lenhTruyVan = c.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, employeeId);
+            lenhTruyVan.setInt(2, visitId);
+            lenhTruyVan.executeUpdate();
         }
     }
 
@@ -354,7 +354,7 @@ public final class XetNghiemRepository {
             String evaluation) {}
 
     public List<LichSuKetQuaDong> loadPatientHistory(int facilityId, String patientCode) {
-        if (!databaseBacked
+        if (!coCsdl
                 || patientCode == null || patientCode.isBlank()) {
             return List.of();
         }
@@ -373,36 +373,36 @@ public final class XetNghiemRepository {
                 + "AND ISNULL(bn.maBenhNhanFormat, CONCAT('BN-', bn.id)) = ? "
                 + "AND (cd.trangThai = 'DA_CO_KET_QUA' OR ISNULL(cd.ketQua, N'') <> N'' OR ISNULL(ct.giaTri, N'') <> N'') "
                 + "ORDER BY cd.thoiGianChiDinh ASC, cd.id ASC, ct.id ASC";
-        List<LichSuKetQuaDong> rows = new ArrayList<>();
-        DateTimeFormatter codeDay = DateTimeFormatter.ofPattern("yyMMdd");
+        List<LichSuKetQuaDong> cacDong = new ArrayList<>();
+        DateTimeFormatter maDay = DateTimeFormatter.ofPattern("yyMMdd");
         try (Connection c = SqlConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            ps.setString(2, patientCode.trim());
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String val = str(rs, "giaTri");
+             PreparedStatement lenhTruyVan = c.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            lenhTruyVan.setString(2, patientCode.trim());
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String val = str(ketQuaTruyVan, "giaTri");
                     if (val.isEmpty()) continue;
-                    int id = rs.getInt("id");
-                    LocalDateTime ordAt = ts(rs, "thoiGianChiDinh");
-                    String dbCode = str(rs, "maPhieuChiDinh");
-                    String code = !dbCode.isEmpty() ? dbCode
-                            : ("XN" + (ordAt != null ? ordAt.format(codeDay) : "") + "." + id);
-                    rows.add(new LichSuKetQuaDong(
+                    int id = ketQuaTruyVan.getInt("id");
+                    LocalDateTime ordAt = ts(ketQuaTruyVan, "thoiGianChiDinh");
+                    String maDb = str(ketQuaTruyVan, "maPhieuChiDinh");
+                    String ma = !maDb.isEmpty() ? maDb
+                            : ("XN" + (ordAt != null ? ordAt.format(maDay) : "") + "." + id);
+                    cacDong.add(new LichSuKetQuaDong(
                             ordAt,
-                            code,
-                            str(rs, "tenDichVu"),
-                            str(rs, "tenChiSo"),
+                            ma,
+                            str(ketQuaTruyVan, "tenDichVu"),
+                            str(ketQuaTruyVan, "tenChiSo"),
                             val,
-                            str(rs, "donViDo"),
-                            str(rs, "khoangThamChieu"),
-                            str(rs, "danhGia")));
+                            str(ketQuaTruyVan, "donViDo"),
+                            str(ketQuaTruyVan, "khoangThamChieu"),
+                            str(ketQuaTruyVan, "danhGia")));
                 }
             }
         } catch (SQLException ignored) {
             return List.of();
         }
-        return rows;
+        return cacDong;
     }
 
     private static String str(ResultSet rs, String col) throws SQLException {

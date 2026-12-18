@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 public class ChiTietDonDatHang extends BaseEntity<Integer> {
     private int maDonDatHang;
-    private int maItem;
+    private int maPhanTuThanhVien2;
     private BigDecimal soLuongDat = BigDecimal.ZERO;
     private BigDecimal soLuongDaNhan = BigDecimal.ZERO;
     private BigDecimal donGia = BigDecimal.ZERO;
@@ -12,8 +12,8 @@ public class ChiTietDonDatHang extends BaseEntity<Integer> {
     public ChiTietDonDatHang() {}
     public int getMaDonDatHang() { return maDonDatHang; }
     public void setMaDonDatHang(int maDonDatHang) { this.maDonDatHang = maDonDatHang; }
-    public int getMaItem() { return maItem; }
-    public void setMaItem(int maItem) { this.maItem = maItem; }
+    public int getMaItem() { return maPhanTuThanhVien2; }
+    public void setMaItem(int maItem) { this.maPhanTuThanhVien2 = maItem; }
     public BigDecimal getSoLuongDat() { return soLuongDat; }
     public void setSoLuongDat(BigDecimal soLuongDat) { this.soLuongDat = soLuongDat; }
     public BigDecimal getSoLuongDaNhan() { return soLuongDaNhan; }

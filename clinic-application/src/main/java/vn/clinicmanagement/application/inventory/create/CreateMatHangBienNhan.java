@@ -1,4 +1,4 @@
 package vn.clinicmanagement.application.inventory.create;
 
-public record CreateMatHangBienNhan(int itemId, String maItem, String tenItem) {
+public record CreateMatHangBienNhan(int idMatHang, String maMatHang, String tenMatHang) {
 }

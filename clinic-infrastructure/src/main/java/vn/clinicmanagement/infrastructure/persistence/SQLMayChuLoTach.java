@@ -26,24 +26,24 @@ public final class SQLMayChuLoTach {
         }
 
         String normalized = sqlContent.replace("\r\n", "\n").replace('\r', '\n');
-        String[] lines = normalized.split("\n", -1);
+        String[] cacDongChiTiet = normalized.split("\n", -1);
 
         List<String> batches = new ArrayList<>();
-        StringBuilder currentBatch = new StringBuilder();
+        StringBuilder hienTaiLo = new StringBuilder();
 
-        for (String line : lines) {
-            if (isGoBatchSeparator(line)) {
-                addNonEmptyBatch(batches, currentBatch);
-                currentBatch.setLength(0);
+        for (String dongChiTiet : cacDongChiTiet) {
+            if (isGoBatchSeparator(dongChiTiet)) {
+                addNonEmptyBatch(batches, hienTaiLo);
+                hienTaiLo.setLength(0);
             } else {
-                if (currentBatch.length() > 0) {
-                    currentBatch.append('\n');
+                if (hienTaiLo.length() > 0) {
+                    hienTaiLo.append('\n');
                 }
-                currentBatch.append(line);
+                hienTaiLo.append(dongChiTiet);
             }
         }
 
-        addNonEmptyBatch(batches, currentBatch);
+        addNonEmptyBatch(batches, hienTaiLo);
         return Collections.unmodifiableList(batches);
     }
 

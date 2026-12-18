@@ -1,8 +1,8 @@
 package vn.clinicmanagement.application.hr.update;
 
-import vn.clinicmanagement.application.hr.NhanSuKiemToanHanhDong;
-import vn.clinicmanagement.application.hr.NhanSuKiemToanNhatKy;
-import vn.clinicmanagement.application.hr.NhanSuPhanQuyen;
+import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanHanhDong;
+import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanNhatKy;
+import vn.clinicmanagement.application.hr.authorization.NhanSuPhanQuyen;
 
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -12,40 +12,40 @@ import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 
 public final class UpdateNhanVienTrangThaiHandler implements
         CommandHandler<UpdateNhanVienTrangThaiCommand, UpdateNhanVienTrangThaiBienNhan> {
-    private final INhanVienRepository employees;
-    private final NhanSuPhanQuyen authorization;
-    private final NhanSuKiemToanNhatKy auditLog;
-    private final TransactionBoundary transactions;
+    private final INhanVienRepository cacNhanVienThanhVien;
+    private final NhanSuPhanQuyen phanQuyenThanhVien;
+    private final NhanSuKiemToanNhatKy kiemToanNhatKy;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
 
     public UpdateNhanVienTrangThaiHandler(INhanVienRepository employees, NhanSuPhanQuyen authorization,
                                        NhanSuKiemToanNhatKy auditLog, TransactionBoundary transactions) {
-        this.employees = employees;
-        this.authorization = authorization;
-        this.auditLog = auditLog;
-        this.transactions = transactions;
+        this.cacNhanVienThanhVien = employees;
+        this.phanQuyenThanhVien = authorization;
+        this.kiemToanNhatKy = auditLog;
+        this.quanLyGiaoDichThanhVien = transactions;
     }
 
     @Override
     public KetQua<UpdateNhanVienTrangThaiBienNhan> handle(UpdateNhanVienTrangThaiCommand command) {
-        if (command == null || command.actorId() <= 0 || command.employeeId() <= 0) {
+        if (command == null || command.idTacNhan() <= 0 || command.idNhanVien() <= 0) {
             return KetQua.failure("HR_INVALID", "Thông tin cập nhật nhân viên không hợp lệ.");
         }
-        return transactions.inTransaction(() -> {
-            if (!authorization.canManageEmployees(command.actorId())) {
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            if (!phanQuyenThanhVien.coQuyenQuanLyNhanSu(command.idTacNhan())) {
                 return KetQua.failure("HR_FORBIDDEN", "Không có quyền quản lý nhân viên.");
             }
-            NhanVien employee = employees.getById(command.employeeId()).orElse(null);
-            if (employee == null || employee.isDeleted()) {
+            NhanVien nhanVien = cacNhanVienThanhVien.getById(command.idNhanVien()).orElse(null);
+            if (nhanVien == null || nhanVien.isDeleted()) {
                 return KetQua.failure("HR_EMPLOYEE_NOT_FOUND", "Không tìm thấy nhân viên.");
             }
-            if (command.active()) employee.moKhoaTaiKhoan();
-            else employee.khoaTaiKhoan();
-            employee.markAsUpdated(command.actorId());
-            employees.update(employee);
-            NhanSuKiemToanHanhDong action = command.active()
+            if (command.dangHoatDong()) nhanVien.moKhoaTaiKhoan();
+            else nhanVien.khoaTaiKhoan();
+            nhanVien.markAsUpdated(command.idTacNhan());
+            cacNhanVienThanhVien.update(nhanVien);
+            NhanSuKiemToanHanhDong hanhDong = command.dangHoatDong()
                     ? NhanSuKiemToanHanhDong.USER_UPDATED : NhanSuKiemToanHanhDong.USER_DEACTIVATED;
-            auditLog.append(action, command.actorId(), employee.getId());
-            return KetQua.success(new UpdateNhanVienTrangThaiBienNhan(employee.getId(), employee.isHoatDong()));
+            kiemToanNhatKy.ghiNhatKyNhanSu(hanhDong, command.idTacNhan(), nhanVien.getId());
+            return KetQua.success(new UpdateNhanVienTrangThaiBienNhan(nhanVien.getId(), nhanVien.isHoatDong()));
         });
     }
 }

@@ -14,34 +14,34 @@ class NhaThuocCompositionRootTest {
     @Test
     @DisplayName("CreateDefault must assemble all 4 pharmacy handlers and 2 repositories cleanly")
     void testCreateDefaultAssemblesAllHandlersAndRepositories() {
-        NhaThuocCompositionRoot.Services services = NhaThuocCompositionRoot.createDefault();
+        NhaThuocCompositionRoot.Services cacDichVu = NhaThuocCompositionRoot.createDefault();
 
-        assertNotNull(services, "Services bundle must not be null");
-        assertNotNull(services.dispensePrescription(), "DispensePrescriptionHandler must be present");
-        assertNotNull(services.receiveStock(), "ReceiveWarehouseStockHandler must be present");
-        assertNotNull(services.checkStock(), "GetStockAvailabilityHandler must be present");
-        assertNotNull(services.approveStocktake(), "ApproveStocktakeHandler must be present");
-        assertNotNull(services.khoRepository(), "IKhoRepository must be present");
-        assertNotNull(services.prescriptionRepository(), "IDonThuocRepository must be present");
+        assertNotNull(cacDichVu, "Services bundle must not be null");
+        assertNotNull(cacDichVu.dispensePrescription(), "DispensePrescriptionHandler must be present");
+        assertNotNull(cacDichVu.receiveStock(), "ReceiveWarehouseStockHandler must be present");
+        assertNotNull(cacDichVu.checkStock(), "GetStockAvailabilityHandler must be present");
+        assertNotNull(cacDichVu.approveStocktake(), "ApproveStocktakeHandler must be present");
+        assertNotNull(cacDichVu.khoRepository(), "IKhoRepository must be present");
+        assertNotNull(cacDichVu.prescriptionRepository(), "IDonThuocRepository must be present");
     }
 
     @Test
     @DisplayName("DispensePrescriptionHandler rejects invalid command with VALIDATION_ERROR")
     void testDispensePrescriptionValidationFailure() {
-        NhaThuocCompositionRoot.Services services = NhaThuocCompositionRoot.createDefault();
+        NhaThuocCompositionRoot.Services cacDichVu = NhaThuocCompositionRoot.createDefault();
 
-        var result = services.dispensePrescription().handle(new DispenseDonThuocCommand(-1, -1, -1, null));
-        assertFalse(result.isSuccess(), "Invalid dispense command must fail");
-        assertEquals("VALIDATION_ERROR", result.getErrorCode().orElse(null));
+        var ketQua = cacDichVu.dispensePrescription().handle(new DispenseDonThuocCommand(-1, -1, -1, null));
+        assertFalse(ketQua.isSuccess(), "Invalid dispense command must fail");
+        assertEquals("VALIDATION_ERROR", ketQua.getErrorCode().orElse(null));
     }
 
     @Test
     @DisplayName("GetStockAvailabilityHandler rejects invalid query with VALIDATION_ERROR")
     void testCheckStockValidationFailure() {
-        NhaThuocCompositionRoot.Services services = NhaThuocCompositionRoot.createDefault();
+        NhaThuocCompositionRoot.Services cacDichVu = NhaThuocCompositionRoot.createDefault();
 
-        var result = services.checkStock().handle(new GetTonKhoKhaDungQuery(-1, -1, null));
-        assertFalse(result.isSuccess(), "Invalid stock check query must fail");
-        assertEquals("VALIDATION_ERROR", result.getErrorCode().orElse(null));
+        var ketQua = cacDichVu.checkStock().handle(new GetTonKhoKhaDungQuery(-1, -1, null));
+        assertFalse(ketQua.isSuccess(), "Invalid stock check query must fail");
+        assertEquals("VALIDATION_ERROR", ketQua.getErrorCode().orElse(null));
     }
 }

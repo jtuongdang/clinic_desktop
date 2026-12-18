@@ -1,9 +1,9 @@
 package vn.clinicmanagement.application.appointment.get;
 
-import vn.clinicmanagement.application.appointment.LichHenTongHopDuLieu;
+import vn.clinicmanagement.application.appointment.LichHenTongHopDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Query;
 
 import java.util.List;
@@ -12,9 +12,9 @@ import java.util.List;
  * Truy vấn lấy các lịch hẹn sắp tới của bệnh nhân.
  */
 public record GetSapToiLichHenQuery(
-        int patientId,
-        PhanQuyenNguCanh sessionContext,
-        KiemToanTacNhanNguCanh auditActorContext) implements Query<List<LichHenTongHopDuLieu>> {
+        int idBenhNhan,
+        PhanQuyenNguCanh nguCanhPhien,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Query<List<LichHenTongHopDTO>> {
 
     public GetSapToiLichHenQuery(int patientId, PhanQuyenNguCanh sessionContext) {
         this(patientId, sessionContext, null);
@@ -26,12 +26,10 @@ public record GetSapToiLichHenQuery(
     }
 
     public PhanQuyenNguCanh authorizationContext() {
-
-        return sessionContext;
+        return nguCanhPhien;
     }
 
     public KiemToanTacNhanNguCanh auditContext() {
-
-        return auditActorContext;
+        return nguCanhTacNhanKiemToan;
     }
 }

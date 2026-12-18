@@ -16,23 +16,23 @@ public record ChiSoSinhHieu(
         BigDecimal bmi,
         BigDecimal spo2
 ) implements Serializable {
-    private static final BigDecimal FEVER_THRESHOLD = new BigDecimal("37.5");
-    private static final BigDecimal LOW_SPO2_THRESHOLD = new BigDecimal("95");
+    private static final BigDecimal NGUONG_SOT = new BigDecimal("37.5");
+    private static final BigDecimal NGUONG_SPO2_THAP = new BigDecimal("95");
 
     public static BigDecimal tinhBmi(BigDecimal canNangKg, BigDecimal chieuCaoCm) {
         if (canNangKg == null || chieuCaoCm == null || chieuCaoCm.signum() <= 0) {
             return null;
         }
-        BigDecimal heightInMeters = chieuCaoCm.movePointLeft(2);
-        return canNangKg.divide(heightInMeters.multiply(heightInMeters), 2, RoundingMode.HALF_UP);
+        BigDecimal chieuCaoInSoMet = chieuCaoCm.movePointLeft(2);
+        return canNangKg.divide(chieuCaoInSoMet.multiply(chieuCaoInSoMet), 2, RoundingMode.HALF_UP);
     }
 
     public boolean laSot() {
-        return nhietDo != null && nhietDo.compareTo(FEVER_THRESHOLD) >= 0;
+        return nhietDo != null && nhietDo.compareTo(NGUONG_SOT) >= 0;
     }
 
     public boolean laHaOxyMau() {
-        return spo2 != null && spo2.compareTo(LOW_SPO2_THRESHOLD) < 0;
+        return spo2 != null && spo2.compareTo(NGUONG_SPO2_THAP) < 0;
     }
 
     public boolean laTangHuyetAp() {

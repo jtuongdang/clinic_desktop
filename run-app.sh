@@ -20,7 +20,7 @@ fi
 
 if [ "$BUILD_REQUIRED" = true ]; then
     echo "Đang đóng gói code mới trước khi mở ứng dụng..."
-    if ! (cd "$DIR" && mvn -o -q -DskipTests package); then
+    if ! (cd "$DIR" && mvn -q -Dmaven.test.skip=true package); then
         echo "Build không thành công. Chưa khởi động ứng dụng; vui lòng kiểm tra lỗi Maven." >&2
         exit 1
     fi
@@ -41,7 +41,7 @@ export DB_PASSWORD="${DB_PASSWORD:-Password123!}"
 
 if [ -f "$DIR/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar" ]; then
     echo "=========================================================="
-    echo " Khởi động Hệ Thống Quản Lý Bệnh Viện EHC HIS (Desktop)  "
+    echo " Khởi động Hệ Thống Quản Lý Phòng Khám(Desktop)  "
     echo " CSDL: $DB_URL                                            "
     echo " Tài khoản: $DB_USERNAME                                  "
     echo " Artifact: clinic-desktop-1.0.0-SNAPSHOT.jar              "

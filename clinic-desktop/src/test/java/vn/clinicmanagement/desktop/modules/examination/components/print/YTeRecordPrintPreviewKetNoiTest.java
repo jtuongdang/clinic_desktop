@@ -1,9 +1,9 @@
 package vn.clinicmanagement.desktop.modules.examination.components.print;
 
-import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.MedicalRecordData;
+import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.MedicalRecordData;
 
 
-import vn.clinicmanagement.desktop.modules.print.examination.YTeRecordPrintPreviewDesktop;
+import vn.clinicmanagement.desktop.modules.print.khambenh.benhan.BenhAnKhamBenhXemTruocKhung;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +15,7 @@ class YTeRecordPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Binds real medical record data cleanly")
     void bindsRealMedicalRecordCleanly() {
-        MedicalRecordData record = new MedicalRecordData(
+        MedicalRecordData banGhi = new MedicalRecordData(
                 "Trần Thị Mai",
                 "BN-2026-8888",
                 "1990",
@@ -32,18 +32,18 @@ class YTeRecordPrintPreviewKetNoiTest {
                 "Kháng sinh, kháng viêm, súc họng"
         );
 
-        YTeRecordPrintPreviewDesktop panel = new YTeRecordPrintPreviewDesktop(record);
-        assertNotNull(panel.getBoundData());
-        assertEquals("Trần Thị Mai", panel.getBoundData().patientName());
-        assertEquals("BN-2026-8888", panel.getBoundData().patientCode());
-        assertEquals("Viêm họng cấp", panel.getBoundData().diagnosis());
+        BenhAnKhamBenhXemTruocKhung bangDieuKhien = new BenhAnKhamBenhXemTruocKhung(banGhi);
+        assertNotNull(bangDieuKhien.getBoundData());
+        assertEquals("Trần Thị Mai", bangDieuKhien.getBoundData().tenBenhNhan());
+        assertEquals("BN-2026-8888", bangDieuKhien.getBoundData().maBenhNhan());
+        assertEquals("Viêm họng cấp", bangDieuKhien.getBoundData().chanDoan());
     }
 
     @Test
     @DisplayName("Empty state renders cleanly without throwing exception")
     void emptyStateRendersSafely() {
-        YTeRecordPrintPreviewDesktop panel = new YTeRecordPrintPreviewDesktop();
-        assertNull(panel.getBoundData());
-        assertDoesNotThrow(() -> panel.bindData(null));
+        BenhAnKhamBenhXemTruocKhung bangDieuKhien = new BenhAnKhamBenhXemTruocKhung();
+        assertNull(bangDieuKhien.getBoundData());
+        assertDoesNotThrow(() -> bangDieuKhien.bindData(null));
     }
 }

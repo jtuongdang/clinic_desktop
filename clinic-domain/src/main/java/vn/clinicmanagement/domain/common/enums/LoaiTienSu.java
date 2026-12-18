@@ -7,20 +7,20 @@ public enum LoaiTienSu {
     TIEN_SU_GIA_DINH(4, "Tiền sử gia đình"),
     THOI_QUEN_SINH_HOAT(5, "Thói quen sinh hoạt");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     LoaiTienSu(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static LoaiTienSu fromValue(int value) {
-        for (LoaiTienSu item : values()) {
-            if (item.value == value) return item;
+        for (LoaiTienSu phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown LoaiTienSu value: " + value);
     }

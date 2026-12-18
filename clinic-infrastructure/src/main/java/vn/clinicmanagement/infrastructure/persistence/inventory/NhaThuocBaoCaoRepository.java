@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.inventory;
 
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
@@ -21,16 +21,16 @@ import java.util.Objects;
 /** Triển khai truy vấn CSDL cho 13 mẫu báo cáo phân hệ Nhà Thuốc. */
 public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
 
-    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private static final DateTimeFormatter D_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private final JdbcConnectionProvider connections;
+    private static final DateTimeFormatter DINH_DANG_NGAY_GIO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter DINH_DANG_NGAY_THANH_VIEN = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public NhaThuocBaoCaoRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections, "connections");
     }
 
     @Override
-    public BaoCaoKetQua getReport(LoaiBaoCao type, int facilityId, Integer warehouseId, LocalDateTime from, LocalDateTime to) {
+    public BaoCaoKetQua layBaoCaoNhaThuoc(LoaiBaoCao type, int facilityId, Integer warehouseId, LocalDateTime from, LocalDateTime to) {
         Objects.requireNonNull(type, "type");
         return switch (type) {
             case XUAT_NHAP_TON -> loadXuatNhapTon(type, facilityId, warehouseId, from, to);
@@ -47,7 +47,7 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
     }
 
     @Override
-    public BaoCaoKetQua getXuatNhapTonReport(int facilityId, Integer warehouseId, LocalDateTime from,
+    public BaoCaoKetQua layBaoCaoXuatNhapTon(int facilityId, Integer warehouseId, LocalDateTime from,
                                            LocalDateTime to, XuatNhapTonOptions options) {
         return xuatNhapTonTable(facilityId, warehouseId, from, to,
                 options == null ? XuatNhapTonOptions.defaults() : options, false);
@@ -55,55 +55,55 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
 
     private BaoCaoKetQua xuatNhapTonTable(int facility, Integer warehouse, LocalDateTime from, LocalDateTime to,
                                          XuatNhapTonOptions options, boolean drugsOnly) {
-        var warehouses = XuatNhapTonBaoCaoJdbc.warehouses(warehouse, options);
-        var lines = new XuatNhapTonBaoCaoJdbc(connections).load(facility, warehouses, from, to, options, drugsOnly);
-        boolean showGroup = !"NONE".equals(options.groupBy());
-        boolean showBatch = XuatNhapTonBaoCaoJdbc.byBatch(options);
-        List<String> columns = new ArrayList<>();
-        if (showGroup) columns.add(switch (options.groupBy()) {
+        var cacKho = XuatNhapTonBaoCaoJdbc.warehouses(warehouse, options);
+        var cacDongChiTiet = new XuatNhapTonBaoCaoJdbc(nguonKetNoiThanhVien).load(facility, cacKho, from, to, options, drugsOnly);
+        boolean nhomHienThi = !"NONE".equals(options.nhomTheo());
+        boolean hienThiLo = XuatNhapTonBaoCaoJdbc.byBatch(options);
+        List<String> cacCot = new ArrayList<>();
+        if (nhomHienThi) cacCot.add(switch (options.nhomTheo()) {
             case "ITEM_TYPE" -> "Loại thuốc, vật tư";
             case "PHARMACY_GROUP" -> "Nhóm dược lý";
             case "WAREHOUSE" -> "Kho";
             default -> "Nhóm dữ liệu";
         });
-        columns.addAll(List.of("Mã thuốc", "Tên thuốc / Vật tư", "ĐVT"));
-        if (showBatch) columns.addAll(List.of("Số lô", "Hạn dùng", "Đơn giá"));
-        columns.addAll(List.of("Nhập kỳ", "Xuất kỳ", "Tồn cuối kỳ", "Giá trị tồn cuối kỳ"));
+        cacCot.addAll(List.of("Mã thuốc", "Tên thuốc / Vật tư", "ĐVT"));
+        if (hienThiLo) cacCot.addAll(List.of("Số lô", "Hạn dùng", "Đơn giá"));
+        cacCot.addAll(List.of("Nhập kỳ", "Xuất kỳ", "Tồn cuối kỳ", "Giá trị tồn cuối kỳ"));
 
-        List<List<Object>> rows = new ArrayList<>();
-        BigDecimal value = BigDecimal.ZERO;
-        for (var line : lines) {
-            var data = line.data();
-            List<Object> cells = new ArrayList<>();
-            if (showGroup) cells.add(data.groupName());
-            cells.addAll(List.of(data.itemCode(), data.itemName(), data.unit()));
-            if (showBatch) cells.addAll(List.of(line.batch(), data.expiryDate(), data.importPrice()));
-            cells.addAll(List.of(data.importQty(), data.exportQty(), data.closingQty(), data.closingAmount()));
-            rows.add(cells);
-            value = value.add(data.closingAmount());
+        List<List<Object>> cacDong = new ArrayList<>();
+        BigDecimal giaTri2 = BigDecimal.ZERO;
+        for (var dongChiTiet : cacDongChiTiet) {
+            var duLieu = dongChiTiet.data();
+            List<Object> cacO = new ArrayList<>();
+            if (nhomHienThi) cacO.add(duLieu.tenNhom());
+            cacO.addAll(List.of(duLieu.maMatHang(), duLieu.tenMatHang(), duLieu.donVi()));
+            if (hienThiLo) cacO.addAll(List.of(dongChiTiet.batch(), duLieu.ngayHetHan(), duLieu.giaNhap()));
+            cacO.addAll(List.of(duLieu.soLuongNhap(), duLieu.soLuongXuat(), duLieu.soLuongTonCuoiKy(), duLieu.giaTriTonCuoiKy()));
+            cacDong.add(cacO);
+            giaTri2 = giaTri2.add(duLieu.giaTriTonCuoiKy());
         }
-        return new BaoCaoKetQua(LoaiBaoCao.XUAT_NHAP_TON.title(), columns, rows,
-                "Tổng giá trị tồn cuối kỳ: " + NumberFormat.getNumberInstance(Locale.US).format(value));
+        return new BaoCaoKetQua(LoaiBaoCao.XUAT_NHAP_TON.title(), cacCot, cacDong,
+                "Tổng giá trị tồn cuối kỳ: " + NumberFormat.getNumberInstance(Locale.US).format(giaTri2));
     }
 
     @Override
-    public XuatNhapTonPrintData getXuatNhapTonPrintData(int facilityId, Integer warehouseId, LocalDateTime from,
+    public XuatNhapTonPrintData layDuLieuInBaoCaoXuatNhapTon(int facilityId, Integer warehouseId, LocalDateTime from,
                                                       LocalDateTime to, XuatNhapTonOptions options) {
         var opts = options != null ? options : XuatNhapTonOptions.defaults();
-        var warehouses = XuatNhapTonBaoCaoJdbc.warehouses(warehouseId, opts);
-        var rows = new XuatNhapTonBaoCaoJdbc(connections).load(facilityId, warehouses, from, to, opts, false)
+        var cacKho = XuatNhapTonBaoCaoJdbc.warehouses(warehouseId, opts);
+        var cacDong = new XuatNhapTonBaoCaoJdbc(nguonKetNoiThanhVien).load(facilityId, cacKho, from, to, opts, false)
                 .stream().map(XuatNhapTonBaoCaoJdbc.Line::data).toList();
-        return new XuatNhapTonPrintData(resolveWarehouseName(facilityId, warehouses), rows);
+        return new XuatNhapTonPrintData(resolveWarehouseName(facilityId, cacKho), cacDong);
     }
 
     private String resolveWarehouseName(int facilityId, List<Integer> whIds) {
         if (whIds.size() == 1) {
-            try (var lease = connections.acquire();
-                 var ps = lease.connection().prepareStatement("SELECT tenKho FROM Kho WHERE id = ? AND maCoSo = ? AND isDeleted = 0")) {
-                ps.setInt(1, whIds.get(0));
-                ps.setInt(2, facilityId);
-                try (var rs = ps.executeQuery()) {
-                    if (rs.next()) return rs.getString("tenKho");
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+                 var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement("SELECT tenKho FROM Kho WHERE id = ? AND maCoSo = ? AND isDeleted = 0")) {
+                lenhTruyVan.setInt(1, whIds.get(0));
+                lenhTruyVan.setInt(2, facilityId);
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) return ketQuaTruyVan.getString("tenKho");
                 }
             } catch (SQLException ignored) {}
         }
@@ -111,44 +111,44 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
     }
 
     @Override
-    public List<FilterItem> getWarehouses(int facilityId) {
+    public List<FilterItem> layDanhSachKho(int facilityId) {
         return loadFilterItems("SELECT id, tenKho AS name FROM Kho WHERE maCoSo = ? AND isDeleted = 0 ORDER BY tenKho", facilityId);
     }
 
     @Override
-    public List<FilterItem> getSuppliers(int facilityId) {
+    public List<FilterItem> layDanhSachNhaCungCap(int facilityId) {
         return loadFilterItems("SELECT id, tenNhaCungCap AS name FROM NhaCungCap WHERE isDeleted = 0 AND (maCoSo = ? OR maCoSo IS NULL) ORDER BY tenNhaCungCap", facilityId);
     }
 
     @Override
-    public List<FilterItem> getActors(int facilityId) {
+    public List<FilterItem> layDanhSachNguoiThucHien(int facilityId) {
         return loadFilterItems("SELECT id, LTRIM(RTRIM(CONCAT(ISNULL(ho, N''), N' ', ISNULL(ten, N'')))) AS name FROM NhanVien WHERE isDeleted = 0 AND maCoSo = ? ORDER BY ten, ho", facilityId);
     }
 
     private List<FilterItem> loadFilterItems(String sql, int facilityId) {
-        List<FilterItem> items = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String name = rs.getString("name");
-                    if (name != null && !name.isBlank()) {
-                        items.add(new FilterItem(rs.getInt("id"), name));
+        List<FilterItem> cacPhanTu = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String ten2 = ketQuaTruyVan.getString("name");
+                    if (ten2 != null && !ten2.isBlank()) {
+                        cacPhanTu.add(new FilterItem(ketQuaTruyVan.getInt("id"), ten2));
                     }
                 }
             }
         } catch (SQLException ex) {
             return List.of();
         }
-        return List.copyOf(items);
+        return List.copyOf(cacPhanTu);
     }
 
     private BaoCaoKetQua loadXuatNhapTon(LoaiBaoCao type, int facility, Integer warehouse,
                                          LocalDateTime from, LocalDateTime to) {
-        var options = new XuatNhapTonOptions("NONE", "CODE", true, false,
+        var tuyChon = new XuatNhapTonOptions("NONE", "CODE", true, false,
                 true, "ALL", false, null, List.of(), "", "", "");
-        return xuatNhapTonTable(facility, warehouse, from, to, options, true);
+        return xuatNhapTonTable(facility, warehouse, from, to, tuyChon, true);
     }
 
     private BaoCaoKetQua loadDoanhThuNhaThuoc(LoaiBaoCao type, int facilityId, Integer warehouseId, LocalDateTime from, LocalDateTime to) {
@@ -360,26 +360,26 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
             int sumColumnIndex,
             String sumLabel
     ) {
-        List<List<Object>> rows = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            binder.bind(ps);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    List<Object> row = mapper.map(rs);
-                    rows.add(row);
-                    if (sumColumnIndex >= 0 && sumColumnIndex < row.size() && row.get(sumColumnIndex) instanceof BigDecimal amount) {
-                        total = total.add(amount);
+        List<List<Object>> cacDong = new ArrayList<>();
+        BigDecimal tong = BigDecimal.ZERO;
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            binder.bind(lenhTruyVan);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    List<Object> dong = mapper.map(ketQuaTruyVan);
+                    cacDong.add(dong);
+                    if (sumColumnIndex >= 0 && sumColumnIndex < dong.size() && dong.get(sumColumnIndex) instanceof BigDecimal soTien) {
+                        tong = tong.add(soTien);
                     }
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải dữ liệu báo cáo: " + title, ex);
         }
-        String formattedTotal = NumberFormat.getNumberInstance(Locale.US).format(total);
-        String summary = "Số dòng: " + rows.size() + "   |   " + sumLabel + ": " + formattedTotal;
-        return new BaoCaoKetQua(title, columns, rows, summary);
+        String tongDaDinhDang = NumberFormat.getNumberInstance(Locale.US).format(tong);
+        String tongHop = "Số dòng: " + cacDong.size() + "   |   " + sumLabel + ": " + tongDaDinhDang;
+        return new BaoCaoKetQua(title, columns, cacDong, tongHop);
     }
 
     @FunctionalInterface
@@ -402,26 +402,26 @@ public final class NhaThuocBaoCaoRepository implements NhaThuocBaoCaoReadPort {
 
     private static String formatTs(ResultSet rs, String col) throws SQLException {
         LocalDateTime dt = ResultSetDocHoTro.localDateTime(rs, col);
-        return dt == null ? "" : dt.format(DT_FMT);
+        return dt == null ? "" : dt.format(DINH_DANG_NGAY_GIO);
     }
 
     @Override
-    public List<FunctionalFoodItem> listFunctionalFoodItems(int facilityId) {
-        return new ThucPhamChucNangBaoCaoQuery(connections).listFunctionalFoodItems(facilityId);
+    public List<FunctionalFoodItem> layDanhSachThucPhamChucNang(int facilityId) {
+        return new ThucPhamChucNangBaoCaoQuery(nguonKetNoiThanhVien).listFunctionalFoodItems(facilityId);
     }
 
     @Override
-    public FunctionalFoodConsultData getFunctionalFoodConsultation(int visitId, int facilityId) {
-        return new ThucPhamChucNangBaoCaoQuery(connections).getFunctionalFoodConsultation(visitId, facilityId);
+    public FunctionalFoodConsultData layThongTinTuVanThucPhamChucNang(int visitId, int facilityId) {
+        return new ThucPhamChucNangBaoCaoQuery(nguonKetNoiThanhVien).getFunctionalFoodConsultation(visitId, facilityId);
     }
 
     @Override
-    public BaoCaoKetQua getFunctionalFoodReport(int facilityId, LocalDateTime from, LocalDateTime to) {
-        return new ThucPhamChucNangBaoCaoQuery(connections).getFunctionalFoodReport(facilityId, from, to);
+    public BaoCaoKetQua layBaoCaoTuVanThucPhamChucNang(int facilityId, LocalDateTime from, LocalDateTime to) {
+        return new ThucPhamChucNangBaoCaoQuery(nguonKetNoiThanhVien).getFunctionalFoodReport(facilityId, from, to);
     }
 
     private static String formatDate(ResultSet rs, String col) throws SQLException {
-        var date = rs.getDate(col);
-        return date == null ? "" : date.toLocalDate().format(D_FMT);
+        var ngay = rs.getDate(col);
+        return ngay == null ? "" : ngay.toLocalDate().format(DINH_DANG_NGAY_THANH_VIEN);
     }
 }

@@ -1,7 +1,7 @@
 package vn.clinicmanagement.application.billing.refund;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;
 
@@ -9,13 +9,13 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record RecordHoanTraCommand(
-        int invoiceId,
-        BigDecimal amount,
-        PhuongThucThanhToan paymentMethod,
-        String reason,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext,
-        UUID requestId
+        int idHoaDon,
+        BigDecimal soTien,
+        PhuongThucThanhToan phuongThucThanhToan,
+        String lyDo,
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan,
+        UUID idYeuCau
 ) implements Command<RecordHoanTraBienNhan> {
     public RecordHoanTraCommand(
             int invoiceId,

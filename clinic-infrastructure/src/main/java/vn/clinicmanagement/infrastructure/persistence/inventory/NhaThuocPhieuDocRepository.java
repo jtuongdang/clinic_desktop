@@ -15,42 +15,42 @@ public final class NhaThuocPhieuDocRepository {
                         int warehouseId, Integer prescriptionId, boolean dispensable) {}
 
     public static List<Phieu> load() {
-        List<Phieu> list = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection()) {
+        List<Phieu> danhSach = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection()) {
             DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
             // 1. PhieuNhapKho
-            try (PreparedStatement ps = conn.prepareStatement(
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                     "SELECT pnk.id, pnk.soPhieu, pnk.ngayNhap, pnk.trangThai, k.id AS khoId, k.tenKho " +
                     "FROM PhieuNhapKho pnk " +
                     "JOIN Kho k ON pnk.maKho = k.id " +
                     "WHERE pnk.isDeleted = 0 ORDER BY pnk.id DESC");
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String rawStatus = rs.getString("trangThai");
-                    String displayStatus = "Đã nhập kho";
-                    if (rawStatus != null && !rawStatus.isBlank()) {
-                        if ("DA_NHAP".equalsIgnoreCase(rawStatus)) displayStatus = "Đã nhập kho";
-                        else displayStatus = rawStatus;
+                 ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String trangThaiTho = ketQuaTruyVan.getString("trangThai");
+                    String trangThaiHienThi = "Đã nhập kho";
+                    if (trangThaiTho != null && !trangThaiTho.isBlank()) {
+                        if ("DA_NHAP".equalsIgnoreCase(trangThaiTho)) trangThaiHienThi = "Đã nhập kho";
+                        else trangThaiHienThi = trangThaiTho;
                     }
-                    String created = rs.getTimestamp("ngayNhap") != null
-                            ? rs.getTimestamp("ngayNhap").toLocalDateTime().format(dtf) : "";
-                    String orderDate = rs.getTimestamp("ngayNhap") != null
-                            ? rs.getTimestamp("ngayNhap").toLocalDateTime().toLocalDate().toString() : "";
+                    String created = ketQuaTruyVan.getTimestamp("ngayNhap") != null
+                            ? ketQuaTruyVan.getTimestamp("ngayNhap").toLocalDateTime().format(dtf) : "";
+                    String ngayChiDinh = ketQuaTruyVan.getTimestamp("ngayNhap") != null
+                            ? ketQuaTruyVan.getTimestamp("ngayNhap").toLocalDateTime().toLocalDate().toString() : "";
 
-                    list.add(new Phieu(
-                            rs.getInt("id"),
+                    danhSach.add(new Phieu(
+                            ketQuaTruyVan.getInt("id"),
                             "NHAP_KHO",
-                            displayStatus,
+                            trangThaiHienThi,
                             created,
-                            orderDate,
-                            rs.getString("soPhieu"),
+                            ngayChiDinh,
+                            ketQuaTruyVan.getString("soPhieu"),
                             "",
                             "Nhập bù",
                             "Nội bộ",
                             "Khoa Dược",
-                            rs.getString("tenKho"),
-                            rs.getInt("khoId"),
+                            ketQuaTruyVan.getString("tenKho"),
+                            ketQuaTruyVan.getInt("khoId"),
                             null,
                             false
                     ));
@@ -58,37 +58,37 @@ public final class NhaThuocPhieuDocRepository {
             } catch (Exception ignored) {}
 
             // 2. PhieuXuatKho
-            try (PreparedStatement ps = conn.prepareStatement(
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                     "SELECT pxk.id, pxk.soPhieuXuat, pxk.ngayXuat, pxk.trangThai, pxk.loaiXuat, k.id AS khoId, k.tenKho " +
                     "FROM PhieuXuatKho pxk " +
                     "JOIN Kho k ON pxk.maKho = k.id " +
                     "WHERE pxk.isDeleted = 0 ORDER BY pxk.id DESC");
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String rawStatus = rs.getString("trangThai");
-                    String displayStatus = "Đã xuất kho";
-                    if (rawStatus != null && !rawStatus.isBlank()) {
-                        if ("DA_XUAT".equalsIgnoreCase(rawStatus)) displayStatus = "Đã xuất kho";
-                        else displayStatus = rawStatus;
+                 ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String trangThaiTho = ketQuaTruyVan.getString("trangThai");
+                    String trangThaiHienThi = "Đã xuất kho";
+                    if (trangThaiTho != null && !trangThaiTho.isBlank()) {
+                        if ("DA_XUAT".equalsIgnoreCase(trangThaiTho)) trangThaiHienThi = "Đã xuất kho";
+                        else trangThaiHienThi = trangThaiTho;
                     }
-                    String created = rs.getTimestamp("ngayXuat") != null
-                            ? rs.getTimestamp("ngayXuat").toLocalDateTime().format(dtf) : "";
-                    String orderDate = rs.getTimestamp("ngayXuat") != null
-                            ? rs.getTimestamp("ngayXuat").toLocalDateTime().toLocalDate().toString() : "";
+                    String created = ketQuaTruyVan.getTimestamp("ngayXuat") != null
+                            ? ketQuaTruyVan.getTimestamp("ngayXuat").toLocalDateTime().format(dtf) : "";
+                    String ngayChiDinh = ketQuaTruyVan.getTimestamp("ngayXuat") != null
+                            ? ketQuaTruyVan.getTimestamp("ngayXuat").toLocalDateTime().toLocalDate().toString() : "";
 
-                    list.add(new Phieu(
-                            rs.getInt("id"),
+                    danhSach.add(new Phieu(
+                            ketQuaTruyVan.getInt("id"),
                             "XUAT_KHO",
-                            displayStatus,
+                            trangThaiHienThi,
                             created,
-                            orderDate,
-                            rs.getString("soPhieuXuat"),
+                            ngayChiDinh,
+                            ketQuaTruyVan.getString("soPhieuXuat"),
                             "",
                             "Xuất kho",
                             "Nội bộ",
                             "Khoa Dược",
-                            rs.getString("tenKho"),
-                            rs.getInt("khoId"),
+                            ketQuaTruyVan.getString("tenKho"),
+                            ketQuaTruyVan.getInt("khoId"),
                             null,
                             false
                     ));
@@ -96,44 +96,44 @@ public final class NhaThuocPhieuDocRepository {
             } catch (Exception ignored) {}
 
             // 3. DonThuoc
-            try (PreparedStatement ps = conn.prepareStatement(
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                     "SELECT dt.id, dt.maDonThuoc, dt.ngayKe, dt.trangThai, dt.maLuotKham, bn.hoTen " +
                     "FROM DonThuoc dt " +
                     "JOIN LuotKham lk ON dt.maLuotKham = lk.id " +
                     "JOIN BenhNhan bn ON lk.maBenhNhan = bn.id " +
                     "WHERE dt.isDeleted = 0 ORDER BY dt.id DESC");
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String rawStatus = rs.getString("trangThai");
-                    String displayStatus = "Chờ cấp phát";
-                    if ("DA_XUAT_HET".equalsIgnoreCase(rawStatus) || "DA_CAP_PHAT".equalsIgnoreCase(rawStatus)) {
-                        displayStatus = "Đã cấp phát";
+                 ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String trangThaiTho = ketQuaTruyVan.getString("trangThai");
+                    String trangThaiHienThi = "Chờ cấp phát";
+                    if ("DA_XUAT_HET".equalsIgnoreCase(trangThaiTho) || "DA_CAP_PHAT".equalsIgnoreCase(trangThaiTho)) {
+                        trangThaiHienThi = "Đã cấp phát";
                     }
-                    String created = rs.getTimestamp("ngayKe") != null
-                            ? rs.getTimestamp("ngayKe").toLocalDateTime().format(dtf) : "";
-                    String orderDate = rs.getTimestamp("ngayKe") != null
-                            ? rs.getTimestamp("ngayKe").toLocalDateTime().toLocalDate().toString() : "";
+                    String created = ketQuaTruyVan.getTimestamp("ngayKe") != null
+                            ? ketQuaTruyVan.getTimestamp("ngayKe").toLocalDateTime().format(dtf) : "";
+                    String ngayChiDinh = ketQuaTruyVan.getTimestamp("ngayKe") != null
+                            ? ketQuaTruyVan.getTimestamp("ngayKe").toLocalDateTime().toLocalDate().toString() : "";
 
-                    list.add(new Phieu(
-                            rs.getInt("id"),
+                    danhSach.add(new Phieu(
+                            ketQuaTruyVan.getInt("id"),
                             "DON_THUOC",
-                            displayStatus,
+                            trangThaiHienThi,
                             created,
-                            orderDate,
-                            rs.getString("maDonThuoc"),
-                            "LK-" + rs.getInt("maLuotKham"),
+                            ngayChiDinh,
+                            ketQuaTruyVan.getString("maDonThuoc"),
+                            "LK-" + ketQuaTruyVan.getInt("maLuotKham"),
                             "Đơn ngoại trú",
-                            rs.getString("hoTen"),
+                            ketQuaTruyVan.getString("hoTen"),
                             "Khoa Khám Bệnh",
                             "Nhà Thuốc Bệnh Viện",
                             1,
-                            rs.getInt("id"),
+                            ketQuaTruyVan.getInt("id"),
                             true
                     ));
                 }
             } catch (Exception ignored) {}
 
         } catch (Exception ignored) {}
-        return list;
+        return danhSach;
     }
 }

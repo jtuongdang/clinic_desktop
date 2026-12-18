@@ -31,20 +31,20 @@ import java.util.function.Consumer;
  */
 public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
-    private final String patientName;
-    private final String patientCode;
-    private final boolean isExamined;
-    private final Consumer<String> onActionSelected;
+    private final String tenBenhNhanThanhVien;
+    private final String maBenhNhanThanhVien;
+    private final boolean daKham;
+    private final Consumer<String> batHanhDongDaChon;
 
     public BenhNhanHangDoiNguCanhMenu(String patientName, String patientCode, Consumer<String> onActionSelected) {
         this(patientName, patientCode, false, onActionSelected);
     }
 
     public BenhNhanHangDoiNguCanhMenu(String patientName, String patientCode, boolean isExamined, Consumer<String> onActionSelected) {
-        this.patientName = patientName != null ? patientName : "Bệnh nhân";
-        this.patientCode = patientCode != null ? patientCode : "";
-        this.isExamined = isExamined;
-        this.onActionSelected = onActionSelected;
+        this.tenBenhNhanThanhVien = patientName != null ? patientName : "Bệnh nhân";
+        this.maBenhNhanThanhVien = patientCode != null ? patientCode : "";
+        this.daKham = isExamined;
+        this.batHanhDongDaChon = onActionSelected;
 
         setBackground(Color.WHITE);
         setBorder(BorderFactory.createLineBorder(new Color(170, 180, 195), 1));
@@ -53,24 +53,24 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         add(createMenuItem("Bệnh Án", new MedicalRecordIcon(), false, false));
 
         // 2. Gọi Bệnh Nhân (Nếu đã khám xong thì MỜ ẨN / DISABLED)
-        JMenuItem itemCall = createMenuItem("Gọi Bệnh Nhân", new CallPatientIcon(!isExamined), false, false);
+        JMenuItem mniKhamBenhBenhNhanHangDoiGoiBenhNhan = createMenuItem("Gọi Bệnh Nhân", new CallPatientIcon(!isExamined), false, false);
         if (isExamined) {
-            itemCall.setEnabled(false);
-            itemCall.setForeground(new Color(160, 165, 175));
-            itemCall.setToolTipText("Bệnh nhân đã hoàn thành khám, không thể gọi vào phòng");
+            mniKhamBenhBenhNhanHangDoiGoiBenhNhan.setEnabled(false);
+            mniKhamBenhBenhNhanHangDoiGoiBenhNhan.setForeground(new Color(160, 165, 175));
+            mniKhamBenhBenhNhanHangDoiGoiBenhNhan.setToolTipText("Bệnh nhân đã hoàn thành khám, không thể gọi vào phòng");
         }
-        add(itemCall);
+        add(mniKhamBenhBenhNhanHangDoiGoiBenhNhan);
 
         // 3. Lịch Sử Khám Bệnh (mở bảng lịch sử các lần khám từ CSDL)
-        JMenuItem itemHistory = createMenuItem("Lịch Sử Khám Bệnh", new HistoryClockIcon(), isExamined, true);
-        add(itemHistory);
+        JMenuItem mniKhamBenhBenhNhanHangDoiLichSuKhamBenh = createMenuItem("Lịch Sử Khám Bệnh", new HistoryClockIcon(), isExamined, true);
+        add(mniKhamBenhBenhNhanHangDoiLichSuKhamBenh);
 
         // Nếu CHƯA KHÁM XONG: Hiện mục "Chuyển Bệnh Nhân Sang Phòng Khác" và "Chuyển Lượt Khám Sang Hôm Nay"
         if (!isExamined) {
-            JMenuItem itemTransfer = createMenuItem("Chuyển Bệnh Nhân Sang Phòng Khác", new TransferRoomIcon(), true, false);
-            add(itemTransfer);
-            JMenuItem itemMoveToday = createMenuItem("Chuyển Lượt Khám Sang Hôm Nay", new MoveTodayIcon(), false, false);
-            add(itemMoveToday);
+            JMenuItem mniKhamBenhBenhNhanHangDoiChuyenBenhNhanSangPhong = createMenuItem("Chuyển Bệnh Nhân Sang Phòng Khác", new TransferRoomIcon(), true, false);
+            add(mniKhamBenhBenhNhanHangDoiChuyenBenhNhanSangPhong);
+            JMenuItem mniKhamBenhBenhNhanHangDoiChuyenLuotKhamSangHom = createMenuItem("Chuyển Lượt Khám Sang Hôm Nay", new MoveTodayIcon(), false, false);
+            add(mniKhamBenhBenhNhanHangDoiChuyenLuotKhamSangHom);
         }
 
         // 4. Đặt Hẹn
@@ -84,8 +84,8 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
         // 7. MỞ LẠI BỆNH ÁN (Thao tác đặc biệt khi bệnh nhân đã khám xong)
         if (isExamined) {
-            JMenuItem itemReopen = createReopenMenuItem();
-            add(itemReopen);
+            JMenuItem mniKhamBenhBenhNhanHangDoiPhanTuMoLai = createReopenMenuItem();
+            add(mniKhamBenhBenhNhanHangDoiPhanTuMoLai);
         }
 
         addSeparator();
@@ -96,76 +96,76 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // Tạo menu mục
     private JMenuItem createMenuItem(String text, Icon icon, boolean isHighlighted, boolean isYellowTheme) {
-        JMenuItem item = new JMenuItem(text, icon);
-        item.setFont(UngDungPhongChu.SMALL);
-        item.setIconTextGap(8);
-        item.setPreferredSize(new Dimension(245, 25));
-        item.setBorder(new EmptyBorder(2, 6, 2, 6));
+        JMenuItem mniKhamBenhBenhNhanHangDoiPhanTu = new JMenuItem(text, icon);
+        mniKhamBenhBenhNhanHangDoiPhanTu.setFont(UngDungPhongChu.NHO);
+        mniKhamBenhBenhNhanHangDoiPhanTu.setIconTextGap(8);
+        mniKhamBenhBenhNhanHangDoiPhanTu.setPreferredSize(new Dimension(245, 25));
+        mniKhamBenhBenhNhanHangDoiPhanTu.setBorder(new EmptyBorder(2, 6, 2, 6));
 
         if (isHighlighted && isYellowTheme) {
             // Nền vàng nhạt khớp 100% dòng "Lịch Sử Khám Bệnh" trong ảnh chụp thực tế
-            item.setBackground(new Color(254, 246, 222));
-            item.setForeground(new Color(30, 30, 30));
-            item.setOpaque(true);
+            mniKhamBenhBenhNhanHangDoiPhanTu.setBackground(new Color(254, 246, 222));
+            mniKhamBenhBenhNhanHangDoiPhanTu.setForeground(new Color(30, 30, 30));
+            mniKhamBenhBenhNhanHangDoiPhanTu.setOpaque(true);
         } else if (isHighlighted) {
-            item.setBackground(new Color(0, 120, 215)); // Royal blue
-            item.setForeground(Color.WHITE);
-            item.setOpaque(true);
+            mniKhamBenhBenhNhanHangDoiPhanTu.setBackground(new Color(0, 120, 215)); // Royal blue
+            mniKhamBenhBenhNhanHangDoiPhanTu.setForeground(Color.WHITE);
+            mniKhamBenhBenhNhanHangDoiPhanTu.setOpaque(true);
         } else {
-            item.setBackground(Color.WHITE);
-            item.setForeground(new Color(25, 30, 40));
-            item.setOpaque(true);
+            mniKhamBenhBenhNhanHangDoiPhanTu.setBackground(Color.WHITE);
+            mniKhamBenhBenhNhanHangDoiPhanTu.setForeground(new Color(25, 30, 40));
+            mniKhamBenhBenhNhanHangDoiPhanTu.setOpaque(true);
         }
 
-        item.addMouseListener(new MouseAdapter() {
+        mniKhamBenhBenhNhanHangDoiPhanTu.addMouseListener(new MouseAdapter() {
             // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
-                if (item.isEnabled()) {
-                    item.setBackground(new Color(0, 120, 215));
-                    item.setForeground(Color.WHITE);
+                if (mniKhamBenhBenhNhanHangDoiPhanTu.isEnabled()) {
+                    mniKhamBenhBenhNhanHangDoiPhanTu.setBackground(new Color(0, 120, 215));
+                    mniKhamBenhBenhNhanHangDoiPhanTu.setForeground(Color.WHITE);
                 }
             }
 
             // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
-                if (!item.isEnabled()) return;
+                if (!mniKhamBenhBenhNhanHangDoiPhanTu.isEnabled()) return;
                 if (isHighlighted && isYellowTheme) {
-                    item.setBackground(new Color(254, 246, 222));
-                    item.setForeground(new Color(30, 30, 30));
+                    mniKhamBenhBenhNhanHangDoiPhanTu.setBackground(new Color(254, 246, 222));
+                    mniKhamBenhBenhNhanHangDoiPhanTu.setForeground(new Color(30, 30, 30));
                 } else if (isHighlighted) {
-                    item.setBackground(new Color(0, 120, 215));
-                    item.setForeground(Color.WHITE);
+                    mniKhamBenhBenhNhanHangDoiPhanTu.setBackground(new Color(0, 120, 215));
+                    mniKhamBenhBenhNhanHangDoiPhanTu.setForeground(Color.WHITE);
                 } else {
-                    item.setBackground(Color.WHITE);
-                    item.setForeground(new Color(25, 30, 40));
+                    mniKhamBenhBenhNhanHangDoiPhanTu.setBackground(Color.WHITE);
+                    mniKhamBenhBenhNhanHangDoiPhanTu.setForeground(new Color(25, 30, 40));
                 }
             }
         });
 
-        item.addActionListener(e -> triggerAction(text));
-        return item;
+        mniKhamBenhBenhNhanHangDoiPhanTu.addActionListener(e -> triggerAction(text));
+        return mniKhamBenhBenhNhanHangDoiPhanTu;
     }
 
     /** Tạo mục "Mở Lại Bệnh Án" với style vector nổi bật */
     private JMenuItem createReopenMenuItem() {
-        JMenuItem item = new JMenuItem("Mở Lại Bệnh Án", new ReopenMedicalRecordIcon());
-        item.setFont(UngDungPhongChu.SMALL_BOLD);
-        item.setIconTextGap(8);
-        item.setPreferredSize(new Dimension(245, 26));
-        item.setBackground(Color.WHITE);
-        item.setForeground(new Color(15, 110, 45)); // Xanh lá cây đậm y tế
-        item.setOpaque(true);
-        item.setBorder(new EmptyBorder(3, 6, 3, 6));
+        JMenuItem mniKhamBenhBenhNhanHangDoiMoLaiBenhAn = new JMenuItem("Mở Lại Bệnh Án", new ReopenMedicalRecordIcon());
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setFont(UngDungPhongChu.NHO_DAM);
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setIconTextGap(8);
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setPreferredSize(new Dimension(245, 26));
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setBackground(Color.WHITE);
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setForeground(new Color(15, 110, 45)); // Xanh lá cây đậm y tế
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setOpaque(true);
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setBorder(new EmptyBorder(3, 6, 3, 6));
 
-        item.addMouseListener(new MouseAdapter() {
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.addMouseListener(new MouseAdapter() {
             // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
-                item.setBackground(new Color(230, 248, 235));
-                item.setForeground(new Color(10, 95, 35));
-                item.setBorder(new CompoundBorder(
+                mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setBackground(new Color(230, 248, 235));
+                mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setForeground(new Color(10, 95, 35));
+                mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setBorder(new CompoundBorder(
                         new LineBorder(new Color(160, 220, 180), 1),
                         new EmptyBorder(2, 5, 2, 5)
                 ));
@@ -174,50 +174,50 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
             // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
-                item.setBackground(Color.WHITE);
-                item.setForeground(new Color(15, 110, 45));
-                item.setBorder(new EmptyBorder(3, 6, 3, 6));
+                mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setBackground(Color.WHITE);
+                mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setForeground(new Color(15, 110, 45));
+                mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.setBorder(new EmptyBorder(3, 6, 3, 6));
             }
         });
 
-        item.addActionListener(e -> triggerAction("Mở Lại Bệnh Án"));
-        return item;
+        mniKhamBenhBenhNhanHangDoiMoLaiBenhAn.addActionListener(e -> triggerAction("Mở Lại Bệnh Án"));
+        return mniKhamBenhBenhNhanHangDoiMoLaiBenhAn;
     }
 
     // Dựng khác functions menu
     private JMenu buildOtherFunctionsMenu() {
-        JMenu menuOthers = new JMenu("Chức Năng Khác");
-        menuOthers.setIcon(new MoreFunctionsIcon());
-        menuOthers.setFont(UngDungPhongChu.SMALL);
-        menuOthers.setBackground(Color.WHITE);
-        menuOthers.setOpaque(true);
-        menuOthers.setBorder(new EmptyBorder(3, 6, 3, 6));
+        JMenu mnuKhamBenhBenhNhanHangDoiChucNangKhac = new JMenu("Chức Năng Khác");
+        mnuKhamBenhBenhNhanHangDoiChucNangKhac.setIcon(new MoreFunctionsIcon());
+        mnuKhamBenhBenhNhanHangDoiChucNangKhac.setFont(UngDungPhongChu.NHO);
+        mnuKhamBenhBenhNhanHangDoiChucNangKhac.setBackground(Color.WHITE);
+        mnuKhamBenhBenhNhanHangDoiChucNangKhac.setOpaque(true);
+        mnuKhamBenhBenhNhanHangDoiChucNangKhac.setBorder(new EmptyBorder(3, 6, 3, 6));
 
-        JMenuItem sub1 = new JMenuItem("Hủy tiếp đón");
-        sub1.setFont(UngDungPhongChu.SMALL);
-        sub1.addActionListener(e -> triggerAction("Hủy tiếp đón"));
+        JMenuItem mniKhamBenhBenhNhanHangDoiHuyTiepDon = new JMenuItem("Hủy tiếp đón");
+        mniKhamBenhBenhNhanHangDoiHuyTiepDon.setFont(UngDungPhongChu.NHO);
+        mniKhamBenhBenhNhanHangDoiHuyTiepDon.addActionListener(e -> triggerAction("Hủy tiếp đón"));
 
-        JMenuItem sub3 = new JMenuItem("In thẻ khám bệnh");
-        sub3.setFont(UngDungPhongChu.SMALL);
-        sub3.addActionListener(e -> triggerAction("In thẻ khám bệnh"));
+        JMenuItem mniKhamBenhBenhNhanHangDoiTrongTheKhamBenh = new JMenuItem("In thẻ khám bệnh");
+        mniKhamBenhBenhNhanHangDoiTrongTheKhamBenh.setFont(UngDungPhongChu.NHO);
+        mniKhamBenhBenhNhanHangDoiTrongTheKhamBenh.addActionListener(e -> triggerAction("In thẻ khám bệnh"));
 
-        JMenuItem sub4 = new JMenuItem("Đổi đối tượng khám (BHYT / Viện phí)");
-        sub4.setFont(UngDungPhongChu.SMALL);
-        sub4.addActionListener(e -> triggerAction("Đổi đối tượng khám"));
+        JMenuItem mniKhamBenhBenhNhanHangDoiDoiDoiTuongKham = new JMenuItem("Đổi đối tượng khám (BHYT / Viện phí)");
+        mniKhamBenhBenhNhanHangDoiDoiDoiTuongKham.setFont(UngDungPhongChu.NHO);
+        mniKhamBenhBenhNhanHangDoiDoiDoiTuongKham.addActionListener(e -> triggerAction("Đổi đối tượng khám"));
 
-        menuOthers.add(sub1);
-        menuOthers.add(sub3);
-        menuOthers.add(sub4);
-        return menuOthers;
+        mnuKhamBenhBenhNhanHangDoiChucNangKhac.add(mniKhamBenhBenhNhanHangDoiHuyTiepDon);
+        mnuKhamBenhBenhNhanHangDoiChucNangKhac.add(mniKhamBenhBenhNhanHangDoiTrongTheKhamBenh);
+        mnuKhamBenhBenhNhanHangDoiChucNangKhac.add(mniKhamBenhBenhNhanHangDoiDoiDoiTuongKham);
+        return mnuKhamBenhBenhNhanHangDoiChucNangKhac;
     }
 
     // Kích hoạt thao tác
     private void triggerAction(String actionName) {
-        if (onActionSelected != null) {
-            onActionSelected.accept(actionName);
+        if (batHanhDongDaChon != null) {
+            batHanhDongDaChon.accept(actionName);
         } else {
             JOptionPane.showMessageDialog(this,
-                    "Đã chọn thao tác: " + actionName + "\n▶ Bệnh nhân: " + patientName + " (" + patientCode + ")",
+                    "Đã chọn thao tác: " + actionName + "\n▶ Bệnh nhân: " + tenBenhNhanThanhVien + " (" + maBenhNhanThanhVien + ")",
                     "Thao Tác Bệnh Nhân", JOptionPane.INFORMATION_MESSAGE);
         }
     }
@@ -247,10 +247,10 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
 
     // 2. Icon Gọi Bệnh Nhân (Loa phát thanh / Megaphone)
     private static class CallPatientIcon implements Icon {
-        private final boolean enabled;
+        private final boolean kichHoat;
 
         public CallPatientIcon(boolean enabled) {
-            this.enabled = enabled;
+            this.kichHoat = enabled;
         }
 
         // Vẽ biểu tượng trên giao diện
@@ -260,17 +260,17 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Color baseColor = enabled ? new Color(30, 140, 60) : new Color(175, 180, 190);
-            g2.setColor(baseColor);
+            Color mauCoSo = kichHoat ? new Color(30, 140, 60) : new Color(175, 180, 190);
+            g2.setColor(mauCoSo);
 
             // Vẽ loa phát thanh (Megaphone shape)
-            Path2D.Double cone = new Path2D.Double();
-            cone.moveTo(x + 3, y + 6);
-            cone.lineTo(x + 9, y + 3);
-            cone.lineTo(x + 9, y + 13);
-            cone.lineTo(x + 3, y + 10);
-            cone.closePath();
-            g2.fill(cone);
+            Path2D.Double hinhNon = new Path2D.Double();
+            hinhNon.moveTo(x + 3, y + 6);
+            hinhNon.lineTo(x + 9, y + 3);
+            hinhNon.lineTo(x + 9, y + 13);
+            hinhNon.lineTo(x + 3, y + 10);
+            hinhNon.closePath();
+            g2.fill(hinhNon);
 
             g2.fillRect(x + 2, y + 6, 2, 4);
 
@@ -279,7 +279,7 @@ public class BenhNhanHangDoiNguCanhMenu extends JPopupMenu {
             g2.drawLine(x + 5, y + 10, x + 5, y + 14);
 
             // Sóng âm
-            if (enabled) {
+            if (kichHoat) {
                 g2.drawArc(x + 10, y + 4, 4, 8, -60, 120);
             }
             g2.dispose();

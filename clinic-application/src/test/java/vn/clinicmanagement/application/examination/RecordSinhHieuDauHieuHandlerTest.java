@@ -5,15 +5,15 @@ import vn.clinicmanagement.application.examination.record.RecordSinhHieuDauHieuC
 import vn.clinicmanagement.application.examination.record.RecordSinhHieuDauHieuHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -30,37 +30,37 @@ import java.lang.reflect.Proxy;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RecordSinhHieuDauHieuHandlerTest {
-    private static final int VISIT_ID = 73;
-    private static final int EMPLOYEE_ID = 17;
-    private static final int ROLE_ID = 4;
-    private static final int FACILITY_ID = 3;
-    private static final int DEPARTMENT_ID = 8;
-    private static final UUID SESSION_ID = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
-    private static final UUID CORRELATION_ID = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
+    private static final int MA_LUOT_KHAM = 73;
+    private static final int MA_NHAN_VIEN = 17;
+    private static final int MA_VAI_TRO_THANH_VIEN = 4;
+    private static final int MA_CO_SO = 3;
+    private static final int MA_KHOA = 8;
+    private static final UUID MA_PHIEN = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
+    private static final UUID MA_LIEN_KET = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
 
     @Test
     void adminCanRecordVitalSigns() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.DANG_KHAM);
-        assertTrue(fixture.handler().handle(fixture.command("ADMIN")).isSuccess());
-        assertNotNull(fixture.updated);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.DANG_KHAM);
+        assertTrue(duLieuKiemThu.handler().handle(duLieuKiemThu.command("ADMIN")).isSuccess());
+        assertNotNull(duLieuKiemThu.daCapNhat);
     }
 
     @Test
     void recordsVitalSignsCalculatesBmiAndAuditsWithinTransaction() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.DANG_KHAM);
-        fixture.visit.setSinhHieus(null);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.DANG_KHAM);
+        duLieuKiemThu.luotKhamThanhVien.setSinhHieus(null);
 
-        KetQua<RecordSinhHieuDauHieuBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR"));
+        KetQua<RecordSinhHieuDauHieuBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR"));
 
-        assertTrue(result.isSuccess());
-        RecordSinhHieuDauHieuBienNhan receipt = result.valueOrThrow();
-        assertEquals(VISIT_ID, receipt.visitId());
-        assertEquals(new BigDecimal("22.86"), receipt.bmi());
-        assertNotNull(receipt.recordedAt());
-        assertSame(fixture.visit, fixture.updated);
-        assertEquals(1, fixture.visit.getSinhHieus().size());
-        SinhHieu recorded = fixture.visit.getSinhHieus().get(0);
-        assertEquals(VISIT_ID, recorded.getMaLuotKham());
+        assertTrue(ketQua.isSuccess());
+        RecordSinhHieuDauHieuBienNhan phieuThu = ketQua.valueOrThrow();
+        assertEquals(MA_LUOT_KHAM, phieuThu.idLuotKham());
+        assertEquals(new BigDecimal("22.86"), phieuThu.bmi());
+        assertNotNull(phieuThu.thoiDiemGhiNhan());
+        assertSame(duLieuKiemThu.luotKhamThanhVien, duLieuKiemThu.daCapNhat);
+        assertEquals(1, duLieuKiemThu.luotKhamThanhVien.getSinhHieus().size());
+        SinhHieu recorded = duLieuKiemThu.luotKhamThanhVien.getSinhHieus().get(0);
+        assertEquals(MA_LUOT_KHAM, recorded.getMaLuotKham());
         assertEquals(72, recorded.getMach());
         assertEquals(new BigDecimal("37.0"), recorded.getNhietDo());
         assertEquals(120, recorded.getHuyetApTamThu());
@@ -70,42 +70,42 @@ class RecordSinhHieuDauHieuHandlerTest {
         assertEquals(new BigDecimal("175.0"), recorded.getChieuCao());
         assertEquals(new BigDecimal("22.86"), recorded.getBmi());
         assertEquals(new BigDecimal("98.0"), recorded.getSpo2());
-        assertSame(fixture.visit, recorded.getLuotKham());
-        assertEquals(1, fixture.transactions.calls);
-        assertEquals(1, fixture.repositoryReads);
-        assertTrue(fixture.audit.inTransaction);
-        assertSuccessAudit(fixture.audit.entry);
+        assertSame(duLieuKiemThu.luotKhamThanhVien, recorded.getLuotKham());
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(1, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.inGiaoDich);
+        assertSuccessAudit(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void recordsWithoutWeightOrHeightWithNullBmi() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.CHO_KHAM);
-        RecordSinhHieuDauHieuCommand command = new RecordSinhHieuDauHieuCommand(
-                VISIT_ID, 72, null, null, null, null, null, null, null, context("RECEPTIONIST"));
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.CHO_KHAM);
+        RecordSinhHieuDauHieuCommand lenh = new RecordSinhHieuDauHieuCommand(
+                MA_LUOT_KHAM, 72, null, null, null, null, null, null, null, context("RECEPTIONIST"));
 
-        KetQua<RecordSinhHieuDauHieuBienNhan> result = fixture.handler().handle(command);
+        KetQua<RecordSinhHieuDauHieuBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertTrue(result.isSuccess());
-        assertNull(result.valueOrThrow().bmi());
-        assertNull(fixture.visit.getSinhHieus().get(0).getBmi());
-        assertEquals(KiemToanHanhDongMa.EMR_UPDATED, fixture.audit.entry.actionCode());
+        assertTrue(ketQua.isSuccess());
+        assertNull(ketQua.valueOrThrow().bmi());
+        assertNull(duLieuKiemThu.luotKhamThanhVien.getSinhHieus().get(0).getBmi());
+        assertEquals(KiemToanHanhDongMa.EMR_UPDATED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
     }
 
     @Test
     void rejectsVisitThatDoesNotExist() {
-        Fixture fixture = new Fixture(null);
+        Fixture duLieuKiemThu = new Fixture(null);
 
-        KetQua<RecordSinhHieuDauHieuBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR"));
+        KetQua<RecordSinhHieuDauHieuBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR"));
 
-        assertFailure(result, "NOT_FOUND", "Không tìm thấy lượt khám.");
-        assertNull(fixture.updated);
-        assertNull(fixture.audit.entry);
+        assertFailure(ketQua, "NOT_FOUND", "Không tìm thấy lượt khám.");
+        assertNull(duLieuKiemThu.daCapNhat);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void rejectsEachPhysiologicalValueOutsideItsInclusiveRange() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.DANG_KHAM);
-        RecordSinhHieuDauHieuCommand[] invalidCommands = {
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.DANG_KHAM);
+        RecordSinhHieuDauHieuCommand[] khongHopLeCacLenh = {
                 command(19, decimal("37.0"), 120, 80, 16, decimal("70"), decimal("175"), decimal("98")),
                 command(72, decimal("29.9"), 120, 80, 16, decimal("70"), decimal("175"), decimal("98")),
                 command(72, decimal("37.0"), 39, 80, 16, decimal("70"), decimal("175"), decimal("98")),
@@ -124,81 +124,81 @@ class RecordSinhHieuDauHieuHandlerTest {
                 command(72, decimal("37.0"), 120, 80, 16, decimal("70"), decimal("175"), decimal("100.1"))
         };
 
-        for (RecordSinhHieuDauHieuCommand command : invalidCommands) {
-            KetQua<RecordSinhHieuDauHieuBienNhan> result = fixture.handler().handle(command);
+        for (RecordSinhHieuDauHieuCommand lenh : khongHopLeCacLenh) {
+            KetQua<RecordSinhHieuDauHieuBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-            assertFailure(result, "VALIDATION_ERROR",
+            assertFailure(ketQua, "VALIDATION_ERROR",
                     "Chỉ số sinh hiệu không nằm trong giới hạn sinh lý hợp lệ.");
         }
 
-        assertEquals(0, fixture.repositoryReads);
-        assertEquals(0, fixture.transactions.calls);
+        assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
     }
 
     @Test
     void rejectsInvalidVisitId() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.DANG_KHAM);
-        RecordSinhHieuDauHieuCommand command = new RecordSinhHieuDauHieuCommand(0, context("DOCTOR"));
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.DANG_KHAM);
+        RecordSinhHieuDauHieuCommand lenh = new RecordSinhHieuDauHieuCommand(0, context("DOCTOR"));
 
-        KetQua<RecordSinhHieuDauHieuBienNhan> result = fixture.handler().handle(command);
+        KetQua<RecordSinhHieuDauHieuBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertFailure(result, "VALIDATION_ERROR", "Mã lượt khám không hợp lệ.");
-        assertEquals(0, fixture.repositoryReads);
-        assertEquals(0, fixture.transactions.calls);
+        assertFailure(ketQua, "VALIDATION_ERROR", "Mã lượt khám không hợp lệ.");
+        assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
     }
 
     @Test
     void rejectsWhenEmrIsLocked() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.DANG_KHAM);
-        fixture.visit.lockEmr("synthetic-signature", EMPLOYEE_ID);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.DANG_KHAM);
+        duLieuKiemThu.luotKhamThanhVien.lockEmr("synthetic-signature", MA_NHAN_VIEN);
 
-        KetQua<RecordSinhHieuDauHieuBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR"));
+        KetQua<RecordSinhHieuDauHieuBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR"));
 
-        assertFailure(result, "EMR_LOCKED", "Hồ sơ bệnh án đã bị khóa không thể ghi thêm sinh hiệu.");
-        assertNull(fixture.updated);
-        assertNull(fixture.audit.entry);
+        assertFailure(ketQua, "EMR_LOCKED", "Hồ sơ bệnh án đã bị khóa không thể ghi thêm sinh hiệu.");
+        assertNull(duLieuKiemThu.daCapNhat);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void rejectsWhenVisitIsCancelled() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.DA_HUY);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.DA_HUY);
 
-        KetQua<RecordSinhHieuDauHieuBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR"));
+        KetQua<RecordSinhHieuDauHieuBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR"));
 
-        assertFailure(result, "INVALID_STATE", "Lượt khám đã bị hủy.");
-        assertNull(fixture.updated);
-        assertNull(fixture.audit.entry);
+        assertFailure(ketQua, "INVALID_STATE", "Lượt khám đã bị hủy.");
+        assertNull(duLieuKiemThu.daCapNhat);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void deniesUnauthorizedRoleAndInvalidSessionWithForbiddenAudit() {
-        for (PhanQuyenNguCanh context : new PhanQuyenNguCanh[]{
+        for (PhanQuyenNguCanh nguCanh : new PhanQuyenNguCanh[]{
                 context("NURSE"),
-                new PhanQuyenNguCanh(EMPLOYEE_ID, ROLE_ID, "DOCTOR", FACILITY_ID, DEPARTMENT_ID, null)
+                new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "DOCTOR", MA_CO_SO, MA_KHOA, null)
         }) {
-            Fixture fixture = new Fixture(TrangThaiLuotKham.DANG_KHAM);
-            RecordSinhHieuDauHieuCommand command = new RecordSinhHieuDauHieuCommand(
-                    VISIT_ID, 72, decimal("37.0"), 120, 80, 16, decimal("70"), decimal("175"),
-                    decimal("98"), context, actor("DOCTOR"));
+            Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.DANG_KHAM);
+            RecordSinhHieuDauHieuCommand lenh = new RecordSinhHieuDauHieuCommand(
+                    MA_LUOT_KHAM, 72, decimal("37.0"), 120, 80, 16, decimal("70"), decimal("175"),
+                    decimal("98"), nguCanh, actor("DOCTOR"));
 
-            KetQua<RecordSinhHieuDauHieuBienNhan> result = fixture.handler().handle(command);
+            KetQua<RecordSinhHieuDauHieuBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-            assertTrue(result.isFailure());
-            assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-            assertEquals(0, fixture.repositoryReads);
-            assertEquals(0, fixture.transactions.calls);
-            assertNull(fixture.updated);
-            assertEquals(1, fixture.audit.independentWrites);
-            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, fixture.audit.entry.actionCode());
-            assertEquals(KiemToanKetQua.DENIED, fixture.audit.entry.outcome());
-            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, fixture.audit.entry.reasonCode());
+            assertTrue(ketQua.isFailure());
+            assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+            assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+            assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+            assertNull(duLieuKiemThu.daCapNhat);
+            assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
+            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+            assertEquals(KiemToanKetQua.DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.ketQua());
+            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maLyDo());
         }
     }
 
     private static RecordSinhHieuDauHieuCommand command(
             Integer pulse, BigDecimal temperature, Integer systolic, Integer diastolic, Integer respiration,
             BigDecimal weight, BigDecimal height, BigDecimal spo2) {
-        return new RecordSinhHieuDauHieuCommand(VISIT_ID, pulse, temperature, systolic, diastolic, respiration,
+        return new RecordSinhHieuDauHieuCommand(MA_LUOT_KHAM, pulse, temperature, systolic, diastolic, respiration,
                 weight, height, spo2, context("DOCTOR"));
     }
 
@@ -208,54 +208,54 @@ class RecordSinhHieuDauHieuHandlerTest {
 
     private static void assertFailure(KetQua<RecordSinhHieuDauHieuBienNhan> result, String code, String message) {
         assertTrue(result.isFailure());
-        assertEquals(code, result.getError().orElseThrow().code());
-        assertEquals(message, result.getError().orElseThrow().message());
+        assertEquals(code, result.getError().orElseThrow().ma());
+        assertEquals(message, result.getError().orElseThrow().thongDiep());
     }
 
     private static void assertSuccessAudit(HeThongKiemToanNhapLieu entry) {
-        assertEquals(KiemToanHanhDongMa.EMR_UPDATED, entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.VISIT, entry.resourceType());
-        assertEquals(VISIT_ID, entry.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
-        assertEquals(CORRELATION_ID, entry.correlationId());
+        assertEquals(KiemToanHanhDongMa.EMR_UPDATED, entry.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.VISIT, entry.loaiTaiNguyen());
+        assertEquals(MA_LUOT_KHAM, entry.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, entry.ketQua());
+        assertEquals(MA_LIEN_KET, entry.maTuongQuan());
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+        return new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
-        return new KiemToanTacNhanNguCanh(EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, "station-1",
-                CORRELATION_ID);
+        return new KiemToanTacNhanNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, "station-1",
+                MA_LIEN_KET);
     }
 
     private static final class Fixture {
-        final LuotKham visit;
-        int repositoryReads;
-        LuotKham updated;
-        final TransactionFixture transactions = new TransactionFixture();
-        final AuditFixture audit = new AuditFixture(transactions);
-        final ILuotKhamRepository visits;
+        final LuotKham luotKhamThanhVien;
+        int khoLuuTruCacLanDoc;
+        LuotKham daCapNhat;
+        final TransactionFixture quanLyGiaoDichThanhVien = new TransactionFixture();
+        final AuditFixture kiemToanThanhVien = new AuditFixture(quanLyGiaoDichThanhVien);
+        final ILuotKhamRepository cacLuotKhamThanhVien;
 
         Fixture(TrangThaiLuotKham state) {
             if (state == null) {
-                visit = null;
+                luotKhamThanhVien = null;
             } else {
-                visit = new LuotKham();
-        visit.setMaCoSo(FACILITY_ID);
-        visit.setMaKhoa(DEPARTMENT_ID);
-                visit.setId(VISIT_ID);
-                visit.setTrangThai(state);
+                luotKhamThanhVien = new LuotKham();
+        luotKhamThanhVien.setMaCoSo(MA_CO_SO);
+        luotKhamThanhVien.setMaKhoa(MA_KHOA);
+                luotKhamThanhVien.setId(MA_LUOT_KHAM);
+                luotKhamThanhVien.setTrangThai(state);
             }
-            visits = (ILuotKhamRepository) Proxy.newProxyInstance(
+            cacLuotKhamThanhVien = (ILuotKhamRepository) Proxy.newProxyInstance(
                     ILuotKhamRepository.class.getClassLoader(), new Class<?>[]{ILuotKhamRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "getById" -> {
-                            repositoryReads++;
-                            yield Optional.ofNullable(visit);
+                            khoLuuTruCacLanDoc++;
+                            yield Optional.ofNullable(luotKhamThanhVien);
                         }
                         case "update" -> {
-                            updated = (LuotKham) args[0];
+                            daCapNhat = (LuotKham) args[0];
                             yield null;
                         }
                         default -> null;
@@ -263,52 +263,52 @@ class RecordSinhHieuDauHieuHandlerTest {
         }
 
         RecordSinhHieuDauHieuHandler handler() {
-            return new RecordSinhHieuDauHieuHandler(visits, transactions, audit);
+            return new RecordSinhHieuDauHieuHandler(cacLuotKhamThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
         }
 
         RecordSinhHieuDauHieuCommand command(String roleCode) {
             return new RecordSinhHieuDauHieuCommand(
-                    VISIT_ID, 72, decimal("37.0"), 120, 80, 16, decimal("70.00"),
+                    MA_LUOT_KHAM, 72, decimal("37.0"), 120, 80, 16, decimal("70.00"),
                     decimal("175.0"), decimal("98.0"), context(roleCode), actor(roleCode));
         }
     }
 
     private static final class TransactionFixture implements TransactionBoundary {
-        boolean current;
-        int calls;
+        boolean hienTaiThanhVien2;
+        int cacLanGoiThanhVien;
 
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-            calls++;
-            current = true;
+            cacLanGoiThanhVien++;
+            hienTaiThanhVien2 = true;
             try {
                 return operation.get();
             } finally {
-                current = false;
+                hienTaiThanhVien2 = false;
             }
         }
     }
 
     private static final class AuditFixture implements KiemToanWriteConnection {
-        private final TransactionFixture transactions;
-        boolean inTransaction;
-        int independentWrites;
-        HeThongKiemToanNhapLieu entry;
+        private final TransactionFixture quanLyGiaoDichThanhVien;
+        boolean inGiaoDich;
+        int docLapCacLanGhi;
+        HeThongKiemToanNhapLieu banGhiThanhVien2;
 
         AuditFixture(TransactionFixture transactions) {
-            this.transactions = transactions;
+            this.quanLyGiaoDichThanhVien = transactions;
         }
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
-            inTransaction = transactions.current;
-            entry = auditEntry;
+            inGiaoDich = quanLyGiaoDichThanhVien.hienTaiThanhVien2;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
-            independentWrites++;
-            entry = auditEntry;
+            docLapCacLanGhi++;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override

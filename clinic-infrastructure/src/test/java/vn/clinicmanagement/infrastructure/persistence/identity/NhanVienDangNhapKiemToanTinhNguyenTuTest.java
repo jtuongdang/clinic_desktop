@@ -11,11 +11,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class NhanVienDangNhapKiemToanTinhNguyenTuTest {
     @Test
     void recordSuccessfulLoginRequiresAnActiveSharedTransaction() {
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy();
-        NhanVienRepository employees = new NhanVienRepository(
-                new JdbcConnectionProvider(transactions));
+        JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
+        NhanVienRepository cacNhanVien = new NhanVienRepository(
+                new JdbcConnectionProvider(quanLyGiaoDich));
 
         assertThrows(IllegalStateException.class,
-                () -> employees.recordSuccessfulLogin(701, LocalDateTime.of(2026, 1, 15, 8, 30)));
+                () -> cacNhanVien.recordSuccessfulLogin(701, LocalDateTime.of(2026, 1, 15, 8, 30)));
     }
 }

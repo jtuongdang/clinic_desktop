@@ -10,9 +10,9 @@ class DienThoaiSoTest {
 
     @Test
     void acceptsSupportedVietnameseMobilePrefixesWithZeroOrCountryCode() {
-        for (char prefix : new char[]{'3', '5', '7', '8', '9'}) {
-            assertEquals("0" + prefix + "12345678", new DienThoaiSo("0" + prefix + "12345678").getValue());
-            assertEquals("+84" + prefix + "12345678", new DienThoaiSo("+84" + prefix + "12345678").getValue());
+        for (char tienTo : new char[]{'3', '5', '7', '8', '9'}) {
+            assertEquals("0" + tienTo + "12345678", new DienThoaiSo("0" + tienTo + "12345678").getValue());
+            assertEquals("+84" + tienTo + "12345678", new DienThoaiSo("+84" + tienTo + "12345678").getValue());
         }
     }
 
@@ -40,13 +40,13 @@ class DienThoaiSoTest {
 
     @Test
     void invalidInputExceptionMessagesDoNotExposeSuppliedPhoneValues() {
-        for (String rawPhone : new String[]{"synthetic-private-phone-marker", " 02 123.456-78 "}) {
-            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                    () -> new DienThoaiSo(rawPhone));
+        for (String thoSoDienThoai : new String[]{"synthetic-private-phone-marker", " 02 123.456-78 "}) {
+            IllegalArgumentException ngoaiLe = assertThrows(IllegalArgumentException.class,
+                    () -> new DienThoaiSo(thoSoDienThoai));
 
-            assertEquals("Số điện thoại không hợp lệ.", exception.getMessage());
-            assertFalse(exception.getMessage().contains(rawPhone));
-            assertFalse(exception.getMessage().contains(rawPhone.replaceAll("[\\s.-]", "")));
+            assertEquals("Số điện thoại không hợp lệ.", ngoaiLe.getMessage());
+            assertFalse(ngoaiLe.getMessage().contains(thoSoDienThoai));
+            assertFalse(ngoaiLe.getMessage().contains(thoSoDienThoai.replaceAll("[\\s.-]", "")));
         }
     }
 

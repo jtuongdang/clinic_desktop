@@ -2,7 +2,7 @@ package vn.clinicmanagement.infrastructure.persistence.reception;
 
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -73,31 +73,31 @@ class TiepDonHangDoiRepositoryTest {
     @Test
     void doctorQueueBindsRequestedDateAndExactTeamScopeAndMapsSyntheticRow() throws Exception {
         SyntheticDoctorQueueJdbc jdbc = new SyntheticDoctorQueueJdbc();
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
-        LocalDate date = LocalDate.of(2026, 11, 6);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        TiepDonHangDoiRepository khoLuuTru = new TiepDonHangDoiRepository(nguonKetNoi);
+        LocalDate ngay = LocalDate.of(2026, 11, 6);
 
-        List<TiepDonHangDoiMatHang> items = withSyntheticStandaloneConnection(
-                jdbc.connection, () -> repository.getActiveDoctorQueue(date, 3, 8));
+        List<TiepDonHangDoiMatHang> cacPhanTu = withSyntheticStandaloneConnection(
+                jdbc.ketNoiThanhVien, () -> khoLuuTru.getActiveDoctorQueue(ngay, 3, 8));
 
-        assertEquals(1, items.size());
-        var item = items.get(0);
-        assertEquals(51, item.visitId());
-        assertEquals(72, item.patientId());
-        assertEquals("BN-SYN-72", item.patientCode());
-        assertEquals("Người bệnh tổng hợp", item.patientName());
-        assertEquals(91, item.roomId());
-        assertEquals("Phòng tổng hợp", item.roomName());
-        assertEquals(5, item.queueNumber());
-        assertEquals("05", item.queueNumberDisplay());
-        assertEquals("CHO_CLS", item.status());
-        assertEquals(LocalDateTime.of(2026, 11, 5, 8, 30), item.registeredAt());
-        assertEquals(date, item.visitDate());
-        assertEquals(TiepDonHangDoiRepository.activeDoctorQueueSql(), jdbc.statement.sql);
-        assertEquals(date, jdbc.statement.bindings.get(1));
-        assertEquals(3, jdbc.statement.bindings.get(2));
-        assertEquals(8, jdbc.statement.bindings.get(3));
+        assertEquals(1, cacPhanTu.size());
+        var phanTu = cacPhanTu.get(0);
+        assertEquals(51, phanTu.idLuotKham());
+        assertEquals(72, phanTu.idBenhNhan());
+        assertEquals("BN-SYN-72", phanTu.maBenhNhan());
+        assertEquals("Người bệnh tổng hợp", phanTu.tenBenhNhan());
+        assertEquals(91, phanTu.idPhong());
+        assertEquals("Phòng tổng hợp", phanTu.tenPhong());
+        assertEquals(5, phanTu.soThuTu());
+        assertEquals("05", phanTu.soThuTuHienThi());
+        assertEquals("CHO_CLS", phanTu.trangThai());
+        assertEquals(LocalDateTime.of(2026, 11, 5, 8, 30), phanTu.thoiDiemDangKy());
+        assertEquals(ngay, phanTu.ngayKham());
+        assertEquals(TiepDonHangDoiRepository.activeDoctorQueueSql(), jdbc.cauLenhThanhVien.sql);
+        assertEquals(ngay, jdbc.cauLenhThanhVien.cacLienKetThanhVien.get(1));
+        assertEquals(3, jdbc.cauLenhThanhVien.cacLienKetThanhVien.get(2));
+        assertEquals(8, jdbc.cauLenhThanhVien.cacLienKetThanhVien.get(3));
     }
 
     @Test
@@ -116,198 +116,198 @@ class TiepDonHangDoiRepositoryTest {
     @Test
     void transactionalRegisterVisitRecordsOneUnitOfWorkChangeAndMapsSyntheticVisit() {
         SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(4, 208);
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        TiepDonHangDoiRepository khoLuuTru = new TiepDonHangDoiRepository(nguonKetNoi);
 
-        KetQua<LuotKham> result = transactions.inTransaction(() -> {
-            assertTrue(connections.isTransactionActive());
-            LuotKham registered = repository.registerVisit(
+        KetQua<LuotKham> ketQua = quanLyGiaoDich.inTransaction(() -> {
+            assertTrue(nguonKetNoi.isTransactionActive());
+            LuotKham daDangKy = khoLuuTru.registerVisit(
                     37, 2, 12, 104, " TAI_KHAM ", " Kiem tra dinh ky ", DoiTuongKham.THU_PHI, false, 15);
-            assertEquals(0, jdbc.closes);
-            return KetQua.success(registered);
+            assertEquals(0, jdbc.soLanDong);
+            return KetQua.success(daDangKy);
         });
 
-        assertTrue(result.isSuccess());
-        LuotKham visit = result.getValue().orElseThrow();
-        assertSyntheticVisit(visit, 208, 37, 2, 12, 104, 4, "04",
+        assertTrue(ketQua.isSuccess());
+        LuotKham luotKham = ketQua.getValue().orElseThrow();
+        assertSyntheticVisit(luotKham, 208, 37, 2, 12, 104, 4, "04",
                 "TAI_KHAM", "Kiem tra dinh ky", DoiTuongKham.THU_PHI, false);
         assertRecordedVisitSql(jdbc, 37, 2, 12, 104, 4, "04",
                 "TAI_KHAM", "Kiem tra dinh ky", DoiTuongKham.THU_PHI, false, 15);
-        assertEquals(List.of(false), jdbc.autoCommitSettings);
-        assertEquals(1, jdbc.commits);
-        assertEquals(0, jdbc.rollbacks);
-        assertEquals(1, jdbc.closes);
-        assertFalse(connections.isTransactionActive());
+        assertEquals(List.of(false), jdbc.tuDongXacNhanGiaoDichCaiDat);
+        assertEquals(1, jdbc.soLanXacNhan);
+        assertEquals(0, jdbc.soLanHoanTac);
+        assertEquals(1, jdbc.soLanDong);
+        assertFalse(nguonKetNoi.isTransactionActive());
     }
 
     @Test
     void standaloneRegisterVisitRecordsZeroUnitOfWorkChangesPreservesAutocommitLeaseAndMapsSyntheticVisit()
             throws Exception {
         SyntheticReceptionJdbc standaloneJdbc = new SyntheticReceptionJdbc(7, 302);
-        JdbcGiaoDichQuanLy transactions = transactionManager(
-                new SyntheticReceptionJdbc(99, 999).connection);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(
+                new SyntheticReceptionJdbc(99, 999).ketNoiThanhVien);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        TiepDonHangDoiRepository khoLuuTru = new TiepDonHangDoiRepository(nguonKetNoi);
 
-        LuotKham visit = withSyntheticStandaloneConnection(standaloneJdbc.connection, () -> {
-            assertFalse(connections.isTransactionActive());
-            return repository.registerVisit(
+        LuotKham luotKham = withSyntheticStandaloneConnection(standaloneJdbc.ketNoiThanhVien, () -> {
+            assertFalse(nguonKetNoi.isTransactionActive());
+            return khoLuuTru.registerVisit(
                     41, 3, 18, 205, " KHAM_MOI ", " Kham tong quat ", DoiTuongKham.BHYT, true, 19);
         });
-        assertSyntheticVisit(visit, 302, 41, 3, 18, 205, 7, "07",
+        assertSyntheticVisit(luotKham, 302, 41, 3, 18, 205, 7, "07",
                 "KHAM_MOI", "Kham tong quat", DoiTuongKham.BHYT, true);
         assertRecordedVisitSql(standaloneJdbc, 41, 3, 18, 205, 7, "07",
                 "KHAM_MOI", "Kham tong quat", DoiTuongKham.BHYT, true, 19);
-        assertTrue(standaloneJdbc.autoCommitSettings.isEmpty());
-        assertEquals(0, standaloneJdbc.commits);
-        assertEquals(0, standaloneJdbc.rollbacks);
-        assertEquals(1, standaloneJdbc.closes);
+        assertTrue(standaloneJdbc.tuDongXacNhanGiaoDichCaiDat.isEmpty());
+        assertEquals(0, standaloneJdbc.soLanXacNhan);
+        assertEquals(0, standaloneJdbc.soLanHoanTac);
+        assertEquals(1, standaloneJdbc.soLanDong);
     }
 
     @Test
     void defaultConstructorUsesExplicitClinicZoneClock() {
         SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(1, 100);
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        TiepDonHangDoiRepository khoLuuTru = new TiepDonHangDoiRepository(nguonKetNoi);
 
-        assertEquals(TiepDonHangDoiRepository.CLINIC_ZONE, repository.clock().getZone());
+        assertEquals(TiepDonHangDoiRepository.PHONG_KHAM_MUI_GIO, khoLuuTru.clock().getZone());
     }
 
     @Test
     void registerVisitUsesCapturedVietnamBusinessTimeDespiteNonVietnamDefaultZone() throws Exception {
-        TimeZone originalZone = TimeZone.getDefault();
+        TimeZone banGocMuiGio = TimeZone.getDefault();
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
-            Instant fixedInstant = Instant.parse("2026-11-06T18:30:00Z");
-            LocalDate expectedVietnamDate = LocalDate.of(2026, 11, 7);
-            LocalDateTime expectedVietnamDateTime = LocalDateTime.of(2026, 11, 7, 1, 30, 0);
-            LocalDate utcDate = LocalDate.of(2026, 11, 6);
+            Instant coDinhThoiDiem = Instant.parse("2026-11-06T18:30:00Z");
+            LocalDate ngayMongDoiVietNam = LocalDate.of(2026, 11, 7);
+            LocalDateTime mongDoiVietNamNgayGio = LocalDateTime.of(2026, 11, 7, 1, 30, 0);
+            LocalDate ngayUtc = LocalDate.of(2026, 11, 6);
 
-            assertFalse(expectedVietnamDate.equals(utcDate));
+            assertFalse(ngayMongDoiVietNam.equals(ngayUtc));
 
             SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(3, 501);
-            JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-            JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-            Clock utcZonedClock = Clock.fixed(fixedInstant, ZoneId.of("UTC"));
-            TiepDonHangDoiRepository repository =
-                    new TiepDonHangDoiRepository(connections, utcZonedClock);
+            JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+            JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+            Clock utcCoMuiGioDongHo = Clock.fixed(coDinhThoiDiem, ZoneId.of("UTC"));
+            TiepDonHangDoiRepository khoLuuTru =
+                    new TiepDonHangDoiRepository(nguonKetNoi, utcCoMuiGioDongHo);
 
-            assertEquals(TiepDonHangDoiRepository.CLINIC_ZONE, repository.clock().getZone());
+            assertEquals(TiepDonHangDoiRepository.PHONG_KHAM_MUI_GIO, khoLuuTru.clock().getZone());
 
-            LuotKham visit = withSyntheticStandaloneConnection(
-                    jdbc.connection,
-                    () -> repository.registerVisit(
+            LuotKham luotKham = withSyntheticStandaloneConnection(
+                    jdbc.ketNoiThanhVien,
+                    () -> khoLuuTru.registerVisit(
                             88, 1, 5, 20, "KHAM_MOI", "Kham tong quat", DoiTuongKham.THU_PHI, false, 9));
 
-            assertEquals(expectedVietnamDate, visit.getNgayKham());
-            assertEquals(expectedVietnamDateTime, visit.getThoiGianTiepNhan());
-            assertEquals(visit.getNgayKham(), visit.getThoiGianTiepNhan().toLocalDate());
+            assertEquals(ngayMongDoiVietNam, luotKham.getNgayKham());
+            assertEquals(mongDoiVietNamNgayGio, luotKham.getThoiGianTiepNhan());
+            assertEquals(luotKham.getNgayKham(), luotKham.getThoiGianTiepNhan().toLocalDate());
 
-            assertEquals(2, jdbc.statements.size());
-            RecordedStatement queueSelect = jdbc.statements.get(0);
-            assertTrue(queueSelect.sql.startsWith("SELECT ISNULL(MAX(soThuTu), 0) + 1 FROM LuotKham"));
-            assertEquals(20, queueSelect.bindings.get(1));
-            assertEquals(expectedVietnamDate, queueSelect.bindings.get(2));
+            assertEquals(2, jdbc.cacCauLenh.size());
+            RecordedStatement hangDoiChon = jdbc.cacCauLenh.get(0);
+            assertTrue(hangDoiChon.sql.startsWith("SELECT ISNULL(MAX(soThuTu), 0) + 1 FROM LuotKham"));
+            assertEquals(20, hangDoiChon.cacLienKetThanhVien.get(1));
+            assertEquals(ngayMongDoiVietNam, hangDoiChon.cacLienKetThanhVien.get(2));
 
-            RecordedStatement visitInsert = jdbc.statements.get(1);
-            assertTrue(visitInsert.sql.startsWith("INSERT INTO LuotKham"));
-            assertEquals(88, visitInsert.bindings.get(1));
-            assertEquals(1, visitInsert.bindings.get(2));
-            assertEquals(5, visitInsert.bindings.get(3));
-            assertEquals(20, visitInsert.bindings.get(4));
-            assertNull(visitInsert.bindings.get(5));
-            assertEquals(TrangThaiLuotKham.CHO_KHAM.name(), visitInsert.bindings.get(6));
-            assertEquals(3, visitInsert.bindings.get(7));
-            assertEquals("03", visitInsert.bindings.get(8));
-            assertEquals(expectedVietnamDate, visitInsert.bindings.get(9));
-            assertTrue(visitInsert.bindings.get(10) instanceof Timestamp);
-            Timestamp boundTimestamp = (Timestamp) visitInsert.bindings.get(10);
-            assertEquals(Timestamp.valueOf(expectedVietnamDateTime), boundTimestamp);
-            assertEquals(expectedVietnamDateTime, boundTimestamp.toLocalDateTime());
-            assertEquals(expectedVietnamDate, boundTimestamp.toLocalDateTime().toLocalDate());
+            RecordedStatement luotKhamChen = jdbc.cacCauLenh.get(1);
+            assertTrue(luotKhamChen.sql.startsWith("INSERT INTO LuotKham"));
+            assertEquals(88, luotKhamChen.cacLienKetThanhVien.get(1));
+            assertEquals(1, luotKhamChen.cacLienKetThanhVien.get(2));
+            assertEquals(5, luotKhamChen.cacLienKetThanhVien.get(3));
+            assertEquals(20, luotKhamChen.cacLienKetThanhVien.get(4));
+            assertNull(luotKhamChen.cacLienKetThanhVien.get(5));
+            assertEquals(TrangThaiLuotKham.CHO_KHAM.name(), luotKhamChen.cacLienKetThanhVien.get(6));
+            assertEquals(3, luotKhamChen.cacLienKetThanhVien.get(7));
+            assertEquals("03", luotKhamChen.cacLienKetThanhVien.get(8));
+            assertEquals(ngayMongDoiVietNam, luotKhamChen.cacLienKetThanhVien.get(9));
+            assertTrue(luotKhamChen.cacLienKetThanhVien.get(10) instanceof Timestamp);
+            Timestamp gioiHanDauThoiGian = (Timestamp) luotKhamChen.cacLienKetThanhVien.get(10);
+            assertEquals(Timestamp.valueOf(mongDoiVietNamNgayGio), gioiHanDauThoiGian);
+            assertEquals(mongDoiVietNamNgayGio, gioiHanDauThoiGian.toLocalDateTime());
+            assertEquals(ngayMongDoiVietNam, gioiHanDauThoiGian.toLocalDateTime().toLocalDate());
 
-            assertEquals(visit.getNgayKham(), queueSelect.bindings.get(2));
-            assertEquals(visit.getNgayKham(), visitInsert.bindings.get(9));
+            assertEquals(luotKham.getNgayKham(), hangDoiChon.cacLienKetThanhVien.get(2));
+            assertEquals(luotKham.getNgayKham(), luotKhamChen.cacLienKetThanhVien.get(9));
         } finally {
-            TimeZone.setDefault(originalZone);
+            TimeZone.setDefault(banGocMuiGio);
         }
     }
 
     @Test
     void registerVisitInTransactionUsesCapturedVietnamBusinessTimeDespiteNonVietnamDefaultZone() {
-        TimeZone originalZone = TimeZone.getDefault();
+        TimeZone banGocMuiGio = TimeZone.getDefault();
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
-            Instant fixedInstant = Instant.parse("2026-11-06T18:30:00Z");
-            LocalDate expectedVietnamDate = LocalDate.of(2026, 11, 7);
-            LocalDateTime expectedVietnamDateTime = LocalDateTime.of(2026, 11, 7, 1, 30, 0);
+            Instant coDinhThoiDiem = Instant.parse("2026-11-06T18:30:00Z");
+            LocalDate ngayMongDoiVietNam = LocalDate.of(2026, 11, 7);
+            LocalDateTime mongDoiVietNamNgayGio = LocalDateTime.of(2026, 11, 7, 1, 30, 0);
 
             SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(4, 502);
-            JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-            JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-            Clock utcZonedClock = Clock.fixed(fixedInstant, ZoneId.of("UTC"));
-            TiepDonHangDoiRepository repository =
-                    new TiepDonHangDoiRepository(connections, utcZonedClock);
+            JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+            JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+            Clock utcCoMuiGioDongHo = Clock.fixed(coDinhThoiDiem, ZoneId.of("UTC"));
+            TiepDonHangDoiRepository khoLuuTru =
+                    new TiepDonHangDoiRepository(nguonKetNoi, utcCoMuiGioDongHo);
 
-            KetQua<LuotKham> result = transactions.inTransaction(() ->
-                    KetQua.success(repository.registerVisit(
+            KetQua<LuotKham> ketQua = quanLyGiaoDich.inTransaction(() ->
+                    KetQua.success(khoLuuTru.registerVisit(
                             88, 1, 5, 20, "KHAM_MOI", "Kham tong quat", DoiTuongKham.THU_PHI, false, 9)));
 
-            assertTrue(result.isSuccess());
-            LuotKham visit = result.getValue().orElseThrow();
-            assertEquals(expectedVietnamDate, visit.getNgayKham());
-            assertEquals(expectedVietnamDateTime, visit.getThoiGianTiepNhan());
-            assertEquals(2, jdbc.statements.size());
-            RecordedStatement queueSelect = jdbc.statements.get(0);
-            assertEquals(expectedVietnamDate, queueSelect.bindings.get(2));
+            assertTrue(ketQua.isSuccess());
+            LuotKham luotKham = ketQua.getValue().orElseThrow();
+            assertEquals(ngayMongDoiVietNam, luotKham.getNgayKham());
+            assertEquals(mongDoiVietNamNgayGio, luotKham.getThoiGianTiepNhan());
+            assertEquals(2, jdbc.cacCauLenh.size());
+            RecordedStatement hangDoiChon = jdbc.cacCauLenh.get(0);
+            assertEquals(ngayMongDoiVietNam, hangDoiChon.cacLienKetThanhVien.get(2));
 
-            RecordedStatement visitInsert = jdbc.statements.get(1);
-            assertEquals(expectedVietnamDate, visitInsert.bindings.get(9));
-            Timestamp boundTimestamp = (Timestamp) visitInsert.bindings.get(10);
-            assertEquals(Timestamp.valueOf(expectedVietnamDateTime), boundTimestamp);
+            RecordedStatement luotKhamChen = jdbc.cacCauLenh.get(1);
+            assertEquals(ngayMongDoiVietNam, luotKhamChen.cacLienKetThanhVien.get(9));
+            Timestamp gioiHanDauThoiGian = (Timestamp) luotKhamChen.cacLienKetThanhVien.get(10);
+            assertEquals(Timestamp.valueOf(mongDoiVietNamNgayGio), gioiHanDauThoiGian);
         } finally {
-            TimeZone.setDefault(originalZone);
+            TimeZone.setDefault(banGocMuiGio);
         }
     }
 
     @Test
     void registerVisitWithServiceIdPersistsMaDichVuKham() {
         SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(5, 601);
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        TiepDonHangDoiRepository repository = new TiepDonHangDoiRepository(connections);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        TiepDonHangDoiRepository khoLuuTru = new TiepDonHangDoiRepository(nguonKetNoi);
 
-        KetQua<LuotKham> result = transactions.inTransaction(() -> KetQua.success(
-                repository.registerVisit(
+        KetQua<LuotKham> ketQua = quanLyGiaoDich.inTransaction(() -> KetQua.success(
+                khoLuuTru.registerVisit(
                         55, 1, 1, 12, 11, "Khám bệnh", "Đau họng", DoiTuongKham.THU_PHI, false, 7)));
 
-        assertTrue(result.isSuccess());
-        LuotKham visit = result.getValue().orElseThrow();
-        assertEquals(Integer.valueOf(11), visit.getMaDichVuKham());
-        RecordedStatement visitInsert = jdbc.statements.get(1);
-        assertTrue(visitInsert.sql.contains("maDichVuKham"));
-        assertEquals(11, visitInsert.bindings.get(5));
-        assertEquals(Types.INTEGER, visitInsert.sqlTypes.get(5));
-        RecordedStatement price = jdbc.statements.get(2);
-        assertTrue(price.sql.startsWith("INSERT INTO DangKyKhamGia"));
-        assertEquals(601, price.bindings.get(1));
-        assertEquals(7, price.bindings.get(2));
-        assertEquals(11, price.bindings.get(3));
+        assertTrue(ketQua.isSuccess());
+        LuotKham luotKham = ketQua.getValue().orElseThrow();
+        assertEquals(Integer.valueOf(11), luotKham.getMaDichVuKham());
+        RecordedStatement luotKhamChen = jdbc.cacCauLenh.get(1);
+        assertTrue(luotKhamChen.sql.contains("maDichVuKham"));
+        assertEquals(11, luotKhamChen.cacLienKetThanhVien.get(5));
+        assertEquals(Types.INTEGER, luotKhamChen.sqlCacLoai.get(5));
+        RecordedStatement gia = jdbc.cacCauLenh.get(2);
+        assertTrue(gia.sql.startsWith("INSERT INTO DangKyKhamGia"));
+        assertEquals(601, gia.cacLienKetThanhVien.get(1));
+        assertEquals(7, gia.cacLienKetThanhVien.get(2));
+        assertEquals(11, gia.cacLienKetThanhVien.get(3));
     }
 
     @Test
     void loiChotGiaRollbackCaLuotDangKy() {
         SyntheticReceptionJdbc jdbc = new SyntheticReceptionJdbc(5, 602);
-        jdbc.snapshotRows = 0;
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        var repository = new TiepDonHangDoiRepository(new JdbcConnectionProvider(transactions));
-        var result = transactions.inTransaction(() -> KetQua.success(repository.registerVisit(
+        jdbc.cacDongAnhChup = 0;
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        var khoLuuTru = new TiepDonHangDoiRepository(new JdbcConnectionProvider(quanLyGiaoDich));
+        var ketQua = quanLyGiaoDich.inTransaction(() -> KetQua.success(khoLuuTru.registerVisit(
                 55, 1, 1, 12, 11, "Khám bệnh", "", DoiTuongKham.THU_PHI, false, 7)));
-        assertTrue(result.isFailure());
-        assertEquals(0, jdbc.commits);
-        assertEquals(1, jdbc.rollbacks);
+        assertTrue(ketQua.isFailure());
+        assertEquals(0, jdbc.soLanXacNhan);
+        assertEquals(1, jdbc.soLanHoanTac);
     }
 
     private static void assertSyntheticVisit(
@@ -353,37 +353,37 @@ class TiepDonHangDoiRepositoryTest {
             DoiTuongKham expectedPayerType,
             boolean expectedPriority,
             int expectedCreatedBy) {
-        assertEquals(2, jdbc.statements.size());
+        assertEquals(2, jdbc.cacCauLenh.size());
 
-        RecordedStatement queueSelect = jdbc.statements.get(0);
-        assertTrue(queueSelect.sql.startsWith("SELECT ISNULL(MAX(soThuTu), 0) + 1 FROM LuotKham"));
-        assertEquals(expectedRoomId, queueSelect.bindings.get(1));
-        assertNotNull(queueSelect.bindings.get(2));
-        assertTrue(queueSelect.closed);
-        assertTrue(queueSelect.resultSetClosed);
+        RecordedStatement hangDoiChon = jdbc.cacCauLenh.get(0);
+        assertTrue(hangDoiChon.sql.startsWith("SELECT ISNULL(MAX(soThuTu), 0) + 1 FROM LuotKham"));
+        assertEquals(expectedRoomId, hangDoiChon.cacLienKetThanhVien.get(1));
+        assertNotNull(hangDoiChon.cacLienKetThanhVien.get(2));
+        assertTrue(hangDoiChon.daDongThanhVien);
+        assertTrue(hangDoiChon.ketQuaTruyVanDaDong);
 
-        RecordedStatement visitInsert = jdbc.statements.get(1);
-        assertTrue(visitInsert.sql.startsWith("INSERT INTO LuotKham"));
-        assertTrue(visitInsert.sql.contains("OUTPUT INSERTED.id"));
-        assertEquals(expectedPatientId, visitInsert.bindings.get(1));
-        assertEquals(expectedFacilityId, visitInsert.bindings.get(2));
-        assertEquals(expectedDepartmentId, visitInsert.bindings.get(3));
-        assertEquals(expectedRoomId, visitInsert.bindings.get(4));
-        assertNull(visitInsert.bindings.get(5));
-        assertEquals(Types.INTEGER, visitInsert.sqlTypes.get(5));
-        assertEquals(TrangThaiLuotKham.CHO_KHAM.name(), visitInsert.bindings.get(6));
-        assertEquals(expectedQueueNumber, visitInsert.bindings.get(7));
-        assertEquals(expectedQueueDisplay, visitInsert.bindings.get(8));
-        assertNotNull(visitInsert.bindings.get(9));
-        assertTrue(visitInsert.bindings.get(10) instanceof Timestamp);
-        assertEquals(expectedReason, visitInsert.bindings.get(11));
-        assertEquals(expectedPayerType.name(), visitInsert.bindings.get(12));
-        assertEquals(expectedRegistrationType, visitInsert.bindings.get(13));
-        assertEquals(expectedPriority, visitInsert.bindings.get(14));
-        assertEquals(expectedCreatedBy, visitInsert.bindings.get(15));
-        assertEquals(Types.INTEGER, visitInsert.sqlTypes.get(15));
-        assertTrue(visitInsert.closed);
-        assertTrue(visitInsert.resultSetClosed);
+        RecordedStatement luotKhamChen = jdbc.cacCauLenh.get(1);
+        assertTrue(luotKhamChen.sql.startsWith("INSERT INTO LuotKham"));
+        assertTrue(luotKhamChen.sql.contains("OUTPUT INSERTED.id"));
+        assertEquals(expectedPatientId, luotKhamChen.cacLienKetThanhVien.get(1));
+        assertEquals(expectedFacilityId, luotKhamChen.cacLienKetThanhVien.get(2));
+        assertEquals(expectedDepartmentId, luotKhamChen.cacLienKetThanhVien.get(3));
+        assertEquals(expectedRoomId, luotKhamChen.cacLienKetThanhVien.get(4));
+        assertNull(luotKhamChen.cacLienKetThanhVien.get(5));
+        assertEquals(Types.INTEGER, luotKhamChen.sqlCacLoai.get(5));
+        assertEquals(TrangThaiLuotKham.CHO_KHAM.name(), luotKhamChen.cacLienKetThanhVien.get(6));
+        assertEquals(expectedQueueNumber, luotKhamChen.cacLienKetThanhVien.get(7));
+        assertEquals(expectedQueueDisplay, luotKhamChen.cacLienKetThanhVien.get(8));
+        assertNotNull(luotKhamChen.cacLienKetThanhVien.get(9));
+        assertTrue(luotKhamChen.cacLienKetThanhVien.get(10) instanceof Timestamp);
+        assertEquals(expectedReason, luotKhamChen.cacLienKetThanhVien.get(11));
+        assertEquals(expectedPayerType.name(), luotKhamChen.cacLienKetThanhVien.get(12));
+        assertEquals(expectedRegistrationType, luotKhamChen.cacLienKetThanhVien.get(13));
+        assertEquals(expectedPriority, luotKhamChen.cacLienKetThanhVien.get(14));
+        assertEquals(expectedCreatedBy, luotKhamChen.cacLienKetThanhVien.get(15));
+        assertEquals(Types.INTEGER, luotKhamChen.sqlCacLoai.get(15));
+        assertTrue(luotKhamChen.daDongThanhVien);
+        assertTrue(luotKhamChen.ketQuaTruyVanDaDong);
     }
 
     @FunctionalInterface
@@ -393,59 +393,59 @@ class TiepDonHangDoiRepositoryTest {
 
     private static <T> T withSyntheticStandaloneConnection(
             Connection connection, ThrowingSupplier<T> action) throws Exception {
-        String syntheticUrl = "jdbc:synthetic:reception-queue-test";
-        Driver driver = new SyntheticDriver(syntheticUrl, connection);
-        Field customConnectionField = SqlConnection.class.getDeclaredField("CUSTOM_CONNECTION_STRING");
-        customConnectionField.setAccessible(true);
-        String previousConnectionString = (String) customConnectionField.get(null);
-        DriverManager.registerDriver(driver);
+        String urlTongHop = "jdbc:synthetic:reception-queue-test";
+        Driver trinhDieuKhien = new SyntheticDriver(urlTongHop, connection);
+        Field truongTuyChinhKetNoi = SqlConnection.class.getDeclaredField("TUY_CHINH_KET_NOI_CHUOI");
+        truongTuyChinhKetNoi.setAccessible(true);
+        String truocKetNoiChuoi = (String) truongTuyChinhKetNoi.get(null);
+        DriverManager.registerDriver(trinhDieuKhien);
         try {
-            SqlConnection.setConnectionString(syntheticUrl);
+            SqlConnection.setConnectionString(urlTongHop);
             return action.get();
         } finally {
-            customConnectionField.set(null, previousConnectionString);
-            DriverManager.deregisterDriver(driver);
+            truongTuyChinhKetNoi.set(null, truocKetNoiChuoi);
+            DriverManager.deregisterDriver(trinhDieuKhien);
         }
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
             Connection connection) {
         try {
-            Class<?> supplierType = Class.forName(
+            Class<?> loaiNhaCungCap = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
-            Object supplier = Proxy.newProxyInstance(
-                    supplierType.getClassLoader(),
-                    new Class<?>[]{supplierType},
+            Object nhaCungCap = Proxy.newProxyInstance(
+                    loaiNhaCungCap.getClassLoader(),
+                    new Class<?>[]{loaiNhaCungCap},
                     (proxy, method, args) -> {
                         if ("get".equals(method.getName())) return connection;
                         throw new UnsupportedOperationException(method.getName());
                     });
-            Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(supplierType);
-            constructor.setAccessible(true);
-            return constructor.newInstance(supplier);
+            Constructor<JdbcGiaoDichQuanLy> hamKhoiTao = JdbcGiaoDichQuanLy.class
+                    .getDeclaredConstructor(loaiNhaCungCap);
+            hamKhoiTao.setAccessible(true);
+            return hamKhoiTao.newInstance(nhaCungCap);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }
     }
 
     private static final class SyntheticDriver implements Driver {
-        private final String supportedUrl;
-        private final Connection connection;
+        private final String urlDuocHoTro;
+        private final Connection ketNoiThanhVien;
 
         private SyntheticDriver(String supportedUrl, Connection connection) {
-            this.supportedUrl = supportedUrl;
-            this.connection = connection;
+            this.urlDuocHoTro = supportedUrl;
+            this.ketNoiThanhVien = connection;
         }
 
         @Override
         public Connection connect(String url, Properties info) {
-            return acceptsURL(url) ? connection : null;
+            return acceptsURL(url) ? ketNoiThanhVien : null;
         }
 
         @Override
         public boolean acceptsURL(String url) {
-            return supportedUrl.equals(url);
+            return urlDuocHoTro.equals(url);
         }
 
         @Override
@@ -475,48 +475,48 @@ class TiepDonHangDoiRepositoryTest {
     }
 
     private static final class SyntheticReceptionJdbc {
-        private final int nextQueueNumber;
-        private final int insertedVisitId;
-        private final Connection connection;
-        private final List<RecordedStatement> statements = new ArrayList<>();
-        private final List<Boolean> autoCommitSettings = new ArrayList<>();
-        private int snapshotRows = 1;
-        private int commits;
-        private int rollbacks;
-        private int closes;
+        private final int soKeTiepHangDoi;
+        private final int daChenMaLuotKham;
+        private final Connection ketNoiThanhVien;
+        private final List<RecordedStatement> cacCauLenh = new ArrayList<>();
+        private final List<Boolean> tuDongXacNhanGiaoDichCaiDat = new ArrayList<>();
+        private int cacDongAnhChup = 1;
+        private int soLanXacNhan;
+        private int soLanHoanTac;
+        private int soLanDong;
 
         private SyntheticReceptionJdbc(int nextQueueNumber, int insertedVisitId) {
-            this.nextQueueNumber = nextQueueNumber;
-            this.insertedVisitId = insertedVisitId;
-            connection = (Connection) Proxy.newProxyInstance(
+            this.soKeTiepHangDoi = nextQueueNumber;
+            this.daChenMaLuotKham = insertedVisitId;
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "prepareStatement" -> {
                             String sql = (String) args[0];
-                            int scalarResult = sql.startsWith("SELECT ") ? this.nextQueueNumber : this.insertedVisitId;
-                            RecordedStatement statement = new RecordedStatement(sql, scalarResult);
-                            statement.updateResult = snapshotRows;
-                            statements.add(statement);
-                            yield statement.preparedStatement;
+                            int ketQuaDon = sql.startsWith("SELECT ") ? this.soKeTiepHangDoi : this.daChenMaLuotKham;
+                            RecordedStatement cauLenh = new RecordedStatement(sql, ketQuaDon);
+                            cauLenh.ketQuaCapNhatThanhVien = cacDongAnhChup;
+                            cacCauLenh.add(cauLenh);
+                            yield cauLenh.lenhTruyVanThanhVien;
                         }
                         case "setAutoCommit" -> {
-                            autoCommitSettings.add((Boolean) args[0]);
+                            tuDongXacNhanGiaoDichCaiDat.add((Boolean) args[0]);
                             yield null;
                         }
                         case "commit" -> {
-                            commits++;
+                            soLanXacNhan++;
                             yield null;
                         }
                         case "rollback" -> {
-                            rollbacks++;
+                            soLanHoanTac++;
                             yield null;
                         }
                         case "close" -> {
-                            closes++;
+                            soLanDong++;
                             yield null;
                         }
-                        case "isClosed" -> closes > 0;
+                        case "isClosed" -> soLanDong > 0;
                         case "toString" -> "SyntheticReceptionConnection";
                         case "hashCode" -> System.identityHashCode(proxy);
                         case "equals" -> proxy == args[0];
@@ -526,13 +526,13 @@ class TiepDonHangDoiRepositoryTest {
     }
 
     private static final class SyntheticDoctorQueueJdbc {
-        private final RecordedDoctorQueueStatement statement =
+        private final RecordedDoctorQueueStatement cauLenhThanhVien =
                 new RecordedDoctorQueueStatement(TiepDonHangDoiRepository.activeDoctorQueueSql());
-        private final Connection connection = (Connection) Proxy.newProxyInstance(
+        private final Connection ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                 Connection.class.getClassLoader(), new Class<?>[]{Connection.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "prepareStatement" -> {
                         assertEquals(TiepDonHangDoiRepository.activeDoctorQueueSql(), args[0]);
-                        yield statement.preparedStatement;
+                        yield cauLenhThanhVien.lenhTruyVanThanhVien;
                     }
                     case "close" -> null;
                     case "isClosed" -> false;
@@ -545,16 +545,16 @@ class TiepDonHangDoiRepositoryTest {
 
     private static final class RecordedDoctorQueueStatement {
         private final String sql;
-        private final Map<Integer, Object> bindings = new LinkedHashMap<>();
-        private final PreparedStatement preparedStatement;
+        private final Map<Integer, Object> cacLienKetThanhVien = new LinkedHashMap<>();
+        private final PreparedStatement lenhTruyVanThanhVien;
 
         private RecordedDoctorQueueStatement(String sql) {
             this.sql = sql;
-            preparedStatement = (PreparedStatement) Proxy.newProxyInstance(
+            lenhTruyVanThanhVien = (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(), new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setInt", "setObject" -> {
-                            bindings.put((Integer) args[0], args[1]);
+                            cacLienKetThanhVien.put((Integer) args[0], args[1]);
                             yield null;
                         }
                         case "executeQuery" -> doctorQueueResultSet();
@@ -567,12 +567,12 @@ class TiepDonHangDoiRepositoryTest {
         }
 
         private ResultSet doctorQueueResultSet() {
-            boolean[] returned = {false};
+            boolean[] daTra = {false};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(), new Class<?>[]{ResultSet.class}, (proxy, method, args) -> switch (method.getName()) {
                         case "next" -> {
-                            if (returned[0]) yield false;
-                            returned[0] = true;
+                            if (daTra[0]) yield false;
+                            daTra[0] = true;
                             yield true;
                         }
                         case "getInt" -> switch ((String) args[0]) {
@@ -612,37 +612,37 @@ class TiepDonHangDoiRepositoryTest {
 
     private static final class RecordedStatement {
         private final String sql;
-        private final int scalarResult;
-        private final Map<Integer, Object> bindings = new LinkedHashMap<>();
-        private final Map<Integer, Integer> sqlTypes = new LinkedHashMap<>();
-        private final PreparedStatement preparedStatement;
-        private int updateResult = 1;
-        private boolean closed;
-        private boolean resultSetClosed;
+        private final int ketQuaDonThanhVien;
+        private final Map<Integer, Object> cacLienKetThanhVien = new LinkedHashMap<>();
+        private final Map<Integer, Integer> sqlCacLoai = new LinkedHashMap<>();
+        private final PreparedStatement lenhTruyVanThanhVien;
+        private int ketQuaCapNhatThanhVien = 1;
+        private boolean daDongThanhVien;
+        private boolean ketQuaTruyVanDaDong;
 
         private RecordedStatement(String sql, int scalarResult) {
             this.sql = sql;
-            this.scalarResult = scalarResult;
-            preparedStatement = (PreparedStatement) Proxy.newProxyInstance(
+            this.ketQuaDonThanhVien = scalarResult;
+            lenhTruyVanThanhVien = (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(),
                     new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setInt", "setString", "setBoolean", "setTimestamp" -> {
-                            bindings.put((Integer) args[0], args[1]);
+                            cacLienKetThanhVien.put((Integer) args[0], args[1]);
                             yield null;
                         }
                         case "setObject" -> {
-                            int index = (Integer) args[0];
-                            bindings.put(index, args[1]);
-                            if (args.length >= 3 && args[2] instanceof Integer sqlType) {
-                                sqlTypes.put(index, sqlType);
+                            int chiSo = (Integer) args[0];
+                            cacLienKetThanhVien.put(chiSo, args[1]);
+                            if (args.length >= 3 && args[2] instanceof Integer loaiSql) {
+                                sqlCacLoai.put(chiSo, loaiSql);
                             }
                             yield null;
                         }
-                        case "executeUpdate" -> updateResult;
+                        case "executeUpdate" -> ketQuaCapNhatThanhVien;
                         case "executeQuery" -> singleIntResultSet();
                         case "close" -> {
-                            closed = true;
+                            daDongThanhVien = true;
                             yield null;
                         }
                         case "toString" -> "SyntheticReceptionPreparedStatement";
@@ -653,20 +653,20 @@ class TiepDonHangDoiRepositoryTest {
         }
 
         private ResultSet singleIntResultSet() {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(),
                     new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> ++cursor[0] == 0;
+                        case "next" -> ++conTro[0] == 0;
                         case "getInt" -> {
-                            if (cursor[0] != 0 || ((Integer) args[0]) != 1) {
+                            if (conTro[0] != 0 || ((Integer) args[0]) != 1) {
                                 throw new SQLException("Unexpected ResultSet access.");
                             }
-                            yield scalarResult;
+                            yield ketQuaDonThanhVien;
                         }
                         case "close" -> {
-                            resultSetClosed = true;
+                            ketQuaTruyVanDaDong = true;
                             yield null;
                         }
                         case "toString" -> "SyntheticReceptionResultSet";

@@ -17,7 +17,7 @@ import java.util.Objects;
  */
 public final class HeThongGiamSatChiTietRepository {
 
-    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter DINH_DANG_NGAY_GIO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private HeThongGiamSatChiTietRepository() {}
 
@@ -33,12 +33,12 @@ public final class HeThongGiamSatChiTietRepository {
         }
         if (id <= 0) return "";
 
-        try (Connection conn = SqlConnection.getConnection()) {
+        try (Connection ketNoi = SqlConnection.getConnection()) {
             return switch (resourceType.trim().toUpperCase()) {
-                case "VISIT" -> loadVisitSummary(conn, id);
-                case "PATIENT" -> loadPatientSummary(conn, id);
-                case "PRESCRIPTION" -> loadPrescriptionSummary(conn, id);
-                case "INVOICE" -> loadInvoiceSummary(conn, id);
+                case "VISIT" -> loadVisitSummary(ketNoi, id);
+                case "PATIENT" -> loadPatientSummary(ketNoi, id);
+                case "PRESCRIPTION" -> loadPrescriptionSummary(ketNoi, id);
+                case "INVOICE" -> loadInvoiceSummary(ketNoi, id);
                 default -> "";
             };
         } catch (Throwable ex) {
@@ -48,7 +48,7 @@ public final class HeThongGiamSatChiTietRepository {
 
     private static String loadVisitSummary(Connection conn, int visitId) throws SQLException {
         StringBuilder sb = new StringBuilder();
-        String visitSql = "SELECT ISNULL(l.maLuotKham, CAST(l.id AS VARCHAR(20))) AS maLuotKham, "
+        String sqlLuotKham = "SELECT ISNULL(l.maLuotKham, CAST(l.id AS VARCHAR(20))) AS maLuotKham, "
                 + "l.thoiGianTiepNhan, ISNULL(l.trangThai, N'') AS trangThai, ISNULL(l.loiDanBacSi, N'') AS loiDan, "
                 + "ISNULL(b.maBenhNhanFormat, CAST(b.id AS VARCHAR(20))) AS maBN, "
                 + "ISNULL(b.ho + N' ' + b.ten, N'') AS tenBN, "
@@ -60,24 +60,24 @@ public final class HeThongGiamSatChiTietRepository {
                 + "LEFT JOIN dbo.Khoa k ON k.id = l.maKhoa "
                 + "LEFT JOIN dbo.PhongKham pk ON pk.id = l.maPhongKham "
                 + "WHERE l.id = ? AND l.isDeleted = 0";
-        try (PreparedStatement ps = conn.prepareStatement(visitSql)) {
-            ps.setInt(1, visitId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return "(Không tìm thấy lượt khám #" + visitId + ")";
-                Timestamp ts = rs.getTimestamp("thoiGianTiepNhan");
-                sb.append("Lượt khám: ").append(rs.getString("maLuotKham"))
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(sqlLuotKham)) {
+            lenhTruyVan.setInt(1, visitId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return "(Không tìm thấy lượt khám #" + visitId + ")";
+                Timestamp ts = ketQuaTruyVan.getTimestamp("thoiGianTiepNhan");
+                sb.append("Lượt khám: ").append(ketQuaTruyVan.getString("maLuotKham"))
                   .append(" (ID: ").append(visitId).append(")\n");
-                sb.append("Bệnh nhân: ").append(rs.getString("tenBN"))
-                  .append(" [").append(rs.getString("maBN")).append("]\n");
-                sb.append("Khoa / Phòng: ").append(rs.getString("tenKhoa"));
-                String phong = rs.getString("tenPhong");
+                sb.append("Bệnh nhân: ").append(ketQuaTruyVan.getString("tenBN"))
+                  .append(" [").append(ketQuaTruyVan.getString("maBN")).append("]\n");
+                sb.append("Khoa / Phòng: ").append(ketQuaTruyVan.getString("tenKhoa"));
+                String phong = ketQuaTruyVan.getString("tenPhong");
                 if (!phong.isBlank()) sb.append(" - ").append(phong);
                 sb.append("\n");
-                String bs = rs.getString("tenBS");
+                String bs = ketQuaTruyVan.getString("tenBS");
                 if (!bs.isBlank()) sb.append("Bác sĩ phụ trách: ").append(bs).append("\n");
-                sb.append("Tiếp nhận: ").append(ts != null ? ts.toLocalDateTime().format(DT_FMT) : "")
-                  .append(" | Trạng thái: ").append(rs.getString("trangThai")).append("\n");
-                String loiDan = rs.getString("loiDan");
+                sb.append("Tiếp nhận: ").append(ts != null ? ts.toLocalDateTime().format(DINH_DANG_NGAY_GIO) : "")
+                  .append(" | Trạng thái: ").append(ketQuaTruyVan.getString("trangThai")).append("\n");
+                String loiDan = ketQuaTruyVan.getString("loiDan");
                 if (!loiDan.isBlank()) sb.append("Lời dặn bác sĩ: ").append(loiDan).append("\n");
             }
         }
@@ -86,17 +86,17 @@ public final class HeThongGiamSatChiTietRepository {
                 + "ISNULL(NULLIF(cd.chanDoanText, N''), ISNULL(icd.tenBenh, N'')) AS diagText "
                 + "FROM dbo.ChanDoan cd LEFT JOIN dbo.ICD icd ON icd.id = cd.maICD "
                 + "WHERE cd.maLuotKham = ? AND cd.isDeleted = 0 ORDER BY cd.laChinh DESC, cd.id ASC";
-        try (PreparedStatement ps = conn.prepareStatement(diagSql)) {
-            ps.setInt(1, visitId);
-            try (ResultSet rs = ps.executeQuery()) {
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(diagSql)) {
+            lenhTruyVan.setInt(1, visitId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
                 int idx = 0;
-                while (rs.next()) {
+                while (ketQuaTruyVan.next()) {
                     if (idx == 0) sb.append("\nChẩn đoán hiện tại:\n");
                     idx++;
-                    String role = rs.getBoolean("laChinh") ? "[Chính]" : "[Phụ]";
-                    String icd = Objects.toString(rs.getString("icdCode"), "").trim();
-                    String txt = Objects.toString(rs.getString("diagText"), "").trim();
-                    sb.append("  ").append(idx).append(". ").append(role).append(" ");
+                    String vaiTro = ketQuaTruyVan.getBoolean("laChinh") ? "[Chính]" : "[Phụ]";
+                    String icd = Objects.toString(ketQuaTruyVan.getString("icdCode"), "").trim();
+                    String txt = Objects.toString(ketQuaTruyVan.getString("diagText"), "").trim();
+                    sb.append("  ").append(idx).append(". ").append(vaiTro).append(" ");
                     if (!icd.isEmpty()) sb.append(icd).append(" - ");
                     sb.append(txt).append("\n");
                 }
@@ -106,18 +106,18 @@ public final class HeThongGiamSatChiTietRepository {
         String rxSql = "SELECT d.id, d.ngayKe, ISNULL(d.trangThai, N'') AS trangThai, "
                 + "(SELECT COUNT(*) FROM dbo.ChiTietDonThuoc c WHERE c.maDonThuoc = d.id AND c.isDeleted = 0) AS soThuoc "
                 + "FROM dbo.DonThuoc d WHERE d.maLuotKham = ? AND d.isDeleted = 0 ORDER BY d.id DESC";
-        try (PreparedStatement ps = conn.prepareStatement(rxSql)) {
-            ps.setInt(1, visitId);
-            try (ResultSet rs = ps.executeQuery()) {
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(rxSql)) {
+            lenhTruyVan.setInt(1, visitId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
                 int idx = 0;
-                while (rs.next()) {
+                while (ketQuaTruyVan.next()) {
                     if (idx == 0) sb.append("\nĐơn thuốc:\n");
                     idx++;
-                    Timestamp ts = rs.getTimestamp("ngayKe");
-                    sb.append("  - Đơn #").append(rs.getInt("id"))
-                      .append(" (").append(rs.getInt("soThuoc")).append(" thuốc, ")
-                      .append(rs.getString("trangThai")).append(") - ")
-                      .append(ts != null ? ts.toLocalDateTime().format(DT_FMT) : "").append("\n");
+                    Timestamp ts = ketQuaTruyVan.getTimestamp("ngayKe");
+                    sb.append("  - Đơn #").append(ketQuaTruyVan.getInt("id"))
+                      .append(" (").append(ketQuaTruyVan.getInt("soThuoc")).append(" thuốc, ")
+                      .append(ketQuaTruyVan.getString("trangThai")).append(") - ")
+                      .append(ts != null ? ts.toLocalDateTime().format(DINH_DANG_NGAY_GIO) : "").append("\n");
                 }
             }
         }
@@ -129,56 +129,56 @@ public final class HeThongGiamSatChiTietRepository {
                 + "ISNULL(ho + N' ' + ten, N'') AS hoTen, ngaySinh, ISNULL(gioiTinh, N'') AS gioiTinh, "
                 + "ISNULL(dienThoai, N'') AS dienThoai, ISNULL(diaChi, N'') AS diaChi "
                 + "FROM dbo.BenhNhan WHERE id = ? AND isDeleted = 0";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, patientId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return "(Không tìm thấy bệnh nhân #" + patientId + ")";
-                Date dob = rs.getDate("ngaySinh");
-                return "Mã BN: " + rs.getString("maBN") + "\n"
-                        + "Họ tên: " + rs.getString("hoTen") + " (" + rs.getString("gioiTinh") + ")\n"
-                        + "Ngày sinh: " + (dob != null ? dob.toString() : "") + "\n"
-                        + "Điện thoại: " + rs.getString("dienThoai") + "\n"
-                        + "Địa chỉ: " + rs.getString("diaChi");
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, patientId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return "(Không tìm thấy bệnh nhân #" + patientId + ")";
+                Date ngaySinh2 = ketQuaTruyVan.getDate("ngaySinh");
+                return "Mã BN: " + ketQuaTruyVan.getString("maBN") + "\n"
+                        + "Họ tên: " + ketQuaTruyVan.getString("hoTen") + " (" + ketQuaTruyVan.getString("gioiTinh") + ")\n"
+                        + "Ngày sinh: " + (ngaySinh2 != null ? ngaySinh2.toString() : "") + "\n"
+                        + "Điện thoại: " + ketQuaTruyVan.getString("dienThoai") + "\n"
+                        + "Địa chỉ: " + ketQuaTruyVan.getString("diaChi");
             }
         }
     }
 
     private static String loadPrescriptionSummary(Connection conn, int rxId) throws SQLException {
         StringBuilder sb = new StringBuilder();
-        String headSql = "SELECT d.id, d.ngayKe, ISNULL(d.trangThai, N'') AS trangThai, ISNULL(d.loiDanDonThuoc, N'') AS loiDan, "
+        String sqlDau = "SELECT d.id, d.ngayKe, ISNULL(d.trangThai, N'') AS trangThai, ISNULL(d.loiDanDonThuoc, N'') AS loiDan, "
                 + "ISNULL(b.ho + N' ' + b.ten, N'') AS tenBN, ISNULL(nv.ho + N' ' + nv.ten, N'') AS tenBS "
                 + "FROM dbo.DonThuoc d "
                 + "LEFT JOIN dbo.LuotKham l ON l.id = d.maLuotKham "
                 + "LEFT JOIN dbo.BenhNhan b ON b.id = l.maBenhNhan "
                 + "LEFT JOIN dbo.NhanVien nv ON nv.id = d.maBacSi "
                 + "WHERE d.id = ? AND d.isDeleted = 0";
-        try (PreparedStatement ps = conn.prepareStatement(headSql)) {
-            ps.setInt(1, rxId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return "(Không tìm thấy đơn thuốc #" + rxId + ")";
-                Timestamp ts = rs.getTimestamp("ngayKe");
-                sb.append("Đơn thuốc #").append(rxId).append(" | Trạng thái: ").append(rs.getString("trangThai")).append("\n");
-                sb.append("Bệnh nhân: ").append(rs.getString("tenBN")).append("\n");
-                sb.append("Bác sĩ kê: ").append(rs.getString("tenBS"))
-                  .append(" | Ngày kê: ").append(ts != null ? ts.toLocalDateTime().format(DT_FMT) : "").append("\n");
-                String loiDan = rs.getString("loiDan");
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(sqlDau)) {
+            lenhTruyVan.setInt(1, rxId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return "(Không tìm thấy đơn thuốc #" + rxId + ")";
+                Timestamp ts = ketQuaTruyVan.getTimestamp("ngayKe");
+                sb.append("Đơn thuốc #").append(rxId).append(" | Trạng thái: ").append(ketQuaTruyVan.getString("trangThai")).append("\n");
+                sb.append("Bệnh nhân: ").append(ketQuaTruyVan.getString("tenBN")).append("\n");
+                sb.append("Bác sĩ kê: ").append(ketQuaTruyVan.getString("tenBS"))
+                  .append(" | Ngày kê: ").append(ts != null ? ts.toLocalDateTime().format(DINH_DANG_NGAY_GIO) : "").append("\n");
+                String loiDan = ketQuaTruyVan.getString("loiDan");
                 if (!loiDan.isBlank()) sb.append("Lời dặn: ").append(loiDan).append("\n");
             }
         }
 
-        String itemSql = "SELECT ISNULL(i.tenItem, N'Thuốc') AS tenThuoc, c.soLuongKe, ISNULL(i.donViCoBan, N'') AS dvt, ISNULL(c.huongDan, N'') AS hd "
+        String sqlPhanTu = "SELECT ISNULL(i.tenItem, N'Thuốc') AS tenThuoc, c.soLuongKe, ISNULL(i.donViCoBan, N'') AS dvt, ISNULL(c.huongDan, N'') AS hd "
                 + "FROM dbo.ChiTietDonThuoc c LEFT JOIN dbo.Item i ON i.id = c.maItem "
                 + "WHERE c.maDonThuoc = ? AND c.isDeleted = 0 ORDER BY c.id ASC";
-        try (PreparedStatement ps = conn.prepareStatement(itemSql)) {
-            ps.setInt(1, rxId);
-            try (ResultSet rs = ps.executeQuery()) {
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(sqlPhanTu)) {
+            lenhTruyVan.setInt(1, rxId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
                 int idx = 0;
-                while (rs.next()) {
+                while (ketQuaTruyVan.next()) {
                     if (idx == 0) sb.append("\nDanh sách thuốc:\n");
                     idx++;
-                    sb.append("  ").append(idx).append(". ").append(rs.getString("tenThuoc"))
-                      .append(" — SL: ").append(rs.getBigDecimal("soLuongKe")).append(" ").append(rs.getString("dvt"));
-                    String hd = rs.getString("hd");
+                    sb.append("  ").append(idx).append(". ").append(ketQuaTruyVan.getString("tenThuoc"))
+                      .append(" — SL: ").append(ketQuaTruyVan.getBigDecimal("soLuongKe")).append(" ").append(ketQuaTruyVan.getString("dvt"));
+                    String hd = ketQuaTruyVan.getString("hd");
                     if (!hd.isBlank()) sb.append(" (").append(hd).append(")");
                     sb.append("\n");
                 }
@@ -194,13 +194,13 @@ public final class HeThongGiamSatChiTietRepository {
                 + "LEFT JOIN dbo.LuotKham l ON l.id = h.maLuotKham "
                 + "LEFT JOIN dbo.BenhNhan b ON b.id = l.maBenhNhan "
                 + "WHERE h.id = ? AND h.isDeleted = 0";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, invoiceId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return "(Không tìm thấy hóa đơn #" + invoiceId + ")";
-                return "Hóa đơn #" + invoiceId + " | Trạng thái: " + rs.getString("trangThai") + "\n"
-                        + "Bệnh nhân: " + rs.getString("tenBN") + "\n"
-                        + "Tổng tiền: " + rs.getBigDecimal("tongTien") + " VNĐ | Đã thu: " + rs.getBigDecimal("daThanhToan") + " VNĐ";
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, invoiceId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return "(Không tìm thấy hóa đơn #" + invoiceId + ")";
+                return "Hóa đơn #" + invoiceId + " | Trạng thái: " + ketQuaTruyVan.getString("trangThai") + "\n"
+                        + "Bệnh nhân: " + ketQuaTruyVan.getString("tenBN") + "\n"
+                        + "Tổng tiền: " + ketQuaTruyVan.getBigDecimal("tongTien") + " VNĐ | Đã thu: " + ketQuaTruyVan.getBigDecimal("daThanhToan") + " VNĐ";
             }
         }
     }

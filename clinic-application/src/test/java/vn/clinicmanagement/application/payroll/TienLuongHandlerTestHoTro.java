@@ -1,7 +1,11 @@
 package vn.clinicmanagement.application.payroll;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.payroll.audit.TienLuongKiemToanWriteConnection;
+import vn.clinicmanagement.application.payroll.audit.TienLuongKyDaKhoaKiemToan;
+import vn.clinicmanagement.application.payroll.ports.TienLuongRepository;
+
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.domain.payroll.BangLuong;
 import vn.clinicmanagement.domain.payroll.KyLuong;
 
@@ -16,13 +20,13 @@ final class TienLuongHandlerTestHoTro {
     private TienLuongHandlerTestHoTro() {}
 
     static KyLuong period(int id, int month, int year, boolean locked) {
-        KyLuong period = new KyLuong();
-        period.setId(id);
-        period.setTenKy(month + "/" + year);
-        period.setThang(month);
-        period.setNam(year);
-        period.setDaChot(locked);
-        return period;
+        KyLuong ky = new KyLuong();
+        ky.setId(id);
+        ky.setTenKy(month + "/" + year);
+        ky.setThang(month);
+        ky.setNam(year);
+        ky.setDaChot(locked);
+        return ky;
     }
 
     static PhanQuyenNguCanh authorization(String roleCode) {
@@ -34,47 +38,47 @@ final class TienLuongHandlerTestHoTro {
     }
 
     static final class InMemoryPayrollRepository implements TienLuongRepository {
-        final Map<Integer, KyLuong> periods = new HashMap<>();
-        final List<BangLuong> payrolls = new ArrayList<>();
-        private int payrollIdSequence = 1;
+        final Map<Integer, KyLuong> cacKyThanhVien = new HashMap<>();
+        final List<BangLuong> cacBangLuongThanhVien = new ArrayList<>();
+        private int bangLuongIdTrinhTu = 1;
 
         @Override
         public Optional<KyLuong> findPeriodById(int periodId) {
-            return Optional.ofNullable(periods.get(periodId));
+            return Optional.ofNullable(cacKyThanhVien.get(periodId));
         }
 
         @Override
         public Optional<KyLuong> findPeriodByMonthAndYear(int month, int year) {
-            return periods.values().stream()
+            return cacKyThanhVien.values().stream()
                     .filter(period -> period.getThang() == month && period.getNam() == year)
                     .findFirst();
         }
 
         @Override
         public KyLuong savePeriod(KyLuong period) {
-            periods.put(period.getId(), period);
+            cacKyThanhVien.put(period.getId(), period);
             return period;
         }
 
         @Override
         public BangLuong savePayroll(BangLuong payroll) {
-            payroll.setId(payrollIdSequence++);
-            payrolls.add(payroll);
+            payroll.setId(bangLuongIdTrinhTu++);
+            cacBangLuongThanhVien.add(payroll);
             return payroll;
         }
 
         @Override
         public List<BangLuong> findPayrollByPeriodId(int periodId) {
-            return payrolls.stream().filter(payroll -> payroll.getMaKyLuong() == periodId).toList();
+            return cacBangLuongThanhVien.stream().filter(payroll -> payroll.getMaKyLuong() == periodId).toList();
         }
     }
 
     static final class RecordingPayrollAuditPort implements TienLuongKiemToanWriteConnection {
-        final List<TienLuongKyDaKhoaKiemToan> entries = new ArrayList<>();
+        final List<TienLuongKyDaKhoaKiemToan> cacBanGhiThanhVien = new ArrayList<>();
 
         @Override
         public void appendIndependently(TienLuongKyDaKhoaKiemToan entry) {
-            entries.add(entry);
+            cacBanGhiThanhVien.add(entry);
         }
     }
 }

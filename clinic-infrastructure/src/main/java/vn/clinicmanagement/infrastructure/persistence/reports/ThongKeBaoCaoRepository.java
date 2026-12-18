@@ -1,9 +1,9 @@
 package vn.clinicmanagement.infrastructure.persistence.reports;
 
-import vn.clinicmanagement.application.reports.IDoanhThuBaoCaoDuLieuNguon;
-import vn.clinicmanagement.application.reports.IKhoBaoCaoDuLieuNguon;
-import vn.clinicmanagement.application.reports.ILuotKhamThongKeDuLieuNguon;
-import vn.clinicmanagement.application.reports.IThongKeMoRongDuLieuNguon;
+import vn.clinicmanagement.application.reports.ports.IDoanhThuBaoCaoDuLieuNguon;
+import vn.clinicmanagement.application.reports.ports.IKhoBaoCaoDuLieuNguon;
+import vn.clinicmanagement.application.reports.ports.ILuotKhamThongKeDuLieuNguon;
+import vn.clinicmanagement.application.reports.ports.IThongKeMoRongDuLieuNguon;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuThu;
 import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
@@ -45,135 +45,135 @@ public class ThongKeBaoCaoRepository implements
         IKhoBaoCaoDuLieuNguon,
         IThongKeMoRongDuLieuNguon {
 
-    private static final ThreadLocal<DecimalFormat> NUM_FMT = ThreadLocal.withInitial(() -> new DecimalFormat("#,###"));
+    private static final ThreadLocal<DecimalFormat> DINH_DANG_SO = ThreadLocal.withInitial(() -> new DecimalFormat("#,###"));
 
     @Override
-    public List<LuotKham> getVisits(LocalDate fromDate, LocalDate toDate, Integer facilityId, Integer deptId) {
+    public List<LuotKham> layLuotKhamTheoKhoangNgay(LocalDate fromDate, LocalDate toDate, Integer facilityId, Integer deptId) {
         String sql = "SELECT id, maBenhNhan, maBacSi, maCoSo, maKhoa, maPhongKham, trangThai, ngayKham, "
                 + "thoiGianTiepNhan, thoiGianBatDauKham, thoiGianKetThucKham, doiTuongKham "
                 + "FROM dbo.LuotKham WHERE isDeleted = 0 AND ngayKham BETWEEN ? AND ? "
                 + (facilityId != null && facilityId > 0 ? "AND maCoSo = ? " : "")
                 + (deptId != null && deptId > 0 ? "AND maKhoa = ? " : "")
                 + "ORDER BY ngayKham, id";
-        List<LuotKham> list = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        List<LuotKham> danhSach = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
             int idx = 1;
-            ps.setDate(idx++, Date.valueOf(fromDate));
-            ps.setDate(idx++, Date.valueOf(toDate));
-            if (facilityId != null && facilityId > 0) ps.setInt(idx++, facilityId);
-            if (deptId != null && deptId > 0) ps.setInt(idx, deptId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
+            lenhTruyVan.setDate(idx++, Date.valueOf(fromDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(toDate));
+            if (facilityId != null && facilityId > 0) lenhTruyVan.setInt(idx++, facilityId);
+            if (deptId != null && deptId > 0) lenhTruyVan.setInt(idx, deptId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
                     LuotKham lk = new LuotKham();
-                    lk.setId(rs.getInt("id"));
-                    lk.setMaBenhNhan(rs.getInt("maBenhNhan"));
-                    int bs = rs.getInt("maBacSi");
-                    if (!rs.wasNull()) lk.setMaBacSi(bs);
-                    lk.setMaCoSo(rs.getInt("maCoSo"));
-                    lk.setMaKhoa(rs.getInt("maKhoa"));
-                    int pk = rs.getInt("maPhongKham");
-                    if (!rs.wasNull()) lk.setMaPhongKham(pk);
-                    lk.setTrangThai(parseVisitStatus(rs.getString("trangThai")));
-                    Date nk = rs.getDate("ngayKham");
+                    lk.setId(ketQuaTruyVan.getInt("id"));
+                    lk.setMaBenhNhan(ketQuaTruyVan.getInt("maBenhNhan"));
+                    int bs = ketQuaTruyVan.getInt("maBacSi");
+                    if (!ketQuaTruyVan.wasNull()) lk.setMaBacSi(bs);
+                    lk.setMaCoSo(ketQuaTruyVan.getInt("maCoSo"));
+                    lk.setMaKhoa(ketQuaTruyVan.getInt("maKhoa"));
+                    int pk = ketQuaTruyVan.getInt("maPhongKham");
+                    if (!ketQuaTruyVan.wasNull()) lk.setMaPhongKham(pk);
+                    lk.setTrangThai(parseVisitStatus(ketQuaTruyVan.getString("trangThai")));
+                    Date nk = ketQuaTruyVan.getDate("ngayKham");
                     if (nk != null) lk.setNgayKham(nk.toLocalDate());
-                    Timestamp tn = rs.getTimestamp("thoiGianTiepNhan");
+                    Timestamp tn = ketQuaTruyVan.getTimestamp("thoiGianTiepNhan");
                     if (tn != null) lk.setThoiGianTiepNhan(tn.toLocalDateTime());
-                    Timestamp bd = rs.getTimestamp("thoiGianBatDauKham");
+                    Timestamp bd = ketQuaTruyVan.getTimestamp("thoiGianBatDauKham");
                     if (bd != null) lk.setThoiGianBatDauKham(bd.toLocalDateTime());
-                    Timestamp kt = rs.getTimestamp("thoiGianKetThucKham");
+                    Timestamp kt = ketQuaTruyVan.getTimestamp("thoiGianKetThucKham");
                     if (kt != null) lk.setThoiGianKetThucKham(kt.toLocalDateTime());
-                    lk.setDoiTuongKham(parseDoiTuong(rs.getString("doiTuongKham")));
-                    list.add(lk);
+                    lk.setDoiTuongKham(parseDoiTuong(ketQuaTruyVan.getString("doiTuongKham")));
+                    danhSach.add(lk);
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được dữ liệu lượt khám: " + ex.getMessage(), ex);
         }
-        return list;
+        return danhSach;
     }
 
     @Override
-    public List<HoaDon> getInvoices(LocalDate fromDate, LocalDate toDate, Integer facilityId, Integer deptId) {
-        String scope = """
+    public List<HoaDon> layHoaDonTheoKhoangNgay(LocalDate fromDate, LocalDate toDate, Integer facilityId, Integer deptId) {
+        String phamVi = """
                 FROM dbo.HoaDon h
                 JOIN dbo.LuotKham l ON l.id = h.maLuotKham AND l.maCoSo = h.maCoSo
                                    AND l.maBenhNhan = h.maBenhNhan AND l.isDeleted = 0
                 JOIN dbo.BenhNhan p ON p.id = l.maBenhNhan AND p.isDeleted = 0
                 """;
-        String where = """
+        String dieuKienLoc = """
                 WHERE h.isDeleted = 0 AND h.trangThai <> 'DA_HUY' AND l.trangThai <> 'DA_HUY'
                   AND h.ngayLap >= ? AND h.ngayLap < ?
                 """ + (facilityId != null && facilityId > 0 ? " AND h.maCoSo = ?" : "")
                     + (deptId != null && deptId > 0 ? " AND l.maKhoa = ?" : "");
-        Map<Integer, HoaDon> invoices = new LinkedHashMap<>();
-        try (Connection conn = SqlConnection.getConnection()) {
-            try (var ps = conn.prepareStatement("SELECT h.* " + scope + where + " ORDER BY h.ngayLap, h.id")) {
-                bindInvoiceScope(ps, fromDate, toDate, facilityId, deptId);
-                try (var rs = ps.executeQuery()) {
-                    while (rs.next()) {
+        Map<Integer, HoaDon> cacHoaDon = new LinkedHashMap<>();
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            try (var lenhTruyVan = ketNoi.prepareStatement("SELECT h.* " + phamVi + dieuKienLoc + " ORDER BY h.ngayLap, h.id")) {
+                bindInvoiceScope(lenhTruyVan, fromDate, toDate, facilityId, deptId);
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    while (ketQuaTruyVan.next()) {
                         HoaDon hd = new HoaDon();
-                        hd.setId(rs.getInt("id"));
-                        hd.setSoHoaDon(rs.getString("soHoaDon"));
-                        hd.setMaLuotKham(rs.getInt("maLuotKham"));
-                        hd.setMaBenhNhan(rs.getInt("maBenhNhan"));
-                        hd.setMaCoSo(rs.getInt("maCoSo"));
-                        hd.setNgayLap(rs.getTimestamp("ngayLap").toLocalDateTime());
-                        hd.setTongTien(nonNull(rs.getBigDecimal("tongTien")));
-                        hd.setSoTienBaoHiemChiTra(nonNull(rs.getBigDecimal("soTienBaoHiemChiTra")));
-                        hd.setSoTienBenhNhanChiTra(nonNull(rs.getBigDecimal("soTienBenhNhanChiTra")));
-                        hd.setDaThanhToan(nonNull(rs.getBigDecimal("daThanhToan")));
-                        hd.setSoTienGiamGia(nonNull(rs.getBigDecimal("soTienGiamGia")));
-                        hd.setSoTienTamUng(nonNull(rs.getBigDecimal("soTienTamUng")));
-                        hd.setTrangThai(parseInvoiceStatus(rs.getString("trangThai")));
-                        invoices.put(hd.getId(), hd);
+                        hd.setId(ketQuaTruyVan.getInt("id"));
+                        hd.setSoHoaDon(ketQuaTruyVan.getString("soHoaDon"));
+                        hd.setMaLuotKham(ketQuaTruyVan.getInt("maLuotKham"));
+                        hd.setMaBenhNhan(ketQuaTruyVan.getInt("maBenhNhan"));
+                        hd.setMaCoSo(ketQuaTruyVan.getInt("maCoSo"));
+                        hd.setNgayLap(ketQuaTruyVan.getTimestamp("ngayLap").toLocalDateTime());
+                        hd.setTongTien(nonNull(ketQuaTruyVan.getBigDecimal("tongTien")));
+                        hd.setSoTienBaoHiemChiTra(nonNull(ketQuaTruyVan.getBigDecimal("soTienBaoHiemChiTra")));
+                        hd.setSoTienBenhNhanChiTra(nonNull(ketQuaTruyVan.getBigDecimal("soTienBenhNhanChiTra")));
+                        hd.setDaThanhToan(nonNull(ketQuaTruyVan.getBigDecimal("daThanhToan")));
+                        hd.setSoTienGiamGia(nonNull(ketQuaTruyVan.getBigDecimal("soTienGiamGia")));
+                        hd.setSoTienTamUng(nonNull(ketQuaTruyVan.getBigDecimal("soTienTamUng")));
+                        hd.setTrangThai(parseInvoiceStatus(ketQuaTruyVan.getString("trangThai")));
+                        cacHoaDon.put(hd.getId(), hd);
                     }
                 }
             }
-            if (invoices.isEmpty()) return List.of();
-            try (var ps = conn.prepareStatement("SELECT d.* " + scope
-                    + " JOIN dbo.ChiTietHoaDon d ON d.maHoaDon = h.id AND d.isDeleted = 0 " + where + " ORDER BY d.id")) {
-                bindInvoiceScope(ps, fromDate, toDate, facilityId, deptId);
-                try (var rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        var header = invoices.get(rs.getInt("maHoaDon"));
-                        if (header == null) continue;
-                        var line = new ChiTietHoaDon();
-                        line.setLoaiDoiTuong(rs.getString("loaiDoiTuong"));
-                        line.setMoTa(rs.getString("moTa"));
-                        line.setSoLuong(rs.getBigDecimal("soLuong"));
-                        line.setDonGia(rs.getBigDecimal("donGia"));
-                        header.getChiTietHoaDons().add(line);
+            if (cacHoaDon.isEmpty()) return List.of();
+            try (var lenhTruyVan = ketNoi.prepareStatement("SELECT d.* " + phamVi
+                    + " JOIN dbo.ChiTietHoaDon d ON d.maHoaDon = h.id AND d.isDeleted = 0 " + dieuKienLoc + " ORDER BY d.id")) {
+                bindInvoiceScope(lenhTruyVan, fromDate, toDate, facilityId, deptId);
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    while (ketQuaTruyVan.next()) {
+                        var tieuDe = cacHoaDon.get(ketQuaTruyVan.getInt("maHoaDon"));
+                        if (tieuDe == null) continue;
+                        var dongChiTiet = new ChiTietHoaDon();
+                        dongChiTiet.setLoaiDoiTuong(ketQuaTruyVan.getString("loaiDoiTuong"));
+                        dongChiTiet.setMoTa(ketQuaTruyVan.getString("moTa"));
+                        dongChiTiet.setSoLuong(ketQuaTruyVan.getBigDecimal("soLuong"));
+                        dongChiTiet.setDonGia(ketQuaTruyVan.getBigDecimal("donGia"));
+                        tieuDe.getChiTietHoaDons().add(dongChiTiet);
                     }
                 }
             }
-            try (var ps = conn.prepareStatement("SELECT r.maHoaDon, r.soTien, r.phuongThuc " + scope
-                    + " JOIN dbo.PhieuThu r ON r.maHoaDon = h.id AND r.isDeleted = 0 " + where)) {
-                bindInvoiceScope(ps, fromDate, toDate, facilityId, deptId);
-                try (var rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        var header = invoices.get(rs.getInt("maHoaDon"));
-                        if (header == null) continue;
-                        var receipt = new PhieuThu();
-                        receipt.setSoTien(rs.getBigDecimal("soTien"));
-                        String method = rs.getString("phuongThuc");
-                        if (method != null) {
+            try (var lenhTruyVan = ketNoi.prepareStatement("SELECT r.maHoaDon, r.soTien, r.phuongThuc " + phamVi
+                    + " JOIN dbo.PhieuThu r ON r.maHoaDon = h.id AND r.isDeleted = 0 " + dieuKienLoc)) {
+                bindInvoiceScope(lenhTruyVan, fromDate, toDate, facilityId, deptId);
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    while (ketQuaTruyVan.next()) {
+                        var tieuDe = cacHoaDon.get(ketQuaTruyVan.getInt("maHoaDon"));
+                        if (tieuDe == null) continue;
+                        var phieuThu = new PhieuThu();
+                        phieuThu.setSoTien(ketQuaTruyVan.getBigDecimal("soTien"));
+                        String phuongThuc2 = ketQuaTruyVan.getString("phuongThuc");
+                        if (phuongThuc2 != null) {
                             try {
-                                receipt.setPhuongThuc(PhuongThucThanhToan.valueOf(method.trim().toUpperCase(java.util.Locale.ROOT)));
+                                phieuThu.setPhuongThuc(PhuongThucThanhToan.valueOf(phuongThuc2.trim().toUpperCase(java.util.Locale.ROOT)));
                             } catch (IllegalArgumentException ex) {
-                                receipt.setPhuongThuc(null);
+                                phieuThu.setPhuongThuc(null);
                             }
                         } else {
-                            receipt.setPhuongThuc(null);
+                            phieuThu.setPhuongThuc(null);
                         }
-                        header.getPhieuThus().add(receipt);
+                        tieuDe.getPhieuThus().add(phieuThu);
                     }
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được dữ liệu doanh thu hóa đơn.", ex);
         }
-        return List.copyOf(invoices.values());
+        return List.copyOf(cacHoaDon.values());
     }
 
     private static void bindInvoiceScope(PreparedStatement ps, LocalDate from, LocalDate to,
@@ -186,12 +186,12 @@ public class ThongKeBaoCaoRepository implements
     }
 
     @Override
-    public List<TonKho> getBatches(Integer warehouseId) {
-        return getBatches(warehouseId, null);
+    public List<TonKho> layLoTonKhoBaoCao(Integer warehouseId) {
+        return layLoTonKhoBaoCao(warehouseId, null);
     }
 
     @Override
-    public List<TonKho> getBatches(Integer warehouseId, Integer facilityId) {
+    public List<TonKho> layLoTonKhoBaoCao(Integer warehouseId, Integer facilityId) {
         String sql = """
                 SELECT t.id, t.maKho, t.maItem, t.soLo, t.hanSuDung, t.soLuongTon, t.giaNhap, t.giaBan
                 FROM dbo.TonKho t JOIN dbo.Kho k ON k.id=t.maKho AND k.isDeleted=0
@@ -200,41 +200,41 @@ public class ThongKeBaoCaoRepository implements
                 """ + (facilityId != null && facilityId > 0 ? " AND k.maCoSo=?" : "")
                     + (warehouseId != null && warehouseId > 0 ? " AND t.maKho=?" : "")
                     + " ORDER BY t.hanSuDung, t.id";
-        List<TonKho> list = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        List<TonKho> danhSach = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
             int idx = 1;
-            if (facilityId != null && facilityId > 0) ps.setInt(idx++, facilityId);
-            if (warehouseId != null && warehouseId > 0) ps.setInt(idx, warehouseId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
+            if (facilityId != null && facilityId > 0) lenhTruyVan.setInt(idx++, facilityId);
+            if (warehouseId != null && warehouseId > 0) lenhTruyVan.setInt(idx, warehouseId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
                     TonKho tk = new TonKho();
-                    tk.setId(rs.getInt("id"));
-                    tk.setMaKho(rs.getInt("maKho"));
-                    tk.setMaItem(rs.getInt("maItem"));
-                    tk.setSoLo(rs.getString("soLo"));
-                    Date hsd = rs.getDate("hanSuDung");
+                    tk.setId(ketQuaTruyVan.getInt("id"));
+                    tk.setMaKho(ketQuaTruyVan.getInt("maKho"));
+                    tk.setMaItem(ketQuaTruyVan.getInt("maItem"));
+                    tk.setSoLo(ketQuaTruyVan.getString("soLo"));
+                    Date hsd = ketQuaTruyVan.getDate("hanSuDung");
                     if (hsd != null) tk.setHanSuDung(hsd.toLocalDate());
-                    tk.setSoLuongTon(nonNull(rs.getBigDecimal("soLuongTon")));
-                    tk.setGiaNhap(nonNull(rs.getBigDecimal("giaNhap")));
-                    tk.setGiaBan(nonNull(rs.getBigDecimal("giaBan")));
-                    list.add(tk);
+                    tk.setSoLuongTon(nonNull(ketQuaTruyVan.getBigDecimal("soLuongTon")));
+                    tk.setGiaNhap(nonNull(ketQuaTruyVan.getBigDecimal("giaNhap")));
+                    tk.setGiaBan(nonNull(ketQuaTruyVan.getBigDecimal("giaBan")));
+                    danhSach.add(tk);
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được dữ liệu tồn kho: " + ex.getMessage(), ex);
         }
-        return list;
+        return danhSach;
     }
 
     @Override
-    public MatHang getItemById(int itemId) {
+    public MatHang layMatHangTheoMa(int itemId) {
         String sql = "SELECT id, maItem, tenItem, donViCoBan, giaNhapMacDinh, giaBanMacDinh, tonToiThieu FROM dbo.Item WHERE id = ? AND isDeleted = 0";
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, itemId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return mapItem(rs);
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, itemId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) return mapItem(ketQuaTruyVan);
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được mặt hàng #" + itemId, ex);
@@ -243,24 +243,24 @@ public class ThongKeBaoCaoRepository implements
     }
 
     @Override
-    public List<MatHang> getAllItems() {
+    public List<MatHang> layDanhSachMatHangBaoCao() {
         String sql = "SELECT id, maItem, tenItem, donViCoBan, giaNhapMacDinh, giaBanMacDinh, tonToiThieu FROM dbo.Item WHERE isDeleted = 0 ORDER BY id";
-        List<MatHang> list = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) list.add(mapItem(rs));
+        List<MatHang> danhSach = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql);
+             ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+            while (ketQuaTruyVan.next()) danhSach.add(mapItem(ketQuaTruyVan));
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được danh mục mặt hàng: " + ex.getMessage(), ex);
         }
-        return list;
+        return danhSach;
     }
 
     @Override
-    public List<Object[]> getIcd10Statistics(LocalDate fromDate, LocalDate toDate, int facilityId, Integer deptId) {
-        long days = ChronoUnit.DAYS.between(fromDate, toDate) + 1;
+    public List<Object[]> layThongKeChanDoanIcd10(LocalDate fromDate, LocalDate toDate, int facilityId, Integer deptId) {
+        long soNgay = ChronoUnit.DAYS.between(fromDate, toDate) + 1;
         LocalDate prevTo = fromDate.minusDays(1);
-        LocalDate prevFrom = prevTo.minusDays(days - 1);
+        LocalDate truocTu = prevTo.minusDays(soNgay - 1);
 
         String sql = "SELECT i.maICD, i.tenBenh, "
                 + "SUM(CASE WHEN lk.ngayKham BETWEEN ? AND ? THEN 1 ELSE 0 END) AS curCnt, "
@@ -275,26 +275,26 @@ public class ThongKeBaoCaoRepository implements
                 + "GROUP BY i.maICD, i.tenBenh "
                 + "ORDER BY curCnt DESC, prevCnt DESC, i.maICD";
 
-        List<Object[]> rows = new ArrayList<>();
-        long totalCur = 0;
-        List<Object[]> raw = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        List<Object[]> cacDong = new ArrayList<>();
+        long tongHienTai = 0;
+        List<Object[]> tho = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
             int idx = 1;
-            ps.setDate(idx++, Date.valueOf(fromDate));
-            ps.setDate(idx++, Date.valueOf(toDate));
-            ps.setDate(idx++, Date.valueOf(prevFrom));
-            ps.setDate(idx++, Date.valueOf(prevTo));
-            ps.setDate(idx++, Date.valueOf(prevFrom));
-            ps.setDate(idx++, Date.valueOf(toDate));
-            if (facilityId > 0) ps.setInt(idx++, facilityId);
-            if (deptId != null && deptId > 0) ps.setInt(idx, deptId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    long cur = rs.getLong("curCnt");
-                    long prev = rs.getLong("prevCnt");
-                    totalCur += cur;
-                    raw.add(new Object[]{rs.getString("maICD"), rs.getString("tenBenh"), prev, cur});
+            lenhTruyVan.setDate(idx++, Date.valueOf(fromDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(toDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(truocTu));
+            lenhTruyVan.setDate(idx++, Date.valueOf(prevTo));
+            lenhTruyVan.setDate(idx++, Date.valueOf(truocTu));
+            lenhTruyVan.setDate(idx++, Date.valueOf(toDate));
+            if (facilityId > 0) lenhTruyVan.setInt(idx++, facilityId);
+            if (deptId != null && deptId > 0) lenhTruyVan.setInt(idx, deptId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    long hienTai = ketQuaTruyVan.getLong("curCnt");
+                    long prev = ketQuaTruyVan.getLong("prevCnt");
+                    tongHienTai += hienTai;
+                    tho.add(new Object[]{ketQuaTruyVan.getString("maICD"), ketQuaTruyVan.getString("tenBenh"), prev, hienTai});
                 }
             }
         } catch (SQLException ex) {
@@ -302,30 +302,30 @@ public class ThongKeBaoCaoRepository implements
         }
 
         int stt = 1;
-        for (Object[] r : raw) {
-            String code = (String) r[0];
-            String name = (String) r[1];
+        for (Object[] r : tho) {
+            String ma2 = (String) r[0];
+            String ten2 = (String) r[1];
             long prev = (Long) r[2];
-            long cur = (Long) r[3];
-            double share = totalCur > 0 ? (cur * 100.0 / totalCur) : 0.0;
-            rows.add(new Object[]{
+            long hienTai = (Long) r[3];
+            double chiaSe = tongHienTai > 0 ? (hienTai * 100.0 / tongHienTai) : 0.0;
+            cacDong.add(new Object[]{
                     String.valueOf(stt++),
-                    code + " - " + name,
+                    ma2 + " - " + ten2,
                     "Ca bệnh",
-                    NUM_FMT.get().format(prev),
-                    NUM_FMT.get().format(cur),
-                    formatGrowth(prev, cur),
-                    String.format("Chiếm %.1f%% tổng ca chẩn đoán trong kỳ", share)
+                    DINH_DANG_SO.get().format(prev),
+                    DINH_DANG_SO.get().format(hienTai),
+                    formatGrowth(prev, hienTai),
+                    String.format("Chiếm %.1f%% tổng ca chẩn đoán trong kỳ", chiaSe)
             });
         }
-        return rows;
+        return cacDong;
     }
 
     @Override
-    public List<Object[]> getDoctorPerformanceStatistics(LocalDate fromDate, LocalDate toDate, int facilityId, Integer deptId) {
-        long days = ChronoUnit.DAYS.between(fromDate, toDate) + 1;
+    public List<Object[]> layThongKeNangSuatBacSi(LocalDate fromDate, LocalDate toDate, int facilityId, Integer deptId) {
+        long soNgay = ChronoUnit.DAYS.between(fromDate, toDate) + 1;
         LocalDate prevTo = fromDate.minusDays(1);
-        LocalDate prevFrom = prevTo.minusDays(days - 1);
+        LocalDate truocTu = prevTo.minusDays(soNgay - 1);
 
         String sql = "SELECT nv.maNhanVien, LTRIM(RTRIM(ISNULL(nv.ho, N'') + N' ' + ISNULL(nv.ten, N''))) AS hoTen, "
                 + "SUM(CASE WHEN lk.ngayKham BETWEEN ? AND ? THEN 1 ELSE 0 END) AS curVisits, "
@@ -344,51 +344,51 @@ public class ThongKeBaoCaoRepository implements
                 + "GROUP BY nv.maNhanVien, nv.ho, nv.ten "
                 + "ORDER BY curVisits DESC, curRevenue DESC, nv.maNhanVien";
 
-        List<Object[]> rows = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        List<Object[]> cacDong = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
             int idx = 1;
-            ps.setDate(idx++, Date.valueOf(fromDate));
-            ps.setDate(idx++, Date.valueOf(toDate));
-            ps.setDate(idx++, Date.valueOf(prevFrom));
-            ps.setDate(idx++, Date.valueOf(prevTo));
-            ps.setDate(idx++, Date.valueOf(fromDate));
-            ps.setDate(idx++, Date.valueOf(toDate));
-            ps.setDate(idx++, Date.valueOf(fromDate));
-            ps.setDate(idx++, Date.valueOf(toDate));
-            ps.setDate(idx++, Date.valueOf(prevFrom));
-            ps.setDate(idx++, Date.valueOf(toDate));
-            if (facilityId > 0) ps.setInt(idx++, facilityId);
-            if (deptId != null && deptId > 0) ps.setInt(idx, deptId);
+            lenhTruyVan.setDate(idx++, Date.valueOf(fromDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(toDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(truocTu));
+            lenhTruyVan.setDate(idx++, Date.valueOf(prevTo));
+            lenhTruyVan.setDate(idx++, Date.valueOf(fromDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(toDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(fromDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(toDate));
+            lenhTruyVan.setDate(idx++, Date.valueOf(truocTu));
+            lenhTruyVan.setDate(idx++, Date.valueOf(toDate));
+            if (facilityId > 0) lenhTruyVan.setInt(idx++, facilityId);
+            if (deptId != null && deptId > 0) lenhTruyVan.setInt(idx, deptId);
 
             int stt = 1;
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String ma = rs.getString("maNhanVien");
-                    String ten = rs.getString("hoTen");
-                    long cur = rs.getLong("curVisits");
-                    long prev = rs.getLong("prevVisits");
-                    double avgMin = rs.getDouble("avgMinutes");
-                    boolean hasAvg = !rs.wasNull();
-                    BigDecimal rev = nonNull(rs.getBigDecimal("curRevenue"));
-                    String note = String.format("Doanh thu: %s đ%s",
-                            NUM_FMT.get().format(rev),
-                            hasAvg ? String.format(" | TB %.0f phút/ca", avgMin) : "");
-                    rows.add(new Object[]{
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String ma = ketQuaTruyVan.getString("maNhanVien");
+                    String ten = ketQuaTruyVan.getString("hoTen");
+                    long hienTai = ketQuaTruyVan.getLong("curVisits");
+                    long prev = ketQuaTruyVan.getLong("prevVisits");
+                    double avgMin = ketQuaTruyVan.getDouble("avgMinutes");
+                    boolean coTrungBinh = !ketQuaTruyVan.wasNull();
+                    BigDecimal phienBan = nonNull(ketQuaTruyVan.getBigDecimal("curRevenue"));
+                    String ghiChu = String.format("Doanh thu: %s đ%s",
+                            DINH_DANG_SO.get().format(phienBan),
+                            coTrungBinh ? String.format(" | TB %.0f phút/ca", avgMin) : "");
+                    cacDong.add(new Object[]{
                             String.valueOf(stt++),
                             ma + " - " + ten,
                             "Lượt khám",
-                            NUM_FMT.get().format(prev),
-                            NUM_FMT.get().format(cur),
-                            formatGrowth(prev, cur),
-                            note
+                            DINH_DANG_SO.get().format(prev),
+                            DINH_DANG_SO.get().format(hienTai),
+                            formatGrowth(prev, hienTai),
+                            ghiChu
                     });
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được báo cáo hiệu suất bác sĩ: " + ex.getMessage(), ex);
         }
-        return rows;
+        return cacDong;
     }
 
     private static String formatGrowth(long prev, long cur) {

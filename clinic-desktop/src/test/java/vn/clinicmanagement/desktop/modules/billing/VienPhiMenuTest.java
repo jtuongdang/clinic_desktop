@@ -1,10 +1,10 @@
 package vn.clinicmanagement.desktop.modules.billing;
-import vn.clinicmanagement.desktop.modules.billing.dialogs.DanhSachPhieuThuHopThoai;
+import vn.clinicmanagement.desktop.modules.billing.dialogs.DanhSachPhieuThuKhung;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.*;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.*;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
 import vn.clinicmanagement.desktop.modules.billing.VienPhiMenu.MucMenu;
@@ -30,24 +30,24 @@ class VienPhiMenuTest {
 
     @Test
     void menuShowsOnlySupportedActionsAndDispatchesEachItem() {
-        var selected = new AtomicReference<MucMenu>();
-        var menu = new VienPhiMenu(selected::set);
+        var daChon = new AtomicReference<MucMenu>();
+        var trinhDon = new VienPhiMenu(daChon::set);
 
         List<String> expected = List.of("Tổng Hợp Hóa Đơn Đã Tải", "Tùy Chọn", "Danh Sách Phiếu Thu",
                 "Lọc Khoa Phòng", "Danh Sách Hóa Đơn Còn Nợ");
-        assertEquals(expected.size(), menu.getComponentCount());
-        for (int index = 0; index < expected.size(); index++) {
-            var item = (JMenuItem) menu.getComponent(index);
-            assertEquals(expected.get(index), item.getText());
-            item.doClick();
-            assertEquals(MucMenu.values()[index], selected.get());
+        assertEquals(expected.size(), trinhDon.getComponentCount());
+        for (int chiSo = 0; chiSo < expected.size(); chiSo++) {
+            var phanTu = (JMenuItem) trinhDon.getComponent(chiSo);
+            assertEquals(expected.get(chiSo), phanTu.getText());
+            phanTu.doClick();
+            assertEquals(MucMenu.values()[chiSo], daChon.get());
         }
     }
 
     @Test
     void receiptListPanelQueriesDatabasePort() throws Exception {
         PhienThuNganKiemThu.login("CASHIER");
-        QuanLyDoanhThuReadPort fakePort = new QuanLyDoanhThuReadPort() {
+        QuanLyDoanhThuReadPort congGiaLap = new QuanLyDoanhThuReadPort() {
             @Override public List<RevenueVisitRow> listVisits(int f, boolean d, LocalDateTime from, LocalDateTime to) { return List.of(); }
             @Override public List<ReceiptReportRow> listReceiptReport(int facilityId, boolean filterByDate, int timeModeIndex, LocalDateTime from, LocalDateTime to, int sortModeIndex) {
                 assertEquals(1, facilityId);
@@ -73,26 +73,26 @@ class VienPhiMenuTest {
             }
         };
 
-        VienPhiHoaDonDesktop[] screen = new VienPhiHoaDonDesktop[1];
-        DanhSachPhieuThuHopThoai[] receiptPanel = new DanhSachPhieuThuHopThoai[1];
+        DanhSachVienPhiManHinh[] manHinh = new DanhSachVienPhiManHinh[1];
+        DanhSachPhieuThuKhung[] bangDieuKhienPhieuThu = new DanhSachPhieuThuKhung[1];
         SwingUtilities.invokeAndWait(() -> {
-            screen[0] = new VienPhiHoaDonDesktop();
-            screen[0].setReceiptReadPort(fakePort);
-            receiptPanel[0] = screen[0].createReceiptListPanel();
+            manHinh[0] = new DanhSachVienPhiManHinh();
+            manHinh[0].setReceiptReadPort(congGiaLap);
+            bangDieuKhienPhieuThu[0] = manHinh[0].createReceiptListPanel();
         });
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
-            int[] rows = {0};
-            SwingUtilities.invokeAndWait(() -> rows[0] = receiptPanel[0].getTable().getRowCount());
-            if (rows[0] == 1) break;
+            int[] cacDong = {0};
+            SwingUtilities.invokeAndWait(() -> cacDong[0] = bangDieuKhienPhieuThu[0].getTable().getRowCount());
+            if (cacDong[0] == 1) break;
         }
 
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(1, receiptPanel[0].getTable().getRowCount());
-            assertEquals("PT-0001", receiptPanel[0].getTable().getValueAt(0, 1));
-            assertEquals("Nguyễn Văn A", receiptPanel[0].getTable().getValueAt(0, 3));
-            assertTrue(receiptPanel[0].getLblTotals().getText().contains("250,000"));
+            assertEquals(1, bangDieuKhienPhieuThu[0].getTable().getRowCount());
+            assertEquals("PT-0001", bangDieuKhienPhieuThu[0].getTable().getValueAt(0, 1));
+            assertEquals("Nguyễn Văn A", bangDieuKhienPhieuThu[0].getTable().getValueAt(0, 3));
+            assertTrue(bangDieuKhienPhieuThu[0].getLblTotals().getText().contains("250,000"));
         });
     }
 }

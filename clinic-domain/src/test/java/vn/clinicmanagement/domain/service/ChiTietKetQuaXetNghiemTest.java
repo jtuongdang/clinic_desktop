@@ -23,54 +23,54 @@ class ChiTietKetQuaXetNghiemTest {
     @Test
     @DisplayName("Should initialize lab test detail item with valid defaults and audit fields")
     void initializesWithSensibleDefaults() {
-        ChiTietKetQuaXetNghiem item = new ChiTietKetQuaXetNghiem();
+        ChiTietKetQuaXetNghiem phanTu = new ChiTietKetQuaXetNghiem();
 
-        assertNull(item.getId());
-        assertEquals(0L, item.getVersion());
-        assertNotNull(item.getCreatedAt());
-        assertNull(item.getCreatedBy());
-        assertNull(item.getUpdatedAt());
-        assertNull(item.getUpdatedBy());
-        assertFalse(item.isDeleted());
-        assertNull(item.getDeletedAt());
-        assertNull(item.getDeletedBy());
-        assertTrue(item.getDomainEvents().isEmpty());
+        assertNull(phanTu.getId());
+        assertEquals(0L, phanTu.getVersion());
+        assertNotNull(phanTu.getCreatedAt());
+        assertNull(phanTu.getCreatedBy());
+        assertNull(phanTu.getUpdatedAt());
+        assertNull(phanTu.getUpdatedBy());
+        assertFalse(phanTu.isDeleted());
+        assertNull(phanTu.getDeletedAt());
+        assertNull(phanTu.getDeletedBy());
+        assertTrue(phanTu.getDomainEvents().isEmpty());
 
-        assertEquals(0, item.getMaChiDinhDichVu());
-        assertEquals("", item.getTenChiSo());
-        assertEquals("", item.getGiaTri());
-        assertNull(item.getDonViDo());
-        assertNull(item.getKhoangThamChieu());
-        assertNull(item.getDanhGia());
+        assertEquals(0, phanTu.getMaChiDinhDichVu());
+        assertEquals("", phanTu.getTenChiSo());
+        assertEquals("", phanTu.getGiaTri());
+        assertNull(phanTu.getDonViDo());
+        assertNull(phanTu.getKhoangThamChieu());
+        assertNull(phanTu.getDanhGia());
     }
 
     @Test
     @DisplayName("Should mutate and retrieve all lab test item attributes")
     void exposesAndMutatesAllLabItemFields() {
-        ChiTietKetQuaXetNghiem item = new ChiTietKetQuaXetNghiem();
+        ChiTietKetQuaXetNghiem phanTu = new ChiTietKetQuaXetNghiem();
 
-        item.setId(55);
-        item.setMaChiDinhDichVu(120);
-        item.setTenChiSo("Glucose máu lúc đói");
-        item.setGiaTri("7.2");
-        item.setDonViDo("mmol/L");
-        item.setKhoangThamChieu("3.9 - 6.4");
-        item.setDanhGia("Tăng cao");
+        phanTu.setId(55);
+        phanTu.setMaChiDinhDichVu(120);
+        phanTu.setTenChiSo("Glucose máu lúc đói");
+        phanTu.setGiaTri("7.2");
+        phanTu.setDonViDo("mmol/L");
+        phanTu.setKhoangThamChieu("3.9 - 6.4");
+        phanTu.setDanhGia("Tăng cao");
 
-        assertEquals(55, item.getId());
-        assertEquals(120, item.getMaChiDinhDichVu());
-        assertEquals("Glucose máu lúc đói", item.getTenChiSo());
-        assertEquals("7.2", item.getGiaTri());
-        assertEquals("mmol/L", item.getDonViDo());
-        assertEquals("3.9 - 6.4", item.getKhoangThamChieu());
-        assertEquals("Tăng cao", item.getDanhGia());
+        assertEquals(55, phanTu.getId());
+        assertEquals(120, phanTu.getMaChiDinhDichVu());
+        assertEquals("Glucose máu lúc đói", phanTu.getTenChiSo());
+        assertEquals("7.2", phanTu.getGiaTri());
+        assertEquals("mmol/L", phanTu.getDonViDo());
+        assertEquals("3.9 - 6.4", phanTu.getKhoangThamChieu());
+        assertEquals("Tăng cao", phanTu.getDanhGia());
 
-        item.setDonViDo(null);
-        item.setKhoangThamChieu(null);
-        item.setDanhGia(null);
-        assertNull(item.getDonViDo());
-        assertNull(item.getKhoangThamChieu());
-        assertNull(item.getDanhGia());
+        phanTu.setDonViDo(null);
+        phanTu.setKhoangThamChieu(null);
+        phanTu.setDanhGia(null);
+        assertNull(phanTu.getDonViDo());
+        assertNull(phanTu.getKhoangThamChieu());
+        assertNull(phanTu.getDanhGia());
     }
 
     @ParameterizedTest(name = "Clinical evaluation \"{0}\" should be retained accurately")
@@ -84,61 +84,61 @@ class ChiTietKetQuaXetNghiemTest {
     })
     @DisplayName("Should support various clinical qualitative evaluation strings")
     void supportsClinicalEvaluationValues(String evaluation) {
-        ChiTietKetQuaXetNghiem item = new ChiTietKetQuaXetNghiem();
-        item.setDanhGia(evaluation);
+        ChiTietKetQuaXetNghiem phanTu = new ChiTietKetQuaXetNghiem();
+        phanTu.setDanhGia(evaluation);
 
-        assertEquals(evaluation, item.getDanhGia());
+        assertEquals(evaluation, phanTu.getDanhGia());
     }
 
     @Test
     @DisplayName("Should handle BaseEntity auditing, soft delete, and restore lifecycles")
     void supportsBaseEntityLifecycleAndActorValidation() {
-        ChiTietKetQuaXetNghiem item = new ChiTietKetQuaXetNghiem();
+        ChiTietKetQuaXetNghiem phanTu = new ChiTietKetQuaXetNghiem();
 
-        item.setVersion(2L);
-        assertEquals(2L, item.getVersion());
+        phanTu.setVersion(2L);
+        assertEquals(2L, phanTu.getVersion());
 
-        item.setCreatedBy(8);
-        assertEquals(8, item.getCreatedBy());
-        assertThrows(IllegalArgumentException.class, () -> item.setCreatedBy(0));
-        assertThrows(IllegalArgumentException.class, () -> item.setCreatedBy(-1));
+        phanTu.setCreatedBy(8);
+        assertEquals(8, phanTu.getCreatedBy());
+        assertThrows(IllegalArgumentException.class, () -> phanTu.setCreatedBy(0));
+        assertThrows(IllegalArgumentException.class, () -> phanTu.setCreatedBy(-1));
 
-        item.markAsUpdated(14);
-        assertEquals(14, item.getUpdatedBy());
-        assertNotNull(item.getUpdatedAt());
-        assertThrows(IllegalArgumentException.class, () -> item.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> item.markAsUpdated(-4));
+        phanTu.markAsUpdated(14);
+        assertEquals(14, phanTu.getUpdatedBy());
+        assertNotNull(phanTu.getUpdatedAt());
+        assertThrows(IllegalArgumentException.class, () -> phanTu.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> phanTu.markAsUpdated(-4));
 
-        item.softDelete(18);
-        assertTrue(item.isDeleted());
-        assertEquals(18, item.getDeletedBy());
-        assertNotNull(item.getDeletedAt());
-        assertThrows(IllegalArgumentException.class, () -> item.softDelete(0));
-        assertThrows(IllegalArgumentException.class, () -> item.softDelete(-2));
+        phanTu.softDelete(18);
+        assertTrue(phanTu.isDeleted());
+        assertEquals(18, phanTu.getDeletedBy());
+        assertNotNull(phanTu.getDeletedAt());
+        assertThrows(IllegalArgumentException.class, () -> phanTu.softDelete(0));
+        assertThrows(IllegalArgumentException.class, () -> phanTu.softDelete(-2));
 
         // Xóa mềm thực thể đã bị xóa không làm thay đổi thêm trạng thái.
-        item.softDelete(99);
-        assertEquals(18, item.getDeletedBy());
+        phanTu.softDelete(99);
+        assertEquals(18, phanTu.getDeletedBy());
 
-        item.restore();
-        assertFalse(item.isDeleted());
-        assertNull(item.getDeletedAt());
-        assertNull(item.getDeletedBy());
+        phanTu.restore();
+        assertFalse(phanTu.isDeleted());
+        assertNull(phanTu.getDeletedAt());
+        assertNull(phanTu.getDeletedBy());
     }
 
     @Test
     @DisplayName("Should manage domain events through the BaseEntity domain event hub")
     void managesDomainEventsHub() {
-        ChiTietKetQuaXetNghiem item = new ChiTietKetQuaXetNghiem();
-        IMienNghiepVuSuKien event = new TestDomainEvent();
+        ChiTietKetQuaXetNghiem phanTu = new ChiTietKetQuaXetNghiem();
+        IMienNghiepVuSuKien suKien = new TestDomainEvent();
 
-        item.registerDomainEvent(event);
-        List<IMienNghiepVuSuKien> events = item.getDomainEvents();
-        assertEquals(1, events.size());
+        phanTu.registerDomainEvent(suKien);
+        List<IMienNghiepVuSuKien> cacSuKien = phanTu.getDomainEvents();
+        assertEquals(1, cacSuKien.size());
 
-        List<IMienNghiepVuSuKien> pulled = item.pullDomainEvents();
+        List<IMienNghiepVuSuKien> pulled = phanTu.pullDomainEvents();
         assertEquals(1, pulled.size());
-        assertTrue(item.getDomainEvents().isEmpty());
+        assertTrue(phanTu.getDomainEvents().isEmpty());
     }
 
     private static class TestDomainEvent extends TruuTuongMienNghiepVuSuKien {}
@@ -146,22 +146,22 @@ class ChiTietKetQuaXetNghiemTest {
     @Test
     @DisplayName("Should respect identity-based equality and hash code contracts")
     void respectsEqualsAndHashCodeContracts() {
-        ChiTietKetQuaXetNghiem item1 = new ChiTietKetQuaXetNghiem();
-        ChiTietKetQuaXetNghiem item2 = new ChiTietKetQuaXetNghiem();
+        ChiTietKetQuaXetNghiem phanTu1 = new ChiTietKetQuaXetNghiem();
+        ChiTietKetQuaXetNghiem phanTu2 = new ChiTietKetQuaXetNghiem();
 
         // Các ID `null` không được xem là bằng nhau.
-        assertNotEquals(item1, item2);
+        assertNotEquals(phanTu1, phanTu2);
 
-        item1.setId(30);
-        item2.setId(30);
-        assertEquals(item1, item2);
-        assertEquals(item1.hashCode(), item2.hashCode());
+        phanTu1.setId(30);
+        phanTu2.setId(30);
+        assertEquals(phanTu1, phanTu2);
+        assertEquals(phanTu1.hashCode(), phanTu2.hashCode());
 
-        item2.setId(40);
-        assertNotEquals(item1, item2);
+        phanTu2.setId(40);
+        assertNotEquals(phanTu1, phanTu2);
 
-        assertEquals(item1, item1);
-        assertNotEquals(item1, null);
-        assertNotEquals(item1, "some other object");
+        assertEquals(phanTu1, phanTu1);
+        assertNotEquals(phanTu1, null);
+        assertNotEquals(phanTu1, "some other object");
     }
 }

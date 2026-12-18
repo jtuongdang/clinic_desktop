@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.inventory;
 
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.XuatNhapTonPrintRow;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintRow;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.math.BigDecimal;
@@ -17,27 +17,27 @@ import java.util.List;
 
 /** Dùng cùng khóa kho và lô cho nhập, xuất và tồn tại biên kỳ. */
 final class XuatNhapTonBaoCaoJdbc {
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
-    private final JdbcConnectionProvider connections;
+    private static final DateTimeFormatter DINH_DANG_NGAY = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     XuatNhapTonBaoCaoJdbc(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     record Line(String batch, XuatNhapTonPrintRow data) {}
 
     static List<Integer> warehouses(Integer warehouseId, XuatNhapTonOptions options) {
-        return !options.warehouseIds().isEmpty() ? options.warehouseIds()
+        return !options.dsIdKho().isEmpty() ? options.dsIdKho()
                 : warehouseId == null ? List.of() : List.of(warehouseId);
     }
 
     static boolean byBatch(XuatNhapTonOptions options) {
-        return options.mergeSameBatchPriceExpiry() || !options.mergeSameCode();
+        return options.gopCungLoGiaHan() || !options.gopCungMa();
     }
 
     List<Line> load(int facility, List<Integer> warehouseIds, LocalDateTime start, LocalDateTime end,
                     XuatNhapTonOptions options, boolean drugsOnly) {
-        String warehouseFilter = warehouseIds.isEmpty() ? ""
+        String khoBoLoc = warehouseIds.isEmpty() ? ""
                 : " AND id IN (" + String.join(",", Collections.nCopies(warehouseIds.size(), "?")) + ")";
         String sql = """
                 DECLARE @facility INT=?, @from DATETIME2=?, @to DATETIME2=?, @byWarehouse BIT=?, @byBatch BIT=?,
@@ -129,55 +129,55 @@ final class XuatNhapTonBaoCaoJdbc {
                 FROM Totals t JOIN dbo.Item i ON i.id=t.maItem
                 WHERE i.isDeleted=0 AND i.loaiItem IN ('THUOC','VAT_TU','HOA_CHAT') %s %s
                 ORDER BY i.maItem,t.warehouse,t.batch,t.expiry,t.batchPrice
-                """.formatted(warehouseFilter, drugsOnly ? " AND i.loaiItem='THUOC'" : "",
-                options.includeLockedItems() ? "" : " AND i.hoatDong=1");
-        List<Line> lines = new ArrayList<>();
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facility);
-            ps.setTimestamp(2, Timestamp.valueOf(start));
-            ps.setTimestamp(3, Timestamp.valueOf(end));
-            ps.setBoolean(4, "WAREHOUSE".equals(options.groupBy()));
-            ps.setBoolean(5, byBatch(options));
-            ps.setObject(6, options.onlyCurrentUser() ? options.currentUserId() : null, java.sql.Types.INTEGER);
-            ps.setString(7, options.onlyCurrentUser() ? "" : options.actorFilter());
-            ps.setString(8, options.supplierFilter());
-            ps.setString(9, options.sourceFilter());
-            int parameter = 10;
-            for (int warehouse : warehouseIds) ps.setInt(parameter++, warehouse);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    var row = map(rs, options);
-                    if (visible(row, options.printFilter())) lines.add(new Line(text(rs, "batch"), row));
+                """.formatted(khoBoLoc, drugsOnly ? " AND i.loaiItem='THUOC'" : "",
+                options.baoGomMatHangDaKhoa() ? "" : " AND i.hoatDong=1");
+        List<Line> cacDongChiTiet = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire(); var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facility);
+            lenhTruyVan.setTimestamp(2, Timestamp.valueOf(start));
+            lenhTruyVan.setTimestamp(3, Timestamp.valueOf(end));
+            lenhTruyVan.setBoolean(4, "WAREHOUSE".equals(options.nhomTheo()));
+            lenhTruyVan.setBoolean(5, byBatch(options));
+            lenhTruyVan.setObject(6, options.chiNguoiDungHienTai() ? options.idNguoiDungHienTai() : null, java.sql.Types.INTEGER);
+            lenhTruyVan.setString(7, options.chiNguoiDungHienTai() ? "" : options.boLocTacNhan());
+            lenhTruyVan.setString(8, options.boLocNhaCungCap());
+            lenhTruyVan.setString(9, options.boLocNguon());
+            int thamSo = 10;
+            for (int kho2 : warehouseIds) lenhTruyVan.setInt(thamSo++, kho2);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    var dong = map(ketQuaTruyVan, options);
+                    if (visible(dong, options.boLocIn())) cacDongChiTiet.add(new Line(text(ketQuaTruyVan, "batch"), dong));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được số liệu xuất nhập tồn.", ex);
         }
-        lines.sort(switch (options.sortBy()) {
-            case "CODE" -> Comparator.comparing(line -> line.data().itemCode());
-            case "STOCK_VALUE_DESC" -> Comparator.comparing((Line line) -> line.data().closingAmount()).reversed();
-            case "STOCK_QTY_DESC" -> Comparator.comparing((Line line) -> line.data().closingQty()).reversed();
-            default -> Comparator.comparing((Line line) -> line.data().groupName()).thenComparing(line -> line.data().itemName());
+        cacDongChiTiet.sort(switch (options.sapXepTheo()) {
+            case "CODE" -> Comparator.comparing(line -> line.data().maMatHang());
+            case "STOCK_VALUE_DESC" -> Comparator.comparing((Line line) -> line.data().giaTriTonCuoiKy()).reversed();
+            case "STOCK_QTY_DESC" -> Comparator.comparing((Line line) -> line.data().soLuongTonCuoiKy()).reversed();
+            default -> Comparator.comparing((Line line) -> line.data().tenNhom()).thenComparing(line -> line.data().tenMatHang());
         });
-        return List.copyOf(lines);
+        return List.copyOf(cacDongChiTiet);
     }
 
     private static boolean visible(XuatNhapTonPrintRow row, String filter) {
-        boolean hasMovement = row.importQty().signum() != 0 || row.exportQty().signum() != 0;
+        boolean coLuanChuyen = row.soLuongNhap().signum() != 0 || row.soLuongXuat().signum() != 0;
         return switch (filter) {
-            case "WITH_MOVEMENT" -> hasMovement;
-            case "STOCK_GT_ZERO" -> row.closingQty().signum() > 0;
-            case "STOCK_ZERO" -> row.closingQty().signum() == 0;
-            default -> hasMovement || row.openingQty().signum() != 0 || row.closingQty().signum() != 0;
+            case "WITH_MOVEMENT" -> coLuanChuyen;
+            case "STOCK_GT_ZERO" -> row.soLuongTonCuoiKy().signum() > 0;
+            case "STOCK_ZERO" -> row.soLuongTonCuoiKy().signum() == 0;
+            default -> coLuanChuyen || row.soLuongTonDauKy().signum() != 0 || row.soLuongTonCuoiKy().signum() != 0;
         };
     }
 
     private static XuatNhapTonPrintRow map(ResultSet rs, XuatNhapTonOptions options) throws SQLException {
-        BigDecimal imported = number(rs, "imports"), importValue = number(rs, "importValue");
-        BigDecimal exported = number(rs, "exports"), exportValue = number(rs, "exportValue");
-        BigDecimal closing = number(rs, "closing"), closingValue = number(rs, "closingValue");
-        var expiry = rs.getDate("expiry");
-        String groupColumn = switch (options.groupBy()) {
+        BigDecimal imported = number(rs, "imports"), giaTriNhap = number(rs, "importValue");
+        BigDecimal exported = number(rs, "exports"), giaTriXuat = number(rs, "exportValue");
+        BigDecimal closing = number(rs, "closing"), giaTriChot = number(rs, "closingValue");
+        var hanDung = rs.getDate("expiry");
+        String nhomCot = switch (options.nhomTheo()) {
             case "ITEM_TYPE" -> "loaiItem";
             case "PHARMACY_GROUP" -> "nhomThuoc";
             case "WAREHOUSE" -> "warehouseName";
@@ -186,12 +186,12 @@ final class XuatNhapTonBaoCaoJdbc {
             case "EXPORTER" -> "exporter";
             default -> "";
         };
-        return new XuatNhapTonPrintRow(groupColumn.isEmpty() ? "" : text(rs, groupColumn),
+        return new XuatNhapTonPrintRow(nhomCot.isEmpty() ? "" : text(rs, nhomCot),
                 text(rs, "itemCode"), text(rs, "tenItem"), text(rs, "hamLuong"), text(rs, "hoatChat"), text(rs, "donViCoBan"),
-                expiry == null ? "" : expiry.toLocalDate().format(DATE_FORMAT),
-                byBatch(options) ? number(rs, "batchPrice") : unitPrice(importValue, imported),
-                unitPrice(exportValue, exported), number(rs, "opening"), number(rs, "openingValue"),
-                imported, importValue, exported, exportValue, closing, closingValue);
+                hanDung == null ? "" : hanDung.toLocalDate().format(DINH_DANG_NGAY),
+                byBatch(options) ? number(rs, "batchPrice") : unitPrice(giaTriNhap, imported),
+                unitPrice(giaTriXuat, exported), number(rs, "opening"), number(rs, "openingValue"),
+                imported, giaTriNhap, exported, giaTriXuat, closing, giaTriChot);
     }
 
     private static BigDecimal unitPrice(BigDecimal value, BigDecimal quantity) {

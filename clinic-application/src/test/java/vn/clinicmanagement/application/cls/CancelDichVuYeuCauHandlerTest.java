@@ -12,12 +12,12 @@ import vn.clinicmanagement.application.cls.YeuCauDichVuHandlerTest.InMemoryVisit
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
@@ -35,50 +35,50 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CancelDichVuYeuCauHandlerTest {
 
-    private InMemoryServiceRepo serviceRepo;
-    private RecordingAuditPort auditPort;
-    private CancelDichVuYeuCauHandler handler;
+    private InMemoryServiceRepo dichVuKhoLuuTruThanhVien2;
+    private RecordingAuditPort congKiemToanThanhVien;
+    private CancelDichVuYeuCauHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        serviceRepo = new InMemoryServiceRepo();
-        auditPort = new RecordingAuditPort();
-        handler = new CancelDichVuYeuCauHandler(serviceRepo, auditPort);
+        dichVuKhoLuuTruThanhVien2 = new InMemoryServiceRepo();
+        congKiemToanThanhVien = new RecordingAuditPort();
+        boXuLyThanhVien = new CancelDichVuYeuCauHandler(dichVuKhoLuuTruThanhVien2, congKiemToanThanhVien);
     }
 
     @Test
     @DisplayName("Doctor successfully cancels pending service order")
     void doctorCancelsPendingOrderSuccessfully() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(300);
-        order.setMaLuotKham(100);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        serviceRepo.save(order);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(300);
+        chiDinh.setMaLuotKham(100);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 10, 1, "DOCTOR", 1, 1, "WS-01", UUID.randomUUID());
 
-        CancelDichVuYeuCauCommand command = new CancelDichVuYeuCauCommand(
-                300, "Bệnh nhân từ chối thực hiện", auth, actor);
+        CancelDichVuYeuCauCommand lenh = new CancelDichVuYeuCauCommand(
+                300, "Bệnh nhân từ chối thực hiện", auth, nguoiThucHien);
 
-        KetQua<CancelDichVuYeuCauBienNhan> result = handler.handle(command);
+        KetQua<CancelDichVuYeuCauBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        CancelDichVuYeuCauBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(300, receipt.orderId());
-        assertEquals(TrangThaiChiDinhDichVu.DA_HUY.name(), receipt.status());
-        assertEquals("Bệnh nhân từ chối thực hiện", receipt.reason());
+        assertTrue(ketQua.isSuccess());
+        CancelDichVuYeuCauBienNhan phieuThu = ketQua.getValue().orElseThrow();
+        assertEquals(300, phieuThu.idChiDinh());
+        assertEquals(TrangThaiChiDinhDichVu.DA_HUY.name(), phieuThu.trangThai());
+        assertEquals("Bệnh nhân từ chối thực hiện", phieuThu.lyDo());
 
-        ChiDinhDichVu updated = serviceRepo.getById(300).orElseThrow();
+        ChiDinhDichVu updated = dichVuKhoLuuTruThanhVien2.getById(300).orElseThrow();
         assertEquals(TrangThaiChiDinhDichVu.DA_HUY, updated.getTrangThai());
 
-        assertEquals(1, auditPort.transactionEntries.size());
-        HeThongKiemToanNhapLieu entry = auditPort.transactionEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.SERVICE_CANCELLED, entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.SERVICE_ORDER, entry.resourceType());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
+        assertEquals(1, congKiemToanThanhVien.giaoDichCacBanGhi.size());
+        HeThongKiemToanNhapLieu banGhi = congKiemToanThanhVien.giaoDichCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.SERVICE_CANCELLED, banGhi.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.SERVICE_ORDER, banGhi.loaiTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, banGhi.ketQua());
     }
 
     @Test
@@ -89,97 +89,97 @@ class CancelDichVuYeuCauHandlerTest {
                 return new ThietLapThucHienDichVu(true, false, "", "", "", "", "");
             }
         };
-        var order = new ChiDinhDichVu();
-        order.setId(303);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        configuredRepo.save(order);
+        var chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(303);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+        configuredRepo.save(chiDinh);
         var auth = new PhanQuyenNguCanh(10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
-        var result = new CancelDichVuYeuCauHandler(configuredRepo, auditPort)
+        var ketQua = new CancelDichVuYeuCauHandler(configuredRepo, congKiemToanThanhVien)
                 .handle(new CancelDichVuYeuCauCommand(303, "Kiểm tra", auth, null));
 
-        assertEquals("SERVICE_CANCELLATION_BLOCKED", result.getErrorCode().orElseThrow());
+        assertEquals("SERVICE_CANCELLATION_BLOCKED", ketQua.getErrorCode().orElseThrow());
         assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, configuredRepo.getById(303).orElseThrow().getTrangThai());
-        assertTrue(auditPort.transactionEntries.isEmpty());
+        assertTrue(congKiemToanThanhVien.giaoDichCacBanGhi.isEmpty());
     }
 
     @Test
     @DisplayName("Cannot cancel order that already has results")
     void cannotCancelCompletedOrder() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(301);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
-        serviceRepo.save(order);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(301);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
-        CancelDichVuYeuCauCommand command = new CancelDichVuYeuCauCommand(
+        CancelDichVuYeuCauCommand lenh = new CancelDichVuYeuCauCommand(
                 301, "Hủy", auth, null);
 
-        KetQua<CancelDichVuYeuCauBienNhan> result = handler.handle(command);
-        assertFalse(result.isSuccess());
-        assertEquals("ORDER_ALREADY_COMPLETED", result.getErrorCode().orElse(""));
+        KetQua<CancelDichVuYeuCauBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("ORDER_ALREADY_COMPLETED", ketQua.getErrorCode().orElse(""));
     }
 
     @Test
     @DisplayName("Cannot cancel order that is already cancelled")
     void cannotCancelAlreadyCancelledOrder() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(302);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_HUY);
-        serviceRepo.save(order);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(302);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_HUY);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "ADMIN", 1, 1, UUID.randomUUID());
 
-        CancelDichVuYeuCauCommand command = new CancelDichVuYeuCauCommand(
+        CancelDichVuYeuCauCommand lenh = new CancelDichVuYeuCauCommand(
                 302, "Hủy tiếp", auth, null);
 
-        KetQua<CancelDichVuYeuCauBienNhan> result = handler.handle(command);
-        assertFalse(result.isSuccess());
-        assertEquals("ORDER_ALREADY_CANCELLED", result.getErrorCode().orElse(""));
+        KetQua<CancelDichVuYeuCauBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("ORDER_ALREADY_CANCELLED", ketQua.getErrorCode().orElse(""));
     }
 
     @Test
     @DisplayName("Restores CHO_CLS visit back to DANG_KHAM only when all pending CLS orders are cancelled")
     void restoresVisitToExaminingWhenAllPendingClsCancelled() {
-        InMemoryVisitRepo visitRepo = new InMemoryVisitRepo();
-        CancelDichVuYeuCauHandler syncedHandler = new CancelDichVuYeuCauHandler(
-                serviceRepo, visitRepo, null, auditPort);
+        InMemoryVisitRepo luotKhamKhoLuuTru = new InMemoryVisitRepo();
+        CancelDichVuYeuCauHandler boXuLyDaDongBo = new CancelDichVuYeuCauHandler(
+                dichVuKhoLuuTruThanhVien2, luotKhamKhoLuuTru, null, congKiemToanThanhVien);
 
-        LuotKham visit = new LuotKham();
-        visit.setId(500);
-        visit.setTrangThai(TrangThaiLuotKham.CHO_CLS);
-        visitRepo.save(visit);
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(500);
+        luotKham.setTrangThai(TrangThaiLuotKham.CHO_CLS);
+        luotKhamKhoLuuTru.save(luotKham);
 
         DanhMucDichVu clsCatalog = new DanhMucDichVu();
         clsCatalog.setId(10);
         clsCatalog.setLoaiDichVu(LoaiDichVu.XET_NGHIEM);
         clsCatalog.setHoatDong(true);
-        serviceRepo.catalogs.put(10, clsCatalog);
+        dichVuKhoLuuTruThanhVien2.cacDanhMucThanhVien2.put(10, clsCatalog);
 
-        ChiDinhDichVu order1 = new ChiDinhDichVu();
-        order1.setId(401);
-        order1.setMaLuotKham(500);
-        order1.setMaDichVu(10);
-        order1.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        serviceRepo.save(order1);
+        ChiDinhDichVu chiDinh1 = new ChiDinhDichVu();
+        chiDinh1.setId(401);
+        chiDinh1.setMaLuotKham(500);
+        chiDinh1.setMaDichVu(10);
+        chiDinh1.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh1);
 
-        ChiDinhDichVu order2 = new ChiDinhDichVu();
-        order2.setId(402);
-        order2.setMaLuotKham(500);
-        order2.setMaDichVu(10);
-        order2.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        serviceRepo.save(order2);
+        ChiDinhDichVu chiDinh2 = new ChiDinhDichVu();
+        chiDinh2.setId(402);
+        chiDinh2.setMaLuotKham(500);
+        chiDinh2.setMaDichVu(10);
+        chiDinh2.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh2);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
-        assertTrue(syncedHandler.handle(new CancelDichVuYeuCauCommand(401, "Hủy 1", auth, null)).isSuccess());
-        assertEquals(TrangThaiLuotKham.CHO_CLS, visitRepo.getById(500).orElseThrow().getTrangThai());
+        assertTrue(boXuLyDaDongBo.handle(new CancelDichVuYeuCauCommand(401, "Hủy 1", auth, null)).isSuccess());
+        assertEquals(TrangThaiLuotKham.CHO_CLS, luotKhamKhoLuuTru.getById(500).orElseThrow().getTrangThai());
 
-        assertTrue(syncedHandler.handle(new CancelDichVuYeuCauCommand(402, "Hủy 2", auth, null)).isSuccess());
-        assertEquals(TrangThaiLuotKham.DANG_KHAM, visitRepo.getById(500).orElseThrow().getTrangThai());
+        assertTrue(boXuLyDaDongBo.handle(new CancelDichVuYeuCauCommand(402, "Hủy 2", auth, null)).isSuccess());
+        assertEquals(TrangThaiLuotKham.DANG_KHAM, luotKhamKhoLuuTru.getById(500).orElseThrow().getTrangThai());
     }
 }

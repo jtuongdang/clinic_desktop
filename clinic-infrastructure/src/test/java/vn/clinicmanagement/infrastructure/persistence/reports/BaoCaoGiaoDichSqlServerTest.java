@@ -3,12 +3,12 @@ package vn.clinicmanagement.infrastructure.persistence.reports;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.LoaiBaoCao;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.Loai;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.Phieu;
-import vn.clinicmanagement.application.reports.PhieuBaoCaoReadConnection.TruyVan;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Phieu;
+import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.TruyVan;
 import vn.clinicmanagement.application.reports.get.GetDoanhThuBaoCaoHandler;
 import vn.clinicmanagement.application.reports.get.GetDoanhThuBaoCaoQuery;
 import vn.clinicmanagement.application.reports.get.GetKhoBaoCaoHandler;
@@ -33,14 +33,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfSystemProperty(named = "clinic.qa.reports.sql", matches = "true")
 final class BaoCaoGiaoDichSqlServerTest {
-    private static final String TAG = "RQA-" + UUID.randomUUID().toString().substring(0, 8);
-    private static final LocalDate DAY = LocalDate.of(2026, 11, 9);
-    private static final LocalDateTime FROM = DAY.atStartOfDay();
-    private static final LocalDateTime END = DAY.plusDays(1).atStartOfDay();
-    private static final ThongKeBaoCaoRepository STATS = new ThongKeBaoCaoRepository();
-    private static int facility, otherFacility, department, otherDepartment, doctor, patient;
-    private static int visit, corruptVisit, invoice, wrongInvoice, warehouse, otherWarehouse, item, lot, room;
-    private static int prescription, activeOrder, cancelledOrder, appointment;
+    private static final String NHAN = "RQA-" + UUID.randomUUID().toString().substring(0, 8);
+    private static final LocalDate NGAY_THANH_VIEN = LocalDate.of(2026, 11, 9);
+    private static final LocalDateTime TU_THANH_VIEN = NGAY_THANH_VIEN.atStartOfDay();
+    private static final LocalDateTime KET_THUC_THANH_VIEN = NGAY_THANH_VIEN.plusDays(1).atStartOfDay();
+    private static final ThongKeBaoCaoRepository THONG_KE = new ThongKeBaoCaoRepository();
+    private static int coSoThanhVien, khacCoSoThanhVien, khoaThanhVien, khacKhoaThanhVien, bacSiThanhVien, benhNhanThanhVien;
+    private static int luotKhamThanhVien, hongLuotKham, hoaDonThanhVien, saiHoaDon, khoThanhVien2, khacKho, phanTuThanhVien, loThanhVien, phongThanhVien;
+    private static int donThuocThanhVien, hoatDongChiDinh, daHuyChiDinh, lichHenThanhVien;
 
     @BeforeAll
     static void fixture() throws Exception {
@@ -48,101 +48,101 @@ final class BaoCaoGiaoDichSqlServerTest {
         try (var c = SqlConnection.getConnection()) {
             assertTrue(c.getCatalog().startsWith("clinic_qa_reports_"), "Cần database QA dành riêng cho báo cáo.");
             c.setAutoCommit(false);
-            facility = id(c, "INSERT CoSo(tenCoSo) OUTPUT inserted.id VALUES (?)", TAG + " A");
-            otherFacility = id(c, "INSERT CoSo(tenCoSo) OUTPUT inserted.id VALUES (?)", TAG + " B");
-            department = id(c, "INSERT Khoa(tenKhoa,maCoSo) OUTPUT inserted.id VALUES (?,?)", TAG + " K1", facility);
-            otherDepartment = id(c, "INSERT Khoa(tenKhoa,maCoSo) OUTPUT inserted.id VALUES (?,?)", TAG + " K2", facility);
-            int departmentB = id(c, "INSERT Khoa(tenKhoa,maCoSo) OUTPUT inserted.id VALUES (?,?)", TAG + " KB", otherFacility);
-            room = id(c, "INSERT PhongKham(tenPhong,maKhoa) OUTPUT inserted.id VALUES (?,?)", TAG + " P1", department);
-            doctor = id(c, "INSERT NhanVien(maNhanVien,ho,ten,username) OUTPUT inserted.id VALUES (?,N'QA',N'Bác sĩ',?)", TAG, TAG);
-            patient = patient(c, TAG);
-            int wrongPatient = patient(c, TAG + "-XX");
-            visit = visit(c, facility, department, DAY, room);
-            int sameFacility = visit(c, facility, otherDepartment, DAY, null);
-            int visitB = visit(c, otherFacility, departmentB, DAY, null);
-            int earlier = visit(c, facility, department, DAY.minusDays(1), room);
-            int corrupt = visit(c, facility, department, DAY, room);
-            corruptVisit = corrupt;
-            int cancelled = visit(c, facility, department, DAY, room);
+            coSoThanhVien = id(c, "INSERT CoSo(tenCoSo) OUTPUT inserted.id VALUES (?)", NHAN + " A");
+            khacCoSoThanhVien = id(c, "INSERT CoSo(tenCoSo) OUTPUT inserted.id VALUES (?)", NHAN + " B");
+            khoaThanhVien = id(c, "INSERT Khoa(tenKhoa,maCoSo) OUTPUT inserted.id VALUES (?,?)", NHAN + " K1", coSoThanhVien);
+            khacKhoaThanhVien = id(c, "INSERT Khoa(tenKhoa,maCoSo) OUTPUT inserted.id VALUES (?,?)", NHAN + " K2", coSoThanhVien);
+            int khoaB = id(c, "INSERT Khoa(tenKhoa,maCoSo) OUTPUT inserted.id VALUES (?,?)", NHAN + " KB", khacCoSoThanhVien);
+            phongThanhVien = id(c, "INSERT PhongKham(tenPhong,maKhoa) OUTPUT inserted.id VALUES (?,?)", NHAN + " P1", khoaThanhVien);
+            bacSiThanhVien = id(c, "INSERT NhanVien(maNhanVien,ho,ten,username) OUTPUT inserted.id VALUES (?,N'QA',N'Bác sĩ',?)", NHAN, NHAN);
+            benhNhanThanhVien = patient(c, NHAN);
+            int saiBenhNhan = patient(c, NHAN + "-XX");
+            luotKhamThanhVien = visit(c, coSoThanhVien, khoaThanhVien, NGAY_THANH_VIEN, phongThanhVien);
+            int cungCoSo = visit(c, coSoThanhVien, khacKhoaThanhVien, NGAY_THANH_VIEN, null);
+            int luotKhamB = visit(c, khacCoSoThanhVien, khoaB, NGAY_THANH_VIEN, null);
+            int earlier = visit(c, coSoThanhVien, khoaThanhVien, NGAY_THANH_VIEN.minusDays(1), phongThanhVien);
+            int hong = visit(c, coSoThanhVien, khoaThanhVien, NGAY_THANH_VIEN, phongThanhVien);
+            hongLuotKham = hong;
+            int cancelled = visit(c, coSoThanhVien, khoaThanhVien, NGAY_THANH_VIEN, phongThanhVien);
             write(c, "UPDATE LuotKham SET trangThai='DA_HUY' WHERE id=?", cancelled);
-            write(c, "UPDATE LuotKham SET tomTatBenhAn=? WHERE id=?", TAG + " Tóm tắt BA", visit);
+            write(c, "UPDATE LuotKham SET tomTatBenhAn=? WHERE id=?", NHAN + " Tóm tắt BA", luotKhamThanhVien);
             write(c, "INSERT BaoHiem(maBenhNhan,soBaoHiem,loaiBaoHiem,ngayBatDau,ngayHetHan) VALUES (?,?,'BHYT',?,?)",
-                    patient, TAG + "-EXP", DAY.minusYears(2), DAY.minusDays(1));
+                    benhNhanThanhVien, NHAN + "-EXP", NGAY_THANH_VIEN.minusYears(2), NGAY_THANH_VIEN.minusDays(1));
             write(c, "INSERT BaoHiem(maBenhNhan,soBaoHiem,loaiBaoHiem,ngayBatDau,ngayHetHan) VALUES (?,?,'BHYT',?,?)",
-                    patient, TAG + "-BHYT", DAY.minusMonths(1), DAY.plusMonths(6));
-            invoice = invoice(c, visit, patient, TAG, 130000, "THANH_TOAN_MOT_PHAN");
-            write(c, "UPDATE HoaDon SET soTienBaoHiemChiTra=32000,soTienBenhNhanChiTra=93000,soTienGiamGia=5000,daThanhToan=60000 WHERE id=?", invoice);
-            wrongInvoice = invoice(c, corrupt, wrongPatient, TAG + " BAD", 900000, "CHO_THANH_TOAN");
-            invoice(c, sameFacility, patient, TAG + " K2", 500000, "CHO_THANH_TOAN");
-            invoice(c, cancelled, patient, TAG + " HUY", 700000, "DA_HUY");
+                    benhNhanThanhVien, NHAN + "-BHYT", NGAY_THANH_VIEN.minusMonths(1), NGAY_THANH_VIEN.plusMonths(6));
+            hoaDonThanhVien = invoice(c, luotKhamThanhVien, benhNhanThanhVien, NHAN, 130000, "THANH_TOAN_MOT_PHAN");
+            write(c, "UPDATE HoaDon SET soTienBaoHiemChiTra=32000,soTienBenhNhanChiTra=93000,soTienGiamGia=5000,daThanhToan=60000 WHERE id=?", hoaDonThanhVien);
+            saiHoaDon = invoice(c, hong, saiBenhNhan, NHAN + " BAD", 900000, "CHO_THANH_TOAN");
+            invoice(c, cungCoSo, benhNhanThanhVien, NHAN + " K2", 500000, "CHO_THANH_TOAN");
+            invoice(c, cancelled, benhNhanThanhVien, NHAN + " HUY", 700000, "DA_HUY");
             for (int i = 0; i < 2; i++) {
                 write(c, "INSERT PhieuThu(maHoaDon,soTien,ngayThu,phuongThuc,nguoiThu) VALUES (?,?,?,?,?)",
-                        invoice, i == 0 ? 20000 : 40000, FROM.plusHours(11), i == 0 ? "TIEN_MAT" : "CHUYEN_KHOAN", doctor);
+                        hoaDonThanhVien, i == 0 ? 20000 : 40000, TU_THANH_VIEN.plusHours(11), i == 0 ? "TIEN_MAT" : "CHUYEN_KHOAN", bacSiThanhVien);
             }
             write(c, "INSERT PhieuThu(maHoaDon,soTien,ngayThu,phuongThuc,nguoiThu,isDeleted) VALUES (?,88888,?,'TIEN_MAT',?,1)",
-                    invoice, FROM, doctor);
+                    hoaDonThanhVien, TU_THANH_VIEN, bacSiThanhVien);
             write(c, "INSERT PhieuThu(maHoaDon,soTien,ngayThu,phuongThuc,nguoiThu) VALUES (?,77777,?,'TIEN_MAT',?)",
-                    wrongInvoice, FROM.plusHours(11), doctor);
-            line(c, invoice, "KHAM_BENH", TAG + " Khám", 40000, 32000, 8000, 0);
-            line(c, invoice, "DON_THUOC", TAG + " Thuốc", 90000, 0, 85000, 5000);
-            line(c, wrongInvoice, "KHAM_BENH", TAG + " Sai", 900000, 0, 900000, 0);
+                    saiHoaDon, TU_THANH_VIEN.plusHours(11), bacSiThanhVien);
+            line(c, hoaDonThanhVien, "KHAM_BENH", NHAN + " Khám", 40000, 32000, 8000, 0);
+            line(c, hoaDonThanhVien, "DON_THUOC", NHAN + " Thuốc", 90000, 0, 85000, 5000);
+            line(c, saiHoaDon, "KHAM_BENH", NHAN + " Sai", 900000, 0, 900000, 0);
 
-            int icd = id(c, "INSERT ICD(maICD,tenBenh) OUTPUT inserted.id VALUES (?,?)", TAG, "ICD tổng hợp");
-            for (int id : List.of(visit, sameFacility, visitB, earlier, cancelled)) {
+            int icd = id(c, "INSERT ICD(maICD,tenBenh) OUTPUT inserted.id VALUES (?,?)", NHAN, "ICD tổng hợp");
+            for (int id : List.of(luotKhamThanhVien, cungCoSo, luotKhamB, earlier, cancelled)) {
                 write(c, "INSERT ChanDoan(maLuotKham,maICD,chanDoanText) VALUES (?,?,N'Chẩn đoán QA')", id, icd);
             }
-            warehouse = id(c, "INSERT Kho(tenKho,maCoSo,loaiKho) OUTPUT inserted.id VALUES (?,?,'KHO_LE')", TAG + " kho", facility);
-            otherWarehouse = id(c, "INSERT Kho(tenKho,maCoSo,loaiKho) OUTPUT inserted.id VALUES (?,?,'KHO_LE')", TAG + " kho B", otherFacility);
-            item = id(c, "INSERT Item(maItem,tenItem,loaiItem,donViCoBan) OUTPUT inserted.id VALUES (?,?,'THUOC',N'Viên')", TAG, TAG + " thuốc");
-            lot = stock(c, warehouse, TAG + "-1", 8, 1000);
-            stock(c, warehouse, TAG + "-2", 5, 2000);
-            stock(c, otherWarehouse, TAG + "-B", 1000, 2000);
-            int supplier = id(c, "INSERT NhaCungCap(tenNhaCungCap) OUTPUT inserted.id VALUES (?)", TAG);
-            int receipt = id(c, """
+            khoThanhVien2 = id(c, "INSERT Kho(tenKho,maCoSo,loaiKho) OUTPUT inserted.id VALUES (?,?,'KHO_LE')", NHAN + " kho", coSoThanhVien);
+            khacKho = id(c, "INSERT Kho(tenKho,maCoSo,loaiKho) OUTPUT inserted.id VALUES (?,?,'KHO_LE')", NHAN + " kho B", khacCoSoThanhVien);
+            phanTuThanhVien = id(c, "INSERT Item(maItem,tenItem,loaiItem,donViCoBan) OUTPUT inserted.id VALUES (?,?,'THUOC',N'Viên')", NHAN, NHAN + " thuốc");
+            loThanhVien = stock(c, khoThanhVien2, NHAN + "-1", 8, 1000);
+            stock(c, khoThanhVien2, NHAN + "-2", 5, 2000);
+            stock(c, khacKho, NHAN + "-B", 1000, 2000);
+            int nhaCungCap = id(c, "INSERT NhaCungCap(tenNhaCungCap) OUTPUT inserted.id VALUES (?)", NHAN);
+            int phieuThu = id(c, """
                     INSERT PhieuNhapKho(soPhieuNhap,maKho,maNhaCungCap,ngayNhap,tongTien,trangThai,createdBy)
                     OUTPUT inserted.id VALUES (?,?,?,?,10000,'DA_NHAP',?)
-                    """, TAG + "-PN", warehouse, supplier, FROM.plusHours(8), doctor);
-            int draft = id(c, """
+                    """, NHAN + "-PN", khoThanhVien2, nhaCungCap, TU_THANH_VIEN.plusHours(8), bacSiThanhVien);
+            int banNhap = id(c, """
                     INSERT PhieuNhapKho(soPhieuNhap,maKho,maNhaCungCap,ngayNhap,tongTien,trangThai,createdBy)
                     OUTPUT inserted.id VALUES (?,?,?,?,99000,'TAM',?)
-                    """, TAG + "-TAM", warehouse, supplier, FROM.plusHours(8), doctor);
-            for (int id : List.of(receipt, draft)) {
+                    """, NHAN + "-TAM", khoThanhVien2, nhaCungCap, TU_THANH_VIEN.plusHours(8), bacSiThanhVien);
+            for (int id : List.of(phieuThu, banNhap)) {
                 write(c, "INSERT ChiTietNhapKho(maPhieuNhap,maItem,soLo,hanSuDung,soLuong,giaNhap,giaBan) VALUES (?,?,?,?,?,1000,1500)",
-                        id, item, TAG + "-1", DAY.plusYears(1), id == receipt ? 10 : 99);
+                        id, phanTuThanhVien, NHAN + "-1", NGAY_THANH_VIEN.plusYears(1), id == phieuThu ? 10 : 99);
             }
-            int issue = id(c, """
+            int xuatKho = id(c, """
                     INSERT PhieuXuatKho(soPhieuXuat,maKhoXuat,ngayXuat,loaiXuat,trangThaiNoiBo,tongTien,createdBy)
                     OUTPUT inserted.id VALUES (?,?,?,'XUAT_LE','DA_XUAT',3000,?)
-                    """, TAG + "-PX", warehouse, FROM.plusHours(15), doctor);
-            write(c, "INSERT ChiTietXuatKho(maPhieuXuat,maItem,maTonKho,soLuong,donGia) VALUES (?,?,?,2,1500)", issue, item, lot);
-            int cancelledIssue = id(c, """
+                    """, NHAN + "-PX", khoThanhVien2, TU_THANH_VIEN.plusHours(15), bacSiThanhVien);
+            write(c, "INSERT ChiTietXuatKho(maPhieuXuat,maItem,maTonKho,soLuong,donGia) VALUES (?,?,?,2,1500)", xuatKho, phanTuThanhVien, loThanhVien);
+            int daHuyXuatKho = id(c, """
                     INSERT PhieuXuatKho(soPhieuXuat,maKhoXuat,ngayXuat,loaiXuat,trangThaiNoiBo,tongTien,createdBy)
                     OUTPUT inserted.id VALUES (?,?,?,'XUAT_LE','DA_HUY',77000,?)
-                    """, TAG + "-PX-HUY", warehouse, FROM.plusHours(16), doctor);
-            write(c, "INSERT ChiTietXuatKho(maPhieuXuat,maItem,maTonKho,soLuong,donGia) VALUES (?,?,?,50,1540)", cancelledIssue, item, lot);
-            movement(c, 10, 0, 10, FROM.plusHours(8), TAG + "-PN");
-            movement(c, -2, 10, 8, FROM.plusHours(15), TAG + "-PX");
+                    """, NHAN + "-PX-HUY", khoThanhVien2, TU_THANH_VIEN.plusHours(16), bacSiThanhVien);
+            write(c, "INSERT ChiTietXuatKho(maPhieuXuat,maItem,maTonKho,soLuong,donGia) VALUES (?,?,?,50,1540)", daHuyXuatKho, phanTuThanhVien, loThanhVien);
+            movement(c, 10, 0, 10, TU_THANH_VIEN.plusHours(8), NHAN + "-PN");
+            movement(c, -2, 10, 8, TU_THANH_VIEN.plusHours(15), NHAN + "-PX");
 
-            prescription = id(c, """
+            donThuocThanhVien = id(c, """
                     INSERT DonThuoc(maLuotKham,maBacSi,maCoSo,ngayKe,trangThai)
                     OUTPUT inserted.id VALUES (?,?,?,?,'DA_KE')
-                    """, visit, doctor, facility, FROM.plusHours(10));
+                    """, luotKhamThanhVien, bacSiThanhVien, coSoThanhVien, TU_THANH_VIEN.plusHours(10));
             write(c, "INSERT ChiTietDonThuoc(maDonThuoc,maItem,soLuongKe,lieuDung) VALUES (?,?,4,N'Sáng 2 chiều 2')",
-                    prescription, item);
-            int service = id(c, "INSERT DanhMucDichVu(maDichVu,tenDichVu,loaiDichVu,donGia) OUTPUT inserted.id VALUES (?,?,'CLS',50000)",
-                    TAG + "-DV", TAG + " Siêu âm");
-            activeOrder = id(c, """
+                    donThuocThanhVien, phanTuThanhVien);
+            int dichVu = id(c, "INSERT DanhMucDichVu(maDichVu,tenDichVu,loaiDichVu,donGia) OUTPUT inserted.id VALUES (?,?,'CLS',50000)",
+                    NHAN + "-DV", NHAN + " Siêu âm");
+            hoatDongChiDinh = id(c, """
                     INSERT ChiDinhDichVu(maLuotKham,maDichVu,maBacSiChiDinh,thoiGianChiDinh,soLuong,donGia,trangThai)
                     OUTPUT inserted.id VALUES (?,?,?,?,1,50000,'CHO_THUC_HIEN')
-                    """, visit, service, doctor, FROM.plusHours(10));
-            cancelledOrder = id(c, """
+                    """, luotKhamThanhVien, dichVu, bacSiThanhVien, TU_THANH_VIEN.plusHours(10));
+            daHuyChiDinh = id(c, """
                     INSERT ChiDinhDichVu(maLuotKham,maDichVu,maBacSiChiDinh,thoiGianChiDinh,soLuong,donGia,trangThai)
                     OUTPUT inserted.id VALUES (?,?,?,?,1,50000,'DA_HUY')
-                    """, visit, service, doctor, FROM.plusHours(10));
-            appointment = id(c, """
+                    """, luotKhamThanhVien, dichVu, bacSiThanhVien, TU_THANH_VIEN.plusHours(10));
+            lichHenThanhVien = id(c, """
                     INSERT LichHen(maBenhNhan,maBacSi,maCoSo,maKhoa,thoiGianBatDau,thoiGianKetThuc,trangThai,lyDo)
                     OUTPUT inserted.id VALUES (?,?,?,?,?,?,'DA_DAT',?)
-                    """, patient, doctor, facility, department, FROM.plusDays(7), FROM.plusDays(7).plusMinutes(30), TAG + " Tái khám");
+                    """, benhNhanThanhVien, bacSiThanhVien, coSoThanhVien, khoaThanhVien, TU_THANH_VIEN.plusDays(7), TU_THANH_VIEN.plusDays(7).plusMinutes(30), NHAN + " Tái khám");
             c.commit();
         }
     }
@@ -150,164 +150,164 @@ final class BaoCaoGiaoDichSqlServerTest {
     @Test
     void visitAndIcdReportsOnlyUseTheSelectedDepartmentAndDate() {
         assertAll(
-                () -> assertEquals(3, STATS.getVisits(DAY, DAY, facility, department).size()),
-                () -> assertEquals("1", STATS.getIcd10Statistics(DAY, DAY, facility, department).get(0)[3]),
-                () -> assertEquals("1", STATS.getIcd10Statistics(DAY, DAY, facility, department).get(0)[4]),
-                () -> assertEquals("2", STATS.getDoctorPerformanceStatistics(DAY, DAY, facility, department).get(0)[4]));
+                () -> assertEquals(3, THONG_KE.getVisits(NGAY_THANH_VIEN, NGAY_THANH_VIEN, coSoThanhVien, khoaThanhVien).size()),
+                () -> assertEquals("1", THONG_KE.getIcd10Statistics(NGAY_THANH_VIEN, NGAY_THANH_VIEN, coSoThanhVien, khoaThanhVien).get(0)[3]),
+                () -> assertEquals("1", THONG_KE.getIcd10Statistics(NGAY_THANH_VIEN, NGAY_THANH_VIEN, coSoThanhVien, khoaThanhVien).get(0)[4]),
+                () -> assertEquals("2", THONG_KE.getDoctorPerformanceStatistics(NGAY_THANH_VIEN, NGAY_THANH_VIEN, coSoThanhVien, khoaThanhVien).get(0)[4]));
     }
 
     @Test
     void revenueMatchesBilledLinesAndTenderSource() {
-        var actual = new GetDoanhThuBaoCaoHandler(STATS)
-                .handle(new GetDoanhThuBaoCaoQuery(context(), DAY, DAY)).valueOrThrow();
-        assertEquals(1, actual.getTotalInvoices());
-        money(130000, actual.getTotalRevenue());
-        var invoices = STATS.getInvoices(DAY, DAY, facility, department);
-        var header = invoices.get(0);
-        assertEquals(invoice, header.getId().intValue());
-        money(5000, header.getSoTienGiamGia());
-        assertEquals(2, header.getChiTietHoaDons().size());
-        money(60000, header.getPhieuThus().stream().map(p -> p.getSoTien()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        var thucTe = new GetDoanhThuBaoCaoHandler(THONG_KE)
+                .handle(new GetDoanhThuBaoCaoQuery(context(), NGAY_THANH_VIEN, NGAY_THANH_VIEN)).valueOrThrow();
+        assertEquals(1, thucTe.getTotalInvoices());
+        money(130000, thucTe.getTotalRevenue());
+        var cacHoaDon = THONG_KE.getInvoices(NGAY_THANH_VIEN, NGAY_THANH_VIEN, coSoThanhVien, khoaThanhVien);
+        var tieuDe = cacHoaDon.get(0);
+        assertEquals(hoaDonThanhVien, tieuDe.getId().intValue());
+        money(5000, tieuDe.getSoTienGiamGia());
+        assertEquals(2, tieuDe.getChiTietHoaDons().size());
+        money(60000, tieuDe.getPhieuThus().stream().map(p -> p.getSoTien()).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     @Test
     void stockSnapshotOnlyContainsTheFacilityOfTheSession() {
-        var result = new GetKhoBaoCaoHandler(STATS).handle(new GetKhoBaoCaoQuery(context(), null)).valueOrThrow();
-        money(13, result.getTotalStockQuantity());
-        money(18000, result.getTotalStockValue());
-        money(0, new GetKhoBaoCaoHandler(STATS).handle(new GetKhoBaoCaoQuery(context(), otherWarehouse))
+        var ketQua = new GetKhoBaoCaoHandler(THONG_KE).handle(new GetKhoBaoCaoQuery(context(), null)).valueOrThrow();
+        money(13, ketQua.getTotalStockQuantity());
+        money(18000, ketQua.getTotalStockValue());
+        money(0, new GetKhoBaoCaoHandler(THONG_KE).handle(new GetKhoBaoCaoQuery(context(), khacKho))
                 .valueOrThrow().getTotalStockQuantity());
     }
 
     @Test
     void invoiceRegisterAndPrintedPayerSplitsMatchStoredRows() {
-        var rows = new PhieuBaoCaoRepository().load(scope(), Loai.HOA_DON);
-        assertTrue(rows.stream().anyMatch(p -> p.id() == invoice));
-        assertFalse(rows.stream().anyMatch(p -> p.id() == wrongInvoice));
-        var bill = PhieuInVienPhiRepository.load(visit, facility, department);
-        assertNotNull(bill);
-        money(130000, bill.totalAmount());
-        assertNull(PhieuInVienPhiRepository.load(visit, otherFacility, null));
-        var printedService = bill.costRows().stream().filter(r -> r.content().equals(TAG + " Khám")).findFirst().orElseThrow();
-        var printedDrug = bill.costRows().stream().filter(r -> r.content().equals(TAG + " Thuốc")).findFirst().orElseThrow();
-        assertEquals("32000", digits(printedService.bhytFundPaid()));
-        assertEquals("0", digits(printedDrug.bhytFundPaid()));
-        assertEquals("85000", digits(printedDrug.patientSelfPay()));
+        var cacDong = new PhieuBaoCaoRepository().load(scope(), Loai.HOA_DON);
+        assertTrue(cacDong.stream().anyMatch(p -> p.id() == hoaDonThanhVien));
+        assertFalse(cacDong.stream().anyMatch(p -> p.id() == saiHoaDon));
+        var hoaDon = PhieuInVienPhiRepository.load(luotKhamThanhVien, coSoThanhVien, khoaThanhVien);
+        assertNotNull(hoaDon);
+        money(130000, hoaDon.tongSoTien());
+        assertNull(PhieuInVienPhiRepository.load(luotKhamThanhVien, khacCoSoThanhVien, null));
+        var daInDichVu = hoaDon.cacDongChiPhi().stream().filter(r -> r.noiDung().equals(NHAN + " Khám")).findFirst().orElseThrow();
+        var daInThuoc = hoaDon.cacDongChiPhi().stream().filter(r -> r.noiDung().equals(NHAN + " Thuốc")).findFirst().orElseThrow();
+        assertEquals("32000", digits(daInDichVu.soTienQuyBHYTDaTra()));
+        assertEquals("0", digits(daInThuoc.soTienQuyBHYTDaTra()));
+        assertEquals("85000", digits(daInThuoc.soTienTuChiTra()));
     }
 
     @Test
     void billingBreakdownsUseValidInvoicesAndCorrectRoomCatalog() {
-        var revenue = new QuanLyDoanhThuRepository(connections());
-        assertTrue(revenue.listClinicRooms(facility).stream().anyMatch(option -> option.id() == room));
-        var lines = revenue.listServiceTypeReport(facility, FROM, END.minusNanos(100), room, null, null, false, false);
-        assertEquals(2, lines.size());
-        assertTrue(revenue.listService019Report(facility, 2, FROM, END.minusNanos(100)).stream()
-                .noneMatch(line -> line.serviceName().equals(TAG + " Sai")));
+        var doanhThu = new QuanLyDoanhThuRepository(connections());
+        assertTrue(doanhThu.listClinicRooms(coSoThanhVien).stream().anyMatch(option -> option.id() == phongThanhVien));
+        var cacDongChiTiet = doanhThu.listServiceTypeReport(coSoThanhVien, TU_THANH_VIEN, KET_THUC_THANH_VIEN.minusNanos(100), phongThanhVien, null, null, false, false);
+        assertEquals(2, cacDongChiTiet.size());
+        assertTrue(doanhThu.listService019Report(coSoThanhVien, 2, TU_THANH_VIEN, KET_THUC_THANH_VIEN.minusNanos(100)).stream()
+                .noneMatch(line -> line.serviceName().equals(NHAN + " Sai")));
 
-        var visits = revenue.listVisits(facility, false, FROM, END.minusNanos(100));
-        var corruptRow = visits.stream().filter(v -> v.visitId() == corruptVisit).findFirst().orElseThrow();
-        money(0, corruptRow.totalCost());
+        var cacLuotKham = doanhThu.listVisits(coSoThanhVien, false, TU_THANH_VIEN, KET_THUC_THANH_VIEN.minusNanos(100));
+        var dongHong = cacLuotKham.stream().filter(v -> v.visitId() == hongLuotKham).findFirst().orElseThrow();
+        money(0, dongHong.totalCost());
 
-        var receipts = revenue.listReceiptReport(facility, true, 0, FROM, END.minusNanos(100), 0);
-        assertEquals(2, receipts.size());
-        money(60000, receipts.stream().map(r -> r.amount()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        var cacPhieuThu = doanhThu.listReceiptReport(coSoThanhVien, true, 0, TU_THANH_VIEN, KET_THUC_THANH_VIEN.minusNanos(100), 0);
+        assertEquals(2, cacPhieuThu.size());
+        money(60000, cacPhieuThu.stream().map(r -> r.amount()).reduce(BigDecimal.ZERO, BigDecimal::add));
 
-        var roomRows = revenue.listRoomReport(facility, FROM, END.minusNanos(100), room, false, true, false);
-        assertEquals(2, roomRows.size());
-        var validRoomRow = roomRows.stream().filter(r -> r.visitId() == visit).findFirst().orElseThrow();
-        money(130000, validRoomRow.amount());
-        money(60000, validRoomRow.paid());
+        var cacDongPhong = doanhThu.listRoomReport(coSoThanhVien, TU_THANH_VIEN, KET_THUC_THANH_VIEN.minusNanos(100), phongThanhVien, false, true, false);
+        assertEquals(2, cacDongPhong.size());
+        var dongHopLePhong = cacDongPhong.stream().filter(r -> r.visitId() == luotKhamThanhVien).findFirst().orElseThrow();
+        money(130000, dongHopLePhong.amount());
+        money(60000, dongHopLePhong.paid());
 
-        var summary = revenue.getClinicSummary(facility, FROM, END.minusNanos(100));
-        assertEquals(3, summary.visitCount());
-        money(630000, summary.totalRevenue());
-        money(60000, summary.totalCollected());
+        var tongHop = doanhThu.getClinicSummary(coSoThanhVien, TU_THANH_VIEN, KET_THUC_THANH_VIEN.minusNanos(100));
+        assertEquals(3, tongHop.visitCount());
+        money(630000, tongHop.totalRevenue());
+        money(60000, tongHop.totalCollected());
     }
 
     @Test
     void pharmacyMovementAndPrintOnlyUsePostedQuantitiesOnce() {
-        var pharmacy = new NhaThuocBaoCaoRepository(connections());
-        var compact = pharmacy.getReport(LoaiBaoCao.XUAT_NHAP_TON, facility, warehouse, FROM, END);
-        assertEquals(1, compact.rows().size());
-        money(10, (BigDecimal) compact.rows().get(0).get(3));
-        var split = new XuatNhapTonOptions("NONE", "CODE", false, true, false, "ALL",
-                false, null, List.of(warehouse), "", "", "");
-        var printed = pharmacy.getXuatNhapTonPrintData(facility, warehouse, FROM, END, split);
-        money(10, printed.rows().stream().map(row -> row.importQty()).reduce(BigDecimal.ZERO, BigDecimal::add));
-        money(2, printed.rows().stream().map(row -> row.exportQty()).reduce(BigDecimal.ZERO, BigDecimal::add));
-        money(13, printed.rows().stream().map(row -> row.closingQty()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        var nhaThuoc = new NhaThuocBaoCaoRepository(connections());
+        var thuGon = nhaThuoc.getReport(LoaiBaoCao.XUAT_NHAP_TON, coSoThanhVien, khoThanhVien2, TU_THANH_VIEN, KET_THUC_THANH_VIEN);
+        assertEquals(1, thuGon.rows().size());
+        money(10, (BigDecimal) thuGon.rows().get(0).get(3));
+        var tach = new XuatNhapTonOptions("NONE", "CODE", false, true, false, "ALL",
+                false, null, List.of(khoThanhVien2), "", "", "");
+        var daIn = nhaThuoc.getXuatNhapTonPrintData(coSoThanhVien, khoThanhVien2, TU_THANH_VIEN, KET_THUC_THANH_VIEN, tach);
+        money(10, daIn.rows().stream().map(row -> row.importQty()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        money(2, daIn.rows().stream().map(row -> row.exportQty()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        money(13, daIn.rows().stream().map(row -> row.closingQty()).reduce(BigDecimal.ZERO, BigDecimal::add));
 
-        var rev = pharmacy.getReport(LoaiBaoCao.DOANH_THU_NHA_THUOC, facility, warehouse, FROM, END);
-        assertEquals(1, rev.rows().size());
-        money(3000, (BigDecimal) rev.rows().get(0).get(4));
+        var phienBan = nhaThuoc.getReport(LoaiBaoCao.DOANH_THU_NHA_THUOC, coSoThanhVien, khoThanhVien2, TU_THANH_VIEN, KET_THUC_THANH_VIEN);
+        assertEquals(1, phienBan.rows().size());
+        money(3000, (BigDecimal) phienBan.rows().get(0).get(4));
 
-        var profit = pharmacy.getReport(LoaiBaoCao.LOI_NHUAN_NHA_THUOC, facility, warehouse, FROM, END);
-        assertEquals(1, profit.rows().size());
-        money(3000, (BigDecimal) profit.rows().get(0).get(4));
-        money(2000, (BigDecimal) profit.rows().get(0).get(5));
-        money(1000, (BigDecimal) profit.rows().get(0).get(6));
+        var loiNhuan = nhaThuoc.getReport(LoaiBaoCao.LOI_NHUAN_NHA_THUOC, coSoThanhVien, khoThanhVien2, TU_THANH_VIEN, KET_THUC_THANH_VIEN);
+        assertEquals(1, loiNhuan.rows().size());
+        money(3000, (BigDecimal) loiNhuan.rows().get(0).get(4));
+        money(2000, (BigDecimal) loiNhuan.rows().get(0).get(5));
+        money(1000, (BigDecimal) loiNhuan.rows().get(0).get(6));
 
-        var imports = pharmacy.getReport(LoaiBaoCao.PHIEU_NHAP_NCC, facility, warehouse, FROM, END);
-        assertEquals(1, imports.rows().size());
-        money(10000, (BigDecimal) imports.rows().get(0).get(5));
+        var cacLanNhap = nhaThuoc.getReport(LoaiBaoCao.PHIEU_NHAP_NCC, coSoThanhVien, khoThanhVien2, TU_THANH_VIEN, KET_THUC_THANH_VIEN);
+        assertEquals(1, cacLanNhap.rows().size());
+        money(10000, (BigDecimal) cacLanNhap.rows().get(0).get(5));
 
-        var importLines = pharmacy.getReport(LoaiBaoCao.THUOC_NHAP_NCC, facility, warehouse, FROM, END);
-        assertEquals(1, importLines.rows().size());
-        money(10, (BigDecimal) importLines.rows().get(0).get(8));
+        var cacDongChiTietNhap = nhaThuoc.getReport(LoaiBaoCao.THUOC_NHAP_NCC, coSoThanhVien, khoThanhVien2, TU_THANH_VIEN, KET_THUC_THANH_VIEN);
+        assertEquals(1, cacDongChiTietNhap.rows().size());
+        money(10, (BigDecimal) cacDongChiTietNhap.rows().get(0).get(8));
 
-        var issueVouchers = pharmacy.getReport(LoaiBaoCao.XUAT_THUOC_THEO_PHIEU, facility, warehouse, FROM, END);
-        assertEquals(1, issueVouchers.rows().size());
-        money(3000, (BigDecimal) issueVouchers.rows().get(0).get(6));
+        var xuatKhoCacPhieu = nhaThuoc.getReport(LoaiBaoCao.XUAT_THUOC_THEO_PHIEU, coSoThanhVien, khoThanhVien2, TU_THANH_VIEN, KET_THUC_THANH_VIEN);
+        assertEquals(1, xuatKhoCacPhieu.rows().size());
+        money(3000, (BigDecimal) xuatKhoCacPhieu.rows().get(0).get(6));
 
-        var salesLines = pharmacy.getReport(LoaiBaoCao.XUAT_BAN_HANG, facility, warehouse, FROM, END);
-        assertEquals(1, salesLines.rows().size());
-        money(3000, (BigDecimal) salesLines.rows().get(0).get(8));
+        var cacDongBanHang = nhaThuoc.getReport(LoaiBaoCao.XUAT_BAN_HANG, coSoThanhVien, khoThanhVien2, TU_THANH_VIEN, KET_THUC_THANH_VIEN);
+        assertEquals(1, cacDongBanHang.rows().size());
+        money(3000, (BigDecimal) cacDongBanHang.rows().get(0).get(8));
     }
 
     @Test
     void clinicalPrintsMatchScopedSourceAndExcludeCancelledOrExpiredData() {
-        var wrongFacilityScope = new TruyVan(FROM, END, otherFacility, null);
-        var wrongDeptScope = new TruyVan(FROM, END, facility, otherDepartment);
+        var phamViSaiCoSo = new TruyVan(TU_THANH_VIEN, KET_THUC_THANH_VIEN, khacCoSoThanhVien, null);
+        var phamViSaiKhoa = new TruyVan(TU_THANH_VIEN, KET_THUC_THANH_VIEN, coSoThanhVien, khacKhoaThanhVien);
 
-        var rxTicket = ticket(Loai.DON_THUOC, prescription, visit);
-        var rx = PhieuInLamSangRepository.loadPrescriptionData(rxTicket, scope());
-        assertEquals(TAG + "-BHYT", rx.bhyt());
-        assertEquals(1, rx.medicines().size());
-        assertEquals("4", rx.medicines().get(0).quantity());
-        assertThrows(IllegalStateException.class, () -> PhieuInLamSangRepository.loadPrescriptionData(rxTicket, wrongFacilityScope));
+        var donThuocPhieu = ticket(Loai.DON_THUOC, donThuocThanhVien, luotKhamThanhVien);
+        var rx = PhieuInLamSangRepository.loadPrescriptionData(donThuocPhieu, scope());
+        assertEquals(NHAN + "-BHYT", rx.bhyt());
+        assertEquals(1, rx.thuoc().size());
+        assertEquals("4", rx.thuoc().get(0).soLuong());
+        assertThrows(IllegalStateException.class, () -> PhieuInLamSangRepository.loadPrescriptionData(donThuocPhieu, phamViSaiCoSo));
 
-        var orderTicket = ticket(Loai.CHI_DINH, activeOrder, visit);
-        var order = PhieuInLamSangRepository.loadClinicalOrderData(orderTicket, scope());
-        assertEquals(TAG, order.invoiceCode());
-        assertEquals(TAG + "-BHYT", order.patientBhyt());
-        assertEquals(1, order.items().size());
+        var chiDinhPhieu = ticket(Loai.CHI_DINH, hoatDongChiDinh, luotKhamThanhVien);
+        var chiDinh = PhieuInLamSangRepository.loadClinicalOrderData(chiDinhPhieu, scope());
+        assertEquals(NHAN, chiDinh.maHoaDon());
+        assertEquals(NHAN + "-BHYT", chiDinh.theBHYTBenhNhan());
+        assertEquals(1, chiDinh.cacMatHang().size());
         assertThrows(IllegalStateException.class,
-                () -> PhieuInLamSangRepository.loadClinicalOrderData(ticket(Loai.CHI_DINH, cancelledOrder, visit), scope()));
+                () -> PhieuInLamSangRepository.loadClinicalOrderData(ticket(Loai.CHI_DINH, daHuyChiDinh, luotKhamThanhVien), scope()));
         assertThrows(IllegalStateException.class,
-                () -> PhieuInLamSangRepository.loadClinicalOrderData(orderTicket, wrongDeptScope));
+                () -> PhieuInLamSangRepository.loadClinicalOrderData(chiDinhPhieu, phamViSaiKhoa));
 
-        var mrTicket = ticket(Loai.KHAM_BENH, visit, visit);
-        var mr = PhieuInLamSangRepository.loadMedicalRecordData(mrTicket, scope());
-        assertEquals(TAG + "-BHYT", mr.bhyt());
-        assertEquals(TAG + " Tóm tắt BA", mr.summary());
-        assertThrows(IllegalStateException.class, () -> PhieuInLamSangRepository.loadMedicalRecordData(mrTicket, wrongDeptScope));
+        var phieuBenhAn = ticket(Loai.KHAM_BENH, luotKhamThanhVien, luotKhamThanhVien);
+        var mr = PhieuInLamSangRepository.loadMedicalRecordData(phieuBenhAn, scope());
+        assertEquals(NHAN + "-BHYT", mr.bhyt());
+        assertEquals(NHAN + " Tóm tắt BA", mr.tomTat());
+        assertThrows(IllegalStateException.class, () -> PhieuInLamSangRepository.loadMedicalRecordData(phieuBenhAn, phamViSaiKhoa));
 
-        var apptTicket = ticket(Loai.LICH_HEN, appointment, 0);
-        var appt = PhieuInLamSangRepository.loadAppointment(apptTicket, scope());
-        assertEquals(TAG + " Tái khám", appt.instructions());
-        assertThrows(IllegalStateException.class, () -> PhieuInLamSangRepository.loadAppointment(apptTicket, wrongFacilityScope));
+        var lichHenPhieu = ticket(Loai.LICH_HEN, lichHenThanhVien, 0);
+        var appt = PhieuInLamSangRepository.loadAppointment(lichHenPhieu, scope());
+        assertEquals(NHAN + " Tái khám", appt.instructions());
+        assertThrows(IllegalStateException.class, () -> PhieuInLamSangRepository.loadAppointment(lichHenPhieu, phamViSaiCoSo));
     }
 
     private static Phieu ticket(Loai type, int id, int visitId) {
-        return new Phieu(type, id, visitId, String.valueOf(id), FROM.plusHours(10), "", TAG, "", "", "", "", null, null, java.util.Map.of());
+        return new Phieu(type, id, visitId, String.valueOf(id), TU_THANH_VIEN.plusHours(10), "", NHAN, "", "", "", "", null, null, java.util.Map.of());
     }
 
     private static PhanQuyenNguCanh context() {
-        return new PhanQuyenNguCanh(doctor, 1, "ADMIN", facility, department, UUID.randomUUID());
+        return new PhanQuyenNguCanh(bacSiThanhVien, 1, "ADMIN", coSoThanhVien, khoaThanhVien, UUID.randomUUID());
     }
 
     private static TruyVan scope() {
-        return new TruyVan(FROM, END, facility, department);
+        return new TruyVan(TU_THANH_VIEN, KET_THUC_THANH_VIEN, coSoThanhVien, khoaThanhVien);
     }
 
     private static JdbcConnectionProvider connections() {
@@ -323,14 +323,14 @@ final class BaoCaoGiaoDichSqlServerTest {
                 INSERT LuotKham(maBenhNhan,maBacSi,maCoSo,maKhoa,maPhongKham,ngayKham,thoiGianTiepNhan,
                                 thoiGianBatDauKham,thoiGianKetThucKham,trangThai,doiTuongKham)
                 OUTPUT inserted.id VALUES(?,?,?,?,?,?,?,?,?,'HOAN_THANH','BHYT')
-                """, patient, doctor, loc, dept, roomId, d, d.atTime(8,0), d.atTime(8,10), d.atTime(8,30));
+                """, benhNhanThanhVien, bacSiThanhVien, loc, dept, roomId, d, d.atTime(8,0), d.atTime(8,10), d.atTime(8,30));
     }
 
     private static int invoice(Connection c, int encounter, int billedPatient, String code, int amount, String status) throws Exception {
         return id(c, """
                 INSERT HoaDon(soHoaDon,maLuotKham,maBenhNhan,maCoSo,ngayLap,tongTien,trangThai)
                 OUTPUT inserted.id VALUES(?,?,?,?,?,?,?)
-                """, code, encounter, billedPatient, facility, FROM.plusHours(9), amount, status);
+                """, code, encounter, billedPatient, coSoThanhVien, TU_THANH_VIEN.plusHours(9), amount, status);
     }
 
     private static void line(Connection c, int invoiceId, String type, String desc, int price, int bh, int pay, int discount) throws Exception {
@@ -345,7 +345,7 @@ final class BaoCaoGiaoDichSqlServerTest {
         return id(c, """
                 INSERT TonKho(maKho,maItem,soLo,hanSuDung,soLuongTon,giaNhap,giaBan,createdAt)
                 OUTPUT inserted.id VALUES(?,?,?,?,?,?,?,?)
-                """, warehouseId, item, batch, DAY.plusYears(1), qty, price, price + 500, FROM.minusDays(30));
+                """, warehouseId, phanTuThanhVien, batch, NGAY_THANH_VIEN.plusYears(1), qty, price, price + 500, TU_THANH_VIEN.minusDays(30));
     }
 
     private static void movement(Connection c, int qty, int before, int after, LocalDateTime time, String document) throws Exception {
@@ -353,23 +353,23 @@ final class BaoCaoGiaoDichSqlServerTest {
                 INSERT InventoryTransaction(maKho,maItem,maTonKho,loaiGiaoDich,soLuongThayDoi,
                                             tonTruocKhiThayDoi,tonSauKhiThayDoi,thoiGian,maChungTu)
                 VALUES(?,?,?,?,?,?,?,?,?)
-                """, warehouse, item, lot, qty > 0 ? "NHAP_KHO" : "XUAT_LE", qty, before, after, time, document);
+                """, khoThanhVien2, phanTuThanhVien, loThanhVien, qty > 0 ? "NHAP_KHO" : "XUAT_LE", qty, before, after, time, document);
     }
 
     private static int id(Connection c, String sql, Object... args) throws SQLException {
-        try (var ps = c.prepareStatement(sql)) {
-            for (int i = 0; i < args.length; i++) ps.setObject(i+1, args[i]);
-            try (var rs = ps.executeQuery()) {
-                assertTrue(rs.next());
-                return rs.getInt(1);
+        try (var lenhTruyVan = c.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) lenhTruyVan.setObject(i+1, args[i]);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                assertTrue(ketQuaTruyVan.next());
+                return ketQuaTruyVan.getInt(1);
             }
         }
     }
 
     private static void write(Connection c, String sql, Object... args) throws SQLException {
-        try (var ps = c.prepareStatement(sql)) {
-            for (int i = 0; i < args.length; i++) ps.setObject(i+1, args[i]);
-            ps.executeUpdate();
+        try (var lenhTruyVan = c.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) lenhTruyVan.setObject(i+1, args[i]);
+            lenhTruyVan.executeUpdate();
         }
     }
 

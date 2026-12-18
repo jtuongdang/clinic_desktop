@@ -15,20 +15,20 @@ public enum HanhDongQuyen {
     DAO_GIAO_DICH(12, "Đảo giao dịch"),
     GHI_NHAN_TIEU_HAO(13, "Ghi nhận tiêu hao dịch vụ");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     HanhDongQuyen(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static HanhDongQuyen fromValue(int value) {
-        for (HanhDongQuyen item : values()) {
-            if (item.value == value) return item;
+        for (HanhDongQuyen phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown HanhDongQuyen value: " + value);
     }

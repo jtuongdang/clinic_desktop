@@ -1,18 +1,18 @@
 package vn.clinicmanagement.domain.common.events;
 
 public class DonThuocDaDuyetSuKien extends TruuTuongMienNghiepVuSuKien {
-    private final int prescriptionId;
-    private final int visitId;
-    private final int doctorId;
+    private final int maDonThuocThanhVien;
+    private final int maLuotKhamThanhVien;
+    private final int maBacSiThanhVien;
 
     public DonThuocDaDuyetSuKien(int prescriptionId, int visitId, int doctorId) {
         super();
-        this.prescriptionId = prescriptionId;
-        this.visitId = visitId;
-        this.doctorId = doctorId;
+        this.maDonThuocThanhVien = prescriptionId;
+        this.maLuotKhamThanhVien = visitId;
+        this.maBacSiThanhVien = doctorId;
     }
 
-    public int getPrescriptionId() { return prescriptionId; }
-    public int getVisitId() { return visitId; }
-    public int getDoctorId() { return doctorId; }
+    public int getPrescriptionId() { return maDonThuocThanhVien; }
+    public int getVisitId() { return maLuotKhamThanhVien; }
+    public int getDoctorId() { return maBacSiThanhVien; }
 }

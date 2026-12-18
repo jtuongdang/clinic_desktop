@@ -8,9 +8,9 @@ public final class TabChuaKetNoi {
     private TabChuaKetNoi() {}
 
     // Thêm đến
-    public static void addTo(JTabbedPane tabs, String title) {
-        int index = tabs.getTabCount();
-        tabs.addTab(title, null, new JPanel(), "Chức năng này chưa được triển khai.");
-        tabs.setEnabledAt(index, false);
+    public static void addTo(JTabbedPane tabDungChungTabNoiDungKetNoiCacThe, String title) {
+        int chiSo = tabDungChungTabNoiDungKetNoiCacThe.getTabCount();
+        tabDungChungTabNoiDungKetNoiCacThe.addTab(title, null, new JPanel(), "Chức năng này chưa được triển khai.");
+        tabDungChungTabNoiDungKetNoiCacThe.setEnabledAt(chiSo, false);
     }
 }

@@ -1,13 +1,18 @@
 package vn.clinicmanagement.desktop.modules.auth;
 
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
+
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+
 import vn.clinicmanagement.application.auth.complete.CompleteDangNhapPhienCommand;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.auth.*;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.*;
@@ -20,31 +25,31 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DangNhapPhienLuongTest {
-    private final NguoiDungPhien session = NguoiDungPhien.getInstance();
-    private final Instant now = Instant.parse("2026-01-01T00:00:00Z");
-    private final RoleChoice role = new RoleChoice(42, "DOCTOR", "Synthetic role");
-    private final WorkScopeChoice scope = new WorkScopeChoice(11, "Synthetic facility", 21, "Synthetic department");
-    private final DaXacThucNguoiDung user = new DaXacThucNguoiDung(701, "synthetic.701", "Synthetic employee", List.of(role), List.of(scope));
-    private final CompleteDangNhapPhienCommand command = new CompleteDangNhapPhienCommand(user, role, scope);
-    private final DaHoanTatDangNhapPhien completed = new DaHoanTatDangNhapPhien(701, user.username(), user.fullName(), role, scope, UUID.randomUUID(), now);
+    private final NguoiDungPhien phienThanhVien = NguoiDungPhien.getInstance();
+    private final Instant hienTaiThanhVien = Instant.parse("2026-01-01T00:00:00Z");
+    private final RoleChoice vaiTroThanhVien = new RoleChoice(42, "DOCTOR", "Synthetic role");
+    private final WorkScopeChoice phamViThanhVien = new WorkScopeChoice(11, "Synthetic facility", 21, "Synthetic department");
+    private final DaXacThucNguoiDung nguoiDungThanhVien = new DaXacThucNguoiDung(701, "synthetic.701", "Synthetic employee", List.of(vaiTroThanhVien), List.of(phamViThanhVien));
+    private final CompleteDangNhapPhienCommand lenhThanhVien = new CompleteDangNhapPhienCommand(nguoiDungThanhVien, vaiTroThanhVien, phamViThanhVien);
+    private final DaHoanTatDangNhapPhien daHoanTat = new DaHoanTatDangNhapPhien(701, nguoiDungThanhVien.tenTaiKhoan(), nguoiDungThanhVien.hoTen(), vaiTroThanhVien, phamViThanhVien, UUID.randomUUID(), hienTaiThanhVien);
 
-    @AfterEach void clear() { session.clearSession(); }
+    @AfterEach void clear() { phienThanhVien.clearSession(); }
 
     @Test void validateAndScrubIfInvalidRejectsBlankUsernameOrEmptyPasswordAndZerosSecret() {
-        char[] blankUsernamePassword = "secret".toCharArray();
-        assertFalse(DangNhapBieuMau.validateAndScrubIfInvalid(" \t ", blankUsernamePassword));
-        assertArrayEquals(new char[blankUsernamePassword.length], blankUsernamePassword);
+        char[] trongTenNguoiDungMatKhau = "secret".toCharArray();
+        assertFalse(DangNhapBieuMau.validateAndScrubIfInvalid(" \t ", trongTenNguoiDungMatKhau));
+        assertArrayEquals(new char[trongTenNguoiDungMatKhau.length], trongTenNguoiDungMatKhau);
 
-        char[] nullUsernamePassword = "secret".toCharArray();
-        assertFalse(DangNhapBieuMau.validateAndScrubIfInvalid(null, nullUsernamePassword));
-        assertArrayEquals(new char[nullUsernamePassword.length], nullUsernamePassword);
+        char[] rongTenNguoiDungMatKhau = "secret".toCharArray();
+        assertFalse(DangNhapBieuMau.validateAndScrubIfInvalid(null, rongTenNguoiDungMatKhau));
+        assertArrayEquals(new char[rongTenNguoiDungMatKhau.length], rongTenNguoiDungMatKhau);
 
         assertFalse(DangNhapBieuMau.validateAndScrubIfInvalid("synthetic.user", new char[0]));
         assertFalse(DangNhapBieuMau.validateAndScrubIfInvalid("synthetic.user", null));
 
-        char[] validPassword = "secret".toCharArray();
-        assertTrue(DangNhapBieuMau.validateAndScrubIfInvalid(" synthetic.user ", validPassword));
-        assertArrayEquals("secret".toCharArray(), validPassword);
+        char[] hopLeMatKhau = "secret".toCharArray();
+        assertTrue(DangNhapBieuMau.validateAndScrubIfInvalid(" synthetic.user ", hopLeMatKhau));
+        assertArrayEquals("secret".toCharArray(), hopLeMatKhau);
     }
 
     @Test void toLoginFailureMessageUsesApplicationErrorMessageOrFallback() {
@@ -55,98 +60,98 @@ class DangNhapPhienLuongTest {
     }
 
     @Test void onlySingletonChoicesAreAutomaticAndMultipleChoicesRequireAnAssignedObject() {
-        assertSame(role, DangNhapBieuMau.chooseAssigned(List.of(role), ignored -> { fail("No singleton prompt"); return null; }));
-        RoleChoice second = new RoleChoice(43, "RECEPTION", "Synthetic second role");
-        assertSame(second, DangNhapBieuMau.chooseAssigned(List.of(role, second), choices -> choices[1]));
-        assertNull(DangNhapBieuMau.chooseAssigned(List.of(role, second), choices -> null));
-        assertNull(DangNhapBieuMau.chooseAssigned(List.of(role, second), choices -> new RoleChoice(role.id(), role.code(), role.name())));
-        WorkScopeChoice secondScope = new WorkScopeChoice(12, "Other facility", 22, "Other department");
-        assertSame(secondScope, DangNhapBieuMau.chooseAssigned(List.of(scope, secondScope), choices -> choices[1]));
-        assertNull(DangNhapBieuMau.chooseAssigned(List.of(scope, secondScope), choices -> null));
-        assertNull(DangNhapBieuMau.chooseAssigned(List.of(scope, secondScope), choices -> new WorkScopeChoice(11, "Synthetic facility", 22, "Other department")));
-        assertFalse(session.isLoggedOn());
+        assertSame(vaiTroThanhVien, DangNhapBieuMau.chooseAssigned(List.of(vaiTroThanhVien), ignored -> { fail("No singleton prompt"); return null; }));
+        RoleChoice thuHai = new RoleChoice(43, "RECEPTION", "Synthetic second role");
+        assertSame(thuHai, DangNhapBieuMau.chooseAssigned(List.of(vaiTroThanhVien, thuHai), choices -> choices[1]));
+        assertNull(DangNhapBieuMau.chooseAssigned(List.of(vaiTroThanhVien, thuHai), choices -> null));
+        assertNull(DangNhapBieuMau.chooseAssigned(List.of(vaiTroThanhVien, thuHai), choices -> new RoleChoice(vaiTroThanhVien.id(), vaiTroThanhVien.ma(), vaiTroThanhVien.ten())));
+        WorkScopeChoice phamViThuHai = new WorkScopeChoice(12, "Other facility", 22, "Other department");
+        assertSame(phamViThuHai, DangNhapBieuMau.chooseAssigned(List.of(phamViThanhVien, phamViThuHai), choices -> choices[1]));
+        assertNull(DangNhapBieuMau.chooseAssigned(List.of(phamViThanhVien, phamViThuHai), choices -> null));
+        assertNull(DangNhapBieuMau.chooseAssigned(List.of(phamViThanhVien, phamViThuHai), choices -> new WorkScopeChoice(11, "Synthetic facility", 22, "Other department")));
+        assertFalse(phienThanhVien.isLoggedOn());
     }
 
     @Test void oneFacilityUsesAnAssignedDepartmentWithoutPrompting() {
-        var otherDepartment = new WorkScopeChoice(scope.facilityId(), scope.facilityName(), 42, "Other department");
-        assertSame(scope, DangNhapBieuMau.chooseWorkScope(List.of(otherDepartment, scope),
+        var khacKhoa = new WorkScopeChoice(phamViThanhVien.idCoSo(), phamViThanhVien.tenCoSo(), 42, "Other department");
+        assertSame(phamViThanhVien, DangNhapBieuMau.chooseWorkScope(List.of(khacKhoa, phamViThanhVien),
                 ignored -> fail("One facility requires no prompt")));
         assertNull(DangNhapBieuMau.chooseWorkScope(List.of(), ignored -> fail("No assigned facilities")));
     }
 
     @Test void listsEachAssignedFacilityOnceAndReturnsItsOwnDepartment() {
-        var otherFacility = new WorkScopeChoice(12, "Other facility", 20, "Other facility department");
-        var otherDepartment = new WorkScopeChoice(scope.facilityId(), scope.facilityName(), 42, "Other department");
-        var assigned = List.of(otherDepartment, otherFacility, scope);
-        assertSame(otherFacility, DangNhapBieuMau.chooseWorkScope(assigned, choices -> {
+        var khacCoSo = new WorkScopeChoice(12, "Other facility", 20, "Other facility department");
+        var khacKhoa = new WorkScopeChoice(phamViThanhVien.idCoSo(), phamViThanhVien.tenCoSo(), 42, "Other department");
+        var daPhanCong = List.of(khacKhoa, khacCoSo, phamViThanhVien);
+        assertSame(khacCoSo, DangNhapBieuMau.chooseWorkScope(daPhanCong, choices -> {
             assertEquals(2, choices.length);
-            assertEquals(scope.facilityName(), choices[0].toString());
-            assertEquals(otherFacility.facilityName(), choices[1].toString());
+            assertEquals(phamViThanhVien.tenCoSo(), choices[0].toString());
+            assertEquals(khacCoSo.tenCoSo(), choices[1].toString());
             return choices[1];
         }));
-        assertSame(scope, DangNhapBieuMau.chooseWorkScope(assigned, choices -> choices[0]));
-        assertNull(DangNhapBieuMau.chooseWorkScope(assigned, choices -> null));
+        assertSame(phamViThanhVien, DangNhapBieuMau.chooseWorkScope(daPhanCong, choices -> choices[0]));
+        assertNull(DangNhapBieuMau.chooseWorkScope(daPhanCong, choices -> null));
     }
 
     @Test void failedCompletionNeverLoadsGrantsOrCreatesLifecycle() throws Exception {
-        var attempt = DangNhapBieuMau.prepareSession(command, ignored -> KetQua.failure("AUDIT_UNAVAILABLE", "Synthetic denial"),
+        var lanThu = DangNhapBieuMau.prepareSession(lenhThanhVien, ignored -> KetQua.failure("AUDIT_UNAVAILABLE", "Synthetic denial"),
                 ignored -> { fail("No grants before completion"); return null; },
                 () -> { fail("No lifecycle after failure"); return null; });
-        SwingUtilities.invokeAndWait(() -> assertFalse(attempt.activateIfCurrent(() -> true)));
-        assertFalse(session.isLoggedOn());
+        SwingUtilities.invokeAndWait(() -> assertFalse(lanThu.activateIfCurrent(() -> true)));
+        assertFalse(phienThanhVien.isLoggedOn());
     }
 
     @Test void grantFailureAfterCompletionCannotActivate() throws Exception {
-        var attempt = DangNhapBieuMau.prepareSession(command, ignored -> KetQua.success(completed),
+        var lanThu = DangNhapBieuMau.prepareSession(lenhThanhVien, ignored -> KetQua.success(daHoanTat),
                 ignored -> KetQua.failure("NAVIGATION_PERMISSIONS_UNAVAILABLE", "Synthetic denial"),
                 () -> { fail("No lifecycle after grant failure"); return null; });
-        SwingUtilities.invokeAndWait(() -> assertFalse(attempt.activateIfCurrent(() -> true)));
-        assertFalse(session.isLoggedOn());
+        SwingUtilities.invokeAndWait(() -> assertFalse(lanThu.activateIfCurrent(() -> true)));
+        assertFalse(phienThanhVien.isLoggedOn());
     }
 
     @Test void preparationIsOffEdtAndPublicationWaitsForCurrentEdtAttempt() throws Exception {
-        List<String> order = new ArrayList<>();
-        var attempt = DangNhapBieuMau.prepareSession(command, selected -> {
-            assertSame(command, selected);
+        List<String> chiDinh = new ArrayList<>();
+        var lanThu = DangNhapBieuMau.prepareSession(lenhThanhVien, selected -> {
+            assertSame(lenhThanhVien, selected);
             assertFalse(SwingUtilities.isEventDispatchThread());
-            order.add("complete");
-            return KetQua.success(completed);
+            chiDinh.add("complete");
+            return KetQua.success(daHoanTat);
         }, context -> {
-            assertSame(completed, context);
-            order.add("grants");
+            assertSame(daHoanTat, context);
+            chiDinh.add("grants");
             return KetQua.success(Set.of("HOME"));
-        }, () -> { order.add("lifecycle"); return lifecycle(); });
-        assertEquals(List.of("complete", "grants", "lifecycle"), order);
-        assertFalse(session.isLoggedOn());
-        SwingUtilities.invokeAndWait(() -> assertFalse(attempt.activateIfCurrent(() -> false)));
-        assertFalse(session.isLoggedOn(), "A disposed/replaced login cannot publish a worker result");
-        SwingUtilities.invokeAndWait(() -> assertTrue(attempt.activateIfCurrent(() -> true)));
-        assertEquals(completed.correlationId().toString(), session.getSessionId());
-        assertEquals(role.id(), session.getRoleId());
-        assertEquals(scope.facilityId(), session.getFacilityId());
-        assertEquals(scope.departmentId(), session.getDepartmentId());
+        }, () -> { chiDinh.add("lifecycle"); return lifecycle(); });
+        assertEquals(List.of("complete", "grants", "lifecycle"), chiDinh);
+        assertFalse(phienThanhVien.isLoggedOn());
+        SwingUtilities.invokeAndWait(() -> assertFalse(lanThu.activateIfCurrent(() -> false)));
+        assertFalse(phienThanhVien.isLoggedOn(), "A disposed/replaced login cannot publish a worker result");
+        SwingUtilities.invokeAndWait(() -> assertTrue(lanThu.activateIfCurrent(() -> true)));
+        assertEquals(daHoanTat.maTuongQuan().toString(), phienThanhVien.getSessionId());
+        assertEquals(vaiTroThanhVien.id(), phienThanhVien.getRoleId());
+        assertEquals(phamViThanhVien.idCoSo(), phienThanhVien.getFacilityId());
+        assertEquals(phamViThanhVien.idKhoa(), phienThanhVien.getDepartmentId());
     }
 
     @Test void grantOrPolicyExceptionLeavesNoPublishedSession() {
-        assertThrows(IllegalStateException.class, () -> DangNhapBieuMau.prepareSession(command,
-                ignored -> KetQua.success(completed), ignored -> { throw new IllegalStateException("Synthetic unavailable"); }, this::lifecycle));
-        assertThrows(IllegalStateException.class, () -> DangNhapBieuMau.prepareSession(command,
-                ignored -> KetQua.success(completed), ignored -> KetQua.success(Set.of("HOME")),
+        assertThrows(IllegalStateException.class, () -> DangNhapBieuMau.prepareSession(lenhThanhVien,
+                ignored -> KetQua.success(daHoanTat), ignored -> { throw new IllegalStateException("Synthetic unavailable"); }, this::lifecycle));
+        assertThrows(IllegalStateException.class, () -> DangNhapBieuMau.prepareSession(lenhThanhVien,
+                ignored -> KetQua.success(daHoanTat), ignored -> KetQua.success(Set.of("HOME")),
                 () -> { throw new IllegalStateException("Synthetic unavailable"); }));
-        assertFalse(session.isLoggedOn());
+        assertFalse(phienThanhVien.isLoggedOn());
     }
 
     @Test void ioStageRejectsEdtBeforeInvokingAnyPort() throws Exception {
         AtomicBoolean invoked = new AtomicBoolean();
-        SwingUtilities.invokeAndWait(() -> assertThrows(IllegalStateException.class, () -> DangNhapBieuMau.prepareSession(command,
-                ignored -> { invoked.set(true); return KetQua.success(completed); },
+        SwingUtilities.invokeAndWait(() -> assertThrows(IllegalStateException.class, () -> DangNhapBieuMau.prepareSession(lenhThanhVien,
+                ignored -> { invoked.set(true); return KetQua.success(daHoanTat); },
                 ignored -> KetQua.success(Set.of("HOME")), this::lifecycle)));
         assertFalse(invoked.get());
     }
 
     private PhienVongDoiDichVu lifecycle() {
-        return new PhienVongDoiDichVu(session, new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
-                Clock.fixed(now, ZoneOffset.UTC), new KiemToanWriteConnection() {
+        return new PhienVongDoiDichVu(phienThanhVien, new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
+                Clock.fixed(hienTaiThanhVien, ZoneOffset.UTC), new KiemToanWriteConnection() {
             @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { fail("No write on preparation"); }
             @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) { fail("No write on preparation"); }
             @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }

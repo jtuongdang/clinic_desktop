@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
  * Biên nhận kết quả tạo mới phòng khám / buồng kỹ thuật (FAC-01).
  */
 public class CreatePhongBienNhan {
-    private final int roomId;
+    private final int maPhongThanhVien;
     private final String maPhong;
     private final String tenPhong;
     private final int maKhoa;
@@ -14,13 +14,13 @@ public class CreatePhongBienNhan {
     private final String loaiPhong;
     private final String viTri;
     private final boolean hoatDong;
-    private final LocalDateTime createdAt;
-    private final String message;
+    private final LocalDateTime thoiDiemTao;
+    private final String thongBaoThanhVien;
 
     public CreatePhongBienNhan(int roomId, String maPhong, String tenPhong, int maKhoa, int maCoSo,
                              String loaiPhong, String viTri, boolean hoatDong, LocalDateTime createdAt,
                              String message) {
-        this.roomId = roomId;
+        this.maPhongThanhVien = roomId;
         this.maPhong = maPhong;
         this.tenPhong = tenPhong;
         this.maKhoa = maKhoa;
@@ -28,8 +28,8 @@ public class CreatePhongBienNhan {
         this.loaiPhong = loaiPhong;
         this.viTri = viTri;
         this.hoatDong = hoatDong;
-        this.createdAt = createdAt != null ? createdAt : LocalDateTime.now();
-        this.message = message != null ? message : "Tạo phòng khám thành công.";
+        this.thoiDiemTao = createdAt != null ? createdAt : LocalDateTime.now();
+        this.thongBaoThanhVien = message != null ? message : "Tạo phòng khám thành công.";
     }
 
     public CreatePhongBienNhan(int roomId, String maPhong, String tenPhong, int maKhoa, int maCoSo,
@@ -42,10 +42,10 @@ public class CreatePhongBienNhan {
         this(roomId, maPhong, tenPhong, maKhoa, maCoSo, loaiPhong, null, true, LocalDateTime.now(), "Tạo phòng khám thành công.");
     }
 
-    public int getRoomId() { return roomId; }
-    public int roomId() { return roomId; }
-    public int getId() { return roomId; }
-    public int id() { return roomId; }
+    public int getRoomId() { return maPhongThanhVien; }
+    public int roomId() { return maPhongThanhVien; }
+    public int getId() { return maPhongThanhVien; }
+    public int id() { return maPhongThanhVien; }
 
     public String getMaPhong() { return maPhong; }
     public String maPhong() { return maPhong; }
@@ -68,9 +68,9 @@ public class CreatePhongBienNhan {
     public boolean isHoatDong() { return hoatDong; }
     public boolean hoatDong() { return hoatDong; }
 
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public LocalDateTime createdAt() { return createdAt; }
+    public LocalDateTime getCreatedAt() { return thoiDiemTao; }
+    public LocalDateTime createdAt() { return thoiDiemTao; }
 
-    public String getMessage() { return message; }
-    public String message() { return message; }
+    public String getMessage() { return thongBaoThanhVien; }
+    public String message() { return thongBaoThanhVien; }
 }

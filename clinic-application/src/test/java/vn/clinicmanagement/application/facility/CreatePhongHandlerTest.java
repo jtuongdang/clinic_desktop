@@ -21,19 +21,19 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("CreateRoomHandler Tests (FAC-01)")
 class CreatePhongHandlerTest {
 
-    private InMemoryPhongKhamRepository phongKhamRepository;
-    private CreatePhongHandler handler;
+    private InMemoryPhongKhamRepository phongKhamKhoLuuTru;
+    private CreatePhongHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        phongKhamRepository = new InMemoryPhongKhamRepository();
-        handler = new CreatePhongHandler(phongKhamRepository);
+        phongKhamKhoLuuTru = new InMemoryPhongKhamRepository();
+        boXuLyThanhVien = new CreatePhongHandler(phongKhamKhoLuuTru);
     }
 
     @Test
     @DisplayName("Tạo phòng khám thành công khi thông tin hợp lệ và quyền ADMIN")
     void shouldCreateRoomSuccessfullyWhenDataIsValid() {
-        CreatePhongCommand command = new CreatePhongCommand(
+        CreatePhongCommand lenh = new CreatePhongCommand(
                 "ADMIN",
                 "PK-NOI-01",
                 "Phòng Khám Nội 01",
@@ -43,31 +43,31 @@ class CreatePhongHandlerTest {
                 "Tầng 1 - Khu A"
         );
 
-        KetQua<CreatePhongBienNhan> result = handler.handle(command);
+        KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess(), () -> "Kết quả phải thành công khi dữ liệu hợp lệ: " + result.getError());
-        CreatePhongBienNhan receipt = result.valueOrThrow();
-        assertEquals("PK-NOI-01", receipt.getMaPhong());
-        assertEquals("Phòng Khám Nội 01", receipt.getTenPhong());
-        assertEquals(1, receipt.getMaKhoa());
-        assertEquals(10, receipt.getMaCoSo());
-        assertEquals("KHAM_BENH", receipt.getLoaiPhong());
-        assertTrue(receipt.getRoomId() > 0);
-        assertTrue(receipt.isHoatDong());
-        assertNotNull(receipt.getCreatedAt());
+        assertTrue(ketQua.isSuccess(), () -> "Kết quả phải thành công khi dữ liệu hợp lệ: " + ketQua.getError());
+        CreatePhongBienNhan phieuThu = ketQua.valueOrThrow();
+        assertEquals("PK-NOI-01", phieuThu.getMaPhong());
+        assertEquals("Phòng Khám Nội 01", phieuThu.getTenPhong());
+        assertEquals(1, phieuThu.getMaKhoa());
+        assertEquals(10, phieuThu.getMaCoSo());
+        assertEquals("KHAM_BENH", phieuThu.getLoaiPhong());
+        assertTrue(phieuThu.getRoomId() > 0);
+        assertTrue(phieuThu.isHoatDong());
+        assertNotNull(phieuThu.getCreatedAt());
 
         // Kiểm tra phòng đã được lưu vào repository in-memory
-        assertTrue(phongKhamRepository.existsByMaPhong("PK-NOI-01"));
-        assertEquals(1, phongKhamRepository.getAll().size());
+        assertTrue(phongKhamKhoLuuTru.existsByMaPhong("PK-NOI-01"));
+        assertEquals(1, phongKhamKhoLuuTru.getAll().size());
     }
 
     @Test
     @DisplayName("Từ chối khi mã phòng khám đã tồn tại trong hệ thống")
     void shouldFailWhenRoomCodeAlreadyExists() {
         // Chuẩn bị dữ liệu mẫu đã có mã phòng PK-RHM-01
-        phongKhamRepository.existingCodes.add("PK-RHM-01");
+        phongKhamKhoLuuTru.hienCoCacMa.add("PK-RHM-01");
 
-        CreatePhongCommand command = new CreatePhongCommand(
+        CreatePhongCommand lenh = new CreatePhongCommand(
                 "ADMIN",
                 "PK-RHM-01",
                 "Phòng Khám Răng Hàm Mặt",
@@ -76,18 +76,18 @@ class CreatePhongHandlerTest {
                 "CHUYEN_KHOA"
         );
 
-        KetQua<CreatePhongBienNhan> result = handler.handle(command);
+        KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isFailure(), "Phải thất bại khi mã phòng đã trùng");
-        KetQua.ApplicationError error = result.getError().orElseThrow();
-        assertEquals("ROOM_CODE_DUPLICATE", error.code());
-        assertTrue(error.message().contains("PK-RHM-01"));
+        assertTrue(ketQua.isFailure(), "Phải thất bại khi mã phòng đã trùng");
+        KetQua.ApplicationError loi = ketQua.getError().orElseThrow();
+        assertEquals("ROOM_CODE_DUPLICATE", loi.ma());
+        assertTrue(loi.thongDiep().contains("PK-RHM-01"));
     }
 
     @Test
     @DisplayName("Từ chối khi mã phòng trống hoặc chỉ có khoảng trắng")
     void shouldFailWhenRoomCodeIsEmpty() {
-        CreatePhongCommand emptyCodeCommand = new CreatePhongCommand(
+        CreatePhongCommand rongMaLenh = new CreatePhongCommand(
                 "ADMIN",
                 "   ",
                 "Phòng Cấp Cứu",
@@ -96,16 +96,16 @@ class CreatePhongHandlerTest {
                 "CAP_CUU"
         );
 
-        KetQua<CreatePhongBienNhan> result = handler.handle(emptyCodeCommand);
+        KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(rongMaLenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("ROOM_CODE_REQUIRED", result.getError().orElseThrow().code());
+        assertTrue(ketQua.isFailure());
+        assertEquals("ROOM_CODE_REQUIRED", ketQua.getError().orElseThrow().ma());
     }
 
     @Test
     @DisplayName("Từ chối khi tên phòng trống hoặc chỉ có khoảng trắng")
     void shouldFailWhenRoomNameIsEmpty() {
-        CreatePhongCommand emptyNameCommand = new CreatePhongCommand(
+        CreatePhongCommand rongTenLenh = new CreatePhongCommand(
                 "ADMIN",
                 "PK-XQ-01",
                 "   ",
@@ -114,16 +114,16 @@ class CreatePhongHandlerTest {
                 "CAN_LAM_SANG"
         );
 
-        KetQua<CreatePhongBienNhan> result = handler.handle(emptyNameCommand);
+        KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(rongTenLenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("ROOM_NAME_REQUIRED", result.getError().orElseThrow().code());
+        assertTrue(ketQua.isFailure());
+        assertEquals("ROOM_NAME_REQUIRED", ketQua.getError().orElseThrow().ma());
     }
 
     @Test
     @DisplayName("Từ chối khi vai trò không phải ADMIN")
     void shouldFailWhenUserIsNotAdmin() {
-        CreatePhongCommand doctorCommand = new CreatePhongCommand(
+        CreatePhongCommand bacSiLenh = new CreatePhongCommand(
                 "DOCTOR",
                 "PK-001",
                 "Phòng Khám Tim Mạch",
@@ -132,16 +132,16 @@ class CreatePhongHandlerTest {
                 "KHAM_BENH"
         );
 
-        KetQua<CreatePhongBienNhan> result = handler.handle(doctorCommand);
+        KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(bacSiLenh);
 
-        assertTrue(result.isFailure(), "Bác sĩ không được phép tạo phòng khám");
-        assertEquals("AUTHZ_DENIED", result.getError().orElseThrow().code());
+        assertTrue(ketQua.isFailure(), "Bác sĩ không được phép tạo phòng khám");
+        assertEquals("AUTHZ_DENIED", ketQua.getError().orElseThrow().ma());
     }
 
     @Test
     @DisplayName("Từ chối khi vai trò bị null hoặc rỗng")
     void shouldFailWhenRoleIsNull() {
-        CreatePhongCommand nullRoleCommand = new CreatePhongCommand(
+        CreatePhongCommand rongVaiTroLenh = new CreatePhongCommand(
                 null,
                 "PK-001",
                 "Phòng Khám Da Liễu",
@@ -150,41 +150,41 @@ class CreatePhongHandlerTest {
                 "KHAM_BENH"
         );
 
-        KetQua<CreatePhongBienNhan> result = handler.handle(nullRoleCommand);
+        KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(rongVaiTroLenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHZ_DENIED", result.getError().orElseThrow().code());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHZ_DENIED", ketQua.getError().orElseThrow().ma());
     }
 
     @Test
     @DisplayName("Từ chối khi mã khoa hoặc mã cơ sở không hợp lệ (<= 0)")
     void shouldFailWhenDepartmentOrFacilityIsInvalid() {
-        CreatePhongCommand invalidDept = new CreatePhongCommand("ADMIN", "PK-01", "Phòng 1", 0, 10, "KHAM");
-        KetQua<CreatePhongBienNhan> resDept = handler.handle(invalidDept);
+        CreatePhongCommand khongHopLeKhoa = new CreatePhongCommand("ADMIN", "PK-01", "Phòng 1", 0, 10, "KHAM");
+        KetQua<CreatePhongBienNhan> resDept = boXuLyThanhVien.handle(khongHopLeKhoa);
         assertTrue(resDept.isFailure());
-        assertEquals("ROOM_DEPARTMENT_INVALID", resDept.getError().orElseThrow().code());
+        assertEquals("ROOM_DEPARTMENT_INVALID", resDept.getError().orElseThrow().ma());
 
-        CreatePhongCommand invalidFac = new CreatePhongCommand("ADMIN", "PK-02", "Phòng 2", 1, -1, "KHAM");
-        KetQua<CreatePhongBienNhan> resFac = handler.handle(invalidFac);
+        CreatePhongCommand khongHopLeCoSo = new CreatePhongCommand("ADMIN", "PK-02", "Phòng 2", 1, -1, "KHAM");
+        KetQua<CreatePhongBienNhan> resFac = boXuLyThanhVien.handle(khongHopLeCoSo);
         assertTrue(resFac.isFailure());
-        assertEquals("ROOM_FACILITY_INVALID", resFac.getError().orElseThrow().code());
+        assertEquals("ROOM_FACILITY_INVALID", resFac.getError().orElseThrow().ma());
     }
 
     @Test
     @DisplayName("Hỗ trợ TransactionBoundary khi được cấu hình")
     void shouldExecuteWithinTransactionWhenTransactionBoundaryProvided() {
-        AtomicInteger transactionCount = new AtomicInteger(0);
-        TransactionBoundary txBoundary = new TransactionBoundary() {
+        AtomicInteger soLuongGiaoDich = new AtomicInteger(0);
+        TransactionBoundary giaoDichRanhGioi = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-                transactionCount.incrementAndGet();
+                soLuongGiaoDich.incrementAndGet();
                 return operation.get();
             }
         };
 
-        CreatePhongHandler txHandler = new CreatePhongHandler(phongKhamRepository, txBoundary);
+        CreatePhongHandler boXuLyGiaoDich = new CreatePhongHandler(phongKhamKhoLuuTru, giaoDichRanhGioi);
 
-        CreatePhongCommand command = new CreatePhongCommand(
+        CreatePhongCommand lenh = new CreatePhongCommand(
                 "ADMIN",
                 "PK-TX-01",
                 "Phòng Giao Dịch",
@@ -193,81 +193,81 @@ class CreatePhongHandlerTest {
                 "HANH_CHINH"
         );
 
-        KetQua<CreatePhongBienNhan> result = txHandler.handle(command);
+        KetQua<CreatePhongBienNhan> ketQua = boXuLyGiaoDich.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, transactionCount.get(), "Thao tác phải được bọc trong giao tác");
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, soLuongGiaoDich.get(), "Thao tác phải được bọc trong giao tác");
     }
 
     @Test
     @DisplayName("Từ chối khi command null")
     void shouldFailWhenCommandIsNull() {
-        KetQua<CreatePhongBienNhan> result = handler.handle(null);
-        assertTrue(result.isFailure());
-        assertEquals("ROOM_INVALID", result.getError().orElseThrow().code());
+        KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(null);
+        assertTrue(ketQua.isFailure());
+        assertEquals("ROOM_INVALID", ketQua.getError().orElseThrow().ma());
     }
 
     // In-memory Mock Repository hoàn toàn độc lập, không truy cập CSDL thật
     private static class InMemoryPhongKhamRepository implements IPhongKhamRepository {
-        final Set<String> existingCodes = new HashSet<>();
-        final Map<Integer, PhongKham> store = new HashMap<>();
-        final Map<String, PhongKham> codeToRoom = new HashMap<>();
-        int idSeq = 1;
+        final Set<String> hienCoCacMa = new HashSet<>();
+        final Map<Integer, PhongKham> khoThanhVien = new HashMap<>();
+        final Map<String, PhongKham> maToPhong = new HashMap<>();
+        int boDemMa = 1;
 
         @Override
         public Optional<PhongKham> getById(int id) {
-            return Optional.ofNullable(store.get(id));
+            return Optional.ofNullable(khoThanhVien.get(id));
         }
 
         @Override
         public Optional<PhongKham> getByMaPhong(String maPhong) {
-            return Optional.ofNullable(codeToRoom.get(maPhong));
+            return Optional.ofNullable(maToPhong.get(maPhong));
         }
 
         @Override
         public boolean existsByMaPhong(String maPhong) {
-            return existingCodes.contains(maPhong) || codeToRoom.containsKey(maPhong);
+            return hienCoCacMa.contains(maPhong) || maToPhong.containsKey(maPhong);
         }
 
         @Override
         public List<PhongKham> getAll() {
-            return new ArrayList<>(store.values());
+            return new ArrayList<>(khoThanhVien.values());
         }
 
         @Override
         public List<PhongKham> getByMaKhoa(int maKhoa) {
-            return store.values().stream().filter(p -> p.getMaKhoa() == maKhoa).toList();
+            return khoThanhVien.values().stream().filter(p -> p.getMaKhoa() == maKhoa).toList();
         }
 
         @Override
         public List<PhongKham> getByMaCoSo(int maCoSo) {
-            return new ArrayList<>(store.values());
+            return new ArrayList<>(khoThanhVien.values());
         }
 
         @Override
         public void add(PhongKham phongKham) {
-            int id = idSeq++;
+            int id = boDemMa++;
             phongKham.setId(id);
-            store.put(id, phongKham);
+            khoThanhVien.put(id, phongKham);
             if (phongKham.getMaPhong() != null) {
-                codeToRoom.put(phongKham.getMaPhong(), phongKham);
-                existingCodes.add(phongKham.getMaPhong());
+                maToPhong.put(phongKham.getMaPhong(), phongKham);
+                hienCoCacMa.add(phongKham.getMaPhong());
             }
-            codeToRoom.put(phongKham.getTenPhong(), phongKham);
-            existingCodes.add(phongKham.getTenPhong());
+            maToPhong.put(phongKham.getTenPhong(), phongKham);
+            hienCoCacMa.add(phongKham.getTenPhong());
         }
 
         @Override
         public void update(PhongKham phongKham) {
             if (phongKham.getId() != null) {
-                store.put(phongKham.getId(), phongKham);
+                khoThanhVien.put(phongKham.getId(), phongKham);
             }
         }
 
         @Override
         public void delete(PhongKham phongKham) {
             if (phongKham.getId() != null) {
-                store.remove(phongKham.getId());
+                khoThanhVien.remove(phongKham.getId());
             }
         }
     }

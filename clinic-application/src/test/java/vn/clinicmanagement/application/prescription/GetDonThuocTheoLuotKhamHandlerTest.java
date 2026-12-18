@@ -4,15 +4,15 @@ import vn.clinicmanagement.application.prescription.get.GetDonThuocTheoLuotKhamH
 import vn.clinicmanagement.application.prescription.get.GetDonThuocTheoLuotKhamQuery;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -38,168 +38,168 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GetDonThuocTheoLuotKhamHandlerTest {
-    private static final int VISIT_ID = 73;
-    private static final int EMPLOYEE_ID = 17;
-    private static final int ROLE_ID = 4;
-    private static final int FACILITY_ID = 3;
-    private static final int DEPARTMENT_ID = 8;
-    private static final UUID SESSION_ID = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
-    private static final UUID CORRELATION_ID = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
+    private static final int MA_LUOT_KHAM = 73;
+    private static final int MA_NHAN_VIEN = 17;
+    private static final int MA_VAI_TRO_THANH_VIEN = 4;
+    private static final int MA_CO_SO = 3;
+    private static final int MA_KHOA = 8;
+    private static final UUID MA_PHIEN = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
+    private static final UUID MA_LIEN_KET = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
 
     @Test
     void retrievesAndMapsPrescriptionDetailsWithCalculatedTotalsAndSuccessAudit() {
-        DonThuoc prescription = prescription();
-        Fixture fixture = new Fixture(new LuotKham(), List.of(prescription));
+        DonThuoc donThuoc = prescription();
+        Fixture duLieuKiemThu = new Fixture(new LuotKham(), List.of(donThuoc));
 
-        KetQua<List<DonThuocDuLieu>> result = fixture.handler.handle(query("DOCTOR"));
+        KetQua<List<DonThuocDTO>> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query("DOCTOR"));
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, result.valueOrThrow().size());
-        DonThuocDuLieu dto = result.valueOrThrow().get(0);
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, ketQua.valueOrThrow().size());
+        DonThuocDTO dto = ketQua.valueOrThrow().get(0);
         assertEquals(901, dto.id());
-        assertEquals(VISIT_ID, dto.visitId());
-        assertEquals(21, dto.doctorId());
-        assertEquals("Synthetic Doctor", dto.doctorName());
-        assertEquals(FACILITY_ID, dto.facilityId());
-        assertEquals(44, dto.warehouseId());
+        assertEquals(MA_LUOT_KHAM, dto.idLuotKham());
+        assertEquals(21, dto.idBacSi());
+        assertEquals("Synthetic Doctor", dto.tenBacSi());
+        assertEquals(MA_CO_SO, dto.idCoSo());
+        assertEquals(44, dto.idKho());
         assertEquals(TrangThaiDonThuoc.DA_DUYET, dto.trangThai());
         assertEquals(LocalDateTime.of(2026, 11, 7, 9, 15), dto.ngayKe());
         assertEquals("Synthetic note", dto.ghiChu());
         assertEquals("Synthetic instructions", dto.loiDanDonThuoc());
         assertEquals(new BigDecimal("31.00"), dto.tongTien());
-        assertEquals(2, dto.items().size());
-        DonThuocMatHangDuLieu first = dto.items().get(0);
-        assertEquals(1, first.id());
-        assertEquals(101, first.itemId());
-        assertEquals("MED-101", first.itemCode());
-        assertEquals("Synthetic medicine A", first.itemName());
-        assertEquals("viên", first.donViTinh());
-        assertEquals(new BigDecimal("2"), first.soLuongKe());
-        assertEquals(new BigDecimal("1"), first.soLuongDaXuat());
-        assertEquals(new BigDecimal("10.50"), first.donGiaKe());
-        assertEquals(new BigDecimal("21.00"), first.thanhTien());
-        assertEquals("Uống", first.duongDung());
-        assertEquals("1 viên", first.lieuDung());
-        assertEquals("2 lần/ngày", first.tanSuat());
-        assertEquals(3, first.soNgay());
-        assertEquals(new BigDecimal("1"), first.sang());
-        assertEquals(new BigDecimal("0"), first.trua());
-        assertEquals(new BigDecimal("1"), first.chieu());
-        assertEquals(new BigDecimal("0"), first.toi());
-        assertEquals("Sau ăn", first.huongDan());
-        assertEquals(1, fixture.visitReads);
-        assertEquals(1, fixture.prescriptionReads);
-        assertEquals(1, fixture.audit.independentWrites);
-        assertSuccessAudit(fixture.audit.entry);
+        assertEquals(2, dto.cacMatHang().size());
+        DonThuocMatHangDTO dauTien = dto.cacMatHang().get(0);
+        assertEquals(1, dauTien.id());
+        assertEquals(101, dauTien.idMatHang());
+        assertEquals("MED-101", dauTien.maMatHang());
+        assertEquals("Synthetic medicine A", dauTien.tenMatHang());
+        assertEquals("viên", dauTien.donViTinh());
+        assertEquals(new BigDecimal("2"), dauTien.soLuongKe());
+        assertEquals(new BigDecimal("1"), dauTien.soLuongDaXuat());
+        assertEquals(new BigDecimal("10.50"), dauTien.donGiaKe());
+        assertEquals(new BigDecimal("21.00"), dauTien.thanhTien());
+        assertEquals("Uống", dauTien.duongDung());
+        assertEquals("1 viên", dauTien.lieuDung());
+        assertEquals("2 lần/ngày", dauTien.tanSuat());
+        assertEquals(3, dauTien.soNgay());
+        assertEquals(new BigDecimal("1"), dauTien.sang());
+        assertEquals(new BigDecimal("0"), dauTien.trua());
+        assertEquals(new BigDecimal("1"), dauTien.chieu());
+        assertEquals(new BigDecimal("0"), dauTien.toi());
+        assertEquals("Sau ăn", dauTien.huongDan());
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanDoc);
+        assertEquals(1, duLieuKiemThu.donThuocCacLanDoc);
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
+        assertSuccessAudit(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void allowsDoctorReceptionistAndAdminRoles() {
-        for (String roleCode : new String[]{"DOCTOR", "RECEPTIONIST", "ADMIN"}) {
-            Fixture fixture = new Fixture(new LuotKham(), List.of());
+        for (String maVaiTro : new String[]{"DOCTOR", "RECEPTIONIST", "ADMIN"}) {
+            Fixture duLieuKiemThu = new Fixture(new LuotKham(), List.of());
 
-            KetQua<List<DonThuocDuLieu>> result = fixture.handler.handle(query(roleCode));
+            KetQua<List<DonThuocDTO>> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query(maVaiTro));
 
-            assertTrue(result.isSuccess(), roleCode);
-            assertEquals(KiemToanHanhDongMa.EMR_VIEW, fixture.audit.entry.actionCode());
-            assertEquals(KiemToanTaiNguyenLoai.PRESCRIPTION, fixture.audit.entry.resourceType());
+            assertTrue(ketQua.isSuccess(), maVaiTro);
+            assertEquals(KiemToanHanhDongMa.EMR_VIEW, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+            assertEquals(KiemToanTaiNguyenLoai.PRESCRIPTION, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.loaiTaiNguyen());
         }
     }
 
     @Test
     void returnsEmptyListForVisitWithoutPrescriptions() {
-        Fixture fixture = new Fixture(new LuotKham(), List.of());
+        Fixture duLieuKiemThu = new Fixture(new LuotKham(), List.of());
 
-        KetQua<List<DonThuocDuLieu>> result = fixture.handler.handle(query("RECEPTIONIST"));
+        KetQua<List<DonThuocDTO>> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query("RECEPTIONIST"));
 
-        assertTrue(result.isSuccess());
-        assertTrue(result.valueOrThrow().isEmpty());
-        assertSuccessAudit(fixture.audit.entry);
+        assertTrue(ketQua.isSuccess());
+        assertTrue(ketQua.valueOrThrow().isEmpty());
+        assertSuccessAudit(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void rejectsNonPositiveVisitIdsBeforeRepositoryOrAuditAccess() {
-        for (int visitId : new int[]{0, -1}) {
-            Fixture fixture = new Fixture(new LuotKham(), List.of());
+        for (int maLuotKham : new int[]{0, -1}) {
+            Fixture duLieuKiemThu = new Fixture(new LuotKham(), List.of());
 
-            KetQua<List<DonThuocDuLieu>> result = fixture.handler.handle(
-                    new GetDonThuocTheoLuotKhamQuery(visitId, context("DOCTOR"), actor("DOCTOR")));
+            KetQua<List<DonThuocDTO>> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(
+                    new GetDonThuocTheoLuotKhamQuery(maLuotKham, context("DOCTOR"), actor("DOCTOR")));
 
-            assertFailure(result, "VALIDATION_ERROR", "Mã lượt khám không hợp lệ.");
-            assertEquals(0, fixture.visitReads);
-            assertEquals(0, fixture.audit.independentWrites);
+            assertFailure(ketQua, "VALIDATION_ERROR", "Mã lượt khám không hợp lệ.");
+            assertEquals(0, duLieuKiemThu.luotKhamCacLanDoc);
+            assertEquals(0, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
         }
     }
 
     @Test
     void returnsNotFoundWhenVisitDoesNotExist() {
-        Fixture fixture = new Fixture(null, List.of());
+        Fixture duLieuKiemThu = new Fixture(null, List.of());
 
-        KetQua<List<DonThuocDuLieu>> result = fixture.handler.handle(query("DOCTOR"));
+        KetQua<List<DonThuocDTO>> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query("DOCTOR"));
 
-        assertFailure(result, "NOT_FOUND", "Không tìm thấy lượt khám.");
-        assertEquals(1, fixture.visitReads);
-        assertEquals(0, fixture.prescriptionReads);
-        assertEquals(0, fixture.audit.independentWrites);
+        assertFailure(ketQua, "NOT_FOUND", "Không tìm thấy lượt khám.");
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanDoc);
+        assertEquals(0, duLieuKiemThu.donThuocCacLanDoc);
+        assertEquals(0, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
     }
 
     @Test
     void deniesUnauthorizedAndInvalidContextsWithForbiddenAudit() {
-        Fixture unauthorized = new Fixture(new LuotKham(), List.of());
-        KetQua<List<DonThuocDuLieu>> unauthorizedResult = unauthorized.handler.handle(query("PHARMACIST"));
+        Fixture khongCoQuyen = new Fixture(new LuotKham(), List.of());
+        KetQua<List<DonThuocDTO>> ketQuaKhongCoQuyen = khongCoQuyen.boXuLyThanhVien.handle(query("PHARMACIST"));
 
-        assertFailure(unauthorizedResult, "AUTH_ACCESS_DENIED",
+        assertFailure(ketQuaKhongCoQuyen, "AUTH_ACCESS_DENIED",
                 "Không có quyền xem đơn thuốc trong phiên hiện tại.");
-        assertEquals(0, unauthorized.visitReads);
-        assertDeniedAudit(unauthorized.audit.entry);
+        assertEquals(0, khongCoQuyen.luotKhamCacLanDoc);
+        assertDeniedAudit(khongCoQuyen.kiemToanThanhVien.banGhiThanhVien2);
 
-        Fixture invalidContextFixture = new Fixture(new LuotKham(), List.of());
-        PhanQuyenNguCanh invalidContext =
-                new PhanQuyenNguCanh(EMPLOYEE_ID, ROLE_ID, "DOCTOR", FACILITY_ID, DEPARTMENT_ID, null);
-        KetQua<List<DonThuocDuLieu>> invalidContextResult = invalidContextFixture.handler.handle(
-                new GetDonThuocTheoLuotKhamQuery(VISIT_ID, invalidContext, actor("DOCTOR")));
+        Fixture khongHopLeNguCanhDuLieuKiemThu = new Fixture(new LuotKham(), List.of());
+        PhanQuyenNguCanh khongHopLeNguCanh =
+                new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "DOCTOR", MA_CO_SO, MA_KHOA, null);
+        KetQua<List<DonThuocDTO>> ketQuaKhongHopLeNguCanh = khongHopLeNguCanhDuLieuKiemThu.boXuLyThanhVien.handle(
+                new GetDonThuocTheoLuotKhamQuery(MA_LUOT_KHAM, khongHopLeNguCanh, actor("DOCTOR")));
 
-        assertFailure(invalidContextResult, "AUTH_ACCESS_DENIED",
+        assertFailure(ketQuaKhongHopLeNguCanh, "AUTH_ACCESS_DENIED",
                 "Không có quyền xem đơn thuốc trong phiên hiện tại.");
-        assertEquals(0, invalidContextFixture.visitReads);
-        assertDeniedAudit(invalidContextFixture.audit.entry);
+        assertEquals(0, khongHopLeNguCanhDuLieuKiemThu.luotKhamCacLanDoc);
+        assertDeniedAudit(khongHopLeNguCanhDuLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     private static GetDonThuocTheoLuotKhamQuery query(String roleCode) {
-        return new GetDonThuocTheoLuotKhamQuery(VISIT_ID, context(roleCode), actor(roleCode));
+        return new GetDonThuocTheoLuotKhamQuery(MA_LUOT_KHAM, context(roleCode), actor(roleCode));
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
         return new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
         return new KiemToanTacNhanNguCanh(
-                EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, "station-1", CORRELATION_ID);
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, "station-1", MA_LIEN_KET);
     }
 
     private static DonThuoc prescription() {
-        DonThuoc prescription = new DonThuoc();
-        prescription.setId(901);
-        prescription.setMaLuotKham(VISIT_ID);
-        prescription.setMaBacSi(21);
-        prescription.setMaCoSo(FACILITY_ID);
-        prescription.setMaKhoXuat(44);
-        prescription.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
-        prescription.setNgayKe(LocalDateTime.of(2026, 11, 7, 9, 15));
-        prescription.setGhiChu("Synthetic note");
-        prescription.setLoiDanDonThuoc("Synthetic instructions");
-        NhanVien doctor = new NhanVien();
-        doctor.setHo("Synthetic");
-        doctor.setTen("Doctor");
-        prescription.setBacSi(doctor);
-        prescription.setChiTietDonThuocs(List.of(
+        DonThuoc donThuoc = new DonThuoc();
+        donThuoc.setId(901);
+        donThuoc.setMaLuotKham(MA_LUOT_KHAM);
+        donThuoc.setMaBacSi(21);
+        donThuoc.setMaCoSo(MA_CO_SO);
+        donThuoc.setMaKhoXuat(44);
+        donThuoc.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
+        donThuoc.setNgayKe(LocalDateTime.of(2026, 11, 7, 9, 15));
+        donThuoc.setGhiChu("Synthetic note");
+        donThuoc.setLoiDanDonThuoc("Synthetic instructions");
+        NhanVien bacSi = new NhanVien();
+        bacSi.setHo("Synthetic");
+        bacSi.setTen("Doctor");
+        donThuoc.setBacSi(bacSi);
+        donThuoc.setChiTietDonThuocs(List.of(
                 detail(1, 101, "MED-101", "Synthetic medicine A", new BigDecimal("2"),
                         new BigDecimal("1"), new BigDecimal("10.50")),
                 detail(2, 102, "MED-102", "Synthetic medicine B", new BigDecimal("2"),
                         BigDecimal.ZERO, new BigDecimal("5.00"))));
-        return prescription;
+        return donThuoc;
     }
 
     private static ChiTietDonThuoc detail(
@@ -210,54 +210,54 @@ class GetDonThuocTheoLuotKhamHandlerTest {
             BigDecimal quantity,
             BigDecimal dispensed,
             BigDecimal unitPrice) {
-        ChiTietDonThuoc detail = new ChiTietDonThuoc();
-        detail.setId(detailId);
-        detail.setMaItem(itemId);
-        detail.setSoLuongKe(quantity);
-        detail.setSoLuongDaXuat(dispensed);
-        detail.setDonGiaKe(unitPrice);
-        detail.setDuongDung("Uống");
-        detail.setLieuDung("1 viên");
-        detail.setTanSuat("2 lần/ngày");
-        detail.setSoNgay(3);
-        detail.setSang(BigDecimal.ONE);
-        detail.setTrua(BigDecimal.ZERO);
-        detail.setChieu(BigDecimal.ONE);
-        detail.setToi(BigDecimal.ZERO);
-        detail.setHuongDan("Sau ăn");
-        MatHang item = new MatHang();
-        item.setId(itemId);
-        item.setMaItem(itemCode);
-        item.setTenItem(itemName);
-        item.setDonViCoBan("viên");
-        detail.setItem(item);
-        return detail;
+        ChiTietDonThuoc chiTiet = new ChiTietDonThuoc();
+        chiTiet.setId(detailId);
+        chiTiet.setMaItem(itemId);
+        chiTiet.setSoLuongKe(quantity);
+        chiTiet.setSoLuongDaXuat(dispensed);
+        chiTiet.setDonGiaKe(unitPrice);
+        chiTiet.setDuongDung("Uống");
+        chiTiet.setLieuDung("1 viên");
+        chiTiet.setTanSuat("2 lần/ngày");
+        chiTiet.setSoNgay(3);
+        chiTiet.setSang(BigDecimal.ONE);
+        chiTiet.setTrua(BigDecimal.ZERO);
+        chiTiet.setChieu(BigDecimal.ONE);
+        chiTiet.setToi(BigDecimal.ZERO);
+        chiTiet.setHuongDan("Sau ăn");
+        MatHang matHang = new MatHang();
+        matHang.setId(itemId);
+        matHang.setMaItem(itemCode);
+        matHang.setTenItem(itemName);
+        matHang.setDonViCoBan("viên");
+        chiTiet.setItem(matHang);
+        return chiTiet;
     }
 
     private static void assertSuccessAudit(HeThongKiemToanNhapLieu entry) {
         assertNotNull(entry);
-        assertEquals(KiemToanHanhDongMa.EMR_VIEW, entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.PRESCRIPTION, entry.resourceType());
-        assertEquals(VISIT_ID, entry.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
-        assertNull(entry.reasonCode());
-        assertEquals(CORRELATION_ID, entry.correlationId());
+        assertEquals(KiemToanHanhDongMa.EMR_VIEW, entry.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.PRESCRIPTION, entry.loaiTaiNguyen());
+        assertEquals(MA_LUOT_KHAM, entry.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, entry.ketQua());
+        assertNull(entry.maLyDo());
+        assertEquals(MA_LIEN_KET, entry.maTuongQuan());
     }
 
     private static void assertDeniedAudit(HeThongKiemToanNhapLieu entry) {
         assertNotNull(entry);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, entry.actionCode());
-        assertNull(entry.resourceType());
-        assertNull(entry.resourceId());
-        assertEquals(KiemToanKetQua.DENIED, entry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, entry.reasonCode());
-        assertEquals(CORRELATION_ID, entry.correlationId());
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, entry.maHanhDong());
+        assertNull(entry.loaiTaiNguyen());
+        assertNull(entry.idTaiNguyen());
+        assertEquals(KiemToanKetQua.DENIED, entry.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, entry.maLyDo());
+        assertEquals(MA_LIEN_KET, entry.maTuongQuan());
     }
 
     private static void assertFailure(KetQua<?> result, String code, String message) {
         assertFalse(result.isSuccess());
-        assertEquals(code, result.getError().orElseThrow().code());
-        assertEquals(message, result.getError().orElseThrow().message());
+        assertEquals(code, result.getError().orElseThrow().ma());
+        assertEquals(message, result.getError().orElseThrow().thongDiep());
     }
 
     @FunctionalInterface
@@ -266,7 +266,7 @@ class GetDonThuocTheoLuotKhamHandlerTest {
     }
 
     private static <T> T proxy(Class<T> type, Invocation invocation) {
-        Object instance = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
+        Object theHien = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
             if (method.getDeclaringClass() == Object.class) {
                 return switch (method.getName()) {
                     case "equals" -> proxy == args[0];
@@ -277,37 +277,37 @@ class GetDonThuocTheoLuotKhamHandlerTest {
             }
             return invocation.invoke(method.getName(), args);
         });
-        return type.cast(instance);
+        return type.cast(theHien);
     }
 
     private static final class Fixture {
-        final GetDonThuocTheoLuotKhamHandler handler;
-        final AuditFixture audit = new AuditFixture();
-        int visitReads;
-        int prescriptionReads;
+        final GetDonThuocTheoLuotKhamHandler boXuLyThanhVien;
+        final AuditFixture kiemToanThanhVien = new AuditFixture();
+        int luotKhamCacLanDoc;
+        int donThuocCacLanDoc;
 
         Fixture(LuotKham visit, List<DonThuoc> prescriptions) {
-            IDonThuocRepository prescriptionRepository = proxy(IDonThuocRepository.class, (method, args) -> {
+            IDonThuocRepository donThuocKhoLuuTru = proxy(IDonThuocRepository.class, (method, args) -> {
                 if ("getByLuotKhamId".equals(method)) {
-                    prescriptionReads++;
+                    donThuocCacLanDoc++;
                     return prescriptions;
                 }
                 return null;
             });
-            ILuotKhamRepository visitRepository = proxy(ILuotKhamRepository.class, (method, args) -> {
+            ILuotKhamRepository luotKhamKhoLuuTru = proxy(ILuotKhamRepository.class, (method, args) -> {
                 if ("getById".equals(method)) {
-                    visitReads++;
+                    luotKhamCacLanDoc++;
                     return Optional.ofNullable(visit);
                 }
                 return null;
             });
-            handler = new GetDonThuocTheoLuotKhamHandler(prescriptionRepository, visitRepository, audit);
+            boXuLyThanhVien = new GetDonThuocTheoLuotKhamHandler(donThuocKhoLuuTru, luotKhamKhoLuuTru, kiemToanThanhVien);
         }
     }
 
     private static final class AuditFixture implements KiemToanWriteConnection {
-        int independentWrites;
-        HeThongKiemToanNhapLieu entry;
+        int docLapCacLanGhi;
+        HeThongKiemToanNhapLieu banGhiThanhVien2;
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
@@ -316,8 +316,8 @@ class GetDonThuocTheoLuotKhamHandlerTest {
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
-            independentWrites++;
-            entry = auditEntry;
+            docLapCacLanGhi++;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override

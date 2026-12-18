@@ -7,14 +7,14 @@ import vn.clinicmanagement.application.cls.request.YeuCauDichVuHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
@@ -43,26 +43,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class YeuCauDichVuHandlerTest {
 
-    private InMemoryServiceRepo serviceRepo;
-    private InMemoryVisitRepo visitRepo;
-    private RecordingAuditPort auditPort;
-    private YeuCauDichVuHandler handler;
+    private InMemoryServiceRepo dichVuKhoLuuTruThanhVien2;
+    private InMemoryVisitRepo luotKhamKhoLuuTruThanhVien;
+    private RecordingAuditPort congKiemToanThanhVien;
+    private YeuCauDichVuHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        serviceRepo = new InMemoryServiceRepo();
-        visitRepo = new InMemoryVisitRepo();
-        auditPort = new RecordingAuditPort();
-        handler = new YeuCauDichVuHandler(serviceRepo, visitRepo, auditPort);
+        dichVuKhoLuuTruThanhVien2 = new InMemoryServiceRepo();
+        luotKhamKhoLuuTruThanhVien = new InMemoryVisitRepo();
+        congKiemToanThanhVien = new RecordingAuditPort();
+        boXuLyThanhVien = new YeuCauDichVuHandler(dichVuKhoLuuTruThanhVien2, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien);
     }
 
     @Test
     @DisplayName("Doctor successfully orders active lab service for an active visit")
     void doctorOrdersActiveServiceSuccessfully() {
-        LuotKham visit = new LuotKham();
-        visit.setId(100);
-        visit.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
-        visitRepo.save(visit);
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(100);
+        luotKham.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
+        luotKhamKhoLuuTruThanhVien.save(luotKham);
 
         DanhMucDichVu catalog = new DanhMucDichVu();
         catalog.setId(50);
@@ -71,34 +71,34 @@ class YeuCauDichVuHandlerTest {
         catalog.setLoaiDichVu(LoaiDichVu.XET_NGHIEM);
         catalog.setDonGia(new BigDecimal("120000"));
         catalog.setHoatDong(true);
-        serviceRepo.catalogs.put(50, catalog);
+        dichVuKhoLuuTruThanhVien2.cacDanhMucThanhVien2.put(50, catalog);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 10, 1, "DOCTOR", 1, 1, "WS-01", UUID.randomUUID());
 
-        YeuCauDichVuCommand command = new YeuCauDichVuCommand(
-                100, 50, BigDecimal.ONE, 5, "Xét nghiệm trước khi kê đơn", auth, actor);
+        YeuCauDichVuCommand lenh = new YeuCauDichVuCommand(
+                100, 50, BigDecimal.ONE, 5, "Xét nghiệm trước khi kê đơn", auth, nguoiThucHien);
 
-        KetQua<YeuCauDichVuBienNhan> result = handler.handle(command);
+        KetQua<YeuCauDichVuBienNhan> ketQua2 = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        YeuCauDichVuBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(100, receipt.visitId());
-        assertEquals(50, receipt.serviceId());
-        assertEquals("Tổng phân tích tế bào máu", receipt.serviceName());
-        assertEquals(new BigDecimal("120000"), receipt.unitPrice());
-        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH.name(), receipt.status());
+        assertTrue(ketQua2.isSuccess());
+        YeuCauDichVuBienNhan phieuThu = ketQua2.getValue().orElseThrow();
+        assertEquals(100, phieuThu.idLuotKham());
+        assertEquals(50, phieuThu.idDichVu());
+        assertEquals("Tổng phân tích tế bào máu", phieuThu.tenDichVu());
+        assertEquals(new BigDecimal("120000"), phieuThu.donGia());
+        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH.name(), phieuThu.trangThai());
 
-        LuotKham updatedVisit = visitRepo.getById(100).orElseThrow();
-        assertEquals(TrangThaiLuotKham.CHO_CLS, updatedVisit.getTrangThai());
+        LuotKham daCapNhatLuotKham = luotKhamKhoLuuTruThanhVien.getById(100).orElseThrow();
+        assertEquals(TrangThaiLuotKham.CHO_CLS, daCapNhatLuotKham.getTrangThai());
 
-        assertEquals(1, auditPort.transactionEntries.size());
-        HeThongKiemToanNhapLieu entry = auditPort.transactionEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.SERVICE_ORDERED, entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.SERVICE_ORDER, entry.resourceType());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
+        assertEquals(1, congKiemToanThanhVien.giaoDichCacBanGhi.size());
+        HeThongKiemToanNhapLieu banGhi = congKiemToanThanhVien.giaoDichCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.SERVICE_ORDERED, banGhi.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.SERVICE_ORDER, banGhi.loaiTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, banGhi.ketQua());
     }
 
     @Test
@@ -106,63 +106,63 @@ class YeuCauDichVuHandlerTest {
     void rejectsUnauthorizedRole() {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 20, 2, "RECEPTIONIST", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 20, 2, "RECEPTIONIST", 1, 1, "WS-01", UUID.randomUUID());
 
-        YeuCauDichVuCommand command = new YeuCauDichVuCommand(
-                100, 50, BigDecimal.ONE, 5, "Note", auth, actor);
+        YeuCauDichVuCommand lenh = new YeuCauDichVuCommand(
+                100, 50, BigDecimal.ONE, 5, "Note", auth, nguoiThucHien);
 
-        KetQua<YeuCauDichVuBienNhan> result = handler.handle(command);
+        KetQua<YeuCauDichVuBienNhan> ketQua2 = boXuLyThanhVien.handle(lenh);
 
-        assertFalse(result.isSuccess());
-        assertEquals("AUTH_ACCESS_DENIED", result.getErrorCode().orElse(""));
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, auditPort.independentEntries.get(0).actionCode());
+        assertFalse(ketQua2.isSuccess());
+        assertEquals("AUTH_ACCESS_DENIED", ketQua2.getErrorCode().orElse(""));
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, congKiemToanThanhVien.docLapCacBanGhi.get(0).maHanhDong());
     }
 
     @Test
     @DisplayName("Rejects order if visit is cancelled")
     void rejectsOrderForCancelledVisit() {
-        LuotKham visit = new LuotKham();
-        visit.setId(100);
-        visit.setTrangThai(TrangThaiLuotKham.DA_HUY);
-        visitRepo.save(visit);
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(100);
+        luotKham.setTrangThai(TrangThaiLuotKham.DA_HUY);
+        luotKhamKhoLuuTruThanhVien.save(luotKham);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
-        YeuCauDichVuCommand command = new YeuCauDichVuCommand(
+        YeuCauDichVuCommand lenh = new YeuCauDichVuCommand(
                 100, 50, BigDecimal.ONE, null, null, auth, null);
 
-        KetQua<YeuCauDichVuBienNhan> result = handler.handle(command);
+        KetQua<YeuCauDichVuBienNhan> ketQua2 = boXuLyThanhVien.handle(lenh);
 
-        assertFalse(result.isSuccess());
-        assertEquals("VISIT_CANCELLED", result.getErrorCode().orElse(""));
+        assertFalse(ketQua2.isSuccess());
+        assertEquals("VISIT_CANCELLED", ketQua2.getErrorCode().orElse(""));
     }
 
     @Test
     @DisplayName("Rejects order if service is inactive")
     void rejectsInactiveService() {
-        LuotKham visit = new LuotKham();
-        visit.setId(100);
-        visit.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
-        visitRepo.save(visit);
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(100);
+        luotKham.setTrangThai(TrangThaiLuotKham.DANG_KHAM);
+        luotKhamKhoLuuTruThanhVien.save(luotKham);
 
         DanhMucDichVu catalog = new DanhMucDichVu();
         catalog.setId(50);
         catalog.setTenDichVu("Dịch vụ ngưng");
         catalog.setHoatDong(false);
-        serviceRepo.catalogs.put(50, catalog);
+        dichVuKhoLuuTruThanhVien2.cacDanhMucThanhVien2.put(50, catalog);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "ADMIN", 1, 1, UUID.randomUUID());
 
-        YeuCauDichVuCommand command = new YeuCauDichVuCommand(
+        YeuCauDichVuCommand lenh = new YeuCauDichVuCommand(
                 100, 50, BigDecimal.ONE, null, null, auth, null);
 
-        KetQua<YeuCauDichVuBienNhan> result = handler.handle(command);
+        KetQua<YeuCauDichVuBienNhan> ketQua2 = boXuLyThanhVien.handle(lenh);
 
-        assertFalse(result.isSuccess());
-        assertEquals("SERVICE_INACTIVE", result.getErrorCode().orElse(""));
+        assertFalse(ketQua2.isSuccess());
+        assertEquals("SERVICE_INACTIVE", ketQua2.getErrorCode().orElse(""));
     }
 
     @Test
@@ -171,91 +171,91 @@ class YeuCauDichVuHandlerTest {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
-        assertFalse(handler.handle(null).isSuccess());
-        assertFalse(handler.handle(new YeuCauDichVuCommand(0, 50, BigDecimal.ONE, null, null, auth, null)).isSuccess());
-        assertFalse(handler.handle(new YeuCauDichVuCommand(100, 0, BigDecimal.ONE, null, null, auth, null)).isSuccess());
-        assertFalse(handler.handle(new YeuCauDichVuCommand(100, 50, BigDecimal.ZERO, null, null, auth, null)).isSuccess());
-        assertFalse(handler.handle(new YeuCauDichVuCommand(100, 50, new BigDecimal("-1"), null, null, auth, null)).isSuccess());
+        assertFalse(boXuLyThanhVien.handle(null).isSuccess());
+        assertFalse(boXuLyThanhVien.handle(new YeuCauDichVuCommand(0, 50, BigDecimal.ONE, null, null, auth, null)).isSuccess());
+        assertFalse(boXuLyThanhVien.handle(new YeuCauDichVuCommand(100, 0, BigDecimal.ONE, null, null, auth, null)).isSuccess());
+        assertFalse(boXuLyThanhVien.handle(new YeuCauDichVuCommand(100, 50, BigDecimal.ZERO, null, null, auth, null)).isSuccess());
+        assertFalse(boXuLyThanhVien.handle(new YeuCauDichVuCommand(100, 50, new BigDecimal("-1"), null, null, auth, null)).isSuccess());
     }
 
     static class InMemoryServiceRepo implements IChiDinhDichVuRepository {
-        Map<Integer, ChiDinhDichVu> orders = new HashMap<>();
-        Map<Integer, DanhMucDichVu> catalogs = new HashMap<>();
-        List<ChiTietKetQuaXetNghiem> results = new ArrayList<>();
-        private int seq = 1;
+        Map<Integer, ChiDinhDichVu> cacChiDinhThanhVien = new HashMap<>();
+        Map<Integer, DanhMucDichVu> cacDanhMucThanhVien2 = new HashMap<>();
+        List<ChiTietKetQuaXetNghiem> cacKetQuaThanhVien = new ArrayList<>();
+        private int boDemThanhVien2 = 1;
 
         @Override public List<ChiDinhDichVu> getByLuotKham(int maLuotKham) {
-            List<ChiDinhDichVu> list = new ArrayList<>();
-            for (ChiDinhDichVu o : orders.values()) {
-                if (o.getMaLuotKham() == maLuotKham) list.add(o);
+            List<ChiDinhDichVu> danhSach = new ArrayList<>();
+            for (ChiDinhDichVu o : cacChiDinhThanhVien.values()) {
+                if (o.getMaLuotKham() == maLuotKham) danhSach.add(o);
             }
-            return list;
+            return danhSach;
         }
 
         @Override public List<ChiTietKetQuaXetNghiem> getKetQuaByChiDinh(int maChiDinh) {
-            List<ChiTietKetQuaXetNghiem> list = new ArrayList<>();
-            for (ChiTietKetQuaXetNghiem r : results) {
-                if (r.getMaChiDinhDichVu() == maChiDinh) list.add(r);
+            List<ChiTietKetQuaXetNghiem> danhSach = new ArrayList<>();
+            for (ChiTietKetQuaXetNghiem r : cacKetQuaThanhVien) {
+                if (r.getMaChiDinhDichVu() == maChiDinh) danhSach.add(r);
             }
-            return list;
+            return danhSach;
         }
 
         @Override public void saveKetQua(ChiTietKetQuaXetNghiem ketQua) {
-            if (ketQua.getId() == null) ketQua.setId(seq++);
-            results.add(ketQua);
+            if (ketQua.getId() == null) ketQua.setId(boDemThanhVien2++);
+            cacKetQuaThanhVien.add(ketQua);
         }
 
         @Override public Optional<DanhMucDichVu> getDichVuById(int maDichVu) {
-            return Optional.ofNullable(catalogs.get(maDichVu));
+            return Optional.ofNullable(cacDanhMucThanhVien2.get(maDichVu));
         }
 
         @Override public List<DanhMucDichVu> searchDichVu(String keyword, LoaiDichVu loaiDichVu) {
-            return new ArrayList<>(catalogs.values());
+            return new ArrayList<>(cacDanhMucThanhVien2.values());
         }
 
         @Override public Optional<ChiDinhDichVu> getById(int id) {
-            return Optional.ofNullable(orders.get(id));
+            return Optional.ofNullable(cacChiDinhThanhVien.get(id));
         }
 
         @Override public void save(ChiDinhDichVu entity) {
-            if (entity.getId() == null) entity.setId(seq++);
-            orders.put(entity.getId(), entity);
+            if (entity.getId() == null) entity.setId(boDemThanhVien2++);
+            cacChiDinhThanhVien.put(entity.getId(), entity);
         }
 
         @Override public void delete(ChiDinhDichVu entity) {
-            if (entity.getId() != null) orders.remove(entity.getId());
+            if (entity.getId() != null) cacChiDinhThanhVien.remove(entity.getId());
         }
 
-        @Override public List<ChiDinhDichVu> getAll() { return new ArrayList<>(orders.values()); }
+        @Override public List<ChiDinhDichVu> getAll() { return new ArrayList<>(cacChiDinhThanhVien.values()); }
         @Override public List<ChiDinhDichVu> find(ITieuChuan<ChiDinhDichVu> spec) { return List.of(); }
         @Override public PhanTrangKetQua<ChiDinhDichVu> getPaged(int pageIndex, int pageSize, ITieuChuan<ChiDinhDichVu> specification) { return null; }
         @Override public boolean exists(ITieuChuan<ChiDinhDichVu> specification) { return false; }
-        @Override public int count(ITieuChuan<ChiDinhDichVu> specification) { return orders.size(); }
+        @Override public int count(ITieuChuan<ChiDinhDichVu> specification) { return cacChiDinhThanhVien.size(); }
         @Override public void add(ChiDinhDichVu entity) { save(entity); }
         @Override public void update(ChiDinhDichVu entity) { save(entity); }
     }
 
     static class InMemoryVisitRepo implements ILuotKhamRepository {
-        Map<Integer, LuotKham> storage = new HashMap<>();
-        @Override public Optional<LuotKham> getById(int id) { return Optional.ofNullable(storage.get(id)); }
-        @Override public void add(LuotKham entity) { storage.put(entity.getId(), entity); }
-        @Override public void update(LuotKham entity) { storage.put(entity.getId(), entity); }
-        @Override public void delete(LuotKham entity) { storage.remove(entity.getId()); }
-        @Override public List<LuotKham> getAll() { return new ArrayList<>(storage.values()); }
+        Map<Integer, LuotKham> khoDuLieu = new HashMap<>();
+        @Override public Optional<LuotKham> getById(int id) { return Optional.ofNullable(khoDuLieu.get(id)); }
+        @Override public void add(LuotKham entity) { khoDuLieu.put(entity.getId(), entity); }
+        @Override public void update(LuotKham entity) { khoDuLieu.put(entity.getId(), entity); }
+        @Override public void delete(LuotKham entity) { khoDuLieu.remove(entity.getId()); }
+        @Override public List<LuotKham> getAll() { return new ArrayList<>(khoDuLieu.values()); }
         @Override public List<LuotKham> find(ITieuChuan<LuotKham> spec) { return List.of(); }
         @Override public PhanTrangKetQua<LuotKham> getPaged(int pageIndex, int pageSize, ITieuChuan<LuotKham> spec) { return null; }
         @Override public boolean exists(ITieuChuan<LuotKham> spec) { return false; }
-        @Override public int count(ITieuChuan<LuotKham> spec) { return storage.size(); }
+        @Override public int count(ITieuChuan<LuotKham> spec) { return khoDuLieu.size(); }
         @Override public List<LuotKham> getVisitsByDoctor(int maBacSi, java.time.LocalDate date) { return List.of(); }
         @Override public int getNextQueueNumber(int maCoSo, int maKhoa, java.time.LocalDate date) { return 1; }
-        public void save(LuotKham entity) { storage.put(entity.getId(), entity); }
+        public void save(LuotKham entity) { khoDuLieu.put(entity.getId(), entity); }
     }
 
     static class RecordingAuditPort implements KiemToanWriteConnection {
-        List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
-        List<HeThongKiemToanNhapLieu> transactionEntries = new ArrayList<>();
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { transactionEntries.add(entry); }
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) { independentEntries.add(entry); }
+        List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
+        List<HeThongKiemToanNhapLieu> giaoDichCacBanGhi = new ArrayList<>();
+        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { giaoDichCacBanGhi.add(entry); }
+        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) { docLapCacBanGhi.add(entry); }
         @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
         @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
     }

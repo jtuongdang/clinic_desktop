@@ -14,7 +14,7 @@ import java.util.UUID;
 
 /** Các câu ghi phiếu điều chỉnh sử dụng cùng kết nối và giao dịch của tủ trực. */
 final class TuTrucDieuChinhRepository {
-    private static final DateTimeFormatter DOCUMENT_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final DateTimeFormatter THOI_GIAN_TAI_LIEU = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     private TuTrucDieuChinhRepository() {}
 
@@ -25,22 +25,22 @@ final class TuTrucDieuChinhRepository {
     private record SourceLot(int itemId, String batch, Date expiry, BigDecimal price, StockChange stock) {}
 
     static Posted post(Connection connection, DieuChinhTon command, String reason) throws SQLException {
-        int actor = command.context().employeeId();
-        SourceLot source = takeStock(connection, command.cabinetId(), command.lotId(), command.quantity(), actor);
-        if (source == null) return null;
+        int nguoiThucHien = command.nguCanh().idNhanVien();
+        SourceLot nguon = takeStock(connection, command.idTuTruc(), command.idLo(), command.soLuong(), nguoiThucHien);
+        if (nguon == null) return null;
 
-        Integer destination = command.destinationWarehouseId();
-        String code = (destination != null ? "TK-" : "XH-") + LocalDateTime.now().format(DOCUMENT_TIME)
+        Integer dich = command.idKhoDichDen();
+        String ma = (dich != null ? "TK-" : "XH-") + LocalDateTime.now().format(THOI_GIAN_TAI_LIEU)
                 + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        int document = insertDocument(connection, command, source.price(), code, reason);
-        insertDocumentLine(connection, document, source, command.quantity(), actor);
-        insertStockEntry(connection, command.cabinetId(), source, source.stock(),
-                destination != null ? "XUAT_CHUYEN_KHO" : "XUAT_HUY", command.quantity().negate(), code, actor);
-        if (destination != null) {
-            StockChange landed = addStock(connection, destination, source, command.quantity(), actor);
-            insertStockEntry(connection, destination, source, landed, "NHAP_CHUYEN_KHO", command.quantity(), code, actor);
+        int taiLieu = insertDocument(connection, command, nguon.price(), ma, reason);
+        insertDocumentLine(connection, taiLieu, nguon, command.soLuong(), nguoiThucHien);
+        insertStockEntry(connection, command.idTuTruc(), nguon, nguon.stock(),
+                dich != null ? "XUAT_CHUYEN_KHO" : "XUAT_HUY", command.soLuong().negate(), ma, nguoiThucHien);
+        if (dich != null) {
+            StockChange daNhan = addStock(connection, dich, nguon, command.soLuong(), nguoiThucHien);
+            insertStockEntry(connection, dich, nguon, daNhan, "NHAP_CHUYEN_KHO", command.soLuong(), ma, nguoiThucHien);
         }
-        return new Posted(document, code);
+        return new Posted(taiLieu, ma);
     }
 
     private static SourceLot takeStock(Connection connection, int warehouse, int stockId,
@@ -52,16 +52,16 @@ final class TuTrucDieuChinhRepository {
                        deleted.soLuongTon,inserted.soLuongTon
                 WHERE id=? AND maKho=? AND soLuongTon>=? AND isDeleted=0
                 """;
-        try (var statement = connection.prepareStatement(sql)) {
-            statement.setBigDecimal(1, quantity);
-            statement.setInt(2, actor);
-            statement.setInt(3, stockId);
-            statement.setInt(4, warehouse);
-            statement.setBigDecimal(5, quantity);
-            try (var row = statement.executeQuery()) {
-                if (!row.next()) return null;
-                return new SourceLot(row.getInt(1), row.getString(2), row.getDate(3), row.getBigDecimal(4),
-                        new StockChange(stockId, row.getBigDecimal(5), row.getBigDecimal(6)));
+        try (var cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setBigDecimal(1, quantity);
+            cauLenh.setInt(2, actor);
+            cauLenh.setInt(3, stockId);
+            cauLenh.setInt(4, warehouse);
+            cauLenh.setBigDecimal(5, quantity);
+            try (var dong = cauLenh.executeQuery()) {
+                if (!dong.next()) return null;
+                return new SourceLot(dong.getInt(1), dong.getString(2), dong.getDate(3), dong.getBigDecimal(4),
+                        new StockChange(stockId, dong.getBigDecimal(5), dong.getBigDecimal(6)));
             }
         }
     }
@@ -74,19 +74,19 @@ final class TuTrucDieuChinhRepository {
                 OUTPUT inserted.id
                 VALUES (?,?,?,?,SYSDATETIME(),?,'DA_XUAT',?,?)
                 """;
-        try (var statement = connection.prepareStatement(sql)) {
-            statement.setString(1, code);
-            statement.setInt(2, command.cabinetId());
-            Integer destination = command.destinationWarehouseId();
-            statement.setString(3, destination != null ? "CHUYEN_KHO" : "XUAT_HUY");
-            if (destination == null) statement.setNull(4, Types.INTEGER);
-            else statement.setInt(4, destination);
-            statement.setBigDecimal(5, command.quantity().multiply(price));
-            statement.setString(6, reason);
-            statement.setInt(7, command.context().employeeId());
-            try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new SQLException("Không nhận được mã phiếu vừa lưu.");
-                return row.getInt(1);
+        try (var cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setString(1, code);
+            cauLenh.setInt(2, command.idTuTruc());
+            Integer dich = command.idKhoDichDen();
+            cauLenh.setString(3, dich != null ? "CHUYEN_KHO" : "XUAT_HUY");
+            if (dich == null) cauLenh.setNull(4, Types.INTEGER);
+            else cauLenh.setInt(4, dich);
+            cauLenh.setBigDecimal(5, command.soLuong().multiply(price));
+            cauLenh.setString(6, reason);
+            cauLenh.setInt(7, command.nguCanh().idNhanVien());
+            try (var dong = cauLenh.executeQuery()) {
+                if (!dong.next()) throw new SQLException("Không nhận được mã phiếu vừa lưu.");
+                return dong.getInt(1);
             }
         }
     }
@@ -97,47 +97,47 @@ final class TuTrucDieuChinhRepository {
                 INSERT dbo.ChiTietXuatKho (maPhieuXuat,maItem,maTonKho,soLuong,donGia,createdBy)
                 VALUES (?,?,?,?,?,?)
                 """;
-        try (var statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, document);
-            statement.setInt(2, source.itemId());
-            statement.setInt(3, source.stock().id());
-            statement.setBigDecimal(4, quantity);
-            statement.setBigDecimal(5, source.price());
-            statement.setInt(6, actor);
-            statement.executeUpdate();
+        try (var cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setInt(1, document);
+            cauLenh.setInt(2, source.itemId());
+            cauLenh.setInt(3, source.stock().id());
+            cauLenh.setBigDecimal(4, quantity);
+            cauLenh.setBigDecimal(5, source.price());
+            cauLenh.setInt(6, actor);
+            cauLenh.executeUpdate();
         }
     }
 
     private static StockChange addStock(Connection connection, int warehouse, SourceLot source,
                                         BigDecimal quantity, int actor) throws SQLException {
         // Giữ khóa tìm lô đến cuối giao dịch, kể cả khi kho nhận chưa có lô tương ứng.
-        String lookup = """
+        String traCuu = """
                 SELECT TOP 1 id FROM dbo.TonKho WITH (UPDLOCK,HOLDLOCK)
                 WHERE maKho=? AND maItem=? AND soLo=? AND hanSuDung=? AND giaNhap=? AND isDeleted=0
                 ORDER BY id
                 """;
-        int lotId = 0;
-        try (var statement = connection.prepareStatement(lookup)) {
-            bindLot(statement, warehouse, source);
-            try (var row = statement.executeQuery()) {
-                if (row.next()) lotId = row.getInt(1);
+        int maLo = 0;
+        try (var cauLenh = connection.prepareStatement(traCuu)) {
+            bindLot(cauLenh, warehouse, source);
+            try (var dong = cauLenh.executeQuery()) {
+                if (dong.next()) maLo = dong.getInt(1);
             }
         }
-        if (lotId > 0) return increaseExistingLot(connection, lotId, quantity, actor);
+        if (maLo > 0) return increaseExistingLot(connection, maLo, quantity, actor);
 
-        String insert = """
+        String chen = """
                 INSERT dbo.TonKho (maKho,maItem,soLo,hanSuDung,giaNhap,giaBan,soLuongTon,createdBy)
                 OUTPUT inserted.id,inserted.soLuongTon
                 VALUES (?,?,?,?,?,?,?,?)
                 """;
-        try (var statement = connection.prepareStatement(insert)) {
-            bindLot(statement, warehouse, source);
-            statement.setBigDecimal(6, source.price());
-            statement.setBigDecimal(7, quantity);
-            statement.setInt(8, actor);
-            try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new SQLException("Không nhận được mã lô kho nhận.");
-                return new StockChange(row.getInt(1), BigDecimal.ZERO, row.getBigDecimal(2));
+        try (var cauLenh = connection.prepareStatement(chen)) {
+            bindLot(cauLenh, warehouse, source);
+            cauLenh.setBigDecimal(6, source.price());
+            cauLenh.setBigDecimal(7, quantity);
+            cauLenh.setInt(8, actor);
+            try (var dong = cauLenh.executeQuery()) {
+                if (!dong.next()) throw new SQLException("Không nhận được mã lô kho nhận.");
+                return new StockChange(dong.getInt(1), BigDecimal.ZERO, dong.getBigDecimal(2));
             }
         }
     }
@@ -153,19 +153,19 @@ final class TuTrucDieuChinhRepository {
 
     private static StockChange increaseExistingLot(Connection connection, int lotId, BigDecimal quantity, int actor)
             throws SQLException {
-        String update = """
+        String capNhat = """
                 UPDATE dbo.TonKho
                 SET soLuongTon=soLuongTon+?,version=version+1,updatedAt=SYSUTCDATETIME(),updatedBy=?
                 OUTPUT deleted.soLuongTon,inserted.soLuongTon
                 WHERE id=? AND isDeleted=0
                 """;
-        try (var statement = connection.prepareStatement(update)) {
-            statement.setBigDecimal(1, quantity);
-            statement.setInt(2, actor);
-            statement.setInt(3, lotId);
-            try (var row = statement.executeQuery()) {
-                if (!row.next()) throw new SQLException("Lô kho nhận đã thay đổi.");
-                return new StockChange(lotId, row.getBigDecimal(1), row.getBigDecimal(2));
+        try (var cauLenh = connection.prepareStatement(capNhat)) {
+            cauLenh.setBigDecimal(1, quantity);
+            cauLenh.setInt(2, actor);
+            cauLenh.setInt(3, lotId);
+            try (var dong = cauLenh.executeQuery()) {
+                if (!dong.next()) throw new SQLException("Lô kho nhận đã thay đổi.");
+                return new StockChange(lotId, dong.getBigDecimal(1), dong.getBigDecimal(2));
             }
         }
     }
@@ -179,17 +179,17 @@ final class TuTrucDieuChinhRepository {
                      thoiGian,maChungTu,createdBy)
                 VALUES (?,?,?,?,?,?,?,SYSDATETIME(),?,?)
                 """;
-        try (var statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, warehouse);
-            statement.setInt(2, source.itemId());
-            statement.setInt(3, stock.id());
-            statement.setString(4, transaction);
-            statement.setBigDecimal(5, delta);
-            statement.setBigDecimal(6, stock.before());
-            statement.setBigDecimal(7, stock.after());
-            statement.setString(8, document);
-            statement.setInt(9, actor);
-            statement.executeUpdate();
+        try (var cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setInt(1, warehouse);
+            cauLenh.setInt(2, source.itemId());
+            cauLenh.setInt(3, stock.id());
+            cauLenh.setString(4, transaction);
+            cauLenh.setBigDecimal(5, delta);
+            cauLenh.setBigDecimal(6, stock.before());
+            cauLenh.setBigDecimal(7, stock.after());
+            cauLenh.setString(8, document);
+            cauLenh.setInt(9, actor);
+            cauLenh.executeUpdate();
         }
     }
 }

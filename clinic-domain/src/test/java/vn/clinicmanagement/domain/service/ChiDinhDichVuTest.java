@@ -27,131 +27,131 @@ class ChiDinhDichVuTest {
     @Test
     @DisplayName("Should initialize service order with valid business defaults and audit fields")
     void initializesWithSensibleDefaults() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
 
-        assertNull(order.getId());
-        assertEquals(0L, order.getVersion());
-        assertNotNull(order.getCreatedAt());
-        assertNull(order.getCreatedBy());
-        assertNull(order.getUpdatedAt());
-        assertNull(order.getUpdatedBy());
-        assertFalse(order.isDeleted());
-        assertNull(order.getDeletedAt());
-        assertNull(order.getDeletedBy());
-        assertTrue(order.getDomainEvents().isEmpty());
+        assertNull(chiDinh.getId());
+        assertEquals(0L, chiDinh.getVersion());
+        assertNotNull(chiDinh.getCreatedAt());
+        assertNull(chiDinh.getCreatedBy());
+        assertNull(chiDinh.getUpdatedAt());
+        assertNull(chiDinh.getUpdatedBy());
+        assertFalse(chiDinh.isDeleted());
+        assertNull(chiDinh.getDeletedAt());
+        assertNull(chiDinh.getDeletedBy());
+        assertTrue(chiDinh.getDomainEvents().isEmpty());
 
-        assertEquals(0, order.getMaLuotKham());
-        assertEquals(0, order.getMaDichVu());
-        assertEquals(0, order.getMaBacSiChiDinh());
-        assertEquals(BigDecimal.ONE, order.getSoLuong());
-        assertEquals(BigDecimal.ZERO, order.getDonGia());
-        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, order.getTrangThai());
-        assertNull(order.getKetQua());
-        assertNull(order.getKetLuan());
-        assertNotNull(order.getThoiGianChiDinh());
-        assertNull(order.getThoiGianThucHien());
+        assertEquals(0, chiDinh.getMaLuotKham());
+        assertEquals(0, chiDinh.getMaDichVu());
+        assertEquals(0, chiDinh.getMaBacSiChiDinh());
+        assertEquals(BigDecimal.ONE, chiDinh.getSoLuong());
+        assertEquals(BigDecimal.ZERO, chiDinh.getDonGia());
+        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, chiDinh.getTrangThai());
+        assertNull(chiDinh.getKetQua());
+        assertNull(chiDinh.getKetLuan());
+        assertNotNull(chiDinh.getThoiGianChiDinh());
+        assertNull(chiDinh.getThoiGianThucHien());
 
-        assertNull(order.getMaPhongThucHien());
-        assertNull(order.getBacSiThucHien());
-        assertEquals("", order.getDanhSachHinhAnhUrl());
-        assertNull(order.getThoiGianTraKetQua());
+        assertNull(chiDinh.getMaPhongThucHien());
+        assertNull(chiDinh.getBacSiThucHien());
+        assertEquals("", chiDinh.getDanhSachHinhAnhUrl());
+        assertNull(chiDinh.getThoiGianTraKetQua());
 
-        assertNull(order.getLuotKham());
-        assertNull(order.getDanhMucDichVu());
+        assertNull(chiDinh.getLuotKham());
+        assertNull(chiDinh.getDanhMucDichVu());
     }
 
     @Test
     @DisplayName("Should mutate and expose all service order fields through getters and setters")
     void exposesAndMutatesAllServiceOrderFields() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        LocalDateTime orderTime = LocalDateTime.of(2026, 11, 7, 8, 15, 0);
-        LocalDateTime performTime = LocalDateTime.of(2026, 11, 7, 9, 30, 0);
-        LocalDateTime returnTime = LocalDateTime.of(2026, 11, 7, 10, 0, 0);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        LocalDateTime thoiGianChiDinh = LocalDateTime.of(2026, 11, 7, 8, 15, 0);
+        LocalDateTime thoiDiemThucHien = LocalDateTime.of(2026, 11, 7, 9, 30, 0);
+        LocalDateTime thoiGianTraVe = LocalDateTime.of(2026, 11, 7, 10, 0, 0);
 
-        order.setId(101);
-        order.setMaLuotKham(202);
-        order.setMaDichVu(303);
-        order.setMaBacSiChiDinh(404);
-        order.setSoLuong(new BigDecimal("2.00"));
-        order.setDonGia(new BigDecimal("250000.00"));
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
-        order.setKetQua("Chụp X-quang tim phổi thẳng: Không thấy thâm nhiễm phế trường");
-        order.setKetLuan("Tim phổi bình thường");
-        order.setThoiGianChiDinh(orderTime);
-        order.setThoiGianThucHien(performTime);
+        chiDinh.setId(101);
+        chiDinh.setMaLuotKham(202);
+        chiDinh.setMaDichVu(303);
+        chiDinh.setMaBacSiChiDinh(404);
+        chiDinh.setSoLuong(new BigDecimal("2.00"));
+        chiDinh.setDonGia(new BigDecimal("250000.00"));
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
+        chiDinh.setKetQua("Chụp X-quang tim phổi thẳng: Không thấy thâm nhiễm phế trường");
+        chiDinh.setKetLuan("Tim phổi bình thường");
+        chiDinh.setThoiGianChiDinh(thoiGianChiDinh);
+        chiDinh.setThoiGianThucHien(thoiDiemThucHien);
 
-        order.setMaPhongThucHien(14);
-        order.setBacSiThucHien(88);
-        order.setDanhSachHinhAnhUrl("https://pacs.clinic.local/dicom/study-998877");
-        order.setThoiGianTraKetQua(returnTime);
+        chiDinh.setMaPhongThucHien(14);
+        chiDinh.setBacSiThucHien(88);
+        chiDinh.setDanhSachHinhAnhUrl("https://pacs.clinic.local/dicom/study-998877");
+        chiDinh.setThoiGianTraKetQua(thoiGianTraVe);
 
-        assertEquals(101, order.getId());
-        assertEquals(202, order.getMaLuotKham());
-        assertEquals(303, order.getMaDichVu());
-        assertEquals(404, order.getMaBacSiChiDinh());
-        assertEquals(new BigDecimal("2.00"), order.getSoLuong());
-        assertEquals(new BigDecimal("250000.00"), order.getDonGia());
-        assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA, order.getTrangThai());
-        assertEquals("Chụp X-quang tim phổi thẳng: Không thấy thâm nhiễm phế trường", order.getKetQua());
-        assertEquals("Tim phổi bình thường", order.getKetLuan());
-        assertEquals(orderTime, order.getThoiGianChiDinh());
-        assertEquals(performTime, order.getThoiGianThucHien());
+        assertEquals(101, chiDinh.getId());
+        assertEquals(202, chiDinh.getMaLuotKham());
+        assertEquals(303, chiDinh.getMaDichVu());
+        assertEquals(404, chiDinh.getMaBacSiChiDinh());
+        assertEquals(new BigDecimal("2.00"), chiDinh.getSoLuong());
+        assertEquals(new BigDecimal("250000.00"), chiDinh.getDonGia());
+        assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA, chiDinh.getTrangThai());
+        assertEquals("Chụp X-quang tim phổi thẳng: Không thấy thâm nhiễm phế trường", chiDinh.getKetQua());
+        assertEquals("Tim phổi bình thường", chiDinh.getKetLuan());
+        assertEquals(thoiGianChiDinh, chiDinh.getThoiGianChiDinh());
+        assertEquals(thoiDiemThucHien, chiDinh.getThoiGianThucHien());
 
-        assertEquals(14, order.getMaPhongThucHien());
-        assertEquals(88, order.getBacSiThucHien());
-        assertEquals("https://pacs.clinic.local/dicom/study-998877", order.getDanhSachHinhAnhUrl());
-        assertEquals(returnTime, order.getThoiGianTraKetQua());
+        assertEquals(14, chiDinh.getMaPhongThucHien());
+        assertEquals(88, chiDinh.getBacSiThucHien());
+        assertEquals("https://pacs.clinic.local/dicom/study-998877", chiDinh.getDanhSachHinhAnhUrl());
+        assertEquals(thoiGianTraVe, chiDinh.getThoiGianTraKetQua());
     }
 
     @Test
     @DisplayName("Should accept nullable values for optional diagnostic reporting fields")
     void allowsNullableOptionalFields() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
 
-        order.setKetQua(null);
-        order.setKetLuan(null);
-        order.setThoiGianThucHien(null);
-        order.setMaPhongThucHien(null);
-        order.setBacSiThucHien(null);
-        order.setDanhSachHinhAnhUrl(null);
-        order.setThoiGianTraKetQua(null);
+        chiDinh.setKetQua(null);
+        chiDinh.setKetLuan(null);
+        chiDinh.setThoiGianThucHien(null);
+        chiDinh.setMaPhongThucHien(null);
+        chiDinh.setBacSiThucHien(null);
+        chiDinh.setDanhSachHinhAnhUrl(null);
+        chiDinh.setThoiGianTraKetQua(null);
 
-        assertNull(order.getKetQua());
-        assertNull(order.getKetLuan());
-        assertNull(order.getThoiGianThucHien());
-        assertNull(order.getMaPhongThucHien());
-        assertNull(order.getBacSiThucHien());
-        assertNull(order.getDanhSachHinhAnhUrl());
-        assertNull(order.getThoiGianTraKetQua());
+        assertNull(chiDinh.getKetQua());
+        assertNull(chiDinh.getKetLuan());
+        assertNull(chiDinh.getThoiGianThucHien());
+        assertNull(chiDinh.getMaPhongThucHien());
+        assertNull(chiDinh.getBacSiThucHien());
+        assertNull(chiDinh.getDanhSachHinhAnhUrl());
+        assertNull(chiDinh.getThoiGianTraKetQua());
     }
 
     @Test
     @DisplayName("Should maintain navigation references to LuotKham and DanhMucDichVu")
     void associatesWithVisitAndServiceCatalogEntities() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        LuotKham visit = new LuotKham();
-        DanhMucDichVu serviceCatalog = new DanhMucDichVu();
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        LuotKham luotKham = new LuotKham();
+        DanhMucDichVu dichVuDanhMuc = new DanhMucDichVu();
 
-        order.setLuotKham(visit);
-        order.setDanhMucDichVu(serviceCatalog);
+        chiDinh.setLuotKham(luotKham);
+        chiDinh.setDanhMucDichVu(dichVuDanhMuc);
 
-        assertSame(visit, order.getLuotKham());
-        assertSame(serviceCatalog, order.getDanhMucDichVu());
+        assertSame(luotKham, chiDinh.getLuotKham());
+        assertSame(dichVuDanhMuc, chiDinh.getDanhMucDichVu());
 
-        order.setLuotKham(null);
-        order.setDanhMucDichVu(null);
-        assertNull(order.getLuotKham());
-        assertNull(order.getDanhMucDichVu());
+        chiDinh.setLuotKham(null);
+        chiDinh.setDanhMucDichVu(null);
+        assertNull(chiDinh.getLuotKham());
+        assertNull(chiDinh.getDanhMucDichVu());
     }
 
     @ParameterizedTest(name = "TrangThaiChiDinhDichVu {0} should be set and retrieved accurately")
     @EnumSource(TrangThaiChiDinhDichVu.class)
     @DisplayName("Should transition cleanly between all allowed order lifecycle states")
     void supportsAllStateTransitions(TrangThaiChiDinhDichVu targetState) {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setTrangThai(targetState);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setTrangThai(targetState);
 
-        assertEquals(targetState, order.getTrangThai());
+        assertEquals(targetState, chiDinh.getTrangThai());
         assertTrue(targetState.getValue() >= 1 && targetState.getValue() <= TrangThaiChiDinhDichVu.values().length);
         assertNotNull(targetState.getDescription());
         assertEquals(targetState, TrangThaiChiDinhDichVu.fromValue(targetState.getValue()));
@@ -160,70 +160,70 @@ class ChiDinhDichVuTest {
     @Test
     @DisplayName("Should support BaseEntity update, soft delete, and restore lifecycles with validation")
     void supportsBaseEntityLifecycleAndActorValidation() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
 
-        order.setVersion(3L);
-        assertEquals(3L, order.getVersion());
+        chiDinh.setVersion(3L);
+        assertEquals(3L, chiDinh.getVersion());
 
-        order.setCreatedBy(10);
-        assertEquals(10, order.getCreatedBy());
-        assertThrows(IllegalArgumentException.class, () -> order.setCreatedBy(0));
-        assertThrows(IllegalArgumentException.class, () -> order.setCreatedBy(-5));
+        chiDinh.setCreatedBy(10);
+        assertEquals(10, chiDinh.getCreatedBy());
+        assertThrows(IllegalArgumentException.class, () -> chiDinh.setCreatedBy(0));
+        assertThrows(IllegalArgumentException.class, () -> chiDinh.setCreatedBy(-5));
 
-        order.markAsUpdated(15);
-        assertEquals(15, order.getUpdatedBy());
-        assertNotNull(order.getUpdatedAt());
-        assertThrows(IllegalArgumentException.class, () -> order.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> order.markAsUpdated(-1));
+        chiDinh.markAsUpdated(15);
+        assertEquals(15, chiDinh.getUpdatedBy());
+        assertNotNull(chiDinh.getUpdatedAt());
+        assertThrows(IllegalArgumentException.class, () -> chiDinh.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> chiDinh.markAsUpdated(-1));
 
-        order.setUpdatedBy(20);
-        assertEquals(20, order.getUpdatedBy());
-        assertThrows(IllegalArgumentException.class, () -> order.setUpdatedBy(-3));
+        chiDinh.setUpdatedBy(20);
+        assertEquals(20, chiDinh.getUpdatedBy());
+        assertThrows(IllegalArgumentException.class, () -> chiDinh.setUpdatedBy(-3));
 
-        order.softDelete(25);
-        assertTrue(order.isDeleted());
-        assertEquals(25, order.getDeletedBy());
-        assertNotNull(order.getDeletedAt());
-        assertThrows(IllegalArgumentException.class, () -> order.softDelete(0));
-        assertThrows(IllegalArgumentException.class, () -> order.softDelete(-2));
+        chiDinh.softDelete(25);
+        assertTrue(chiDinh.isDeleted());
+        assertEquals(25, chiDinh.getDeletedBy());
+        assertNotNull(chiDinh.getDeletedAt());
+        assertThrows(IllegalArgumentException.class, () -> chiDinh.softDelete(0));
+        assertThrows(IllegalArgumentException.class, () -> chiDinh.softDelete(-2));
 
         // Xóa mềm thực thể đã bị xóa không làm thay đổi thêm trạng thái.
-        order.softDelete(99);
-        assertEquals(25, order.getDeletedBy());
+        chiDinh.softDelete(99);
+        assertEquals(25, chiDinh.getDeletedBy());
 
-        order.restore();
-        assertFalse(order.isDeleted());
-        assertNull(order.getDeletedAt());
-        assertNull(order.getDeletedBy());
+        chiDinh.restore();
+        assertFalse(chiDinh.isDeleted());
+        assertNull(chiDinh.getDeletedAt());
+        assertNull(chiDinh.getDeletedBy());
 
         // Khôi phục thực thể chưa bị xóa không làm thay đổi trạng thái.
-        order.restore();
-        assertFalse(order.isDeleted());
+        chiDinh.restore();
+        assertFalse(chiDinh.isDeleted());
     }
 
     @Test
     @DisplayName("Should manage domain events lifecycle correctly")
     void managesDomainEventsHub() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        IMienNghiepVuSuKien event1 = new TestDomainEvent();
-        IMienNghiepVuSuKien event2 = new TestDomainEvent();
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        IMienNghiepVuSuKien suKien1 = new TestDomainEvent();
+        IMienNghiepVuSuKien suKien2 = new TestDomainEvent();
 
-        assertThrows(NullPointerException.class, () -> order.registerDomainEvent(null));
+        assertThrows(NullPointerException.class, () -> chiDinh.registerDomainEvent(null));
 
-        order.registerDomainEvent(event1);
-        order.registerDomainEvent(event2);
+        chiDinh.registerDomainEvent(suKien1);
+        chiDinh.registerDomainEvent(suKien2);
 
-        List<IMienNghiepVuSuKien> events = order.getDomainEvents();
-        assertEquals(2, events.size());
-        assertThrows(UnsupportedOperationException.class, () -> events.add(new TestDomainEvent()));
+        List<IMienNghiepVuSuKien> cacSuKien = chiDinh.getDomainEvents();
+        assertEquals(2, cacSuKien.size());
+        assertThrows(UnsupportedOperationException.class, () -> cacSuKien.add(new TestDomainEvent()));
 
-        List<IMienNghiepVuSuKien> pulled = order.pullDomainEvents();
+        List<IMienNghiepVuSuKien> pulled = chiDinh.pullDomainEvents();
         assertEquals(2, pulled.size());
-        assertTrue(order.getDomainEvents().isEmpty());
+        assertTrue(chiDinh.getDomainEvents().isEmpty());
 
-        order.registerDomainEvent(event1);
-        order.clearDomainEvents();
-        assertTrue(order.getDomainEvents().isEmpty());
+        chiDinh.registerDomainEvent(suKien1);
+        chiDinh.clearDomainEvents();
+        assertTrue(chiDinh.getDomainEvents().isEmpty());
     }
 
     private static class TestDomainEvent extends TruuTuongMienNghiepVuSuKien {}
@@ -231,22 +231,22 @@ class ChiDinhDichVuTest {
     @Test
     @DisplayName("Should satisfy identity-based equality and hash code semantics")
     void respectsEqualsAndHashCodeContracts() {
-        ChiDinhDichVu order1 = new ChiDinhDichVu();
-        ChiDinhDichVu order2 = new ChiDinhDichVu();
+        ChiDinhDichVu chiDinh1 = new ChiDinhDichVu();
+        ChiDinhDichVu chiDinh2 = new ChiDinhDichVu();
 
         // Các ID `null` không bằng nhau.
-        assertNotEquals(order1, order2);
+        assertNotEquals(chiDinh1, chiDinh2);
 
-        order1.setId(500);
-        order2.setId(500);
-        assertEquals(order1, order2);
-        assertEquals(order1.hashCode(), order2.hashCode());
+        chiDinh1.setId(500);
+        chiDinh2.setId(500);
+        assertEquals(chiDinh1, chiDinh2);
+        assertEquals(chiDinh1.hashCode(), chiDinh2.hashCode());
 
-        order2.setId(600);
-        assertNotEquals(order1, order2);
+        chiDinh2.setId(600);
+        assertNotEquals(chiDinh1, chiDinh2);
 
-        assertEquals(order1, order1);
-        assertNotEquals(order1, null);
-        assertNotEquals(order1, new Object());
+        assertEquals(chiDinh1, chiDinh1);
+        assertNotEquals(chiDinh1, null);
+        assertNotEquals(chiDinh1, new Object());
     }
 }

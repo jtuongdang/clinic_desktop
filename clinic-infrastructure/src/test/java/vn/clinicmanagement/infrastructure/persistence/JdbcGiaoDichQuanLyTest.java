@@ -19,188 +19,188 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JdbcGiaoDichQuanLyTest {
     @Test
     void commitsSuccessfulResultWithoutRollback() {
-        SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
+        SyntheticConnection tongHop = new SyntheticConnection();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(tongHop);
 
-        KetQua<String> result = transactions.inTransaction(() -> KetQua.success("synthetic-success"));
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> KetQua.success("synthetic-success"));
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, synthetic.commits);
-        assertEquals(0, synthetic.rollbacks);
-        assertEquals(1, synthetic.closes);
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, tongHop.soLanXacNhan);
+        assertEquals(0, tongHop.soLanHoanTac);
+        assertEquals(1, tongHop.soLanDong);
     }
 
     @Test
     void rollsBackFailedResult() {
-        SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
+        SyntheticConnection tongHop = new SyntheticConnection();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(tongHop);
 
-        KetQua<String> result = transactions.inTransaction(
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(
                 () -> KetQua.failure("SYNTHETIC_FAILURE", "Synthetic operation failure"));
 
-        assertTrue(result.isFailure());
-        assertEquals("SYNTHETIC_FAILURE", result.getError().orElseThrow().code());
-        assertEquals(0, synthetic.commits);
-        assertEquals(1, synthetic.rollbacks);
+        assertTrue(ketQua.isFailure());
+        assertEquals("SYNTHETIC_FAILURE", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, tongHop.soLanXacNhan);
+        assertEquals(1, tongHop.soLanHoanTac);
     }
 
     @Test
     void rollsBackNullResultAndReturnsFailure() {
-        SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
+        SyntheticConnection tongHop = new SyntheticConnection();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(tongHop);
 
-        KetQua<String> result = transactions.inTransaction(() -> null);
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> null);
 
-        assertTrue(result.isFailure());
-        assertEquals("TRANSACTION_FAILED", result.getError().orElseThrow().code());
-        assertEquals(0, synthetic.commits);
-        assertEquals(1, synthetic.rollbacks);
+        assertTrue(ketQua.isFailure());
+        assertEquals("TRANSACTION_FAILED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, tongHop.soLanXacNhan);
+        assertEquals(1, tongHop.soLanHoanTac);
     }
 
     @Test
     void rollsBackOuterRuntimeFailureAndReturnsSafeFailure() {
-        SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
-        JdbcConnectionProvider provider = new JdbcConnectionProvider(transactions);
+        SyntheticConnection tongHop = new SyntheticConnection();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(tongHop);
+        JdbcConnectionProvider nhaCungCap = new JdbcConnectionProvider(quanLyGiaoDich);
 
-        KetQua<String> result = transactions.inTransaction(() -> {
-            assertTrue(provider.isTransactionActive());
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> {
+            assertTrue(nhaCungCap.isTransactionActive());
             throw new IllegalStateException("Synthetic runtime detail");
         });
 
-        assertTrue(result.isFailure());
-        assertEquals("TRANSACTION_FAILED", result.getError().orElseThrow().code());
-        assertFalse(result.getError().orElseThrow().message().contains("Synthetic runtime detail"));
-        assertEquals(1, synthetic.rollbacks);
-        assertEquals(0, synthetic.commits);
-        assertEquals(1, synthetic.closes);
-        assertNull(transactions.currentConnection());
-        assertFalse(provider.isTransactionActive());
+        assertTrue(ketQua.isFailure());
+        assertEquals("TRANSACTION_FAILED", ketQua.getError().orElseThrow().ma());
+        assertFalse(ketQua.getError().orElseThrow().thongDiep().contains("Synthetic runtime detail"));
+        assertEquals(1, tongHop.soLanHoanTac);
+        assertEquals(0, tongHop.soLanXacNhan);
+        assertEquals(1, tongHop.soLanDong);
+        assertNull(quanLyGiaoDich.currentConnection());
+        assertFalse(nhaCungCap.isTransactionActive());
     }
 
     @Test
     void returnsSafeFailureAndCleansUpWhenRollbackThrowsSqlException() {
-        SyntheticConnection synthetic = new SyntheticConnection(false, true);
-        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
-        JdbcConnectionProvider provider = new JdbcConnectionProvider(transactions);
+        SyntheticConnection tongHop = new SyntheticConnection(false, true);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(tongHop);
+        JdbcConnectionProvider nhaCungCap = new JdbcConnectionProvider(quanLyGiaoDich);
 
-        KetQua<String> result = transactions.inTransaction(() -> {
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> {
             throw new IllegalStateException("Synthetic runtime detail");
         });
 
-        assertTrue(result.isFailure());
-        assertEquals("TRANSACTION_FAILED", result.getError().orElseThrow().code());
-        assertFalse(result.getError().orElseThrow().message().contains("Synthetic runtime detail"));
-        assertFalse(result.getError().orElseThrow().message().contains("Synthetic rollback detail"));
-        assertEquals(1, synthetic.rollbacks);
-        assertEquals(0, synthetic.commits);
-        assertEquals(1, synthetic.closes);
-        assertNull(transactions.currentConnection());
-        assertFalse(provider.isTransactionActive());
+        assertTrue(ketQua.isFailure());
+        assertEquals("TRANSACTION_FAILED", ketQua.getError().orElseThrow().ma());
+        assertFalse(ketQua.getError().orElseThrow().thongDiep().contains("Synthetic runtime detail"));
+        assertFalse(ketQua.getError().orElseThrow().thongDiep().contains("Synthetic rollback detail"));
+        assertEquals(1, tongHop.soLanHoanTac);
+        assertEquals(0, tongHop.soLanXacNhan);
+        assertEquals(1, tongHop.soLanDong);
+        assertNull(quanLyGiaoDich.currentConnection());
+        assertFalse(nhaCungCap.isTransactionActive());
     }
 
     @Test
     void rollsBackWhenNestedFailureIsIgnoredBySuccessfulOuterOperation() {
-        SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
+        SyntheticConnection tongHop = new SyntheticConnection();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(tongHop);
 
-        KetQua<String> result = transactions.inTransaction(() -> {
-            transactions.inTransaction(
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> {
+            quanLyGiaoDich.inTransaction(
                     () -> KetQua.failure("NESTED_FAILURE", "Synthetic nested operation failure"));
             return KetQua.success("synthetic-outer-success");
         });
 
-        assertTrue(result.isFailure());
-        assertEquals("TRANSACTION_ROLLBACK_ONLY", result.getError().orElseThrow().code());
-        assertEquals(0, synthetic.commits);
-        assertEquals(1, synthetic.rollbacks);
+        assertTrue(ketQua.isFailure());
+        assertEquals("TRANSACTION_ROLLBACK_ONLY", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, tongHop.soLanXacNhan);
+        assertEquals(1, tongHop.soLanHoanTac);
     }
 
     @Test
     void marksTransactionRollbackOnlyAfterNestedRuntimeFailure() {
-        SyntheticConnection synthetic = new SyntheticConnection();
-        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
+        SyntheticConnection tongHop = new SyntheticConnection();
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(tongHop);
 
-        KetQua<String> result = transactions.inTransaction(() -> {
-            KetQua<String> nested = transactions.inTransaction(() -> {
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> {
+            KetQua<String> nested = quanLyGiaoDich.inTransaction(() -> {
                 throw new IllegalStateException("Synthetic nested failure");
             });
             assertTrue(nested.isFailure());
             return KetQua.success("synthetic-outer-success");
         });
 
-        assertTrue(result.isFailure());
-        assertEquals("TRANSACTION_ROLLBACK_ONLY", result.getError().orElseThrow().code());
-        assertEquals(0, synthetic.commits);
-        assertEquals(1, synthetic.rollbacks);
+        assertTrue(ketQua.isFailure());
+        assertEquals("TRANSACTION_ROLLBACK_ONLY", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, tongHop.soLanXacNhan);
+        assertEquals(1, tongHop.soLanHoanTac);
     }
 
     @Test
     void clearsConnectionAndUnitOfWorkStateBetweenSequentialTransactions() {
-        SyntheticConnection first = new SyntheticConnection();
-        SyntheticConnection second = new SyntheticConnection();
-        AtomicInteger connectionIndex = new AtomicInteger();
-        List<SyntheticConnection> connections = List.of(first, second);
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy(() -> connections.get(connectionIndex.getAndIncrement()).connection);
-        JdbcConnectionProvider provider = new JdbcConnectionProvider(transactions);
+        SyntheticConnection dauTien = new SyntheticConnection();
+        SyntheticConnection thuHai = new SyntheticConnection();
+        AtomicInteger chiSoKetNoi = new AtomicInteger();
+        List<SyntheticConnection> nguonKetNoi = List.of(dauTien, thuHai);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy(() -> nguonKetNoi.get(chiSoKetNoi.getAndIncrement()).ketNoiThanhVien);
+        JdbcConnectionProvider nhaCungCap = new JdbcConnectionProvider(quanLyGiaoDich);
 
-        KetQua<String> firstResult = transactions.inTransaction(() -> {
-            assertTrue(provider.isTransactionActive());
-            try (JdbcConnectionProvider.Lease lease = provider.acquire()) {
-                assertSame(first.connection, lease.connection());
+        KetQua<String> ketQuaDauTien = quanLyGiaoDich.inTransaction(() -> {
+            assertTrue(nhaCungCap.isTransactionActive());
+            try (JdbcConnectionProvider.Lease phienMuonKetNoi = nhaCungCap.acquire()) {
+                assertSame(dauTien.ketNoiThanhVien, phienMuonKetNoi.connection());
             } catch (SQLException exception) {
                 throw new AssertionError(exception);
             }
             return KetQua.success("synthetic-first");
         });
-        assertTrue(firstResult.isSuccess());
-        assertFalse(provider.isTransactionActive());
+        assertTrue(ketQuaDauTien.isSuccess());
+        assertFalse(nhaCungCap.isTransactionActive());
 
-        KetQua<String> secondResult = transactions.inTransaction(() -> {
-            assertTrue(provider.isTransactionActive());
-            try (JdbcConnectionProvider.Lease lease = provider.acquire()) {
-                assertSame(second.connection, lease.connection());
+        KetQua<String> ketQuaThuHai = quanLyGiaoDich.inTransaction(() -> {
+            assertTrue(nhaCungCap.isTransactionActive());
+            try (JdbcConnectionProvider.Lease phienMuonKetNoi = nhaCungCap.acquire()) {
+                assertSame(thuHai.ketNoiThanhVien, phienMuonKetNoi.connection());
             } catch (SQLException exception) {
                 throw new AssertionError(exception);
             }
             return KetQua.success("synthetic-second");
         });
 
-        assertTrue(secondResult.isSuccess());
-        assertFalse(provider.isTransactionActive());
-        assertNotSame(first.connection, second.connection);
-        assertEquals(1, first.commits);
-        assertEquals(1, second.commits);
+        assertTrue(ketQuaThuHai.isSuccess());
+        assertFalse(nhaCungCap.isTransactionActive());
+        assertNotSame(dauTien.ketNoiThanhVien, thuHai.ketNoiThanhVien);
+        assertEquals(1, dauTien.soLanXacNhan);
+        assertEquals(1, thuHai.soLanXacNhan);
     }
 
     @Test
     void returnsSafeFailureAndCleansUpWhenConnectionSetupThrowsSqlException() {
-        SyntheticConnection synthetic = new SyntheticConnection(true);
-        JdbcGiaoDichQuanLy transactions = transactionManager(synthetic);
+        SyntheticConnection tongHop = new SyntheticConnection(true);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(tongHop);
 
-        KetQua<String> result = transactions.inTransaction(() -> KetQua.success("unused"));
+        KetQua<String> ketQua = quanLyGiaoDich.inTransaction(() -> KetQua.success("unused"));
 
-        assertTrue(result.isFailure());
-        assertEquals("TRANSACTION_FAILED", result.getError().orElseThrow().code());
-        assertFalse(result.getError().orElseThrow().message().contains("Synthetic SQL detail"));
-        assertEquals(0, synthetic.commits);
-        assertEquals(0, synthetic.rollbacks);
-        assertEquals(1, synthetic.closes);
-        assertNull(transactions.currentConnection());
+        assertTrue(ketQua.isFailure());
+        assertEquals("TRANSACTION_FAILED", ketQua.getError().orElseThrow().ma());
+        assertFalse(ketQua.getError().orElseThrow().thongDiep().contains("Synthetic SQL detail"));
+        assertEquals(0, tongHop.soLanXacNhan);
+        assertEquals(0, tongHop.soLanHoanTac);
+        assertEquals(1, tongHop.soLanDong);
+        assertNull(quanLyGiaoDich.currentConnection());
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
             SyntheticConnection synthetic) {
-        return new JdbcGiaoDichQuanLy(() -> synthetic.connection);
+        return new JdbcGiaoDichQuanLy(() -> synthetic.ketNoiThanhVien);
     }
 
     private static final class SyntheticConnection {
-        private final Connection connection;
-        private final boolean failOnAutoCommit;
-        private final boolean failOnRollback;
-        private int commits;
-        private int rollbacks;
-        private int closes;
+        private final Connection ketNoiThanhVien;
+        private final boolean thatBaiBatTuDongXacNhanGiaoDich;
+        private final boolean thatBaiBatHoanTac;
+        private int soLanXacNhan;
+        private int soLanHoanTac;
+        private int soLanDong;
 
         private SyntheticConnection() {
             this(false, false);
@@ -211,34 +211,34 @@ class JdbcGiaoDichQuanLyTest {
         }
 
         private SyntheticConnection(boolean failOnAutoCommit, boolean failOnRollback) {
-            this.failOnAutoCommit = failOnAutoCommit;
-            this.failOnRollback = failOnRollback;
-            connection = (Connection) Proxy.newProxyInstance(
+            this.thatBaiBatTuDongXacNhanGiaoDich = failOnAutoCommit;
+            this.thatBaiBatHoanTac = failOnRollback;
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setAutoCommit" -> {
-                            if (this.failOnAutoCommit) {
+                            if (this.thatBaiBatTuDongXacNhanGiaoDich) {
                                 throw new SQLException("Synthetic SQL detail");
                             }
                             yield null;
                         }
                         case "commit" -> {
-                            commits++;
+                            soLanXacNhan++;
                             yield null;
                         }
                         case "rollback" -> {
-                            rollbacks++;
-                            if (this.failOnRollback) {
+                            soLanHoanTac++;
+                            if (this.thatBaiBatHoanTac) {
                                 throw new SQLException("Synthetic rollback detail");
                             }
                             yield null;
                         }
                         case "close" -> {
-                            closes++;
+                            soLanDong++;
                             yield null;
                         }
-                        case "isClosed" -> closes > 0;
+                        case "isClosed" -> soLanDong > 0;
                         case "toString" -> "SyntheticConnection";
                         case "hashCode" -> System.identityHashCode(proxy);
                         case "equals" -> proxy == args[0];

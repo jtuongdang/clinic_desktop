@@ -12,29 +12,29 @@ class LuotKhamRepositorySQLTest {
     @Test void readWriteRollback() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(Boolean.getBoolean("clinic.examination.sql"),
                 "Bật clinic.examination.sql để chạy với SQL Server đã chuẩn bị dữ liệu.");
-        try (Connection connection = SqlConnection.getConnection()) {
-            connection.setAutoCommit(false);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
             int id;
-            try (var statement = connection.createStatement();
-                 var result = statement.executeQuery("SELECT TOP 1 id FROM LuotKham WHERE isDeleted=0 AND id>0 ORDER BY id DESC")) {
-                assertTrue(result.next()); id = result.getInt(1);
+            try (var cauLenh = ketNoi.createStatement();
+                 var ketQua = cauLenh.executeQuery("SELECT TOP 1 id FROM LuotKham WHERE isDeleted=0 AND id>0 ORDER BY id DESC")) {
+                assertTrue(ketQua.next()); id = ketQua.getInt(1);
             }
-            var transactions = new JdbcGiaoDichQuanLy();
-            Field field = JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection");
-            field.setAccessible(true);
-            @SuppressWarnings("unchecked") ThreadLocal<Connection> current = (ThreadLocal<Connection>) field.get(transactions);
-            current.set(connection);
+            var quanLyGiaoDich = new JdbcGiaoDichQuanLy();
+            Field truong = JdbcGiaoDichQuanLy.class.getDeclaredField("hienTaiKetNoi");
+            truong.setAccessible(true);
+            @SuppressWarnings("unchecked") ThreadLocal<Connection> hienTai = (ThreadLocal<Connection>) truong.get(quanLyGiaoDich);
+            hienTai.set(ketNoi);
             try {
-                var repo = new LuotKhamRepository(new JdbcConnectionProvider(transactions));
-                var visit = repo.getById(id).orElseThrow();
-                String original = visit.getQuaTrinhBenhLy();
-                String marker = "ROLLBACK-" + UUID.randomUUID();
-                visit.setQuaTrinhBenhLy(marker);
-                repo.update(visit);
-                assertEquals(marker, repo.getById(id).orElseThrow().getQuaTrinhBenhLy());
-                connection.rollback();
-                assertEquals(original, repo.getById(id).orElseThrow().getQuaTrinhBenhLy());
-            } finally { connection.rollback(); current.remove(); }
+                var khoLuuTru = new LuotKhamRepository(new JdbcConnectionProvider(quanLyGiaoDich));
+                var luotKham = khoLuuTru.getById(id).orElseThrow();
+                String banGoc = luotKham.getQuaTrinhBenhLy();
+                String dauDanhDau = "ROLLBACK-" + UUID.randomUUID();
+                luotKham.setQuaTrinhBenhLy(dauDanhDau);
+                khoLuuTru.update(luotKham);
+                assertEquals(dauDanhDau, khoLuuTru.getById(id).orElseThrow().getQuaTrinhBenhLy());
+                ketNoi.rollback();
+                assertEquals(banGoc, khoLuuTru.getById(id).orElseThrow().getQuaTrinhBenhLy());
+            } finally { ketNoi.rollback(); hienTai.remove(); }
         }
     }
 }

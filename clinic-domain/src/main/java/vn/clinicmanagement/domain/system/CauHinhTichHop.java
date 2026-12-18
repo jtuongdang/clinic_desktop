@@ -3,19 +3,19 @@ import vn.clinicmanagement.domain.common.BaseEntity;
 
 public class CauHinhTichHop extends BaseEntity<Integer> {
     private String maDichVuTichHop = "";
-    private String endpoint = "";
-    private String apiKey;
-    private String secretKey;
+    private String diemKetNoi = "";
+    private String khoaApi;
+    private String khoaBiMat;
     private boolean hoatDong = true;
     public CauHinhTichHop() {}
     public String getMaDichVuTichHop() { return maDichVuTichHop; }
     public void setMaDichVuTichHop(String maDichVuTichHop) { this.maDichVuTichHop = maDichVuTichHop; }
-    public String getEndpoint() { return endpoint; }
-    public void setEndpoint(String endpoint) { this.endpoint = endpoint; }
-    public String getApiKey() { return apiKey; }
-    public void setApiKey(String apiKey) { this.apiKey = apiKey; }
-    public String getSecretKey() { return secretKey; }
-    public void setSecretKey(String secretKey) { this.secretKey = secretKey; }
+    public String getEndpoint() { return diemKetNoi; }
+    public void setEndpoint(String endpoint) { this.diemKetNoi = endpoint; }
+    public String getApiKey() { return khoaApi; }
+    public void setApiKey(String apiKey) { this.khoaApi = apiKey; }
+    public String getSecretKey() { return khoaBiMat; }
+    public void setSecretKey(String secretKey) { this.khoaBiMat = secretKey; }
     public boolean isHoatDong() { return hoatDong; }
     public void setHoatDong(boolean hoatDong) { this.hoatDong = hoatDong; }
 }

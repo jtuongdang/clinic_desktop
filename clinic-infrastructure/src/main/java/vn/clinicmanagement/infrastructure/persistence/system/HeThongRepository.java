@@ -19,10 +19,10 @@ import java.util.List;
 import java.util.Optional;
 
 public final class HeThongRepository implements IHeThongRepository {
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public HeThongRepository(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     @Override
@@ -30,30 +30,30 @@ public final class HeThongRepository implements IHeThongRepository {
         String sql = "SELECT id, maVaiTro, phanHe, hanhDong, phamViDuLieu, duocPhep, "
                 + "version, createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy "
                 + "FROM MaTranPhanQuyen WHERE maVaiTro=? AND isDeleted=0";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement statement = lease.connection().prepareStatement(sql)) {
-            statement.setInt(1, roleId);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                List<MaTranPhanQuyen> matrix = new ArrayList<>();
-                while (resultSet.next()) {
-                    MaTranPhanQuyen permission = new MaTranPhanQuyen();
-                    permission.setId(resultSet.getInt("id"));
-                    permission.setMaVaiTro(resultSet.getInt("maVaiTro"));
-                    permission.setPhanHe(resultSet.getString("phanHe"));
-                    permission.setHanhDong(HanhDongQuyen.valueOf(resultSet.getString("hanhDong")));
-                    permission.setPhamViDuLieu(PhamViDuLieu.valueOf(resultSet.getString("phamViDuLieu")));
-                    permission.setDuocPhep(resultSet.getBoolean("duocPhep"));
-                    permission.setVersion(resultSet.getLong("version"));
-                    permission.setCreatedAt(localDateTime(resultSet, "createdAt"));
-                    permission.setCreatedBy((Integer) resultSet.getObject("createdBy"));
-                    permission.setUpdatedAt(localDateTime(resultSet, "updatedAt"));
-                    permission.setUpdatedBy((Integer) resultSet.getObject("updatedBy"));
-                    permission.setDeleted(resultSet.getBoolean("isDeleted"));
-                    permission.setDeletedAt(localDateTime(resultSet, "deletedAt"));
-                    permission.setDeletedBy((Integer) resultSet.getObject("deletedBy"));
-                    matrix.add(permission);
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement cauLenh = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            cauLenh.setInt(1, roleId);
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                List<MaTranPhanQuyen> maTran = new ArrayList<>();
+                while (ketQuaTruyVan.next()) {
+                    MaTranPhanQuyen quyen = new MaTranPhanQuyen();
+                    quyen.setId(ketQuaTruyVan.getInt("id"));
+                    quyen.setMaVaiTro(ketQuaTruyVan.getInt("maVaiTro"));
+                    quyen.setPhanHe(ketQuaTruyVan.getString("phanHe"));
+                    quyen.setHanhDong(HanhDongQuyen.valueOf(ketQuaTruyVan.getString("hanhDong")));
+                    quyen.setPhamViDuLieu(PhamViDuLieu.valueOf(ketQuaTruyVan.getString("phamViDuLieu")));
+                    quyen.setDuocPhep(ketQuaTruyVan.getBoolean("duocPhep"));
+                    quyen.setVersion(ketQuaTruyVan.getLong("version"));
+                    quyen.setCreatedAt(localDateTime(ketQuaTruyVan, "createdAt"));
+                    quyen.setCreatedBy((Integer) ketQuaTruyVan.getObject("createdBy"));
+                    quyen.setUpdatedAt(localDateTime(ketQuaTruyVan, "updatedAt"));
+                    quyen.setUpdatedBy((Integer) ketQuaTruyVan.getObject("updatedBy"));
+                    quyen.setDeleted(ketQuaTruyVan.getBoolean("isDeleted"));
+                    quyen.setDeletedAt(localDateTime(ketQuaTruyVan, "deletedAt"));
+                    quyen.setDeletedBy((Integer) ketQuaTruyVan.getObject("deletedBy"));
+                    maTran.add(quyen);
                 }
-                return matrix;
+                return maTran;
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Lỗi truy cập ma trận phân quyền hệ thống.", ex);
@@ -61,18 +61,18 @@ public final class HeThongRepository implements IHeThongRepository {
     }
 
     private static LocalDateTime localDateTime(ResultSet resultSet, String column) throws SQLException {
-        Timestamp value = resultSet.getTimestamp(column);
-        return value == null ? null : value.toLocalDateTime();
+        Timestamp giaTri2 = resultSet.getTimestamp(column);
+        return giaTri2 == null ? null : giaTri2.toLocalDateTime();
     }
 
     @Override
     public Optional<String> getSystemParameterValue(String key) {
         String sql = "SELECT giaTri FROM ThamSoHeThong WHERE maThamSo=? AND isDeleted=0";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement statement = lease.connection().prepareStatement(sql)) {
-            statement.setString(1, key);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                return resultSet.next() ? Optional.ofNullable(resultSet.getString("giaTri")) : Optional.empty();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement cauLenh = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            cauLenh.setString(1, key);
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                return ketQuaTruyVan.next() ? Optional.ofNullable(ketQuaTruyVan.getString("giaTri")) : Optional.empty();
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Lỗi truy cập tham số hệ thống.", ex);
@@ -83,23 +83,23 @@ public final class HeThongRepository implements IHeThongRepository {
     public List<ThamSoHeThong> getAllSystemParameters() {
         String sql = "SELECT id, maThamSo, tenThamSo, giaTri, moTa, version, createdAt, updatedAt "
                 + "FROM ThamSoHeThong WHERE isDeleted=0 ORDER BY maThamSo";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement statement = lease.connection().prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()) {
-            List<ThamSoHeThong> list = new ArrayList<>();
-            while (resultSet.next()) {
-                ThamSoHeThong item = new ThamSoHeThong();
-                item.setId(resultSet.getInt("id"));
-                item.setMaThamSo(resultSet.getString("maThamSo"));
-                item.setTenThamSo(resultSet.getString("tenThamSo"));
-                item.setGiaTri(resultSet.getString("giaTri"));
-                item.setMoTa(resultSet.getString("moTa"));
-                item.setVersion(resultSet.getLong("version"));
-                item.setCreatedAt(localDateTime(resultSet, "createdAt"));
-                item.setUpdatedAt(localDateTime(resultSet, "updatedAt"));
-                list.add(item);
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement cauLenh = phienMuonKetNoi.connection().prepareStatement(sql);
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+            List<ThamSoHeThong> danhSach = new ArrayList<>();
+            while (ketQuaTruyVan.next()) {
+                ThamSoHeThong phanTu = new ThamSoHeThong();
+                phanTu.setId(ketQuaTruyVan.getInt("id"));
+                phanTu.setMaThamSo(ketQuaTruyVan.getString("maThamSo"));
+                phanTu.setTenThamSo(ketQuaTruyVan.getString("tenThamSo"));
+                phanTu.setGiaTri(ketQuaTruyVan.getString("giaTri"));
+                phanTu.setMoTa(ketQuaTruyVan.getString("moTa"));
+                phanTu.setVersion(ketQuaTruyVan.getLong("version"));
+                phanTu.setCreatedAt(localDateTime(ketQuaTruyVan, "createdAt"));
+                phanTu.setUpdatedAt(localDateTime(ketQuaTruyVan, "updatedAt"));
+                danhSach.add(phanTu);
             }
-            return list;
+            return danhSach;
         } catch (SQLException ex) {
             throw new IllegalStateException("Lỗi truy cập danh sách tham số hệ thống.", ex);
         }
@@ -108,7 +108,7 @@ public final class HeThongRepository implements IHeThongRepository {
     @Override
     public void updateSystemParameter(String key, String value, Integer updatedBy) {
         String sql = "UPDATE ThamSoHeThong SET giaTri=?, updatedAt=GETDATE(), updatedBy=? WHERE maThamSo=? AND isDeleted=0";
-        JdbcTemplateHoTro.executeUpdate(connections, sql, statement -> {
+        JdbcTemplateHoTro.executeUpdate(nguonKetNoiThanhVien, sql, statement -> {
             statement.setString(1, value);
             StatementGanHoTro.setNullableInt(statement, 2, updatedBy);
             statement.setString(3, key);
@@ -119,7 +119,7 @@ public final class HeThongRepository implements IHeThongRepository {
     public Optional<String> getFacilityName(int facilityId) {
         if (facilityId <= 0) return Optional.empty();
         String sql = "SELECT tenCoSo FROM dbo.CoSo WHERE id=? AND isDeleted=0 AND hoatDong=1";
-        return JdbcTemplateHoTro.queryOne(connections, sql, statement -> statement.setInt(1, facilityId),
+        return JdbcTemplateHoTro.queryOne(nguonKetNoiThanhVien, sql, statement -> statement.setInt(1, facilityId),
                 resultSet -> resultSet.getString("tenCoSo"), "Lỗi truy cập tên cơ sở.");
     }
 
@@ -129,7 +129,7 @@ public final class HeThongRepository implements IHeThongRepository {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Tên cơ sở không được để trống.");
         String sql = "UPDATE dbo.CoSo SET tenCoSo=?, updatedAt=SYSDATETIME(), updatedBy=?, version=version+1 "
                 + "WHERE id=? AND isDeleted=0 AND hoatDong=1";
-        int updated = JdbcTemplateHoTro.executeUpdate(connections, sql, statement -> {
+        int updated = JdbcTemplateHoTro.executeUpdate(nguonKetNoiThanhVien, sql, statement -> {
             statement.setString(1, name.trim());
             StatementGanHoTro.setNullableInt(statement, 2, updatedBy);
             statement.setInt(3, facilityId);

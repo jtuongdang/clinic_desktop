@@ -16,38 +16,38 @@ import static org.junit.jupiter.api.Assertions.*;
 class DangNhapTacVuNenChanDoanLoiTest {
     @Test
     void unexpectedLoginWorkerFailureUsesSafeBoundedDiagnostic() {
-        Logger logger = Logger.getLogger(UngDungThatBaiChanDoanLoi.class.getName());
-        Level previousLevel = logger.getLevel();
-        boolean previousParentHandlers = logger.getUseParentHandlers();
-        List<String> diagnostics = new ArrayList<>();
-        Handler handler = new Handler() {
+        Logger boGhiNhatKy = Logger.getLogger(UngDungThatBaiChanDoanLoi.class.getName());
+        Level truocMuc = boGhiNhatKy.getLevel();
+        boolean truocChaCacBoXuLy = boGhiNhatKy.getUseParentHandlers();
+        List<String> chanDoan = new ArrayList<>();
+        Handler boXuLy = new Handler() {
             @Override public void publish(LogRecord record) {
-                diagnostics.add(record.getMessage());
+                chanDoan.add(record.getMessage());
             }
             @Override public void flush() {}
             @Override public void close() {}
         };
 
-        logger.setLevel(Level.ALL);
-        logger.setUseParentHandlers(false);
-        logger.addHandler(handler);
+        boGhiNhatKy.setLevel(Level.ALL);
+        boGhiNhatKy.setUseParentHandlers(false);
+        boGhiNhatKy.addHandler(boXuLy);
         try {
-            IllegalStateException failure = new IllegalStateException("SYNTHETIC_CREDENTIALS_AND_PAYLOAD");
-            MayTinhTacVuNenChanDoanLoi.logLoginAuthenticationFailure(failure);
-            MayTinhTacVuNenChanDoanLoi.logLoginSessionCompletionFailure(failure);
-            MayTinhTacVuNenChanDoanLoi.logDashboardReauthenticationFailure(failure);
+            IllegalStateException thatBai = new IllegalStateException("SYNTHETIC_CREDENTIALS_AND_PAYLOAD");
+            MayTinhTacVuNenChanDoanLoi.logLoginAuthenticationFailure(thatBai);
+            MayTinhTacVuNenChanDoanLoi.logLoginSessionCompletionFailure(thatBai);
+            MayTinhTacVuNenChanDoanLoi.logDashboardReauthenticationFailure(thatBai);
         } finally {
-            logger.removeHandler(handler);
-            logger.setLevel(previousLevel);
-            logger.setUseParentHandlers(previousParentHandlers);
+            boGhiNhatKy.removeHandler(boXuLy);
+            boGhiNhatKy.setLevel(truocMuc);
+            boGhiNhatKy.setUseParentHandlers(truocChaCacBoXuLy);
         }
 
-        assertEquals(3, diagnostics.size());
-        assertDiagnosticIsSafe(diagnostics.get(0), "DESKTOP_LOGIN_AUTHENTICATION",
+        assertEquals(3, chanDoan.size());
+        assertDiagnosticIsSafe(chanDoan.get(0), "DESKTOP_LOGIN_AUTHENTICATION",
                 "LOGIN_AUTHENTICATION_FAILED");
-        assertDiagnosticIsSafe(diagnostics.get(1), "DESKTOP_LOGIN_SESSION_COMPLETION",
+        assertDiagnosticIsSafe(chanDoan.get(1), "DESKTOP_LOGIN_SESSION_COMPLETION",
                 "LOGIN_SESSION_COMPLETION_FAILED");
-        assertDiagnosticIsSafe(diagnostics.get(2), "DESKTOP_DASHBOARD_REAUTHENTICATION",
+        assertDiagnosticIsSafe(chanDoan.get(2), "DESKTOP_DASHBOARD_REAUTHENTICATION",
                 "DASHBOARD_REAUTHENTICATION_FAILED");
     }
 

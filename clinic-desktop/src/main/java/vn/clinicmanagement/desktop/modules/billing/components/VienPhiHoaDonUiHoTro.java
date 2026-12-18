@@ -16,62 +16,62 @@ import java.text.DecimalFormat;
  * Bộ tiện ích tạo giao diện, bảng dữ liệu và biểu tượng vector cho màn hình Thu Ngân / Viện Phí.
  */
 public final class VienPhiHoaDonUiHoTro {
-    public static final Font CHU_MAU = UngDungPhongChu.BODY;
+    public static final Font CHU_MAU = UngDungPhongChu.THAN;
     public static final Color MAU_LUOI = new Color(214, 214, 214);
 
     private VienPhiHoaDonUiHoTro() {}
 
     // Tạo nhãn
     public static JLabel label(String text) {
-        JLabel l = new JLabel(text);
-        l.setFont(CHU_MAU);
-        l.setForeground(Color.BLACK);
-        return l;
+        JLabel lblThuNganVienPhiHoaDonThongTin = new JLabel(text);
+        lblThuNganVienPhiHoaDonThongTin.setFont(CHU_MAU);
+        lblThuNganVienPhiHoaDonThongTin.setForeground(Color.BLACK);
+        return lblThuNganVienPhiHoaDonThongTin;
     }
 
     // Xử lý tiền
     public static JLabel money(Color color) {
-        JLabel l = label("0đ");
-        l.setForeground(color);
-        return l;
+        JLabel lblThuNganVienPhiHoaDon0D = label("0đ");
+        lblThuNganVienPhiHoaDon0D.setForeground(color);
+        return lblThuNganVienPhiHoaDon0D;
     }
 
     // Xử lý chỉ số
-    public static JPanel metric(String title, JLabel value) {
-        JPanel p = new JPanel(new BorderLayout());
-        p.setOpaque(false);
-        p.add(label(title), BorderLayout.CENTER);
-        p.add(value, BorderLayout.EAST);
-        return p;
+    public static JPanel metric(String title, JLabel lblThuNganVienPhiHoaDonGiaTri) {
+        JPanel pnlThuNganVienPhiHoaDonKhung = new JPanel(new BorderLayout());
+        pnlThuNganVienPhiHoaDonKhung.setOpaque(false);
+        pnlThuNganVienPhiHoaDonKhung.add(label(title), BorderLayout.CENTER);
+        pnlThuNganVienPhiHoaDonKhung.add(lblThuNganVienPhiHoaDonGiaTri, BorderLayout.EAST);
+        return pnlThuNganVienPhiHoaDonKhung;
     }
 
     // Xử lý ô nhập ô
-    public static JPanel inputCell(String text, JComponent field) {
-        JPanel cell = new JPanel(new BorderLayout(6, 0));
-        cell.setOpaque(false);
-        cell.add(label(text), BorderLayout.WEST);
-        cell.add(field, BorderLayout.CENTER);
-        return cell;
+    public static JPanel inputCell(String text, JComponent cmpThuNganVienPhiHoaDonTruong) {
+        JPanel pnlThuNganVienPhiHoaDonKhung2 = new JPanel(new BorderLayout(6, 0));
+        pnlThuNganVienPhiHoaDonKhung2.setOpaque(false);
+        pnlThuNganVienPhiHoaDonKhung2.add(label(text), BorderLayout.WEST);
+        pnlThuNganVienPhiHoaDonKhung2.add(cmpThuNganVienPhiHoaDonTruong, BorderLayout.CENTER);
+        return pnlThuNganVienPhiHoaDonKhung2;
     }
 
     // Xử lý hộp chọn
     public static JComboBox<String> combo(String... choices) {
-        JComboBox<String> c = new JComboBox<>(choices);
-        c.setFont(CHU_MAU);
-        c.setBackground(Color.WHITE);
-        c.setUI(new javax.swing.plaf.basic.BasicComboBoxUI());
-        c.setBorder(new LineBorder(new Color(150, 150, 150)));
-        return c;
+        JComboBox<String> cmpThuNganVienPhiHoaDonDieuKhien = new JComboBox<>(choices);
+        cmpThuNganVienPhiHoaDonDieuKhien.setFont(CHU_MAU);
+        cmpThuNganVienPhiHoaDonDieuKhien.setBackground(Color.WHITE);
+        cmpThuNganVienPhiHoaDonDieuKhien.setUI(new javax.swing.plaf.basic.BasicComboBoxUI());
+        cmpThuNganVienPhiHoaDonDieuKhien.setBorder(new LineBorder(new Color(150, 150, 150)));
+        return cmpThuNganVienPhiHoaDonDieuKhien;
     }
 
     // Kiểm tra
     public static JCheckBox check(String title) {
-        JCheckBox c = new JCheckBox(title, true);
-        c.setFont(CHU_MAU);
-        c.setOpaque(false);
-        c.setIcon(new ThuNganBieuTuong("unchecked", 16));
-        c.setSelectedIcon(new ThuNganBieuTuong("checked", 16));
-        return c;
+        JCheckBox chkThuNganVienPhiHoaDonTuyChon = new JCheckBox(title, true);
+        chkThuNganVienPhiHoaDonTuyChon.setFont(CHU_MAU);
+        chkThuNganVienPhiHoaDonTuyChon.setOpaque(false);
+        chkThuNganVienPhiHoaDonTuyChon.setIcon(new ThuNganBieuTuong("unchecked", 16));
+        chkThuNganVienPhiHoaDonTuyChon.setSelectedIcon(new ThuNganBieuTuong("checked", 16));
+        return chkThuNganVienPhiHoaDonTuyChon;
     }
 
     // Đọc chỉ mô hình dữ liệu
@@ -87,35 +87,35 @@ public final class VienPhiHoaDonUiHoTro {
 
     // Xử lý design bảng
     public static CoKieuBang designTable(DefaultTableModel model) {
-        CoKieuBang table = new CoKieuBang(model) {
+        CoKieuBang cmpThuNganVienPhiHoaDonBang = new CoKieuBang(model) {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics graphics) {
                 super.paintComponent(graphics);
             }
         };
-        table.setFont(CHU_MAU);
-        table.setRowHeight(24);
-        table.setGridColor(MAU_LUOI);
-        table.setShowHorizontalLines(false);
-        table.setShowVerticalLines(false);
-        table.setBackground(Color.WHITE);
-        table.setFillsViewportHeight(true);
-        table.setIntercellSpacing(new Dimension(1, 1));
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getTableHeader().setPreferredSize(new Dimension(100, 26));
-        table.getTableHeader().setReorderingAllowed(false);
+        cmpThuNganVienPhiHoaDonBang.setFont(CHU_MAU);
+        cmpThuNganVienPhiHoaDonBang.setRowHeight(24);
+        cmpThuNganVienPhiHoaDonBang.setGridColor(MAU_LUOI);
+        cmpThuNganVienPhiHoaDonBang.setShowHorizontalLines(false);
+        cmpThuNganVienPhiHoaDonBang.setShowVerticalLines(false);
+        cmpThuNganVienPhiHoaDonBang.setBackground(Color.WHITE);
+        cmpThuNganVienPhiHoaDonBang.setFillsViewportHeight(true);
+        cmpThuNganVienPhiHoaDonBang.setIntercellSpacing(new Dimension(1, 1));
+        cmpThuNganVienPhiHoaDonBang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        cmpThuNganVienPhiHoaDonBang.getTableHeader().setPreferredSize(new Dimension(100, 26));
+        cmpThuNganVienPhiHoaDonBang.getTableHeader().setReorderingAllowed(false);
 
-        DefaultTableCellRenderer firstColumn = new DefaultTableCellRenderer();
-        firstColumn.setHorizontalAlignment(SwingConstants.LEFT);
-        table.getColumnModel().getColumn(0).setCellRenderer(firstColumn);
+        DefaultTableCellRenderer rdrThuNganVienPhiHoaDonDauTienCot = new DefaultTableCellRenderer();
+        rdrThuNganVienPhiHoaDonDauTienCot.setHorizontalAlignment(SwingConstants.LEFT);
+        cmpThuNganVienPhiHoaDonBang.getColumnModel().getColumn(0).setCellRenderer(rdrThuNganVienPhiHoaDonDauTienCot);
 
-        DefaultTableCellRenderer header = new DefaultTableCellRenderer() {
+        DefaultTableCellRenderer rdrThuNganVienPhiHoaDonTieuDe = new DefaultTableCellRenderer() {
             // Hiển thị nội dung từng ô trong bảng
             @Override
-            public Component getTableCellRendererComponent(JTable owner, Object value,
+            public Component getTableCellRendererComponent(JTable tblThuNganVienPhiHoaDonNguoiPhuTrach, Object value,
                                                            boolean selected, boolean focused, int row, int column) {
-                super.getTableCellRendererComponent(owner, value, selected, focused, row, column);
+                super.getTableCellRendererComponent(tblThuNganVienPhiHoaDonNguoiPhuTrach, value, selected, focused, row, column);
                 setHorizontalAlignment(column == 0 ? SwingConstants.LEFT : SwingConstants.CENTER);
                 setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createMatteBorder(0, 0, 1, 1, MAU_LUOI),
@@ -123,49 +123,49 @@ public final class VienPhiHoaDonUiHoTro {
                 return this;
             }
         };
-        header.setHorizontalAlignment(SwingConstants.CENTER);
-        header.setFont(UngDungPhongChu.BODY_BOLD);
-        header.setForeground(Color.BLACK);
-        header.setBackground(Color.WHITE);
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, MAU_LUOI));
-        table.getTableHeader().setDefaultRenderer(header);
-        return table;
+        rdrThuNganVienPhiHoaDonTieuDe.setHorizontalAlignment(SwingConstants.CENTER);
+        rdrThuNganVienPhiHoaDonTieuDe.setFont(UngDungPhongChu.THAN_DAM);
+        rdrThuNganVienPhiHoaDonTieuDe.setForeground(Color.BLACK);
+        rdrThuNganVienPhiHoaDonTieuDe.setBackground(Color.WHITE);
+        rdrThuNganVienPhiHoaDonTieuDe.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, MAU_LUOI));
+        cmpThuNganVienPhiHoaDonBang.getTableHeader().setDefaultRenderer(rdrThuNganVienPhiHoaDonTieuDe);
+        return cmpThuNganVienPhiHoaDonBang;
     }
 
     // Xử lý bảng cuộn
-    public static JScrollPane tableScroll(JTable table, boolean horizontal) {
-        JScrollPane scroll = new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+    public static JScrollPane tableScroll(JTable tblThuNganVienPhiHoaDonLe, boolean horizontal) {
+        JScrollPane scrThuNganVienPhiHoaDonCuon = new JScrollPane(tblThuNganVienPhiHoaDonLe, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 horizontal ? JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS : JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setColumnHeaderView(table.getTableHeader());
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Color.WHITE);
-        scroll.getHorizontalScrollBar().setPreferredSize(new Dimension(100, 14));
-        scroll.getHorizontalScrollBar().setUI(new javax.swing.plaf.metal.MetalScrollBarUI());
-        return scroll;
+        scrThuNganVienPhiHoaDonCuon.setColumnHeaderView(tblThuNganVienPhiHoaDonLe.getTableHeader());
+        scrThuNganVienPhiHoaDonCuon.setBorder(BorderFactory.createEmptyBorder());
+        scrThuNganVienPhiHoaDonCuon.getViewport().setBackground(Color.WHITE);
+        scrThuNganVienPhiHoaDonCuon.getHorizontalScrollBar().setPreferredSize(new Dimension(100, 14));
+        scrThuNganVienPhiHoaDonCuon.getHorizontalScrollBar().setUI(new javax.swing.plaf.metal.MetalScrollBarUI());
+        return scrThuNganVienPhiHoaDonCuon;
     }
 
     // Xử lý thanh công cụ nút bấm
     public static JButton toolbarButton(String title, String icon) {
-        JButton b = new JButton(title, new ThuNganBieuTuong(icon, 24));
-        b.setFont(UngDungPhongChu.SMALL);
-        b.setVerticalTextPosition(SwingConstants.BOTTOM);
-        b.setHorizontalTextPosition(SwingConstants.CENTER);
-        b.setMargin(new Insets(0, 0, 0, 0));
-        b.setBorder(BorderFactory.createEmptyBorder());
-        b.setFocusPainted(false);
-        b.setContentAreaFilled(false);
-        b.setIconTextGap(2);
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return b;
+        JButton btnThuNganVienPhiHoaDonThaoTac = new JButton(title, new ThuNganBieuTuong(icon, 24));
+        btnThuNganVienPhiHoaDonThaoTac.setFont(UngDungPhongChu.NHO);
+        btnThuNganVienPhiHoaDonThaoTac.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnThuNganVienPhiHoaDonThaoTac.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnThuNganVienPhiHoaDonThaoTac.setMargin(new Insets(0, 0, 0, 0));
+        btnThuNganVienPhiHoaDonThaoTac.setBorder(BorderFactory.createEmptyBorder());
+        btnThuNganVienPhiHoaDonThaoTac.setFocusPainted(false);
+        btnThuNganVienPhiHoaDonThaoTac.setContentAreaFilled(false);
+        btnThuNganVienPhiHoaDonThaoTac.setIconTextGap(2);
+        btnThuNganVienPhiHoaDonThaoTac.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btnThuNganVienPhiHoaDonThaoTac;
     }
 
     // Xử lý small tìm kiếm nút bấm
     public static JButton smallSearchButton() {
-        JButton b = new JButton(new ThuNganBieuTuong("search", 18));
-        b.setPreferredSize(new Dimension(26, 26));
-        b.setBackground(new Color(248, 248, 248));
-        b.setBorder(new LineBorder(new Color(180, 180, 180)));
-        return b;
+        JButton btnThuNganVienPhiHoaDonTimKiem = new JButton(new ThuNganBieuTuong("search", 18));
+        btnThuNganVienPhiHoaDonTimKiem.setPreferredSize(new Dimension(26, 26));
+        btnThuNganVienPhiHoaDonTimKiem.setBackground(new Color(248, 248, 248));
+        btnThuNganVienPhiHoaDonTimKiem.setBorder(new LineBorder(new Color(180, 180, 180)));
+        return btnThuNganVienPhiHoaDonTimKiem;
     }
 
     // Lấy giá trị an toàn tiền
@@ -181,8 +181,8 @@ public final class VienPhiHoaDonUiHoTro {
     // Phân tích tiền tệ
     public static BigDecimal parseCurrency(String str) {
         if (str == null || str.isBlank()) return BigDecimal.ZERO;
-        String clean = str.replaceAll("[^0-9.-]", "");
-        return clean.isEmpty() ? BigDecimal.ZERO : new BigDecimal(clean);
+        String daLamSach = str.replaceAll("[^0-9.-]", "");
+        return daLamSach.isEmpty() ? BigDecimal.ZERO : new BigDecimal(daLamSach);
     }
 
     /** Biểu tượng vector thu ngân, vẽ rõ ở cả màn hình Retina. */

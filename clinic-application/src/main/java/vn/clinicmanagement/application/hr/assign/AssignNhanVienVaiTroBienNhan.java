@@ -2,8 +2,8 @@ package vn.clinicmanagement.application.hr.assign;
 
 import java.util.List;
 
-public record AssignNhanVienVaiTroBienNhan(int employeeId, List<Integer> roleIds) {
+public record AssignNhanVienVaiTroBienNhan(int idNhanVien, List<Integer> dsIdVaiTro) {
     public AssignNhanVienVaiTroBienNhan {
-        roleIds = List.copyOf(roleIds);
+        dsIdVaiTro = List.copyOf(dsIdVaiTro);
     }
 }

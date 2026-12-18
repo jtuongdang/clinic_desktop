@@ -1,8 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.reception;
 
-import vn.clinicmanagement.application.appointment.LichHenTiepDonDuLieu.DatHen;
-import vn.clinicmanagement.application.appointment.LichHenTiepDonDuLieu.LichHen;
-import vn.clinicmanagement.application.appointment.LichHenTiepDonDuLieu.TiepDon;
+import vn.clinicmanagement.application.appointment.LichHenTiepDonDTO.DatHen;
+import vn.clinicmanagement.application.appointment.LichHenTiepDonDTO.LichHen;
+import vn.clinicmanagement.application.appointment.LichHenTiepDonDTO.TiepDon;
 import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.sql.*;
@@ -12,11 +12,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class LichHenTiepDonRepository {
-    private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private static final String EDITABLE_APPOINTMENT = " AND trangThai IN ('CHO_XAC_NHAN', 'DA_XAC_NHAN')";
-    private static final String STALE_APPOINTMENT = "Lịch hẹn đã đổi trạng thái hoặc nằm ngoài cơ sở đang làm việc.";
+    private static final ZoneId PHONG_KHAM_MUI_GIO = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final String SUA_DUOC_LICH_HEN = " AND trangThai IN ('CHO_XAC_NHAN', 'DA_XAC_NHAN')";
+    private static final String DA_CU_LICH_HEN = "Lịch hẹn đã đổi trạng thái hoặc nằm ngoài cơ sở đang làm việc.";
 
-    private static final String ACTIVE_DOCTORS = """
+    private static final String HOAT_DONG_CAC_BAC_SI = """
             FROM dbo.NhanVien nv
             JOIN dbo.NhanVienVaiTro nvt ON nvt.maNhanVien = nv.id AND nvt.isDeleted = 0
             JOIN dbo.VaiTro vt ON vt.id = nvt.maVaiTro AND vt.isDeleted = 0
@@ -27,79 +27,79 @@ public final class LichHenTiepDonRepository {
     private LichHenTiepDonRepository() {}
 
     public static int save(DatHen draft, int facilityId, int deptId, int empId) throws SQLException {
-        try (var conn = SqlConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            requireActiveDoctor(conn, facilityId, draft.doctorId());
-            if (draft.editingAppointmentId() != null) {
-                try (var ps = conn.prepareStatement(
+        try (var ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            requireActiveDoctor(ketNoi, facilityId, draft.idBacSi());
+            if (draft.idLichHenDangSua() != null) {
+                try (var lenhTruyVan = ketNoi.prepareStatement(
                         "UPDATE dbo.LichHen SET maBacSi = ?, thoiGianBatDau = ?, thoiGianKetThuc = ?, nguonDat = ?, lyDo = ?, updatedAt = SYSDATETIME(), updatedBy = ? WHERE id = ? AND maCoSo = ? AND isDeleted = 0"
-                                + EDITABLE_APPOINTMENT)) {
-                    ps.setInt(1, draft.doctorId());
-                    ps.setTimestamp(2, java.sql.Timestamp.valueOf(draft.startAt()));
-                    ps.setTimestamp(3, java.sql.Timestamp.valueOf(draft.startAt().plusMinutes(30)));
-                    ps.setString(4, draft.source());
-                    ps.setString(5, draft.reason());
-                    ps.setInt(6, empId);
-                    ps.setInt(7, draft.editingAppointmentId());
-                    ps.setInt(8, facilityId);
-                    requireUpdatedAppointment(ps);
+                                + SUA_DUOC_LICH_HEN)) {
+                    lenhTruyVan.setInt(1, draft.idBacSi());
+                    lenhTruyVan.setTimestamp(2, java.sql.Timestamp.valueOf(draft.thoiDiemBatDau()));
+                    lenhTruyVan.setTimestamp(3, java.sql.Timestamp.valueOf(draft.thoiDiemBatDau().plusMinutes(30)));
+                    lenhTruyVan.setString(4, draft.nguon());
+                    lenhTruyVan.setString(5, draft.lyDo());
+                    lenhTruyVan.setInt(6, empId);
+                    lenhTruyVan.setInt(7, draft.idLichHenDangSua());
+                    lenhTruyVan.setInt(8, facilityId);
+                    requireUpdatedAppointment(lenhTruyVan);
                 }
-                conn.commit();
-                return draft.editingAppointmentId();
+                ketNoi.commit();
+                return draft.idLichHenDangSua();
             } else {
-                Integer patId = draft.patientId();
-                if (patId == null && !draft.patientCode().isBlank()) {
-                    try (var ps = conn.prepareStatement("SELECT TOP 1 id FROM dbo.BenhNhan WHERE maBenhNhanFormat = ? AND isDeleted = 0")) {
-                        ps.setString(1, draft.patientCode());
-                        try (var rs = ps.executeQuery()) { if (rs.next()) patId = rs.getInt(1); }
+                Integer maBenhNhan2 = draft.idBenhNhan();
+                if (maBenhNhan2 == null && !draft.maBenhNhan().isBlank()) {
+                    try (var lenhTruyVan = ketNoi.prepareStatement("SELECT TOP 1 id FROM dbo.BenhNhan WHERE maBenhNhanFormat = ? AND isDeleted = 0")) {
+                        lenhTruyVan.setString(1, draft.maBenhNhan());
+                        try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) { if (ketQuaTruyVan.next()) maBenhNhan2 = ketQuaTruyVan.getInt(1); }
                     }
                 }
-                if (patId == null) {
-                    LocalDate birthDate = requireBirthDateForNewPatient(draft.dob(), LocalDate.now(CLINIC_ZONE));
-                    String full = draft.fullName();
-                    int sp = full.lastIndexOf(' ');
-                    String ho = sp > 0 ? full.substring(0, sp).trim() : "";
-                    String ten = sp > 0 ? full.substring(sp + 1).trim() : full;
-                    String newCode = !draft.patientCode().isBlank() ? draft.patientCode()
+                if (maBenhNhan2 == null) {
+                    LocalDate ngaySinh2 = requireBirthDateForNewPatient(draft.ngaySinh(), LocalDate.now(PHONG_KHAM_MUI_GIO));
+                    String dayDu = draft.hoTen();
+                    int sp = dayDu.lastIndexOf(' ');
+                    String ho = sp > 0 ? dayDu.substring(0, sp).trim() : "";
+                    String ten = sp > 0 ? dayDu.substring(sp + 1).trim() : dayDu;
+                    String maMoi = !draft.maBenhNhan().isBlank() ? draft.maBenhNhan()
                             : "BN-" + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
                             + "-" + String.format("%04d", (int) (System.currentTimeMillis() % 10000));
-                    try (var ps = conn.prepareStatement(
+                    try (var lenhTruyVan = ketNoi.prepareStatement(
                             "INSERT INTO dbo.BenhNhan (maBenhNhanFormat, ho, ten, ngaySinh, gioiTinh, dienThoai, soCCCD, diaChi, createdAt, createdBy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, SYSDATETIME(), ?)",
                             java.sql.Statement.RETURN_GENERATED_KEYS)) {
-                        ps.setString(1, newCode);
-                        ps.setString(2, ho);
-                        ps.setString(3, ten);
-                        ps.setDate(4, Date.valueOf(birthDate));
-                        ps.setString(5, draft.genderCode());
-                        ps.setString(6, draft.phone());
-                        ps.setString(7, draft.cccd());
-                        ps.setString(8, draft.address());
-                        ps.setInt(9, empId);
-                        ps.executeUpdate();
-                        try (var keys = ps.getGeneratedKeys()) { keys.next(); patId = keys.getInt(1); }
+                        lenhTruyVan.setString(1, maMoi);
+                        lenhTruyVan.setString(2, ho);
+                        lenhTruyVan.setString(3, ten);
+                        lenhTruyVan.setDate(4, Date.valueOf(ngaySinh2));
+                        lenhTruyVan.setString(5, draft.maGioiTinh());
+                        lenhTruyVan.setString(6, draft.soDienThoai());
+                        lenhTruyVan.setString(7, draft.cccd());
+                        lenhTruyVan.setString(8, draft.diaChi());
+                        lenhTruyVan.setInt(9, empId);
+                        lenhTruyVan.executeUpdate();
+                        try (var cacKhoa = lenhTruyVan.getGeneratedKeys()) { cacKhoa.next(); maBenhNhan2 = cacKhoa.getInt(1); }
                     }
-                    try (var ps = conn.prepareStatement("INSERT INTO dbo.BenhNhanCoSo (maBenhNhan, maCoSo, ngayDangKy, createdAt, createdBy) VALUES (?, ?, SYSDATETIME(), SYSDATETIME(), ?)")) {
-                        ps.setInt(1, patId); ps.setInt(2, facilityId); ps.setInt(3, empId);
-                        ps.executeUpdate();
+                    try (var lenhTruyVan = ketNoi.prepareStatement("INSERT INTO dbo.BenhNhanCoSo (maBenhNhan, maCoSo, ngayDangKy, createdAt, createdBy) VALUES (?, ?, SYSDATETIME(), SYSDATETIME(), ?)")) {
+                        lenhTruyVan.setInt(1, maBenhNhan2); lenhTruyVan.setInt(2, facilityId); lenhTruyVan.setInt(3, empId);
+                        lenhTruyVan.executeUpdate();
                     }
                 }
                 int apptId;
-                try (var ps = conn.prepareStatement(
+                try (var lenhTruyVan = ketNoi.prepareStatement(
                         "INSERT INTO dbo.LichHen (maBenhNhan, maBacSi, maCoSo, maKhoa, thoiGianBatDau, thoiGianKetThuc, trangThai, lyDo, nguonDat, createdAt, createdBy) VALUES (?, ?, ?, ?, ?, ?, 'CHO_XAC_NHAN', ?, ?, SYSDATETIME(), ?)",
                         java.sql.Statement.RETURN_GENERATED_KEYS)) {
-                    ps.setInt(1, patId);
-                    ps.setInt(2, draft.doctorId());
-                    ps.setInt(3, facilityId);
-                    ps.setInt(4, deptId);
-                    ps.setTimestamp(5, java.sql.Timestamp.valueOf(draft.startAt()));
-                    ps.setTimestamp(6, java.sql.Timestamp.valueOf(draft.startAt().plusMinutes(30)));
-                    ps.setString(7, draft.reason());
-                    ps.setString(8, draft.source());
-                    ps.setInt(9, empId);
-                    ps.executeUpdate();
-                    try (var keys = ps.getGeneratedKeys()) { keys.next(); apptId = keys.getInt(1); }
+                    lenhTruyVan.setInt(1, maBenhNhan2);
+                    lenhTruyVan.setInt(2, draft.idBacSi());
+                    lenhTruyVan.setInt(3, facilityId);
+                    lenhTruyVan.setInt(4, deptId);
+                    lenhTruyVan.setTimestamp(5, java.sql.Timestamp.valueOf(draft.thoiDiemBatDau()));
+                    lenhTruyVan.setTimestamp(6, java.sql.Timestamp.valueOf(draft.thoiDiemBatDau().plusMinutes(30)));
+                    lenhTruyVan.setString(7, draft.lyDo());
+                    lenhTruyVan.setString(8, draft.nguon());
+                    lenhTruyVan.setInt(9, empId);
+                    lenhTruyVan.executeUpdate();
+                    try (var cacKhoa = lenhTruyVan.getGeneratedKeys()) { cacKhoa.next(); apptId = cacKhoa.getInt(1); }
                 }
-                conn.commit();
+                ketNoi.commit();
                 return apptId;
             }
         }
@@ -126,40 +126,40 @@ public final class LichHenTiepDonRepository {
                 + "WHERE lh.isDeleted = 0 AND lh.maCoSo = ? AND CAST(lh.thoiGianBatDau AS DATE) BETWEEN ? AND ? "
                 + (statusFilter != null ? "AND lh.trangThai = ? " : "")
                 + "ORDER BY lh.thoiGianBatDau DESC, lh.id DESC";
-        List<LichHen> result = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            ps.setDate(2, Date.valueOf(from));
-            ps.setDate(3, Date.valueOf(to));
-            if (statusFilter != null) ps.setString(4, statusFilter);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Timestamp ts = rs.getTimestamp("thoiGianBatDau");
-                    Date dobSql = rs.getDate("ngaySinh");
-                    result.add(new LichHen(
-                            rs.getInt("id"), rs.getInt("maBenhNhan"), rs.getString("maBenhNhanFormat"),
-                            rs.getString("tenBN"), dobSql != null ? dobSql.toLocalDate() : null,
-                            rs.getString("gioiTinh"), rs.getString("sdt"), rs.getString("cccd"),
-                            rs.getString("diaChi"), rs.getInt("maBacSi"), rs.getInt("maCoSo"),
-                            rs.getInt("maKhoa"), ts != null ? ts.toLocalDateTime() : null,
-                            rs.getString("nguonDat"), rs.getString("trangThai"), rs.getString("lyDo"),
-                            rs.getString("tenBS"), rs.getString("ghiChuHuy")));
+        List<LichHen> ketQua = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            lenhTruyVan.setDate(2, Date.valueOf(from));
+            lenhTruyVan.setDate(3, Date.valueOf(to));
+            if (statusFilter != null) lenhTruyVan.setString(4, statusFilter);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    Timestamp ts = ketQuaTruyVan.getTimestamp("thoiGianBatDau");
+                    Date sqlNgaySinh = ketQuaTruyVan.getDate("ngaySinh");
+                    ketQua.add(new LichHen(
+                            ketQuaTruyVan.getInt("id"), ketQuaTruyVan.getInt("maBenhNhan"), ketQuaTruyVan.getString("maBenhNhanFormat"),
+                            ketQuaTruyVan.getString("tenBN"), sqlNgaySinh != null ? sqlNgaySinh.toLocalDate() : null,
+                            ketQuaTruyVan.getString("gioiTinh"), ketQuaTruyVan.getString("sdt"), ketQuaTruyVan.getString("cccd"),
+                            ketQuaTruyVan.getString("diaChi"), ketQuaTruyVan.getInt("maBacSi"), ketQuaTruyVan.getInt("maCoSo"),
+                            ketQuaTruyVan.getInt("maKhoa"), ts != null ? ts.toLocalDateTime() : null,
+                            ketQuaTruyVan.getString("nguonDat"), ketQuaTruyVan.getString("trangThai"), ketQuaTruyVan.getString("lyDo"),
+                            ketQuaTruyVan.getString("tenBS"), ketQuaTruyVan.getString("ghiChuHuy")));
                 }
             }
         }
-        return result;
+        return ketQua;
     }
 
     public static void confirm(int appointmentId, int facilityId, int employeeId) throws SQLException {
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                      "UPDATE dbo.LichHen SET trangThai = 'DA_XAC_NHAN', updatedAt = SYSDATETIME(), updatedBy = ? "
                              + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0 AND trangThai = 'CHO_XAC_NHAN'")) {
-            ps.setInt(1, employeeId);
-            ps.setInt(2, appointmentId);
-            ps.setInt(3, facilityId);
-            requireUpdatedAppointment(ps);
+            lenhTruyVan.setInt(1, employeeId);
+            lenhTruyVan.setInt(2, appointmentId);
+            lenhTruyVan.setInt(3, facilityId);
+            requireUpdatedAppointment(lenhTruyVan);
         }
     }
 
@@ -167,91 +167,91 @@ public final class LichHenTiepDonRepository {
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Lý do hủy lịch hẹn không được để trống.");
         }
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                      "UPDATE dbo.LichHen SET trangThai = 'DA_HUY', ghiChuHuy = ?, updatedAt = SYSDATETIME(), updatedBy = ? "
-                             + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0" + EDITABLE_APPOINTMENT)) {
-            ps.setString(1, reason.trim());
-            ps.setInt(2, employeeId);
-            ps.setInt(3, appointmentId);
-            ps.setInt(4, facilityId);
-            requireUpdatedAppointment(ps);
+                             + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0" + SUA_DUOC_LICH_HEN)) {
+            lenhTruyVan.setString(1, reason.trim());
+            lenhTruyVan.setInt(2, employeeId);
+            lenhTruyVan.setInt(3, appointmentId);
+            lenhTruyVan.setInt(4, facilityId);
+            requireUpdatedAppointment(lenhTruyVan);
         }
     }
 
     private static void requireUpdatedAppointment(PreparedStatement statement) throws SQLException {
         if (statement.executeUpdate() != 1) {
-            throw new IllegalStateException(STALE_APPOINTMENT);
+            throw new IllegalStateException(DA_CU_LICH_HEN);
         }
     }
 
     public static TiepDon checkIn(int appointmentId, int patientId, int doctorId, int facilityId,
                                  int departmentId, int roomId, int serviceId, String reason,
                                  int empId, LocalDate today) throws SQLException {
-        try (Connection conn = SqlConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            requireActiveRoom(conn, roomId, departmentId, facilityId);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            requireActiveRoom(ketNoi, roomId, departmentId, facilityId);
             // Claim the appointment in the same transaction as the visit and its price snapshot.
-            try (PreparedStatement ps = conn.prepareStatement(
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                     "UPDATE dbo.LichHen SET trangThai = 'HOAN_THANH', maKhoa = ?, updatedAt = SYSDATETIME(), updatedBy = ? "
                             + "WHERE id = ? AND maCoSo = ? AND maBenhNhan = ? AND maBacSi = ? "
-                            + "AND (maKhoa = ? OR maKhoa IS NULL) AND isDeleted = 0" + EDITABLE_APPOINTMENT)) {
-                ps.setInt(1, departmentId);
-                ps.setInt(2, empId);
-                ps.setInt(3, appointmentId);
-                ps.setInt(4, facilityId);
-                ps.setInt(5, patientId);
-                ps.setInt(6, doctorId);
-                ps.setInt(7, departmentId);
-                requireUpdatedAppointment(ps);
+                            + "AND (maKhoa = ? OR maKhoa IS NULL) AND isDeleted = 0" + SUA_DUOC_LICH_HEN)) {
+                lenhTruyVan.setInt(1, departmentId);
+                lenhTruyVan.setInt(2, empId);
+                lenhTruyVan.setInt(3, appointmentId);
+                lenhTruyVan.setInt(4, facilityId);
+                lenhTruyVan.setInt(5, patientId);
+                lenhTruyVan.setInt(6, doctorId);
+                lenhTruyVan.setInt(7, departmentId);
+                requireUpdatedAppointment(lenhTruyVan);
             }
-            int nextQueue = TiepDonHangDoiRepository.nextQueueNumber(conn, roomId, today);
-            int visitId;
-            try (PreparedStatement ps = conn.prepareStatement(
+            int keTiepHangDoi = TiepDonHangDoiRepository.nextQueueNumber(ketNoi, roomId, today);
+            int maLuotKham2;
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                     "INSERT INTO dbo.LuotKham (maBenhNhan, maBacSi, maLichHen, maCoSo, maKhoa, maPhongKham, hinhThucDieuTri, trangThai, soThuTu, soThuTuDisplay, ngayKham, thoiGianTiepNhan, lyDoKham, doiTuongKham, maDichVuKham, createdAt, createdBy) "
                             + "VALUES (?, ?, ?, ?, ?, ?, 'NGOAI_TRU', 'CHO_KHAM', ?, ?, ?, SYSDATETIME(), ?, 'THU_PHI', ?, SYSDATETIME(), ?)",
                     Statement.RETURN_GENERATED_KEYS)) {
-                ps.setInt(1, patientId); ps.setInt(2, doctorId); ps.setInt(3, appointmentId);
-                ps.setInt(4, facilityId); ps.setInt(5, departmentId); ps.setInt(6, roomId);
-                ps.setInt(7, nextQueue); ps.setString(8, nextQueue < 10 ? "0" + nextQueue : String.valueOf(nextQueue));
-                ps.setDate(9, Date.valueOf(today));
-                ps.setString(10, (reason == null || reason.isBlank()) ? "Tiếp đón từ lịch hẹn #" + appointmentId : reason);
-                ps.setInt(11, serviceId); ps.setInt(12, empId);
-                ps.executeUpdate();
-                try (ResultSet keys = ps.getGeneratedKeys()) { keys.next(); visitId = keys.getInt(1); }
+                lenhTruyVan.setInt(1, patientId); lenhTruyVan.setInt(2, doctorId); lenhTruyVan.setInt(3, appointmentId);
+                lenhTruyVan.setInt(4, facilityId); lenhTruyVan.setInt(5, departmentId); lenhTruyVan.setInt(6, roomId);
+                lenhTruyVan.setInt(7, keTiepHangDoi); lenhTruyVan.setString(8, keTiepHangDoi < 10 ? "0" + keTiepHangDoi : String.valueOf(keTiepHangDoi));
+                lenhTruyVan.setDate(9, Date.valueOf(today));
+                lenhTruyVan.setString(10, (reason == null || reason.isBlank()) ? "Tiếp đón từ lịch hẹn #" + appointmentId : reason);
+                lenhTruyVan.setInt(11, serviceId); lenhTruyVan.setInt(12, empId);
+                lenhTruyVan.executeUpdate();
+                try (ResultSet cacKhoa = lenhTruyVan.getGeneratedKeys()) { cacKhoa.next(); maLuotKham2 = cacKhoa.getInt(1); }
             }
-            try (PreparedStatement ps = conn.prepareStatement("""
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement("""
                     INSERT INTO dbo.DangKyKhamGia (maLuotKham, maDichVu, tenDichVu, soLuong, donGia, createdAt, createdBy)
                     SELECT ?, id, tenDichVu, 1, donGia, SYSDATETIME(), ?
                     FROM dbo.DanhMucDichVu WITH (HOLDLOCK)
                     WHERE id = ? AND hoatDong = 1 AND isDeleted = 0 AND loaiDichVu IN ('KHAM','KHAM_BENH')
                     """)) {
-                ps.setInt(1, visitId);
-                ps.setInt(2, empId);
-                ps.setInt(3, serviceId);
-                if (ps.executeUpdate() != 1) {
-                    conn.rollback();
+                lenhTruyVan.setInt(1, maLuotKham2);
+                lenhTruyVan.setInt(2, empId);
+                lenhTruyVan.setInt(3, serviceId);
+                if (lenhTruyVan.executeUpdate() != 1) {
+                    ketNoi.rollback();
                     throw new IllegalStateException("Dịch vụ khám đã thay đổi. Vui lòng chọn lại dịch vụ.");
                 }
             }
-            conn.commit();
-            return new TiepDon(visitId, nextQueue);
+            ketNoi.commit();
+            return new TiepDon(maLuotKham2, keTiepHangDoi);
         }
     }
 
     private static void requireActiveRoom(Connection connection, int roomId, int departmentId, int facilityId)
             throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("""
+        try (PreparedStatement cauLenh = connection.prepareStatement("""
                 SELECT 1 FROM dbo.PhongKham p WITH (HOLDLOCK)
                 JOIN dbo.Khoa k WITH (HOLDLOCK) ON k.id = p.maKhoa
                 WHERE p.id = ? AND p.maKhoa = ? AND k.maCoSo = ?
                   AND p.hoatDong = 1 AND p.isDeleted = 0 AND k.hoatDong = 1 AND k.isDeleted = 0
                 """)) {
-            statement.setInt(1, roomId);
-            statement.setInt(2, departmentId);
-            statement.setInt(3, facilityId);
-            try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) {
+            cauLenh.setInt(1, roomId);
+            cauLenh.setInt(2, departmentId);
+            cauLenh.setInt(3, facilityId);
+            try (ResultSet ketQua = cauLenh.executeQuery()) {
+                if (!ketQua.next()) {
                     throw new IllegalStateException("Phòng khám không hoạt động hoặc nằm ngoài khoa/cơ sở của lịch hẹn.");
                 }
             }
@@ -259,11 +259,11 @@ public final class LichHenTiepDonRepository {
     }
 
     private static void requireActiveDoctor(Connection connection, int facilityId, int doctorId) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT 1 " + ACTIVE_DOCTORS + " AND nv.id = ?")) {
-            ps.setInt(1, facilityId);
-            ps.setInt(2, doctorId);
-            try (ResultSet result = ps.executeQuery()) {
-                if (!result.next()) throw new IllegalStateException("Bác sĩ không hoạt động tại cơ sở đang làm việc.");
+        try (PreparedStatement lenhTruyVan = connection.prepareStatement("SELECT 1 " + HOAT_DONG_CAC_BAC_SI + " AND nv.id = ?")) {
+            lenhTruyVan.setInt(1, facilityId);
+            lenhTruyVan.setInt(2, doctorId);
+            try (ResultSet ketQua = lenhTruyVan.executeQuery()) {
+                if (!ketQua.next()) throw new IllegalStateException("Bác sĩ không hoạt động tại cơ sở đang làm việc.");
             }
         }
     }
@@ -271,18 +271,18 @@ public final class LichHenTiepDonRepository {
     public record BacSi(int id, String code, String name) {}
 
     public static List<BacSi> loadDoctors(int facilityId) throws SQLException {
-        List<BacSi> doctors = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
+        List<BacSi> cacBacSi = new ArrayList<>();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                      "SELECT DISTINCT nv.id, nv.maNhanVien, LTRIM(RTRIM(CONCAT(nv.ho, N' ', nv.ten))) AS fullName "
-                             + ACTIVE_DOCTORS + " ORDER BY nv.id")) {
-            ps.setInt(1, facilityId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    doctors.add(new BacSi(rs.getInt("id"), rs.getString("maNhanVien"), rs.getString("fullName")));
+                             + HOAT_DONG_CAC_BAC_SI + " ORDER BY nv.id")) {
+            lenhTruyVan.setInt(1, facilityId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacBacSi.add(new BacSi(ketQuaTruyVan.getInt("id"), ketQuaTruyVan.getString("maNhanVien"), ketQuaTruyVan.getString("fullName")));
                 }
             }
         }
-        return doctors;
+        return cacBacSi;
     }
 }

@@ -16,22 +16,22 @@ class TruuTuongMienNghiepVuSuKienTest {
 
     @Test
     void convertsFixedClockInstantToUtcLocalDateTimeRegardlessOfClockZone() {
-        Instant instant = Instant.parse("2026-02-03T04:05:06Z");
-        ZoneId nonUtcZone = ZoneId.of("Asia/Tokyo");
-        Clock clock = Clock.fixed(instant, nonUtcZone);
+        Instant thoiDiem = Instant.parse("2026-02-03T04:05:06Z");
+        ZoneId khongUtcMuiGio = ZoneId.of("Asia/Tokyo");
+        Clock dongHo = Clock.fixed(thoiDiem, khongUtcMuiGio);
 
-        TestDomainEvent event = new TestDomainEvent(clock);
+        TestDomainEvent suKien = new TestDomainEvent(dongHo);
 
-        assertEquals(LocalDateTime.of(2026, 2, 3, 4, 5, 6), event.getOccurredOn());
-        assertEquals(LocalDateTime.ofInstant(instant, ZoneOffset.UTC), event.getOccurredOn());
+        assertEquals(LocalDateTime.of(2026, 2, 3, 4, 5, 6), suKien.getOccurredOn());
+        assertEquals(LocalDateTime.ofInstant(thoiDiem, ZoneOffset.UTC), suKien.getOccurredOn());
     }
 
     @Test
     void rejectsNullClockWithClearMessage() {
-        NullPointerException exception = assertThrows(
+        NullPointerException ngoaiLe = assertThrows(
                 NullPointerException.class, () -> new TestDomainEvent(null));
 
-        assertTrue(exception.getMessage().contains("clock"));
+        assertTrue(ngoaiLe.getMessage().contains("clock"));
     }
 
     private static final class TestDomainEvent extends TruuTuongMienNghiepVuSuKien {

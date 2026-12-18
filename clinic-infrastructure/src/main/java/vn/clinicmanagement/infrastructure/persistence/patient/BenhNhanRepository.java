@@ -26,29 +26,29 @@ import java.util.regex.Pattern;
 
 /** Lưu aggregate bệnh nhân trên SQL Server. */
 public final class BenhNhanRepository implements IBenhNhanRepository {
-    private static final String ACTIVE_CCCD_UNIQUE_INDEX = "UX_BenhNhan_Active_CCCD";
-    private static final Pattern ACTIVE_CCCD_INDEX_IN_ERROR =
-            Pattern.compile("(?i)(?<![A-Z0-9_])" + Pattern.quote(ACTIVE_CCCD_UNIQUE_INDEX) + "(?![A-Z0-9_])");
-    private static final String SELECT_COLUMNS = "SELECT id, maBenhNhanFormat, ho, ten, ngaySinh, gioiTinh, dienThoai, "
+    private static final String CHI_SO_HOAT_DONG_CCCD_DUY_NHAT = "UX_BenhNhan_Active_CCCD";
+    private static final Pattern HOAT_DONG_CCCD_CHI_SO_IN_LOI =
+            Pattern.compile("(?i)(?<![A-Z0-9_])" + Pattern.quote(CHI_SO_HOAT_DONG_CCCD_DUY_NHAT) + "(?![A-Z0-9_])");
+    private static final String CAC_COT_CHON = "SELECT id, maBenhNhanFormat, ho, ten, ngaySinh, gioiTinh, dienThoai, "
             + "email, soCCCD, diaChi, soNhaThonPho, noiSinh, ngayCapCCCD, noiCapCCCD, noiLamViec, ngheNghiep, "
             + "danToc, quocTich, maTinh, maHuyen, maXa, nguoiLienHeTen, nguoiLienHeDienThoai, version, "
             + "createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy FROM BenhNhan";
 
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public BenhNhanRepository(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     @Override
     public Optional<BenhNhan> getById(int id) {
-        return queryOne(SELECT_COLUMNS + " WHERE id=? AND isDeleted=0", ps -> ps.setInt(1, id));
+        return queryOne(CAC_COT_CHON + " WHERE id=? AND isDeleted=0", ps -> ps.setInt(1, id));
     }
 
     @Override
     public Optional<BenhNhan> getByCCCD(String cccd) {
         if (cccd == null || cccd.isBlank()) return Optional.empty();
-        return queryOne(SELECT_COLUMNS + " WHERE soCCCD=? AND isDeleted=0", ps -> ps.setString(1, cccd.trim()));
+        return queryOne(CAC_COT_CHON + " WHERE soCCCD=? AND isDeleted=0", ps -> ps.setString(1, cccd.trim()));
     }
 
     @Override
@@ -72,13 +72,13 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
     }
 
     static String scopedIdSql() {
-        return SELECT_COLUMNS + " WHERE id=? AND isDeleted=0 AND EXISTS "
+        return CAC_COT_CHON + " WHERE id=? AND isDeleted=0 AND EXISTS "
                 + "(SELECT 1 FROM LuotKham lk WHERE lk.maBenhNhan=BenhNhan.id "
                 + "AND lk.maCoSo=? AND lk.maKhoa=? AND lk.isDeleted=0)";
     }
 
     static String scopedCccdSql() {
-        return SELECT_COLUMNS + " WHERE soCCCD=? AND isDeleted=0 AND EXISTS "
+        return CAC_COT_CHON + " WHERE soCCCD=? AND isDeleted=0 AND EXISTS "
                 + "(SELECT 1 FROM LuotKham lk WHERE lk.maBenhNhan=BenhNhan.id "
                 + "AND lk.maCoSo=? AND lk.maKhoa=? AND lk.isDeleted=0)";
     }
@@ -86,35 +86,35 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
     @Override
     public Optional<BenhNhan> getByPhone(String phone) {
         if (phone == null || phone.isBlank()) return Optional.empty();
-        return queryOne(SELECT_COLUMNS + " WHERE dienThoai=? AND isDeleted=0 ORDER BY id DESC", ps -> ps.setString(1, phone.trim()));
+        return queryOne(CAC_COT_CHON + " WHERE dienThoai=? AND isDeleted=0 ORDER BY id DESC", ps -> ps.setString(1, phone.trim()));
     }
 
     @Override
     public List<BenhNhan> search(String keyword) {
         if (keyword == null || keyword.isBlank()) return List.of();
-        String term = "%" + escapeLike(keyword.trim()) + "%";
-        String sql = SELECT_COLUMNS + " WHERE isDeleted=0 AND (maBenhNhanFormat LIKE ? ESCAPE '\\' "
+        String tuKhoa = "%" + escapeLike(keyword.trim()) + "%";
+        String sql = CAC_COT_CHON + " WHERE isDeleted=0 AND (maBenhNhanFormat LIKE ? ESCAPE '\\' "
                 + "OR ho LIKE ? ESCAPE '\\' OR ten LIKE ? ESCAPE '\\' OR soCCCD LIKE ? ESCAPE '\\' "
                 + "OR dienThoai LIKE ? ESCAPE '\\' OR CONCAT(ho, N' ', ten) LIKE ? ESCAPE '\\') ORDER BY ho, ten";
         return queryMany(sql, ps -> {
-            for (int i = 1; i <= 6; i++) ps.setString(i, term);
+            for (int i = 1; i <= 6; i++) ps.setString(i, tuKhoa);
         });
     }
 
     @Override
     public List<BenhNhan> searchInScope(String keyword, int facilityId, int departmentId, int limit) {
         if (facilityId <= 0 || departmentId <= 0 || limit <= 0 || keyword == null || keyword.isBlank()) return List.of();
-        String term = "%" + escapeLike(keyword.trim()) + "%";
+        String tuKhoa = "%" + escapeLike(keyword.trim()) + "%";
         return queryMany(scopedSearchSql(Math.min(limit, 50)), ps -> {
-            for (int i = 1; i <= 6; i++) ps.setString(i, term);
+            for (int i = 1; i <= 6; i++) ps.setString(i, tuKhoa);
             ps.setInt(7, facilityId);
             ps.setInt(8, departmentId);
         });
     }
 
     static String scopedSearchSql(int limit) {
-        int safeLimit = Math.max(1, Math.min(limit, 50));
-        return SELECT_COLUMNS.replace("SELECT ", "SELECT TOP (" + safeLimit + ") ")
+        int hopLeGioiHan = Math.max(1, Math.min(limit, 50));
+        return CAC_COT_CHON.replace("SELECT ", "SELECT TOP (" + hopLeGioiHan + ") ")
                 + " WHERE isDeleted=0 AND (maBenhNhanFormat LIKE ? ESCAPE '\\' "
                 + "OR ho LIKE ? ESCAPE '\\' OR ten LIKE ? ESCAPE '\\' OR soCCCD LIKE ? ESCAPE '\\' "
                 + "OR dienThoai LIKE ? ESCAPE '\\' OR CONCAT(ho, N' ', ten) LIKE ? ESCAPE '\\') "
@@ -124,23 +124,23 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
 
     @Override
     public List<BenhNhan> getAll() {
-        return queryMany(SELECT_COLUMNS + " WHERE isDeleted=0 ORDER BY id DESC", ps -> {});
+        return queryMany(CAC_COT_CHON + " WHERE isDeleted=0 ORDER BY id DESC", ps -> {});
     }
 
     @Override
     public PhanTrangKetQua<BenhNhan> getPaged(int pageIndex, int pageSize, ITieuChuan<BenhNhan> specification) {
-        int page = Math.max(1, pageIndex);
-        int size = Math.max(1, Math.min(500, pageSize));
-        List<BenhNhan> rows = find(specification);
-        int from = (int) Math.min((long) (page - 1) * size, rows.size());
-        int to = Math.min(from + size, rows.size());
-        return new PhanTrangKetQua<>(rows.subList(from, to), rows.size(), page, size);
+        int tuoiBenhNhan = Math.max(1, pageIndex);
+        int kichThuoc = Math.max(1, Math.min(500, pageSize));
+        List<BenhNhan> cacDong = find(specification);
+        int tu = (int) Math.min((long) (tuoiBenhNhan - 1) * kichThuoc, cacDong.size());
+        int to = Math.min(tu + kichThuoc, cacDong.size());
+        return new PhanTrangKetQua<>(cacDong.subList(tu, to), cacDong.size(), tuoiBenhNhan, kichThuoc);
     }
 
     @Override
     public List<BenhNhan> find(ITieuChuan<BenhNhan> specification) {
-        List<BenhNhan> rows = getAll();
-        return specification == null ? rows : rows.stream().filter(specification.toPredicate()).toList();
+        List<BenhNhan> cacDong = getAll();
+        return specification == null ? cacDong : cacDong.stream().filter(specification.toPredicate()).toList();
     }
 
     @Override
@@ -160,13 +160,13 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
                 + "maTinh, maHuyen, maXa, nguoiLienHeTen, nguoiLienHeDienThoai, username, passwordHash, createdBy) "
                 + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         withConnection(connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                bindPatient(ps, patient);
-                ps.setString(1, patient.getMaBenhNhanFormat());
-                ps.setObject(25, patient.getCreatedBy(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) throw new SQLException("Không nhận được ID bệnh nhân sau khi lưu.");
-                    patient.setId(rs.getInt(1));
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+                bindPatient(lenhTruyVan, patient);
+                lenhTruyVan.setString(1, patient.getMaBenhNhanFormat());
+                lenhTruyVan.setObject(25, patient.getCreatedBy(), Types.INTEGER);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new SQLException("Không nhận được ID bệnh nhân sau khi lưu.");
+                    patient.setId(ketQuaTruyVan.getInt(1));
                 }
             }
             return null;
@@ -181,12 +181,12 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
                 + "quocTich=?, maTinh=?, maHuyen=?, maXa=?, nguoiLienHeTen=?, nguoiLienHeDienThoai=?, "
                 + "updatedAt=SYSDATETIME(), updatedBy=?, version=version+1 WHERE id=? AND version=? AND isDeleted=0";
         withConnection(connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                bindPatientUpdate(ps, patient);
-                ps.setObject(22, patient.getUpdatedBy(), Types.INTEGER);
-                ps.setInt(23, patient.getId());
-                ps.setLong(24, patient.getVersion() == null ? 0L : patient.getVersion());
-                if (ps.executeUpdate() != 1) throw new IllegalStateException("Hồ sơ đã thay đổi hoặc không còn tồn tại.");
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+                bindPatientUpdate(lenhTruyVan, patient);
+                lenhTruyVan.setObject(22, patient.getUpdatedBy(), Types.INTEGER);
+                lenhTruyVan.setInt(23, patient.getId());
+                lenhTruyVan.setLong(24, patient.getVersion() == null ? 0L : patient.getVersion());
+                if (lenhTruyVan.executeUpdate() != 1) throw new IllegalStateException("Hồ sơ đã thay đổi hoặc không còn tồn tại.");
             }
             patient.setVersion((patient.getVersion() == null ? 0L : patient.getVersion()) + 1);
             patient.setUpdatedAt(LocalDateTime.now());
@@ -198,13 +198,13 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
     public void delete(BenhNhan patient) {
         if (patient.getId() == null) return;
         withConnection(connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(
                     "UPDATE BenhNhan SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=?, version=version+1 "
                             + "WHERE id=? AND version=? AND isDeleted=0")) {
-                ps.setObject(1, patient.getDeletedBy(), Types.INTEGER);
-                ps.setInt(2, patient.getId());
-                ps.setLong(3, patient.getVersion() == null ? 0L : patient.getVersion());
-                if (ps.executeUpdate() != 1) throw new IllegalStateException("Hồ sơ đã thay đổi hoặc không còn tồn tại.");
+                lenhTruyVan.setObject(1, patient.getDeletedBy(), Types.INTEGER);
+                lenhTruyVan.setInt(2, patient.getId());
+                lenhTruyVan.setLong(3, patient.getVersion() == null ? 0L : patient.getVersion());
+                if (lenhTruyVan.executeUpdate() != 1) throw new IllegalStateException("Hồ sơ đã thay đổi hoặc không còn tồn tại.");
             }
             patient.setVersion((patient.getVersion() == null ? 0L : patient.getVersion()) + 1);
             patient.setDeleted(true);
@@ -214,55 +214,55 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
     }
 
     private Optional<BenhNhan> queryOne(String sql, SqlBinder binder) {
-        return JdbcTemplateHoTro.queryOne(connections, sql, binder::bind, BenhNhanRepository::mapPatient, "Lỗi truy cập dữ liệu bệnh nhân.");
+        return JdbcTemplateHoTro.queryOne(nguonKetNoiThanhVien, sql, binder::bind, BenhNhanRepository::mapPatient, "Lỗi truy cập dữ liệu bệnh nhân.");
     }
 
     private List<BenhNhan> queryMany(String sql, SqlBinder binder) {
-        return JdbcTemplateHoTro.queryList(connections, sql, binder::bind, BenhNhanRepository::mapPatient, "Lỗi truy cập dữ liệu bệnh nhân.");
+        return JdbcTemplateHoTro.queryList(nguonKetNoiThanhVien, sql, binder::bind, BenhNhanRepository::mapPatient, "Lỗi truy cập dữ liệu bệnh nhân.");
     }
 
     private <T> T withConnection(SqlWork<T> work) {
-        return JdbcTemplateHoTro.withConnection(connections, work::execute, "Lỗi truy cập dữ liệu bệnh nhân.");
+        return JdbcTemplateHoTro.withConnection(nguonKetNoiThanhVien, work::execute, "Lỗi truy cập dữ liệu bệnh nhân.");
     }
 
     private static BenhNhan mapPatient(ResultSet rs) throws SQLException {
-        BenhNhan patient = new BenhNhan();
-        patient.setId(rs.getInt("id"));
-        patient.setMaBenhNhanFormat(rs.getString("maBenhNhanFormat"));
-        patient.setHo(rs.getString("ho"));
-        patient.setTen(rs.getString("ten"));
-        patient.setNgaySinh(localDate(rs, "ngaySinh"));
-        String gender = rs.getString("gioiTinh");
-        if (gender != null) {
-            try { patient.setGioiTinh(GioiTinh.valueOf(gender.trim().toUpperCase(Locale.ROOT))); }
-            catch (IllegalArgumentException ignored) { patient.setGioiTinh(GioiTinh.O); }
+        BenhNhan benhNhan = new BenhNhan();
+        benhNhan.setId(rs.getInt("id"));
+        benhNhan.setMaBenhNhanFormat(rs.getString("maBenhNhanFormat"));
+        benhNhan.setHo(rs.getString("ho"));
+        benhNhan.setTen(rs.getString("ten"));
+        benhNhan.setNgaySinh(localDate(rs, "ngaySinh"));
+        String gioiTinh2 = rs.getString("gioiTinh");
+        if (gioiTinh2 != null) {
+            try { benhNhan.setGioiTinh(GioiTinh.valueOf(gioiTinh2.trim().toUpperCase(Locale.ROOT))); }
+            catch (IllegalArgumentException ignored) { benhNhan.setGioiTinh(GioiTinh.O); }
         }
-        patient.setDienThoai(rs.getString("dienThoai"));
-        patient.setEmail(rs.getString("email"));
-        patient.setSoCCCD(rs.getString("soCCCD"));
-        patient.setDiaChi(rs.getString("diaChi"));
-        patient.setSoNhaThonPho(rs.getString("soNhaThonPho"));
-        patient.setNoiSinh(rs.getString("noiSinh"));
-        patient.setNgayCapCCCD(localDate(rs, "ngayCapCCCD"));
-        patient.setNoiCapCCCD(rs.getString("noiCapCCCD"));
-        patient.setNoiLamViec(rs.getString("noiLamViec"));
-        patient.setNgheNghiep(rs.getString("ngheNghiep"));
-        patient.setDanToc(rs.getString("danToc"));
-        patient.setQuocTich(rs.getString("quocTich"));
-        patient.setMaTinh(rs.getString("maTinh"));
-        patient.setMaHuyen(rs.getString("maHuyen"));
-        patient.setMaXa(rs.getString("maXa"));
-        patient.setNguoiLienHeTen(rs.getString("nguoiLienHeTen"));
-        patient.setNguoiLienHeDienThoai(rs.getString("nguoiLienHeDienThoai"));
-        patient.setVersion(rs.getLong("version"));
-        patient.setCreatedAt(localDateTime(rs, "createdAt"));
-        patient.setCreatedBy((Integer) rs.getObject("createdBy"));
-        patient.setUpdatedAt(localDateTime(rs, "updatedAt"));
-        patient.setUpdatedBy((Integer) rs.getObject("updatedBy"));
-        patient.setDeleted(rs.getBoolean("isDeleted"));
-        patient.setDeletedAt(localDateTime(rs, "deletedAt"));
-        patient.setDeletedBy((Integer) rs.getObject("deletedBy"));
-        return patient;
+        benhNhan.setDienThoai(rs.getString("dienThoai"));
+        benhNhan.setEmail(rs.getString("email"));
+        benhNhan.setSoCCCD(rs.getString("soCCCD"));
+        benhNhan.setDiaChi(rs.getString("diaChi"));
+        benhNhan.setSoNhaThonPho(rs.getString("soNhaThonPho"));
+        benhNhan.setNoiSinh(rs.getString("noiSinh"));
+        benhNhan.setNgayCapCCCD(localDate(rs, "ngayCapCCCD"));
+        benhNhan.setNoiCapCCCD(rs.getString("noiCapCCCD"));
+        benhNhan.setNoiLamViec(rs.getString("noiLamViec"));
+        benhNhan.setNgheNghiep(rs.getString("ngheNghiep"));
+        benhNhan.setDanToc(rs.getString("danToc"));
+        benhNhan.setQuocTich(rs.getString("quocTich"));
+        benhNhan.setMaTinh(rs.getString("maTinh"));
+        benhNhan.setMaHuyen(rs.getString("maHuyen"));
+        benhNhan.setMaXa(rs.getString("maXa"));
+        benhNhan.setNguoiLienHeTen(rs.getString("nguoiLienHeTen"));
+        benhNhan.setNguoiLienHeDienThoai(rs.getString("nguoiLienHeDienThoai"));
+        benhNhan.setVersion(rs.getLong("version"));
+        benhNhan.setCreatedAt(localDateTime(rs, "createdAt"));
+        benhNhan.setCreatedBy((Integer) rs.getObject("createdBy"));
+        benhNhan.setUpdatedAt(localDateTime(rs, "updatedAt"));
+        benhNhan.setUpdatedBy((Integer) rs.getObject("updatedBy"));
+        benhNhan.setDeleted(rs.getBoolean("isDeleted"));
+        benhNhan.setDeletedAt(localDateTime(rs, "deletedAt"));
+        benhNhan.setDeletedBy((Integer) rs.getObject("deletedBy"));
+        return benhNhan;
     }
 
     private static void bindPatient(PreparedStatement ps, BenhNhan p) throws SQLException {
@@ -303,11 +303,11 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
     }
 
     private static LocalDate localDate(ResultSet rs, String column) throws SQLException {
-        java.sql.Date value = rs.getDate(column); return value == null ? null : value.toLocalDate();
+        java.sql.Date giaTri = rs.getDate(column); return giaTri == null ? null : giaTri.toLocalDate();
     }
 
     private static LocalDateTime localDateTime(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column); return value == null ? null : value.toLocalDateTime();
+        Timestamp giaTri = rs.getTimestamp(column); return giaTri == null ? null : giaTri.toLocalDateTime();
     }
 
     private static String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
@@ -320,24 +320,24 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
     }
 
     private static boolean isActiveCccdDuplicate(SQLException exception) {
-        for (SQLException current = exception; current != null; current = current.getNextException()) {
-            if (isActiveCccdUniqueViolation(current)) return true;
-            for (Throwable cause = current.getCause(); cause != null; cause = cause.getCause()) {
-                if (cause instanceof SQLException sqlCause && isActiveCccdUniqueViolation(sqlCause)) return true;
+        for (SQLException hienTai = exception; hienTai != null; hienTai = hienTai.getNextException()) {
+            if (isActiveCccdUniqueViolation(hienTai)) return true;
+            for (Throwable nguyenNhan = hienTai.getCause(); nguyenNhan != null; nguyenNhan = nguyenNhan.getCause()) {
+                if (nguyenNhan instanceof SQLException sqlNguyenNhan && isActiveCccdUniqueViolation(sqlNguyenNhan)) return true;
             }
         }
         return false;
     }
 
     private static boolean isActiveCccdUniqueViolation(SQLException exception) {
-        int errorCode = exception.getErrorCode();
-        if (errorCode != 2601 && errorCode != 2627) return false;
+        int maLoi = exception.getErrorCode();
+        if (maLoi != 2601 && maLoi != 2627) return false;
 
         // SQL Server đưa tên chỉ mục/ràng buộc duy nhất vào lỗi khóa trùng.
         // Chỉ dùng thông báo để phân loại lỗi; không đưa nguyên văn vào ngoại lệ hiển thị cho ứng dụng,
         // vì thông báo có thể chứa CCCD bị trùng.
-        String message = exception.getMessage();
-        return message != null && ACTIVE_CCCD_INDEX_IN_ERROR.matcher(message).find();
+        String thongBao = exception.getMessage();
+        return thongBao != null && HOAT_DONG_CCCD_CHI_SO_IN_LOI.matcher(thongBao).find();
     }
 
     @FunctionalInterface private interface SqlBinder { void bind(PreparedStatement statement) throws SQLException; }

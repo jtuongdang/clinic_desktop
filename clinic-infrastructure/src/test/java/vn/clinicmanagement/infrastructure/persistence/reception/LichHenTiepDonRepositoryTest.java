@@ -9,11 +9,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class LichHenTiepDonRepositoryTest {
     @Test
     void requiresARealBirthDateBeforeCreatingAPatientForAnAppointment() {
-        LocalDate today = LocalDate.of(2026, 12, 12);
-        assertThrows(IllegalStateException.class, () -> LichHenTiepDonRepository.requireBirthDateForNewPatient(null, today));
-        assertThrows(IllegalStateException.class, () -> LichHenTiepDonRepository.requireBirthDateForNewPatient(today.plusDays(1), today));
-        assertEquals(today, LichHenTiepDonRepository.requireBirthDateForNewPatient(today, today));
-        LocalDate actualBirthDate = LocalDate.of(1988, 6, 14);
-        assertEquals(actualBirthDate, LichHenTiepDonRepository.requireBirthDateForNewPatient(actualBirthDate, today));
+        LocalDate homNay = LocalDate.of(2026, 12, 12);
+        assertThrows(IllegalStateException.class, () -> LichHenTiepDonRepository.requireBirthDateForNewPatient(null, homNay));
+        assertThrows(IllegalStateException.class, () -> LichHenTiepDonRepository.requireBirthDateForNewPatient(homNay.plusDays(1), homNay));
+        assertEquals(homNay, LichHenTiepDonRepository.requireBirthDateForNewPatient(homNay, homNay));
+        LocalDate thucTeNgaySinh = LocalDate.of(1988, 6, 14);
+        assertEquals(thucTeNgaySinh, LichHenTiepDonRepository.requireBirthDateForNewPatient(thucTeNgaySinh, homNay));
     }
 }

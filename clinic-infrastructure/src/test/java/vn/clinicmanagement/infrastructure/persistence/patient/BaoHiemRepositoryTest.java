@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BaoHiemRepositoryTest {
-    private static final List<String> INSURANCE_COLUMNS = List.of(
+    private static final List<String> CAC_COT_BAO_HIEM = List.of(
             "id", "maBenhNhan", "loaiBaoHiem", "soBaoHiem", "ngayBatDau", "ngayHetHan",
             "mucHuong", "maNoiSong", "maNoiDangKyKCB", "noiDangKyKCB", "diaChiThe",
             "dungTuyen", "coGiayKhaiSinh", "khongGiuThe", "mienCungChiTra", "ngayMienCungChiTra",
@@ -40,260 +40,260 @@ class BaoHiemRepositoryTest {
     @Test
     void getLatestByPatientIdMapsAllColumnsIncludingNonBhytInsuranceType() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.rows = List.of(syntheticInsuranceRow(101, 202, "BAO_HIEM_TAI_NAN"));
-        Persistence persistence = persistence(jdbc);
+        jdbc.cacDongThanhVien = List.of(syntheticInsuranceRow(101, 202, "BAO_HIEM_TAI_NAN"));
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<Optional<BaoHiem>> result = persistence.transactions.inTransaction(
-                () -> KetQua.success(persistence.repository.getLatestByPatientId(202)));
+        KetQua<Optional<BaoHiem>> ketQua = luuTru.transactions.inTransaction(
+                () -> KetQua.success(luuTru.repository.getLatestByPatientId(202)));
 
-        assertTrue(result.isSuccess());
+        assertTrue(ketQua.isSuccess());
         assertSelectedInsuranceColumns(jdbc.sql);
         assertTrue(jdbc.sql.contains("WHERE maBenhNhan=? AND isDeleted=0 ORDER BY ngayHetHan DESC, id DESC"));
-        assertEquals(202, jdbc.parameters.get(1));
+        assertEquals(202, jdbc.cacThamSoThanhVien.get(1));
 
-        BaoHiem card = result.getValue().orElseThrow().orElseThrow();
-        assertEquals(101, card.getId());
-        assertEquals(202, card.getMaBenhNhan());
-        assertEquals(LoaiBaoHiem.BAO_HIEM_TAI_NAN, card.getLoaiBaoHiem());
-        assertEquals("TN-999-888", card.getSoBaoHiem());
-        assertEquals(LocalDate.of(2025, 1, 1), card.getNgayBatDau());
-        assertEquals(LocalDate.of(2025, 12, 31), card.getNgayHetHan());
-        assertEquals(80, card.getMucHuong());
-        assertEquals("K1", card.getMaNoiSong());
-        assertEquals("79014", card.getMaNoiDangKyKCB());
-        assertEquals("BV Quan 1", card.getNoiDangKyKCB());
-        assertEquals("123 Nguyen Trai, Q1", card.getDiaChiThe());
-        assertTrue(card.isDungTuyen());
-        assertTrue(card.isCoGiayKhaiSinh());
-        assertFalse(card.isKhongGiuThe());
-        assertTrue(card.isMienCungChiTra());
-        assertEquals(LocalDate.of(2025, 6, 1), card.getNgayMienCungChiTra());
-        assertEquals(LocalDate.of(2024, 1, 1), card.getNgayDu5NamLienTuc());
-        assertEquals(5L, card.getVersion());
-        assertEquals(LocalDateTime.of(2025, 1, 1, 8, 0, 0), card.getCreatedAt());
-        assertEquals(10, card.getCreatedBy());
-        assertEquals(LocalDateTime.of(2025, 2, 1, 9, 30, 0), card.getUpdatedAt());
-        assertEquals(20, card.getUpdatedBy());
-        assertFalse(card.isDeleted());
-        assertNull(card.getDeletedAt());
-        assertNull(card.getDeletedBy());
+        BaoHiem the = ketQua.getValue().orElseThrow().orElseThrow();
+        assertEquals(101, the.getId());
+        assertEquals(202, the.getMaBenhNhan());
+        assertEquals(LoaiBaoHiem.BAO_HIEM_TAI_NAN, the.getLoaiBaoHiem());
+        assertEquals("TN-999-888", the.getSoBaoHiem());
+        assertEquals(LocalDate.of(2025, 1, 1), the.getNgayBatDau());
+        assertEquals(LocalDate.of(2025, 12, 31), the.getNgayHetHan());
+        assertEquals(80, the.getMucHuong());
+        assertEquals("K1", the.getMaNoiSong());
+        assertEquals("79014", the.getMaNoiDangKyKCB());
+        assertEquals("BV Quan 1", the.getNoiDangKyKCB());
+        assertEquals("123 Nguyen Trai, Q1", the.getDiaChiThe());
+        assertTrue(the.isDungTuyen());
+        assertTrue(the.isCoGiayKhaiSinh());
+        assertFalse(the.isKhongGiuThe());
+        assertTrue(the.isMienCungChiTra());
+        assertEquals(LocalDate.of(2025, 6, 1), the.getNgayMienCungChiTra());
+        assertEquals(LocalDate.of(2024, 1, 1), the.getNgayDu5NamLienTuc());
+        assertEquals(5L, the.getVersion());
+        assertEquals(LocalDateTime.of(2025, 1, 1, 8, 0, 0), the.getCreatedAt());
+        assertEquals(10, the.getCreatedBy());
+        assertEquals(LocalDateTime.of(2025, 2, 1, 9, 30, 0), the.getUpdatedAt());
+        assertEquals(20, the.getUpdatedBy());
+        assertFalse(the.isDeleted());
+        assertNull(the.getDeletedAt());
+        assertNull(the.getDeletedBy());
     }
 
     @Test
     void getLatestByPatientIdMapsUnknownLoaiBaoHiemToKhac() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.rows = List.of(syntheticInsuranceRow(102, 202, "CUSTOM_UNKNOWN_TYPE"));
-        Persistence persistence = persistence(jdbc);
+        jdbc.cacDongThanhVien = List.of(syntheticInsuranceRow(102, 202, "CUSTOM_UNKNOWN_TYPE"));
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<Optional<BaoHiem>> result = persistence.transactions.inTransaction(
-                () -> KetQua.success(persistence.repository.getLatestByPatientId(202)));
+        KetQua<Optional<BaoHiem>> ketQua = luuTru.transactions.inTransaction(
+                () -> KetQua.success(luuTru.repository.getLatestByPatientId(202)));
 
-        assertTrue(result.isSuccess());
-        BaoHiem card = result.getValue().orElseThrow().orElseThrow();
-        assertEquals(LoaiBaoHiem.KHAC, card.getLoaiBaoHiem());
+        assertTrue(ketQua.isSuccess());
+        BaoHiem the = ketQua.getValue().orElseThrow().orElseThrow();
+        assertEquals(LoaiBaoHiem.KHAC, the.getLoaiBaoHiem());
     }
 
     @Test
     void getLatestByPatientIdReturnsEmptyWhenNoRecordFound() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.rows = List.of();
-        Persistence persistence = persistence(jdbc);
+        jdbc.cacDongThanhVien = List.of();
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<Optional<BaoHiem>> result = persistence.transactions.inTransaction(
-                () -> KetQua.success(persistence.repository.getLatestByPatientId(999)));
+        KetQua<Optional<BaoHiem>> ketQua = luuTru.transactions.inTransaction(
+                () -> KetQua.success(luuTru.repository.getLatestByPatientId(999)));
 
-        assertTrue(result.isSuccess());
-        assertTrue(result.getValue().orElseThrow().isEmpty());
-        assertEquals(999, jdbc.parameters.get(1));
+        assertTrue(ketQua.isSuccess());
+        assertTrue(ketQua.getValue().orElseThrow().isEmpty());
+        assertEquals(999, jdbc.cacThamSoThanhVien.get(1));
     }
 
     @Test
     void getByIdMapsCardCorrectly() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.rows = List.of(syntheticInsuranceRow(101, 202, "BHYT"));
-        Persistence persistence = persistence(jdbc);
+        jdbc.cacDongThanhVien = List.of(syntheticInsuranceRow(101, 202, "BHYT"));
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<Optional<BaoHiem>> result = persistence.transactions.inTransaction(
-                () -> KetQua.success(persistence.repository.getById(101)));
+        KetQua<Optional<BaoHiem>> ketQua = luuTru.transactions.inTransaction(
+                () -> KetQua.success(luuTru.repository.getById(101)));
 
-        assertTrue(result.isSuccess());
+        assertTrue(ketQua.isSuccess());
         assertSelectedInsuranceColumns(jdbc.sql);
         assertTrue(jdbc.sql.contains("WHERE id=? AND isDeleted=0"));
-        assertEquals(101, jdbc.parameters.get(1));
-        assertEquals(LoaiBaoHiem.BHYT, result.getValue().orElseThrow().orElseThrow().getLoaiBaoHiem());
+        assertEquals(101, jdbc.cacThamSoThanhVien.get(1));
+        assertEquals(LoaiBaoHiem.BHYT, ketQua.getValue().orElseThrow().orElseThrow().getLoaiBaoHiem());
     }
 
     @Test
     void getByPatientIdReturnsAllMatchingCards() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.rows = List.of(
+        jdbc.cacDongThanhVien = List.of(
                 syntheticInsuranceRow(101, 202, "BHYT"),
                 syntheticInsuranceRow(100, 202, "BAO_HIEM_TAI_NAN"));
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<List<BaoHiem>> result = persistence.transactions.inTransaction(
-                () -> KetQua.success(persistence.repository.getByPatientId(202)));
+        KetQua<List<BaoHiem>> ketQua = luuTru.transactions.inTransaction(
+                () -> KetQua.success(luuTru.repository.getByPatientId(202)));
 
-        assertTrue(result.isSuccess());
-        List<BaoHiem> cards = result.getValue().orElseThrow();
-        assertEquals(2, cards.size());
-        assertEquals(101, cards.get(0).getId());
-        assertEquals(100, cards.get(1).getId());
+        assertTrue(ketQua.isSuccess());
+        List<BaoHiem> cacThe = ketQua.getValue().orElseThrow();
+        assertEquals(2, cacThe.size());
+        assertEquals(101, cacThe.get(0).getId());
+        assertEquals(100, cacThe.get(1).getId());
     }
 
     @Test
     void addBindsAll17ParametersWithDefaultNullLoaiBaoHiemSetsGeneratedIdAndRecordsUnitOfWork() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.generatedId = 88;
-        Persistence persistence = persistence(jdbc);
+        jdbc.maDaTao = 88;
+        Persistence luuTru = persistence(jdbc);
 
-        BaoHiem card = new BaoHiem();
-        card.setLoaiBaoHiem(null); // Chủ động truyền `null` để kiểm tra giá trị mặc định là BHYT.
-        card.setMaBenhNhan(202);
-        card.setSoBaoHiem("DN4010123456789");
-        card.setNgayBatDau(LocalDate.of(2025, 1, 1));
-        card.setNgayHetHan(LocalDate.of(2025, 12, 31));
-        card.setMucHuong(80);
-        card.setMaNoiSong("K1");
-        card.setMaNoiDangKyKCB("79014");
-        card.setNoiDangKyKCB("BV Quan 1");
-        card.setDiaChiThe("123 Nguyen Trai, Q1");
-        card.setDungTuyen(true);
-        card.setCoGiayKhaiSinh(false);
-        card.setKhongGiuThe(true);
-        card.setMienCungChiTra(true);
-        card.setNgayMienCungChiTra(LocalDate.of(2025, 6, 1));
-        card.setNgayDu5NamLienTuc(LocalDate.of(2024, 1, 1));
-        card.setCreatedBy(10);
+        BaoHiem the = new BaoHiem();
+        the.setLoaiBaoHiem(null); // Chủ động truyền `null` để kiểm tra giá trị mặc định là BHYT.
+        the.setMaBenhNhan(202);
+        the.setSoBaoHiem("DN4010123456789");
+        the.setNgayBatDau(LocalDate.of(2025, 1, 1));
+        the.setNgayHetHan(LocalDate.of(2025, 12, 31));
+        the.setMucHuong(80);
+        the.setMaNoiSong("K1");
+        the.setMaNoiDangKyKCB("79014");
+        the.setNoiDangKyKCB("BV Quan 1");
+        the.setDiaChiThe("123 Nguyen Trai, Q1");
+        the.setDungTuyen(true);
+        the.setCoGiayKhaiSinh(false);
+        the.setKhongGiuThe(true);
+        the.setMienCungChiTra(true);
+        the.setNgayMienCungChiTra(LocalDate.of(2025, 6, 1));
+        the.setNgayDu5NamLienTuc(LocalDate.of(2024, 1, 1));
+        the.setCreatedBy(10);
 
-        KetQua<Integer> insertResult = persistence.transactions.inTransaction(() -> {
-            persistence.repository.add(card);
+        KetQua<Integer> ketQuaChen = luuTru.transactions.inTransaction(() -> {
+            luuTru.repository.add(the);
             return KetQua.success(1);
         });
 
-        assertTrue(insertResult.isSuccess());
-        assertEquals(1, insertResult.getValue().orElseThrow(), "Active transaction must record unit of work change");
-        assertEquals(88, card.getId(), "add() must set generated ID on card");
+        assertTrue(ketQuaChen.isSuccess());
+        assertEquals(1, ketQuaChen.getValue().orElseThrow(), "Active transaction must record unit of work change");
+        assertEquals(88, the.getId(), "add() must set generated ID on card");
 
         assertTrue(jdbc.sql.startsWith("INSERT INTO BaoHiem"));
         assertTrue(jdbc.sql.contains("OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
-        assertEquals(17, jdbc.parameters.size());
+        assertEquals(17, jdbc.cacThamSoThanhVien.size());
 
-        assertEquals(202, jdbc.parameters.get(1));
-        assertEquals("BHYT", jdbc.parameters.get(2), "Null loaiBaoHiem must default to BHYT");
-        assertEquals("DN4010123456789", jdbc.parameters.get(3));
-        assertEquals(LocalDate.of(2025, 1, 1), jdbc.parameters.get(4));
-        assertEquals(LocalDate.of(2025, 12, 31), jdbc.parameters.get(5));
-        assertEquals(80, jdbc.parameters.get(6));
-        assertEquals("K1", jdbc.parameters.get(7));
-        assertEquals("79014", jdbc.parameters.get(8));
-        assertEquals("BV Quan 1", jdbc.parameters.get(9));
-        assertEquals("123 Nguyen Trai, Q1", jdbc.parameters.get(10));
-        assertEquals(true, jdbc.parameters.get(11));
-        assertEquals(false, jdbc.parameters.get(12));
-        assertEquals(true, jdbc.parameters.get(13));
-        assertEquals(true, jdbc.parameters.get(14));
-        assertEquals(LocalDate.of(2025, 6, 1), jdbc.parameters.get(15));
-        assertEquals(LocalDate.of(2024, 1, 1), jdbc.parameters.get(16));
-        assertEquals(10, jdbc.parameters.get(17));
+        assertEquals(202, jdbc.cacThamSoThanhVien.get(1));
+        assertEquals("BHYT", jdbc.cacThamSoThanhVien.get(2), "Null loaiBaoHiem must default to BHYT");
+        assertEquals("DN4010123456789", jdbc.cacThamSoThanhVien.get(3));
+        assertEquals(LocalDate.of(2025, 1, 1), jdbc.cacThamSoThanhVien.get(4));
+        assertEquals(LocalDate.of(2025, 12, 31), jdbc.cacThamSoThanhVien.get(5));
+        assertEquals(80, jdbc.cacThamSoThanhVien.get(6));
+        assertEquals("K1", jdbc.cacThamSoThanhVien.get(7));
+        assertEquals("79014", jdbc.cacThamSoThanhVien.get(8));
+        assertEquals("BV Quan 1", jdbc.cacThamSoThanhVien.get(9));
+        assertEquals("123 Nguyen Trai, Q1", jdbc.cacThamSoThanhVien.get(10));
+        assertEquals(true, jdbc.cacThamSoThanhVien.get(11));
+        assertEquals(false, jdbc.cacThamSoThanhVien.get(12));
+        assertEquals(true, jdbc.cacThamSoThanhVien.get(13));
+        assertEquals(true, jdbc.cacThamSoThanhVien.get(14));
+        assertEquals(LocalDate.of(2025, 6, 1), jdbc.cacThamSoThanhVien.get(15));
+        assertEquals(LocalDate.of(2024, 1, 1), jdbc.cacThamSoThanhVien.get(16));
+        assertEquals(10, jdbc.cacThamSoThanhVien.get(17));
     }
 
     @Test
     void addPreservesNonBhytLoaiBaoHiem() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
-        BaoHiem card = new BaoHiem();
-        card.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_TAI_NAN);
-        card.setMaBenhNhan(202);
-        card.setSoBaoHiem("TN-999-888");
+        BaoHiem the = new BaoHiem();
+        the.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_TAI_NAN);
+        the.setMaBenhNhan(202);
+        the.setSoBaoHiem("TN-999-888");
 
-        KetQua<Integer> insertResult = persistence.transactions.inTransaction(() -> {
-            persistence.repository.add(card);
-            return KetQua.success(card.getId());
+        KetQua<Integer> ketQuaChen = luuTru.transactions.inTransaction(() -> {
+            luuTru.repository.add(the);
+            return KetQua.success(the.getId());
         });
 
-        assertTrue(insertResult.isSuccess());
-        assertEquals("BAO_HIEM_TAI_NAN", jdbc.parameters.get(2), "Non-BHYT loaiBaoHiem must be preserved");
+        assertTrue(ketQuaChen.isSuccess());
+        assertEquals("BAO_HIEM_TAI_NAN", jdbc.cacThamSoThanhVien.get(2), "Non-BHYT loaiBaoHiem must be preserved");
     }
 
     @Test
     void updateBindsAll19ParametersPreservesNonBhytAndIncrementsVersionOnSuccessfulUpdate() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.executeUpdateResult = 1;
-        Persistence persistence = persistence(jdbc);
+        jdbc.ketQuaThucThiCapNhat = 1;
+        Persistence luuTru = persistence(jdbc);
 
-        BaoHiem card = new BaoHiem();
-        card.setId(101);
-        card.setVersion(3L);
-        card.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_TAI_NAN);
-        card.setMaBenhNhan(202);
-        card.setSoBaoHiem("TN-999-888");
-        card.setNgayBatDau(LocalDate.of(2025, 1, 1));
-        card.setNgayHetHan(LocalDate.of(2025, 12, 31));
-        card.setMucHuong(100);
-        card.setMaNoiSong("K2");
-        card.setMaNoiDangKyKCB("79015");
-        card.setNoiDangKyKCB("BV Cho Ray");
-        card.setDiaChiThe("456 Tran Hung Dao");
-        card.setDungTuyen(false);
-        card.setCoGiayKhaiSinh(true);
-        card.setKhongGiuThe(false);
-        card.setMienCungChiTra(false);
-        card.setNgayMienCungChiTra(null);
-        card.setNgayDu5NamLienTuc(null);
-        card.setUpdatedBy(20);
+        BaoHiem the = new BaoHiem();
+        the.setId(101);
+        the.setVersion(3L);
+        the.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_TAI_NAN);
+        the.setMaBenhNhan(202);
+        the.setSoBaoHiem("TN-999-888");
+        the.setNgayBatDau(LocalDate.of(2025, 1, 1));
+        the.setNgayHetHan(LocalDate.of(2025, 12, 31));
+        the.setMucHuong(100);
+        the.setMaNoiSong("K2");
+        the.setMaNoiDangKyKCB("79015");
+        the.setNoiDangKyKCB("BV Cho Ray");
+        the.setDiaChiThe("456 Tran Hung Dao");
+        the.setDungTuyen(false);
+        the.setCoGiayKhaiSinh(true);
+        the.setKhongGiuThe(false);
+        the.setMienCungChiTra(false);
+        the.setNgayMienCungChiTra(null);
+        the.setNgayDu5NamLienTuc(null);
+        the.setUpdatedBy(20);
 
-        KetQua<Integer> updateResult = persistence.transactions.inTransaction(() -> {
-            persistence.repository.update(card);
+        KetQua<Integer> ketQuaCapNhat = luuTru.transactions.inTransaction(() -> {
+            luuTru.repository.update(the);
             return KetQua.success(1);
         });
 
-        assertTrue(updateResult.isSuccess());
-        assertEquals(1, updateResult.getValue().orElseThrow());
+        assertTrue(ketQuaCapNhat.isSuccess());
+        assertEquals(1, ketQuaCapNhat.getValue().orElseThrow());
 
         assertTrue(jdbc.sql.startsWith("UPDATE BaoHiem SET"));
         assertTrue(jdbc.sql.contains("WHERE id=? AND version=? AND isDeleted=0"));
-        assertEquals(19, jdbc.parameters.size());
+        assertEquals(19, jdbc.cacThamSoThanhVien.size());
 
-        assertEquals(202, jdbc.parameters.get(1));
-        assertEquals("BAO_HIEM_TAI_NAN", jdbc.parameters.get(2), "Non-BHYT loaiBaoHiem must be preserved in update");
-        assertEquals("TN-999-888", jdbc.parameters.get(3));
-        assertEquals(LocalDate.of(2025, 1, 1), jdbc.parameters.get(4));
-        assertEquals(LocalDate.of(2025, 12, 31), jdbc.parameters.get(5));
-        assertEquals(100, jdbc.parameters.get(6));
-        assertEquals("K2", jdbc.parameters.get(7));
-        assertEquals("79015", jdbc.parameters.get(8));
-        assertEquals("BV Cho Ray", jdbc.parameters.get(9));
-        assertEquals("456 Tran Hung Dao", jdbc.parameters.get(10));
-        assertEquals(false, jdbc.parameters.get(11));
-        assertEquals(true, jdbc.parameters.get(12));
-        assertEquals(false, jdbc.parameters.get(13));
-        assertEquals(false, jdbc.parameters.get(14));
-        assertNull(jdbc.parameters.get(15));
-        assertNull(jdbc.parameters.get(16));
-        assertEquals(20, jdbc.parameters.get(17), "Parameter 17 must be updatedBy");
-        assertEquals(101, jdbc.parameters.get(18), "Parameter 18 must be id");
-        assertEquals(3L, jdbc.parameters.get(19), "Parameter 19 must be version");
+        assertEquals(202, jdbc.cacThamSoThanhVien.get(1));
+        assertEquals("BAO_HIEM_TAI_NAN", jdbc.cacThamSoThanhVien.get(2), "Non-BHYT loaiBaoHiem must be preserved in update");
+        assertEquals("TN-999-888", jdbc.cacThamSoThanhVien.get(3));
+        assertEquals(LocalDate.of(2025, 1, 1), jdbc.cacThamSoThanhVien.get(4));
+        assertEquals(LocalDate.of(2025, 12, 31), jdbc.cacThamSoThanhVien.get(5));
+        assertEquals(100, jdbc.cacThamSoThanhVien.get(6));
+        assertEquals("K2", jdbc.cacThamSoThanhVien.get(7));
+        assertEquals("79015", jdbc.cacThamSoThanhVien.get(8));
+        assertEquals("BV Cho Ray", jdbc.cacThamSoThanhVien.get(9));
+        assertEquals("456 Tran Hung Dao", jdbc.cacThamSoThanhVien.get(10));
+        assertEquals(false, jdbc.cacThamSoThanhVien.get(11));
+        assertEquals(true, jdbc.cacThamSoThanhVien.get(12));
+        assertEquals(false, jdbc.cacThamSoThanhVien.get(13));
+        assertEquals(false, jdbc.cacThamSoThanhVien.get(14));
+        assertNull(jdbc.cacThamSoThanhVien.get(15));
+        assertNull(jdbc.cacThamSoThanhVien.get(16));
+        assertEquals(20, jdbc.cacThamSoThanhVien.get(17), "Parameter 17 must be updatedBy");
+        assertEquals(101, jdbc.cacThamSoThanhVien.get(18), "Parameter 18 must be id");
+        assertEquals(3L, jdbc.cacThamSoThanhVien.get(19), "Parameter 19 must be version");
 
-        assertEquals(4L, card.getVersion(), "Card version must increment by 1 on successful update");
-        assertNotNull(card.getUpdatedAt(), "Card updatedAt must be updated");
+        assertEquals(4L, the.getVersion(), "Card version must increment by 1 on successful update");
+        assertNotNull(the.getUpdatedAt(), "Card updatedAt must be updated");
     }
 
     @Test
     void updateThrowsIllegalStateExceptionOnZeroRowOptimisticLockConflict() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.executeUpdateResult = 0; // Mô phỏng trường hợp không có dòng nào được cập nhật.
-        Persistence persistence = persistence(jdbc);
+        jdbc.ketQuaThucThiCapNhat = 0; // Mô phỏng trường hợp không có dòng nào được cập nhật.
+        Persistence luuTru = persistence(jdbc);
 
-        BaoHiem card = new BaoHiem();
-        card.setId(101);
-        card.setVersion(3L);
-        card.setMaBenhNhan(202);
+        BaoHiem the = new BaoHiem();
+        the.setId(101);
+        the.setVersion(3L);
+        the.setMaBenhNhan(202);
 
-        KetQua<Integer> updateResult = persistence.transactions.inTransaction(() -> {
+        KetQua<Integer> ketQuaCapNhat = luuTru.transactions.inTransaction(() -> {
             try {
-                persistence.repository.update(card);
+                luuTru.repository.update(the);
                 throw new AssertionError("Expected optimistic lock conflict.");
             } catch (IllegalStateException conflict) {
                 assertEquals("Thẻ BHYT đã thay đổi hoặc không còn tồn tại.", conflict.getMessage());
@@ -301,81 +301,81 @@ class BaoHiemRepositoryTest {
             }
         });
 
-        assertTrue(updateResult.isSuccess());
-        assertEquals(0, updateResult.getValue().orElseThrow(), "No unit-of-work changes should be recorded on conflict");
-        assertEquals(3L, card.getVersion(), "Version should remain unchanged on optimistic lock failure");
+        assertTrue(ketQuaCapNhat.isSuccess());
+        assertEquals(0, ketQuaCapNhat.getValue().orElseThrow(), "No unit-of-work changes should be recorded on conflict");
+        assertEquals(3L, the.getVersion(), "Version should remain unchanged on optimistic lock failure");
     }
 
     @Test
     void updateThrowsIllegalArgumentExceptionWhenCardIdIsNull() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
-        BaoHiem card = new BaoHiem();
-        card.setId(null);
+        BaoHiem the = new BaoHiem();
+        the.setId(null);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> persistence.repository.update(card));
+                () -> luuTru.repository.update(the));
         assertEquals("Không thể cập nhật thẻ BHYT chưa có ID.", ex.getMessage());
     }
 
     private static void assertSelectedInsuranceColumns(String sql) {
         assertTrue(sql.startsWith("SELECT"), "Expected SELECT statement");
-        for (String column : INSURANCE_COLUMNS) {
-            assertTrue(sql.contains(column), "SQL should include insurance column " + column);
+        for (String cot : CAC_COT_BAO_HIEM) {
+            assertTrue(sql.contains(cot), "SQL should include insurance column " + cot);
         }
     }
 
     private static Map<String, Object> syntheticInsuranceRow(int id, int maBenhNhan, String loaiBaoHiem) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", id);
-        row.put("maBenhNhan", maBenhNhan);
-        row.put("loaiBaoHiem", loaiBaoHiem);
-        row.put("soBaoHiem", "TN-999-888");
-        row.put("ngayBatDau", Date.valueOf("2025-01-01"));
-        row.put("ngayHetHan", Date.valueOf("2025-12-31"));
-        row.put("mucHuong", 80);
-        row.put("maNoiSong", "K1");
-        row.put("maNoiDangKyKCB", "79014");
-        row.put("noiDangKyKCB", "BV Quan 1");
-        row.put("diaChiThe", "123 Nguyen Trai, Q1");
-        row.put("dungTuyen", true);
-        row.put("coGiayKhaiSinh", true);
-        row.put("khongGiuThe", false);
-        row.put("mienCungChiTra", true);
-        row.put("ngayMienCungChiTra", Date.valueOf("2025-06-01"));
-        row.put("ngayDu5NamLienTuc", Date.valueOf("2024-01-01"));
-        row.put("version", 5L);
-        row.put("createdAt", Timestamp.valueOf("2025-01-01 08:00:00"));
-        row.put("createdBy", 10);
-        row.put("updatedAt", Timestamp.valueOf("2025-02-01 09:30:00"));
-        row.put("updatedBy", 20);
-        row.put("isDeleted", false);
-        row.put("deletedAt", null);
-        row.put("deletedBy", null);
-        return row;
+        Map<String, Object> dong = new LinkedHashMap<>();
+        dong.put("id", id);
+        dong.put("maBenhNhan", maBenhNhan);
+        dong.put("loaiBaoHiem", loaiBaoHiem);
+        dong.put("soBaoHiem", "TN-999-888");
+        dong.put("ngayBatDau", Date.valueOf("2025-01-01"));
+        dong.put("ngayHetHan", Date.valueOf("2025-12-31"));
+        dong.put("mucHuong", 80);
+        dong.put("maNoiSong", "K1");
+        dong.put("maNoiDangKyKCB", "79014");
+        dong.put("noiDangKyKCB", "BV Quan 1");
+        dong.put("diaChiThe", "123 Nguyen Trai, Q1");
+        dong.put("dungTuyen", true);
+        dong.put("coGiayKhaiSinh", true);
+        dong.put("khongGiuThe", false);
+        dong.put("mienCungChiTra", true);
+        dong.put("ngayMienCungChiTra", Date.valueOf("2025-06-01"));
+        dong.put("ngayDu5NamLienTuc", Date.valueOf("2024-01-01"));
+        dong.put("version", 5L);
+        dong.put("createdAt", Timestamp.valueOf("2025-01-01 08:00:00"));
+        dong.put("createdBy", 10);
+        dong.put("updatedAt", Timestamp.valueOf("2025-02-01 09:30:00"));
+        dong.put("updatedBy", 20);
+        dong.put("isDeleted", false);
+        dong.put("deletedAt", null);
+        dong.put("deletedBy", null);
+        return dong;
     }
 
     private static Persistence persistence(SyntheticJdbc jdbc) {
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        BaoHiemRepository repository = new BaoHiemRepository(
-                new JdbcConnectionProvider(transactions));
-        return new Persistence(transactions, repository);
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        BaoHiemRepository khoLuuTru = new BaoHiemRepository(
+                new JdbcConnectionProvider(quanLyGiaoDich));
+        return new Persistence(quanLyGiaoDich, khoLuuTru);
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
             Connection connection) {
         try {
-            Class<?> supplierType = Class.forName(
+            Class<?> loaiNhaCungCap = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
-            Object supplier = Proxy.newProxyInstance(
-                    supplierType.getClassLoader(),
-                    new Class<?>[]{supplierType},
+            Object nhaCungCap = Proxy.newProxyInstance(
+                    loaiNhaCungCap.getClassLoader(),
+                    new Class<?>[]{loaiNhaCungCap},
                     (proxy, method, args) -> connection);
-            Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(supplierType);
-            constructor.setAccessible(true);
-            return constructor.newInstance(supplier);
+            Constructor<JdbcGiaoDichQuanLy> hamKhoiTao = JdbcGiaoDichQuanLy.class
+                    .getDeclaredConstructor(loaiNhaCungCap);
+            hamKhoiTao.setAccessible(true);
+            return hamKhoiTao.newInstance(nhaCungCap);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }
@@ -386,24 +386,24 @@ class BaoHiemRepositoryTest {
             BaoHiemRepository repository) {}
 
     private static final class SyntheticJdbc {
-        private final Connection connection;
-        private List<Map<String, Object>> rows = new ArrayList<>();
-        private Map<Integer, Object> parameters = new LinkedHashMap<>();
+        private final Connection ketNoiThanhVien;
+        private List<Map<String, Object>> cacDongThanhVien = new ArrayList<>();
+        private Map<Integer, Object> cacThamSoThanhVien = new LinkedHashMap<>();
         private String sql = "";
-        private int executeUpdateResult = 1;
-        private int generatedId = 88;
-        private boolean autoCommit = true;
+        private int ketQuaThucThiCapNhat = 1;
+        private int maDaTao = 88;
+        private boolean tuDongXacNhanGiaoDich = true;
 
         private SyntheticJdbc() {
-            connection = (Connection) Proxy.newProxyInstance(
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setAutoCommit" -> {
-                            autoCommit = (boolean) args[0];
+                            tuDongXacNhanGiaoDich = (boolean) args[0];
                             yield null;
                         }
-                        case "getAutoCommit" -> autoCommit;
+                        case "getAutoCommit" -> tuDongXacNhanGiaoDich;
                         case "commit", "rollback", "close" -> null;
                         case "prepareStatement" -> prepareStatement((String) args[0]);
                         case "isClosed" -> false;
@@ -416,21 +416,21 @@ class BaoHiemRepositoryTest {
 
         private PreparedStatement prepareStatement(String statement) {
             sql = statement;
-            parameters = new LinkedHashMap<>();
-            List<Map<String, Object>> activeRows = statement.startsWith("INSERT")
+            cacThamSoThanhVien = new LinkedHashMap<>();
+            List<Map<String, Object>> cacDongHoatDong = statement.startsWith("INSERT")
                     ? List.of(Map.of())
-                    : rows;
+                    : cacDongThanhVien;
             return (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(),
                     new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setString", "setObject", "setInt", "setLong", "setDate", "setTimestamp",
                                 "setBoolean" -> {
-                            parameters.put((Integer) args[0], args[1]);
+                            cacThamSoThanhVien.put((Integer) args[0], args[1]);
                             yield null;
                         }
-                        case "executeQuery" -> resultSet(activeRows);
-                        case "executeUpdate" -> executeUpdateResult;
+                        case "executeQuery" -> resultSet(cacDongHoatDong);
+                        case "executeUpdate" -> ketQuaThucThiCapNhat;
                         case "close" -> null;
                         case "toString" -> "SyntheticBaoHiemPreparedStatement";
                         case "hashCode" -> System.identityHashCode(proxy);
@@ -440,44 +440,44 @@ class BaoHiemRepositoryTest {
         }
 
         private ResultSet resultSet(List<Map<String, Object>> rowsToIterate) {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(),
                     new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "next" -> {
-                            cursor[0]++;
-                            yield cursor[0] < rowsToIterate.size();
+                            conTro[0]++;
+                            yield conTro[0] < rowsToIterate.size();
                         }
                         case "getInt" -> {
                             if (args[0] instanceof Number) {
-                                yield generatedId;
+                                yield maDaTao;
                             }
-                            Object value = currentVal(rowsToIterate, cursor[0], args[0]);
-                            yield value == null ? 0 : ((Number) value).intValue();
+                            Object giaTri = currentVal(rowsToIterate, conTro[0], args[0]);
+                            yield giaTri == null ? 0 : ((Number) giaTri).intValue();
                         }
                         case "getLong" -> {
-                            Object value = currentVal(rowsToIterate, cursor[0], args[0]);
-                            yield value == null ? 0L : ((Number) value).longValue();
+                            Object giaTri = currentVal(rowsToIterate, conTro[0], args[0]);
+                            yield giaTri == null ? 0L : ((Number) giaTri).longValue();
                         }
                         case "getString" -> {
-                            Object value = currentVal(rowsToIterate, cursor[0], args[0]);
-                            yield value == null ? null : value.toString();
+                            Object giaTri = currentVal(rowsToIterate, conTro[0], args[0]);
+                            yield giaTri == null ? null : giaTri.toString();
                         }
                         case "getDate" -> {
-                            Object value = currentVal(rowsToIterate, cursor[0], args[0]);
-                            if (value instanceof Date d) yield d;
-                            if (value instanceof LocalDate ld) yield Date.valueOf(ld);
+                            Object giaTri = currentVal(rowsToIterate, conTro[0], args[0]);
+                            if (giaTri instanceof Date d) yield d;
+                            if (giaTri instanceof LocalDate ld) yield Date.valueOf(ld);
                             yield null;
                         }
                         case "getTimestamp" -> {
-                            Object value = currentVal(rowsToIterate, cursor[0], args[0]);
-                            if (value instanceof Timestamp ts) yield ts;
-                            if (value instanceof LocalDateTime ldt) yield Timestamp.valueOf(ldt);
+                            Object giaTri = currentVal(rowsToIterate, conTro[0], args[0]);
+                            if (giaTri instanceof Timestamp ts) yield ts;
+                            if (giaTri instanceof LocalDateTime ldt) yield Timestamp.valueOf(ldt);
                             yield null;
                         }
-                        case "getObject" -> currentVal(rowsToIterate, cursor[0], args[0]);
-                        case "getBoolean" -> Boolean.TRUE.equals(currentVal(rowsToIterate, cursor[0], args[0]));
+                        case "getObject" -> currentVal(rowsToIterate, conTro[0], args[0]);
+                        case "getBoolean" -> Boolean.TRUE.equals(currentVal(rowsToIterate, conTro[0], args[0]));
                         case "close" -> null;
                         case "toString" -> "SyntheticBaoHiemResultSet";
                         case "hashCode" -> System.identityHashCode(proxy);
@@ -488,7 +488,7 @@ class BaoHiemRepositoryTest {
 
         private Object currentVal(List<Map<String, Object>> rowsToIterate, int cursorIndex, Object column) {
             if (cursorIndex < 0 || cursorIndex >= rowsToIterate.size()) return null;
-            return column instanceof String name ? rowsToIterate.get(cursorIndex).get(name) : null;
+            return column instanceof String ten ? rowsToIterate.get(cursorIndex).get(ten) : null;
         }
     }
 }

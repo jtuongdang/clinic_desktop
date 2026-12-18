@@ -1,16 +1,16 @@
 package vn.clinicmanagement.application.examination.get;
 
-import vn.clinicmanagement.application.examination.LuotKhamChiTietDuLieu;
+import vn.clinicmanagement.application.examination.dto.LuotKhamChiTietDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -23,59 +23,59 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class GetLuotKhamChiTietHandler implements QueryHandler<GetLuotKhamChiTietQuery, LuotKhamChiTietDuLieu> {
-    private static final Set<String> ALLOWED_ROLES = Set.of("DOCTOR", "RECEPTIONIST", "ADMIN");
+public final class GetLuotKhamChiTietHandler implements QueryHandler<GetLuotKhamChiTietQuery, LuotKhamChiTietDTO> {
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("DOCTOR", "RECEPTIONIST", "ADMIN");
 
-    private final ILuotKhamRepository visitRepository;
-    private final KiemToanWriteConnection auditWritePort;
+    private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
 
     public GetLuotKhamChiTietHandler(ILuotKhamRepository visitRepository, KiemToanWriteConnection auditWritePort) {
-        this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
-        this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
+        this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }
 
     @Override
-    public KetQua<LuotKhamChiTietDuLieu> handle(GetLuotKhamChiTietQuery query) {
-        if (query == null || query.visitId() <= 0) {
+    public KetQua<LuotKhamChiTietDTO> handle(GetLuotKhamChiTietQuery query) {
+        if (query == null || query.idLuotKham() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Mã lượt khám không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = query.sessionContext();
-        if (!isAuthorized(context)) {
-            emitDeniedAudit(context, query.auditActorContext());
+        PhanQuyenNguCanh nguCanh = query.nguCanhPhien();
+        if (!isAuthorized(nguCanh)) {
+            emitDeniedAudit(nguCanh, query.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền xem lượt khám trong phiên hiện tại.");
         }
 
-        Optional<LuotKham> visitResult = visitRepository.getById(query.visitId());
-        if (visitResult.isEmpty()) {
+        Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(query.idLuotKham());
+        if (ketQuaLuotKham.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
         }
 
-        if (!HandlerQuyenHoTro.isVisitInScope(context, visitResult.get())) {
-            emitDeniedAudit(context, query.auditActorContext());
+        if (!HandlerQuyenHoTro.isVisitInScope(nguCanh, ketQuaLuotKham.get())) {
+            emitDeniedAudit(nguCanh, query.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTH_ACCESS_DENIED", "Lượt khám không thuộc cơ sở/khoa đang làm việc.");
         }
-        LuotKhamChiTietDuLieu detail = toDto(visitResult.get());
-        emitSuccessAudit(context, query.auditActorContext(), query.visitId());
-        return KetQua.success(detail);
+        LuotKhamChiTietDTO chiTiet = toDto(ketQuaLuotKham.get());
+        emitSuccessAudit(nguCanh, query.nguCanhTacNhanKiemToan(), query.idLuotKham());
+        return KetQua.success(chiTiet);
     }
 
     private boolean isAuthorized(PhanQuyenNguCanh context) {
-        return HandlerQuyenHoTro.hasAnyRole(context, ALLOWED_ROLES);
+        return HandlerQuyenHoTro.hasAnyRole(context, DUOC_PHEP_CAC_VAI_TRO);
     }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        HandlerKiemToanHoTro.appendDenied(auditWritePort, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        HandlerKiemToanHoTro.appendDenied(congGhiKiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int visitId) {
-        HandlerKiemToanHoTro.appendIndependent(auditWritePort, context, actor,
+        HandlerKiemToanHoTro.appendIndependent(congGhiKiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.EMR_VIEW, KiemToanTaiNguyenLoai.VISIT, visitId,
                 KiemToanKetQua.SUCCESS, null);
     }
 
-    private LuotKhamChiTietDuLieu toDto(LuotKham visit) {
-        return new LuotKhamChiTietDuLieu(
+    private LuotKhamChiTietDTO toDto(LuotKham visit) {
+        return new LuotKhamChiTietDTO(
                 visit.getId(),
                 visit.getMaBenhNhan(),
                 visit.getMaBacSi(),

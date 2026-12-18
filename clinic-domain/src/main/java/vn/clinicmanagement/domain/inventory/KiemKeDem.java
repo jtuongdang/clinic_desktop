@@ -3,15 +3,15 @@ import vn.clinicmanagement.domain.common.BaseEntity;
 import java.math.BigDecimal;
 
 public class KiemKeDem extends BaseEntity<Integer> {
-    private int maStocktake;
+    private int maKiemKe;
     private int maTonKho;
     private BigDecimal soLuongSoSach = BigDecimal.ZERO;
     private BigDecimal soLuongThucTe = BigDecimal.ZERO;
     private BigDecimal chenhLech = BigDecimal.ZERO;
 
     public KiemKeDem() {}
-    public int getMaStocktake() { return maStocktake; }
-    public void setMaStocktake(int maStocktake) { this.maStocktake = maStocktake; }
+    public int getMaStocktake() { return maKiemKe; }
+    public void setMaStocktake(int maStocktake) { this.maKiemKe = maStocktake; }
     public int getMaTonKho() { return maTonKho; }
     public void setMaTonKho(int maTonKho) { this.maTonKho = maTonKho; }
     public BigDecimal getSoLuongSoSach() { return soLuongSoSach; }

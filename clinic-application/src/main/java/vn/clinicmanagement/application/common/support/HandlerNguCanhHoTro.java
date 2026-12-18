@@ -1,6 +1,6 @@
 package vn.clinicmanagement.application.common.support;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
@@ -11,7 +11,7 @@ import java.util.function.Supplier;
  * Tiện ích trích xuất correlationId, ghi nhận lỗi không mong muốn và cung cấp ranh giới giao dịch trực tiếp.
  */
 public final class HandlerNguCanhHoTro {
-    private static final TransactionBoundary DIRECT_TRANSACTION = new TransactionBoundary() {
+    private static final TransactionBoundary TRUC_TIEP_GIAO_DICH = new TransactionBoundary() {
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
             return operation.get();
@@ -21,7 +21,7 @@ public final class HandlerNguCanhHoTro {
     private HandlerNguCanhHoTro() {}
 
     public static String correlationId(KiemToanTacNhanNguCanh actor) {
-        return actor == null || actor.correlationId() == null ? null : actor.correlationId().toString();
+        return actor == null || actor.maTuongQuan() == null ? null : actor.maTuongQuan().toString();
     }
 
     public static <T> KetQua<T> failUnexpected(
@@ -31,6 +31,6 @@ public final class HandlerNguCanhHoTro {
     }
 
     public static TransactionBoundary directTransaction() {
-        return DIRECT_TRANSACTION;
+        return TRUC_TIEP_GIAO_DICH;
     }
 }

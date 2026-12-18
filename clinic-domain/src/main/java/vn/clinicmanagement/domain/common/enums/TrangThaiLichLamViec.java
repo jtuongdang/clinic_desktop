@@ -5,20 +5,20 @@ public enum TrangThaiLichLamViec {
     NGHI(2, "Nghỉ"),
     HUY(3, "Hủy");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     TrangThaiLichLamViec(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static TrangThaiLichLamViec fromValue(int value) {
-        for (TrangThaiLichLamViec item : values()) {
-            if (item.value == value) return item;
+        for (TrangThaiLichLamViec phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown TrangThaiLichLamViec value: " + value);
     }

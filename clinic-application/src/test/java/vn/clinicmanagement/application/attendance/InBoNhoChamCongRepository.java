@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.attendance;
 
+import vn.clinicmanagement.application.attendance.ports.ChamCongRepository;
+
 import vn.clinicmanagement.domain.attendance.CaTruc;
 import vn.clinicmanagement.domain.attendance.ChamCong;
 import vn.clinicmanagement.domain.attendance.DieuChinhChamCong;
@@ -18,106 +20,106 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class InBoNhoChamCongRepository implements ChamCongRepository {
 
-    public final Map<Integer, LichLamViec> schedules = new ConcurrentHashMap<>();
-    public final Map<Integer, CaTruc> shifts = new ConcurrentHashMap<>();
-    public final Map<Integer, ChamCong> attendances = new ConcurrentHashMap<>();
-    public final Map<Integer, DieuChinhChamCong> adjustments = new ConcurrentHashMap<>();
+    public final Map<Integer, LichLamViec> cacLichLamViecThanhVien = new ConcurrentHashMap<>();
+    public final Map<Integer, CaTruc> cacCaTruc = new ConcurrentHashMap<>();
+    public final Map<Integer, ChamCong> cacLuotChamCongThanhVien = new ConcurrentHashMap<>();
+    public final Map<Integer, DieuChinhChamCong> cacDieuChinhThanhVien = new ConcurrentHashMap<>();
 
-    private final AtomicInteger scheduleIdSeq = new AtomicInteger(100);
-    private final AtomicInteger shiftIdSeq = new AtomicInteger(200);
-    private final AtomicInteger attendanceIdSeq = new AtomicInteger(300);
-    private final AtomicInteger adjustmentIdSeq = new AtomicInteger(400);
+    private final AtomicInteger lichLamViecIdBoDem = new AtomicInteger(100);
+    private final AtomicInteger caTrucIdBoDem = new AtomicInteger(200);
+    private final AtomicInteger chamCongIdBoDem = new AtomicInteger(300);
+    private final AtomicInteger dieuChinhIdBoDem = new AtomicInteger(400);
 
     @Override
     public Optional<LichLamViec> getScheduleById(int scheduleId) {
-        return Optional.ofNullable(schedules.get(scheduleId));
+        return Optional.ofNullable(cacLichLamViecThanhVien.get(scheduleId));
     }
 
     @Override
     public List<LichLamViec> getSchedulesByEmployeeAndDateRange(int employeeId, LocalDate fromDate, LocalDate toDate) {
-        List<LichLamViec> result = new ArrayList<>();
-        for (LichLamViec s : schedules.values()) {
+        List<LichLamViec> ketQua = new ArrayList<>();
+        for (LichLamViec s : cacLichLamViecThanhVien.values()) {
             if (s.getMaNhanVien() == employeeId && s.getNgayLamViec() != null) {
                 if (!s.getNgayLamViec().isBefore(fromDate) && !s.getNgayLamViec().isAfter(toDate)) {
-                    result.add(s);
+                    ketQua.add(s);
                 }
             }
         }
-        return result;
+        return ketQua;
     }
 
     @Override
     public void saveSchedule(LichLamViec schedule) {
         if (schedule.getId() == null || schedule.getId() <= 0) {
-            schedule.setId(scheduleIdSeq.incrementAndGet());
+            schedule.setId(lichLamViecIdBoDem.incrementAndGet());
         }
-        schedules.put(schedule.getId(), schedule);
+        cacLichLamViecThanhVien.put(schedule.getId(), schedule);
     }
 
     @Override
     public Optional<CaTruc> getShiftById(int shiftId) {
-        return Optional.ofNullable(shifts.get(shiftId));
+        return Optional.ofNullable(cacCaTruc.get(shiftId));
     }
 
     @Override
     public void saveShift(CaTruc shift) {
         if (shift.getId() == null || shift.getId() <= 0) {
-            shift.setId(shiftIdSeq.incrementAndGet());
+            shift.setId(caTrucIdBoDem.incrementAndGet());
         }
-        shifts.put(shift.getId(), shift);
+        cacCaTruc.put(shift.getId(), shift);
     }
 
     @Override
     public Optional<ChamCong> getAttendanceById(int attendanceId) {
-        return Optional.ofNullable(attendances.get(attendanceId));
+        return Optional.ofNullable(cacLuotChamCongThanhVien.get(attendanceId));
     }
 
     @Override
     public Optional<ChamCong> getAttendanceByScheduleId(int scheduleId) {
-        return attendances.values().stream()
+        return cacLuotChamCongThanhVien.values().stream()
                 .filter(a -> a.getMaLichLamViec() == scheduleId)
                 .findFirst();
     }
 
     @Override
     public List<ChamCong> getAttendanceByEmployeeAndDateRange(int employeeId, LocalDate fromDate, LocalDate toDate) {
-        List<ChamCong> result = new ArrayList<>();
-        for (ChamCong a : attendances.values()) {
-            LichLamViec sch = schedules.get(a.getMaLichLamViec());
+        List<ChamCong> ketQua = new ArrayList<>();
+        for (ChamCong a : cacLuotChamCongThanhVien.values()) {
+            LichLamViec sch = cacLichLamViecThanhVien.get(a.getMaLichLamViec());
             if (sch != null && sch.getMaNhanVien() == employeeId && sch.getNgayLamViec() != null) {
                 if (!sch.getNgayLamViec().isBefore(fromDate) && !sch.getNgayLamViec().isAfter(toDate)) {
-                    result.add(a);
+                    ketQua.add(a);
                 }
             }
         }
-        return result;
+        return ketQua;
     }
 
     @Override
     public ChamCong saveAttendance(ChamCong attendance) {
         if (attendance.getId() == null || attendance.getId() <= 0) {
-            attendance.setId(attendanceIdSeq.incrementAndGet());
+            attendance.setId(chamCongIdBoDem.incrementAndGet());
         }
-        attendances.put(attendance.getId(), attendance);
+        cacLuotChamCongThanhVien.put(attendance.getId(), attendance);
         return attendance;
     }
 
     @Override
     public void saveAdjustment(DieuChinhChamCong adjustment) {
         if (adjustment.getId() == null || adjustment.getId() <= 0) {
-            adjustment.setId(adjustmentIdSeq.incrementAndGet());
+            adjustment.setId(dieuChinhIdBoDem.incrementAndGet());
         }
-        adjustments.put(adjustment.getId(), adjustment);
+        cacDieuChinhThanhVien.put(adjustment.getId(), adjustment);
     }
 
     @Override
     public List<DieuChinhChamCong> getAdjustmentsByAttendanceId(int attendanceId) {
-        List<DieuChinhChamCong> result = new ArrayList<>();
-        for (DieuChinhChamCong d : adjustments.values()) {
+        List<DieuChinhChamCong> ketQua = new ArrayList<>();
+        for (DieuChinhChamCong d : cacDieuChinhThanhVien.values()) {
             if (d.getMaChamCong() == attendanceId) {
-                result.add(d);
+                ketQua.add(d);
             }
         }
-        return result;
+        return ketQua;
     }
 }

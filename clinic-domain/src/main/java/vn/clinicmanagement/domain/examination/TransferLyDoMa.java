@@ -31,27 +31,27 @@ public enum TransferLyDoMa {
      */
     CLINICIAN_EMERGENCY_HANDOFF(Set.of("DOCTOR"));
 
-    public static final String ROLE_RECEPTIONIST = "RECEPTIONIST";
-    public static final String ROLE_DOCTOR = "DOCTOR";
+    public static final String VAI_TRO_TIEP_DON = "RECEPTIONIST";
+    public static final String VAI_TRO_BAC_SI = "DOCTOR";
 
-    private final Set<String> allowedRoleCodes;
+    private final Set<String> duocPhepVaiTroCacMa;
 
     TransferLyDoMa(Set<String> allowedRoleCodes) {
-        this.allowedRoleCodes = allowedRoleCodes;
+        this.duocPhepVaiTroCacMa = allowedRoleCodes;
     }
 
     /**
      * Trả về tập mã vai trò được phép cho lý do chuyển này; tập hợp không thể sửa đổi. @return tập mã vai trò bất biến được phép.
      */
     public Set<String> getAllowedRoleCodes() {
-        return allowedRoleCodes;
+        return duocPhepVaiTroCacMa;
     }
 
     /**
      * Tên gọi rút gọn theo kiểu fluent của {@link #getAllowedRoleCodes()}. @return tập mã vai trò bất biến được phép.
      */
     public Set<String> allowedRoleCodes() {
-        return allowedRoleCodes;
+        return duocPhepVaiTroCacMa;
     }
 
     /**
@@ -61,7 +61,7 @@ public enum TransferLyDoMa {
         if (roleCode == null) {
             return false;
         }
-        return allowedRoleCodes.contains(roleCode);
+        return duocPhepVaiTroCacMa.contains(roleCode);
     }
 
     /**

@@ -4,6 +4,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.Arc2D;
 
+// Icon biểu tượng báo cáo (menu, refresh, add, fetch, list, up, down, save, search) với kích thước tùy chỉnh.
 public record BaoCaoBieuTuong(Kind kind,int size) implements Icon {
     public enum Kind {MENU,REFRESH,ADD,FETCH,LIST,UP,DOWN,SAVE,SEARCH}
     @Override public int getIconWidth(){return size;}

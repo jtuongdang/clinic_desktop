@@ -11,9 +11,9 @@ class CoSoDuLieuResetCongCuTest {
 
     @Test
     void resetTransactionalDataFailsGracefullyWhenConnectionThrows() {
-        boolean result = CoSoDuLieuResetCongCu.resetTransactionalData(() -> {
+        boolean ketQua = CoSoDuLieuResetCongCu.resetTransactionalData(() -> {
             throw new SQLException("Synthetic connection failure for testing");
         });
-        assertFalse(result, "Reset tool should fail gracefully when connection is unavailable");
+        assertFalse(ketQua, "Reset tool should fail gracefully when connection is unavailable");
     }
 }

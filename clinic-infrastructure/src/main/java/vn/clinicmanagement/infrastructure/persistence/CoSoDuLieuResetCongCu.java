@@ -24,7 +24,7 @@ import java.util.List;
  */
 public class CoSoDuLieuResetCongCu {
 
-    private static final String[] TRANSACTIONAL_TABLES = {
+    private static final String[] THUOC_GIAO_DICH_CAC_BANG = {
             "ChiTietHoaDon", "PhieuThu", "HoaDon", "CongNoBenhNhan",
             "ChiTietDonThuoc", "DonThuoc",
             "ChiTietKetQuaXetNghiem", "ChiDinhDichVu",
@@ -36,7 +36,7 @@ public class CoSoDuLieuResetCongCu {
             "NhatKyHoSoBenhAn", "NhatKyHeThong"
     };
 
-    private static final String[] MASTER_TABLES = {
+    private static final String[] DANH_MUC_CAC_BANG = {
             "CoSo", "Khoa", "PhongKham",
             "VaiTro", "ChucVu", "NhanVien", "NhanVienVaiTro", "NhanVienKhoa", "PhanQuyenCoSo",
             "ICD", "DanhMucDichVu", "Item", "Kho", "ThamSoHeThong", "MaTranPhanQuyen"
@@ -51,31 +51,31 @@ public class CoSoDuLieuResetCongCu {
         System.out.println(" BẮT ĐẦU DỌN DẸP DỮ LIỆU GIAO DỊCH TEST TRONG CƠ SỞ DỮ LIỆU");
         System.out.println("=================================================================");
 
-        try (Connection conn = connectionSupplier.get()) {
-            conn.setAutoCommit(false);
+        try (Connection ketNoi = connectionSupplier.get()) {
+            ketNoi.setAutoCommit(false);
 
             // Đọc và chạy script SQL xóa sạch dữ liệu
-            String scriptContent = loadScriptContent();
-            if (scriptContent == null || scriptContent.trim().isEmpty()) {
+            String noiDungKichBan = loadScriptContent();
+            if (noiDungKichBan == null || noiDungKichBan.trim().isEmpty()) {
                 System.err.println(" Không tìm thấy nội dung script: scripts/clear_all_transaction_data.sql");
-                conn.rollback();
+                ketNoi.rollback();
                 return false;
             }
 
-            List<String> batches = SQLMayChuLoTach.split(scriptContent);
-            try (Statement stmt = conn.createStatement()) {
-                for (String batch : batches) {
-                    if (!batch.trim().isEmpty()) {
-                        stmt.execute(batch);
+            List<String> batches = SQLMayChuLoTach.split(noiDungKichBan);
+            try (Statement stmt = ketNoi.createStatement()) {
+                for (String lo : batches) {
+                    if (!lo.trim().isEmpty()) {
+                        stmt.execute(lo);
                     }
                 }
             }
 
-            conn.commit();
-            conn.setAutoCommit(true);
+            ketNoi.commit();
+            ketNoi.setAutoCommit(true);
 
             // Báo cáo số lượng dòng còn lại sau khi reset
-            printVerificationReport(conn);
+            printVerificationReport(ketNoi);
 
             System.out.println("=================================================================");
             System.out.println(" Hoàn tất dọn dẹp dữ liệu giao dịch test.");
@@ -90,18 +90,18 @@ public class CoSoDuLieuResetCongCu {
 
     private static void printVerificationReport(Connection conn) {
         System.out.println("\n--- BÁO CÁO KIỂM TRA BẢO TOÀN DANH MỤC HỆ THỐNG ---");
-        for (String table : MASTER_TABLES) {
-            int count = countTableRows(conn, table);
-            if (count >= 0) {
-                System.out.printf("  - Danh muc [%-18s]: %3d ban ghi%n", table, count);
+        for (String bang : DANH_MUC_CAC_BANG) {
+            int soLuong = countTableRows(conn, bang);
+            if (soLuong >= 0) {
+                System.out.printf("  - Danh muc [%-18s]: %3d ban ghi%n", bang, soLuong);
             }
         }
 
         System.out.println("\n--- Kiem tra du lieu giao dich da xoa ---");
-        for (String table : TRANSACTIONAL_TABLES) {
-            int count = countTableRows(conn, table);
-            if (count >= 0) {
-                System.out.printf("  - Giao dich [%-22s]: %3d ban ghi%n", table, count);
+        for (String bang : THUOC_GIAO_DICH_CAC_BANG) {
+            int soLuong = countTableRows(conn, bang);
+            if (soLuong >= 0) {
+                System.out.printf("  - Giao dich [%-22s]: %3d ban ghi%n", bang, soLuong);
             }
         }
         System.out.println();
@@ -110,9 +110,9 @@ public class CoSoDuLieuResetCongCu {
     private static int countTableRows(Connection conn, String tableName) {
         String sql = "SELECT COUNT(*) FROM " + tableName;
         try (Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-            if (rs.next()) {
-                return rs.getInt(1);
+             ResultSet ketQuaTruyVan = stmt.executeQuery(sql)) {
+            if (ketQuaTruyVan.next()) {
+                return ketQuaTruyVan.getInt(1);
             }
         } catch (SQLException ignored) {
             // Bảng có thể chưa tồn tại trong schema hiện tại
@@ -121,16 +121,16 @@ public class CoSoDuLieuResetCongCu {
     }
 
     private static String loadScriptContent() {
-        Path[] candidates = new Path[]{
+        Path[] cacUngVien = new Path[]{
                 Paths.get("scripts/clear_all_transaction_data.sql"),
                 Paths.get("desktop/scripts/clear_all_transaction_data.sql"),
                 Paths.get("../scripts/clear_all_transaction_data.sql"),
                 Paths.get(System.getProperty("user.dir", "."), "scripts/clear_all_transaction_data.sql")
         };
-        for (Path path : candidates) {
-            if (Files.exists(path)) {
+        for (Path duongDan : cacUngVien) {
+            if (Files.exists(duongDan)) {
                 try {
-                    return Files.readString(path, StandardCharsets.UTF_8);
+                    return Files.readString(duongDan, StandardCharsets.UTF_8);
                 } catch (Exception ignored) {}
             }
         }
@@ -138,7 +138,7 @@ public class CoSoDuLieuResetCongCu {
     }
 
     public static void main(String[] args) {
-        boolean success = resetTransactionalData();
-        System.exit(success ? 0 : 1);
+        boolean thanhCong = resetTransactionalData();
+        System.exit(thanhCong ? 0 : 1);
     }
 }

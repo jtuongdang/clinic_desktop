@@ -6,24 +6,24 @@ import javax.swing.*;
 import java.awt.*;
 
 /**
- * Biểu tượng vector dùng chung cho các nút thanh công cụ phiếu in (Máy in, PDF, Word).
+ * Biểu tượng vector dùng chung cho các nút thanh công cụ phiếu in (Máy in, PDF).
  */
 public final class PhieuInBieuTuong implements Icon {
 
-    public enum Kind { PRINTER, PDF, WORD }
+    public enum Kind { PRINTER, PDF }
 
-    private final Kind kind;
-    private final int width;
-    private final int height;
+    private final Kind loaiThanhVien2;
+    private final int chieuRongThanhVien;
+    private final int chieuCaoThanhVien;
 
     public PhieuInBieuTuong(boolean pdf) {
         this(pdf ? Kind.PDF : Kind.PRINTER, 34, 34);
     }
 
     public PhieuInBieuTuong(Kind kind, int width, int height) {
-        this.kind = kind != null ? kind : Kind.PRINTER;
-        this.width = Math.max(12, width);
-        this.height = Math.max(12, height);
+        this.loaiThanhVien2 = kind != null ? kind : Kind.PRINTER;
+        this.chieuRongThanhVien = Math.max(12, width);
+        this.chieuCaoThanhVien = Math.max(12, height);
     }
 
     // Xử lý bộ in
@@ -34,13 +34,9 @@ public final class PhieuInBieuTuong implements Icon {
     public static Icon pdf() { return new PhieuInBieuTuong(Kind.PDF, 34, 34); }
     // Xử lý file PDF
     public static Icon pdf(int w, int h) { return new PhieuInBieuTuong(Kind.PDF, w, h); }
-    // Xử lý file Word
-    public static Icon word() { return new PhieuInBieuTuong(Kind.WORD, 34, 34); }
-    // Xử lý file Word
-    public static Icon word(int w, int h) { return new PhieuInBieuTuong(Kind.WORD, w, h); }
 
-    @Override public int getIconWidth() { return width; }
-    @Override public int getIconHeight() { return height; }
+    @Override public int getIconWidth() { return chieuRongThanhVien; }
+    @Override public int getIconHeight() { return chieuCaoThanhVien; }
 
     // Vẽ biểu tượng trên giao diện
     @Override
@@ -48,10 +44,10 @@ public final class PhieuInBieuTuong implements Icon {
         Graphics2D g = (Graphics2D) graphics.create();
         g.translate(x, y);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        if (width != 34 || height != 34) {
-            g.scale(width / 34.0, height / 34.0);
+        if (chieuRongThanhVien != 34 || chieuCaoThanhVien != 34) {
+            g.scale(chieuRongThanhVien / 34.0, chieuCaoThanhVien / 34.0);
         }
-        switch (kind) {
+        switch (loaiThanhVien2) {
             case PDF -> {
                 g.setColor(Color.WHITE);
                 g.fillPolygon(new int[]{7, 23, 29, 29, 7}, new int[]{1, 1, 7, 32, 32}, 5);
@@ -60,19 +56,8 @@ public final class PhieuInBieuTuong implements Icon {
                 g.setColor(new Color(195, 50, 45));
                 g.fillRect(1, 10, 24, 12);
                 g.setColor(Color.WHITE);
-                g.setFont(UngDungPhongChu.TINY);
+                g.setFont(UngDungPhongChu.CHU_RAT_NHO);
                 g.drawString("PDF", 2, 20);
-            }
-            case WORD -> {
-                g.setColor(Color.WHITE);
-                g.fillPolygon(new int[]{7, 23, 29, 29, 7}, new int[]{1, 1, 7, 32, 32}, 5);
-                g.setColor(new Color(45, 95, 165));
-                g.drawPolygon(new int[]{7, 23, 29, 29, 7}, new int[]{1, 1, 7, 32, 32}, 5);
-                g.setColor(new Color(38, 92, 168));
-                g.fillRect(1, 10, 24, 12);
-                g.setColor(Color.WHITE);
-                g.setFont(UngDungPhongChu.TINY);
-                g.drawString("W", 8, 20);
             }
             case PRINTER -> {
                 g.setColor(new Color(160, 165, 165));

@@ -16,88 +16,88 @@ class ChanDoanHinhAnhKetNoiTest {
     @Test
     @DisplayName("ParaclinicalOrderPanel initializes cleanly with default and custom services")
     void orderPanelInitializesCleanly() {
-        ChanDoanHinhAnhDesktop defaultPanel = new ChanDoanHinhAnhDesktop();
-        assertNotNull(defaultPanel, "Default order panel must not be null");
-        assertNotNull(defaultPanel.getServices(), "Services must be initialized via fallback");
+        ChanDoanHinhAnhVaThamDoManHinh bangDieuKhienMacDinh = new ChanDoanHinhAnhVaThamDoManHinh();
+        assertNotNull(bangDieuKhienMacDinh, "Default order panel must not be null");
+        assertNotNull(bangDieuKhienMacDinh.getServices(), "Services must be initialized via fallback");
 
-        CanLamSangCompositionRoot.Services customServices = CanLamSangCompositionRoot.createDefault();
-        ChanDoanHinhAnhDesktop panel = new ChanDoanHinhAnhDesktop(customServices);
-        assertSame(customServices, panel.getServices(), "Services must match injected instance");
+        CanLamSangCompositionRoot.Services cacDichVuTuyChinh = CanLamSangCompositionRoot.createDefault();
+        ChanDoanHinhAnhVaThamDoManHinh bangDieuKhien = new ChanDoanHinhAnhVaThamDoManHinh(cacDichVuTuyChinh);
+        assertSame(cacDichVuTuyChinh, bangDieuKhien.getServices(), "Services must match injected instance");
 
-        assertNotNull(panel.getTable(), "Table must be initialized");
-        assertNotNull(panel.getTableModel(), "TableModel must be initialized");
-        assertNotNull(panel.getTxtSearch(), "Search field must be initialized");
-        assertNotNull(panel.getCboStatusFilter(), "Status filter must be initialized");
-        assertNotNull(panel.getBtnEnterResult(), "Enter result button must be initialized");
-        assertNotNull(panel.getBtnRefresh(), "Refresh button must be initialized");
+        assertNotNull(bangDieuKhien.getTable(), "Table must be initialized");
+        assertNotNull(bangDieuKhien.getTableModel(), "TableModel must be initialized");
+        assertNotNull(bangDieuKhien.getTxtSearch(), "Search field must be initialized");
+        assertNotNull(bangDieuKhien.getCboStatusFilter(), "Status filter must be initialized");
+        assertNotNull(bangDieuKhien.getBtnEnterResult(), "Enter result button must be initialized");
+        assertNotNull(bangDieuKhien.getBtnRefresh(), "Refresh button must be initialized");
     }
 
     @Test
     @DisplayName("Status filter and search filter properly update displayed rows")
     void orderPanelFiltersProperly() {
-        CanLamSangCompositionRoot.Services customServices = CanLamSangCompositionRoot.createDefault();
+        CanLamSangCompositionRoot.Services cacDichVuTuyChinh = CanLamSangCompositionRoot.createDefault();
 
         // Tạo sẵn 2 yêu cầu trong repository.
         ChiDinhDichVu o1 = new ChiDinhDichVu();
         o1.setId(301);
         o1.setMaLuotKham(1);
         o1.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        customServices.serviceRepository().save(o1);
+        cacDichVuTuyChinh.serviceRepository().save(o1);
 
         ChiDinhDichVu o2 = new ChiDinhDichVu();
         o2.setId(302);
         o2.setMaLuotKham(1);
         o2.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
-        customServices.serviceRepository().save(o2);
+        cacDichVuTuyChinh.serviceRepository().save(o2);
 
-        ChanDoanHinhAnhDesktop panel = new ChanDoanHinhAnhDesktop(customServices);
-        assertDoesNotThrow(panel::refreshData);
+        ChanDoanHinhAnhVaThamDoManHinh bangDieuKhien = new ChanDoanHinhAnhVaThamDoManHinh(cacDichVuTuyChinh);
+        assertDoesNotThrow(bangDieuKhien::refreshData);
 
         // Kiểm tra lựa chọn bộ lọc.
-        assertDoesNotThrow(() -> panel.getCboStatusFilter().setSelectedItem("Đã có kết quả"));
-        assertDoesNotThrow(() -> panel.getCboStatusFilter().setSelectedItem("Tất cả phiếu"));
+        assertDoesNotThrow(() -> bangDieuKhien.getCboStatusFilter().setSelectedItem("Đã có kết quả"));
+        assertDoesNotThrow(() -> bangDieuKhien.getCboStatusFilter().setSelectedItem("Tất cả phiếu"));
 
         // Kiểm tra mở hộp thoại kết quả khi chưa chọn dòng nào (phải thông báo an toàn, không phát sinh ngoại lệ).
-        assertDoesNotThrow(panel::openResultEntryDialogForSelected);
+        assertDoesNotThrow(bangDieuKhien::openResultEntryDialogForSelected);
     }
 
     @Test
     void selectingReleasedAndCancelledOrdersLocksEditingAndKeepsDetailInSync() throws Exception {
-        var services = CanLamSangCompositionRoot.createDefault();
+        var cacDichVu = CanLamSangCompositionRoot.createDefault();
         for (int id = 701; id <= 703; id++) {
-            var order = new ChiDinhDichVu();
-            order.setId(id); order.setMaLuotKham(id); order.setMaDichVu(id);
-            order.setTrangThai(id == 701 ? TrangThaiChiDinhDichVu.DA_CHI_DINH
+            var chiDinh = new ChiDinhDichVu();
+            chiDinh.setId(id); chiDinh.setMaLuotKham(id); chiDinh.setMaDichVu(id);
+            chiDinh.setTrangThai(id == 701 ? TrangThaiChiDinhDichVu.DA_CHI_DINH
                     : id == 702 ? TrangThaiChiDinhDichVu.DA_CO_KET_QUA : TrangThaiChiDinhDichVu.DA_HUY);
-            services.serviceRepository().save(order);
+            cacDichVu.serviceRepository().save(chiDinh);
         }
-        var panel = new ChanDoanHinhAnhDesktop[1];
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel[0] = new ChanDoanHinhAnhDesktop(services));
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-        var loaded = new java.util.concurrent.atomic.AtomicBoolean();
-        while (!loaded.get() && System.nanoTime() < deadline) {
-            javax.swing.SwingUtilities.invokeAndWait(() -> loaded.set(panel[0].getTableModel().getRowCount() == 3));
-            if (!loaded.get()) Thread.sleep(25);
+        var bangDieuKhien = new ChanDoanHinhAnhVaThamDoManHinh[1];
+        javax.swing.SwingUtilities.invokeAndWait(() -> bangDieuKhien[0] = new ChanDoanHinhAnhVaThamDoManHinh(cacDichVu));
+        long hanChot = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        var daTai = new java.util.concurrent.atomic.AtomicBoolean();
+        while (!daTai.get() && System.nanoTime() < hanChot) {
+            javax.swing.SwingUtilities.invokeAndWait(() -> daTai.set(bangDieuKhien[0].getTableModel().getRowCount() == 3));
+            if (!daTai.get()) Thread.sleep(25);
         }
-        org.junit.jupiter.api.Assertions.assertTrue(loaded.get(), "Background queue should finish loading");
+        org.junit.jupiter.api.Assertions.assertTrue(daTai.get(), "Background queue should finish loading");
         javax.swing.SwingUtilities.invokeAndWait(() -> {
-            for (int row = 0; row < panel[0].getTable().getRowCount(); row++) {
-                panel[0].getTable().setRowSelectionInterval(row, row);
-                String code = panel[0].getTableModel().getValueAt(row, 0).toString();
-                var editor = find(panel[0], javax.swing.JTextArea.class);
-                assertNotNull(editor);
-                org.junit.jupiter.api.Assertions.assertEquals(code.endsWith("701"), editor.isEditable());
-                org.junit.jupiter.api.Assertions.assertEquals(!code.endsWith("703"), panel[0].getBtnEnterResult().isEnabled());
-                if (code.endsWith("702")) assertEquals("Xem Kết Quả", panel[0].getBtnEnterResult().getText());
+            for (int dong = 0; dong < bangDieuKhien[0].getTable().getRowCount(); dong++) {
+                bangDieuKhien[0].getTable().setRowSelectionInterval(dong, dong);
+                String ma = bangDieuKhien[0].getTableModel().getValueAt(dong, 0).toString();
+                var boChinhSua = find(bangDieuKhien[0], javax.swing.JTextArea.class);
+                assertNotNull(boChinhSua);
+                org.junit.jupiter.api.Assertions.assertEquals(ma.endsWith("701"), boChinhSua.isEditable());
+                org.junit.jupiter.api.Assertions.assertEquals(!ma.endsWith("703"), bangDieuKhien[0].getBtnEnterResult().isEnabled());
+                if (ma.endsWith("702")) assertEquals("Xem Kết Quả", bangDieuKhien[0].getBtnEnterResult().getText());
             }
         });
     }
 
     private static <T> T find(java.awt.Container host, Class<T> type) {
-        for (var child : host.getComponents()) {
-            if (type.isInstance(child)) return type.cast(child);
-            if (child instanceof java.awt.Container nested) {
-                T found = find(nested, type); if (found != null) return found;
+        for (var con : host.getComponents()) {
+            if (type.isInstance(con)) return type.cast(con);
+            if (con instanceof java.awt.Container nested) {
+                T timThay = find(nested, type); if (timThay != null) return timThay;
             }
         }
         return null;

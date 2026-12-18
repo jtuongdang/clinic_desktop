@@ -53,11 +53,11 @@ public class ChiTietHoaDon extends BaseEntity<Integer> {
     public void setSoTienMienGiam(BigDecimal soTienMienGiam) { this.soTienMienGiam = soTienMienGiam != null ? soTienMienGiam : BigDecimal.ZERO; }
 
     public BigDecimal getSoTienBenhNhan() {
-        BigDecimal lineTotal = getThanhTien();
+        BigDecimal thanhTien = getThanhTien();
         if ("MIEN_PHI".equalsIgnoreCase(doiTuongThanhToan)) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
-        BigDecimal computed = lineTotal.subtract(getSoTienBHYT()).subtract(getSoTienMienGiam()).max(BigDecimal.ZERO);
+        BigDecimal computed = thanhTien.subtract(getSoTienBHYT()).subtract(getSoTienMienGiam()).max(BigDecimal.ZERO);
         if (soTienBenhNhan == null || (soTienBenhNhan.signum() == 0 && computed.signum() > 0)) {
             return computed;
         }
@@ -69,8 +69,8 @@ public class ChiTietHoaDon extends BaseEntity<Integer> {
 
     public BigDecimal getThanhTien() {
         BigDecimal qty = soLuong != null ? soLuong : BigDecimal.ZERO;
-        BigDecimal price = donGia != null ? donGia : BigDecimal.ZERO;
-        return qty.multiply(price).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal gia = donGia != null ? donGia : BigDecimal.ZERO;
+        return qty.multiply(gia).setScale(2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -85,58 +85,58 @@ public class ChiTietHoaDon extends BaseEntity<Integer> {
                 ? "THU_PHI"
                 : targetPayer.trim().toUpperCase(Locale.ROOT);
         BigDecimal qty = soLuong != null ? soLuong : BigDecimal.ONE;
-        BigDecimal servicePrice = (standardServicePrice != null && standardServicePrice.signum() > 0)
+        BigDecimal giaDichVu = (standardServicePrice != null && standardServicePrice.signum() > 0)
                 ? standardServicePrice
                 : (donGia != null ? donGia : BigDecimal.ZERO);
-        BigDecimal bhytPrice = (catalogBhytPrice != null && catalogBhytPrice.signum() > 0)
+        BigDecimal giaBhyt = (catalogBhytPrice != null && catalogBhytPrice.signum() > 0)
                 ? catalogBhytPrice
                 : BigDecimal.ZERO;
-        int rate = Math.max(0, Math.min(100, coveragePercent));
+        int tyLe = Math.max(0, Math.min(100, coveragePercent));
 
         switch (normalized) {
             case "BHYT" -> {
                 this.doiTuongThanhToan = "BHYT";
-                this.donGia = bhytPrice;
-                this.giaBHYT = bhytPrice;
-                this.tyLeHuong = rate;
-                BigDecimal total = qty.multiply(this.donGia).setScale(2, RoundingMode.HALF_UP);
-                this.soTienBHYT = total.multiply(BigDecimal.valueOf(rate))
+                this.donGia = giaBhyt;
+                this.giaBHYT = giaBhyt;
+                this.tyLeHuong = tyLe;
+                BigDecimal tong = qty.multiply(this.donGia).setScale(2, RoundingMode.HALF_UP);
+                this.soTienBHYT = tong.multiply(BigDecimal.valueOf(tyLe))
                         .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
                 this.soTienMienGiam = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-                this.soTienBenhNhan = total.subtract(this.soTienBHYT).max(BigDecimal.ZERO);
+                this.soTienBenhNhan = tong.subtract(this.soTienBHYT).max(BigDecimal.ZERO);
             }
             case "BHYT_DICH_VU" -> {
                 this.doiTuongThanhToan = "BHYT_DICH_VU";
-                this.donGia = servicePrice.compareTo(bhytPrice) >= 0 ? servicePrice : bhytPrice;
-                this.giaBHYT = bhytPrice;
-                this.tyLeHuong = rate;
-                BigDecimal total = qty.multiply(this.donGia).setScale(2, RoundingMode.HALF_UP);
-                BigDecimal bhytBase = qty.multiply(bhytPrice).setScale(2, RoundingMode.HALF_UP);
-                this.soTienBHYT = bhytBase.multiply(BigDecimal.valueOf(rate))
+                this.donGia = giaDichVu.compareTo(giaBhyt) >= 0 ? giaDichVu : giaBhyt;
+                this.giaBHYT = giaBhyt;
+                this.tyLeHuong = tyLe;
+                BigDecimal tong = qty.multiply(this.donGia).setScale(2, RoundingMode.HALF_UP);
+                BigDecimal bhytCoSo = qty.multiply(giaBhyt).setScale(2, RoundingMode.HALF_UP);
+                this.soTienBHYT = bhytCoSo.multiply(BigDecimal.valueOf(tyLe))
                         .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
-                        .min(total);
+                        .min(tong);
                 this.soTienMienGiam = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-                this.soTienBenhNhan = total.subtract(this.soTienBHYT).max(BigDecimal.ZERO);
+                this.soTienBenhNhan = tong.subtract(this.soTienBHYT).max(BigDecimal.ZERO);
             }
             case "MIEN_PHI" -> {
                 this.doiTuongThanhToan = "MIEN_PHI";
-                this.donGia = servicePrice;
-                this.giaBHYT = bhytPrice;
+                this.donGia = giaDichVu;
+                this.giaBHYT = giaBhyt;
                 this.tyLeHuong = 0;
-                BigDecimal total = qty.multiply(this.donGia).setScale(2, RoundingMode.HALF_UP);
+                BigDecimal tong = qty.multiply(this.donGia).setScale(2, RoundingMode.HALF_UP);
                 this.soTienBHYT = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-                this.soTienMienGiam = total;
+                this.soTienMienGiam = tong;
                 this.soTienBenhNhan = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
             }
             default -> {
                 this.doiTuongThanhToan = "THU_PHI";
-                this.donGia = servicePrice;
-                this.giaBHYT = bhytPrice;
+                this.donGia = giaDichVu;
+                this.giaBHYT = giaBhyt;
                 this.tyLeHuong = 0;
-                BigDecimal total = qty.multiply(this.donGia).setScale(2, RoundingMode.HALF_UP);
+                BigDecimal tong = qty.multiply(this.donGia).setScale(2, RoundingMode.HALF_UP);
                 this.soTienBHYT = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
                 this.soTienMienGiam = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-                this.soTienBenhNhan = total;
+                this.soTienBenhNhan = tong;
             }
         }
     }

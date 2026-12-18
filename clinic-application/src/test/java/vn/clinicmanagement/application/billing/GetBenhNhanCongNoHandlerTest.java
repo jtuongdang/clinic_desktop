@@ -1,12 +1,14 @@
 package vn.clinicmanagement.application.billing;
 
+import vn.clinicmanagement.application.billing.dto.BenhNhanCongNoDTO;
+
 import vn.clinicmanagement.application.billing.get.GetBenhNhanCongNoHandler;
 import vn.clinicmanagement.application.billing.get.GetBenhNhanCongNoQuery;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
@@ -24,51 +26,51 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GetBenhNhanCongNoHandlerTest {
 
-    private CreateHoaDonHandlerTest.InMemoryInvoiceRepo invoiceRepo;
-    private CreateHoaDonHandlerTest.RecordingAuditPort auditPort;
-    private GetBenhNhanCongNoHandler handler;
+    private CreateHoaDonHandlerTest.InMemoryInvoiceRepo hoaDonKhoLuuTruThanhVien;
+    private CreateHoaDonHandlerTest.RecordingAuditPort congKiemToanThanhVien;
+    private GetBenhNhanCongNoHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        invoiceRepo = new CreateHoaDonHandlerTest.InMemoryInvoiceRepo();
-        auditPort = new CreateHoaDonHandlerTest.RecordingAuditPort();
-        handler = new GetBenhNhanCongNoHandler(invoiceRepo, auditPort);
+        hoaDonKhoLuuTruThanhVien = new CreateHoaDonHandlerTest.InMemoryInvoiceRepo();
+        congKiemToanThanhVien = new CreateHoaDonHandlerTest.RecordingAuditPort();
+        boXuLyThanhVien = new GetBenhNhanCongNoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
     }
 
     @Test
     @DisplayName("Returns patient debt records with remaining debt and invoice number")
     void returnsPatientDebts() {
-        HoaDon invoice = new HoaDon();
-        invoice.setId(20);
-        invoice.setSoHoaDon("HD261107-1020");
-        invoiceRepo.save(invoice);
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setId(20);
+        hoaDon.setSoHoaDon("HD261107-1020");
+        hoaDonKhoLuuTruThanhVien.save(hoaDon);
 
-        CongNoBenhNhan debt = new CongNoBenhNhan();
-        debt.setId(1);
-        debt.setMaHoaDon(20);
-        debt.setMaBenhNhan(501);
-        debt.setSoTienNo(new BigDecimal("400000"));
-        debt.setSoTienDaTra(new BigDecimal("150000"));
-        debt.setHanThanhToan(LocalDate.now().plusDays(10));
-        debt.setTrangThai(TrangThaiCongNo.DANG_NO);
-        invoiceRepo.saveCongNo(debt);
+        CongNoBenhNhan congNo = new CongNoBenhNhan();
+        congNo.setId(1);
+        congNo.setMaHoaDon(20);
+        congNo.setMaBenhNhan(501);
+        congNo.setSoTienNo(new BigDecimal("400000"));
+        congNo.setSoTienDaTra(new BigDecimal("150000"));
+        congNo.setHanThanhToan(LocalDate.now().plusDays(10));
+        congNo.setTrangThai(TrangThaiCongNo.DANG_NO);
+        hoaDonKhoLuuTruThanhVien.saveCongNo(congNo);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
-        GetBenhNhanCongNoQuery query = new GetBenhNhanCongNoQuery(501, auth, null);
+        GetBenhNhanCongNoQuery truyVan = new GetBenhNhanCongNoQuery(501, auth, null);
 
-        KetQua<List<BenhNhanCongNoDuLieu>> result = handler.handle(query);
-        assertTrue(result.isSuccess());
+        KetQua<List<BenhNhanCongNoDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isSuccess());
 
-        List<BenhNhanCongNoDuLieu> dtos = result.getValue().orElseThrow();
-        assertEquals(1, dtos.size());
-        BenhNhanCongNoDuLieu d = dtos.get(0);
-        assertEquals(20, d.invoiceId());
-        assertEquals("HD261107-1020", d.invoiceNumber());
-        assertEquals(new BigDecimal("400000"), d.totalDebtAmount());
-        assertEquals(new BigDecimal("150000"), d.paidAmount());
-        assertEquals(new BigDecimal("250000"), d.remainingDebt());
-        assertEquals(TrangThaiCongNo.DANG_NO, d.status());
+        List<BenhNhanCongNoDTO> cacDto = ketQua.getValue().orElseThrow();
+        assertEquals(1, cacDto.size());
+        BenhNhanCongNoDTO d = cacDto.get(0);
+        assertEquals(20, d.idHoaDon());
+        assertEquals("HD261107-1020", d.soHoaDon());
+        assertEquals(new BigDecimal("400000"), d.tongNo());
+        assertEquals(new BigDecimal("150000"), d.soTienDaThanhToan());
+        assertEquals(new BigDecimal("250000"), d.noConLai());
+        assertEquals(TrangThaiCongNo.DANG_NO, d.trangThai());
     }
 
     @Test
@@ -76,11 +78,11 @@ class GetBenhNhanCongNoHandlerTest {
     void emptyDebtsReturnsEmptyList() {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
-        GetBenhNhanCongNoQuery query = new GetBenhNhanCongNoQuery(999, auth, null);
+        GetBenhNhanCongNoQuery truyVan = new GetBenhNhanCongNoQuery(999, auth, null);
 
-        KetQua<List<BenhNhanCongNoDuLieu>> result = handler.handle(query);
-        assertTrue(result.isSuccess());
-        assertTrue(result.getValue().orElseThrow().isEmpty());
+        KetQua<List<BenhNhanCongNoDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isSuccess());
+        assertTrue(ketQua.getValue().orElseThrow().isEmpty());
     }
 
     @Test
@@ -88,10 +90,10 @@ class GetBenhNhanCongNoHandlerTest {
     void unauthorizedRoleIsDenied() {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 50, 6, "PHARMACIST", 1, 1, UUID.randomUUID());
-        GetBenhNhanCongNoQuery query = new GetBenhNhanCongNoQuery(501, auth, null);
+        GetBenhNhanCongNoQuery truyVan = new GetBenhNhanCongNoQuery(501, auth, null);
 
-        KetQua<List<BenhNhanCongNoDuLieu>> result = handler.handle(query);
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getErrorCode().orElse(""));
+        KetQua<List<BenhNhanCongNoDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getErrorCode().orElse(""));
     }
 }

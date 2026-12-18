@@ -11,22 +11,22 @@ public class LamSangThuocAnToanDichVu {
     public record SafetyWarning(String itemCode, String itemName, String warningMessage, boolean isCritical) {}
 
     public List<SafetyWarning> evaluatePrescriptionSafety(BenhNhan patient, List<MatHang> prescribedItems) {
-        List<SafetyWarning> warnings = new ArrayList<>();
-        if (patient == null || prescribedItems == null) return warnings;
-        List<TienSuBenh> historyList = patient.getTienSuBenhs();
-        if (historyList == null || historyList.isEmpty()) return warnings;
+        List<SafetyWarning> cacCanhBao = new ArrayList<>();
+        if (patient == null || prescribedItems == null) return cacCanhBao;
+        List<TienSuBenh> danhSachLichSu = patient.getTienSuBenhs();
+        if (danhSachLichSu == null || danhSachLichSu.isEmpty()) return cacCanhBao;
 
-        for (MatHang item : prescribedItems) {
-            String active = item.getHoatChat();
-            if (active == null || active.isBlank()) continue;
-            for (TienSuBenh history : historyList) {
-                if (history.getLoaiTienSu() == LoaiTienSu.DI_UNG) {
-                    if (history.getMoTa().toLowerCase().contains(active.toLowerCase()) || active.toLowerCase().contains(history.getMoTa().toLowerCase())) {
-                        warnings.add(new SafetyWarning(item.getMaItem(), item.getTenItem(), "Bệnh nhân có tiền sử DỊ ỨNG với hoạt chất: " + active, true));
+        for (MatHang matHang : prescribedItems) {
+            String hoatDong = matHang.getHoatChat();
+            if (hoatDong == null || hoatDong.isBlank()) continue;
+            for (TienSuBenh lichSu : danhSachLichSu) {
+                if (lichSu.getLoaiTienSu() == LoaiTienSu.DI_UNG) {
+                    if (lichSu.getMoTa().toLowerCase().contains(hoatDong.toLowerCase()) || hoatDong.toLowerCase().contains(lichSu.getMoTa().toLowerCase())) {
+                        cacCanhBao.add(new SafetyWarning(matHang.getMaItem(), matHang.getTenItem(), "Bệnh nhân có tiền sử DỊ ỨNG với hoạt chất: " + hoatDong, true));
                     }
                 }
             }
         }
-        return warnings;
+        return cacCanhBao;
     }
 }

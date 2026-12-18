@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.reports;
 
-import vn.clinicmanagement.application.reports.BaoCaoMau;
+import vn.clinicmanagement.application.reports.print.BaoCaoMau;
 import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.sql.*;
@@ -16,47 +16,47 @@ public final class BaoCaoXemTruocRepository {
 
     public static Bang load(BaoCaoMau report, LocalDate fromDate, LocalDate toDate) throws SQLException {
         String sql = resolveQuery(report);
-        String[] columns;
-        List<Object[]> rows = new ArrayList<>();
+        String[] cacCot;
+        List<Object[]> cacDong = new ArrayList<>();
         try (Connection c = SqlConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, java.sql.Date.valueOf(fromDate));
-            ps.setDate(2, java.sql.Date.valueOf(toDate.plusDays(1)));
-            try (ResultSet rs = ps.executeQuery()) {
-                ResultSetMetaData meta = rs.getMetaData();
-                int colCount = meta.getColumnCount();
-                columns = new String[colCount];
-                for (int i = 0; i < colCount; i++) {
-                    columns[i] = meta.getColumnLabel(i + 1);
+             PreparedStatement lenhTruyVan = c.prepareStatement(sql)) {
+            lenhTruyVan.setDate(1, java.sql.Date.valueOf(fromDate));
+            lenhTruyVan.setDate(2, java.sql.Date.valueOf(toDate.plusDays(1)));
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                ResultSetMetaData sieuDuLieu = ketQuaTruyVan.getMetaData();
+                int soLuongCot = sieuDuLieu.getColumnCount();
+                cacCot = new String[soLuongCot];
+                for (int i = 0; i < soLuongCot; i++) {
+                    cacCot[i] = sieuDuLieu.getColumnLabel(i + 1);
                 }
-                while (rs.next()) {
-                    Object[] r = new Object[colCount];
-                    for (int i = 0; i < colCount; i++) r[i] = rs.getObject(i + 1);
-                    rows.add(r);
+                while (ketQuaTruyVan.next()) {
+                    Object[] r = new Object[soLuongCot];
+                    for (int i = 0; i < soLuongCot; i++) r[i] = ketQuaTruyVan.getObject(i + 1);
+                    cacDong.add(r);
                 }
             }
         }
-        return new Bang(columns, rows);
+        return new Bang(cacCot, cacDong);
     }
 
     private static String resolveQuery(BaoCaoMau r) {
-        String keyText = (r.name() + " " + r.group() + " " + r.fileName()).toLowerCase(Locale.ROOT);
-        if (keyText.contains("lịch hẹn") || keyText.contains("datlichhen")) {
+        String vanBanKhoa = (r.ten() + " " + r.nhom() + " " + r.tenTep()).toLowerCase(Locale.ROOT);
+        if (vanBanKhoa.contains("lịch hẹn") || vanBanKhoa.contains("datlichhen")) {
             return "SELECT lh.id AS [Mã Hẹn], bn.maBenhNhanFormat AS [Mã BN], bn.ho + ' ' + bn.ten AS [Họ Tên], "
                     + "bn.dienThoai AS [SĐT], lh.ngayHen AS [Ngày Hẹn], lh.trangThai AS [Trạng Thái], lh.ghiChu AS [Ghi Chú] "
                     + "FROM dbo.LichHen lh JOIN dbo.BenhNhan bn ON lh.maBenhNhan = bn.id "
                     + "WHERE lh.isDeleted = 0 AND lh.ngayHen >= ? AND lh.ngayHen < ? ORDER BY lh.ngayHen DESC";
         }
-        if (keyText.contains("thu chi") || keyText.contains("thu tiền") || keyText.contains("hoàn tiền")
-                || keyText.contains("tạm ứng") || keyText.contains("hoàn ứng") || keyText.contains("miễn giảm")
-                || keyText.contains("thanh toán")) {
+        if (vanBanKhoa.contains("thu chi") || vanBanKhoa.contains("thu tiền") || vanBanKhoa.contains("hoàn tiền")
+                || vanBanKhoa.contains("tạm ứng") || vanBanKhoa.contains("hoàn ứng") || vanBanKhoa.contains("miễn giảm")
+                || vanBanKhoa.contains("thanh toán")) {
             return "SELECT hd.id AS [Mã HĐ], bn.maBenhNhanFormat AS [Mã BN], bn.ho + ' ' + bn.ten AS [Bệnh Nhân], "
                     + "hd.tongTien AS [Tổng Tiền], hd.daThanhToan AS [Đã Thu], hd.trangThai AS [Trạng Thái], hd.createdAt AS [Ngày Lập] "
                     + "FROM dbo.HoaDon hd JOIN dbo.LuotKham lk ON hd.maLuotKham = lk.id "
                     + "JOIN dbo.BenhNhan bn ON lk.maBenhNhan = bn.id "
                     + "WHERE hd.isDeleted = 0 AND hd.createdAt >= ? AND hd.createdAt < ? ORDER BY hd.id DESC";
         }
-        if (keyText.contains("đơn thuốc")) {
+        if (vanBanKhoa.contains("đơn thuốc")) {
             return "SELECT dt.id AS [Mã Đơn], bn.maBenhNhanFormat AS [Mã BN], bn.ho + ' ' + bn.ten AS [Bệnh Nhân], "
                     + "mh.tenItem AS [Tên Thuốc], ct.soLuongKe AS [SL], ct.duongDung AS [Đường Dùng], dt.trangThai AS [Trạng Thái], dt.ngayKe AS [Ngày Kê] "
                     + "FROM dbo.DonThuoc dt JOIN dbo.ChiTietDonThuoc ct ON dt.id = ct.maDonThuoc AND ct.isDeleted = 0 "
@@ -65,7 +65,7 @@ public final class BaoCaoXemTruocRepository {
                     + "JOIN dbo.BenhNhan bn ON lk.maBenhNhan = bn.id "
                     + "WHERE dt.isDeleted = 0 AND dt.ngayKe >= ? AND dt.ngayKe < ? ORDER BY dt.id DESC";
         }
-        if (keyText.contains("xét nghiệm") || keyText.contains("cận lâm sàng") || keyText.contains("labo") || keyText.contains("chỉ định")) {
+        if (vanBanKhoa.contains("xét nghiệm") || vanBanKhoa.contains("cận lâm sàng") || vanBanKhoa.contains("labo") || vanBanKhoa.contains("chỉ định")) {
             return "SELECT cd.id AS [Mã CĐ], bn.maBenhNhanFormat AS [Mã BN], bn.ho + ' ' + bn.ten AS [Bệnh Nhân], "
                     + "dv.tenDichVu AS [Dịch Vụ], cd.trangThai AS [Trạng Thái], cd.ketQua AS [Kết Quả], cd.ketLuan AS [Kết Luận], cd.createdAt AS [Ngày CĐ] "
                     + "FROM dbo.ChiDinhDichVu cd JOIN dbo.DanhMucDichVu dv ON cd.maDichVu = dv.id "

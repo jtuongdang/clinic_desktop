@@ -7,7 +7,7 @@ import java.time.LocalDate;
 
 public class TonKho extends BaseEntity<Integer> {
     private int maKho;
-    private int maItem;
+    private int maPhanTuThanhVien2;
     private String soLo = "";
     private LocalDate hanSuDung;
     private BigDecimal soLuongTon = BigDecimal.ZERO;
@@ -17,8 +17,8 @@ public class TonKho extends BaseEntity<Integer> {
     public TonKho() {}
     public int getMaKho() { return maKho; }
     public void setMaKho(int maKho) { this.maKho = maKho; }
-    public int getMaItem() { return maItem; }
-    public void setMaItem(int maItem) { this.maItem = maItem; }
+    public int getMaItem() { return maPhanTuThanhVien2; }
+    public void setMaItem(int maItem) { this.maPhanTuThanhVien2 = maItem; }
     public String getSoLo() { return soLo; }
     public void setSoLo(String soLo) { this.soLo = soLo; }
     public LocalDate getHanSuDung() { return hanSuDung; }

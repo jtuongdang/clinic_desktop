@@ -1,10 +1,17 @@
 package vn.clinicmanagement.application.reception;
 
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+
+import vn.clinicmanagement.application.reception.print.PhieuDangKyKhamDTO;
+
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+
 import vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamHandler;
 import vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamQuery;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.*;
 import vn.clinicmanagement.domain.identity.*;
 import vn.clinicmanagement.domain.repositories.*;
 import vn.clinicmanagement.domain.system.MaTranPhanQuyen;
@@ -15,41 +22,41 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GetPhieuDangKyKhamHandlerTest {
     @Test void thieuQuyenInKhongDocDuLieuVaKhongTuDungQuyenXem() {
-        Fixture f=new Fixture(); f.grants=List.of(f.grant(HanhDongQuyen.XEM));
-        assertTrue(f.handler().handle(f.query(HanhDongQuyen.IN)).isFailure()); assertEquals(0,f.reads);
-        assertTrue(f.handler().handle(f.query(HanhDongQuyen.XUAT_FILE)).isFailure());assertEquals(0,f.reads);
+        Fixture f=new Fixture(); f.cacQuyenCapThanhVien=List.of(f.grant(HanhDongQuyen.XEM));
+        assertTrue(f.handler().handle(f.query(HanhDongQuyen.IN)).isFailure()); assertEquals(0,f.cacLanDocThanhVien);
+        assertTrue(f.handler().handle(f.query(HanhDongQuyen.XUAT_FILE)).isFailure());assertEquals(0,f.cacLanDocThanhVien);
     }
     @Test void actorSaiHoacPhienHetHanKhongTruyVan() {
-        Fixture f=new Fixture();f.active=false;assertTrue(f.handler().handle(f.query(HanhDongQuyen.XEM)).isFailure());assertEquals(0,f.reads);
-        f.active=true;
-        var wrong=new KiemToanTacNhanNguCanh(99,2,"RECEPTIONIST",3,4,"TEST",UUID.randomUUID());
-        assertTrue(f.handler().handle(new GetPhieuDangKyKhamQuery(15,f.context,wrong)).isFailure());assertEquals(0,f.reads);
+        Fixture f=new Fixture();f.hoatDongThanhVien=false;assertTrue(f.handler().handle(f.query(HanhDongQuyen.XEM)).isFailure());assertEquals(0,f.cacLanDocThanhVien);
+        f.hoatDongThanhVien=true;
+        var sai=new KiemToanTacNhanNguCanh(99,2,"RECEPTIONIST",3,4,"TEST",UUID.randomUUID());
+        assertTrue(f.handler().handle(new GetPhieuDangKyKhamQuery(15,f.nguCanhThanhVien,sai)).isFailure());assertEquals(0,f.cacLanDocThanhVien);
     }
     @Test void truyenDungMaLuotKhamVaPhamViVaKhongTraDuLieuNeuGhiAuditThatBai() {
         Fixture f=new Fixture();assertTrue(f.handler().handle(f.query(HanhDongQuyen.XEM)).isSuccess());
-        assertEquals(List.of(15,3,4),f.request);assertEquals(1,f.reads);
-        f.auditFails=true;assertTrue(f.handler().handle(f.query(HanhDongQuyen.IN)).isFailure());
+        assertEquals(List.of(15,3,4),f.yeuCauThanhVien);assertEquals(1,f.cacLanDocThanhVien);
+        f.kiemToanCacThatBai=true;assertTrue(f.handler().handle(f.query(HanhDongQuyen.IN)).isFailure());
     }
     @Test void khongCoLuotKhamTrongPhamViThiKhongTraDuLieu() {
-        Fixture f=new Fixture();f.present=false;assertTrue(f.handler().handle(f.query(HanhDongQuyen.XEM)).isFailure());
-        assertTrue(f.handler().handle(new GetPhieuDangKyKhamQuery(0,f.context,f.actor)).isFailure());
+        Fixture f=new Fixture();f.coDuLieu=false;assertTrue(f.handler().handle(f.query(HanhDongQuyen.XEM)).isFailure());
+        assertTrue(f.handler().handle(new GetPhieuDangKyKhamQuery(0,f.nguCanhThanhVien,f.nguoiThucHienThanhVien)).isFailure());
     }
     static class Fixture {
-        UUID session=UUID.randomUUID();
-        PhanQuyenNguCanh context=new PhanQuyenNguCanh(1,2,"RECEPTIONIST",3,4,session);
-        KiemToanTacNhanNguCanh actor=new KiemToanTacNhanNguCanh(1,2,"RECEPTIONIST",3,4,"TEST",UUID.randomUUID());
-        List<MaTranPhanQuyen> grants=List.of(grant(HanhDongQuyen.XEM),grant(HanhDongQuyen.IN),grant(HanhDongQuyen.XUAT_FILE));
-        int reads;List<Integer> request;boolean active=true,auditFails,present=true;
-        MaTranPhanQuyen grant(HanhDongQuyen action) {var grant=new MaTranPhanQuyen();grant.setMaVaiTro(2);grant.setPhanHe("RECEPTION");grant.setHanhDong(action);grant.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);grant.setDuocPhep(true);return grant;}
-        GetPhieuDangKyKhamQuery query(HanhDongQuyen action){return new GetPhieuDangKyKhamQuery(15,context,actor,action);}
+        UUID phienThanhVien=UUID.randomUUID();
+        PhanQuyenNguCanh nguCanhThanhVien=new PhanQuyenNguCanh(1,2,"RECEPTIONIST",3,4,phienThanhVien);
+        KiemToanTacNhanNguCanh nguoiThucHienThanhVien=new KiemToanTacNhanNguCanh(1,2,"RECEPTIONIST",3,4,"TEST",UUID.randomUUID());
+        List<MaTranPhanQuyen> cacQuyenCapThanhVien=List.of(grant(HanhDongQuyen.XEM),grant(HanhDongQuyen.IN),grant(HanhDongQuyen.XUAT_FILE));
+        int cacLanDocThanhVien;List<Integer> yeuCauThanhVien;boolean hoatDongThanhVien=true,kiemToanCacThatBai,coDuLieu=true;
+        MaTranPhanQuyen grant(HanhDongQuyen action) {var capQuyen=new MaTranPhanQuyen();capQuyen.setMaVaiTro(2);capQuyen.setPhanHe("RECEPTION");capQuyen.setHanhDong(action);capQuyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);capQuyen.setDuocPhep(true);return capQuyen;}
+        GetPhieuDangKyKhamQuery query(HanhDongQuyen action){return new GetPhieuDangKyKhamQuery(15,nguCanhThanhVien,nguoiThucHienThanhVien,action);}
         GetPhieuDangKyKhamHandler handler() {
-            var employee=new NhanVien();employee.setId(1);var role=new VaiTro();role.setId(2);role.setTenVaiTro("RECEPTIONIST");
-            var employees=(INhanVienRepository)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{INhanVienRepository.class},(p,m,a)->switch(m.getName()){
-                case "getById"->Optional.of(employee);case "getAssignedRoles"->List.of(role);case "getAssignedWorkScopes"->List.of(new NhanVienWorkPhamVi(3,"TEST",4,"TEST"));default->throw new UnsupportedOperationException();});
-            IHeThongRepository system=new IHeThongRepository(){public List<MaTranPhanQuyen> getMatrixByRoleId(int id){return grants;}public Optional<String> getSystemParameterValue(String key){return Optional.empty();}};
-            var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienConnection.ActiveSession(session,1,2,"RECEPTIONIST",3,4,active,true,true)),employees,system);
-            var audit=(KiemToanWriteConnection)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{KiemToanWriteConnection.class},(p,m,a)->{if(auditFails)throw new IllegalStateException("synthetic audit failure");return null;});
-            return new GetPhieuDangKyKhamHandler((visit,facility,dept)->{reads++;request=List.of(visit,facility,dept);return present?Optional.of(new PhieuDangKyKhamDuLieu(visit,"TEST","","","","",null,"","","",null,null,null,List.of())):Optional.empty();},auth,audit);
+            var nhanVien=new NhanVien();nhanVien.setId(1);var vaiTro=new VaiTro();vaiTro.setId(2);vaiTro.setTenVaiTro("RECEPTIONIST");
+            var cacNhanVien=(INhanVienRepository)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{INhanVienRepository.class},(p,m,a)->switch(m.getName()){
+                case "getById"->Optional.of(nhanVien);case "getAssignedRoles"->List.of(vaiTro);case "getAssignedWorkScopes"->List.of(new NhanVienWorkPhamVi(3,"TEST",4,"TEST"));default->throw new UnsupportedOperationException();});
+            IHeThongRepository heThong=new IHeThongRepository(){public List<MaTranPhanQuyen> getMatrixByRoleId(int id){return cacQuyenCapThanhVien;}public Optional<String> getSystemParameterValue(String key){return Optional.empty();}};
+            var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienConnection.ActiveSession(phienThanhVien,1,2,"RECEPTIONIST",3,4,hoatDongThanhVien,true,true)),cacNhanVien,heThong);
+            var kiemToan=(KiemToanWriteConnection)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{KiemToanWriteConnection.class},(p,m,a)->{if(kiemToanCacThatBai)throw new IllegalStateException("synthetic audit failure");return null;});
+            return new GetPhieuDangKyKhamHandler((visit,facility,dept)->{cacLanDocThanhVien++;yeuCauThanhVien=List.of(visit,facility,dept);return coDuLieu?Optional.of(new PhieuDangKyKhamDTO(visit,"TEST","","","","",null,"","","",null,null,null,List.of())):Optional.empty();},auth,kiemToan);
         }
     }
 }

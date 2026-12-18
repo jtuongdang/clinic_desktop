@@ -6,20 +6,20 @@ public enum PhamViDuLieu {
     KHOA_PHONG(3, "Khoa phòng"),
     CHI_NHANH(4, "Chi nhánh");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     PhamViDuLieu(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static PhamViDuLieu fromValue(int value) {
-        for (PhamViDuLieu item : values()) {
-            if (item.value == value) return item;
+        for (PhamViDuLieu phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown PhamViDuLieu value: " + value);
     }

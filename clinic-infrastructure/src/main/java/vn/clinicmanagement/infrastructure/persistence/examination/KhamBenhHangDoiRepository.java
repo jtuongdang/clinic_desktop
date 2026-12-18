@@ -1,8 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.examination;
 
-import vn.clinicmanagement.application.examination.KhamBenhHangDoiConnection;
-import vn.clinicmanagement.application.examination.KhamBenhHangDoiMatHang;
-import vn.clinicmanagement.application.examination.KhamBenhLichSuMatHang;
+import vn.clinicmanagement.application.examination.queue.KhamBenhHangDoiConnection;
+import vn.clinicmanagement.application.examination.queue.KhamBenhHangDoiMatHang;
+import vn.clinicmanagement.application.examination.queue.KhamBenhLichSuMatHang;
 import vn.clinicmanagement.domain.common.enums.HinhThucDieuTri;
 import vn.clinicmanagement.domain.common.enums.HuongXuTri;
 import vn.clinicmanagement.domain.common.enums.KetQuaDieuTri;
@@ -33,50 +33,50 @@ import java.util.Optional;
  */
 public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnection {
 
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final ZoneId NGHIEP_VU_MUI_GIO = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public KhamBenhHangDoiRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections, "connections");
     }
 
     @Override
-    public List<KhamBenhHangDoiMatHang> getTodayQueue(int facilityId, int doctorId) {
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+    public List<KhamBenhHangDoiMatHang> layHangDoiKhamBenhHomNay(int facilityId, int doctorId) {
+        LocalDate homNay = LocalDate.now(NGHIEP_VU_MUI_GIO);
         return getQueueInternal(facilityId, 0, doctorId > 0 ? "DOCTOR" : null,
-                doctorId, 0, 0, today, today, false);
+                doctorId, 0, 0, homNay, homNay, false);
     }
 
     @Override
-    public List<KhamBenhHangDoiMatHang> getTodayQueue(int facilityId, int employeeId, String roleCode,
+    public List<KhamBenhHangDoiMatHang> layHangDoiKhamBenhHomNay(int facilityId, int employeeId, String roleCode,
                                                        int departmentId, int roomId) {
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
-        return getQueue(facilityId, employeeId, roleCode, departmentId, roomId, today, today);
+        LocalDate homNay = LocalDate.now(NGHIEP_VU_MUI_GIO);
+        return layHangDoiKhamBenhTheoTieuChi(facilityId, employeeId, roleCode, departmentId, roomId, homNay, homNay);
     }
 
     @Override
-    public List<KhamBenhHangDoiMatHang> getQueue(int facilityId, int employeeId, String roleCode,
+    public List<KhamBenhHangDoiMatHang> layHangDoiKhamBenhTheoTieuChi(int facilityId, int employeeId, String roleCode,
                                                   int departmentId, int roomId,
                                                   LocalDate fromDate, LocalDate toDate) {
         if (employeeId <= 0 || roleCode == null
                 || (!"DOCTOR".equalsIgnoreCase(roleCode) && !"ADMIN".equalsIgnoreCase(roleCode))) {
             return List.of();
         }
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
-        LocalDate start = fromDate != null ? fromDate : today;
-        LocalDate end = toDate != null ? toDate : start;
-        if (start.isAfter(end)) {
-            LocalDate tmp = start;
-            start = end;
-            end = tmp;
+        LocalDate homNay = LocalDate.now(NGHIEP_VU_MUI_GIO);
+        LocalDate batDau = fromDate != null ? fromDate : homNay;
+        LocalDate ketThuc = toDate != null ? toDate : batDau;
+        if (batDau.isAfter(ketThuc)) {
+            LocalDate tmp = batDau;
+            batDau = ketThuc;
+            ketThuc = tmp;
         }
-        int doctorId = "DOCTOR".equalsIgnoreCase(roleCode) ? employeeId : 0;
-        return getQueueInternal(facilityId, employeeId, roleCode, doctorId,
-                departmentId, roomId, start, end, true);
+        int maBacSi2 = "DOCTOR".equalsIgnoreCase(roleCode) ? employeeId : 0;
+        return getQueueInternal(facilityId, employeeId, roleCode, maBacSi2,
+                departmentId, roomId, batDau, ketThuc, true);
     }
 
-    private static final int CARRY_OVER_DAYS = 7;
+    private static final int SO_NGAY_CHUYEN_TIEP_VUOT = 7;
 
     private List<KhamBenhHangDoiMatHang> getQueueInternal(int facilityId, int employeeId, String roleCode,
                                                           int doctorId, int departmentId, int roomId,
@@ -87,12 +87,12 @@ public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnectio
     }
 
     @Override
-    public Optional<KhamBenhHangDoiMatHang> getHistoricalVisit(int patientId, int visitId,
-            vn.clinicmanagement.application.authorization.PhanQuyenNguCanh context) {
+    public Optional<KhamBenhHangDoiMatHang> layLuotKhamLichSu(int patientId, int visitId,
+            vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh context) {
         if (patientId <= 0 || visitId <= 0 || context == null || !context.isValid()
-                || !("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()))) return Optional.empty();
-        return getQueueInternal(context.facilityId(), context.employeeId(), context.roleCode(), 0,
-                context.departmentId(), 0, LocalDate.of(1900, 1, 1), LocalDate.of(9999, 12, 31),
+                || !("DOCTOR".equals(context.maVaiTro()) || "ADMIN".equals(context.maVaiTro()))) return Optional.empty();
+        return getQueueInternal(context.idCoSo(), context.idNhanVien(), context.maVaiTro(), 0,
+                context.idKhoa(), 0, LocalDate.of(1900, 1, 1), LocalDate.of(9999, 12, 31),
                 true, visitId, patientId).stream().findFirst();
     }
 
@@ -100,9 +100,9 @@ public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnectio
             int doctorId, int departmentId, int roomId, LocalDate fromDate, LocalDate toDate,
             boolean enforceAssignedScope, int historyVisitId, int historyPatientId) {
         if (facilityId <= 0) return List.of();
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
-        boolean includeCarryOver = toDate != null && !toDate.isBefore(today);
-        LocalDate carryOverFromDate = fromDate != null ? fromDate.minusDays(CARRY_OVER_DAYS) : today.minusDays(CARRY_OVER_DAYS);
+        LocalDate homNay = LocalDate.now(NGHIEP_VU_MUI_GIO);
+        boolean baoGomChuyenTiepVuot = toDate != null && !toDate.isBefore(homNay);
+        LocalDate chuyenTiepVuotTuNgay = fromDate != null ? fromDate.minusDays(SO_NGAY_CHUYEN_TIEP_VUOT) : homNay.minusDays(SO_NGAY_CHUYEN_TIEP_VUOT);
         String sql = "SELECT bn.id, bn.maBenhNhanFormat, bn.ho, bn.ten, bn.gioiTinh, bn.ngaySinh, "
                 + "       bn.diaChi, bn.dienThoai, bn.danToc, bn.ngheNghiep, bn.quocTich, bn.soCCCD, "
                 + "       bn.ngayCapCCCD, bn.noiCapCCCD, lk.xacThucTrangThai, lk.xacThucGhiChu, "
@@ -149,74 +149,74 @@ public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnectio
                 + "CASE WHEN lk.trangThai IN ('CHO_KHAM','DANG_KHAM','CHO_CLS') THEN 0 ELSE 1 END, "
                 + "ISNULL(lk.soThuTu, 999999) ASC, lk.id ASC";
 
-        List<KhamBenhHangDoiMatHang> items = new ArrayList<>();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
+        List<KhamBenhHangDoiMatHang> cacPhanTu = new ArrayList<>();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
             int idx = 1;
-            ps.setObject(idx++, fromDate);
-            ps.setObject(idx++, toDate);
-            ps.setInt(idx++, includeCarryOver ? 1 : 0);
-            ps.setObject(idx++, carryOverFromDate);
-            ps.setObject(idx++, fromDate);
-            ps.setInt(idx++, facilityId);
-            ps.setInt(idx++, doctorId);
-            ps.setInt(idx++, doctorId);
-            ps.setInt(idx++, departmentId);
-            ps.setInt(idx++, departmentId);
-            ps.setInt(idx++, roomId);
-            ps.setInt(idx++, roomId);
+            lenhTruyVan.setObject(idx++, fromDate);
+            lenhTruyVan.setObject(idx++, toDate);
+            lenhTruyVan.setInt(idx++, baoGomChuyenTiepVuot ? 1 : 0);
+            lenhTruyVan.setObject(idx++, chuyenTiepVuotTuNgay);
+            lenhTruyVan.setObject(idx++, fromDate);
+            lenhTruyVan.setInt(idx++, facilityId);
+            lenhTruyVan.setInt(idx++, doctorId);
+            lenhTruyVan.setInt(idx++, doctorId);
+            lenhTruyVan.setInt(idx++, departmentId);
+            lenhTruyVan.setInt(idx++, departmentId);
+            lenhTruyVan.setInt(idx++, roomId);
+            lenhTruyVan.setInt(idx++, roomId);
             if (enforceAssignedScope) {
-                ps.setInt(idx++, employeeId);
-                if ("DOCTOR".equalsIgnoreCase(roleCode) && historyVisitId == 0) ps.setInt(idx++, employeeId);
+                lenhTruyVan.setInt(idx++, employeeId);
+                if ("DOCTOR".equalsIgnoreCase(roleCode) && historyVisitId == 0) lenhTruyVan.setInt(idx++, employeeId);
             }
             if (historyVisitId > 0) {
-                ps.setInt(idx++, historyVisitId);
-                ps.setInt(idx++, historyPatientId);
+                lenhTruyVan.setInt(idx++, historyVisitId);
+                lenhTruyVan.setInt(idx++, historyPatientId);
             }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String fullName = (nullToEmpty(rs.getString("ho")) + " " + nullToEmpty(rs.getString("ten")))
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    String hoTen = (nullToEmpty(ketQuaTruyVan.getString("ho")) + " " + nullToEmpty(ketQuaTruyVan.getString("ten")))
                             .trim().toUpperCase();
-                    items.add(new KhamBenhHangDoiMatHang(
-                            rs.getInt("id"),
-                            rs.getString("maBenhNhanFormat"),
-                            fullName,
-                            rs.getString("gioiTinh"),
-                            localDate(rs, "ngaySinh"),
-                            nullToEmpty(rs.getString("diaChi")),
-                            nullToEmpty(rs.getString("dienThoai")),
-                            nullToEmpty(rs.getString("danToc")),
-                            nullToEmpty(rs.getString("ngheNghiep")),
-                            nullToEmpty(rs.getString("quocTich")),
-                            nullToEmpty(rs.getString("soCCCD")),
-                            rs.getInt("maLuotKham"),
-                            rs.getString("soThuTuDisplay"),
-                            rs.getString("trangThai"),
-                            nullToEmpty(rs.getString("loaiDangKyKham")),
-                            rs.getString("doiTuongKham"),
-                            nullToEmpty(rs.getString("tenKhoa")),
-                            nullToEmpty(rs.getString("tenPhong")),
-                            nullToEmpty(rs.getString("tenBacSi")),
-                            localDateTime(rs, "thoiGianTiepNhan"),
-                            localDateTime(rs, "thoiGianKetThucKham"),
-                            nullToEmpty(rs.getString("lyDoKham")),
-                            nullToEmpty(rs.getString("soBaoHiem")),
-                            rs.getInt("mucHuong"),
+                    cacPhanTu.add(new KhamBenhHangDoiMatHang(
+                            ketQuaTruyVan.getInt("id"),
+                            ketQuaTruyVan.getString("maBenhNhanFormat"),
+                            hoTen,
+                            ketQuaTruyVan.getString("gioiTinh"),
+                            localDate(ketQuaTruyVan, "ngaySinh"),
+                            nullToEmpty(ketQuaTruyVan.getString("diaChi")),
+                            nullToEmpty(ketQuaTruyVan.getString("dienThoai")),
+                            nullToEmpty(ketQuaTruyVan.getString("danToc")),
+                            nullToEmpty(ketQuaTruyVan.getString("ngheNghiep")),
+                            nullToEmpty(ketQuaTruyVan.getString("quocTich")),
+                            nullToEmpty(ketQuaTruyVan.getString("soCCCD")),
+                            ketQuaTruyVan.getInt("maLuotKham"),
+                            ketQuaTruyVan.getString("soThuTuDisplay"),
+                            ketQuaTruyVan.getString("trangThai"),
+                            nullToEmpty(ketQuaTruyVan.getString("loaiDangKyKham")),
+                            ketQuaTruyVan.getString("doiTuongKham"),
+                            nullToEmpty(ketQuaTruyVan.getString("tenKhoa")),
+                            nullToEmpty(ketQuaTruyVan.getString("tenPhong")),
+                            nullToEmpty(ketQuaTruyVan.getString("tenBacSi")),
+                            localDateTime(ketQuaTruyVan, "thoiGianTiepNhan"),
+                            localDateTime(ketQuaTruyVan, "thoiGianKetThucKham"),
+                            nullToEmpty(ketQuaTruyVan.getString("lyDoKham")),
+                            nullToEmpty(ketQuaTruyVan.getString("soBaoHiem")),
+                            ketQuaTruyVan.getInt("mucHuong"),
                             new KhamBenhHangDoiMatHang.ThongTinXacThuc(
-                                    nullToEmpty(rs.getString("soCCCD")), localDate(rs, "ngayCapCCCD"),
-                                    nullToEmpty(rs.getString("noiCapCCCD")), nullToEmpty(rs.getString("soBaoHiem")),
-                                    nullToEmpty(rs.getString("xacThucTrangThai")), nullToEmpty(rs.getString("xacThucGhiChu")))
+                                    nullToEmpty(ketQuaTruyVan.getString("soCCCD")), localDate(ketQuaTruyVan, "ngayCapCCCD"),
+                                    nullToEmpty(ketQuaTruyVan.getString("noiCapCCCD")), nullToEmpty(ketQuaTruyVan.getString("soBaoHiem")),
+                                    nullToEmpty(ketQuaTruyVan.getString("xacThucTrangThai")), nullToEmpty(ketQuaTruyVan.getString("xacThucGhiChu")))
                     ));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải danh sách bệnh nhân khám bệnh.", ex);
         }
-        return items;
+        return cacPhanTu;
     }
 
     @Override
-    public List<Khoa> getAuthorizedDepartments(int facilityId, int employeeId) {
+    public List<Khoa> layDanhSachKhoaDuocQuyen(int facilityId, int employeeId) {
         if (facilityId <= 0 || employeeId <= 0) return List.of();
         String sql = "SELECT DISTINCT k.id, k.maCoSo, k.tenKhoa FROM Khoa k "
                 + "INNER JOIN NhanVienKhoa nk ON nk.maKhoa = k.id "
@@ -225,29 +225,29 @@ public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnectio
                 + "WHERE nk.maNhanVien = ? AND k.maCoSo = ? AND nk.isDeleted = 0 AND pq.isDeleted = 0 "
                 + "AND k.isDeleted = 0 AND k.hoatDong = 1 AND cs.isDeleted = 0 AND cs.hoatDong = 1 "
                 + "ORDER BY k.tenKhoa";
-        List<Khoa> departments = new ArrayList<>();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, employeeId);
-            ps.setInt(2, facilityId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Khoa department = new Khoa();
-                    department.setId(rs.getInt("id"));
-                    department.setMaCoSo(rs.getInt("maCoSo"));
-                    department.setTenKhoa(nullToEmpty(rs.getString("tenKhoa")));
-                    department.setHoatDong(true);
-                    departments.add(department);
+        List<Khoa> cacKhoa = new ArrayList<>();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, employeeId);
+            lenhTruyVan.setInt(2, facilityId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    Khoa khoa2 = new Khoa();
+                    khoa2.setId(ketQuaTruyVan.getInt("id"));
+                    khoa2.setMaCoSo(ketQuaTruyVan.getInt("maCoSo"));
+                    khoa2.setTenKhoa(nullToEmpty(ketQuaTruyVan.getString("tenKhoa")));
+                    khoa2.setHoatDong(true);
+                    cacKhoa.add(khoa2);
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải danh sách khoa được phân công.", ex);
         }
-        return departments;
+        return cacKhoa;
     }
 
     @Override
-    public List<KhamBenhLichSuMatHang> getPatientVisitHistory(int patientId) {
+    public List<KhamBenhLichSuMatHang> layLichSuLuotKhamBenhNhan(int patientId) {
         if (patientId <= 0) {
             return List.of();
         }
@@ -266,33 +266,33 @@ public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnectio
                 + "WHERE l.maBenhNhan = ? AND l.isDeleted = 0 "
                 + "ORDER BY l.thoiGianTiepNhan DESC, l.id DESC";
 
-        List<KhamBenhLichSuMatHang> history = new ArrayList<>();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, patientId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    history.add(new KhamBenhLichSuMatHang(
-                            rs.getInt("id"),
-                            rs.getString("trangThai"),
-                            localDateTime(rs, "thoiGianTiepNhan"),
-                            localDateTime(rs, "thoiGianKetThucKham"),
-                            nullToEmpty(rs.getString("loaiDangKyKham")),
-                            rs.getString("doiTuongKham"),
-                            nullToEmpty(rs.getString("tenKhoa")),
-                            nullToEmpty(rs.getString("tenPhong")),
-                            nullToEmpty(rs.getString("soBaoHiem"))
+        List<KhamBenhLichSuMatHang> lichSu = new ArrayList<>();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, patientId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    lichSu.add(new KhamBenhLichSuMatHang(
+                            ketQuaTruyVan.getInt("id"),
+                            ketQuaTruyVan.getString("trangThai"),
+                            localDateTime(ketQuaTruyVan, "thoiGianTiepNhan"),
+                            localDateTime(ketQuaTruyVan, "thoiGianKetThucKham"),
+                            nullToEmpty(ketQuaTruyVan.getString("loaiDangKyKham")),
+                            ketQuaTruyVan.getString("doiTuongKham"),
+                            nullToEmpty(ketQuaTruyVan.getString("tenKhoa")),
+                            nullToEmpty(ketQuaTruyVan.getString("tenPhong")),
+                            nullToEmpty(ketQuaTruyVan.getString("soBaoHiem"))
                     ));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải lịch sử lượt khám của bệnh nhân.", ex);
         }
-        return history;
+        return lichSu;
     }
 
     @Override
-    public List<ICD> searchIcdCatalog(String keyword) {
+    public List<ICD> timDanhMucChanDoanIcd(String keyword) {
         StringBuilder sql = new StringBuilder(
                 "SELECT id, maICD, tenBenh, moTa, hoatDong FROM ICD WHERE isDeleted = 0 AND hoatDong = 1");
         String q = keyword == null ? "" : keyword.trim();
@@ -301,58 +301,58 @@ public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnectio
         }
         sql.append(" ORDER BY maICD ASC");
 
-        List<ICD> list = new ArrayList<>();
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql.toString())) {
+        List<ICD> danhSach = new ArrayList<>();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql.toString())) {
             if (!q.isEmpty()) {
-                String pattern = "%" + q.toLowerCase(java.util.Locale.ROOT) + "%";
-                ps.setString(1, pattern);
-                ps.setString(2, pattern);
-                ps.setString(3, pattern);
+                String mau = "%" + q.toLowerCase(java.util.Locale.ROOT) + "%";
+                lenhTruyVan.setString(1, mau);
+                lenhTruyVan.setString(2, mau);
+                lenhTruyVan.setString(3, mau);
             }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
                     ICD icd = new ICD();
-                    icd.setId(rs.getInt("id"));
-                    icd.setMaICD(nullToEmpty(rs.getString("maICD")));
-                    icd.setTenBenh(nullToEmpty(rs.getString("tenBenh")));
-                    icd.setMoTa(rs.getString("moTa"));
-                    icd.setHoatDong(rs.getBoolean("hoatDong"));
-                    list.add(icd);
+                    icd.setId(ketQuaTruyVan.getInt("id"));
+                    icd.setMaICD(nullToEmpty(ketQuaTruyVan.getString("maICD")));
+                    icd.setTenBenh(nullToEmpty(ketQuaTruyVan.getString("tenBenh")));
+                    icd.setMoTa(ketQuaTruyVan.getString("moTa"));
+                    icd.setHoatDong(ketQuaTruyVan.getBoolean("hoatDong"));
+                    danhSach.add(icd);
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải danh mục ICD-10 từ CSDL.", ex);
         }
-        return list;
+        return danhSach;
     }
 
     @Override
-    public List<Khoa> getTreatmentDepartments(int facilityId) {
+    public List<Khoa> layDanhSachKhoaDieuTri(int facilityId) {
         if (facilityId <= 0) return List.of();
-        var departments = new ArrayList<Khoa>();
-        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(
+        var cacKhoa = new ArrayList<Khoa>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire(); var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(
                 "SELECT id, maCoSo, tenKhoa FROM dbo.Khoa WHERE maCoSo=? AND hoatDong=1 AND isDeleted=0 ORDER BY tenKhoa,id")) {
-            ps.setInt(1, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    var department = new Khoa();
-                    department.setId(rs.getInt("id"));
-                    department.setMaCoSo(rs.getInt("maCoSo"));
-                    department.setTenKhoa(rs.getString("tenKhoa"));
-                    departments.add(department);
+            lenhTruyVan.setInt(1, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    var khoa2 = new Khoa();
+                    khoa2.setId(ketQuaTruyVan.getInt("id"));
+                    khoa2.setMaCoSo(ketQuaTruyVan.getInt("maCoSo"));
+                    khoa2.setTenKhoa(ketQuaTruyVan.getString("tenKhoa"));
+                    cacKhoa.add(khoa2);
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải khoa điều trị. Vui lòng thử lại.", ex);
         }
-        return departments;
+        return cacKhoa;
     }
 
     @Override
-    public Optional<LuotKham> getVisitDetail(int visitId) {
+    public Optional<LuotKham> layChiTietLuotKham(int visitId) {
         if (visitId <= 0) return Optional.empty();
-        String visitSql = "SELECT id, maBenhNhan, maBacSi, maCoSo, maKhoa, maPhongKham, hinhThucDieuTri, trangThai, "
+        String sqlLuotKham = "SELECT id, maBenhNhan, maBacSi, maCoSo, maKhoa, maPhongKham, hinhThucDieuTri, trangThai, "
                 + "thoiGianBatDauKham, thoiGianKetThucKham, thoiGianTiepNhan, lyDoKham, tienSuBanThan, tienSuGiaDinh, quaTrinhBenhLy, khamToanThan, khamBoPhan, "
                 + "huongDieuTri, lyDoChuyenTuyen, emrLocked, loiDanBacSi, ketQuaDieuTri, huongXuTri, ngayHenTaiKham, soNgayNghiHuongBHXH "
                 + "FROM LuotKham WHERE id = ? AND isDeleted = 0";
@@ -360,46 +360,46 @@ public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnectio
                 + "       icd.maICD AS icdCode, icd.tenBenh AS icdName "
                 + "FROM ChanDoan cd LEFT JOIN ICD icd ON icd.id = cd.maICD "
                 + "WHERE cd.maLuotKham = ? AND cd.isDeleted = 0 ORDER BY cd.laChinh DESC, cd.id ASC";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(visitSql)) {
-            ps.setInt(1, visitId);
-            LuotKham visit = null;
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    visit = new LuotKham();
-                    visit.setId(rs.getInt("id"));
-                    visit.setMaBenhNhan(rs.getInt("maBenhNhan"));
-                    visit.setMaBacSi((Integer) rs.getObject("maBacSi"));
-                    visit.setMaCoSo(rs.getInt("maCoSo"));
-                    visit.setMaKhoa(rs.getInt("maKhoa"));
-                    visit.setMaPhongKham((Integer) rs.getObject("maPhongKham"));
-                    String htdt = rs.getString("hinhThucDieuTri");
-                    if (htdt != null) visit.setHinhThucDieuTri(HinhThucDieuTri.valueOf(htdt));
-                    String st = rs.getString("trangThai");
-                    if (st != null) visit.setTrangThai(TrangThaiLuotKham.valueOf(st));
-                    visit.setThoiGianBatDauKham(localDateTime(rs, "thoiGianBatDauKham"));
-                    visit.setThoiGianKetThucKham(localDateTime(rs, "thoiGianKetThucKham"));
-                    visit.setThoiGianTiepNhan(localDateTime(rs, "thoiGianTiepNhan"));
-                    visit.setLyDoKham(rs.getString("lyDoKham"));
-                    visit.setTienSuBanThan(rs.getString("tienSuBanThan"));
-                    visit.setTienSuGiaDinh(rs.getString("tienSuGiaDinh"));
-                    visit.setQuaTrinhBenhLy(rs.getString("quaTrinhBenhLy"));
-                    visit.setKhamToanThan(rs.getString("khamToanThan"));
-                    visit.setKhamBoPhan(rs.getString("khamBoPhan"));
-                    visit.setHuongDieuTri(rs.getString("huongDieuTri"));
-                    visit.setLyDoChuyenTuyen(rs.getString("lyDoChuyenTuyen"));
-                    visit.setEmrLocked(rs.getBoolean("emrLocked"));
-                    visit.setLoiDanBacSi(rs.getString("loiDanBacSi"));
-                    String kq = rs.getString("ketQuaDieuTri");
-                    if (kq != null) visit.setKetQuaDieuTri(KetQuaDieuTri.valueOf(kq));
-                    String hxt = rs.getString("huongXuTri");
-                    if (hxt != null) visit.setHuongXuTri(HuongXuTri.valueOf(hxt));
-                    visit.setNgayHenTaiKham(localDate(rs, "ngayHenTaiKham"));
-                    visit.setSoNgayNghiHuongBHXH((Integer) rs.getObject("soNgayNghiHuongBHXH"));
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sqlLuotKham)) {
+            lenhTruyVan.setInt(1, visitId);
+            LuotKham luotKham = null;
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    luotKham = new LuotKham();
+                    luotKham.setId(ketQuaTruyVan.getInt("id"));
+                    luotKham.setMaBenhNhan(ketQuaTruyVan.getInt("maBenhNhan"));
+                    luotKham.setMaBacSi((Integer) ketQuaTruyVan.getObject("maBacSi"));
+                    luotKham.setMaCoSo(ketQuaTruyVan.getInt("maCoSo"));
+                    luotKham.setMaKhoa(ketQuaTruyVan.getInt("maKhoa"));
+                    luotKham.setMaPhongKham((Integer) ketQuaTruyVan.getObject("maPhongKham"));
+                    String htdt = ketQuaTruyVan.getString("hinhThucDieuTri");
+                    if (htdt != null) luotKham.setHinhThucDieuTri(HinhThucDieuTri.valueOf(htdt));
+                    String st = ketQuaTruyVan.getString("trangThai");
+                    if (st != null) luotKham.setTrangThai(TrangThaiLuotKham.valueOf(st));
+                    luotKham.setThoiGianBatDauKham(localDateTime(ketQuaTruyVan, "thoiGianBatDauKham"));
+                    luotKham.setThoiGianKetThucKham(localDateTime(ketQuaTruyVan, "thoiGianKetThucKham"));
+                    luotKham.setThoiGianTiepNhan(localDateTime(ketQuaTruyVan, "thoiGianTiepNhan"));
+                    luotKham.setLyDoKham(ketQuaTruyVan.getString("lyDoKham"));
+                    luotKham.setTienSuBanThan(ketQuaTruyVan.getString("tienSuBanThan"));
+                    luotKham.setTienSuGiaDinh(ketQuaTruyVan.getString("tienSuGiaDinh"));
+                    luotKham.setQuaTrinhBenhLy(ketQuaTruyVan.getString("quaTrinhBenhLy"));
+                    luotKham.setKhamToanThan(ketQuaTruyVan.getString("khamToanThan"));
+                    luotKham.setKhamBoPhan(ketQuaTruyVan.getString("khamBoPhan"));
+                    luotKham.setHuongDieuTri(ketQuaTruyVan.getString("huongDieuTri"));
+                    luotKham.setLyDoChuyenTuyen(ketQuaTruyVan.getString("lyDoChuyenTuyen"));
+                    luotKham.setEmrLocked(ketQuaTruyVan.getBoolean("emrLocked"));
+                    luotKham.setLoiDanBacSi(ketQuaTruyVan.getString("loiDanBacSi"));
+                    String kq = ketQuaTruyVan.getString("ketQuaDieuTri");
+                    if (kq != null) luotKham.setKetQuaDieuTri(KetQuaDieuTri.valueOf(kq));
+                    String hxt = ketQuaTruyVan.getString("huongXuTri");
+                    if (hxt != null) luotKham.setHuongXuTri(HuongXuTri.valueOf(hxt));
+                    luotKham.setNgayHenTaiKham(localDate(ketQuaTruyVan, "ngayHenTaiKham"));
+                    luotKham.setSoNgayNghiHuongBHXH((Integer) ketQuaTruyVan.getObject("soNgayNghiHuongBHXH"));
                 }
             }
-            if (visit == null) return Optional.empty();
-            try (PreparedStatement dps = lease.connection().prepareStatement(diagSql)) {
+            if (luotKham == null) return Optional.empty();
+            try (PreparedStatement dps = phienMuonKetNoi.connection().prepareStatement(diagSql)) {
                 dps.setInt(1, visitId);
                 try (ResultSet drs = dps.executeQuery()) {
                     while (drs.next()) {
@@ -410,48 +410,48 @@ public final class KhamBenhHangDoiRepository implements KhamBenhHangDoiConnectio
                         cd.setChanDoanText(nullToEmpty(drs.getString("chanDoanText")));
                         cd.setLaChinh(drs.getBoolean("laChinh"));
                         cd.setLoaiChanDoan(drs.getString("loaiChanDoan"));
-                        String icdCode = drs.getString("icdCode");
-                        if (icdCode != null && !icdCode.isBlank()) {
+                        String maIcd = drs.getString("icdCode");
+                        if (maIcd != null && !maIcd.isBlank()) {
                             ICD icd = new ICD();
                             icd.setId(cd.getMaICD());
-                            icd.setMaICD(icdCode);
+                            icd.setMaICD(maIcd);
                             icd.setTenBenh(nullToEmpty(drs.getString("icdName")));
                             cd.setIcd(icd);
                         }
-                        visit.getChanDoans().add(cd);
+                        luotKham.getChanDoans().add(cd);
                     }
                 }
             }
-            var full = new LuotKhamRepository(connections).getById(visitId).orElse(null);
-            if (full != null) {
-                visit.setSinhHieus(full.getSinhHieus());
-                visit.setTomTatBenhAn(full.getTomTatBenhAn());
+            var dayDu = new LuotKhamRepository(nguonKetNoiThanhVien).getById(visitId).orElse(null);
+            if (dayDu != null) {
+                luotKham.setSinhHieus(dayDu.getSinhHieus());
+                luotKham.setTomTatBenhAn(dayDu.getTomTatBenhAn());
             }
-            return Optional.of(visit);
+            return Optional.of(luotKham);
         } catch (SQLException ex) {
             return Optional.empty();
         }
     }
 
     @Override
-    public List<PhongKham> getActiveClinicRooms() {
+    public List<PhongKham> layDanhSachPhongKhamDangHoatDong() {
         try {
-            return new PhongKhamRepository(connections).getActiveRooms();
+            return new PhongKhamRepository(nguonKetNoiThanhVien).getActiveRooms();
         } catch (Exception ex) {
             return List.of();
         }
     }
 
     @Override
-    public List<PhongKham> getActiveClinicRooms(int facilityId) {
-        return new PhongKhamRepository(connections).getActiveRoomsInFacility(facilityId);
+    public List<PhongKham> layDanhSachPhongKhamDangHoatDong(int facilityId) {
+        return new PhongKhamRepository(nguonKetNoiThanhVien).getActiveRoomsInFacility(facilityId);
     }
 
     @Override
-    public List<PhongKham> getActiveClinicRooms(int facilityId, int departmentId) {
+    public List<PhongKham> layDanhSachPhongKhamDangHoatDong(int facilityId, int departmentId) {
         if (facilityId <= 0 || departmentId <= 0) return List.of();
         try {
-            return new PhongKhamRepository(connections).getActiveRoomsInScope(facilityId, departmentId);
+            return new PhongKhamRepository(nguonKetNoiThanhVien).getActiveRoomsInScope(facilityId, departmentId);
         } catch (Exception ex) {
             return List.of();
         }

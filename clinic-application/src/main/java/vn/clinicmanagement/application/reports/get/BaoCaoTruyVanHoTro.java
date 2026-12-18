@@ -1,13 +1,13 @@
 package vn.clinicmanagement.application.reports.get;
 
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -20,7 +20,7 @@ import java.util.Set;
 final class BaoCaoTruyVanHoTro {
     private BaoCaoTruyVanHoTro() {}
 
-    static boolean isRoleAllowed(String role, Set<String> allowedRoles) {
+    static boolean vaiTroDuocPhepThucHien(String role, Set<String> allowedRoles) {
         return HandlerQuyenHoTro.isRoleAllowed(role, allowedRoles);
     }
 
@@ -43,8 +43,8 @@ final class BaoCaoTruyVanHoTro {
     static void logAudit(KiemToanWriteConnection auditWritePort, KiemToanTacNhanNguCanh ctx,
                          KiemToanTaiNguyenLoai resourceType, Integer resourceId,
                          KiemToanKetQua outcome, KiemToanLyDoMa reasonCode) {
-        KiemToanHanhDongMa action = outcome == KiemToanKetQua.SUCCESS
+        KiemToanHanhDongMa hanhDong = outcome == KiemToanKetQua.SUCCESS
                 ? KiemToanHanhDongMa.CATALOG_VIEW : KiemToanHanhDongMa.AUTH_ACCESS_DENIED;
-        HandlerKiemToanHoTro.appendIndependent(auditWritePort, ctx, action, resourceType, resourceId, outcome, reasonCode);
+        HandlerKiemToanHoTro.appendIndependent(auditWritePort, ctx, hanhDong, resourceType, resourceId, outcome, reasonCode);
     }
 }

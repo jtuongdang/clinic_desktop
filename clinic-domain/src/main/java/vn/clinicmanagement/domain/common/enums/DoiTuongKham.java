@@ -7,20 +7,20 @@ public enum DoiTuongKham {
     MIEN_PHI(4, "Miễn phí"),
     UU_TIEN(5, "Ưu tiên (Trẻ em <6t, Người già >75t)");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     DoiTuongKham(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static DoiTuongKham fromValue(int value) {
-        for (DoiTuongKham item : values()) {
-            if (item.value == value) return item;
+        for (DoiTuongKham phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown DoiTuongKham value: " + value);
     }

@@ -7,12 +7,12 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record RecordThanhToanBienNhan(
-        int receiptId,
-        int invoiceId,
-        BigDecimal amountPaidThisTime,
-        BigDecimal totalPaidSoFar,
-        BigDecimal remainingDebt,
-        TrangThaiHoaDon invoiceStatus,
-        TrangThaiCongNo debtStatus,
-        LocalDateTime paymentTime
+        int idPhieuThu,
+        int idHoaDon,
+        BigDecimal soTienThanhToanLanNay,
+        BigDecimal tongSoTienDaThanhToan,
+        BigDecimal noConLai,
+        TrangThaiHoaDon trangThaiHoaDon,
+        TrangThaiCongNo trangThaiNo,
+        LocalDateTime thoiDiemThanhToan
 ) {}

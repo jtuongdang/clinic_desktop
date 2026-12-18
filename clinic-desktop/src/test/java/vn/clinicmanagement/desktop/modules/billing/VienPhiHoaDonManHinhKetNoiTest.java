@@ -4,11 +4,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.billing.create.CreateHoaDonHandler;
 import vn.clinicmanagement.application.billing.get.GetHoaDonTheoLuotKhamHandler;
 import vn.clinicmanagement.application.billing.get.GetBenhNhanCongNoHandler;
@@ -46,24 +46,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class VienPhiHoaDonManHinhKetNoiTest {
 
-    private VienPhiCompositionRoot.InMemoryInvoiceRepository invoiceRepo;
-    private VienPhiCompositionRoot.InMemoryVisitRepository visitRepo;
-    private RecordingAuditPort auditPort;
-    private VienPhiCompositionRoot.Services services;
+    private VienPhiCompositionRoot.InMemoryInvoiceRepository hoaDonKhoLuuTruThanhVien;
+    private VienPhiCompositionRoot.InMemoryVisitRepository luotKhamKhoLuuTruThanhVien;
+    private RecordingAuditPort congKiemToanThanhVien;
+    private VienPhiCompositionRoot.Services cacDichVuThanhVien;
 
     @BeforeEach
     void setUp() {
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("CASHIER");
-        invoiceRepo = new VienPhiCompositionRoot.InMemoryInvoiceRepository();
-        visitRepo = new VienPhiCompositionRoot.InMemoryVisitRepository();
-        auditPort = new RecordingAuditPort();
+        hoaDonKhoLuuTruThanhVien = new VienPhiCompositionRoot.InMemoryInvoiceRepository();
+        luotKhamKhoLuuTruThanhVien = new VienPhiCompositionRoot.InMemoryVisitRepository();
+        congKiemToanThanhVien = new RecordingAuditPort();
 
-        CreateHoaDonHandler createInvoice = new CreateHoaDonHandler(invoiceRepo, visitRepo, auditPort);
-        GetHoaDonTheoLuotKhamHandler getInvoiceByVisit = new GetHoaDonTheoLuotKhamHandler(invoiceRepo, auditPort);
-        RecordThanhToanHandler recordPayment = new RecordThanhToanHandler(invoiceRepo, auditPort);
-        GetBenhNhanCongNoHandler patientDebt = new GetBenhNhanCongNoHandler(invoiceRepo, auditPort);
+        CreateHoaDonHandler taoHoaDon = new CreateHoaDonHandler(hoaDonKhoLuuTruThanhVien, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien);
+        GetHoaDonTheoLuotKhamHandler layHoaDonTheoLuotKham = new GetHoaDonTheoLuotKhamHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
+        RecordThanhToanHandler banGhiThanhToan = new RecordThanhToanHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
+        GetBenhNhanCongNoHandler benhNhanCongNo = new GetBenhNhanCongNoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
 
-        services = new VienPhiCompositionRoot.Services(createInvoice, getInvoiceByVisit, recordPayment, patientDebt);
+        cacDichVuThanhVien = new VienPhiCompositionRoot.Services(taoHoaDon, layHoaDonTheoLuotKham, banGhiThanhToan, benhNhanCongNo);
     }
 
     @AfterEach
@@ -74,99 +74,99 @@ class VienPhiHoaDonManHinhKetNoiTest {
     @Test
     void departmentFilterCombinesWithPatientSearchAndSurvivesReload() throws Exception {
         for (int id : List.of(1, 2, 3)) {
-            var invoice = new HoaDon();
-            invoice.setId(id);
-            invoice.setSoHoaDon("HD-KHOA-" + id);
-            invoice.setMaLuotKham(id);
-            invoice.setMaBenhNhan(id);
-            invoice.setMaCoSo(1);
-            invoice.setTongTien(BigDecimal.TEN);
-            invoice.setSoTienBenhNhanChiTra(BigDecimal.TEN);
-            invoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
-            invoiceRepo.save(invoice);
+            var hoaDon = new HoaDon();
+            hoaDon.setId(id);
+            hoaDon.setSoHoaDon("HD-KHOA-" + id);
+            hoaDon.setMaLuotKham(id);
+            hoaDon.setMaBenhNhan(id);
+            hoaDon.setMaCoSo(1);
+            hoaDon.setTongTien(BigDecimal.TEN);
+            hoaDon.setSoTienBenhNhanChiTra(BigDecimal.TEN);
+            hoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+            hoaDonKhoLuuTruThanhVien.save(hoaDon);
         }
-        var screenServices = services.withScreenRead((visitId, facilityId) -> {
+        var manHinhCacDichVu = cacDichVuThanhVien.withScreenRead((visitId, facilityId) -> {
             if (visitId == 3) return java.util.Optional.empty();
-            return java.util.Optional.of(new vn.clinicmanagement.application.billing.VienPhiManHinhReadConnection.ThongTin(
+            return java.util.Optional.of(new vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection.ThongTin(
                     "BN" + visitId, visitId == 1 ? "NGUYỄN AN" : "TRẦN BÌNH", LocalDate.of(1990, 1, 1),
                     "M", "", "", visitId == 1 ? "Khoa Dược" : "Khoa Khám Bệnh", "Phòng 1",
                     "THU_PHI", "DANG_KHAM", LocalDateTime.now(), null, java.util.Map.of()));
         });
-        var holder = new VienPhiHoaDonDesktop[1];
+        var boChua = new DanhSachVienPhiManHinh[1];
         runOnEdtAndWait(() -> {
-            holder[0] = new VienPhiHoaDonDesktop(screenServices);
-            holder[0].setVisitIds(List.of(1, 2, 3));
+            boChua[0] = new DanhSachVienPhiManHinh(manHinhCacDichVu);
+            boChua[0].setVisitIds(List.of(1, 2, 3));
         });
-        var panel = holder[0];
-        waitForSwingWorkers(panel, 1000);
+        var bangDieuKhien = boChua[0];
+        waitForSwingWorkers(bangDieuKhien, 1000);
         runOnEdtAndWait(() -> {
-            assertEquals(3, panel.getDisplayedInvoices().size());
-            panel.setDepartmentFilter("Khoa Dược");
-            assertEquals(1, panel.getDisplayedInvoices().size());
-            assertEquals(1, panel.getDisplayedInvoices().get(0).visitId());
-            panel.getTxtSearch().setText("NGUYỄN AN");
-            panel.setDepartmentFilter("Khoa Khám Bệnh");
-            assertEquals("NGUYỄN AN", panel.getTxtSearch().getText());
-            assertTrue(panel.getDisplayedInvoices().isEmpty());
-            panel.setDepartmentFilter("Khoa Dược");
-            assertEquals(1, panel.getDisplayedInvoices().size());
-            panel.setVisitIds(List.of(1, 2, 3));
+            assertEquals(3, bangDieuKhien.getDisplayedInvoices().size());
+            bangDieuKhien.setDepartmentFilter("Khoa Dược");
+            assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
+            assertEquals(1, bangDieuKhien.getDisplayedInvoices().get(0).idLuotKham());
+            bangDieuKhien.getTxtSearch().setText("NGUYỄN AN");
+            bangDieuKhien.setDepartmentFilter("Khoa Khám Bệnh");
+            assertEquals("NGUYỄN AN", bangDieuKhien.getTxtSearch().getText());
+            assertTrue(bangDieuKhien.getDisplayedInvoices().isEmpty());
+            bangDieuKhien.setDepartmentFilter("Khoa Dược");
+            assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
+            bangDieuKhien.setVisitIds(List.of(1, 2, 3));
         });
-        waitForSwingWorkers(panel, 1000);
+        waitForSwingWorkers(bangDieuKhien, 1000);
         runOnEdtAndWait(() -> {
-            assertEquals(1, panel.getDisplayedInvoices().size());
-            panel.getTxtSearch().setText("");
-            panel.setDepartmentFilter("Khoa Khám Bệnh");
-            assertEquals(1, panel.getDisplayedInvoices().size());
-            assertEquals(2, panel.getDisplayedInvoices().get(0).visitId());
-            panel.setDepartmentFilter("");
-            assertEquals(3, panel.getDisplayedInvoices().size());
+            assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
+            bangDieuKhien.getTxtSearch().setText("");
+            bangDieuKhien.setDepartmentFilter("Khoa Khám Bệnh");
+            assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
+            assertEquals(2, bangDieuKhien.getDisplayedInvoices().get(0).idLuotKham());
+            bangDieuKhien.setDepartmentFilter("");
+            assertEquals(3, bangDieuKhien.getDisplayedInvoices().size());
         });
     }
 
     @Test
     @DisplayName("BillingCompositionRoot assembles billing handlers cleanly")
     void billingCompositionRootAssemblesBillingHandlersCleanly() {
-        VienPhiCompositionRoot root = new VienPhiCompositionRoot(invoiceRepo, visitRepo, auditPort);
-        assertNotNull(root.getCreateInvoiceHandler());
-        assertNotNull(root.getGetInvoiceByVisitHandler());
-        assertNotNull(root.getRecordPaymentHandler());
-        assertNotNull(root.getGetPatientDebtHandler());
-        assertNotNull(root.getServices());
+        VienPhiCompositionRoot goc = new VienPhiCompositionRoot(hoaDonKhoLuuTruThanhVien, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien);
+        assertNotNull(goc.getCreateInvoiceHandler());
+        assertNotNull(goc.getGetInvoiceByVisitHandler());
+        assertNotNull(goc.getRecordPaymentHandler());
+        assertNotNull(goc.getGetPatientDebtHandler());
+        assertNotNull(goc.getServices());
 
-        VienPhiCompositionRoot.Services defaultServices = VienPhiCompositionRoot.createDefault();
-        assertNotNull(defaultServices);
-        assertNotNull(defaultServices.createInvoice());
-        assertNotNull(defaultServices.getInvoiceByVisit());
-        assertNotNull(defaultServices.recordPayment());
-        assertNotNull(defaultServices.patientDebt());
+        VienPhiCompositionRoot.Services macDinhCacDichVu = VienPhiCompositionRoot.createDefault();
+        assertNotNull(macDinhCacDichVu);
+        assertNotNull(macDinhCacDichVu.createInvoice());
+        assertNotNull(macDinhCacDichVu.getInvoiceByVisit());
+        assertNotNull(macDinhCacDichVu.recordPayment());
+        assertNotNull(macDinhCacDichVu.patientDebt());
     }
 
     @Test
     @DisplayName("BillingInvoicePanel initializes cleanly without hardcoded sample strings HD26-0001 to HD26-0004")
     void initializesWithoutHardcodedSampleData() throws Exception {
-        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop());
-        VienPhiHoaDonDesktop panel = panelHolder[0];
-        assertNotNull(panel);
+        DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh());
+        DanhSachVienPhiManHinh bangDieuKhien = bangDieuKhienBoChua[0];
+        assertNotNull(bangDieuKhien);
 
         // Kiểm tra tất cả text trong các JLabel của panel
-        List<JLabel> labels = descendantsOfType(panel, JLabel.class);
-        for (JLabel lbl : labels) {
-            String text = lbl.getText();
-            if (text != null) {
-                assertFalse(text.contains("HD26-0001"), "Must not contain HD26-0001: " + text);
-                assertFalse(text.contains("HD26-0002"), "Must not contain HD26-0002: " + text);
-                assertFalse(text.contains("HD26-0003"), "Must not contain HD26-0003: " + text);
-                assertFalse(text.contains("HD26-0004"), "Must not contain HD26-0004: " + text);
+        List<JLabel> cacNhan = descendantsOfType(bangDieuKhien, JLabel.class);
+        for (JLabel lbl : cacNhan) {
+            String vanBan = lbl.getText();
+            if (vanBan != null) {
+                assertFalse(vanBan.contains("HD26-0001"), "Must not contain HD26-0001: " + vanBan);
+                assertFalse(vanBan.contains("HD26-0002"), "Must not contain HD26-0002: " + vanBan);
+                assertFalse(vanBan.contains("HD26-0003"), "Must not contain HD26-0003: " + vanBan);
+                assertFalse(vanBan.contains("HD26-0004"), "Must not contain HD26-0004: " + vanBan);
             }
         }
 
         // Kiểm tra tất cả các ô trong bảng hóa đơn và chi tiết
-        TableModel invoiceModel = panel.getInvoiceTableModel();
-        for (int row = 0; row < invoiceModel.getRowCount(); row++) {
-            for (int col = 0; col < invoiceModel.getColumnCount(); col++) {
-                Object val = invoiceModel.getValueAt(row, col);
+        TableModel moHinhHoaDon = bangDieuKhien.getInvoiceTableModel();
+        for (int dong = 0; dong < moHinhHoaDon.getRowCount(); dong++) {
+            for (int col = 0; col < moHinhHoaDon.getColumnCount(); col++) {
+                Object val = moHinhHoaDon.getValueAt(dong, col);
                 if (val != null) {
                     String str = val.toString();
                     assertFalse(str.contains("HD26-0001"), "Invoice table cell must not contain HD26-0001: " + str);
@@ -177,10 +177,10 @@ class VienPhiHoaDonManHinhKetNoiTest {
             }
         }
 
-        TableModel detailModel = panel.getDetailTableModel();
-        for (int row = 0; row < detailModel.getRowCount(); row++) {
-            for (int col = 0; col < detailModel.getColumnCount(); col++) {
-                Object val = detailModel.getValueAt(row, col);
+        TableModel moHinhChiTiet = bangDieuKhien.getDetailTableModel();
+        for (int dong = 0; dong < moHinhChiTiet.getRowCount(); dong++) {
+            for (int col = 0; col < moHinhChiTiet.getColumnCount(); col++) {
+                Object val = moHinhChiTiet.getValueAt(dong, col);
                 if (val != null) {
                     String str = val.toString();
                     assertFalse(str.contains("HD26-0001"));
@@ -193,293 +193,293 @@ class VienPhiHoaDonManHinhKetNoiTest {
     @Test
     @DisplayName("Loads real invoice data asynchronously via SwingWorker and populates tables & footer")
     void loadsRealInvoiceDataAsynchronouslyViaSwingWorker() throws Exception {
-        int visitId = 101;
-        int patientId = 2001;
-        String realInvoiceNumber = "HD-REAL-2026-9999";
+        int maLuotKham = 101;
+        int maBenhNhan = 2001;
+        String soThucHoaDon = "HD-REAL-2026-9999";
 
         // Khởi tạo hóa đơn thực tế và lưu vào in-memory repo
-        HoaDon invoice = new HoaDon();
-        invoice.setId(1);
-        invoice.setSoHoaDon(realInvoiceNumber);
-        invoice.setMaLuotKham(visitId);
-        invoice.setMaBenhNhan(patientId);
-        invoice.setMaCoSo(1);
-        invoice.setNgayLap(LocalDateTime.of(2026, 11, 7, 9, 30));
-        invoice.setTongTien(new BigDecimal("500000"));
-        invoice.setSoTienBaoHiemChiTra(new BigDecimal("100000"));
-        invoice.setSoTienTamUng(BigDecimal.ZERO);
-        invoice.setSoTienGiamGia(BigDecimal.ZERO);
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("400000"));
-        invoice.setDaThanhToan(new BigDecimal("100000"));
-        invoice.setTrangThai(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setId(1);
+        hoaDon.setSoHoaDon(soThucHoaDon);
+        hoaDon.setMaLuotKham(maLuotKham);
+        hoaDon.setMaBenhNhan(maBenhNhan);
+        hoaDon.setMaCoSo(1);
+        hoaDon.setNgayLap(LocalDateTime.of(2026, 11, 7, 9, 30));
+        hoaDon.setTongTien(new BigDecimal("500000"));
+        hoaDon.setSoTienBaoHiemChiTra(new BigDecimal("100000"));
+        hoaDon.setSoTienTamUng(BigDecimal.ZERO);
+        hoaDon.setSoTienGiamGia(BigDecimal.ZERO);
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("400000"));
+        hoaDon.setDaThanhToan(new BigDecimal("100000"));
+        hoaDon.setTrangThai(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
 
-        ChiTietHoaDon line1 = new ChiTietHoaDon();
-        line1.setLoaiDoiTuong("KHAM_BENH");
-        line1.setMaDoiTuong(1);
-        line1.setMoTa("Khám chuyên khoa Tim Mạch");
-        line1.setSoLuong(BigDecimal.ONE);
-        line1.setDonGia(new BigDecimal("150000"));
-        invoice.addChiTiet(line1);
+        ChiTietHoaDon dongChiTiet1 = new ChiTietHoaDon();
+        dongChiTiet1.setLoaiDoiTuong("KHAM_BENH");
+        dongChiTiet1.setMaDoiTuong(1);
+        dongChiTiet1.setMoTa("Khám chuyên khoa Tim Mạch");
+        dongChiTiet1.setSoLuong(BigDecimal.ONE);
+        dongChiTiet1.setDonGia(new BigDecimal("150000"));
+        hoaDon.addChiTiet(dongChiTiet1);
 
-        ChiTietHoaDon line2 = new ChiTietHoaDon();
-        line2.setLoaiDoiTuong("DICH_VU_CLS");
-        line2.setMaDoiTuong(2);
-        line2.setMoTa("Điện tâm đồ ECG");
-        line2.setSoLuong(BigDecimal.ONE);
-        line2.setDonGia(new BigDecimal("100000"));
-        invoice.addChiTiet(line2);
+        ChiTietHoaDon dongChiTiet2 = new ChiTietHoaDon();
+        dongChiTiet2.setLoaiDoiTuong("DICH_VU_CLS");
+        dongChiTiet2.setMaDoiTuong(2);
+        dongChiTiet2.setMoTa("Điện tâm đồ ECG");
+        dongChiTiet2.setSoLuong(BigDecimal.ONE);
+        dongChiTiet2.setDonGia(new BigDecimal("100000"));
+        hoaDon.addChiTiet(dongChiTiet2);
 
-        ChiTietHoaDon line3 = new ChiTietHoaDon();
-        line3.setLoaiDoiTuong("THUOC");
-        line3.setMaDoiTuong(3);
-        line3.setMoTa("Thuốc Amlodipine 5mg");
-        line3.setSoLuong(new BigDecimal("10"));
-        line3.setDonGia(new BigDecimal("25000"));
-        invoice.addChiTiet(line3);
+        ChiTietHoaDon dongChiTiet3 = new ChiTietHoaDon();
+        dongChiTiet3.setLoaiDoiTuong("THUOC");
+        dongChiTiet3.setMaDoiTuong(3);
+        dongChiTiet3.setMoTa("Thuốc Amlodipine 5mg");
+        dongChiTiet3.setSoLuong(new BigDecimal("10"));
+        dongChiTiet3.setDonGia(new BigDecimal("25000"));
+        hoaDon.addChiTiet(dongChiTiet3);
 
-        invoiceRepo.save(invoice);
+        hoaDonKhoLuuTruThanhVien.save(hoaDon);
 
-        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services));
-        VienPhiHoaDonDesktop panel = panelHolder[0];
+        DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien));
+        DanhSachVienPhiManHinh bangDieuKhien = bangDieuKhienBoChua[0];
 
         // Tải hóa đơn theo lượt khám 101
-        runOnEdtAndWait(() -> panel.loadInvoiceByVisit(visitId));
-        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(() -> bangDieuKhien.loadInvoiceByVisit(maLuotKham));
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
         // Khẳng định dữ liệu đã nạp vào bảng hóa đơn
-        assertEquals(1, panel.getInvoiceTableModel().getRowCount());
-        assertEquals(realInvoiceNumber, panel.getInvoiceTableModel().getValueAt(0, 1));
-        assertEquals(String.valueOf(patientId), panel.getInvoiceTableModel().getValueAt(0, 2));
-        assertEquals("500,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 6));
-        assertEquals("100,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 7));
-        assertEquals("400,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 8));
-        assertEquals("100,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 9));
-        assertEquals("300,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 10));
-        assertEquals("Thanh toán một phần", panel.getInvoiceTableModel().getValueAt(0, 11));
+        assertEquals(1, bangDieuKhien.getInvoiceTableModel().getRowCount());
+        assertEquals(soThucHoaDon, bangDieuKhien.getInvoiceTableModel().getValueAt(0, 1));
+        assertEquals(String.valueOf(maBenhNhan), bangDieuKhien.getInvoiceTableModel().getValueAt(0, 2));
+        assertEquals("500,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 6));
+        assertEquals("100,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 7));
+        assertEquals("400,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 8));
+        assertEquals("100,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 9));
+        assertEquals("300,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 10));
+        assertEquals("Thanh toán một phần", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 11));
 
         // Khẳng định dữ liệu chi tiết hóa đơn (3 dòng)
-        assertEquals(3, panel.getDetailTableModel().getRowCount());
-        assertEquals("Khám chuyên khoa Tim Mạch", panel.getDetailTableModel().getValueAt(0, 0));
-        assertEquals("Điện tâm đồ ECG", panel.getDetailTableModel().getValueAt(1, 0));
-        assertEquals("Thuốc Amlodipine 5mg", panel.getDetailTableModel().getValueAt(2, 0));
+        assertEquals(3, bangDieuKhien.getDetailTableModel().getRowCount());
+        assertEquals("Khám chuyên khoa Tim Mạch", bangDieuKhien.getDetailTableModel().getValueAt(0, 0));
+        assertEquals("Điện tâm đồ ECG", bangDieuKhien.getDetailTableModel().getValueAt(1, 0));
+        assertEquals("Thuốc Amlodipine 5mg", bangDieuKhien.getDetailTableModel().getValueAt(2, 0));
 
         // Khẳng định thanh tổng kết footer được cập nhật chính xác
-        assertTrue(panel.getLblTotalAmount().getText().contains("500,000đ"));
-        assertTrue(panel.getLblPaidAmount().getText().contains("100,000đ"));
-        assertTrue(panel.getLblUnpaidAmount().getText().contains("300,000đ"));
+        assertTrue(bangDieuKhien.getLblTotalAmount().getText().contains("500,000đ"));
+        assertTrue(bangDieuKhien.getLblPaidAmount().getText().contains("100,000đ"));
+        assertTrue(bangDieuKhien.getLblUnpaidAmount().getText().contains("300,000đ"));
     }
 
     @Test
     @DisplayName("Records payment via background SwingWorker and updates invoice row & footer")
     void recordsPaymentViaBackgroundSwingWorkerAndUpdatesUi() throws Exception {
-        int visitId = 102;
-        int patientId = 2002;
-        String invoiceNumber = "HD-REAL-PAY-002";
+        int maLuotKham = 102;
+        int maBenhNhan = 2002;
+        String soHoaDon = "HD-REAL-PAY-002";
 
-        HoaDon invoice = new HoaDon();
-        invoice.setId(2);
-        invoice.setSoHoaDon(invoiceNumber);
-        invoice.setMaLuotKham(visitId);
-        invoice.setMaBenhNhan(patientId);
-        invoice.setMaCoSo(1);
-        invoice.setNgayLap(LocalDateTime.of(2026, 11, 7, 10, 0));
-        invoice.setTongTien(new BigDecimal("300000"));
-        invoice.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("300000"));
-        invoice.setDaThanhToan(BigDecimal.ZERO);
-        invoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setId(2);
+        hoaDon.setSoHoaDon(soHoaDon);
+        hoaDon.setMaLuotKham(maLuotKham);
+        hoaDon.setMaBenhNhan(maBenhNhan);
+        hoaDon.setMaCoSo(1);
+        hoaDon.setNgayLap(LocalDateTime.of(2026, 11, 7, 10, 0));
+        hoaDon.setTongTien(new BigDecimal("300000"));
+        hoaDon.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("300000"));
+        hoaDon.setDaThanhToan(BigDecimal.ZERO);
+        hoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
 
-        ChiTietHoaDon line = new ChiTietHoaDon();
-        line.setLoaiDoiTuong("KHAM_BENH");
-        line.setMoTa("Khám tổng quát");
-        line.setSoLuong(BigDecimal.ONE);
-        line.setDonGia(new BigDecimal("300000"));
-        invoice.addChiTiet(line);
+        ChiTietHoaDon dongChiTiet = new ChiTietHoaDon();
+        dongChiTiet.setLoaiDoiTuong("KHAM_BENH");
+        dongChiTiet.setMoTa("Khám tổng quát");
+        dongChiTiet.setSoLuong(BigDecimal.ONE);
+        dongChiTiet.setDonGia(new BigDecimal("300000"));
+        hoaDon.addChiTiet(dongChiTiet);
 
-        invoiceRepo.save(invoice);
+        hoaDonKhoLuuTruThanhVien.save(hoaDon);
 
-        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services));
-        VienPhiHoaDonDesktop panel = panelHolder[0];
+        DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien));
+        DanhSachVienPhiManHinh bangDieuKhien = bangDieuKhienBoChua[0];
 
-        runOnEdtAndWait(() -> panel.loadInvoiceByVisit(visitId));
-        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(() -> bangDieuKhien.loadInvoiceByVisit(maLuotKham));
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
-        assertEquals(1, panel.getInvoiceTableModel().getRowCount());
-        assertEquals("300,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 10));
-        assertEquals("Chưa thanh toán", panel.getInvoiceTableModel().getValueAt(0, 11));
+        assertEquals(1, bangDieuKhien.getInvoiceTableModel().getRowCount());
+        assertEquals("300,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 10));
+        assertEquals("Chưa thanh toán", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 11));
 
         // Chọn dòng và thực hiện thu tiền (F2)
         runOnEdtAndWait(() -> {
-            panel.getInvoiceTable().setRowSelectionInterval(0, 0);
-            panel.handleCollectPayment();
+            bangDieuKhien.getInvoiceTable().setRowSelectionInterval(0, 0);
+            bangDieuKhien.handleCollectPayment();
         });
-        waitForSwingWorkers(panel, 1000);
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
         // Khẳng định cập nhật cả bảng, displayedInvoices/currentInvoices và footer sau khi worker hoàn tất
-        assertEquals("300,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 9)); // Đã thu
-        assertEquals("0 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 10)); // Còn nợ
-        assertEquals("Đã thanh toán", panel.getInvoiceTableModel().getValueAt(0, 11)); // Trạng thái
+        assertEquals("300,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 9)); // Đã thu
+        assertEquals("0 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 10)); // Còn nợ
+        assertEquals("Đã thanh toán", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 11)); // Trạng thái
 
-        assertEquals(0, new BigDecimal("300000").compareTo(panel.getDisplayedInvoices().get(0).amountPaid()));
-        assertEquals(0, BigDecimal.ZERO.compareTo(panel.getDisplayedInvoices().get(0).remainingAmount()));
-        assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, panel.getDisplayedInvoices().get(0).status());
+        assertEquals(0, new BigDecimal("300000").compareTo(bangDieuKhien.getDisplayedInvoices().get(0).soTienDaThanhToan()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(bangDieuKhien.getDisplayedInvoices().get(0).soTienConLai()));
+        assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, bangDieuKhien.getDisplayedInvoices().get(0).trangThai());
 
-        assertTrue(panel.getLblPaidAmount().getText().contains("300,000đ"));
-        assertTrue(panel.getLblUnpaidAmount().getText().contains("0đ"));
+        assertTrue(bangDieuKhien.getLblPaidAmount().getText().contains("300,000đ"));
+        assertTrue(bangDieuKhien.getLblUnpaidAmount().getText().contains("0đ"));
     }
 
     @Test
     @DisplayName("Partial payment updates UI and a second collection creates a separate receipt")
     void partialPaymentsCreateSeparateReceiptsAndIgnoreRepeatedClicks() throws Exception {
-        int visitId = 102;
-        int patientId = 2002;
-        String invoiceNumber = "HD-REAL-PAY-002";
+        int maLuotKham = 102;
+        int maBenhNhan = 2002;
+        String soHoaDon = "HD-REAL-PAY-002";
 
-        HoaDon invoice = new HoaDon();
-        invoice.setId(2);
-        invoice.setSoHoaDon(invoiceNumber);
-        invoice.setMaLuotKham(visitId);
-        invoice.setMaBenhNhan(patientId);
-        invoice.setMaCoSo(1);
-        invoice.setNgayLap(LocalDateTime.of(2026, 11, 7, 10, 0));
-        invoice.setTongTien(new BigDecimal("300000"));
-        invoice.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("300000"));
-        invoice.setDaThanhToan(BigDecimal.ZERO);
-        invoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setId(2);
+        hoaDon.setSoHoaDon(soHoaDon);
+        hoaDon.setMaLuotKham(maLuotKham);
+        hoaDon.setMaBenhNhan(maBenhNhan);
+        hoaDon.setMaCoSo(1);
+        hoaDon.setNgayLap(LocalDateTime.of(2026, 11, 7, 10, 0));
+        hoaDon.setTongTien(new BigDecimal("300000"));
+        hoaDon.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("300000"));
+        hoaDon.setDaThanhToan(BigDecimal.ZERO);
+        hoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
 
-        ChiTietHoaDon line = new ChiTietHoaDon();
-        line.setLoaiDoiTuong("KHAM_BENH");
-        line.setMoTa("Khám tổng quát");
-        line.setSoLuong(BigDecimal.ONE);
-        line.setDonGia(new BigDecimal("300000"));
-        invoice.addChiTiet(line);
+        ChiTietHoaDon dongChiTiet = new ChiTietHoaDon();
+        dongChiTiet.setLoaiDoiTuong("KHAM_BENH");
+        dongChiTiet.setMoTa("Khám tổng quát");
+        dongChiTiet.setSoLuong(BigDecimal.ONE);
+        dongChiTiet.setDonGia(new BigDecimal("300000"));
+        hoaDon.addChiTiet(dongChiTiet);
 
-        invoiceRepo.save(invoice);
+        hoaDonKhoLuuTruThanhVien.save(hoaDon);
 
-        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services) {
+        DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien) {
             @Override protected BigDecimal requestPaymentAmount(BigDecimal remaining) {
                 return remaining.min(new BigDecimal("150000"));
             }
         });
-        VienPhiHoaDonDesktop panel = panelHolder[0];
+        DanhSachVienPhiManHinh bangDieuKhien = bangDieuKhienBoChua[0];
 
-        runOnEdtAndWait(() -> panel.loadInvoiceByVisit(visitId));
-        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(() -> bangDieuKhien.loadInvoiceByVisit(maLuotKham));
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
-        assertEquals(1, panel.getInvoiceTableModel().getRowCount());
-        assertEquals("300,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 10));
-        assertEquals("Chưa thanh toán", panel.getInvoiceTableModel().getValueAt(0, 11));
+        assertEquals(1, bangDieuKhien.getInvoiceTableModel().getRowCount());
+        assertEquals("300,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 10));
+        assertEquals("Chưa thanh toán", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 11));
 
         // Chọn dòng và thực hiện thu tiền (F2)
         runOnEdtAndWait(() -> {
-            panel.getInvoiceTable().setRowSelectionInterval(0, 0);
-            panel.handleCollectPayment();
-            panel.handleCollectPayment();
+            bangDieuKhien.getInvoiceTable().setRowSelectionInterval(0, 0);
+            bangDieuKhien.handleCollectPayment();
+            bangDieuKhien.handleCollectPayment();
         });
-        waitForSwingWorkers(panel, 1000);
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
-        assertEquals("150,000 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 10));
-        assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, panel.getDisplayedInvoices().get(0).status());
-        assertEquals(1, invoiceRepo.getPhieuThuByHoaDon(2).size());
-        runOnEdtAndWait(panel::handleCollectPayment);
-        waitForSwingWorkers(panel, 1000);
-        assertEquals("0 VNĐ", panel.getInvoiceTableModel().getValueAt(0, 10));
-        assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, panel.getDisplayedInvoices().get(0).status());
-        assertEquals(2, invoiceRepo.getPhieuThuByHoaDon(2).size());
+        assertEquals("150,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 10));
+        assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, bangDieuKhien.getDisplayedInvoices().get(0).trangThai());
+        assertEquals(1, hoaDonKhoLuuTruThanhVien.getPhieuThuByHoaDon(2).size());
+        runOnEdtAndWait(bangDieuKhien::handleCollectPayment);
+        waitForSwingWorkers(bangDieuKhien, 1000);
+        assertEquals("0 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 10));
+        assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, bangDieuKhien.getDisplayedInvoices().get(0).trangThai());
+        assertEquals(2, hoaDonKhoLuuTruThanhVien.getPhieuThuByHoaDon(2).size());
     }
 
     @Test
     @DisplayName("Wires GetPatientDebtHandler via SwingWorker and populates latest patient debts")
     void wiresPatientDebtHandlerViaSwingWorker() throws Exception {
-        int patientId = 3001;
+        int maBenhNhan = 3001;
 
-        CongNoBenhNhan debt = new CongNoBenhNhan();
-        debt.setId(1);
-        debt.setMaBenhNhan(patientId);
-        debt.setMaHoaDon(10);
-        debt.setSoTienNo(new BigDecimal("250000"));
-        debt.setSoTienDaTra(BigDecimal.ZERO);
-        debt.setHanThanhToan(LocalDate.of(2026, 12, 1));
-        debt.setTrangThai(TrangThaiCongNo.DANG_NO);
-        invoiceRepo.saveCongNo(debt);
+        CongNoBenhNhan congNo = new CongNoBenhNhan();
+        congNo.setId(1);
+        congNo.setMaBenhNhan(maBenhNhan);
+        congNo.setMaHoaDon(10);
+        congNo.setSoTienNo(new BigDecimal("250000"));
+        congNo.setSoTienDaTra(BigDecimal.ZERO);
+        congNo.setHanThanhToan(LocalDate.of(2026, 12, 1));
+        congNo.setTrangThai(TrangThaiCongNo.DANG_NO);
+        hoaDonKhoLuuTruThanhVien.saveCongNo(congNo);
 
-        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services));
-        VienPhiHoaDonDesktop panel = panelHolder[0];
+        DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien));
+        DanhSachVienPhiManHinh bangDieuKhien = bangDieuKhienBoChua[0];
 
-        runOnEdtAndWait(() -> panel.loadPatientDebt(patientId));
-        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(() -> bangDieuKhien.loadPatientDebt(maBenhNhan));
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
-        assertNotNull(panel.getLatestPatientDebts());
-        assertEquals(1, panel.getLatestPatientDebts().size());
-        assertEquals(patientId, panel.getLatestPatientDebts().get(0).patientId());
-        assertEquals(new BigDecimal("250000"), panel.getLatestPatientDebts().get(0).totalDebtAmount());
+        assertNotNull(bangDieuKhien.getLatestPatientDebts());
+        assertEquals(1, bangDieuKhien.getLatestPatientDebts().size());
+        assertEquals(maBenhNhan, bangDieuKhien.getLatestPatientDebts().get(0).idBenhNhan());
+        assertEquals(new BigDecimal("250000"), bangDieuKhien.getLatestPatientDebts().get(0).tongNo());
     }
 
     @Test
     @DisplayName("Handles empty visit gracefully without crashing or showing dummy data")
     void handlesEmptyStateGracefully() throws Exception {
-        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services));
-        VienPhiHoaDonDesktop panel = panelHolder[0];
+        DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien));
+        DanhSachVienPhiManHinh bangDieuKhien = bangDieuKhienBoChua[0];
 
-        runOnEdtAndWait(() -> panel.loadInvoiceByVisit(999999));
-        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(() -> bangDieuKhien.loadInvoiceByVisit(999999));
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
-        assertEquals(0, panel.getInvoiceTableModel().getRowCount());
-        assertEquals(0, panel.getDetailTableModel().getRowCount());
-        assertTrue(panel.getLblTotalAmount().getText().contains("0đ"));
-        assertTrue(panel.getLblPaidAmount().getText().contains("0đ"));
-        assertTrue(panel.getLblUnpaidAmount().getText().contains("0đ"));
+        assertEquals(0, bangDieuKhien.getInvoiceTableModel().getRowCount());
+        assertEquals(0, bangDieuKhien.getDetailTableModel().getRowCount());
+        assertTrue(bangDieuKhien.getLblTotalAmount().getText().contains("0đ"));
+        assertTrue(bangDieuKhien.getLblPaidAmount().getText().contains("0đ"));
+        assertTrue(bangDieuKhien.getLblUnpaidAmount().getText().contains("0đ"));
     }
 
     @Test
     @DisplayName("CASHIER from another department still loads facility-wide visits onShow and shows patient names")
     void cashierLoadsFacilityWideVisitsAcrossDepartments() throws Exception {
-        int visitId = 505;
-        int patientId = 6005;
-        HoaDon invoice = new HoaDon();
-        invoice.setId(55);
-        invoice.setSoHoaDon("DK26111800000505");
-        invoice.setMaLuotKham(visitId);
-        invoice.setMaBenhNhan(patientId);
-        invoice.setMaCoSo(1);
-        invoice.setNgayLap(LocalDateTime.of(2026, 11, 18, 9, 0));
-        invoice.setTongTien(new BigDecimal("150000"));
-        invoice.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("150000"));
-        invoice.setDaThanhToan(BigDecimal.ZERO);
-        invoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
-        ChiTietHoaDon line = new ChiTietHoaDon();
-        line.setLoaiDoiTuong("DICH_VU_KHAM");
-        line.setMoTa("Khám nhi");
-        line.setSoLuong(BigDecimal.ONE);
-        line.setDonGia(new BigDecimal("150000"));
-        invoice.addChiTiet(line);
-        invoiceRepo.save(invoice);
+        int maLuotKham = 505;
+        int maBenhNhan = 6005;
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setId(55);
+        hoaDon.setSoHoaDon("DK26111800000505");
+        hoaDon.setMaLuotKham(maLuotKham);
+        hoaDon.setMaBenhNhan(maBenhNhan);
+        hoaDon.setMaCoSo(1);
+        hoaDon.setNgayLap(LocalDateTime.of(2026, 11, 18, 9, 0));
+        hoaDon.setTongTien(new BigDecimal("150000"));
+        hoaDon.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("150000"));
+        hoaDon.setDaThanhToan(BigDecimal.ZERO);
+        hoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+        ChiTietHoaDon dongChiTiet = new ChiTietHoaDon();
+        dongChiTiet.setLoaiDoiTuong("DICH_VU_KHAM");
+        dongChiTiet.setMoTa("Khám nhi");
+        dongChiTiet.setSoLuong(BigDecimal.ONE);
+        dongChiTiet.setDonGia(new BigDecimal("150000"));
+        hoaDon.addChiTiet(dongChiTiet);
+        hoaDonKhoLuuTruThanhVien.save(hoaDon);
 
-        var lifecycle = new vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu(
+        var vongDoi = new vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu(
                 NguoiDungPhien.getInstance(),
                 new vn.clinicmanagement.application.session.PhienHetGioChinhSach(
                         java.time.Duration.ofMinutes(15), java.time.Duration.ofHours(12)),
                 java.time.Clock.systemUTC(),
-                auditPort,
+                congKiemToanThanhVien,
                 Runnable::run);
-        lifecycle.startSession(new vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien(
+        vongDoi.startSession(new vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien(
                 50,
                 "CASHIER-01",
                 "Thu ngân tài chính",
-                new vn.clinicmanagement.application.auth.DaXacThucNguoiDung.RoleChoice(5, "CASHIER", "Thu ngân"),
-                new vn.clinicmanagement.application.auth.DaXacThucNguoiDung.WorkScopeChoice(1, "Cơ sở 1", 9, "Phòng Tài chính"),
+                new vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice(5, "CASHIER", "Thu ngân"),
+                new vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice(1, "Cơ sở 1", 9, "Phòng Tài chính"),
                 UUID.randomUUID(),
                 java.time.Instant.now()));
 
-        vn.clinicmanagement.application.reception.TiepDonHangDoiConnection facilityQueuePort =
-                new vn.clinicmanagement.application.reception.TiepDonHangDoiConnection() {
+        vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection congCoSoHangDoi =
+                new vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection() {
                     @Override
                     public LuotKham registerVisit(int pId, int fId, int dId, int rId, String rt, String rs,
                                                   vn.clinicmanagement.domain.common.enums.DoiTuongKham pt, boolean pr, int cb) {
@@ -487,127 +487,127 @@ class VienPhiHoaDonManHinhKetNoiTest {
                     }
 
                     @Override
-                    public List<vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang> getQueue(
+                    public List<vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang> getQueue(
                             LocalDate date, int facilityId, int departmentId) {
                         return List.of(); // Phòng tài chính (dept 9) không có lượt khám trực tiếp
                     }
 
                     @Override
-                    public List<vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang> getFacilityBillingQueue(
+                    public List<vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang> getFacilityBillingQueue(
                             LocalDate date, int facilityId) {
                         assertEquals(1, facilityId);
-                        return List.of(new vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang(
-                                visitId, patientId, "BN260505", "TRẦN MINH KHÔI",
+                        return List.of(new vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang(
+                                maLuotKham, maBenhNhan, "BN260505", "TRẦN MINH KHÔI",
                                 1, "PK Nhi 1", 1, "01", "CHO_KHAM", LocalDateTime.now()));
                     }
 
                     @Override
-                    public List<vn.clinicmanagement.application.reception.PhongKhamPhongHangDoiTongHop> getRoomSummaries(
+                    public List<vn.clinicmanagement.application.reception.queue.PhongKhamPhongHangDoiTongHop> getRoomSummaries(
                             LocalDate date, int facilityId, int departmentId) {
                         return List.of();
                     }
                 };
 
-        VienPhiHoaDonDesktop[] panelHolder = new VienPhiHoaDonDesktop[1];
-        runOnEdtAndWait(() -> panelHolder[0] = new VienPhiHoaDonDesktop(services, null, facilityQueuePort));
-        VienPhiHoaDonDesktop panel = panelHolder[0];
+        DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien, null, congCoSoHangDoi));
+        DanhSachVienPhiManHinh bangDieuKhien = bangDieuKhienBoChua[0];
 
-        runOnEdtAndWait(panel::onShow);
-        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(bangDieuKhien::onShow);
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
-        assertEquals(1, panel.getInvoiceTableModel().getRowCount());
-        assertEquals("TRẦN MINH KHÔI", panel.getInvoiceTableModel().getValueAt(0, 3));
-        assertTrue(panel.getLblUnpaidAmount().getText().contains("150,000đ"));
+        assertEquals(1, bangDieuKhien.getInvoiceTableModel().getRowCount());
+        assertEquals("TRẦN MINH KHÔI", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 3));
+        assertTrue(bangDieuKhien.getLblUnpaidAmount().getText().contains("150,000đ"));
     }
 
     @Test
     @DisplayName("Toolbar checkboxes filter invoices, detail search converts view row indices safely, and missing screenRead metadata does not fail refresh")
     void toolbarFiltersAndServiceSearchWorkSafelyWithMissingVisitMetadata() throws Exception {
-        HoaDon feeInvoice = new HoaDon();
-        feeInvoice.setId(21);
-        feeInvoice.setSoHoaDon("HD-FILTER-01");
-        feeInvoice.setMaLuotKham(501);
-        feeInvoice.setMaBenhNhan(601);
-        feeInvoice.setMaCoSo(1);
-        feeInvoice.setTongTien(new BigDecimal("205000"));
-        feeInvoice.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
-        feeInvoice.setSoTienBenhNhanChiTra(new BigDecimal("205000"));
-        feeInvoice.setDaThanhToan(BigDecimal.ZERO);
-        feeInvoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+        HoaDon phiHoaDon = new HoaDon();
+        phiHoaDon.setId(21);
+        phiHoaDon.setSoHoaDon("HD-FILTER-01");
+        phiHoaDon.setMaLuotKham(501);
+        phiHoaDon.setMaBenhNhan(601);
+        phiHoaDon.setMaCoSo(1);
+        phiHoaDon.setTongTien(new BigDecimal("205000"));
+        phiHoaDon.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
+        phiHoaDon.setSoTienBenhNhanChiTra(new BigDecimal("205000"));
+        phiHoaDon.setDaThanhToan(BigDecimal.ZERO);
+        phiHoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
 
-        ChiTietHoaDon kLine = new ChiTietHoaDon();
-        kLine.setLoaiDoiTuong("DICH_VU_KHAM");
-        kLine.setMoTa("Khám Nhi chuyên khoa");
-        kLine.setSoLuong(BigDecimal.ONE);
-        kLine.setDonGia(new BigDecimal("120000"));
-        feeInvoice.addChiTiet(kLine);
+        ChiTietHoaDon dongTienKham = new ChiTietHoaDon();
+        dongTienKham.setLoaiDoiTuong("DICH_VU_KHAM");
+        dongTienKham.setMoTa("Khám Nhi chuyên khoa");
+        dongTienKham.setSoLuong(BigDecimal.ONE);
+        dongTienKham.setDonGia(new BigDecimal("120000"));
+        phiHoaDon.addChiTiet(dongTienKham);
 
-        ChiTietHoaDon clsLine = new ChiTietHoaDon();
-        clsLine.setLoaiDoiTuong("DICH_VU_CLS");
-        clsLine.setMoTa("Tổng phân tích tế bào máu");
-        clsLine.setSoLuong(BigDecimal.ONE);
-        clsLine.setDonGia(new BigDecimal("85000"));
-        feeInvoice.addChiTiet(clsLine);
-        invoiceRepo.save(feeInvoice);
+        ChiTietHoaDon clsDongChiTiet = new ChiTietHoaDon();
+        clsDongChiTiet.setLoaiDoiTuong("DICH_VU_CLS");
+        clsDongChiTiet.setMoTa("Tổng phân tích tế bào máu");
+        clsDongChiTiet.setSoLuong(BigDecimal.ONE);
+        clsDongChiTiet.setDonGia(new BigDecimal("85000"));
+        phiHoaDon.addChiTiet(clsDongChiTiet);
+        hoaDonKhoLuuTruThanhVien.save(phiHoaDon);
 
-        HoaDon bhytInvoice = new HoaDon();
-        bhytInvoice.setId(22);
-        bhytInvoice.setSoHoaDon("HD-FILTER-02");
-        bhytInvoice.setMaLuotKham(502);
-        bhytInvoice.setMaBenhNhan(602);
-        bhytInvoice.setMaCoSo(1);
-        bhytInvoice.setTongTien(new BigDecimal("100000"));
-        bhytInvoice.setSoTienBaoHiemChiTra(new BigDecimal("80000"));
-        bhytInvoice.setSoTienBenhNhanChiTra(new BigDecimal("20000"));
-        bhytInvoice.setDaThanhToan(BigDecimal.ZERO);
-        bhytInvoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
-        ChiTietHoaDon bhytLine = new ChiTietHoaDon();
-        bhytLine.setLoaiDoiTuong("DICH_VU_KHAM");
-        bhytLine.setMoTa("Khám Nội tổng quát");
-        bhytLine.setSoLuong(BigDecimal.ONE);
-        bhytLine.setDonGia(new BigDecimal("100000"));
-        bhytInvoice.addChiTiet(bhytLine);
-        invoiceRepo.save(bhytInvoice);
+        HoaDon bhytHoaDon = new HoaDon();
+        bhytHoaDon.setId(22);
+        bhytHoaDon.setSoHoaDon("HD-FILTER-02");
+        bhytHoaDon.setMaLuotKham(502);
+        bhytHoaDon.setMaBenhNhan(602);
+        bhytHoaDon.setMaCoSo(1);
+        bhytHoaDon.setTongTien(new BigDecimal("100000"));
+        bhytHoaDon.setSoTienBaoHiemChiTra(new BigDecimal("80000"));
+        bhytHoaDon.setSoTienBenhNhanChiTra(new BigDecimal("20000"));
+        bhytHoaDon.setDaThanhToan(BigDecimal.ZERO);
+        bhytHoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+        ChiTietHoaDon bhytDongChiTiet = new ChiTietHoaDon();
+        bhytDongChiTiet.setLoaiDoiTuong("DICH_VU_KHAM");
+        bhytDongChiTiet.setMoTa("Khám Nội tổng quát");
+        bhytDongChiTiet.setSoLuong(BigDecimal.ONE);
+        bhytDongChiTiet.setDonGia(new BigDecimal("100000"));
+        bhytHoaDon.addChiTiet(bhytDongChiTiet);
+        hoaDonKhoLuuTruThanhVien.save(bhytHoaDon);
 
-        var servicesWithScreenRead = services.withScreenRead((visitId, facilityId) -> {
+        var cacDichVuVoiManHinhDoc = cacDichVuThanhVien.withScreenRead((visitId, facilityId) -> {
             if (visitId == 501) {
-                return java.util.Optional.of(new vn.clinicmanagement.application.billing.VienPhiManHinhReadConnection.ThongTin(
+                return java.util.Optional.of(new vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection.ThongTin(
                         "BN501", "NGUYỄN VĂN A", LocalDate.of(1995, 1, 1), "M", "Bắc Ninh", "0900000001",
                         "Khoa Khám Bệnh", "PK 1", "THU_PHI", "DANG_KHAM", LocalDateTime.now(), null, java.util.Map.of()));
             }
             return java.util.Optional.empty(); // Mô phỏng thiếu metadata cho visit 502
         });
 
-        VienPhiHoaDonDesktop[] holder = new VienPhiHoaDonDesktop[1];
-        runOnEdtAndWait(() -> holder[0] = new VienPhiHoaDonDesktop(servicesWithScreenRead));
-        VienPhiHoaDonDesktop panel = holder[0];
+        DanhSachVienPhiManHinh[] boChua = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> boChua[0] = new DanhSachVienPhiManHinh(cacDichVuVoiManHinhDoc));
+        DanhSachVienPhiManHinh bangDieuKhien = boChua[0];
 
-        runOnEdtAndWait(() -> panel.setVisitIds(List.of(501, 502)));
-        waitForSwingWorkers(panel, 1000);
+        runOnEdtAndWait(() -> bangDieuKhien.setVisitIds(List.of(501, 502)));
+        waitForSwingWorkers(bangDieuKhien, 1000);
 
-        assertEquals(2, panel.getDisplayedInvoices().size());
+        assertEquals(2, bangDieuKhien.getDisplayedInvoices().size());
 
         // Lọc theo từ khóa dịch vụ CLS -> renderer phải chuyển đổi view index sang model index để hiện nhóm Cận lâm sàng
         runOnEdtAndWait(() -> {
-            List<JTextField> fields = descendantsOfType(panel, JTextField.class);
-            JTextField serviceSearch = fields.stream()
+            List<JTextField> cacTruong = descendantsOfType(bangDieuKhien, JTextField.class);
+            JTextField dichVuTimKiem = cacTruong.stream()
                     .filter(f -> "Tìm kiếm dịch vụ".equals(f.getClientProperty("JTextField.placeholderText")))
                     .findFirst().orElseThrow();
-            serviceSearch.setText("tế bào máu");
-            assertEquals(1, panel.getDetailTable().getRowCount());
-            var comp = panel.getDetailTable().prepareRenderer(
-                    panel.getDetailTable().getCellRenderer(0, 0), 0, 0);
+            dichVuTimKiem.setText("tế bào máu");
+            assertEquals(1, bangDieuKhien.getDetailTable().getRowCount());
+            var comp = bangDieuKhien.getDetailTable().prepareRenderer(
+                    bangDieuKhien.getDetailTable().getCellRenderer(0, 0), 0, 0);
             assertTrue(((JLabel) comp).getText().contains("Cận lâm sàng"));
         });
 
         // Bỏ chọn checkbox "Viện phí" -> chỉ giữ lại hóa đơn BHYT
         runOnEdtAndWait(() -> {
-            JCheckBox feeBox = descendantsOfType(panel, JCheckBox.class).stream()
+            JCheckBox phiHop = descendantsOfType(bangDieuKhien, JCheckBox.class).stream()
                     .filter(cb -> "Viện phí".equals(cb.getText()))
                     .findFirst().orElseThrow();
-            feeBox.doClick();
-            assertEquals(1, panel.getDisplayedInvoices().size());
-            assertEquals("HD-FILTER-02", panel.getDisplayedInvoices().get(0).invoiceNumber());
+            phiHop.doClick();
+            assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
+            assertEquals("HD-FILTER-02", bangDieuKhien.getDisplayedInvoices().get(0).soHoaDon());
         });
     }
 
@@ -619,10 +619,10 @@ class VienPhiHoaDonManHinhKetNoiTest {
         }
     }
 
-    private static void waitForSwingWorkers(VienPhiHoaDonDesktop panel, int timeoutMs) throws InterruptedException, InvocationTargetException {
-        long start = System.currentTimeMillis();
+    private static void waitForSwingWorkers(DanhSachVienPhiManHinh panel, int timeoutMs) throws InterruptedException, InvocationTargetException {
+        long batDau = System.currentTimeMillis();
         Thread.sleep(40);
-        while (panel.getInFlightWorkersCount() > 0 && System.currentTimeMillis() - start < timeoutMs) {
+        while (panel.getInFlightWorkersCount() > 0 && System.currentTimeMillis() - batDau < timeoutMs) {
             Thread.sleep(20);
         }
         if (!SwingUtilities.isEventDispatchThread()) {
@@ -633,28 +633,28 @@ class VienPhiHoaDonManHinhKetNoiTest {
 
     private static <T extends Component> List<T> descendantsOfType(Container root, Class<T> type) {
         List<T> matches = new ArrayList<>();
-        for (Component component : root.getComponents()) {
-            if (type.isInstance(component)) {
-                matches.add(type.cast(component));
+        for (Component thanhPhan : root.getComponents()) {
+            if (type.isInstance(thanhPhan)) {
+                matches.add(type.cast(thanhPhan));
             }
-            if (component instanceof Container) {
-                matches.addAll(descendantsOfType((Container) component, type));
+            if (thanhPhan instanceof Container) {
+                matches.addAll(descendantsOfType((Container) thanhPhan, type));
             }
         }
         return matches;
     }
 
     private static class RecordingAuditPort implements KiemToanWriteConnection {
-        final List<HeThongKiemToanNhapLieu> systemEntries = new ArrayList<>();
+        final List<HeThongKiemToanNhapLieu> heThongCacBanGhi = new ArrayList<>();
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-            systemEntries.add(entry);
+            heThongCacBanGhi.add(entry);
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            systemEntries.add(entry);
+            heThongCacBanGhi.add(entry);
         }
 
         @Override

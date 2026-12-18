@@ -10,16 +10,16 @@ import java.util.Optional;
 
 /** Facade JDBC cho danh mục thuốc/vật tư, kho/lô tồn và chứng từ nhập/xuất kho. */
 public final class KhoRepository implements IKhoRepository {
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
     private final TonKhoLoJdbc tonKho;
     private final MatHangKhoJdbc matHang;
     private final PhieuKhoChungTuJdbc chungTu;
 
     public KhoRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
-        this.tonKho = new TonKhoLoJdbc(this.connections, () -> {});
-        this.matHang = new MatHangKhoJdbc(this.connections, this.tonKho, () -> {});
-        this.chungTu = new PhieuKhoChungTuJdbc(this.connections, () -> {});
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections, "connections");
+        this.tonKho = new TonKhoLoJdbc(this.nguonKetNoiThanhVien, () -> {});
+        this.matHang = new MatHangKhoJdbc(this.nguonKetNoiThanhVien, this.tonKho, () -> {});
+        this.chungTu = new PhieuKhoChungTuJdbc(this.nguonKetNoiThanhVien, () -> {});
     }
 
     @Override public Optional<MatHang> getItemById(int id) { return matHang.getItemById(id); }

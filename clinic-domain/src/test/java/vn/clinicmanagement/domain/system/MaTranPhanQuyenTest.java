@@ -10,9 +10,9 @@ class MaTranPhanQuyenTest {
 
     @Test
     void defaultsToDepartmentScopeAndDeny() {
-        MaTranPhanQuyen permission = new MaTranPhanQuyen();
+        MaTranPhanQuyen quyen = new MaTranPhanQuyen();
 
-        assertEquals(PhamViDuLieu.KHOA_PHONG, permission.getPhamViDuLieu());
-        assertFalse(permission.isDuocPhep());
+        assertEquals(PhamViDuLieu.KHOA_PHONG, quyen.getPhamViDuLieu());
+        assertFalse(quyen.isDuocPhep());
     }
 }

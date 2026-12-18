@@ -6,32 +6,32 @@ import java.util.Map;
 
 /** Giữ các nút ghi ở chế độ chỉ xem kể cả khi tác vụ tải nền cập nhật lại trạng thái nút. */
 final class LichSuThaoTacBaoVe {
-    private final Map<AbstractButton, Boolean> requestedEnabled = new IdentityHashMap<>();
-    private boolean readOnly;
-    private boolean applying;
+    private final Map<AbstractButton, Boolean> kichHoatTheoYeuCau = new IdentityHashMap<>();
+    private boolean docDuyNhat;
+    private boolean dangApDung;
 
-    void protect(AbstractButton button) {
-        requestedEnabled.put(button, button.isEnabled());
-        button.addPropertyChangeListener("enabled", event -> {
-            if (applying) return;
-            requestedEnabled.put(button, (Boolean) event.getNewValue());
-            if (readOnly) javax.swing.SwingUtilities.invokeLater(() -> {
-                if (readOnly) apply(button, false);
+    void protect(AbstractButton btnKhamBenhLichSuThaoTacDieuKhien3) {
+        kichHoatTheoYeuCau.put(btnKhamBenhLichSuThaoTacDieuKhien3, btnKhamBenhLichSuThaoTacDieuKhien3.isEnabled());
+        btnKhamBenhLichSuThaoTacDieuKhien3.addPropertyChangeListener("enabled", event -> {
+            if (dangApDung) return;
+            kichHoatTheoYeuCau.put(btnKhamBenhLichSuThaoTacDieuKhien3, (Boolean) event.getNewValue());
+            if (docDuyNhat) javax.swing.SwingUtilities.invokeLater(() -> {
+                if (docDuyNhat) apply(btnKhamBenhLichSuThaoTacDieuKhien3, false);
             });
         });
-        if (readOnly) apply(button, false);
+        if (docDuyNhat) apply(btnKhamBenhLichSuThaoTacDieuKhien3, false);
     }
 
     void setReadOnly(boolean value) {
-        readOnly = value;
-        requestedEnabled.forEach((button, enabled) -> apply(button, !value && enabled));
+        docDuyNhat = value;
+        kichHoatTheoYeuCau.forEach((btnKhamBenhLichSuThaoTacDieuKhien2, enabled) -> apply(btnKhamBenhLichSuThaoTacDieuKhien2, !value && enabled));
     }
 
-    boolean isReadOnly() { return readOnly; }
+    boolean isReadOnly() { return docDuyNhat; }
 
-    private void apply(AbstractButton button, boolean enabled) {
-        applying = true;
-        try { button.setEnabled(enabled); }
-        finally { applying = false; }
+    private void apply(AbstractButton btnKhamBenhLichSuThaoTacDieuKhien, boolean enabled) {
+        dangApDung = true;
+        try { btnKhamBenhLichSuThaoTacDieuKhien.setEnabled(enabled); }
+        finally { dangApDung = false; }
     }
 }

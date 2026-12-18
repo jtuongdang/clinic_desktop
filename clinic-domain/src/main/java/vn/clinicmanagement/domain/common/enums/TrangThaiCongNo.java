@@ -5,20 +5,20 @@ public enum TrangThaiCongNo {
     DA_TAT_TOAN(2, "Đã tất toán"),
     QUA_HAN(3, "Quá hạn");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     TrangThaiCongNo(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static TrangThaiCongNo fromValue(int value) {
-        for (TrangThaiCongNo item : values()) {
-            if (item.value == value) return item;
+        for (TrangThaiCongNo phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown TrangThaiCongNo value: " + value);
     }

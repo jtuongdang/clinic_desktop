@@ -20,25 +20,25 @@ import java.util.Properties;
  * 4. Chạy trực tiếp hàm main() trong file này để kiểm tra kết nối ngay lập tức!
  */
 public class SqlConnection {
-    private static String CUSTOM_CONNECTION_STRING = "";
-    private static final CoSoDuLieuCauHinh CONFIGURATION =
+    private static String TUY_CHINH_KET_NOI_CHUOI = "";
+    private static final CoSoDuLieuCauHinh CAU_HINH =
             new CoSoDuLieuCauHinh(SqlConnection::loadProperties, SqlConnection::loadEnvironment);
 
     private SqlConnection() {}
 
     private static Properties loadProperties() {
-        Properties properties = new Properties();
-        try (InputStream input = SqlConnection.class.getClassLoader().getResourceAsStream("db.properties")) {
-            if (input != null) {
+        Properties cacThuocTinh = new Properties();
+        try (InputStream dauVao = SqlConnection.class.getClassLoader().getResourceAsStream("db.properties")) {
+            if (dauVao != null) {
                 try {
-                    properties.load(input);
+                    cacThuocTinh.load(dauVao);
                 } catch (Exception ignored) {
-                    properties.clear();
+                    cacThuocTinh.clear();
                 }
             }
         } catch (Exception ignored) {}
-        if (properties.isEmpty()) {
-            java.nio.file.Path[] candidates = new java.nio.file.Path[]{
+        if (cacThuocTinh.isEmpty()) {
+            java.nio.file.Path[] cacUngVien = new java.nio.file.Path[]{
                     java.nio.file.Paths.get("db.properties"),
                     java.nio.file.Paths.get(System.getProperty("user.dir", "."), "db.properties"),
                     java.nio.file.Paths.get(System.getProperty("user.dir", "."), "..", "db.properties"),
@@ -47,32 +47,32 @@ public class SqlConnection {
                     java.nio.file.Paths.get("/Users/jtuong/Documents/desktop_clinic/desktop/db.properties"),
                     java.nio.file.Paths.get("/Users/jtuong/Documents/ClinicManagement/desktop/db.properties")
             };
-            for (java.nio.file.Path path : candidates) {
-                if (java.nio.file.Files.exists(path)) {
-                    try (InputStream fileInput = java.nio.file.Files.newInputStream(path)) {
-                        properties.load(fileInput);
-                        if (!properties.isEmpty()) {
+            for (java.nio.file.Path duongDan : cacUngVien) {
+                if (java.nio.file.Files.exists(duongDan)) {
+                    try (InputStream tepDauVao = java.nio.file.Files.newInputStream(duongDan)) {
+                        cacThuocTinh.load(tepDauVao);
+                        if (!cacThuocTinh.isEmpty()) {
                             break;
                         }
                     } catch (Exception ignored) {
-                        properties.clear();
+                        cacThuocTinh.clear();
                     }
                 }
             }
         }
-        return properties;
+        return cacThuocTinh;
     }
 
     private static Map<String, String> loadEnvironment() {
-        Map<String, String> environment = new HashMap<>();
-        for (String key : new String[]{
+        Map<String, String> moiTruong = new HashMap<>();
+        for (String khoa : new String[]{
                 "DB_URL", "DB_USERNAME", "DB_PASSWORD", "DB_DRIVER", "DB_CONNECTION_STRING"}) {
-            String value = System.getenv(key);
-            if (value != null) {
-                environment.put(key, value);
+            String giaTri = System.getenv(khoa);
+            if (giaTri != null) {
+                moiTruong.put(khoa, giaTri);
             }
         }
-        return environment;
+        return moiTruong;
     }
 
     /**
@@ -80,15 +80,15 @@ public class SqlConnection {
      * @param connectionString Chuỗi JDBC URL đầy đủ (đã bao gồm user & password)
      */
     public static void setConnectionString(String connectionString) {
-        CUSTOM_CONNECTION_STRING = connectionString != null ? connectionString.trim() : "";
-        CONFIGURATION.setConnectionString(CUSTOM_CONNECTION_STRING);
+        TUY_CHINH_KET_NOI_CHUOI = connectionString != null ? connectionString.trim() : "";
+        CAU_HINH.setConnectionString(TUY_CHINH_KET_NOI_CHUOI);
     }
 
     /**
      * Gán thông tin kết nối tách rời
      */
     public static void configure(String url, String username, String password) {
-        CONFIGURATION.configure(url, username, password);
+        CAU_HINH.configure(url, username, password);
     }
 
     /**
@@ -97,15 +97,15 @@ public class SqlConnection {
      * @throws SQLException nếu kết nối thất bại
      */
     public static Connection getConnection() throws SQLException {
-        CONFIGURATION.setConnectionString(CUSTOM_CONNECTION_STRING);
-        CoSoDuLieuCauHinh.ConnectionTarget target =
-                CONFIGURATION.getConfiguration().connectionTarget();
-        if (target.mode() == CoSoDuLieuCauHinh.ConnectionMode.UNCONFIGURED) {
+        CAU_HINH.setConnectionString(TUY_CHINH_KET_NOI_CHUOI);
+        CoSoDuLieuCauHinh.ConnectionTarget dich =
+                CAU_HINH.getConfiguration().connectionTarget();
+        if (dich.mode() == CoSoDuLieuCauHinh.ConnectionMode.UNCONFIGURED) {
             throw new SQLException("Chưa cấu hình CSDL. Hãy đặt DB_CONNECTION_STRING hoặc DB_URL/DB_USERNAME/DB_PASSWORD, hoặc tạo db.properties từ file mẫu.");
         }
 
-        autoRegisterDriver(target.value());
-        return openConnection(target, new DriverManagerConnectionFactory());
+        autoRegisterDriver(dich.value());
+        return openConnection(dich, new DriverManagerConnectionFactory());
     }
 
     static Connection openConnection(
@@ -162,8 +162,8 @@ public class SqlConnection {
     static boolean testConnection(ConnectionSupplier connectionSupplier) {
         System.out.println("--------------------------------------------------");
         System.out.println("Đang kiểm tra kết nối tới cơ sở dữ liệu...");
-        try (Connection conn = connectionSupplier.get()) {
-            if (conn != null && !conn.isClosed()) {
+        try (Connection ketNoi = connectionSupplier.get()) {
+            if (ketNoi != null && !ketNoi.isClosed()) {
                 System.out.println(" KẾT NỐI THÀNH CÔNG!");
                 System.out.println("--------------------------------------------------");
                 return true;

@@ -11,13 +11,13 @@ class SQLMayChuLoTachTest {
 
     @Test
     void splitsGoSeparatedBatchesInOrderAcrossUnixAndWindowsNewlines() {
-        String script = "CREATE TABLE SyntheticSection (id INT PRIMARY KEY);\n"
+        String kichBan = "CREATE TABLE SyntheticSection (id INT PRIMARY KEY);\n"
                 + "GO\n"
                 + "INSERT INTO SyntheticSection (id) VALUES (1);\r\n"
                 + "GO\r\n"
                 + "UPDATE SyntheticSection SET id = 2 WHERE id = 1;";
 
-        List<String> batches = SQLMayChuLoTach.split(script);
+        List<String> batches = SQLMayChuLoTach.split(kichBan);
 
         assertEquals(
                 List.of(
@@ -31,7 +31,7 @@ class SQLMayChuLoTachTest {
 
     @Test
     void recognizesStandaloneGoCaseInsensitivelyWithSurroundingWhitespace() {
-        String script = "SELECT 1 AS stepOne;\n"
+        String kichBan = "SELECT 1 AS stepOne;\n"
                 + "   go   \n"
                 + "SELECT 2 AS stepTwo;\n"
                 + "\tGo\t\r\n"
@@ -39,7 +39,7 @@ class SQLMayChuLoTachTest {
                 + "  gO\n"
                 + "SELECT 4 AS stepFour;";
 
-        List<String> batches = SQLMayChuLoTach.split(script);
+        List<String> batches = SQLMayChuLoTach.split(kichBan);
 
         assertEquals(
                 List.of(
@@ -54,7 +54,7 @@ class SQLMayChuLoTachTest {
 
     @Test
     void discardsBlankBatchesWithoutLosingNonEmptySql() {
-        String script = "   \n"
+        String kichBan = "   \n"
                 + "GO\n"
                 + "   \t  \r\n"
                 + "  go  \n"
@@ -69,7 +69,7 @@ class SQLMayChuLoTachTest {
                 + "  GO  \n"
                 + "   \n";
 
-        List<String> batches = SQLMayChuLoTach.split(script);
+        List<String> batches = SQLMayChuLoTach.split(kichBan);
 
         assertEquals(
                 List.of(
@@ -82,13 +82,13 @@ class SQLMayChuLoTachTest {
 
     @Test
     void doesNotSplitOnGoEmbeddedWithinSqlStatements() {
-        String script = "SELECT 'GO' AS statusLabel, 'go' AS lowerLabel\n"
+        String kichBan = "SELECT 'GO' AS statusLabel, 'go' AS lowerLabel\n"
                 + "FROM SyntheticQueue\n"
                 + "WHERE code = 'GO';\n"
                 + "GO\n"
                 + "INSERT INTO SyntheticAudit (note) VALUES ('Ready to go');";
 
-        List<String> batches = SQLMayChuLoTach.split(script);
+        List<String> batches = SQLMayChuLoTach.split(kichBan);
 
         assertEquals(
                 List.of(

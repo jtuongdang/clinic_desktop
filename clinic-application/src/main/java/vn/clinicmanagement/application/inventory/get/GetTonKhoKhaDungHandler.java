@@ -1,16 +1,16 @@
 package vn.clinicmanagement.application.inventory.get;
 
-import vn.clinicmanagement.application.inventory.TonKhoKhaDungDuLieu;
-import vn.clinicmanagement.application.inventory.TonKhoLoDuLieu;
+import vn.clinicmanagement.application.inventory.dto.TonKhoKhaDungDTO;
+import vn.clinicmanagement.application.inventory.dto.TonKhoLoDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.inventory.MatHang;
@@ -30,88 +30,88 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class GetTonKhoKhaDungHandler
-        implements QueryHandler<GetTonKhoKhaDungQuery, TonKhoKhaDungDuLieu> {
-    private static final Set<String> ALLOWED_ROLES = Set.of("PHARMACIST", "DOCTOR", "ADMIN");
+        implements QueryHandler<GetTonKhoKhaDungQuery, TonKhoKhaDungDTO> {
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("PHARMACIST", "DOCTOR", "ADMIN");
 
-    private final IKhoRepository inventoryRepository;
-    private final KiemToanWriteConnection audit;
+    private final IKhoRepository tonKhoKhoLuuTruThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public GetTonKhoKhaDungHandler(IKhoRepository inventoryRepository, KiemToanWriteConnection audit) {
-        this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
-        this.audit = Objects.requireNonNull(audit, "audit");
+        this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
     }
 
     @Override
-    public KetQua<TonKhoKhaDungDuLieu> handle(GetTonKhoKhaDungQuery query) {
-        if (query == null || query.warehouseId() <= 0 || query.itemId() <= 0) {
+    public KetQua<TonKhoKhaDungDTO> handle(GetTonKhoKhaDungQuery query) {
+        if (query == null || query.idKho() <= 0 || query.idMatHang() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Thông tin tra cứu kho hoặc mặt hàng không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = query.authorizationContext();
-        if (!isAuthorized(context)) {
-            emitDeniedAudit(context, query.auditActorContext());
+        PhanQuyenNguCanh nguCanh = query.nguCanhPhanQuyen();
+        if (!isAuthorized(nguCanh)) {
+            emitDeniedAudit(nguCanh, query.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền tra cứu tồn kho trong phiên hiện tại.");
         }
 
-        Optional<Kho> warehouse = inventoryRepository.getKhoById(query.warehouseId());
-        if (warehouse.isEmpty()) {
+        Optional<Kho> kho2 = tonKhoKhoLuuTruThanhVien.getKhoById(query.idKho());
+        if (kho2.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy kho dược.");
         }
 
-        Optional<MatHang> item = inventoryRepository.getItemById(query.itemId());
-        if (item.isEmpty()) {
+        Optional<MatHang> phanTu = tonKhoKhoLuuTruThanhVien.getItemById(query.idMatHang());
+        if (phanTu.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy mặt hàng.");
         }
 
-        LocalDate today = LocalDate.now();
-        List<TonKho> batches = inventoryRepository.getAvailableBatches(query.warehouseId(), query.itemId()).stream()
+        LocalDate homNay = LocalDate.now();
+        List<TonKho> batches = tonKhoKhoLuuTruThanhVien.getAvailableBatches(query.idKho(), query.idMatHang()).stream()
                 .sorted(Comparator.comparing(TonKho::getHanSuDung, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
-        BigDecimal availableQuantity = BigDecimal.ZERO;
-        List<TonKhoLoDuLieu> batchDtos = batches.stream()
-                .map(batch -> toDto(batch, today))
+        BigDecimal khaDungSoLuong = BigDecimal.ZERO;
+        List<TonKhoLoDTO> loCacDto = batches.stream()
+                .map(batch -> toDto(batch, homNay))
                 .toList();
-        for (TonKhoLoDuLieu batch : batchDtos) {
-            if (!batch.expired() && batch.soLuongTon() != null
-                    && batch.soLuongTon().compareTo(BigDecimal.ZERO) > 0) {
-                availableQuantity = availableQuantity.add(batch.soLuongTon());
+        for (TonKhoLoDTO lo : loCacDto) {
+            if (!lo.hetHan() && lo.soLuongTon() != null
+                    && lo.soLuongTon().compareTo(BigDecimal.ZERO) > 0) {
+                khaDungSoLuong = khaDungSoLuong.add(lo.soLuongTon());
             }
         }
 
-        TonKhoKhaDungDuLieu dto = new TonKhoKhaDungDuLieu(
-                query.warehouseId(),
-                query.itemId(),
-                item.get().getMaItem(),
-                item.get().getTenItem(),
-                availableQuantity,
-                batchDtos);
-        emitSuccessAudit(context, query.auditActorContext(), query.itemId());
+        TonKhoKhaDungDTO dto = new TonKhoKhaDungDTO(
+                query.idKho(),
+                query.idMatHang(),
+                phanTu.get().getMaItem(),
+                phanTu.get().getTenItem(),
+                khaDungSoLuong,
+                loCacDto);
+        emitSuccessAudit(nguCanh, query.nguCanhTacNhanKiemToan(), query.idMatHang());
         return KetQua.success(dto);
     }
 
     private boolean isAuthorized(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
-                && ALLOWED_ROLES.contains(context.roleCode().trim().toUpperCase(Locale.ROOT));
+                && DUOC_PHEP_CAC_VAI_TRO.contains(context.maVaiTro().trim().toUpperCase(Locale.ROOT));
     }
 
-    private TonKhoLoDuLieu toDto(TonKho batch, LocalDate today) {
-        LocalDate expiryDate = batch.getHanSuDung();
-        return new TonKhoLoDuLieu(
+    private TonKhoLoDTO toDto(TonKho batch, LocalDate today) {
+        LocalDate ngayHetHan = batch.getHanSuDung();
+        return new TonKhoLoDTO(
                 batch.getId(),
                 batch.getSoLo(),
-                expiryDate,
+                ngayHetHan,
                 batch.getSoLuongTon(),
                 batch.getGiaNhap(),
                 batch.getGiaBan(),
-                expiryDate != null && expiryDate.isBefore(today));
+                ngayHetHan != null && ngayHetHan.isBefore(today));
     }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        HandlerKiemToanHoTro.appendDenied(audit, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        HandlerKiemToanHoTro.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int itemId) {
-        HandlerKiemToanHoTro.appendIndependent(audit, context, actor,
+        HandlerKiemToanHoTro.appendIndependent(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.CATALOG_VIEW, KiemToanTaiNguyenLoai.ITEM, itemId,
                 KiemToanKetQua.SUCCESS, null);
     }

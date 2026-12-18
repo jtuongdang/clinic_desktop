@@ -32,13 +32,13 @@ public class DichVuNguCanhMenu extends JPopupMenu {
         setBorder(BorderFactory.createLineBorder(new Color(130, 145, 165), 1));
 
         // Tiêu đề: "Dịch Vụ" màu xanh dương
-        JLabel lblHeader = new JLabel("Dịch Vụ");
-        lblHeader.setFont(UngDungPhongChu.SMALL_BOLD);
-        lblHeader.setForeground(new Color(0, 70, 180));
-        lblHeader.setBorder(new EmptyBorder(4, 10, 3, 10));
-        lblHeader.setOpaque(true);
-        lblHeader.setBackground(new Color(242, 246, 252));
-        add(lblHeader);
+        JLabel lblKhamBenhDichVuNguCanhDichVu = new JLabel("Dịch Vụ");
+        lblKhamBenhDichVuNguCanhDichVu.setFont(UngDungPhongChu.NHO_DAM);
+        lblKhamBenhDichVuNguCanhDichVu.setForeground(new Color(0, 70, 180));
+        lblKhamBenhDichVuNguCanhDichVu.setBorder(new EmptyBorder(4, 10, 3, 10));
+        lblKhamBenhDichVuNguCanhDichVu.setOpaque(true);
+        lblKhamBenhDichVuNguCanhDichVu.setBackground(new Color(242, 246, 252));
+        add(lblKhamBenhDichVuNguCanhDichVu);
 
         add(createMenuItem("Vị Trí Răng", new ToothIcon(), true, null));
         add(createMenuItem("Vị Trí Huyệt Đạo", new AcupunctureIcon(), true, null));
@@ -60,48 +60,48 @@ public class DichVuNguCanhMenu extends JPopupMenu {
 
         add(createMenuItem("Khóa Đối Tượng Dịch Vụ", new LockIcon(), false, null));
 
-        JMenuItem miDelete = createMenuItem("Xóa Dịch Vụ", new RedCrossMiniIcon(), false, onDeleteAction);
-        add(miDelete);
+        JMenuItem mniKhamBenhDichVuNguCanhXoaDichVu = createMenuItem("Xóa Dịch Vụ", new RedCrossMiniIcon(), false, onDeleteAction);
+        add(mniKhamBenhDichVuNguCanhXoaDichVu);
     }
 
     // Tạo menu mục
     private JMenuItem createMenuItem(String text, Icon icon, boolean hasSubmenu, Runnable action) {
-        JMenuItem item = new JMenuItem(text, icon);
-        item.setFont(UngDungPhongChu.SMALL);
-        item.setForeground(new Color(25, 30, 40));
-        item.setBackground(Color.WHITE);
-        item.setPreferredSize(new Dimension(175, 22));
-        item.setBorder(new EmptyBorder(2, 6, 2, 6));
-        item.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        JMenuItem mniKhamBenhDichVuNguCanhPhanTu = new JMenuItem(text, icon);
+        mniKhamBenhDichVuNguCanhPhanTu.setFont(UngDungPhongChu.NHO);
+        mniKhamBenhDichVuNguCanhPhanTu.setForeground(new Color(25, 30, 40));
+        mniKhamBenhDichVuNguCanhPhanTu.setBackground(Color.WHITE);
+        mniKhamBenhDichVuNguCanhPhanTu.setPreferredSize(new Dimension(175, 22));
+        mniKhamBenhDichVuNguCanhPhanTu.setBorder(new EmptyBorder(2, 6, 2, 6));
+        mniKhamBenhDichVuNguCanhPhanTu.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
         if (hasSubmenu) {
-            item.setText(text + "       ▸");
+            mniKhamBenhDichVuNguCanhPhanTu.setText(text + "       ▸");
         }
 
-        item.addMouseListener(new MouseAdapter() {
+        mniKhamBenhDichVuNguCanhPhanTu.addMouseListener(new MouseAdapter() {
             // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
                 if ("Xóa Dịch Vụ".equals(text)) {
-                    item.setBackground(new Color(255, 240, 240)); // Nền hồng nhạt khi hover xóa
-                    item.setForeground(new Color(200, 20, 20));
+                    mniKhamBenhDichVuNguCanhPhanTu.setBackground(new Color(255, 240, 240)); // Nền hồng nhạt khi hover xóa
+                    mniKhamBenhDichVuNguCanhPhanTu.setForeground(new Color(200, 20, 20));
                 } else {
-                    item.setBackground(new Color(225, 238, 252)); // Nền xanh nhạt chuẩn EHC
+                    mniKhamBenhDichVuNguCanhPhanTu.setBackground(new Color(225, 238, 252)); // Nền xanh nhạt chuẩn EHC
                 }
             }
             // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
-                item.setBackground(Color.WHITE);
-                item.setForeground(new Color(25, 30, 40));
+                mniKhamBenhDichVuNguCanhPhanTu.setBackground(Color.WHITE);
+                mniKhamBenhDichVuNguCanhPhanTu.setForeground(new Color(25, 30, 40));
             }
         });
 
         if (action != null) {
-            item.addActionListener(e -> action.run());
+            mniKhamBenhDichVuNguCanhPhanTu.addActionListener(e -> action.run());
         }
 
-        return item;
+        return mniKhamBenhDichVuNguCanhPhanTu;
     }
 
     // =========================================================================

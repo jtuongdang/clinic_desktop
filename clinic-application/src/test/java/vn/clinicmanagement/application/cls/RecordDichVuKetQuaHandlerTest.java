@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.cls;
 
+import vn.clinicmanagement.application.cls.record.XetNghiemKetQuaMatHangDauVao;
+
 import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaBienNhan;
 import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaCommand;
 import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaHandler;
@@ -7,12 +9,12 @@ import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.cls.YeuCauDichVuHandlerTest.InMemoryServiceRepo;
 import vn.clinicmanagement.application.cls.YeuCauDichVuHandlerTest.RecordingAuditPort;
 import vn.clinicmanagement.application.common.KetQua;
@@ -30,99 +32,99 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RecordDichVuKetQuaHandlerTest {
 
-    private InMemoryServiceRepo serviceRepo;
-    private RecordingAuditPort auditPort;
-    private RecordDichVuKetQuaHandler handler;
+    private InMemoryServiceRepo dichVuKhoLuuTruThanhVien2;
+    private RecordingAuditPort congKiemToanThanhVien;
+    private RecordDichVuKetQuaHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        serviceRepo = new InMemoryServiceRepo();
-        auditPort = new RecordingAuditPort();
-        handler = new RecordDichVuKetQuaHandler(serviceRepo, auditPort);
+        dichVuKhoLuuTruThanhVien2 = new InMemoryServiceRepo();
+        congKiemToanThanhVien = new RecordingAuditPort();
+        boXuLyThanhVien = new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, congKiemToanThanhVien);
     }
 
     @Test
     @DisplayName("Lab tech successfully records lab test results")
     void labTechRecordsResultsSuccessfully() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(200);
-        order.setMaLuotKham(100);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        serviceRepo.save(order);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(200);
+        chiDinh.setMaLuotKham(100);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 30, 6, "LAB_TECH", 1, 1, "WS-LAB-01", UUID.randomUUID());
 
-        List<XetNghiemKetQuaMatHangDauVao> items = List.of(
+        List<XetNghiemKetQuaMatHangDauVao> cacPhanTu = List.of(
                 new XetNghiemKetQuaMatHangDauVao("WBC", "7.5", "G/L", "4.0 - 10.0", "Bình thường"),
                 new XetNghiemKetQuaMatHangDauVao("RBC", "4.8", "T/L", "4.2 - 5.4", "Bình thường")
         );
 
-        RecordDichVuKetQuaCommand command = new RecordDichVuKetQuaCommand(
+        RecordDichVuKetQuaCommand lenh = new RecordDichVuKetQuaCommand(
                 200, "Mẫu máu đạt tiêu chuẩn", "Các chỉ số trong giới hạn bình thường",
-                "https://pacs.clinic.local/img/lab-200.pdf", items, auth, actor);
+                "https://pacs.clinic.local/img/lab-200.pdf", cacPhanTu, auth, nguoiThucHien);
 
-        KetQua<RecordDichVuKetQuaBienNhan> result = handler.handle(command);
+        KetQua<RecordDichVuKetQuaBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        RecordDichVuKetQuaBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(200, receipt.orderId());
-        assertEquals(100, receipt.visitId());
-        assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA.name(), receipt.status());
-        assertEquals(30, receipt.performedBy());
-        assertEquals(2, receipt.resultItemCount());
+        assertTrue(ketQua.isSuccess());
+        RecordDichVuKetQuaBienNhan phieuThu = ketQua.getValue().orElseThrow();
+        assertEquals(200, phieuThu.idChiDinh());
+        assertEquals(100, phieuThu.idLuotKham());
+        assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA.name(), phieuThu.trangThai());
+        assertEquals(30, phieuThu.nguoiThucHien());
+        assertEquals(2, phieuThu.soKetQua());
 
-        ChiDinhDichVu updated = serviceRepo.getById(200).orElseThrow();
+        ChiDinhDichVu updated = dichVuKhoLuuTruThanhVien2.getById(200).orElseThrow();
         assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA, updated.getTrangThai());
         assertEquals("Mẫu máu đạt tiêu chuẩn", updated.getKetQua());
         assertEquals("Các chỉ số trong giới hạn bình thường", updated.getKetLuan());
         assertEquals(Integer.valueOf(30), updated.getBacSiThucHien());
 
-        List<ChiTietKetQuaXetNghiem> results = serviceRepo.getKetQuaByChiDinh(200);
-        assertEquals(2, results.size());
-        assertEquals("WBC", results.get(0).getTenChiSo());
-        assertEquals("7.5", results.get(0).getGiaTri());
+        List<ChiTietKetQuaXetNghiem> cacKetQua = dichVuKhoLuuTruThanhVien2.getKetQuaByChiDinh(200);
+        assertEquals(2, cacKetQua.size());
+        assertEquals("WBC", cacKetQua.get(0).getTenChiSo());
+        assertEquals("7.5", cacKetQua.get(0).getGiaTri());
 
-        assertEquals(1, auditPort.independentEntries.size());
-        HeThongKiemToanNhapLieu entry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.SERVICE_RESULT_RECORDED, entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.SERVICE_ORDER, entry.resourceType());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu banGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.SERVICE_RESULT_RECORDED, banGhi.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.SERVICE_ORDER, banGhi.loaiTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, banGhi.ketQua());
     }
 
     @Test
     @DisplayName("Doctor can also record service result")
     void doctorCanAlsoRecordResult() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(201);
-        order.setMaLuotKham(100);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        serviceRepo.save(order);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(201);
+        chiDinh.setMaLuotKham(100);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
-        RecordDichVuKetQuaCommand command = new RecordDichVuKetQuaCommand(
+        RecordDichVuKetQuaCommand lenh = new RecordDichVuKetQuaCommand(
                 201, "Nội soi dạ dày", "Viêm hang vị nhẹ", null, null, auth, null);
 
-        KetQua<RecordDichVuKetQuaBienNhan> result = handler.handle(command);
-        assertTrue(result.isSuccess());
+        KetQua<RecordDichVuKetQuaBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertTrue(ketQua.isSuccess());
     }
 
     @Test
     void rejectsBlankResultWithoutCompletingTheOrder() {
-        var order = new ChiDinhDichVu();
-        order.setId(203);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        serviceRepo.save(order);
+        var chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(203);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
         var auth = new PhanQuyenNguCanh(10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
-        var result = handler.handle(new RecordDichVuKetQuaCommand(203, " ", "", null, null, auth, null));
+        var ketQua = boXuLyThanhVien.handle(new RecordDichVuKetQuaCommand(203, " ", "", null, null, auth, null));
 
-        assertEquals("RESULT_REQUIRED", result.getErrorCode().orElseThrow());
-        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, serviceRepo.getById(203).orElseThrow().getTrangThai());
+        assertEquals("RESULT_REQUIRED", ketQua.getErrorCode().orElseThrow());
+        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, dichVuKhoLuuTruThanhVien2.getById(203).orElseThrow().getTrangThai());
     }
 
     @Test
@@ -131,103 +133,103 @@ class RecordDichVuKetQuaHandlerTest {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 20, 2, "RECEPTIONIST", 1, 1, UUID.randomUUID());
 
-        RecordDichVuKetQuaCommand command = new RecordDichVuKetQuaCommand(
+        RecordDichVuKetQuaCommand lenh = new RecordDichVuKetQuaCommand(
                 200, "Ket qua", "Ket luan", null, null, auth, null);
 
-        KetQua<RecordDichVuKetQuaBienNhan> result = handler.handle(command);
-        assertFalse(result.isSuccess());
-        assertEquals("AUTH_ACCESS_DENIED", result.getErrorCode().orElse(""));
+        KetQua<RecordDichVuKetQuaBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("AUTH_ACCESS_DENIED", ketQua.getErrorCode().orElse(""));
     }
 
     @Test
     @DisplayName("Rejects recording result for cancelled order")
     void rejectsCancelledOrder() {
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(202);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_HUY);
-        serviceRepo.save(order);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(202);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_HUY);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
 
-        RecordDichVuKetQuaCommand command = new RecordDichVuKetQuaCommand(
+        RecordDichVuKetQuaCommand lenh = new RecordDichVuKetQuaCommand(
                 202, "Ket qua", "Ket luan", null, null, auth, null);
 
-        KetQua<RecordDichVuKetQuaBienNhan> result = handler.handle(command);
-        assertFalse(result.isSuccess());
-        assertEquals("ORDER_CANCELLED", result.getErrorCode().orElse(""));
+        KetQua<RecordDichVuKetQuaBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertFalse(ketQua.isSuccess());
+        assertEquals("ORDER_CANCELLED", ketQua.getErrorCode().orElse(""));
     }
 
     @Test
     void repeatedDraftsDoNotConsumeAndApprovalConsumesOnce() {
-        var stock = new RecordingConsumption();
-        var subject = new RecordDichVuKetQuaHandler(serviceRepo, null, null, auditPort, stock);
-        var order = new ChiDinhDichVu();
-        order.setId(210);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DANG_THUC_HIEN);
-        serviceRepo.save(order);
+        var tonKho = new RecordingConsumption();
+        var doiTuong = new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, null, null, congKiemToanThanhVien, tonKho);
+        var chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(210);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DANG_THUC_HIEN);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
         var auth = new PhanQuyenNguCanh(30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
-        var operation = UUID.randomUUID();
-        var actual = List.of(new vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.SoLuongThucTe(
+        var thaoTac = UUID.randomUUID();
+        var thucTe = List.of(new vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.SoLuongThucTe(
                 1, 2, new java.math.BigDecimal("0.25")));
 
         for (int i = 0; i < 2; i++) {
-            var draft = subject.handle(new RecordDichVuKetQuaCommand(
-                    210, "Kết quả nháp", "", null, null, auth, null, actual, operation, false));
-            assertTrue(draft.isSuccess());
-            assertEquals(0, stock.calls);
-            assertEquals(TrangThaiChiDinhDichVu.DANG_THUC_HIEN, order.getTrangThai());
-            org.junit.jupiter.api.Assertions.assertNull(order.getThoiGianTraKetQua());
-            org.junit.jupiter.api.Assertions.assertNull(draft.getValue().orElseThrow().returnedAt());
+            var banNhap = doiTuong.handle(new RecordDichVuKetQuaCommand(
+                    210, "Kết quả nháp", "", null, null, auth, null, thucTe, thaoTac, false));
+            assertTrue(banNhap.isSuccess());
+            assertEquals(0, tonKho.cacLanGoiThanhVien);
+            assertEquals(TrangThaiChiDinhDichVu.DANG_THUC_HIEN, chiDinh.getTrangThai());
+            org.junit.jupiter.api.Assertions.assertNull(chiDinh.getThoiGianTraKetQua());
+            org.junit.jupiter.api.Assertions.assertNull(banNhap.getValue().orElseThrow().thoiDiemTra());
         }
 
-        var approval = new RecordDichVuKetQuaCommand(
-                210, "Kết quả cuối", "", null, null, auth, null, actual, operation, true);
-        assertTrue(subject.handle(approval).isSuccess());
-        assertEquals(1, stock.calls);
-        assertEquals(actual, stock.actual);
-        assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA, order.getTrangThai());
-        assertFalse(subject.handle(approval).isSuccess());
-        assertEquals(1, stock.calls);
+        var pheDuyet = new RecordDichVuKetQuaCommand(
+                210, "Kết quả cuối", "", null, null, auth, null, thucTe, thaoTac, true);
+        assertTrue(doiTuong.handle(pheDuyet).isSuccess());
+        assertEquals(1, tonKho.cacLanGoiThanhVien);
+        assertEquals(thucTe, tonKho.thucTeThanhVien);
+        assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA, chiDinh.getTrangThai());
+        assertFalse(doiTuong.handle(pheDuyet).isSuccess());
+        assertEquals(1, tonKho.cacLanGoiThanhVien);
     }
 
     @Test
     void shortageAllowsFinalResultButReturnsPendingConsumption() {
-        var stock = new RecordingConsumption();
-        stock.status = "PENDING";
-        var subject = new RecordDichVuKetQuaHandler(serviceRepo, null, null, auditPort, stock);
-        var order = new ChiDinhDichVu();
-        order.setId(211);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DANG_THUC_HIEN);
-        serviceRepo.save(order);
+        var tonKho = new RecordingConsumption();
+        tonKho.trangThaiThanhVien2 = "PENDING";
+        var doiTuong = new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, null, null, congKiemToanThanhVien, tonKho);
+        var chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(211);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DANG_THUC_HIEN);
+        dichVuKhoLuuTruThanhVien2.save(chiDinh);
         var auth = new PhanQuyenNguCanh(30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
-        var result = subject.handle(new RecordDichVuKetQuaCommand(
+        var ketQua = doiTuong.handle(new RecordDichVuKetQuaCommand(
                 211, "Kết quả", "", null, null, auth, null, List.of(), UUID.randomUUID(), true));
-        assertTrue(result.isSuccess());
-        assertEquals("PENDING", result.getValue().orElseThrow().consumptionStatus());
-        assertEquals(1, stock.calls);
+        assertTrue(ketQua.isSuccess());
+        assertEquals("PENDING", ketQua.getValue().orElseThrow().trangThaiTieuHao());
+        assertEquals(1, tonKho.cacLanGoiThanhVien);
     }
 
     @Test
     void roundingOnlyChangesSuggestedQuantityAndKeepsOriginalStandard() {
-        var standard = new java.math.BigDecimal("0.25");
-        var definition = new vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.CauHinh(
-                1, 2, "VT", "Vật tư", "Cái", standard, true);
-        assertEquals(java.math.BigDecimal.ONE, definition.suggestedQuantity());
-        assertEquals(standard, definition.standardQuantity());
-        assertEquals(standard, new vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection.CauHinh(
-                1, 2, "VT", "Vật tư", "ml", standard, false).suggestedQuantity());
+        var chuan = new java.math.BigDecimal("0.25");
+        var dinhNghia = new vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.CauHinh(
+                1, 2, "VT", "Vật tư", "Cái", chuan, true);
+        assertEquals(java.math.BigDecimal.ONE, dinhNghia.suggestedQuantity());
+        assertEquals(chuan, dinhNghia.soLuongChuan());
+        assertEquals(chuan, new vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.CauHinh(
+                1, 2, "VT", "Vật tư", "ml", chuan, false).suggestedQuantity());
     }
 
-    private static final class RecordingConsumption implements vn.clinicmanagement.application.inventory.TieuHaoDichVuConnection {
-        int calls;
-        String status = "POSTED";
-        List<SoLuongThucTe> actual;
+    private static final class RecordingConsumption implements vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection {
+        int cacLanGoiThanhVien;
+        String trangThaiThanhVien2 = "POSTED";
+        List<SoLuongThucTe> thucTeThanhVien;
         public List<CauHinh> getDefinition(PhanQuyenNguCanh context, int order) { return List.of(); }
         public KetQua<BienNhan> record(PhanQuyenNguCanh context, int order, UUID operation, List<SoLuongThucTe> values, String reason) {
-            calls++;
-            actual = values;
-            return KetQua.success(new BienNhan(1, status, "POSTED".equals(status) ? values.size() : 0));
+            cacLanGoiThanhVien++;
+            thucTeThanhVien = values;
+            return KetQua.success(new BienNhan(1, trangThaiThanhVien2, "POSTED".equals(trangThaiThanhVien2) ? values.size() : 0));
         }
         public List<ChoXuLy> getPending(PhanQuyenNguCanh context) { return List.of(); }
         public KetQua<BienNhan> retryPending(PhanQuyenNguCanh context, long id) { throw new UnsupportedOperationException(); }

@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reception;
 
+import vn.clinicmanagement.desktop.modules.reception.manhinh.DangKyKhamBenhManHinh;
+
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuery;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
 
@@ -15,20 +17,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TiepDonDuocBaoVeReadKetNoiTest {
     @Test
     void receptionPanelRoutesProtectedReadsThroughApplicationHandlers() throws IOException {
-        Path moduleSourcePath = Path.of("src/main/java/vn/clinicmanagement/desktop/modules/reception/TiepDonDesktop.java");
-        Path sourcePath = Files.exists(moduleSourcePath)
-                ? moduleSourcePath
-                : Path.of("clinic-desktop/src/main/java/vn/clinicmanagement/desktop/modules/reception/TiepDonDesktop.java");
-        String source = Files.readString(sourcePath);
+        Path duongDanPhanHeNguon = Path.of("src/main/java/vn/clinicmanagement/desktop/modules/reception/manhinh/DangKyKhamBenhManHinh.java");
+        Path duongDanNguon = Files.exists(duongDanPhanHeNguon)
+                ? duongDanPhanHeNguon
+                : Path.of("clinic-desktop/src/main/java/vn/clinicmanagement/desktop/modules/reception/manhinh/DangKyKhamBenhManHinh.java");
+        String nguon = Files.readString(duongDanNguon);
 
-        assertFalse(source.contains("services.rooms().getActiveRooms()"));
-        assertFalse(source.contains("services.patients().search("));
-        assertFalse(source.contains("services.queue().getQueue("));
-        assertFalse(source.contains("services.queue().getRoomSummaries("));
-        assertTrue(source.contains("roomsHandler.handle("));
-        assertTrue(source.contains("new GetHoatDongTiepDonPhongQuery("));
-        assertTrue(source.contains("queueHandler.handle("));
-        assertTrue(source.contains("new GetTiepDonHangDoiQuery("));
-        assertTrue(source.contains("searchPatientsHandler.handle("));
+        assertFalse(nguon.contains("services.rooms().getActiveRooms()"));
+        assertFalse(nguon.contains("services.patients().search("));
+        assertFalse(nguon.contains("services.queue().getQueue("));
+        assertFalse(nguon.contains("services.queue().getRoomSummaries("));
+        assertTrue(nguon.contains("boXuLyCacPhongThanhVien.handle("));
+        assertTrue(nguon.contains("new GetHoatDongTiepDonPhongQuery("));
+        assertTrue(nguon.contains("boXuLyHangDoiThanhVien.handle("));
+        assertTrue(nguon.contains("new GetTiepDonHangDoiQuery("));
+        assertTrue(nguon.contains("boXuLyTimKiemCacBenhNhan.handle("));
     }
 }

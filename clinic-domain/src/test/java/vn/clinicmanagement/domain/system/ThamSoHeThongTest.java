@@ -70,12 +70,12 @@ class ThamSoHeThongTest {
     @Test
     void supportsAuditLifecycleSoftDeleteAndRestore() {
         ThamSoHeThong param = new ThamSoHeThong();
-        LocalDateTime beforeUpdate = LocalDateTime.now();
+        LocalDateTime truocCapNhat = LocalDateTime.now();
 
         param.markAsUpdated(41);
         assertEquals(41, param.getUpdatedBy());
         assertNotNull(param.getUpdatedAt());
-        assertFalse(param.getUpdatedAt().isBefore(beforeUpdate));
+        assertFalse(param.getUpdatedAt().isBefore(truocCapNhat));
 
         param.softDelete(42);
         assertTrue(param.isDeleted());
@@ -124,16 +124,16 @@ class ThamSoHeThongTest {
         ThamSoHeThong param3 = new ThamSoHeThong();
         param3.setId(20);
 
-        ThamSoHeThong nullId1 = new ThamSoHeThong();
-        ThamSoHeThong nullId2 = new ThamSoHeThong();
+        ThamSoHeThong rongId1 = new ThamSoHeThong();
+        ThamSoHeThong rongId2 = new ThamSoHeThong();
 
         assertEquals(param1, param1);
         assertEquals(param1, param2);
         assertEquals(param1.hashCode(), param2.hashCode());
 
         assertNotEquals(param1, param3);
-        assertNotEquals(param1, nullId1);
-        assertNotEquals(nullId1, nullId2);
+        assertNotEquals(param1, rongId1);
+        assertNotEquals(rongId1, rongId2);
         assertNotEquals(param1, null);
         assertNotEquals(param1, "unrelated");
     }

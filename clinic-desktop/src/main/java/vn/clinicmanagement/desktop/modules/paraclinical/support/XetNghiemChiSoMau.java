@@ -11,11 +11,11 @@ import java.util.regex.Pattern;
  * - Hỗ trợ tự động đánh giá mức độ (Bình thường / Thấp nhẹ / Thấp nặng / Cao nhẹ / Cao nặng / Dương tính).
  */
 public final class XetNghiemChiSoMau {
-    private static final Pattern RANGE_PATTERN = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*[-–]\\s*([0-9]+(?:\\.[0-9]+)?)");
-    private static final Pattern LT_PATTERN = Pattern.compile("<\\s*=?\\s*([0-9]+(?:\\.[0-9]+)?)");
-    private static final Pattern GT_PATTERN = Pattern.compile(">\\s*=?\\s*([0-9]+(?:\\.[0-9]+)?)");
+    private static final Pattern KHOANG_MAU = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*[-–]\\s*([0-9]+(?:\\.[0-9]+)?)");
+    private static final Pattern MAU_NHO_HON = Pattern.compile("<\\s*=?\\s*([0-9]+(?:\\.[0-9]+)?)");
+    private static final Pattern MAU_LON_HON = Pattern.compile(">\\s*=?\\s*([0-9]+(?:\\.[0-9]+)?)");
 
-    public static final String[] EVALUATION_OPTIONS = {
+    public static final String[] CAC_LUA_CHON_DANH_GIA = {
             "Bình thường",
             "Thấp nhẹ",
             "Thấp nặng (Nguy hiểm)",
@@ -217,10 +217,10 @@ public final class XetNghiemChiSoMau {
     public static String evaluateResult(String rawValue, String refRange) {
         if (rawValue == null || rawValue.isBlank()) return "";
         String v = rawValue.trim();
-        String lowerV = v.toLowerCase(Locale.ROOT);
-        if (lowerV.contains("dương tính mạnh") || lowerV.contains("+++")) return "Dương tính mạnh (+++)";
-        if (lowerV.contains("dương tính") || lowerV.equals("+") || lowerV.equals("++") || lowerV.contains("pos")) return "Dương tính (+)";
-        if (lowerV.contains("âm tính") || lowerV.equals("-") || lowerV.contains("neg")) return "Âm tính";
+        String duoiV = v.toLowerCase(Locale.ROOT);
+        if (duoiV.contains("dương tính mạnh") || duoiV.contains("+++")) return "Dương tính mạnh (+++)";
+        if (duoiV.contains("dương tính") || duoiV.equals("+") || duoiV.equals("++") || duoiV.contains("pos")) return "Dương tính (+)";
+        if (duoiV.contains("âm tính") || duoiV.equals("-") || duoiV.contains("neg")) return "Âm tính";
 
         if (refRange == null || refRange.isBlank()) return "Bình thường";
         double num;
@@ -230,24 +230,24 @@ public final class XetNghiemChiSoMau {
             return "Bình thường";
         }
 
-        Matcher mRange = RANGE_PATTERN.matcher(refRange);
-        if (mRange.find()) {
-            double min = Double.parseDouble(mRange.group(1));
-            double max = Double.parseDouble(mRange.group(2));
-            double span = Math.max(0.1, max - min);
-            if (num < min) return (min - num) > span * 0.35 ? "Thấp nặng (Nguy hiểm)" : "Thấp nhẹ";
-            if (num > max) return (num - max) > span * 0.35 ? "Cao nặng (Nguy hiểm)" : "Cao nhẹ";
+        Matcher boKhopKhoangThamChieu = KHOANG_MAU.matcher(refRange);
+        if (boKhopKhoangThamChieu.find()) {
+            double min = Double.parseDouble(boKhopKhoangThamChieu.group(1));
+            double max = Double.parseDouble(boKhopKhoangThamChieu.group(2));
+            double khoang = Math.max(0.1, max - min);
+            if (num < min) return (min - num) > khoang * 0.35 ? "Thấp nặng (Nguy hiểm)" : "Thấp nhẹ";
+            if (num > max) return (num - max) > khoang * 0.35 ? "Cao nặng (Nguy hiểm)" : "Cao nhẹ";
             return "Bình thường";
         }
 
-        Matcher mLt = LT_PATTERN.matcher(refRange);
+        Matcher mLt = MAU_NHO_HON.matcher(refRange);
         if (mLt.find()) {
             double max = Double.parseDouble(mLt.group(1));
             if (num >= max) return num >= max * 1.5 ? "Cao nặng (Nguy hiểm)" : "Cao nhẹ";
             return refRange.toLowerCase(Locale.ROOT).contains("âm tính") ? "Âm tính" : "Bình thường";
         }
 
-        Matcher mGt = GT_PATTERN.matcher(refRange);
+        Matcher mGt = MAU_LON_HON.matcher(refRange);
         if (mGt.find()) {
             double min = Double.parseDouble(mGt.group(1));
             if (num <= min) return num <= min * 0.7 ? "Thấp nặng (Nguy hiểm)" : "Thấp nhẹ";
@@ -264,25 +264,25 @@ public final class XetNghiemChiSoMau {
     public static String sampleValueForLevel(String refRange, String normalValue, int level) {
         if (level <= 0) return normalValue == null ? "" : normalValue;
         String ref = refRange == null ? "" : refRange.trim();
-        String lowerRef = ref.toLowerCase(Locale.ROOT);
-        if (lowerRef.contains("âm tính") && !LT_PATTERN.matcher(ref).find()) {
+        String duoiThamChieu = ref.toLowerCase(Locale.ROOT);
+        if (duoiThamChieu.contains("âm tính") && !MAU_NHO_HON.matcher(ref).find()) {
             return level == 1 ? "Dương tính (+)" : "Dương tính mạnh (+++)";
         }
-        Matcher mRange = RANGE_PATTERN.matcher(ref);
-        if (mRange.find()) {
-            double min = Double.parseDouble(mRange.group(1));
-            double max = Double.parseDouble(mRange.group(2));
-            double span = Math.max(0.2, max - min);
-            double v = level == 1 ? max + span * 0.2 : max + span * 0.6;
-            return formatNum(v, mRange.group(2));
+        Matcher boKhopKhoangThamChieu = KHOANG_MAU.matcher(ref);
+        if (boKhopKhoangThamChieu.find()) {
+            double min = Double.parseDouble(boKhopKhoangThamChieu.group(1));
+            double max = Double.parseDouble(boKhopKhoangThamChieu.group(2));
+            double khoang = Math.max(0.2, max - min);
+            double v = level == 1 ? max + khoang * 0.2 : max + khoang * 0.6;
+            return formatNum(v, boKhopKhoangThamChieu.group(2));
         }
-        Matcher mLt = LT_PATTERN.matcher(ref);
+        Matcher mLt = MAU_NHO_HON.matcher(ref);
         if (mLt.find()) {
             double max = Double.parseDouble(mLt.group(1));
             double v = level == 1 ? max * 1.25 : max * 2.0;
             return formatNum(v, mLt.group(1));
         }
-        Matcher mGt = GT_PATTERN.matcher(ref);
+        Matcher mGt = MAU_LON_HON.matcher(ref);
         if (mGt.find()) {
             double min = Double.parseDouble(mGt.group(1));
             double v = level == 1 ? min * 0.85 : min * 0.55;
@@ -293,8 +293,8 @@ public final class XetNghiemChiSoMau {
 
     // Định dạng num
     private static String formatNum(double value, String template) {
-        int decimals = template.contains(".") ? Math.min(2, template.length() - template.indexOf('.') - 1) : 0;
-        return String.format(Locale.US, "%." + decimals + "f", value);
+        int cacSoThapPhan = template.contains(".") ? Math.min(2, template.length() - template.indexOf('.') - 1) : 0;
+        return String.format(Locale.US, "%." + cacSoThapPhan + "f", value);
     }
 
     // Xử lý đơn lẻ

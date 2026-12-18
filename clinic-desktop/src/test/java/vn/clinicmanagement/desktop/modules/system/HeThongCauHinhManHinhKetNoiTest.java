@@ -31,9 +31,9 @@ class HeThongCauHinhManHinhKetNoiTest {
         NguoiDungPhien.getInstance().clearSession();
     }
 
-    private void waitForWorkers(HeThongCauHinhDesktop panel) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(3);
-        while (panel.getInFlightWorkersCount() > 0 && System.currentTimeMillis() < deadline) {
+    private void waitForWorkers(QuanLyHeThongManHinh panel) throws InterruptedException {
+        long hanChot = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(3);
+        while (panel.getInFlightWorkersCount() > 0 && System.currentTimeMillis() < hanChot) {
             Thread.sleep(20);
         }
     }
@@ -41,71 +41,71 @@ class HeThongCauHinhManHinhKetNoiTest {
     @Test
     @DisplayName("Panel initializes cleanly in headless environment with default management items")
     void initializesCleanlyInHeadlessEnvironment() {
-        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop();
-        assertNotNull(panel, "Panel instance must not be null");
-        assertNotNull(panel.getCategoryList(), "Category list must not be null");
-        assertNotNull(panel.getTable(), "Table must not be null");
-        assertNotNull(panel.getSearchField(), "Search field must not be null");
+        QuanLyHeThongManHinh bangDieuKhien = new QuanLyHeThongManHinh();
+        assertNotNull(bangDieuKhien, "Panel instance must not be null");
+        assertNotNull(bangDieuKhien.getCategoryList(), "Category list must not be null");
+        assertNotNull(bangDieuKhien.getTable(), "Table must not be null");
+        assertNotNull(bangDieuKhien.getSearchField(), "Search field must not be null");
 
-        assertEquals(1, panel.getCategoryList().getSelectedIndex(), "Default selected category should be Quản Lý Hệ Thống");
-        Set<String> managementItems = new HashSet<>();
-        for (int row = 0; row < panel.getTable().getRowCount(); row++) {
-            assertTrue(managementItems.add(panel.getTable().getValueAt(row, 0).toString()));
+        assertEquals(1, bangDieuKhien.getCategoryList().getSelectedIndex(), "Default selected category should be Quản Lý Hệ Thống");
+        Set<String> cacMucQuanLy = new HashSet<>();
+        for (int dong = 0; dong < bangDieuKhien.getTable().getRowCount(); dong++) {
+            assertTrue(cacMucQuanLy.add(bangDieuKhien.getTable().getValueAt(dong, 0).toString()));
         }
         assertEquals(Set.of("Danh Sách Người Dùng", "Danh Sách Phiếu, Báo Cáo", "Danh Sách Cơ Sở Y Tế Phân Tán",
                 "Danh Sách Khoa", "Danh Sách Phòng", "Danh Sách Phòng Lưu Thuốc",
                 "Danh Sách Dịch Vụ Kỹ Thuật", "Danh Sách Thuốc", "Danh Sách Thuốc Bán Lẻ",
-                "Danh Sách Vật Tư", "Danh Sách Hàng Hóa", "Quy Đổi Đơn Vị Tính"), managementItems);
+                "Danh Sách Vật Tư", "Danh Sách Hàng Hóa", "Quy Đổi Đơn Vị Tính"), cacMucQuanLy);
     }
 
     @Test
     @DisplayName("Loads system parameters asynchronously from repository into table")
     void loadsSystemParametersFromRepository() throws InterruptedException {
-        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
-        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
+        QuanLyHeThongManHinh.InMemorySystemRepository khoLuuTru = new QuanLyHeThongManHinh.InMemorySystemRepository();
+        QuanLyHeThongManHinh bangDieuKhien = new QuanLyHeThongManHinh(khoLuuTru);
 
         // Switch to Cấu Hình Hệ Thống (Index 0)
-        panel.getCategoryList().setSelectedIndex(0);
-        waitForWorkers(panel);
+        bangDieuKhien.getCategoryList().setSelectedIndex(0);
+        waitForWorkers(bangDieuKhien);
 
-        DefaultTableModel model = panel.getTableModel();
-        assertNotNull(model);
-        assertEquals(4, model.getColumnCount(), "Must have 4 columns");
-        assertEquals("Mã Tham Số", model.getColumnName(0));
-        assertEquals("Tên Tham Số", model.getColumnName(1));
-        assertEquals("Giá Trị Cấu Hình", model.getColumnName(2));
-        assertEquals("Mô Tả", model.getColumnName(3));
+        DefaultTableModel moHinh = bangDieuKhien.getTableModel();
+        assertNotNull(moHinh);
+        assertEquals(4, moHinh.getColumnCount(), "Must have 4 columns");
+        assertEquals("Mã Tham Số", moHinh.getColumnName(0));
+        assertEquals("Tên Tham Số", moHinh.getColumnName(1));
+        assertEquals("Giá Trị Cấu Hình", moHinh.getColumnName(2));
+        assertEquals("Mô Tả", moHinh.getColumnName(3));
 
-        assertTrue(model.getRowCount() >= 5, "Should have loaded at least 5 default parameters");
+        assertTrue(moHinh.getRowCount() >= 5, "Should have loaded at least 5 default parameters");
 
-        boolean foundClinicName = false;
-        for (int r = 0; r < model.getRowCount(); r++) {
-            if ("CLINIC_NAME".equals(model.getValueAt(r, 0))) {
-                foundClinicName = true;
+        boolean tenTimThayPhongKham = false;
+        for (int r = 0; r < moHinh.getRowCount(); r++) {
+            if ("CLINIC_NAME".equals(moHinh.getValueAt(r, 0))) {
+                tenTimThayPhongKham = true;
                 break;
             }
         }
-        assertTrue(foundClinicName, "CLINIC_NAME parameter must be present");
+        assertTrue(tenTimThayPhongKham, "CLINIC_NAME parameter must be present");
     }
 
     @Test
     @DisplayName("Updates and saves system parameter successfully to repository and UI")
     void updatesAndSavesSystemParameter() throws InterruptedException {
-        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
-        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
+        QuanLyHeThongManHinh.InMemorySystemRepository khoLuuTru = new QuanLyHeThongManHinh.InMemorySystemRepository();
+        QuanLyHeThongManHinh bangDieuKhien = new QuanLyHeThongManHinh(khoLuuTru);
 
-        panel.getCategoryList().setSelectedIndex(0);
-        waitForWorkers(panel);
+        bangDieuKhien.getCategoryList().setSelectedIndex(0);
+        waitForWorkers(bangDieuKhien);
 
-        assertDoesNotThrow(() -> panel.saveParameter("MAX_QUEUE_PER_DAY", "250"));
+        assertDoesNotThrow(() -> bangDieuKhien.saveParameter("MAX_QUEUE_PER_DAY", "250"));
 
-        assertEquals("250", repo.getSystemParameterValue("MAX_QUEUE_PER_DAY").orElse(""));
+        assertEquals("250", khoLuuTru.getSystemParameterValue("MAX_QUEUE_PER_DAY").orElse(""));
 
-        DefaultTableModel model = panel.getTableModel();
+        DefaultTableModel moHinh = bangDieuKhien.getTableModel();
         boolean updatedInUi = false;
-        for (int r = 0; r < model.getRowCount(); r++) {
-            if ("MAX_QUEUE_PER_DAY".equals(model.getValueAt(r, 0))) {
-                assertEquals("250", model.getValueAt(r, 2));
+        for (int r = 0; r < moHinh.getRowCount(); r++) {
+            if ("MAX_QUEUE_PER_DAY".equals(moHinh.getValueAt(r, 0))) {
+                assertEquals("250", moHinh.getValueAt(r, 2));
                 updatedInUi = true;
                 break;
             }
@@ -116,80 +116,80 @@ class HeThongCauHinhManHinhKetNoiTest {
     @Test
     @DisplayName("Switches category to permission matrix view with correct columns and roles")
     void switchesCategoryToPermissionMatrix() throws InterruptedException {
-        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
-        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
+        QuanLyHeThongManHinh.InMemorySystemRepository khoLuuTru = new QuanLyHeThongManHinh.InMemorySystemRepository();
+        QuanLyHeThongManHinh bangDieuKhien = new QuanLyHeThongManHinh(khoLuuTru);
 
         // Switch to Công Cụ Quản Trị Hệ Thống (Index 2)
-        panel.getCategoryList().setSelectedIndex(2);
-        waitForWorkers(panel);
+        bangDieuKhien.getCategoryList().setSelectedIndex(2);
+        waitForWorkers(bangDieuKhien);
 
-        DefaultTableModel model = panel.getTableModel();
-        assertNotNull(model);
-        assertEquals(4, model.getColumnCount(), "Must have 4 columns");
-        assertEquals("Phân Hệ", model.getColumnName(0));
-        assertEquals("Hành Động", model.getColumnName(1));
-        assertEquals("Phạm Vi Dữ Liệu", model.getColumnName(2));
-        assertEquals("Được Phép", model.getColumnName(3));
+        DefaultTableModel moHinh = bangDieuKhien.getTableModel();
+        assertNotNull(moHinh);
+        assertEquals(4, moHinh.getColumnCount(), "Must have 4 columns");
+        assertEquals("Phân Hệ", moHinh.getColumnName(0));
+        assertEquals("Hành Động", moHinh.getColumnName(1));
+        assertEquals("Phạm Vi Dữ Liệu", moHinh.getColumnName(2));
+        assertEquals("Được Phép", moHinh.getColumnName(3));
 
-        assertTrue(model.getRowCount() >= 5, "Permission matrix must contain role permissions");
+        assertTrue(moHinh.getRowCount() >= 5, "Permission matrix must contain role permissions");
     }
 
     @Test
     @DisplayName("Filters table data realtime via search field")
     void filtersDataRealtimeWithSearchField() {
-        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
-        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
+        QuanLyHeThongManHinh.InMemorySystemRepository khoLuuTru = new QuanLyHeThongManHinh.InMemorySystemRepository();
+        QuanLyHeThongManHinh bangDieuKhien = new QuanLyHeThongManHinh(khoLuuTru);
 
-        panel.getCategoryList().setSelectedIndex(1);
-        int unfilteredCount = panel.getTable().getRowCount();
+        bangDieuKhien.getCategoryList().setSelectedIndex(1);
+        int soDongChuaLoc = bangDieuKhien.getTable().getRowCount();
 
         // Search for "Thuốc"
-        panel.getSearchField().setText("Thuốc");
-        int filteredCount = panel.getTable().getRowCount();
-        assertTrue(filteredCount > 0 && filteredCount < unfilteredCount, "Should filter down to matching items");
+        bangDieuKhien.getSearchField().setText("Thuốc");
+        int soDongDaLoc = bangDieuKhien.getTable().getRowCount();
+        assertTrue(soDongDaLoc > 0 && soDongDaLoc < soDongChuaLoc, "Should filter down to matching items");
 
-        for (int i = 0; i < filteredCount; i++) {
-            String value = panel.getTable().getValueAt(i, 0).toString();
-            assertTrue(value.contains("Thuốc"), "Filtered row must match keyword: " + value);
+        for (int i = 0; i < soDongDaLoc; i++) {
+            String giaTri = bangDieuKhien.getTable().getValueAt(i, 0).toString();
+            assertTrue(giaTri.contains("Thuốc"), "Filtered row must match keyword: " + giaTri);
         }
 
         // Clear search
-        panel.getSearchField().setText("");
-        assertEquals(unfilteredCount, panel.getTable().getRowCount(), "Should restore all management items");
+        bangDieuKhien.getSearchField().setText("");
+        assertEquals(soDongChuaLoc, bangDieuKhien.getTable().getRowCount(), "Should restore all management items");
     }
 
     @Test
     @DisplayName("Switches to login, action, and work session monitoring sub-cards cleanly")
     void switchesToSessionMonitoringSubCards() throws InterruptedException {
-        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
-        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
+        QuanLyHeThongManHinh.InMemorySystemRepository khoLuuTru = new QuanLyHeThongManHinh.InMemorySystemRepository();
+        QuanLyHeThongManHinh bangDieuKhien = new QuanLyHeThongManHinh(khoLuuTru);
 
-        panel.getCategoryList().setSelectedIndex(3);
-        waitForWorkers(panel);
-        assertEquals("Mã Hành Động", panel.getTableModel().getColumnName(4));
+        bangDieuKhien.getCategoryList().setSelectedIndex(3);
+        waitForWorkers(bangDieuKhien);
+        assertEquals("Mã Hành Động", bangDieuKhien.getTableModel().getColumnName(4));
 
-        panel.getCategoryList().setSelectedIndex(4);
-        waitForWorkers(panel);
-        assertEquals("Loại Tài Nguyên", panel.getTableModel().getColumnName(5));
+        bangDieuKhien.getCategoryList().setSelectedIndex(4);
+        waitForWorkers(bangDieuKhien);
+        assertEquals("Loại Tài Nguyên", bangDieuKhien.getTableModel().getColumnName(5));
 
-        panel.getCategoryList().setSelectedIndex(5);
-        waitForWorkers(panel);
-        assertEquals("Loại Phiên", panel.getTableModel().getColumnName(0));
+        bangDieuKhien.getCategoryList().setSelectedIndex(5);
+        waitForWorkers(bangDieuKhien);
+        assertEquals("Loại Phiên", bangDieuKhien.getTableModel().getColumnName(0));
     }
 
     @Test
     @DisplayName("Switches to payroll policy config sub-card with 10 columns matching parameter table layout")
     void switchesToPayrollPolicyConfigSubCard() throws InterruptedException {
-        HeThongCauHinhDesktop.InMemorySystemRepository repo = new HeThongCauHinhDesktop.InMemorySystemRepository();
-        HeThongCauHinhDesktop panel = new HeThongCauHinhDesktop(repo);
+        QuanLyHeThongManHinh.InMemorySystemRepository khoLuuTru = new QuanLyHeThongManHinh.InMemorySystemRepository();
+        QuanLyHeThongManHinh bangDieuKhien = new QuanLyHeThongManHinh(khoLuuTru);
 
-        panel.getCategoryList().setSelectedIndex(6);
-        waitForWorkers(panel);
-        DefaultTableModel model = panel.getTableModel();
-        assertEquals(10, model.getColumnCount());
-        assertEquals("Vai Trò", model.getColumnName(0));
-        assertEquals("Khoa", model.getColumnName(1));
-        assertEquals("Đơn Giá Khám (đ)", model.getColumnName(2));
-        assertEquals("BHXH (%)", model.getColumnName(8));
+        bangDieuKhien.getCategoryList().setSelectedIndex(6);
+        waitForWorkers(bangDieuKhien);
+        DefaultTableModel moHinh = bangDieuKhien.getTableModel();
+        assertEquals(10, moHinh.getColumnCount());
+        assertEquals("Vai Trò", moHinh.getColumnName(0));
+        assertEquals("Khoa", moHinh.getColumnName(1));
+        assertEquals("Đơn Giá Khám (đ)", moHinh.getColumnName(2));
+        assertEquals("BHXH (%)", moHinh.getColumnName(8));
     }
 }

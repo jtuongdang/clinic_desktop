@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Màn hình xem trước và in danh mục dùng chung khung in bảng nhiều trang (A4/A5, dọc/ngang, PDF, CSV).
+ * Màn hình xem trước và in danh mục dùng chung khung in bảng nhiều trang (A4/A5, dọc/ngang, PDF).
  */
 public final class DanhMucInHopThoai extends JDialog {
 
@@ -62,45 +62,45 @@ public final class DanhMucInHopThoai extends JDialog {
 
     public DanhMucInHopThoai(Window owner, int categoryIndex, String categoryName, String keyword, List<Object[]> rows) {
         super(owner, "In Danh Mục - " + categoryName, ModalityType.APPLICATION_MODAL);
-        PrintTemplate template = templateFor(categoryIndex);
+        PrintTemplate mau = templateFor(categoryIndex);
         String kw = keyword == null ? "" : keyword.trim();
 
-        List<Object[]> numberedRows = new ArrayList<>();
+        List<Object[]> cacDongDaDanhSo = new ArrayList<>();
         int stt = 1;
         if (rows != null) {
             for (Object[] r : rows) {
-                Object[] line = new Object[template.columns().length];
-                line[0] = stt++;
-                for (int i = 0; i < Math.min(r.length, line.length - 1); i++) {
-                    line[i + 1] = r[i];
+                Object[] dongChiTiet = new Object[mau.columns().length];
+                dongChiTiet[0] = stt++;
+                for (int i = 0; i < Math.min(r.length, dongChiTiet.length - 1); i++) {
+                    dongChiTiet[i + 1] = r[i];
                 }
-                numberedRows.add(line);
+                cacDongDaDanhSo.add(dongChiTiet);
             }
         }
 
-        String subtitle = "Tổng số bản ghi: " + numberedRows.size()
+        String tieuDePhu = "Tổng số bản ghi: " + cacDongDaDanhSo.size()
                 + (kw.isBlank() ? "" : " | Lọc theo từ khóa: \"" + kw + "\"");
-        TablePrintSpec spec = new TablePrintSpec(
-                template.reportTitle(),
-                subtitle,
-                template.formCode(),
+        TablePrintSpec tieuChuan = new TablePrintSpec(
+                mau.reportTitle(),
+                tieuDePhu,
+                mau.formCode(),
                 categoryName,
-                template.leftSigner(),
-                template.rightSigner(),
-                template.columns(),
-                template.widths(),
-                template.alignments(),
-                numberedRows,
-                template.formCode().replace("Mẫu: ", "").toLowerCase());
+                mau.leftSigner(),
+                mau.rightSigner(),
+                mau.columns(),
+                mau.widths(),
+                mau.alignments(),
+                cacDongDaDanhSo,
+                mau.formCode().replace("Mẫu: ", "").toLowerCase());
 
-        PhieuInBangNhieuTrangBoCuc content = new PhieuInBangNhieuTrangBoCuc(spec, this::dispose);
+        PhieuInBangNhieuTrangBoCuc cmpInDanhMucInNoiDung = new PhieuInBangNhieuTrangBoCuc(tieuChuan, this::dispose);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         if (!GraphicsEnvironment.isHeadless()) {
             setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
         } else {
             setSize(1200, 800);
         }
-        setContentPane(content);
-        PhieuInBangNhieuTrangBoCuc.installDialogShortcuts(this, content);
+        setContentPane(cmpInDanhMucInNoiDung);
+        PhieuInBangNhieuTrangBoCuc.installDialogShortcuts(this, cmpInDanhMucInNoiDung);
     }
 }

@@ -6,20 +6,20 @@ public enum TrangThaiXuatNoiBo {
     DA_NHAN_HANG(2, "Đã nhận hàng"),
     TU_CHOI(3, "Từ chối");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     TrangThaiXuatNoiBo(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static TrangThaiXuatNoiBo fromValue(int value) {
-        for (TrangThaiXuatNoiBo item : values()) {
-            if (item.value == value) return item;
+        for (TrangThaiXuatNoiBo phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown TrangThaiXuatNoiBo value: " + value);
     }

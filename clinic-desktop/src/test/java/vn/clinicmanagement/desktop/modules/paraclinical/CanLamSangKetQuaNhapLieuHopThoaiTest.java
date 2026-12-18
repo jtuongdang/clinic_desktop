@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
 import vn.clinicmanagement.desktop.modules.paraclinical.support.XetNghiemChiSoMau;
-import vn.clinicmanagement.desktop.modules.paraclinical.dialogs.CanLamSangKetQuaNhapLieuHopThoai;
+import vn.clinicmanagement.desktop.modules.paraclinical.dialogs.KetQuaCanLamSangHopThoai;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,12 +41,12 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
 
     @Test
     void newResultRowsHaveNoSampleMeasurementsOrEvaluations() {
-        List<Object[]> rows = XetNghiemChiSoMau.blankEntryRowsFor("Tổng phân tích tế bào máu", "", "");
-        assertTrue(rows.size() >= 3);
-        for (Object[] row : rows) {
-            assertTrue(!row[0].toString().isBlank());
-            assertEquals("", row[1]);
-            assertEquals("", row[4]);
+        List<Object[]> cacDong = XetNghiemChiSoMau.blankEntryRowsFor("Tổng phân tích tế bào máu", "", "");
+        assertTrue(cacDong.size() >= 3);
+        for (Object[] dong : cacDong) {
+            assertTrue(!dong[0].toString().isBlank());
+            assertEquals("", dong[1]);
+            assertEquals("", dong[4]);
         }
     }
 
@@ -56,34 +56,34 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         assumeFalse(GraphicsEnvironment.isHeadless(), "Requires a native desktop");
 
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
-        CanLamSangCompositionRoot.Services services = CanLamSangCompositionRoot.createDefault();
-        seedOrder(services, 105);
-        CanLamSangKetQuaNhapLieuHopThoai dialog = new CanLamSangKetQuaNhapLieuHopThoai(
-                105, "NGUYỄN VĂN AN", "Tổng phân tích tế bào máu", services
+        CanLamSangCompositionRoot.Services cacDichVu = CanLamSangCompositionRoot.createDefault();
+        seedOrder(cacDichVu, 105);
+        KetQuaCanLamSangHopThoai hopThoai = new KetQuaCanLamSangHopThoai(
+                105, "NGUYỄN VĂN AN", "Tổng phân tích tế bào máu", cacDichVu
         );
 
-        awaitInitialLoad(dialog);
-        assertNotNull(dialog, "Dialog instance must not be null");
-        assertEquals(105, dialog.getOrderId());
-        assertEquals("NGUYỄN VĂN AN", dialog.getPatientName());
-        assertNotNull(dialog.getBtnSave(), "Save button must exist");
-        assertNotNull(dialog.getBtnCancel(), "Cancel button must exist");
-        assertNotNull(dialog.getTxtSummary(), "Summary field must exist");
-        assertNotNull(dialog.getTxtDescription(), "Description field must exist");
-        assertNotNull(dialog.getTxtConclusion(), "Conclusion field must exist");
-        assertNotNull(((javax.swing.table.DefaultTableModel) dialog.getTable().getModel()), "Table model must exist");
+        awaitInitialLoad(hopThoai);
+        assertNotNull(hopThoai, "Dialog instance must not be null");
+        assertEquals(105, hopThoai.getOrderId());
+        assertEquals("NGUYỄN VĂN AN", hopThoai.getPatientName());
+        assertNotNull(hopThoai.getBtnSave(), "Save button must exist");
+        assertNotNull(hopThoai.getBtnCancel(), "Cancel button must exist");
+        assertNotNull(hopThoai.getTxtSummary(), "Summary field must exist");
+        assertNotNull(hopThoai.getTxtDescription(), "Description field must exist");
+        assertNotNull(hopThoai.getTxtConclusion(), "Conclusion field must exist");
+        assertNotNull(((javax.swing.table.DefaultTableModel) hopThoai.getTable().getModel()), "Table model must exist");
 
-        DefaultTableModel model = ((javax.swing.table.DefaultTableModel) dialog.getTable().getModel());
-        assertEquals(5, model.getColumnCount(), "Table must have 5 columns");
-        assertEquals("Tên Chỉ Số", model.getColumnName(0));
-        assertEquals("Kết Quả", model.getColumnName(1));
-        assertEquals("Khoảng Tham Chiếu", model.getColumnName(2));
-        assertEquals("Đơn Vị", model.getColumnName(3));
-        assertEquals("Đánh Giá", model.getColumnName(4));
+        DefaultTableModel moHinh = ((javax.swing.table.DefaultTableModel) hopThoai.getTable().getModel());
+        assertEquals(5, moHinh.getColumnCount(), "Table must have 5 columns");
+        assertEquals("Tên Chỉ Số", moHinh.getColumnName(0));
+        assertEquals("Kết Quả", moHinh.getColumnName(1));
+        assertEquals("Khoảng Tham Chiếu", moHinh.getColumnName(2));
+        assertEquals("Đơn Vị", moHinh.getColumnName(3));
+        assertEquals("Đánh Giá", moHinh.getColumnName(4));
 
-        assertTrue(model.getRowCount() >= 3, "Table must have default indicators");
+        assertTrue(moHinh.getRowCount() >= 3, "Table must have default indicators");
 
-        dialog.dispose();
+        hopThoai.dispose();
     }
 
     @Test
@@ -92,25 +92,25 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         assumeFalse(GraphicsEnvironment.isHeadless(), "Requires a native desktop");
 
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
-        CanLamSangCompositionRoot.Services services = CanLamSangCompositionRoot.createDefault();
-        seedOrder(services, 106);
-        CanLamSangKetQuaNhapLieuHopThoai dialog = new CanLamSangKetQuaNhapLieuHopThoai(
-                106, "TRẦN VĂN BÌNH", "Sinh hóa máu", services
+        CanLamSangCompositionRoot.Services cacDichVu = CanLamSangCompositionRoot.createDefault();
+        seedOrder(cacDichVu, 106);
+        KetQuaCanLamSangHopThoai hopThoai = new KetQuaCanLamSangHopThoai(
+                106, "TRẦN VĂN BÌNH", "Sinh hóa máu", cacDichVu
         );
 
-        awaitInitialLoad(dialog);
-        DefaultTableModel model = ((javax.swing.table.DefaultTableModel) dialog.getTable().getModel());
-        int initialCount = model.getRowCount();
+        awaitInitialLoad(hopThoai);
+        DefaultTableModel moHinh = ((javax.swing.table.DefaultTableModel) hopThoai.getTable().getModel());
+        int soLuongBanDau = moHinh.getRowCount();
 
-        assertNotNull(dialog.getBtnAddRow());
-        dialog.getBtnAddRow().doClick();
-        assertEquals(initialCount + 1, model.getRowCount());
+        assertNotNull(hopThoai.getBtnAddRow());
+        hopThoai.getBtnAddRow().doClick();
+        assertEquals(soLuongBanDau + 1, moHinh.getRowCount());
 
-        assertNotNull(dialog.getBtnDeleteRow());
-        dialog.getBtnDeleteRow().doClick();
-        assertEquals(initialCount, model.getRowCount());
+        assertNotNull(hopThoai.getBtnDeleteRow());
+        hopThoai.getBtnDeleteRow().doClick();
+        assertEquals(soLuongBanDau, moHinh.getRowCount());
 
-        dialog.dispose();
+        hopThoai.dispose();
     }
 
     @Test
@@ -119,47 +119,47 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         assumeFalse(GraphicsEnvironment.isHeadless(), "Requires a native desktop");
 
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
-        CanLamSangCompositionRoot.Services services = CanLamSangCompositionRoot.createDefault();
+        CanLamSangCompositionRoot.Services cacDichVu = CanLamSangCompositionRoot.createDefault();
 
         // Tạo sẵn một yêu cầu trong repository.
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(205);
-        order.setMaLuotKham(1);
-        order.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        services.serviceRepository().save(order);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(205);
+        chiDinh.setMaLuotKham(1);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
+        cacDichVu.serviceRepository().save(chiDinh);
 
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicBoolean callbackInvoked = new AtomicBoolean(false);
+        CountDownLatch chotDongBo = new CountDownLatch(1);
+        AtomicBoolean daGoiHamPhanHoi = new AtomicBoolean(false);
 
-        CanLamSangKetQuaNhapLieuHopThoai dialog = new CanLamSangKetQuaNhapLieuHopThoai(
-                null, 205, "TRẦN THỊ MAI", "Tổng phân tích tế bào máu", services, () -> {
-                    callbackInvoked.set(true);
-                    latch.countDown();
+        KetQuaCanLamSangHopThoai hopThoai = new KetQuaCanLamSangHopThoai(
+                null, 205, "TRẦN THỊ MAI", "Tổng phân tích tế bào máu", cacDichVu, () -> {
+                    daGoiHamPhanHoi.set(true);
+                    chotDongBo.countDown();
                 }
         );
 
-        awaitInitialLoad(dialog);
-        dialog.getTxtSummary().setText("Chỉ số đường huyết bình thường.");
-        dialog.getTxtConclusion().setText("Kết quả trong giới hạn an toàn.");
+        awaitInitialLoad(hopThoai);
+        hopThoai.getTxtSummary().setText("Chỉ số đường huyết bình thường.");
+        hopThoai.getTxtConclusion().setText("Kết quả trong giới hạn an toàn.");
 
-        for (int r=0;r<((javax.swing.table.DefaultTableModel) dialog.getTable().getModel()).getRowCount();r++) ((javax.swing.table.DefaultTableModel) dialog.getTable().getModel()).setValueAt("test",r,1);
-        assertDoesNotThrow(dialog::saveResult);
+        for (int r=0;r<((javax.swing.table.DefaultTableModel) hopThoai.getTable().getModel()).getRowCount();r++) ((javax.swing.table.DefaultTableModel) hopThoai.getTable().getModel()).setValueAt("test",r,1);
+        assertDoesNotThrow(hopThoai::saveResult);
 
-        boolean finished = latch.await(3, TimeUnit.SECONDS);
-        assertTrue(finished, "Save callback should trigger within timeout");
-        assertTrue(callbackInvoked.get(), "Callback must be invoked upon successful save");
+        boolean daXong = chotDongBo.await(3, TimeUnit.SECONDS);
+        assertTrue(daXong, "Save callback should trigger within timeout");
+        assertTrue(daGoiHamPhanHoi.get(), "Callback must be invoked upon successful save");
 
-        Optional<ChiDinhDichVu> updatedOpt = services.serviceRepository().getById(205);
+        Optional<ChiDinhDichVu> updatedOpt = cacDichVu.serviceRepository().getById(205);
         assertTrue(updatedOpt.isPresent());
         ChiDinhDichVu updated = updatedOpt.get();
         assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA, updated.getTrangThai());
         assertEquals("Chỉ số đường huyết bình thường.", updated.getKetQua());
         assertEquals("Kết quả trong giới hạn an toàn.", updated.getKetLuan());
 
-        List<ChiTietKetQuaXetNghiem> results = services.serviceRepository().getKetQuaByChiDinh(205);
-        assertTrue(results.size() >= 3);
+        List<ChiTietKetQuaXetNghiem> cacKetQua = cacDichVu.serviceRepository().getKetQuaByChiDinh(205);
+        assertTrue(cacKetQua.size() >= 3);
 
-        dialog.dispose();
+        hopThoai.dispose();
     }
 
     @Test
@@ -168,50 +168,50 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         assumeFalse(GraphicsEnvironment.isHeadless(), "Requires a native desktop");
 
         vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
-        CanLamSangCompositionRoot.Services services = CanLamSangCompositionRoot.createDefault();
+        CanLamSangCompositionRoot.Services cacDichVu = CanLamSangCompositionRoot.createDefault();
 
-        ChiDinhDichVu order = new ChiDinhDichVu();
-        order.setId(301);
-        order.setMaLuotKham(2);
-        order.setTrangThai(TrangThaiChiDinhDichVu.CHO_KET_QUA);
-        services.serviceRepository().save(order);
+        ChiDinhDichVu chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(301);
+        chiDinh.setMaLuotKham(2);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.CHO_KET_QUA);
+        cacDichVu.serviceRepository().save(chiDinh);
 
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicBoolean callbackInvoked = new AtomicBoolean(false);
+        CountDownLatch chotDongBo = new CountDownLatch(1);
+        AtomicBoolean daGoiHamPhanHoi = new AtomicBoolean(false);
 
-        CanLamSangKetQuaNhapLieuHopThoai dialog = new CanLamSangKetQuaNhapLieuHopThoai(
-                null, 301, "LÊ VĂN LONG", "Công thức máu toàn phần", services, () -> {
-                    callbackInvoked.set(true);
-                    latch.countDown();
+        KetQuaCanLamSangHopThoai hopThoai = new KetQuaCanLamSangHopThoai(
+                null, 301, "LÊ VĂN LONG", "Công thức máu toàn phần", cacDichVu, () -> {
+                    daGoiHamPhanHoi.set(true);
+                    chotDongBo.countDown();
                 }
         );
 
-        awaitInitialLoad(dialog);
-        dialog.getTxtSummary().setText("Kết quả tổng hợp QA đã nhập.");
-        dialog.getBtnSave().doClick();
+        awaitInitialLoad(hopThoai);
+        hopThoai.getTxtSummary().setText("Kết quả tổng hợp QA đã nhập.");
+        hopThoai.getBtnSave().doClick();
 
-        boolean finished = latch.await(3, TimeUnit.SECONDS);
-        assertTrue(finished, "Save must complete within timeout");
-        assertTrue(callbackInvoked.get());
+        boolean daXong = chotDongBo.await(3, TimeUnit.SECONDS);
+        assertTrue(daXong, "Save must complete within timeout");
+        assertTrue(daGoiHamPhanHoi.get());
 
-        dialog.dispose();
+        hopThoai.dispose();
     }
     private static void seedOrder(CanLamSangCompositionRoot.Services services, int id) {
-        var order = new ChiDinhDichVu();
-        order.setId(id);
-        order.setMaLuotKham(1);
-        order.setTrangThai(TrangThaiChiDinhDichVu.CHO_KET_QUA);
-        services.serviceRepository().save(order);
+        var chiDinh = new ChiDinhDichVu();
+        chiDinh.setId(id);
+        chiDinh.setMaLuotKham(1);
+        chiDinh.setTrangThai(TrangThaiChiDinhDichVu.CHO_KET_QUA);
+        services.serviceRepository().save(chiDinh);
     }
 
-    private static void awaitInitialLoad(CanLamSangKetQuaNhapLieuHopThoai dialog) throws Exception {
-        AtomicBoolean ready = new AtomicBoolean();
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-        while (!ready.get() && System.nanoTime() < until) {
-            SwingUtilities.invokeAndWait(() -> ready.set(dialog.getBtnSave().isEnabled()));
-            if (!ready.get()) Thread.sleep(20);
+    private static void awaitInitialLoad(KetQuaCanLamSangHopThoai dialog) throws Exception {
+        AtomicBoolean sanSang = new AtomicBoolean();
+        long den = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (!sanSang.get() && System.nanoTime() < den) {
+            SwingUtilities.invokeAndWait(() -> sanSang.set(dialog.getBtnSave().isEnabled()));
+            if (!sanSang.get()) Thread.sleep(20);
         }
-        assertTrue(ready.get(), "Initial read must finish before editing the result");
+        assertTrue(sanSang.get(), "Initial read must finish before editing the result");
     }
 
 }

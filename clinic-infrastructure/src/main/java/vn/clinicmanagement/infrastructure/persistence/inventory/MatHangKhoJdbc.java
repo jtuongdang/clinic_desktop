@@ -15,32 +15,32 @@ import java.util.*;
 
 /** Truy vấn và lưu danh mục thuốc / vật tư (Item). */
 final class MatHangKhoJdbc {
-    private static final String ITEM_SELECT =
+    private static final String PHAN_TU_CHON =
             "SELECT id, maItem, tenItem, loaiItem, hoatChat, hamLuong, donViCoBan, quyCachDongGoi, " +
             "giaNhapMacDinh, giaBanMacDinh, tonToiThieu, tonToiDa, dangBaoChe, nuocSanXuat, hangSanXuat, soDangKy, hoatDong " +
             "FROM Item WHERE isDeleted = 0";
 
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
     private final TonKhoLoJdbc tonKhoJdbc;
-    private final Runnable onChange;
+    private final Runnable batTienThua;
 
     MatHangKhoJdbc(JdbcConnectionProvider connections, TonKhoLoJdbc tonKhoJdbc, Runnable onChange) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
         this.tonKhoJdbc = tonKhoJdbc;
-        this.onChange = onChange;
+        this.batTienThua = onChange;
     }
 
     Optional<MatHang> getItemById(int id) {
         if (id <= 0) return Optional.empty();
-        String sql = ITEM_SELECT + " AND id = ?";
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    MatHang item = mapMatHang(rs);
-                    attachTonKho(List.of(item));
-                    return Optional.of(item);
+        String sql = PHAN_TU_CHON + " AND id = ?";
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, id);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    MatHang matHang = mapMatHang(ketQuaTruyVan);
+                    attachTonKho(List.of(matHang));
+                    return Optional.of(matHang);
                 }
             }
         } catch (SQLException ex) {
@@ -51,15 +51,15 @@ final class MatHangKhoJdbc {
 
     Optional<MatHang> getItemByCode(String code) {
         if (code == null || code.isBlank()) return Optional.empty();
-        String sql = ITEM_SELECT + " AND maItem = ?";
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setString(1, code.trim());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    MatHang item = mapMatHang(rs);
-                    attachTonKho(List.of(item));
-                    return Optional.of(item);
+        String sql = PHAN_TU_CHON + " AND maItem = ?";
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setString(1, code.trim());
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    MatHang matHang = mapMatHang(ketQuaTruyVan);
+                    attachTonKho(List.of(matHang));
+                    return Optional.of(matHang);
                 }
             }
         } catch (SQLException ex) {
@@ -74,14 +74,14 @@ final class MatHangKhoJdbc {
             String sql = "INSERT INTO Item (maItem, tenItem, loaiItem, hoatChat, hamLuong, donViCoBan, quyCachDongGoi, "
                     + "giaNhapMacDinh, giaBanMacDinh, tonToiThieu, tonToiDa, dangBaoChe, nuocSanXuat, hangSanXuat, soDangKy, hoatDong, createdBy) "
                     + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            try (var lease = connections.acquire();
-                 PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-                bindItemParameters(ps, item);
-                ps.setObject(17, item.getCreatedBy(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) item.setId(rs.getInt(1));
+            try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+                 PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+                bindItemParameters(lenhTruyVan, item);
+                lenhTruyVan.setObject(17, item.getCreatedBy(), Types.INTEGER);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) item.setId(ketQuaTruyVan.getInt(1));
                 }
-                onChange.run();
+                batTienThua.run();
                 return item;
             } catch (SQLException ex) {
                 throw new IllegalStateException("Không thể thêm mới mặt hàng.", ex);
@@ -90,13 +90,13 @@ final class MatHangKhoJdbc {
         String sql = "UPDATE Item SET maItem=?, tenItem=?, loaiItem=?, hoatChat=?, hamLuong=?, donViCoBan=?, quyCachDongGoi=?, "
                 + "giaNhapMacDinh=?, giaBanMacDinh=?, tonToiThieu=?, tonToiDa=?, dangBaoChe=?, nuocSanXuat=?, hangSanXuat=?, soDangKy=?, hoatDong=?, "
                 + "updatedAt=SYSDATETIME(), updatedBy=?, version=version+1 WHERE id=? AND isDeleted=0";
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            bindItemParameters(ps, item);
-            ps.setObject(17, item.getUpdatedBy(), Types.INTEGER);
-            ps.setInt(18, item.getId());
-            ps.executeUpdate();
-            onChange.run();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            bindItemParameters(lenhTruyVan, item);
+            lenhTruyVan.setObject(17, item.getUpdatedBy(), Types.INTEGER);
+            lenhTruyVan.setInt(18, item.getId());
+            lenhTruyVan.executeUpdate();
+            batTienThua.run();
             return item;
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể cập nhật mặt hàng #" + item.getId(), ex);
@@ -104,7 +104,7 @@ final class MatHangKhoJdbc {
     }
 
     List<MatHang> searchItems(String keyword, Boolean hoatDong) {
-        StringBuilder sql = new StringBuilder(ITEM_SELECT);
+        StringBuilder sql = new StringBuilder(PHAN_TU_CHON);
         List<Object> params = new ArrayList<>();
         if (hoatDong != null) {
             sql.append(" AND hoatDong = ?");
@@ -112,40 +112,40 @@ final class MatHangKhoJdbc {
         }
         if (keyword != null && !keyword.isBlank()) {
             sql.append(" AND (LOWER(tenItem) LIKE ? OR LOWER(maItem) LIKE ? OR LOWER(COALESCE(hoatChat,'')) LIKE ?)");
-            String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
-            params.add(pattern);
-            params.add(pattern);
-            params.add(pattern);
+            String mau = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
+            params.add(mau);
+            params.add(mau);
+            params.add(mau);
         }
         sql.append(" ORDER BY tenItem ASC");
 
-        List<MatHang> items = new ArrayList<>();
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql.toString())) {
-            for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) items.add(mapMatHang(rs));
+        List<MatHang> cacPhanTu = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) lenhTruyVan.setObject(i + 1, params.get(i));
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) cacPhanTu.add(mapMatHang(ketQuaTruyVan));
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể truy vấn danh mục thuốc/vật tư.", ex);
         }
-        attachTonKho(items);
-        return items;
+        attachTonKho(cacPhanTu);
+        return cacPhanTu;
     }
 
     private void attachTonKho(List<MatHang> items) {
         if (items == null || items.isEmpty()) return;
         Map<Integer, MatHang> byId = new LinkedHashMap<>();
-        for (MatHang item : items) {
-            if (item != null && item.getId() != null) {
-                item.getTonKhos().clear();
-                byId.put(item.getId(), item);
+        for (MatHang matHang : items) {
+            if (matHang != null && matHang.getId() != null) {
+                matHang.getTonKhos().clear();
+                byId.put(matHang.getId(), matHang);
             }
         }
         if (byId.isEmpty()) return;
         for (TonKho tk : tonKhoJdbc.listAllPositiveBatches()) {
-            MatHang owner = byId.get(tk.getMaItem());
-            if (owner != null) owner.getTonKhos().add(tk);
+            MatHang chuSoHuu = byId.get(tk.getMaItem());
+            if (chuSoHuu != null) chuSoHuu.getTonKhos().add(tk);
         }
     }
 

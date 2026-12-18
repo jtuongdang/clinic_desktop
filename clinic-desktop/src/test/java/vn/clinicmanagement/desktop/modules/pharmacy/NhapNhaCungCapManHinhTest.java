@@ -2,12 +2,12 @@ package vn.clinicmanagement.desktop.modules.pharmacy;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.inventory.receive.NhapNhaCungCap;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhapNhaCungCapDesktop;
+import vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.NhapThuocTuNhaCungCapBieuMau;
 
 import javax.swing.*;
 import java.awt.*;
@@ -28,10 +28,10 @@ class NhapNhaCungCapManHinhTest {
     @Test
     void addsDrugLineCalculatesTotalAndPostsReceipt() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
-        AtomicReference<NhapNhaCungCap.DraftReceipt> savedDraft = new AtomicReference<>();
+        AtomicReference<NhapNhaCungCap.DraftReceipt> daLuuBanNhap = new AtomicReference<>();
         CountDownLatch refreshed = new CountDownLatch(1);
 
-        NhapNhaCungCap service = new NhapNhaCungCap() {
+        NhapNhaCungCap dichVu = new NhapNhaCungCap() {
             public List<Warehouse> warehouses(PhanQuyenNguCanh auth) {
                 return List.of(new Warehouse(1, "Kho Nhà Thuốc"));
             }
@@ -50,26 +50,26 @@ class NhapNhaCungCapManHinhTest {
             }
 
             public KetQua<String> save(DraftReceipt receipt, PhanQuyenNguCanh auth) {
-                savedDraft.set(receipt);
+                daLuuBanNhap.set(receipt);
                 return KetQua.success("PNK-TEST-01");
             }
         };
 
-        NhapNhaCungCapDesktop[] holder = {null};
-        SwingUtilities.invokeAndWait(() -> holder[0] = new NhapNhaCungCapDesktop(service, 1, refreshed::countDown));
+        NhapThuocTuNhaCungCapBieuMau[] boChua = {null};
+        SwingUtilities.invokeAndWait(() -> boChua[0] = new NhapThuocTuNhaCungCapBieuMau(dichVu, 1, refreshed::countDown));
         for (int i = 0; i < 100; i++) {
-            boolean[] ready = {false};
+            boolean[] sanSang = {false};
             SwingUtilities.invokeAndWait(() -> {
-                var ncc = findField(holder[0], JComboBox.class, "Tên NCC:");
-                var thuoc = findField(holder[0], JComboBox.class, "Tên thuốc:");
-                ready[0] = ncc != null && ncc.getItemCount() > 0 && thuoc != null && thuoc.getItemCount() > 0;
+                var ncc = findField(boChua[0], JComboBox.class, "Tên NCC:");
+                var thuoc = findField(boChua[0], JComboBox.class, "Tên thuốc:");
+                sanSang[0] = ncc != null && ncc.getItemCount() > 0 && thuoc != null && thuoc.getItemCount() > 0;
             });
-            if (ready[0]) break;
+            if (sanSang[0]) break;
             Thread.sleep(20);
         }
 
         SwingUtilities.invokeAndWait(() -> {
-            var p = holder[0];
+            var p = boChua[0];
             p.setSize(1240, 680);
             setFieldNearLabel(p, "SL nhập:", "10");
             setFieldNearLabel(p, "Giá mua:", "2000");
@@ -82,19 +82,19 @@ class NhapNhaCungCapManHinhTest {
         });
 
         assertTrue(refreshed.await(5, TimeUnit.SECONDS));
-        assertNotNull(savedDraft.get());
-        assertTrue(savedDraft.get().postStock());
-        assertEquals(0, new BigDecimal("20000.00").compareTo(savedDraft.get().total()));
-        assertEquals("LO-99", savedDraft.get().lines().get(0).batch());
+        assertNotNull(daLuuBanNhap.get());
+        assertTrue(daLuuBanNhap.get().ghiNhanTonKho());
+        assertEquals(0, new BigDecimal("20000.00").compareTo(daLuuBanNhap.get().total()));
+        assertEquals("LO-99", daLuuBanNhap.get().cacDong().get(0).lo());
     }
 
     @Test
     void convertsBoxUnitToBaseUnitQuantityAndCost() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
-        AtomicReference<NhapNhaCungCap.DraftReceipt> savedDraft = new AtomicReference<>();
+        AtomicReference<NhapNhaCungCap.DraftReceipt> daLuuBanNhap = new AtomicReference<>();
         CountDownLatch refreshed = new CountDownLatch(1);
 
-        NhapNhaCungCap service = new NhapNhaCungCap() {
+        NhapNhaCungCap dichVu = new NhapNhaCungCap() {
             public List<Warehouse> warehouses(PhanQuyenNguCanh auth) {
                 return List.of(new Warehouse(1, "Kho Nhà Thuốc"));
             }
@@ -116,25 +116,25 @@ class NhapNhaCungCapManHinhTest {
             }
 
             public KetQua<String> save(DraftReceipt receipt, PhanQuyenNguCanh auth) {
-                savedDraft.set(receipt);
+                daLuuBanNhap.set(receipt);
                 return KetQua.success("PNK-CONV-01");
             }
         };
 
-        NhapNhaCungCapDesktop[] holder = {null};
-        SwingUtilities.invokeAndWait(() -> holder[0] = new NhapNhaCungCapDesktop(service, 1, refreshed::countDown));
+        NhapThuocTuNhaCungCapBieuMau[] boChua = {null};
+        SwingUtilities.invokeAndWait(() -> boChua[0] = new NhapThuocTuNhaCungCapBieuMau(dichVu, 1, refreshed::countDown));
         for (int i = 0; i < 100; i++) {
-            boolean[] ready = {false};
+            boolean[] sanSang = {false};
             SwingUtilities.invokeAndWait(() -> {
-                var dv = findField(holder[0], JComboBox.class, "ĐV nhập:");
-                ready[0] = dv != null && dv.getItemCount() == 2;
+                var dv = findField(boChua[0], JComboBox.class, "ĐV nhập:");
+                sanSang[0] = dv != null && dv.getItemCount() == 2;
             });
-            if (ready[0]) break;
+            if (sanSang[0]) break;
             Thread.sleep(20);
         }
 
         SwingUtilities.invokeAndWait(() -> {
-            var p = holder[0];
+            var p = boChua[0];
             p.setSize(1240, 680);
             var dv = findField(p, JComboBox.class, "ĐV nhập:");
             dv.setSelectedIndex(1); // Hộp (×100)
@@ -142,29 +142,29 @@ class NhapNhaCungCapManHinhTest {
             setFieldNearLabel(p, "Giá mua:", "200000");
             setFieldNearLabel(p, "Số lô:", "LO-BOX");
             setExpiry(p, "31", "12", "2028");
-            var baseQtyField = findField(p, JTextField.class, "Số lượng:");
-            assertEquals("1000", baseQtyField.getText());
+            var truongCoSoSoLuong = findField(p, JTextField.class, "Số lượng:");
+            assertEquals("1000", truongCoSoSoLuong.getText());
             findButton(p, "Thêm Dòng (Ctrl+A)").doClick();
             findButton(p, "Nhập Kho").doClick();
         });
 
         assertTrue(refreshed.await(5, TimeUnit.SECONDS));
-        assertNotNull(savedDraft.get());
-        var line = savedDraft.get().lines().get(0);
-        assertEquals("Hộp", line.unit());
-        assertEquals(0, BigDecimal.valueOf(100).compareTo(line.conversionRatio()));
-        assertEquals(0, BigDecimal.valueOf(10).compareTo(line.quantity()));
-        assertEquals(0, BigDecimal.valueOf(1000).compareTo(line.baseQuantity()));
-        assertEquals(0, new BigDecimal("2000.00").compareTo(line.baseRealUnitCost()));
-        assertEquals(0, new BigDecimal("2000000.00").compareTo(savedDraft.get().total()));
+        assertNotNull(daLuuBanNhap.get());
+        var dongChiTiet = daLuuBanNhap.get().cacDong().get(0);
+        assertEquals("Hộp", dongChiTiet.donVi());
+        assertEquals(0, BigDecimal.valueOf(100).compareTo(dongChiTiet.tyLeQuyDoi()));
+        assertEquals(0, BigDecimal.valueOf(10).compareTo(dongChiTiet.soLuong()));
+        assertEquals(0, BigDecimal.valueOf(1000).compareTo(dongChiTiet.baseQuantity()));
+        assertEquals(0, new BigDecimal("2000.00").compareTo(dongChiTiet.baseRealUnitCost()));
+        assertEquals(0, new BigDecimal("2000000.00").compareTo(daLuuBanNhap.get().total()));
     }
 
     private static JButton findButton(Container root, String text) {
         for (Component c : root.getComponents()) {
             if (c instanceof JButton b && text.equals(b.getText())) return b;
             if (c instanceof Container nested) {
-                JButton found = findButton(nested, text);
-                if (found != null) return found;
+                JButton timThay = findButton(nested, text);
+                if (timThay != null) return timThay;
             }
         }
         return null;
@@ -178,8 +178,8 @@ class NhapNhaCungCapManHinhTest {
                 return type.cast(comps[i + 1]);
             }
             if (comps[i] instanceof Container nested) {
-                T found = findField(nested, type, label);
-                if (found != null) return found;
+                T timThay = findField(nested, type, label);
+                if (timThay != null) return timThay;
             }
         }
         if (comps.length > 0 && comps[comps.length - 1] instanceof Container nested) {

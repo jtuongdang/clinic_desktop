@@ -21,119 +21,119 @@ class DonThuocTest {
 
     @Test
     void defaultsToTemporaryPrescriptionWithEmptyDetails() {
-        DonThuoc prescription = new DonThuoc();
+        DonThuoc donThuoc = new DonThuoc();
 
-        assertEquals(TrangThaiDonThuoc.TAM, prescription.getTrangThai());
-        assertNotNull(prescription.getNgayKe());
-        assertEquals("", prescription.getGhiChu());
-        assertEquals("", prescription.getLoiDanDonThuoc());
-        assertNull(prescription.getNgayCapThuoc());
-        assertNull(prescription.getMaNguoiCapThuoc());
-        assertNull(prescription.getMaKhoXuat());
-        assertTrue(prescription.getChiTietDonThuocs().isEmpty());
+        assertEquals(TrangThaiDonThuoc.TAM, donThuoc.getTrangThai());
+        assertNotNull(donThuoc.getNgayKe());
+        assertEquals("", donThuoc.getGhiChu());
+        assertEquals("", donThuoc.getLoiDanDonThuoc());
+        assertNull(donThuoc.getNgayCapThuoc());
+        assertNull(donThuoc.getMaNguoiCapThuoc());
+        assertNull(donThuoc.getMaKhoXuat());
+        assertTrue(donThuoc.getChiTietDonThuocs().isEmpty());
     }
 
     @Test
     void approvesTemporaryPrescriptionAndRegistersApprovalEvent() {
-        DonThuoc prescription = prescriptionInState(TrangThaiDonThuoc.TAM);
+        DonThuoc donThuoc = prescriptionInState(TrangThaiDonThuoc.TAM);
 
-        prescription.approve();
+        donThuoc.approve();
 
-        assertEquals(TrangThaiDonThuoc.DA_DUYET, prescription.getTrangThai());
-        assertEquals(1, prescription.getDomainEvents().size());
-        DonThuocDaDuyetSuKien event = assertInstanceOf(
-                DonThuocDaDuyetSuKien.class, prescription.getDomainEvents().get(0));
-        assertEquals(42, event.getPrescriptionId());
-        assertEquals(7, event.getVisitId());
-        assertEquals(11, event.getDoctorId());
+        assertEquals(TrangThaiDonThuoc.DA_DUYET, donThuoc.getTrangThai());
+        assertEquals(1, donThuoc.getDomainEvents().size());
+        DonThuocDaDuyetSuKien suKien = assertInstanceOf(
+                DonThuocDaDuyetSuKien.class, donThuoc.getDomainEvents().get(0));
+        assertEquals(42, suKien.getPrescriptionId());
+        assertEquals(7, suKien.getVisitId());
+        assertEquals(11, suKien.getDoctorId());
     }
 
     @ParameterizedTest
     @EnumSource(value = TrangThaiDonThuoc.class, mode = EnumSource.Mode.EXCLUDE, names = "TAM")
     void approvalRejectsNonTemporaryPrescriptionWithoutChangingStateOrEvents(TrangThaiDonThuoc initialState) {
-        DonThuoc prescription = prescriptionInState(initialState);
-        List<?> eventsBefore = List.copyOf(prescription.getDomainEvents());
+        DonThuoc donThuoc = prescriptionInState(initialState);
+        List<?> cacSuKienTruoc = List.copyOf(donThuoc.getDomainEvents());
 
-        assertThrows(IllegalStateException.class, prescription::approve);
+        assertThrows(IllegalStateException.class, donThuoc::approve);
 
-        assertEquals(initialState, prescription.getTrangThai());
-        assertEquals(eventsBefore, prescription.getDomainEvents());
+        assertEquals(initialState, donThuoc.getTrangThai());
+        assertEquals(cacSuKienTruoc, donThuoc.getDomainEvents());
     }
 
     @Test
     void completesDispenseAfterApprovalAndRegistersDispenseEvent() {
-        DonThuoc prescription = prescriptionInState(TrangThaiDonThuoc.DA_DUYET);
+        DonThuoc donThuoc = prescriptionInState(TrangThaiDonThuoc.DA_DUYET);
 
-        prescription.completeDispense(19);
+        donThuoc.completeDispense(19);
 
-        assertEquals(TrangThaiDonThuoc.DA_XUAT_HET, prescription.getTrangThai());
-        assertEquals(19, prescription.getMaNguoiCapThuoc());
-        assertNotNull(prescription.getNgayCapThuoc());
-        assertEquals(1, prescription.getDomainEvents().size());
-        DonThuocDaCapPhatSuKien event = assertInstanceOf(
-                DonThuocDaCapPhatSuKien.class, prescription.getDomainEvents().get(0));
-        assertEquals(42, event.getPrescriptionId());
-        assertEquals(19, event.getDispenserId());
+        assertEquals(TrangThaiDonThuoc.DA_XUAT_HET, donThuoc.getTrangThai());
+        assertEquals(19, donThuoc.getMaNguoiCapThuoc());
+        assertNotNull(donThuoc.getNgayCapThuoc());
+        assertEquals(1, donThuoc.getDomainEvents().size());
+        DonThuocDaCapPhatSuKien suKien = assertInstanceOf(
+                DonThuocDaCapPhatSuKien.class, donThuoc.getDomainEvents().get(0));
+        assertEquals(42, suKien.getPrescriptionId());
+        assertEquals(19, suKien.getDispenserId());
     }
 
     @ParameterizedTest
     @EnumSource(value = TrangThaiDonThuoc.class, mode = EnumSource.Mode.EXCLUDE, names = "DA_DUYET")
     void dispensingRejectsUnapprovedPrescriptionWithoutChangingStateOrEvents(TrangThaiDonThuoc initialState) {
-        DonThuoc prescription = prescriptionInState(initialState);
-        LocalDateTime priorDispenseTime = LocalDateTime.of(2026, 10, 20, 9, 15);
-        prescription.setNgayCapThuoc(priorDispenseTime);
-        prescription.setMaNguoiCapThuoc(18);
-        List<?> eventsBefore = List.copyOf(prescription.getDomainEvents());
+        DonThuoc donThuoc = prescriptionInState(initialState);
+        LocalDateTime thoiGianTruocDoCapPhat = LocalDateTime.of(2026, 10, 20, 9, 15);
+        donThuoc.setNgayCapThuoc(thoiGianTruocDoCapPhat);
+        donThuoc.setMaNguoiCapThuoc(18);
+        List<?> cacSuKienTruoc = List.copyOf(donThuoc.getDomainEvents());
 
-        assertThrows(IllegalStateException.class, () -> prescription.completeDispense(19));
+        assertThrows(IllegalStateException.class, () -> donThuoc.completeDispense(19));
 
-        assertEquals(initialState, prescription.getTrangThai());
-        assertEquals(priorDispenseTime, prescription.getNgayCapThuoc());
-        assertEquals(18, prescription.getMaNguoiCapThuoc());
-        assertEquals(eventsBefore, prescription.getDomainEvents());
+        assertEquals(initialState, donThuoc.getTrangThai());
+        assertEquals(thoiGianTruocDoCapPhat, donThuoc.getNgayCapThuoc());
+        assertEquals(18, donThuoc.getMaNguoiCapThuoc());
+        assertEquals(cacSuKienTruoc, donThuoc.getDomainEvents());
     }
 
     @Test
     void cancel_cancelsPrescriptionInTam_andRegistersCancelEvent() {
-        DonThuoc prescription = prescriptionInState(TrangThaiDonThuoc.TAM);
+        DonThuoc donThuoc = prescriptionInState(TrangThaiDonThuoc.TAM);
 
-        prescription.cancel("Doi phac do khang sinh khac");
+        donThuoc.cancel("Doi phac do khang sinh khac");
 
-        assertEquals(TrangThaiDonThuoc.HUY, prescription.getTrangThai());
-        assertTrue(prescription.getGhiChu().contains("Doi phac do khang sinh khac"));
-        assertEquals(1, prescription.getDomainEvents().size());
-        vn.clinicmanagement.domain.common.events.DonThuocDaHuySuKien event = assertInstanceOf(
-                vn.clinicmanagement.domain.common.events.DonThuocDaHuySuKien.class, prescription.getDomainEvents().get(0));
-        assertEquals(42, event.getPrescriptionId());
-        assertEquals("Doi phac do khang sinh khac", event.getReason());
+        assertEquals(TrangThaiDonThuoc.HUY, donThuoc.getTrangThai());
+        assertTrue(donThuoc.getGhiChu().contains("Doi phac do khang sinh khac"));
+        assertEquals(1, donThuoc.getDomainEvents().size());
+        vn.clinicmanagement.domain.common.events.DonThuocDaHuySuKien suKien = assertInstanceOf(
+                vn.clinicmanagement.domain.common.events.DonThuocDaHuySuKien.class, donThuoc.getDomainEvents().get(0));
+        assertEquals(42, suKien.getPrescriptionId());
+        assertEquals("Doi phac do khang sinh khac", suKien.getReason());
     }
 
     @Test
     void cancel_rejectsDispensedPrescription() {
-        DonThuoc prescription = prescriptionInState(TrangThaiDonThuoc.DA_XUAT_HET);
-        assertThrows(IllegalStateException.class, () -> prescription.cancel("Ly do"));
+        DonThuoc donThuoc = prescriptionInState(TrangThaiDonThuoc.DA_XUAT_HET);
+        assertThrows(IllegalStateException.class, () -> donThuoc.cancel("Ly do"));
     }
 
     @Test
     void cancel_rejectsAlreadyCancelledPrescription() {
-        DonThuoc prescription = prescriptionInState(TrangThaiDonThuoc.HUY);
-        assertThrows(IllegalStateException.class, () -> prescription.cancel("Ly do"));
+        DonThuoc donThuoc = prescriptionInState(TrangThaiDonThuoc.HUY);
+        assertThrows(IllegalStateException.class, () -> donThuoc.cancel("Ly do"));
     }
 
     @Test
     void cancel_rejectsBlankReason() {
-        DonThuoc prescription = prescriptionInState(TrangThaiDonThuoc.TAM);
-        assertThrows(IllegalArgumentException.class, () -> prescription.cancel(""));
-        assertThrows(IllegalArgumentException.class, () -> prescription.cancel("   "));
-        assertThrows(IllegalArgumentException.class, () -> prescription.cancel(null));
+        DonThuoc donThuoc = prescriptionInState(TrangThaiDonThuoc.TAM);
+        assertThrows(IllegalArgumentException.class, () -> donThuoc.cancel(""));
+        assertThrows(IllegalArgumentException.class, () -> donThuoc.cancel("   "));
+        assertThrows(IllegalArgumentException.class, () -> donThuoc.cancel(null));
     }
 
     private static DonThuoc prescriptionInState(TrangThaiDonThuoc state) {
-        DonThuoc prescription = new DonThuoc();
-        prescription.setId(42);
-        prescription.setMaLuotKham(7);
-        prescription.setMaBacSi(11);
-        prescription.setTrangThai(state);
-        return prescription;
+        DonThuoc donThuoc = new DonThuoc();
+        donThuoc.setId(42);
+        donThuoc.setMaLuotKham(7);
+        donThuoc.setMaBacSi(11);
+        donThuoc.setTrangThai(state);
+        return donThuoc;
     }
 }

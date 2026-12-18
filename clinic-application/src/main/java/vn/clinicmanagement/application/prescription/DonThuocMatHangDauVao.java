@@ -3,7 +3,7 @@ package vn.clinicmanagement.application.prescription;
 import java.math.BigDecimal;
 
 public record DonThuocMatHangDauVao(
-        int itemId,
+        int idMatHang,
         BigDecimal soLuongKe,
         BigDecimal donGiaKe,
         String lieuDung,

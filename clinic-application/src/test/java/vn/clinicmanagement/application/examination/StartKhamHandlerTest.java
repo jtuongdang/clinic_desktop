@@ -6,15 +6,15 @@ import vn.clinicmanagement.application.examination.start.StartKhamHandler;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -36,60 +36,60 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StartKhamHandlerTest {
-    private static final int VISIT_ID = 501;
-    private static final int DOCTOR_ID = 20;
-    private static final int FACILITY_ID = 10;
-    private static final int DEPARTMENT_ID = 30;
-    private static final UUID SESSION_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
-    private static final UUID CORRELATION_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final int MA_LUOT_KHAM = 501;
+    private static final int MA_BAC_SI = 20;
+    private static final int MA_CO_SO = 10;
+    private static final int MA_KHOA = 30;
+    private static final UUID MA_PHIEN = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
-    private LuotKham visit;
-    private final AtomicInteger visitReads = new AtomicInteger();
-    private final AtomicInteger visitUpdates = new AtomicInteger();
-    private final AtomicInteger transactionCalls = new AtomicInteger();
-    private final List<HeThongKiemToanNhapLieu> transactionalAudits = new ArrayList<>();
-    private final List<HeThongKiemToanNhapLieu> independentAudits = new ArrayList<>();
-    private ILuotKhamRepository visitRepository;
-    private TransactionBoundary transactionBoundary;
-    private StartKhamHandler handler;
+    private LuotKham luotKhamThanhVien;
+    private final AtomicInteger luotKhamCacLanDoc = new AtomicInteger();
+    private final AtomicInteger luotKhamCacCapNhat = new AtomicInteger();
+    private final AtomicInteger giaoDichCacLanGoi = new AtomicInteger();
+    private final List<HeThongKiemToanNhapLieu> kiemToanTrongGiaoDich = new ArrayList<>();
+    private final List<HeThongKiemToanNhapLieu> docLapCacKiemToan = new ArrayList<>();
+    private ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
+    private TransactionBoundary giaoDichRanhGioiThanhVien2;
+    private StartKhamHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        visit = createVisit(TrangThaiLuotKham.CHO_KHAM);
-        visitReads.set(0);
-        visitUpdates.set(0);
-        transactionCalls.set(0);
-        transactionalAudits.clear();
-        independentAudits.clear();
+        luotKhamThanhVien = createVisit(TrangThaiLuotKham.CHO_KHAM);
+        luotKhamCacLanDoc.set(0);
+        luotKhamCacCapNhat.set(0);
+        giaoDichCacLanGoi.set(0);
+        kiemToanTrongGiaoDich.clear();
+        docLapCacKiemToan.clear();
 
-        visitRepository = proxy(ILuotKhamRepository.class, (method, args) -> {
+        luotKhamKhoLuuTruThanhVien2 = proxy(ILuotKhamRepository.class, (method, args) -> {
             if ("getById".equals(method)) {
-                visitReads.incrementAndGet();
-                return visit != null && visit.getId() == (int) args[0]
-                        ? Optional.of(visit)
+                luotKhamCacLanDoc.incrementAndGet();
+                return luotKhamThanhVien != null && luotKhamThanhVien.getId() == (int) args[0]
+                        ? Optional.of(luotKhamThanhVien)
                         : Optional.empty();
             }
             if ("update".equals(method)) {
-                visitUpdates.incrementAndGet();
+                luotKhamCacCapNhat.incrementAndGet();
             }
             return null;
         });
-        transactionBoundary = new TransactionBoundary() {
+        giaoDichRanhGioiThanhVien2 = new TransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-                transactionCalls.incrementAndGet();
+                giaoDichCacLanGoi.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteConnection audit = new KiemToanWriteConnection() {
+        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
             @Override
             public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-                transactionalAudits.add(entry);
+                kiemToanTrongGiaoDich.add(entry);
             }
 
             @Override
             public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-                independentAudits.add(entry);
+                docLapCacKiemToan.add(entry);
             }
 
             @Override
@@ -100,46 +100,46 @@ class StartKhamHandlerTest {
             public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
             }
         };
-        handler = new StartKhamHandler(visitRepository, transactionBoundary, audit);
+        boXuLyThanhVien = new StartKhamHandler(luotKhamKhoLuuTruThanhVien2, giaoDichRanhGioiThanhVien2, kiemToan);
     }
 
     @Test
     void startsWaitingVisitAndAuditsEmrStart() {
-        KetQua<StartKhamBienNhan> result = handler.handle(command(DOCTOR_CONTEXT));
+        KetQua<StartKhamBienNhan> ketQua = boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH));
 
-        assertTrue(result.isSuccess());
-        StartKhamBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(VISIT_ID, receipt.visitId());
-        assertEquals(TrangThaiLuotKham.DANG_KHAM, receipt.status());
-        assertNotNull(receipt.startedAt());
-        assertEquals(DOCTOR_ID, visit.getMaBacSi());
-        assertEquals(TrangThaiLuotKham.DANG_KHAM, visit.getTrangThai());
-        assertEquals(receipt.startedAt(), visit.getThoiGianBatDauKham());
-        assertEquals(1, visitReads.get());
-        assertEquals(1, visitUpdates.get());
-        assertEquals(1, transactionCalls.get());
-        assertEquals(1, transactionalAudits.size());
-        assertTrue(independentAudits.isEmpty());
+        assertTrue(ketQua.isSuccess());
+        StartKhamBienNhan phieuThu = ketQua.getValue().orElseThrow();
+        assertEquals(MA_LUOT_KHAM, phieuThu.idLuotKham());
+        assertEquals(TrangThaiLuotKham.DANG_KHAM, phieuThu.trangThai());
+        assertNotNull(phieuThu.thoiDiemBatDau());
+        assertEquals(MA_BAC_SI, luotKhamThanhVien.getMaBacSi());
+        assertEquals(TrangThaiLuotKham.DANG_KHAM, luotKhamThanhVien.getTrangThai());
+        assertEquals(phieuThu.thoiDiemBatDau(), luotKhamThanhVien.getThoiGianBatDauKham());
+        assertEquals(1, luotKhamCacLanDoc.get());
+        assertEquals(1, luotKhamCacCapNhat.get());
+        assertEquals(1, giaoDichCacLanGoi.get());
+        assertEquals(1, kiemToanTrongGiaoDich.size());
+        assertTrue(docLapCacKiemToan.isEmpty());
 
-        HeThongKiemToanNhapLieu entry = transactionalAudits.get(0);
-        assertEquals(KiemToanHanhDongMa.EMR_STARTED, entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.VISIT, entry.resourceType());
-        assertEquals(VISIT_ID, entry.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
-        assertEquals("DOCTOR", entry.roleCode());
+        HeThongKiemToanNhapLieu banGhi = kiemToanTrongGiaoDich.get(0);
+        assertEquals(KiemToanHanhDongMa.EMR_STARTED, banGhi.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.VISIT, banGhi.loaiTaiNguyen());
+        assertEquals(MA_LUOT_KHAM, banGhi.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, banGhi.ketQua());
+        assertEquals("DOCTOR", banGhi.maVaiTro());
     }
 
     @Test
     void rejectsMissingVisit() {
-        visit = null;
+        luotKhamThanhVien = null;
 
-        KetQua<StartKhamBienNhan> result = handler.handle(command(DOCTOR_CONTEXT));
+        KetQua<StartKhamBienNhan> ketQua = boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH));
 
-        assertFailure(result, "NOT_FOUND");
-        assertEquals("Không tìm thấy lượt khám.", result.getError().orElseThrow().message());
-        assertEquals(1, transactionCalls.get());
-        assertEquals(0, visitUpdates.get());
-        assertTrue(transactionalAudits.isEmpty());
+        assertFailure(ketQua, "NOT_FOUND");
+        assertEquals("Không tìm thấy lượt khám.", ketQua.getError().orElseThrow().thongDiep());
+        assertEquals(1, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
+        assertTrue(kiemToanTrongGiaoDich.isEmpty());
     }
 
     @Test
@@ -154,64 +154,64 @@ class StartKhamHandlerTest {
 
     @Test
     void deniesReceptionistAndWritesForbiddenAudit() {
-        KetQua<StartKhamBienNhan> result = handler.handle(command(RECEPTIONIST_CONTEXT));
+        KetQua<StartKhamBienNhan> ketQua = boXuLyThanhVien.handle(command(TIEP_DON_NGU_CANH));
 
-        assertDenial(result, "RECEPTIONIST");
+        assertDenial(ketQua, "RECEPTIONIST");
     }
 
     @Test
     void deniesOtherAuthenticatedRoleAndWritesForbiddenAudit() {
-        PhanQuyenNguCanh otherRole = new PhanQuyenNguCanh(
-                3, 30, "NURSE", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+        PhanQuyenNguCanh vaiTroKhac = new PhanQuyenNguCanh(
+                3, 30, "NURSE", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
-        KetQua<StartKhamBienNhan> result = handler.handle(command(otherRole));
+        KetQua<StartKhamBienNhan> ketQua = boXuLyThanhVien.handle(command(vaiTroKhac));
 
-        assertDenial(result, "NURSE");
+        assertDenial(ketQua, "NURSE");
     }
 
     @Test
     void rejectsInvalidIdentifiersBeforeAuthorizationOrTransaction() {
-        KetQua<StartKhamBienNhan> invalidVisit = handler.handle(
-                new StartKhamCommand(0, DOCTOR_ID, DOCTOR_CONTEXT));
-        KetQua<StartKhamBienNhan> invalidDoctor = handler.handle(
-                new StartKhamCommand(VISIT_ID, 0, DOCTOR_CONTEXT));
+        KetQua<StartKhamBienNhan> khongHopLeLuotKham = boXuLyThanhVien.handle(
+                new StartKhamCommand(0, MA_BAC_SI, BAC_SI_NGU_CANH));
+        KetQua<StartKhamBienNhan> khongHopLeBacSi = boXuLyThanhVien.handle(
+                new StartKhamCommand(MA_LUOT_KHAM, 0, BAC_SI_NGU_CANH));
 
-        assertFailure(invalidVisit, "VALIDATION_ERROR");
-        assertFailure(invalidDoctor, "VALIDATION_ERROR");
-        assertEquals("Thông tin bắt đầu khám không hợp lệ.", invalidVisit.getError().orElseThrow().message());
-        assertEquals("Thông tin bắt đầu khám không hợp lệ.", invalidDoctor.getError().orElseThrow().message());
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitReads.get());
+        assertFailure(khongHopLeLuotKham, "VALIDATION_ERROR");
+        assertFailure(khongHopLeBacSi, "VALIDATION_ERROR");
+        assertEquals("Thông tin bắt đầu khám không hợp lệ.", khongHopLeLuotKham.getError().orElseThrow().thongDiep());
+        assertEquals("Thông tin bắt đầu khám không hợp lệ.", khongHopLeBacSi.getError().orElseThrow().thongDiep());
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacLanDoc.get());
     }
 
     private void rejectsVisitInState(TrangThaiLuotKham state) {
-        visit.setTrangThai(state);
-        Integer originalDoctorId = visit.getMaBacSi();
+        luotKhamThanhVien.setTrangThai(state);
+        Integer banGocMaBacSi = luotKhamThanhVien.getMaBacSi();
 
-        KetQua<StartKhamBienNhan> result = handler.handle(command(DOCTOR_CONTEXT));
+        KetQua<StartKhamBienNhan> ketQua = boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH));
 
-        assertFailure(result, "INVALID_STATE");
-        assertEquals("Lượt khám không ở trạng thái chờ khám.", result.getError().orElseThrow().message());
-        assertEquals(originalDoctorId, visit.getMaBacSi());
-        assertEquals(0, visitUpdates.get());
-        assertTrue(transactionalAudits.isEmpty());
+        assertFailure(ketQua, "INVALID_STATE");
+        assertEquals("Lượt khám không ở trạng thái chờ khám.", ketQua.getError().orElseThrow().thongDiep());
+        assertEquals(banGocMaBacSi, luotKhamThanhVien.getMaBacSi());
+        assertEquals(0, luotKhamCacCapNhat.get());
+        assertTrue(kiemToanTrongGiaoDich.isEmpty());
     }
 
     private void assertDenial(KetQua<StartKhamBienNhan> result, String roleCode) {
         assertFailure(result, "AUTHORIZATION_DENIED");
-        assertEquals(0, transactionCalls.get());
-        assertEquals(0, visitReads.get());
-        assertEquals(0, visitUpdates.get());
-        assertTrue(transactionalAudits.isEmpty());
-        assertEquals(1, independentAudits.size());
+        assertEquals(0, giaoDichCacLanGoi.get());
+        assertEquals(0, luotKhamCacLanDoc.get());
+        assertEquals(0, luotKhamCacCapNhat.get());
+        assertTrue(kiemToanTrongGiaoDich.isEmpty());
+        assertEquals(1, docLapCacKiemToan.size());
 
-        HeThongKiemToanNhapLieu entry = independentAudits.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, entry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, entry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, entry.reasonCode());
-        assertEquals(roleCode, entry.roleCode());
-        assertNull(entry.resourceType());
-        assertNull(entry.resourceId());
+        HeThongKiemToanNhapLieu banGhi = docLapCacKiemToan.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, banGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, banGhi.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, banGhi.maLyDo());
+        assertEquals(roleCode, banGhi.maVaiTro());
+        assertNull(banGhi.loaiTaiNguyen());
+        assertNull(banGhi.idTaiNguyen());
     }
 
     private static void assertFailure(KetQua<StartKhamBienNhan> result, String code) {
@@ -220,30 +220,30 @@ class StartKhamHandlerTest {
     }
 
     private static StartKhamCommand command(PhanQuyenNguCanh context) {
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
-                context.employeeId(),
-                context.roleId(),
-                context.roleCode(),
-                context.facilityId(),
-                context.departmentId(),
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
+                context.idNhanVien(),
+                context.idVaiTro(),
+                context.maVaiTro(),
+                context.idCoSo(),
+                context.idKhoa(),
                 "WS-01",
-                CORRELATION_ID);
-        return new StartKhamCommand(VISIT_ID, DOCTOR_ID, context, actor);
+                MA_LIEN_KET);
+        return new StartKhamCommand(MA_LUOT_KHAM, MA_BAC_SI, context, nguoiThucHien);
     }
 
     private static LuotKham createVisit(TrangThaiLuotKham state) {
-        LuotKham result = new LuotKham();
-        result.setMaCoSo(FACILITY_ID);
-        result.setMaKhoa(DEPARTMENT_ID);
-        result.setId(VISIT_ID);
-        result.setTrangThai(state);
-        return result;
+        LuotKham ketQua = new LuotKham();
+        ketQua.setMaCoSo(MA_CO_SO);
+        ketQua.setMaKhoa(MA_KHOA);
+        ketQua.setId(MA_LUOT_KHAM);
+        ketQua.setTrangThai(state);
+        return ketQua;
     }
 
-    private static final PhanQuyenNguCanh DOCTOR_CONTEXT =
-            new PhanQuyenNguCanh(2, 20, "DOCTOR", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-    private static final PhanQuyenNguCanh RECEPTIONIST_CONTEXT =
-            new PhanQuyenNguCanh(1, 10, "RECEPTIONIST", FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+    private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
+            new PhanQuyenNguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
+    private static final PhanQuyenNguCanh TIEP_DON_NGU_CANH =
+            new PhanQuyenNguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
     @FunctionalInterface
     private interface Invocation {
@@ -251,7 +251,7 @@ class StartKhamHandlerTest {
     }
 
     private static <T> T proxy(Class<T> type, Invocation invocation) {
-        Object proxy = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, args) -> {
+        Object doiTuongDaiDien = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, args) -> {
             if (method.getDeclaringClass() == Object.class) {
                 return switch (method.getName()) {
                     case "equals" -> instance == args[0];
@@ -262,6 +262,6 @@ class StartKhamHandlerTest {
             }
             return invocation.invoke(method.getName(), args);
         });
-        return type.cast(proxy);
+        return type.cast(doiTuongDaiDien);
     }
 }

@@ -9,20 +9,20 @@ public enum TrangThaiLuotKham {
     DA_HUY(6, "Đã hủy"),
     CHO_CLS(7, "Chờ cận lâm sàng");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     TrangThaiLuotKham(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static TrangThaiLuotKham fromValue(int value) {
-        for (TrangThaiLuotKham item : values()) {
-            if (item.value == value) return item;
+        for (TrangThaiLuotKham phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown TrangThaiLuotKham value: " + value);
     }

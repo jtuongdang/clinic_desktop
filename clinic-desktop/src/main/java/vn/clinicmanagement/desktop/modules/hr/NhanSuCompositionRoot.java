@@ -1,17 +1,17 @@
 package vn.clinicmanagement.desktop.modules.hr;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.hr.KhoDuLieuNhanSuPhanQuyen;
-import vn.clinicmanagement.application.payroll.CauHinhThamSoLuongHandler;
-import vn.clinicmanagement.application.payroll.GhiKyLuongHandler;
-import vn.clinicmanagement.application.hr.NhanSuKiemToanNhatKy;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+import vn.clinicmanagement.application.hr.authorization.KhoDuLieuNhanSuPhanQuyen;
+import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
+import vn.clinicmanagement.application.payroll.period.GhiKyLuongHandler;
+import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanNhatKy;
 import vn.clinicmanagement.desktop.core.session.KiemToanHoTro;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
-import vn.clinicmanagement.application.hr.NhanSuReadPort;
-import vn.clinicmanagement.application.hr.PBKDF2NhanVienMatKhauBoBam;
+import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
+import vn.clinicmanagement.application.hr.security.PBKDF2NhanVienMatKhauBoBam;
 import vn.clinicmanagement.application.hr.assign.AssignNhanVienVaiTroHandler;
 import vn.clinicmanagement.application.hr.create.CreateNhanVienHandler;
 import vn.clinicmanagement.application.hr.update.UpdateNhanVienTrangThaiHandler;
@@ -57,10 +57,10 @@ public final class NhanSuCompositionRoot {
     // Tạo production
     public static Services createProduction() {
         return createProduction(id -> {
-            var session = NguoiDungPhien.getInstance();
-            synchronized (session) {
-                var expiresAt = session.getAbsoluteExpiresAt();
-                return expiresAt != null && Instant.now().isBefore(expiresAt)
+            var phien = NguoiDungPhien.getInstance();
+            synchronized (phien) {
+                var hanDung = phien.getAbsoluteExpiresAt();
+                return hanDung != null && Instant.now().isBefore(hanDung)
                         ? KhamBenhPhienNguCanh.findActiveSession(id) : Optional.empty();
             }
         });
@@ -68,68 +68,68 @@ public final class NhanSuCompositionRoot {
 
     // Tạo production
     static Services createProduction(HoatDongPhienConnection sessions) {
-        JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy();
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(tx);
-        NhanVienRepository empRepo = new NhanVienRepository(connections);
-        NhanSuQueryRepository queryRepo = new NhanSuQueryRepository(connections);
+        JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(giaoDich);
+        NhanVienRepository empRepo = new NhanVienRepository(nguonKetNoi);
+        NhanSuQueryRepository truyVanKhoLuuTru = new NhanSuQueryRepository(nguonKetNoi);
         KhoDuLieuNhanSuPhanQuyen auth = new KhoDuLieuNhanSuPhanQuyen(empRepo);
-        NhanSuKiemToanNhatKy audit = (action, actorId, targetEmployeeId) -> {
-            KiemToanHanhDongMa code = switch (action) {
+        NhanSuKiemToanNhatKy kiemToan = (action, actorId, targetEmployeeId) -> {
+            KiemToanHanhDongMa ma = switch (action) {
                 case USER_CREATED -> KiemToanHanhDongMa.USER_CREATED;
                 case USER_DEACTIVATED -> KiemToanHanhDongMa.USER_DEACTIVATED;
                 case ROLE_ASSIGNMENT_CHANGED -> KiemToanHanhDongMa.ROLE_ASSIGNMENT_CHANGED;
                 default -> KiemToanHanhDongMa.USER_UPDATED;
             };
-            KiemToanHoTro.logAction(code, KiemToanTaiNguyenLoai.EMPLOYEE, targetEmployeeId > 0 ? targetEmployeeId : null);
+            KiemToanHoTro.logAction(ma, KiemToanTaiNguyenLoai.EMPLOYEE, targetEmployeeId > 0 ? targetEmployeeId : null);
         };
-        PBKDF2NhanVienMatKhauBoBam hasher = new PBKDF2NhanVienMatKhauBoBam();
+        PBKDF2NhanVienMatKhauBoBam boBam = new PBKDF2NhanVienMatKhauBoBam();
 
-        var authService = new PhanQuyenDichVu(sessions, empRepo, new HeThongRepository(connections));
-        var auditRepo = new JdbcKiemToanRepository(connections, SqlConnection::getConnection);
+        var xacThucDichVu = new PhanQuyenDichVu(sessions, empRepo, new HeThongRepository(nguonKetNoi));
+        var kiemToanKhoLuuTru = new JdbcKiemToanRepository(nguonKetNoi, SqlConnection::getConnection);
 
         return new Services(
-                new CreateNhanVienHandler(empRepo, hasher, auth, audit, tx),
-                new AssignNhanVienVaiTroHandler(empRepo, queryRepo, auth, audit, tx),
-                new UpdateNhanVienTrangThaiHandler(empRepo, auth, audit, tx),
-                queryRepo,
-                new GhiKyLuongHandler(new GhiKyLuongJdbcRepository(connections), authService, auditRepo, tx),
-                new CauHinhThamSoLuongHandler(new CauHinhThamSoLuongJdbcRepository(connections), authService, auditRepo, tx)
+                new CreateNhanVienHandler(empRepo, boBam, auth, kiemToan, giaoDich),
+                new AssignNhanVienVaiTroHandler(empRepo, truyVanKhoLuuTru, auth, kiemToan, giaoDich),
+                new UpdateNhanVienTrangThaiHandler(empRepo, auth, kiemToan, giaoDich),
+                truyVanKhoLuuTru,
+                new GhiKyLuongHandler(new GhiKyLuongJdbcRepository(nguonKetNoi), xacThucDichVu, kiemToanKhoLuuTru, giaoDich),
+                new CauHinhThamSoLuongHandler(new CauHinhThamSoLuongJdbcRepository(nguonKetNoi), xacThucDichVu, kiemToanKhoLuuTru, giaoDich)
         );
     }
 
     // Khởi tạo cấu hình mặc định cho màn hình
     public static Services createDefault() {
-        INhanVienRepository inMemRepo = new InMemoryEmployeeRepo();
-        NhanSuReadPort inMemRead = new NhanSuReadPort() {
-            @Override public List<EmployeeRow> listEmployees(int facilityId) { return List.of(); }
-            @Override public List<RoleOption> listRoles() { return List.of(); }
-            @Override public List<PositionOption> listPositions() { return List.of(); }
-            @Override public List<AttendanceRow> listAttendance(int facilityId, int month, int year) { return List.of(); }
-            @Override public void recordCheckInOrOut(int employeeId, int facilityId, boolean checkOut, int actorId) {}
-            @Override public List<PayrollPeriodOption> listPayrollPeriods() { return List.of(); }
-            @Override public List<PayrollRow> listPayroll(int periodId) { return List.of(); }
+        INhanVienRepository khoTrongBoNho = new InMemoryEmployeeRepo();
+        NhanSuReadPort congDocTrongBoNho = new NhanSuReadPort() {
+            @Override public List<EmployeeRow> layDanhSachNhanVien(int facilityId) { return List.of(); }
+            @Override public List<RoleOption> layDanhSachVaiTro() { return List.of(); }
+            @Override public List<PositionOption> layDanhSachChucVu() { return List.of(); }
+            @Override public List<AttendanceRow> layBangChamCongTheoThang(int facilityId, int month, int year) { return List.of(); }
+            @Override public void ghiNhanVaoCaHoacRaCa(int employeeId, int facilityId, boolean checkOut, int actorId) {}
+            @Override public List<PayrollPeriodOption> layDanhSachKyLuong() { return List.of(); }
+            @Override public List<PayrollRow> layBangLuongTheoKy(int periodId) { return List.of(); }
         };
-        var tx = new vn.clinicmanagement.application.common.TransactionBoundary() {
+        var giaoDich = new vn.clinicmanagement.application.common.TransactionBoundary() {
             @Override public <T> vn.clinicmanagement.application.common.KetQua<T> inTransaction(java.util.function.Supplier<vn.clinicmanagement.application.common.KetQua<T>> op) {
                 return op.get();
             }
         };
-        var auth = new KhoDuLieuNhanSuPhanQuyen(inMemRepo);
-        NhanSuKiemToanNhatKy audit = (action, actorId, targetEmployeeId) -> {
-            KiemToanHanhDongMa code = switch (action) {
+        var auth = new KhoDuLieuNhanSuPhanQuyen(khoTrongBoNho);
+        NhanSuKiemToanNhatKy kiemToan = (action, actorId, targetEmployeeId) -> {
+            KiemToanHanhDongMa ma = switch (action) {
                 case USER_CREATED -> KiemToanHanhDongMa.USER_CREATED;
                 case USER_DEACTIVATED -> KiemToanHanhDongMa.USER_DEACTIVATED;
                 case ROLE_ASSIGNMENT_CHANGED -> KiemToanHanhDongMa.ROLE_ASSIGNMENT_CHANGED;
                 default -> KiemToanHanhDongMa.USER_UPDATED;
             };
-            KiemToanHoTro.logAction(code, KiemToanTaiNguyenLoai.EMPLOYEE, targetEmployeeId > 0 ? targetEmployeeId : null);
+            KiemToanHoTro.logAction(ma, KiemToanTaiNguyenLoai.EMPLOYEE, targetEmployeeId > 0 ? targetEmployeeId : null);
         };
-        PBKDF2NhanVienMatKhauBoBam hasher = new PBKDF2NhanVienMatKhauBoBam();
+        PBKDF2NhanVienMatKhauBoBam boBam = new PBKDF2NhanVienMatKhauBoBam();
         return new Services(
-                new CreateNhanVienHandler(inMemRepo, hasher, auth, audit, tx),
-                new AssignNhanVienVaiTroHandler(inMemRepo, (id, r) -> {}, auth, audit, tx),
-                new UpdateNhanVienTrangThaiHandler(inMemRepo, auth, audit, tx),
-                inMemRead,
+                new CreateNhanVienHandler(khoTrongBoNho, boBam, auth, kiemToan, giaoDich),
+                new AssignNhanVienVaiTroHandler(khoTrongBoNho, (id, r) -> {}, auth, kiemToan, giaoDich),
+                new UpdateNhanVienTrangThaiHandler(khoTrongBoNho, auth, kiemToan, giaoDich),
+                congDocTrongBoNho,
                 null
         );
     }

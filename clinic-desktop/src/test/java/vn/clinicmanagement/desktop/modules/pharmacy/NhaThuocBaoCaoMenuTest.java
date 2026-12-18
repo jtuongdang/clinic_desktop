@@ -2,17 +2,17 @@ package vn.clinicmanagement.desktop.modules.pharmacy;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.BaoCaoKetQua;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.LoaiBaoCao;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.XuatNhapTonPrintData;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.XuatNhapTonPrintRow;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.BaoCaoKetQua;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintData;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintRow;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocBaoCaoHopThoai;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocBaoCaoMenu;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.TuyChonBaoCaoXuatNhapTonHopThoai;
+import vn.clinicmanagement.desktop.modules.pharmacy.baocao.BaoCaoKhoThuocKhung;
+import vn.clinicmanagement.desktop.modules.pharmacy.baocao.NhaThuocBaoCaoMenu;
+import vn.clinicmanagement.desktop.modules.pharmacy.baocao.TuyChonBaoCaoXuatNhapTonThuocBieuMau;
 
 import javax.swing.*;
 import java.math.BigDecimal;
@@ -33,15 +33,15 @@ class NhaThuocBaoCaoMenuTest {
 
     @Test
     void menuMatchesReferenceAndDispatchesAllThirteenReports() {
-        var selected = new AtomicReference<LoaiBaoCao>();
-        var menu = new NhaThuocBaoCaoMenu(selected::set);
+        var daChon = new AtomicReference<LoaiBaoCao>();
+        var trinhDon = new NhaThuocBaoCaoMenu(daChon::set);
 
         // 2 group headers ("Phiếu", "Báo Cáo") + 13 report items = 15 components
-        assertEquals(15, menu.getComponentCount());
-        assertEquals("Phiếu", ((JLabel) menu.getComponent(0)).getText());
-        assertEquals("Báo Cáo", ((JLabel) menu.getComponent(1)).getText());
+        assertEquals(15, trinhDon.getComponentCount());
+        assertEquals("Phiếu", ((JLabel) trinhDon.getComponent(0)).getText());
+        assertEquals("Báo Cáo", ((JLabel) trinhDon.getComponent(1)).getText());
 
-        String[] expectedTitles = {
+        String[] mongDoiCacTieuDe = {
                 "Báo Cáo Xuất Nhập Tồn",
                 "Báo Cáo Doanh Thu Nhà Thuốc",
                 "Báo Cáo Lợi Nhuận Nhà Thuốc",
@@ -57,18 +57,18 @@ class NhaThuocBaoCaoMenuTest {
                 "Báo Cáo Thu Hồi Khả Dụng"
         };
 
-        for (int i = 0; i < expectedTitles.length; i++) {
-            var item = (JMenuItem) menu.getComponent(i + 2);
-            assertEquals(expectedTitles[i], item.getText());
-            item.doClick();
-            assertEquals(LoaiBaoCao.values()[i], selected.get());
+        for (int i = 0; i < mongDoiCacTieuDe.length; i++) {
+            var phanTu = (JMenuItem) trinhDon.getComponent(i + 2);
+            assertEquals(mongDoiCacTieuDe[i], phanTu.getText());
+            phanTu.doClick();
+            assertEquals(LoaiBaoCao.values()[i], daChon.get());
         }
     }
 
     @Test
     void pharmacyScreenLoadsReportViaPort() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
-        NhaThuocBaoCaoReadPort fakePort = (type, facilityId, warehouseId, from, to) -> {
+        NhaThuocBaoCaoReadPort congGiaLap = (type, facilityId, warehouseId, from, to) -> {
             assertEquals(1, facilityId);
             return new BaoCaoKetQua(
                     type.title(),
@@ -78,35 +78,35 @@ class NhaThuocBaoCaoMenuTest {
             );
         };
 
-        NhaThuocDispenseDesktop[] screen = new NhaThuocDispenseDesktop[1];
+        KhoNhaThuocManHinh[] manHinh = new KhoNhaThuocManHinh[1];
         SwingUtilities.invokeAndWait(() ->
-                screen[0] = new NhaThuocDispenseDesktop(NhaThuocCompositionRoot.createDefault(), null, fakePort));
+                manHinh[0] = new KhoNhaThuocManHinh(NhaThuocCompositionRoot.createDefault(), null, congGiaLap));
 
-        NhaThuocBaoCaoHopThoai[] dialogPanel = new NhaThuocBaoCaoHopThoai[1];
+        BaoCaoKhoThuocKhung[] bangDieuKhienHopThoai = new BaoCaoKhoThuocKhung[1];
         SwingUtilities.invokeAndWait(() ->
-                dialogPanel[0] = screen[0].createReportPanel(LoaiBaoCao.XUAT_NHAP_TON));
+                bangDieuKhienHopThoai[0] = manHinh[0].createReportPanel(LoaiBaoCao.XUAT_NHAP_TON));
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
-            int[] rows = {0};
-            SwingUtilities.invokeAndWait(() -> rows[0] = dialogPanel[0].getTable().getRowCount());
-            if (rows[0] == 1) {
+            int[] cacDong = {0};
+            SwingUtilities.invokeAndWait(() -> cacDong[0] = bangDieuKhienHopThoai[0].getTable().getRowCount());
+            if (cacDong[0] == 1) {
                 break;
             }
         }
 
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(1, dialogPanel[0].getTable().getRowCount());
-            assertEquals("TH01", dialogPanel[0].getTable().getValueAt(0, 0));
-            assertEquals("Số dòng: 1   |   Tổng: 125,000", dialogPanel[0].getLblSummary().getText());
+            assertEquals(1, bangDieuKhienHopThoai[0].getTable().getRowCount());
+            assertEquals("TH01", bangDieuKhienHopThoai[0].getTable().getValueAt(0, 0));
+            assertEquals("Số dòng: 1   |   Tổng: 125,000", bangDieuKhienHopThoai[0].getLblSummary().getText());
         });
     }
 
     @Test
     void xuatNhapTonOptionsDialogDispatchesSelectedOptionsToPort() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
-        var capturedOptions = new AtomicReference<XuatNhapTonOptions>();
-        NhaThuocBaoCaoReadPort fakePort = new NhaThuocBaoCaoReadPort() {
+        var tuyChonDaGiu = new AtomicReference<XuatNhapTonOptions>();
+        NhaThuocBaoCaoReadPort congGiaLap = new NhaThuocBaoCaoReadPort() {
             @Override
             public BaoCaoKetQua getReport(LoaiBaoCao type, int facilityId, Integer warehouseId, java.time.LocalDateTime from, java.time.LocalDateTime to) {
                 return new BaoCaoKetQua(type.title(), List.of("A"), List.of(), "");
@@ -114,7 +114,7 @@ class NhaThuocBaoCaoMenuTest {
 
             @Override
             public XuatNhapTonPrintData getXuatNhapTonPrintData(int facilityId, Integer warehouseId, java.time.LocalDateTime from, java.time.LocalDateTime to, XuatNhapTonOptions options) {
-                capturedOptions.set(options);
+                tuyChonDaGiu.set(options);
                 return new XuatNhapTonPrintData(
                         "Nhà thuốc test",
                         List.of(new XuatNhapTonPrintRow(
@@ -129,30 +129,30 @@ class NhaThuocBaoCaoMenuTest {
             }
         };
 
-        NhaThuocDispenseDesktop[] screen = new NhaThuocDispenseDesktop[1];
+        KhoNhaThuocManHinh[] manHinh = new KhoNhaThuocManHinh[1];
         SwingUtilities.invokeAndWait(() ->
-                screen[0] = new NhaThuocDispenseDesktop(NhaThuocCompositionRoot.createDefault(), null, fakePort));
+                manHinh[0] = new KhoNhaThuocManHinh(NhaThuocCompositionRoot.createDefault(), null, congGiaLap));
 
-        var loadedPrintData = new AtomicReference<XuatNhapTonPrintData>();
+        var daTaiInDuLieu = new AtomicReference<XuatNhapTonPrintData>();
         SwingUtilities.invokeAndWait(() -> {
-            TuyChonBaoCaoXuatNhapTonHopThoai optsPanel = screen[0].createXuatNhapTonOptionsPanel((from, to, options) ->
-                    loadedPrintData.set(fakePort.getXuatNhapTonPrintData(1, null, from, to, options)));
-            optsPanel.getRadWarehouse().setSelected(true);
-            optsPanel.getChkIncludeLocked().setSelected(true);
-            optsPanel.getCboPrintMode().setSelectedIndex(2); // STOCK_GT_ZERO
-            optsPanel.getBtnOk().doClick();
+            TuyChonBaoCaoXuatNhapTonThuocBieuMau bangDieuKhienCacTuyChon = manHinh[0].createXuatNhapTonOptionsPanel((from, to, options) ->
+                    daTaiInDuLieu.set(congGiaLap.getXuatNhapTonPrintData(1, null, from, to, options)));
+            bangDieuKhienCacTuyChon.getRadWarehouse().setSelected(true);
+            bangDieuKhienCacTuyChon.getChkIncludeLocked().setSelected(true);
+            bangDieuKhienCacTuyChon.getCboPrintMode().setSelectedIndex(2); // STOCK_GT_ZERO
+            bangDieuKhienCacTuyChon.getBtnOk().doClick();
         });
 
         for (int i = 0; i < 100; i++) {
             Thread.sleep(20);
-            if (capturedOptions.get() != null) break;
+            if (tuyChonDaGiu.get() != null) break;
         }
-        assertNotNull(capturedOptions.get());
-        assertNotNull(loadedPrintData.get());
-        assertEquals("Nhà thuốc test", loadedPrintData.get().warehouseName());
-        assertEquals(1, loadedPrintData.get().rows().size());
-        assertEquals("WAREHOUSE", capturedOptions.get().groupBy());
-        assertTrue(capturedOptions.get().includeLockedItems());
-        assertEquals("STOCK_GT_ZERO", capturedOptions.get().printFilter());
+        assertNotNull(tuyChonDaGiu.get());
+        assertNotNull(daTaiInDuLieu.get());
+        assertEquals("Nhà thuốc test", daTaiInDuLieu.get().tenKho());
+        assertEquals(1, daTaiInDuLieu.get().cacDong().size());
+        assertEquals("WAREHOUSE", tuyChonDaGiu.get().nhomTheo());
+        assertTrue(tuyChonDaGiu.get().baoGomMatHangDaKhoa());
+        assertEquals("STOCK_GT_ZERO", tuyChonDaGiu.get().boLocIn());
     }
 }

@@ -1,13 +1,13 @@
 package vn.clinicmanagement.application.auth.complete;
 
-import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -31,19 +31,19 @@ import java.util.regex.Pattern;
  */
 public final class CompleteDangNhapPhienHandler
         implements CommandHandler<CompleteDangNhapPhienCommand, DaHoanTatDangNhapPhien> {
-    private static final String SELECTION_REQUIRED_MESSAGE =
+    private static final String THONG_BAO_LUA_CHON_BAT_BUOC =
             "Vui lòng chọn một vai trò và một cơ sở/khoa làm việc.";
-    private static final String INVALID_SELECTION_MESSAGE =
+    private static final String THONG_BAO_KHONG_HOP_LE_LUA_CHON =
             "Vai trò hoặc phạm vi làm việc đã chọn không thuộc danh sách được phân quyền.";
-    private static final String UNAVAILABLE_MESSAGE =
+    private static final String THONG_BAO_KHONG_KHA_DUNG =
             "Không thể hoàn tất đăng nhập lúc này. Hãy kiểm tra kết nối cơ sở dữ liệu.";
-    private static final Pattern WORKSTATION_ID_PATTERN =
+    private static final Pattern MAY_TRAM_ID_MAU =
             Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}");
 
-    private final INhanVienRepository employees;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection auditWritePort;
-    private final Clock clock;
+    private final INhanVienRepository cacNhanVienThanhVien;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final Clock dongHoThanhVien;
 
     public CompleteDangNhapPhienHandler(
             INhanVienRepository employees,
@@ -57,104 +57,104 @@ public final class CompleteDangNhapPhienHandler
             TransactionBoundary transactions,
             KiemToanWriteConnection auditWritePort,
             Clock clock) {
-        this.employees = Objects.requireNonNull(employees, "employees");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
-        this.clock = Objects.requireNonNull(clock, "clock");
+        this.cacNhanVienThanhVien = Objects.requireNonNull(employees, "employees");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.dongHoThanhVien = Objects.requireNonNull(clock, "clock");
     }
 
     @Override
     public KetQua<DaHoanTatDangNhapPhien> handle(CompleteDangNhapPhienCommand command) {
         if (command == null
-                || command.authenticatedUser() == null
-                || command.selectedRole() == null
-                || command.selectedWorkScope() == null) {
-            return KetQua.failure("AUTH_SELECTION_REQUIRED", SELECTION_REQUIRED_MESSAGE);
+                || command.nguoiDungDaXacThuc() == null
+                || command.vaiTroDuocChon() == null
+                || command.phamViLamViecDuocChon() == null) {
+            return KetQua.failure("AUTH_SELECTION_REQUIRED", THONG_BAO_LUA_CHON_BAT_BUOC);
         }
 
-        DaXacThucNguoiDung user = command.authenticatedUser();
-        if (user.userId() <= 0 || user.username() == null || user.username().isBlank()
-                || user.fullName() == null || user.fullName().isBlank()) {
-            return KetQua.failure("AUTH_INVALID_SELECTION", INVALID_SELECTION_MESSAGE);
+        DaXacThucNguoiDung nguoiDung = command.nguoiDungDaXacThuc();
+        if (nguoiDung.idNguoiDung() <= 0 || nguoiDung.tenTaiKhoan() == null || nguoiDung.tenTaiKhoan().isBlank()
+                || nguoiDung.hoTen() == null || nguoiDung.hoTen().isBlank()) {
+            return KetQua.failure("AUTH_INVALID_SELECTION", THONG_BAO_KHONG_HOP_LE_LUA_CHON);
         }
 
-        DaXacThucNguoiDung.RoleChoice matchedRole = user.roles().stream()
-                .filter(role -> role.equals(command.selectedRole()))
+        DaXacThucNguoiDung.RoleChoice vaiTroKhop = nguoiDung.cacVaiTro().stream()
+                .filter(role -> role.equals(command.vaiTroDuocChon()))
                 .findFirst()
                 .orElse(null);
-        if (matchedRole == null) {
-            return KetQua.failure("AUTH_INVALID_ROLE_SELECTION", INVALID_SELECTION_MESSAGE);
+        if (vaiTroKhop == null) {
+            return KetQua.failure("AUTH_INVALID_ROLE_SELECTION", THONG_BAO_KHONG_HOP_LE_LUA_CHON);
         }
 
-        DaXacThucNguoiDung.WorkScopeChoice matchedScope = user.workScopes().stream()
-                .filter(scope -> scope.equals(command.selectedWorkScope()))
+        DaXacThucNguoiDung.WorkScopeChoice phamViKhop = nguoiDung.cacPhamViLamViec().stream()
+                .filter(scope -> scope.equals(command.phamViLamViecDuocChon()))
                 .findFirst()
                 .orElse(null);
-        if (matchedScope == null) {
-            return KetQua.failure("AUTH_INVALID_SCOPE_SELECTION", INVALID_SELECTION_MESSAGE);
+        if (phamViKhop == null) {
+            return KetQua.failure("AUTH_INVALID_SCOPE_SELECTION", THONG_BAO_KHONG_HOP_LE_LUA_CHON);
         }
 
-        Instant occurredAtUtc = clock.instant();
-        LocalDateTime loginAtUtc = LocalDateTime.ofInstant(occurredAtUtc, ZoneOffset.UTC);
-        UUID correlationId = command.correlationId() != null ? command.correlationId() : UUID.randomUUID();
-        String workstationId = normalizeWorkstationId(command.workstationId());
-        String normalizedRoleCode = matchedRole.code().trim().toUpperCase(Locale.ROOT);
+        Instant occurredAtUtc = dongHoThanhVien.instant();
+        LocalDateTime dangNhapTaiUtc = LocalDateTime.ofInstant(occurredAtUtc, ZoneOffset.UTC);
+        UUID maLienKet = command.maTuongQuan() != null ? command.maTuongQuan() : UUID.randomUUID();
+        String maMayTram = normalizeWorkstationId(command.idMayTram());
+        String daChuanHoaMaVaiTro = vaiTroKhop.ma().trim().toUpperCase(Locale.ROOT);
 
         try {
-            KetQua<DaHoanTatDangNhapPhien> txResult = transactions.inTransaction(() -> {
+            KetQua<DaHoanTatDangNhapPhien> ketQuaGiaoDich = quanLyGiaoDichThanhVien.inTransaction(() -> {
                 try {
-                    NhanVien currentEmployee = employees.getById(user.userId()).orElse(null);
-                    if (currentEmployee == null || !currentEmployee.isHoatDong() || currentEmployee.isDeleted()) {
-                        return KetQua.failure("AUTH_INVALID_SELECTION", INVALID_SELECTION_MESSAGE);
+                    NhanVien hienTaiNhanVien = cacNhanVienThanhVien.getById(nguoiDung.idNguoiDung()).orElse(null);
+                    if (hienTaiNhanVien == null || !hienTaiNhanVien.isHoatDong() || hienTaiNhanVien.isDeleted()) {
+                        return KetQua.failure("AUTH_INVALID_SELECTION", THONG_BAO_KHONG_HOP_LE_LUA_CHON);
                     }
-                    boolean roleStillAssigned = employees.getAssignedRoles(user.userId()).stream()
+                    boolean vaiTroVanDuocGan = cacNhanVienThanhVien.getAssignedRoles(nguoiDung.idNguoiDung()).stream()
                             .anyMatch(role -> role.getId() != null
-                                    && role.getId() == matchedRole.id()
+                                    && role.getId() == vaiTroKhop.id()
                                     && role.getTenVaiTro() != null
-                                    && role.getTenVaiTro().trim().equalsIgnoreCase(matchedRole.code()));
-                    boolean scopeStillAssigned = employees.getAssignedWorkScopes(user.userId()).stream()
+                                    && role.getTenVaiTro().trim().equalsIgnoreCase(vaiTroKhop.ma()));
+                    boolean phamViVanDuocGan = cacNhanVienThanhVien.getAssignedWorkScopes(nguoiDung.idNguoiDung()).stream()
                             .map(CompleteDangNhapPhienHandler::toWorkScopeChoice)
-                            .anyMatch(matchedScope::equals);
-                    if (!roleStillAssigned || !scopeStillAssigned) {
-                        return KetQua.failure("AUTH_INVALID_SELECTION", INVALID_SELECTION_MESSAGE);
+                            .anyMatch(phamViKhop::equals);
+                    if (!vaiTroVanDuocGan || !phamViVanDuocGan) {
+                        return KetQua.failure("AUTH_INVALID_SELECTION", THONG_BAO_KHONG_HOP_LE_LUA_CHON);
                     }
-                    employees.recordSuccessfulLogin(user.userId(), loginAtUtc);
-                    auditWritePort.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(
-                            user.userId(),
-                            matchedRole.id(),
-                            normalizedRoleCode,
-                            matchedScope.facilityId(),
-                            matchedScope.departmentId(),
+                    cacNhanVienThanhVien.recordSuccessfulLogin(nguoiDung.idNguoiDung(), dangNhapTaiUtc);
+                    congGhiKiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
+                            nguoiDung.idNguoiDung(),
+                            vaiTroKhop.id(),
+                            daChuanHoaMaVaiTro,
+                            phamViKhop.idCoSo(),
+                            phamViKhop.idKhoa(),
                             KiemToanHanhDongMa.AUTH_LOGIN_SUCCESS,
                             KiemToanTaiNguyenLoai.EMPLOYEE,
-                            user.userId(),
+                            nguoiDung.idNguoiDung(),
                             KiemToanKetQua.SUCCESS,
                             null,
                             occurredAtUtc,
-                            workstationId,
-                            correlationId));
+                            maMayTram,
+                            maLienKet));
                     return KetQua.success(new DaHoanTatDangNhapPhien(
-                            user.userId(),
-                            user.username(),
-                            user.fullName(),
-                            matchedRole,
-                            matchedScope,
-                            correlationId,
+                            nguoiDung.idNguoiDung(),
+                            nguoiDung.tenTaiKhoan(),
+                            nguoiDung.hoTen(),
+                            vaiTroKhop,
+                            phamViKhop,
+                            maLienKet,
                             occurredAtUtc));
                 } catch (RuntimeException ex) {
                     UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
-                            "COMPLETE_LOGIN_SESSION", "AUTH_UNAVAILABLE", correlationId.toString(), ex);
-                    return KetQua.failure("AUTH_UNAVAILABLE", UNAVAILABLE_MESSAGE);
+                            "COMPLETE_LOGIN_SESSION", "AUTH_UNAVAILABLE", maLienKet.toString(), ex);
+                    return KetQua.failure("AUTH_UNAVAILABLE", THONG_BAO_KHONG_KHA_DUNG);
                 }
             });
-            if (txResult == null) {
-                return KetQua.failure("AUTH_UNAVAILABLE", UNAVAILABLE_MESSAGE);
+            if (ketQuaGiaoDich == null) {
+                return KetQua.failure("AUTH_UNAVAILABLE", THONG_BAO_KHONG_KHA_DUNG);
             }
-            return txResult;
+            return ketQuaGiaoDich;
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
-                    "COMPLETE_LOGIN_SESSION", "AUTH_UNAVAILABLE", correlationId.toString(), ex);
-            return KetQua.failure("AUTH_UNAVAILABLE", UNAVAILABLE_MESSAGE);
+                    "COMPLETE_LOGIN_SESSION", "AUTH_UNAVAILABLE", maLienKet.toString(), ex);
+            return KetQua.failure("AUTH_UNAVAILABLE", THONG_BAO_KHONG_KHA_DUNG);
         }
     }
 
@@ -166,6 +166,6 @@ public final class CompleteDangNhapPhienHandler
     private static String normalizeWorkstationId(String workstationId) {
         if (workstationId == null || workstationId.isBlank()) return null;
         String trimmed = workstationId.trim();
-        return WORKSTATION_ID_PATTERN.matcher(trimmed).matches() ? trimmed : null;
+        return MAY_TRAM_ID_MAU.matcher(trimmed).matches() ? trimmed : null;
     }
 }

@@ -37,7 +37,7 @@ Captured from the macOS development build using synthetic data.
 You need **JDK 17**, **Maven**, and a dedicated **SQL Server test database**. Create the database, set the `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` environment variables, then run these commands from the repository root.
 
 ```bash
-mvn -DskipTests clean package
+mvn -Dmaven.test.skip=true clean package
 java -jar clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar
 ```
 

@@ -1,16 +1,16 @@
 package vn.clinicmanagement.application.appointment.get;
 
-import vn.clinicmanagement.application.appointment.LichHenTongHopDuLieu;
+import vn.clinicmanagement.application.appointment.LichHenTongHopDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -29,44 +29,44 @@ import java.util.UUID;
  * Xử lý `GetUpcomingAppointmentsQuery`: kiểm tra quyền và dữ liệu bệnh nhân, ánh xạ sang `AppointmentSummaryDto`, sau đó ghi nhật ký kiểm toán.
  */
 public final class GetSapToiLichHenHandler
-        implements QueryHandler<GetSapToiLichHenQuery, List<LichHenTongHopDuLieu>> {
+        implements QueryHandler<GetSapToiLichHenQuery, List<LichHenTongHopDTO>> {
 
-    private static final Set<String> ALLOWED_ROLES = Set.of("RECEPTIONIST", "DOCTOR", "ADMIN");
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("RECEPTIONIST", "DOCTOR", "ADMIN");
 
-    private final ILichHenRepository appointmentRepository;
-    private final KiemToanWriteConnection auditWritePort;
+    private final ILichHenRepository lichHenKhoLuuTru;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
 
     public GetSapToiLichHenHandler(
             ILichHenRepository appointmentRepository,
             KiemToanWriteConnection auditWritePort) {
-        this.appointmentRepository = Objects.requireNonNull(appointmentRepository, "appointmentRepository");
-        this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.lichHenKhoLuuTru = Objects.requireNonNull(appointmentRepository, "appointmentRepository");
+        this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }
 
     @Override
-    public KetQua<List<LichHenTongHopDuLieu>> handle(GetSapToiLichHenQuery query) {
-        if (query == null || query.patientId() <= 0) {
+    public KetQua<List<LichHenTongHopDTO>> handle(GetSapToiLichHenQuery query) {
+        if (query == null || query.idBenhNhan() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Mã bệnh nhân không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = query.sessionContext() != null
-                ? query.sessionContext()
+        PhanQuyenNguCanh nguCanh = query.nguCanhPhien() != null
+                ? query.nguCanhPhien()
                 : query.authorizationContext();
 
-        if (!isAuthorized(context, query.auditActorContext())) {
-            emitDeniedAudit(context, query.auditActorContext());
+        if (!isAuthorized(nguCanh, query.nguCanhTacNhanKiemToan())) {
+            emitDeniedAudit(nguCanh, query.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền xem danh sách lịch hẹn.");
         }
 
         try {
-            List<LichHen> appointments = appointmentRepository.getUpcomingAppointments(query.patientId());
-            List<LichHenTongHopDuLieu> dtos = (appointments != null ? appointments : List.<LichHen>of())
+            List<LichHen> cacLichHen = lichHenKhoLuuTru.getUpcomingAppointments(query.idBenhNhan());
+            List<LichHenTongHopDTO> cacDto = (cacLichHen != null ? cacLichHen : List.<LichHen>of())
                     .stream()
                     .map(this::toSummaryDto)
                     .toList();
 
-            emitSuccessAudit(context, query.auditActorContext(), query.patientId());
-            return KetQua.success(dtos);
+            emitSuccessAudit(nguCanh, query.nguCanhTacNhanKiemToan(), query.idBenhNhan());
+            return KetQua.success(cacDto);
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
                     "GET_UPCOMING_APPOINTMENTS",
@@ -81,16 +81,16 @@ public final class GetSapToiLichHenHandler
         if (context == null || !context.isValid()) {
             return false;
         }
-        String normalizedRole = normalizeRoleCode(context.roleCode());
-        if (normalizedRole == null || !ALLOWED_ROLES.contains(normalizedRole)) {
+        String vaiTroDaChuanHoa = normalizeRoleCode(context.maVaiTro());
+        if (vaiTroDaChuanHoa == null || !DUOC_PHEP_CAC_VAI_TRO.contains(vaiTroDaChuanHoa)) {
             return false;
         }
         if (actor != null) {
-            if (actor.employeeId() != context.employeeId()
-                    || actor.roleId() != context.roleId()
-                    || !Objects.equals(normalizeRoleCode(actor.roleCode()), normalizedRole)
-                    || actor.facilityId() != context.facilityId()
-                    || actor.departmentId() != context.departmentId()) {
+            if (actor.idNhanVien() != context.idNhanVien()
+                    || actor.idVaiTro() != context.idVaiTro()
+                    || !Objects.equals(normalizeRoleCode(actor.maVaiTro()), vaiTroDaChuanHoa)
+                    || actor.idCoSo() != context.idCoSo()
+                    || actor.idKhoa() != context.idKhoa()) {
                 return false;
             }
         }
@@ -98,95 +98,95 @@ public final class GetSapToiLichHenHandler
     }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        if (auditWritePort == null) return;
+        if (congGhiKiemToanThanhVien == null) return;
         try {
-            Integer actorId = null;
-            if (context != null && context.employeeId() > 0) {
-                actorId = context.employeeId();
-            } else if (actor != null && actor.employeeId() > 0) {
-                actorId = actor.employeeId();
+            Integer maNguoiThucHien = null;
+            if (context != null && context.idNhanVien() > 0) {
+                maNguoiThucHien = context.idNhanVien();
+            } else if (actor != null && actor.idNhanVien() > 0) {
+                maNguoiThucHien = actor.idNhanVien();
             }
 
-            Integer roleId = null;
-            if (context != null && context.roleId() > 0) {
-                roleId = context.roleId();
-            } else if (actor != null && actor.roleId() > 0) {
-                roleId = actor.roleId();
+            Integer maVaiTro = null;
+            if (context != null && context.idVaiTro() > 0) {
+                maVaiTro = context.idVaiTro();
+            } else if (actor != null && actor.idVaiTro() > 0) {
+                maVaiTro = actor.idVaiTro();
             }
 
-            String roleCode = (context != null) ? normalizeRoleCode(context.roleCode())
-                    : (actor != null ? normalizeRoleCode(actor.roleCode()) : null);
-            if (roleId == null || roleCode == null) {
-                roleId = null;
-                roleCode = null;
+            String maVaiTro2 = (context != null) ? normalizeRoleCode(context.maVaiTro())
+                    : (actor != null ? normalizeRoleCode(actor.maVaiTro()) : null);
+            if (maVaiTro == null || maVaiTro2 == null) {
+                maVaiTro = null;
+                maVaiTro2 = null;
             }
 
-            Integer facilityId = null;
-            if (context != null && context.facilityId() > 0) {
-                facilityId = context.facilityId();
-            } else if (actor != null && actor.facilityId() > 0) {
-                facilityId = actor.facilityId();
+            Integer maCoSo = null;
+            if (context != null && context.idCoSo() > 0) {
+                maCoSo = context.idCoSo();
+            } else if (actor != null && actor.idCoSo() > 0) {
+                maCoSo = actor.idCoSo();
             }
 
-            Integer departmentId = null;
-            if (context != null && context.departmentId() > 0) {
-                departmentId = context.departmentId();
-            } else if (actor != null && actor.departmentId() > 0) {
-                departmentId = actor.departmentId();
+            Integer maKhoa = null;
+            if (context != null && context.idKhoa() > 0) {
+                maKhoa = context.idKhoa();
+            } else if (actor != null && actor.idKhoa() > 0) {
+                maKhoa = actor.idKhoa();
             }
-            String workstationId = (actor != null) ? actor.workstationId() : null;
-            UUID correlationId = (actor != null && actor.correlationId() != null) ? actor.correlationId()
-                    : (context != null && context.sessionId() != null ? context.sessionId() : UUID.randomUUID());
+            String maMayTram = (actor != null) ? actor.idMayTram() : null;
+            UUID maLienKet = (actor != null && actor.maTuongQuan() != null) ? actor.maTuongQuan()
+                    : (context != null && context.idPhien() != null ? context.idPhien() : UUID.randomUUID());
 
-            HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
-                    actorId,
-                    roleId,
-                    roleCode,
-                    facilityId,
-                    departmentId,
+            HeThongKiemToanNhapLieu banGhi = new HeThongKiemToanNhapLieu(
+                    maNguoiThucHien,
+                    maVaiTro,
+                    maVaiTro2,
+                    maCoSo,
+                    maKhoa,
                     KiemToanHanhDongMa.AUTH_ACCESS_DENIED,
                     null,
                     null,
                     KiemToanKetQua.DENIED,
                     KiemToanLyDoMa.AUTH_FORBIDDEN,
                     Instant.now(),
-                    workstationId,
-                    correlationId
+                    maMayTram,
+                    maLienKet
             );
-            auditWritePort.appendIndependently(entry);
+            congGhiKiemToanThanhVien.ghiDocLap(banGhi);
         } catch (RuntimeException ignored) { 
             // Nếu ghi kiểm toán thất bại, trả về kết quả an toàn.
         }
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int patientId) {
-        if (auditWritePort == null || context == null) return;
-        HandlerKiemToanHoTro.appendIndependent(auditWritePort, context, actor,
+        if (congGhiKiemToanThanhVien == null || context == null) return;
+        HandlerKiemToanHoTro.appendIndependent(congGhiKiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.PATIENT, patientId,
                 KiemToanKetQua.SUCCESS, null);
     }
 
-    private LichHenTongHopDuLieu toSummaryDto(LichHen entity) {
-        int appointmentId = (entity.getId() != null) ? entity.getId() : 0;
-        int doctorId = entity.getMaBacSi();
-        int facilityId = entity.getMaCoSo();
-        Integer departmentId = entity.getMaKhoa();
-        LocalDateTime startTime = entity.getThoiGianBatDau();
-        LocalDateTime endTime = entity.getThoiGianKetThuc();
-        String status = (entity.getTrangThai() != null) ? entity.getTrangThai().name() : null;
-        String reason = entity.getLyDo();
-        String bookingSource = entity.getNguonDat();
+    private LichHenTongHopDTO toSummaryDto(LichHen entity) {
+        int maLichHen = (entity.getId() != null) ? entity.getId() : 0;
+        int maBacSi = entity.getMaBacSi();
+        int maCoSo = entity.getMaCoSo();
+        Integer maKhoa = entity.getMaKhoa();
+        LocalDateTime gioBatDau = entity.getThoiGianBatDau();
+        LocalDateTime gioKetThuc = entity.getThoiGianKetThuc();
+        String trangThai = (entity.getTrangThai() != null) ? entity.getTrangThai().name() : null;
+        String lyDo = entity.getLyDo();
+        String nguonDatLich = entity.getNguonDat();
 
-        return new LichHenTongHopDuLieu(
-                appointmentId,
-                doctorId,
-                facilityId,
-                departmentId,
-                startTime,
-                endTime,
-                status,
-                reason,
-                bookingSource
+        return new LichHenTongHopDTO(
+                maLichHen,
+                maBacSi,
+                maCoSo,
+                maKhoa,
+                gioBatDau,
+                gioKetThuc,
+                trangThai,
+                lyDo,
+                nguonDatLich
         );
     }
 
@@ -197,11 +197,11 @@ public final class GetSapToiLichHenHandler
 
     private static String correlationId(GetSapToiLichHenQuery query) {
         if (query == null) return null;
-        if (query.auditActorContext() != null && query.auditActorContext().correlationId() != null) {
-            return query.auditActorContext().correlationId().toString();
+        if (query.nguCanhTacNhanKiemToan() != null && query.nguCanhTacNhanKiemToan().maTuongQuan() != null) {
+            return query.nguCanhTacNhanKiemToan().maTuongQuan().toString();
         }
-        if (query.sessionContext() != null && query.sessionContext().sessionId() != null) {
-            return query.sessionContext().sessionId().toString();
+        if (query.nguCanhPhien() != null && query.nguCanhPhien().idPhien() != null) {
+            return query.nguCanhPhien().idPhien().toString();
         }
         return null;
     }

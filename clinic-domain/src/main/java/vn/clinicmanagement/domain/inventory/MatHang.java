@@ -12,9 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MatHang extends BaseEntity<Integer> implements IAggregateRoot {
-    private String maItem = "";
-    private String tenItem = "";
-    private LoaiMatHang loaiItem = LoaiMatHang.THUOC;
+    private String maPhanTuThanhVien2 = "";
+    private String tenPhanTu = "";
+    private LoaiMatHang loaiMatHang = LoaiMatHang.THUOC;
     private String hoatChat;
     private String hamLuong;
     private String donViCoBan = "";
@@ -37,12 +37,12 @@ public class MatHang extends BaseEntity<Integer> implements IAggregateRoot {
 
     public MatHang() {}
 
-    public String getMaItem() { return maItem; }
-    public void setMaItem(String maItem) { this.maItem = maItem; }
-    public String getTenItem() { return tenItem; }
-    public void setTenItem(String tenItem) { this.tenItem = tenItem; }
-    public LoaiMatHang getLoaiItem() { return loaiItem; }
-    public void setLoaiItem(LoaiMatHang loaiItem) { this.loaiItem = loaiItem; }
+    public String getMaItem() { return maPhanTuThanhVien2; }
+    public void setMaItem(String maItem) { this.maPhanTuThanhVien2 = maItem; }
+    public String getTenItem() { return tenPhanTu; }
+    public void setTenItem(String tenItem) { this.tenPhanTu = tenItem; }
+    public LoaiMatHang getLoaiItem() { return loaiMatHang; }
+    public void setLoaiItem(LoaiMatHang loaiItem) { this.loaiMatHang = loaiItem; }
     public String getHoatChat() { return hoatChat; }
     public void setHoatChat(String hoatChat) { this.hoatChat = hoatChat; }
     public String getHamLuong() { return hamLuong; }
@@ -80,9 +80,9 @@ public class MatHang extends BaseEntity<Integer> implements IAggregateRoot {
     }
 
     public void capNhatGiaMacDinh(GiaMatHang gia) {
-        GiaMatHang safe = gia != null ? gia : GiaMatHang.ZERO;
-        this.giaNhapMacDinh = safe.giaNhap();
-        this.giaBanMacDinh = safe.giaBan();
+        GiaMatHang hopLe = gia != null ? gia : GiaMatHang.KHONG;
+        this.giaNhapMacDinh = hopLe.giaNhap();
+        this.giaBanMacDinh = hopLe.giaBan();
     }
 
     public NguongTonKho getNguongTonKho() {
@@ -100,14 +100,14 @@ public class MatHang extends BaseEntity<Integer> implements IAggregateRoot {
     }
 
     public void capNhatThongTinDuocLy(ThongTinDuocLy info) {
-        ThongTinDuocLy safe = info != null ? info : ThongTinDuocLy.EMPTY;
-        this.hoatChat = safe.hoatChat();
-        this.hamLuong = safe.hamLuong();
-        this.dangBaoChe = safe.dangBaoChe() != null ? safe.dangBaoChe() : "";
-        this.quyCachDongGoi = safe.quyCachDongGoi();
-        this.soDangKy = safe.soDangKy() != null ? safe.soDangKy() : "";
-        this.hangSanXuat = safe.hangSanXuat() != null ? safe.hangSanXuat() : "";
-        this.nuocSanXuat = safe.nuocSanXuat() != null ? safe.nuocSanXuat() : "";
+        ThongTinDuocLy hopLe = info != null ? info : ThongTinDuocLy.RONG;
+        this.hoatChat = hopLe.hoatChat();
+        this.hamLuong = hopLe.hamLuong();
+        this.dangBaoChe = hopLe.dangBaoChe() != null ? hopLe.dangBaoChe() : "";
+        this.quyCachDongGoi = hopLe.quyCachDongGoi();
+        this.soDangKy = hopLe.soDangKy() != null ? hopLe.soDangKy() : "";
+        this.hangSanXuat = hopLe.hangSanXuat() != null ? hopLe.hangSanXuat() : "";
+        this.nuocSanXuat = hopLe.nuocSanXuat() != null ? hopLe.nuocSanXuat() : "";
     }
 
     public List<TonKho> getTonKhos() { return tonKhos; }

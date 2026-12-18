@@ -9,15 +9,15 @@ class NhanVienWorkPhamViTest {
 
     @Test
     void constructsValidWorkScopeAndExposesRecordComponents() {
-        NhanVienWorkPhamVi scope = new NhanVienWorkPhamVi(3, "Synthetic facility", 8, "Synthetic department");
+        NhanVienWorkPhamVi phamVi = new NhanVienWorkPhamVi(3, "Synthetic facility", 8, "Synthetic department");
 
-        assertEquals(3, scope.maCoSo());
-        assertEquals("Synthetic facility", scope.tenCoSo());
-        assertEquals(8, scope.maKhoa());
-        assertEquals("Synthetic department", scope.tenKhoa());
+        assertEquals(3, phamVi.maCoSo());
+        assertEquals("Synthetic facility", phamVi.tenCoSo());
+        assertEquals(8, phamVi.maKhoa());
+        assertEquals("Synthetic department", phamVi.tenKhoa());
         assertEquals(
                 new NhanVienWorkPhamVi(3, "Synthetic facility", 8, "Synthetic department"),
-                scope);
+                phamVi);
     }
 
     @Test

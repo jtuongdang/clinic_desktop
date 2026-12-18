@@ -21,146 +21,146 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DaDuyetQuyenCapQuyenDiCuTest {
 
-    private static final String SCRIPT_PATH = "migrations/V8__Seed_Approved_Permission_Grants.sql";
-    private static final Pattern GRANT_ROW =
+    private static final String DUONG_DAN_KICH_BAN = "migrations/V8__Seed_Approved_Permission_Grants.sql";
+    private static final Pattern DONG_CAP_QUYEN =
             Pattern.compile("\\(N'([A-Z_]+)', '([A-Z_]+)', '([A-Z_]+)'\\)");
 
     @Test
     void migrationContainsExactlyTheApprovedRoleModuleActionAllowlist() throws IOException {
-        String script = readScript();
-        Set<GrantKey> actual = parseGrantKeys(script);
+        String kichBan = readScript();
+        Set<GrantKey> thucTe = parseGrantKeys(kichBan);
 
-        assertEquals(approvedGrants(), actual);
-        assertEquals(57, actual.size());
-        assertEquals(57, parseGrantRows(script).size(), "Approved grant rows must not contain duplicates");
-        for (GrantKey grant : actual) {
-            HanhDongQuyen.valueOf(grant.action());
+        assertEquals(approvedGrants(), thucTe);
+        assertEquals(57, thucTe.size());
+        assertEquals(57, parseGrantRows(kichBan).size(), "Approved grant rows must not contain duplicates");
+        for (GrantKey capQuyen : thucTe) {
+            HanhDongQuyen.valueOf(capQuyen.action());
         }
-        Matcher scopeMatcher = Pattern.compile(
+        Matcher phamViBoDoiChieu = Pattern.compile(
                 "SELECT vaiTro\\.id, grantRow\\.phanHe, grantRow\\.hanhDong, '([A-Z_]+)', 1")
-                .matcher(script);
-        assertTrue(scopeMatcher.find());
-        assertEquals(PhamViDuLieu.KHOA_PHONG, PhamViDuLieu.valueOf(scopeMatcher.group(1)));
-        assertFalse(scopeMatcher.find(), "V8 must use one explicit scope for all seeded grants");
+                .matcher(kichBan);
+        assertTrue(phamViBoDoiChieu.find());
+        assertEquals(PhamViDuLieu.KHOA_PHONG, PhamViDuLieu.valueOf(phamViBoDoiChieu.group(1)));
+        assertFalse(phamViBoDoiChieu.find(), "V8 must use one explicit scope for all seeded grants");
     }
 
     @Test
     void migrationKeepsUnapprovedAndUnresolvedActionsDefaultDenied() throws IOException {
-        Set<GrantKey> grants = parseGrantKeys(readScript());
+        Set<GrantKey> cacQuyenCap = parseGrantKeys(readScript());
 
-        for (String role : List.of("ADMIN", "DOCTOR", "RECEPTIONIST", "PHARMACIST", "CASHIER", "LAB_TECH")) {
-            assertDenied(grants, role, "AUDIT", HanhDongQuyen.AUDIT_READ);
-            assertDenied(grants, role, "EMR", HanhDongQuyen.MO_KHOA_EMR);
-            assertDenied(grants, role, "RECEPTION", HanhDongQuyen.XOA);
-            assertDenied(grants, role, "INVENTORY", HanhDongQuyen.DUYET);
-            assertDenied(grants, role, "INVENTORY", HanhDongQuyen.XOA);
-            assertDenied(grants, role, "BILLING", HanhDongQuyen.DUYET);
-            assertDenied(grants, role, "BILLING", HanhDongQuyen.XOA);
-            assertDenied(grants, role, "HR_PAYROLL", HanhDongQuyen.XEM);
-            assertDenied(grants, role, "REPORT", HanhDongQuyen.XEM);
+        for (String vaiTro2 : List.of("ADMIN", "DOCTOR", "RECEPTIONIST", "PHARMACIST", "CASHIER", "LAB_TECH")) {
+            assertDenied(cacQuyenCap, vaiTro2, "AUDIT", HanhDongQuyen.AUDIT_READ);
+            assertDenied(cacQuyenCap, vaiTro2, "EMR", HanhDongQuyen.MO_KHOA_EMR);
+            assertDenied(cacQuyenCap, vaiTro2, "RECEPTION", HanhDongQuyen.XOA);
+            assertDenied(cacQuyenCap, vaiTro2, "INVENTORY", HanhDongQuyen.DUYET);
+            assertDenied(cacQuyenCap, vaiTro2, "INVENTORY", HanhDongQuyen.XOA);
+            assertDenied(cacQuyenCap, vaiTro2, "BILLING", HanhDongQuyen.DUYET);
+            assertDenied(cacQuyenCap, vaiTro2, "BILLING", HanhDongQuyen.XOA);
+            assertDenied(cacQuyenCap, vaiTro2, "HR_PAYROLL", HanhDongQuyen.XEM);
+            assertDenied(cacQuyenCap, vaiTro2, "REPORT", HanhDongQuyen.XEM);
         }
-        assertDenied(grants, "RECEPTIONIST", "EMR", HanhDongQuyen.TAO);
-        assertDenied(grants, "RECEPTIONIST", "EMR", HanhDongQuyen.SUA);
-        assertDenied(grants, "DOCTOR", "CLS", HanhDongQuyen.DUYET);
-        assertDenied(grants, "LAB_TECH", "CLS", HanhDongQuyen.DUYET);
-        assertDenied(grants, "DOCTOR", "PRESCRIPTION", HanhDongQuyen.DUYET);
-        assertDenied(grants, "PHARMACIST", "PRESCRIPTION", HanhDongQuyen.DUYET);
-        assertDenied(grants, "CASHIER", "APPOINTMENT", HanhDongQuyen.TAO);
-        assertDenied(grants, "CASHIER", "APPOINTMENT", HanhDongQuyen.SUA);
-        assertDenied(grants, "ADMIN", "CATALOG", HanhDongQuyen.XOA);
-        assertDenied(grants, "ADMIN", "CATALOG", HanhDongQuyen.DUYET);
-        assertDenied(grants, "ADMIN", "SYSTEM", HanhDongQuyen.XOA);
+        assertDenied(cacQuyenCap, "RECEPTIONIST", "EMR", HanhDongQuyen.TAO);
+        assertDenied(cacQuyenCap, "RECEPTIONIST", "EMR", HanhDongQuyen.SUA);
+        assertDenied(cacQuyenCap, "DOCTOR", "CLS", HanhDongQuyen.DUYET);
+        assertDenied(cacQuyenCap, "LAB_TECH", "CLS", HanhDongQuyen.DUYET);
+        assertDenied(cacQuyenCap, "DOCTOR", "PRESCRIPTION", HanhDongQuyen.DUYET);
+        assertDenied(cacQuyenCap, "PHARMACIST", "PRESCRIPTION", HanhDongQuyen.DUYET);
+        assertDenied(cacQuyenCap, "CASHIER", "APPOINTMENT", HanhDongQuyen.TAO);
+        assertDenied(cacQuyenCap, "CASHIER", "APPOINTMENT", HanhDongQuyen.SUA);
+        assertDenied(cacQuyenCap, "ADMIN", "CATALOG", HanhDongQuyen.XOA);
+        assertDenied(cacQuyenCap, "ADMIN", "CATALOG", HanhDongQuyen.DUYET);
+        assertDenied(cacQuyenCap, "ADMIN", "SYSTEM", HanhDongQuyen.XOA);
 
-        assertTrue(grants.stream().noneMatch(grant ->
+        assertTrue(cacQuyenCap.stream().noneMatch(grant ->
                 Set.of("CHO_KHAM", "TAM", "DA_DUYET").contains(grant.action())));
         assertFalse(readScript().contains("AUDIT_READ"));
     }
 
     @Test
     void insertOnlyMigrationPreservesSyntheticExistingRowsAndAssignments() throws IOException {
-        String script = readScript().toUpperCase();
-        assertFalse(script.contains("UPDATE DBO.MATRANPHANQUYEN"));
-        assertFalse(script.contains("DELETE FROM DBO.MATRANPHANQUYEN"));
-        assertFalse(script.contains("INSERT INTO DBO.NHANVIENVAITRO"));
-        assertFalse(script.contains("INSERT INTO DBO.PHANQUYENCOSO"));
-        assertFalse(script.contains("INSERT INTO DBO.NHANVIENKHOA"));
-        assertTrue(script.contains("AND EXISTING.ISDELETED = 0"));
+        String kichBan = readScript().toUpperCase();
+        assertFalse(kichBan.contains("UPDATE DBO.MATRANPHANQUYEN"));
+        assertFalse(kichBan.contains("DELETE FROM DBO.MATRANPHANQUYEN"));
+        assertFalse(kichBan.contains("INSERT INTO DBO.NHANVIENVAITRO"));
+        assertFalse(kichBan.contains("INSERT INTO DBO.PHANQUYENCOSO"));
+        assertFalse(kichBan.contains("INSERT INTO DBO.NHANVIENKHOA"));
+        assertTrue(kichBan.contains("AND EXISTING.ISDELETED = 0"));
 
-        List<PermissionRow> existingRows = new ArrayList<>(List.of(
+        List<PermissionRow> cacDongHienCo = new ArrayList<>(List.of(
                 new PermissionRow("ADMIN", "HOME", "XEM", PhamViDuLieu.KHOA_PHONG, true, false),
                 new PermissionRow("DOCTOR", "PATIENT", "XEM", PhamViDuLieu.KHOA_PHONG, false, false),
                 new PermissionRow("LEGACY_ROLE", "CUSTOM", "XEM", PhamViDuLieu.KHOA_PHONG, true, false)
         ));
-        List<PermissionRow> originalRows = List.copyOf(existingRows);
-        Set<String> assignments = Set.of("synthetic-role-assignment", "synthetic-scope-assignment");
-        Set<String> originalAssignments = Set.copyOf(assignments);
+        List<PermissionRow> cacDongBanGoc = List.copyOf(cacDongHienCo);
+        Set<String> cacPhanCong = Set.of("synthetic-role-assignment", "synthetic-scope-assignment");
+        Set<String> banGocCacPhanCong = Set.copyOf(cacPhanCong);
 
-        for (GrantKey grant : parseGrantKeys(readScript())) {
-            boolean hasActiveRow = existingRows.stream().anyMatch(row ->
+        for (GrantKey capQuyen : parseGrantKeys(readScript())) {
+            boolean coDongDangHoatDong = cacDongHienCo.stream().anyMatch(row ->
                     !row.deleted()
-                            && row.role().equals(grant.role())
-                            && row.module().equals(grant.module())
-                            && row.action().equals(grant.action()));
-            if (!hasActiveRow) {
-                existingRows.add(new PermissionRow(
-                        grant.role(), grant.module(), grant.action(), PhamViDuLieu.KHOA_PHONG, true, false));
+                            && row.role().equals(capQuyen.role())
+                            && row.module().equals(capQuyen.module())
+                            && row.action().equals(capQuyen.action()));
+            if (!coDongDangHoatDong) {
+                cacDongHienCo.add(new PermissionRow(
+                        capQuyen.role(), capQuyen.module(), capQuyen.action(), PhamViDuLieu.KHOA_PHONG, true, false));
             }
         }
 
-        assertTrue(existingRows.containsAll(originalRows));
-        assertEquals(originalAssignments, assignments);
-        assertTrue(existingRows.contains(new PermissionRow(
+        assertTrue(cacDongHienCo.containsAll(cacDongBanGoc));
+        assertEquals(banGocCacPhanCong, cacPhanCong);
+        assertTrue(cacDongHienCo.contains(new PermissionRow(
                 "DOCTOR", "PATIENT", "XEM", PhamViDuLieu.KHOA_PHONG, false, false)));
-        assertTrue(existingRows.contains(new PermissionRow(
+        assertTrue(cacDongHienCo.contains(new PermissionRow(
                 "LEGACY_ROLE", "CUSTOM", "XEM", PhamViDuLieu.KHOA_PHONG, true, false)));
     }
 
     static Set<GrantKey> approvedGrants() {
-        Set<GrantKey> grants = new LinkedHashSet<>();
-        add(grants, "ADMIN", "HOME", "XEM");
-        add(grants, "ADMIN", "CATALOG", "XEM", "TAO", "SUA");
-        add(grants, "ADMIN", "SYSTEM", "XEM", "TAO", "SUA");
+        Set<GrantKey> cacQuyenCap = new LinkedHashSet<>();
+        add(cacQuyenCap, "ADMIN", "HOME", "XEM");
+        add(cacQuyenCap, "ADMIN", "CATALOG", "XEM", "TAO", "SUA");
+        add(cacQuyenCap, "ADMIN", "SYSTEM", "XEM", "TAO", "SUA");
 
-        add(grants, "DOCTOR", "HOME", "XEM");
-        add(grants, "DOCTOR", "PATIENT", "XEM");
-        add(grants, "DOCTOR", "RECEPTION", "XEM", "SUA");
-        add(grants, "DOCTOR", "APPOINTMENT", "XEM", "TAO", "SUA");
-        add(grants, "DOCTOR", "EMR", "XEM", "TAO", "SUA", "DUYET");
-        add(grants, "DOCTOR", "CLS", "XEM", "TAO");
-        add(grants, "DOCTOR", "PRESCRIPTION", "XEM", "TAO", "SUA");
-        add(grants, "DOCTOR", "INVENTORY", "XEM");
-        add(grants, "DOCTOR", "BILLING", "XEM");
-        add(grants, "DOCTOR", "CATALOG", "XEM");
+        add(cacQuyenCap, "DOCTOR", "HOME", "XEM");
+        add(cacQuyenCap, "DOCTOR", "PATIENT", "XEM");
+        add(cacQuyenCap, "DOCTOR", "RECEPTION", "XEM", "SUA");
+        add(cacQuyenCap, "DOCTOR", "APPOINTMENT", "XEM", "TAO", "SUA");
+        add(cacQuyenCap, "DOCTOR", "EMR", "XEM", "TAO", "SUA", "DUYET");
+        add(cacQuyenCap, "DOCTOR", "CLS", "XEM", "TAO");
+        add(cacQuyenCap, "DOCTOR", "PRESCRIPTION", "XEM", "TAO", "SUA");
+        add(cacQuyenCap, "DOCTOR", "INVENTORY", "XEM");
+        add(cacQuyenCap, "DOCTOR", "BILLING", "XEM");
+        add(cacQuyenCap, "DOCTOR", "CATALOG", "XEM");
 
-        add(grants, "RECEPTIONIST", "HOME", "XEM");
-        add(grants, "RECEPTIONIST", "PATIENT", "XEM", "TAO", "SUA");
-        add(grants, "RECEPTIONIST", "RECEPTION", "XEM", "TAO", "SUA");
-        add(grants, "RECEPTIONIST", "APPOINTMENT", "XEM", "TAO", "SUA");
-        add(grants, "RECEPTIONIST", "CATALOG", "XEM");
+        add(cacQuyenCap, "RECEPTIONIST", "HOME", "XEM");
+        add(cacQuyenCap, "RECEPTIONIST", "PATIENT", "XEM", "TAO", "SUA");
+        add(cacQuyenCap, "RECEPTIONIST", "RECEPTION", "XEM", "TAO", "SUA");
+        add(cacQuyenCap, "RECEPTIONIST", "APPOINTMENT", "XEM", "TAO", "SUA");
+        add(cacQuyenCap, "RECEPTIONIST", "CATALOG", "XEM");
 
-        add(grants, "PHARMACIST", "HOME", "XEM");
-        add(grants, "PHARMACIST", "PATIENT", "XEM");
-        add(grants, "PHARMACIST", "PRESCRIPTION", "XEM");
-        add(grants, "PHARMACIST", "INVENTORY", "XEM", "TAO", "SUA");
-        add(grants, "PHARMACIST", "CATALOG", "XEM");
+        add(cacQuyenCap, "PHARMACIST", "HOME", "XEM");
+        add(cacQuyenCap, "PHARMACIST", "PATIENT", "XEM");
+        add(cacQuyenCap, "PHARMACIST", "PRESCRIPTION", "XEM");
+        add(cacQuyenCap, "PHARMACIST", "INVENTORY", "XEM", "TAO", "SUA");
+        add(cacQuyenCap, "PHARMACIST", "CATALOG", "XEM");
 
-        add(grants, "CASHIER", "HOME", "XEM");
-        add(grants, "CASHIER", "PATIENT", "XEM");
-        add(grants, "CASHIER", "APPOINTMENT", "XEM");
-        add(grants, "CASHIER", "CLS", "XEM");
-        add(grants, "CASHIER", "BILLING", "XEM", "TAO", "SUA");
-        add(grants, "CASHIER", "CATALOG", "XEM");
+        add(cacQuyenCap, "CASHIER", "HOME", "XEM");
+        add(cacQuyenCap, "CASHIER", "PATIENT", "XEM");
+        add(cacQuyenCap, "CASHIER", "APPOINTMENT", "XEM");
+        add(cacQuyenCap, "CASHIER", "CLS", "XEM");
+        add(cacQuyenCap, "CASHIER", "BILLING", "XEM", "TAO", "SUA");
+        add(cacQuyenCap, "CASHIER", "CATALOG", "XEM");
 
-        add(grants, "LAB_TECH", "HOME", "XEM");
-        add(grants, "LAB_TECH", "PATIENT", "XEM");
-        add(grants, "LAB_TECH", "CLS", "XEM", "SUA");
-        add(grants, "LAB_TECH", "CATALOG", "XEM");
-        return Set.copyOf(grants);
+        add(cacQuyenCap, "LAB_TECH", "HOME", "XEM");
+        add(cacQuyenCap, "LAB_TECH", "PATIENT", "XEM");
+        add(cacQuyenCap, "LAB_TECH", "CLS", "XEM", "SUA");
+        add(cacQuyenCap, "LAB_TECH", "CATALOG", "XEM");
+        return Set.copyOf(cacQuyenCap);
     }
 
     private static void add(Set<GrantKey> grants, String role, String module, String... actions) {
-        for (String action : actions) {
-            grants.add(new GrantKey(role, module, HanhDongQuyen.valueOf(action).name()));
+        for (String hanhDong2 : actions) {
+            grants.add(new GrantKey(role, module, HanhDongQuyen.valueOf(hanhDong2).name()));
         }
     }
 
@@ -169,12 +169,12 @@ class DaDuyetQuyenCapQuyenDiCuTest {
     }
 
     private static List<GrantKey> parseGrantRows(String script) {
-        List<GrantKey> grants = new ArrayList<>();
-        Matcher matcher = GRANT_ROW.matcher(script);
-        while (matcher.find()) {
-            grants.add(new GrantKey(matcher.group(1), matcher.group(2), matcher.group(3)));
+        List<GrantKey> cacQuyenCap = new ArrayList<>();
+        Matcher boDoiChieu = DONG_CAP_QUYEN.matcher(script);
+        while (boDoiChieu.find()) {
+            cacQuyenCap.add(new GrantKey(boDoiChieu.group(1), boDoiChieu.group(2), boDoiChieu.group(3)));
         }
-        return grants;
+        return cacQuyenCap;
     }
 
     private static void assertDenied(Set<GrantKey> grants, String role, String module, HanhDongQuyen action) {
@@ -183,10 +183,10 @@ class DaDuyetQuyenCapQuyenDiCuTest {
     }
 
     private static String readScript() throws IOException {
-        try (InputStream input = DaDuyetQuyenCapQuyenDiCuTest.class.getClassLoader()
-                .getResourceAsStream(SCRIPT_PATH)) {
-            if (input == null) throw new AssertionError("Missing migration script: " + SCRIPT_PATH);
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        try (InputStream dauVao = DaDuyetQuyenCapQuyenDiCuTest.class.getClassLoader()
+                .getResourceAsStream(DUONG_DAN_KICH_BAN)) {
+            if (dauVao == null) throw new AssertionError("Missing migration script: " + DUONG_DAN_KICH_BAN);
+            return new String(dauVao.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 

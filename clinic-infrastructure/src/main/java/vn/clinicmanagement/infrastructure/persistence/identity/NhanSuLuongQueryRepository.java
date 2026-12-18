@@ -1,8 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.identity;
 
-import vn.clinicmanagement.application.hr.NhanSuLuongPort.PayrollPeriodOption;
-import vn.clinicmanagement.application.hr.NhanSuLuongPort.PayrollPeriodSummary;
-import vn.clinicmanagement.application.hr.NhanSuLuongPort.PayrollRow;
+import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollPeriodOption;
+import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollPeriodSummary;
+import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollRow;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
 import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
@@ -12,15 +12,15 @@ import java.util.List;
 
 /** Truy vấn danh sách kỳ lương và bảng lương cho phân hệ Nhân sự. */
 final class NhanSuLuongQueryRepository {
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     NhanSuLuongQueryRepository(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     List<PayrollPeriodOption> listPayrollPeriods() {
         String sql = "SELECT id, tenKy, thang, nam, daChot FROM dbo.KyLuong WHERE isDeleted = 0 ORDER BY nam DESC, thang DESC, id DESC";
-        return List.copyOf(JdbcTemplateHoTro.queryList(connections, sql, null,
+        return List.copyOf(JdbcTemplateHoTro.queryList(nguonKetNoiThanhVien, sql, null,
                 rs -> new PayrollPeriodOption(
                         rs.getInt("id"), ResultSetDocHoTro.text(rs, "tenKy"),
                         rs.getInt("thang"), rs.getInt("nam"), rs.getBoolean("daChot")),
@@ -38,15 +38,15 @@ final class NhanSuLuongQueryRepository {
                 GROUP BY k.id, k.tenKy, k.thang, k.nam, k.tuNgay, k.denNgay, k.daChot
                 ORDER BY k.nam DESC, k.thang DESC, k.id DESC
                 """;
-        return List.copyOf(JdbcTemplateHoTro.queryList(connections, sql, null, rs -> {
-            LocalDate fromD = ResultSetDocHoTro.localDate(rs, "tuNgay");
+        return List.copyOf(JdbcTemplateHoTro.queryList(nguonKetNoiThanhVien, sql, null, rs -> {
+            LocalDate tuD = ResultSetDocHoTro.localDate(rs, "tuNgay");
             LocalDate toD = ResultSetDocHoTro.localDate(rs, "denNgay");
-            LocalDate fallback = LocalDate.of(rs.getInt("nam"), rs.getInt("thang"), 1);
+            LocalDate duPhong = LocalDate.of(rs.getInt("nam"), rs.getInt("thang"), 1);
             return new PayrollPeriodSummary(
                     rs.getInt("id"), ResultSetDocHoTro.text(rs, "tenKy"),
                     rs.getInt("thang"), rs.getInt("nam"),
-                    fromD != null ? fromD : fallback,
-                    toD != null ? toD : fallback,
+                    tuD != null ? tuD : duPhong,
+                    toD != null ? toD : duPhong,
                     rs.getBoolean("daChot"), rs.getInt("empCount"),
                     ResultSetDocHoTro.money(rs, "totalNet"));
         }, "Không thể tải tổng hợp kỳ lương."));
@@ -71,7 +71,7 @@ final class NhanSuLuongQueryRepository {
                 WHERE bl.maKyLuong = ? AND bl.isDeleted = 0
                 ORDER BY nv.ten, nv.ho
                 """;
-        return List.copyOf(JdbcTemplateHoTro.queryList(connections, sql, ps -> ps.setInt(1, periodId),
+        return List.copyOf(JdbcTemplateHoTro.queryList(nguonKetNoiThanhVien, sql, ps -> ps.setInt(1, periodId),
                 rs -> new PayrollRow(
                         rs.getInt("id"), ResultSetDocHoTro.text(rs, "maNhanVien"), ResultSetDocHoTro.text(rs, "fullName"),
                         ResultSetDocHoTro.text(rs, "tenChucVu"), ResultSetDocHoTro.money(rs, "luongCoBan"),

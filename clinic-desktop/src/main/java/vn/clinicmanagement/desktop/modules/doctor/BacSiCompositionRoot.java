@@ -1,13 +1,13 @@
 package vn.clinicmanagement.desktop.modules.doctor;
 
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuHandler;
 import vn.clinicmanagement.application.reception.get.GetBacSiHangDoiHandler;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
-import vn.clinicmanagement.application.reports.DocBenhAnDienTuHandler;
+import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler;
 import vn.clinicmanagement.infrastructure.persistence.reports.PhieuInLamSangRepository;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
@@ -30,40 +30,40 @@ import java.util.Objects;
 public final class BacSiCompositionRoot {
     private BacSiCompositionRoot() {}
 
-    private static final KiemToanWriteConnection FALLBACK_AUDIT = new KiemToanWriteConnection() {
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+    private static final KiemToanWriteConnection DU_PHONG_KIEM_TOAN = new KiemToanWriteConnection() {
+        @Override public void ghiTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void ghiDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void ghiBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void ghiBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     };
 
     // Khởi tạo cấu hình mặc định cho màn hình
     public static Services createDefault() {
-        PhienVongDoiDichVu lifecycle = new PhienVongDoiDichVu(
+        PhienVongDoiDichVu vongDoi = new PhienVongDoiDichVu(
                 NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
                 Clock.systemUTC(),
-                FALLBACK_AUDIT);
-        return create(lifecycle);
+                DU_PHONG_KIEM_TOAN);
+        return create(vongDoi);
     }
 
     // Tạo mới thành phần
     public static Services create(PhienVongDoiDichVu sessionLifecycle) {
         Objects.requireNonNull(sessionLifecycle, "sessionLifecycle");
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy();
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        JdbcKiemToanRepository audit = new JdbcKiemToanRepository(
-                connections, SqlConnection::getConnection);
-        PhanQuyenDichVu authorization = new PhanQuyenDichVu(
+        JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(
+                nguonKetNoi, SqlConnection::getConnection);
+        PhanQuyenDichVu phanQuyen = new PhanQuyenDichVu(
                 sessionLifecycle,
-                new NhanVienRepository(connections),
-                new HeThongRepository(connections));
+                new NhanVienRepository(nguonKetNoi),
+                new HeThongRepository(nguonKetNoi));
         return new Services(
                 new GetBacSiHangDoiHandler(
-                        new TiepDonHangDoiRepository(connections), authorization, audit),
+                        new TiepDonHangDoiRepository(nguonKetNoi), phanQuyen, kiemToan),
                 new GetBenhNhanTienSuHandler(
-                        new TienSuBenhRepository(connections), authorization, audit),
-                new DocBenhAnDienTuHandler(PhieuInLamSangRepository::loadScopedMedicalRecord, authorization, audit));
+                        new TienSuBenhRepository(nguonKetNoi), phanQuyen, kiemToan),
+                new DocBenhAnDienTuHandler(PhieuInLamSangRepository::loadScopedMedicalRecord, phanQuyen, kiemToan));
     }
 
     public record Services(

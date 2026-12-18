@@ -12,42 +12,42 @@ class KhamBenhPhimTatCheTest {
 
     @Test
     void headlessModeUsesControlMaskWithoutCallingPlatformProvider() {
-        int shortcutMask = KhamBenhDesktop.resolveShortcutMask(true,
+        int phimTatChe = KhamBenhManHinh.resolveShortcutMask(true,
                 () -> {
                     throw new AssertionError("platform provider should not be called");
                 });
 
-        assertEquals(InputEvent.CTRL_DOWN_MASK, shortcutMask);
+        assertEquals(InputEvent.CTRL_DOWN_MASK, phimTatChe);
     }
 
     @Test
     void nonHeadlessModeUsesPlatformMask() {
-        int platformMask = InputEvent.META_DOWN_MASK;
+        int nenTangChe = InputEvent.META_DOWN_MASK;
 
-        int shortcutMask = KhamBenhDesktop.resolveShortcutMask(false, () -> platformMask);
+        int phimTatChe = KhamBenhManHinh.resolveShortcutMask(false, () -> nenTangChe);
 
-        assertEquals(platformMask, shortcutMask);
+        assertEquals(nenTangChe, phimTatChe);
     }
 
     @Test
     void runtimeExceptionUsesControlMaskFallback() {
-        int shortcutMask = KhamBenhDesktop.resolveShortcutMask(false,
+        int phimTatChe = KhamBenhManHinh.resolveShortcutMask(false,
                 () -> {
                     throw new IllegalStateException("synthetic platform failure");
                 });
 
-        assertEquals(InputEvent.CTRL_DOWN_MASK, shortcutMask);
+        assertEquals(InputEvent.CTRL_DOWN_MASK, phimTatChe);
     }
 
     @Test
     void errorFromPlatformProviderPropagatesUnchanged() {
-        AssertionError expectedFailure = new AssertionError("synthetic fatal platform failure");
+        AssertionError mongDoiThatBai = new AssertionError("synthetic fatal platform failure");
 
-        AssertionError actualFailure = assertThrows(AssertionError.class,
-                () -> KhamBenhDesktop.resolveShortcutMask(false, () -> {
-                    throw expectedFailure;
+        AssertionError thucTeThatBai = assertThrows(AssertionError.class,
+                () -> KhamBenhManHinh.resolveShortcutMask(false, () -> {
+                    throw mongDoiThatBai;
                 }));
 
-        assertSame(expectedFailure, actualFailure);
+        assertSame(mongDoiThatBai, thucTeThatBai);
     }
 }

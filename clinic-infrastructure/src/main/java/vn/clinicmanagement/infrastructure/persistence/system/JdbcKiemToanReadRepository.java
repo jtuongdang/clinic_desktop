@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.system;
 
-import vn.clinicmanagement.application.audit.KiemToanNhatKyDuLieu;
-import vn.clinicmanagement.application.audit.KiemToanReadConnection;
+import vn.clinicmanagement.application.audit.get.KiemToanNhatKyDTO;
+import vn.clinicmanagement.application.audit.get.KiemToanReadConnection;
 import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
 
 import java.sql.Connection;
@@ -23,18 +23,18 @@ public final class JdbcKiemToanReadRepository implements KiemToanReadConnection 
         Connection get() throws SQLException;
     }
 
-    private final ConnectionSupplier connectionSupplier;
+    private final ConnectionSupplier ketNoiNhaCungCapThanhVien;
 
     public JdbcKiemToanReadRepository() {
         this(SqlConnection::getConnection);
     }
 
     public JdbcKiemToanReadRepository(ConnectionSupplier connectionSupplier) {
-        this.connectionSupplier = connectionSupplier != null ? connectionSupplier : SqlConnection::getConnection;
+        this.ketNoiNhaCungCapThanhVien = connectionSupplier != null ? connectionSupplier : SqlConnection::getConnection;
     }
 
     @Override
-    public List<KiemToanNhatKyDuLieu> findAuditLogs(
+    public List<KiemToanNhatKyDTO> timNhatKyKiemToan(
             String actor,
             String resourceType,
             String actionCode,
@@ -42,8 +42,8 @@ public final class JdbcKiemToanReadRepository implements KiemToanReadConnection 
             LocalDateTime toTime,
             int page,
             int size) {
-        int safePage = Math.max(0, page);
-        int safeSize = Math.max(1, Math.min(500, size));
+        int hopLeTuoiBenhNhan = Math.max(0, page);
+        int kichThuocHopLe = Math.max(1, Math.min(500, size));
 
         StringBuilder sql = new StringBuilder(
                 "SELECT nk.id, "
@@ -58,11 +58,11 @@ public final class JdbcKiemToanReadRepository implements KiemToanReadConnection 
 
         List<Object> params = new ArrayList<>();
         if (actor != null && !actor.isBlank()) {
-            String like = "%" + actor.trim() + "%";
+            String giong = "%" + actor.trim() + "%";
             sql.append("AND (nv.username LIKE ? OR nv.maNhanVien LIKE ? OR CONCAT(nv.ho, ' ', nv.ten) LIKE ? OR CAST(nk.maNhanVien AS VARCHAR(20)) = ?) ");
-            params.add(like);
-            params.add(like);
-            params.add(like);
+            params.add(giong);
+            params.add(giong);
+            params.add(giong);
             params.add(actor.trim());
         }
         if (resourceType != null && !resourceType.isBlank()) {
@@ -70,13 +70,13 @@ public final class JdbcKiemToanReadRepository implements KiemToanReadConnection 
             params.add(resourceType.trim());
         }
         if (actionCode != null && !actionCode.isBlank()) {
-            String code = actionCode.trim();
-            if (code.contains("%")) {
+            String ma = actionCode.trim();
+            if (ma.contains("%")) {
                 sql.append("AND nk.hanhDong LIKE ? ");
             } else {
                 sql.append("AND nk.hanhDong = ? ");
             }
-            params.add(code);
+            params.add(ma);
         }
         if (fromTime != null) {
             sql.append("AND nk.thoiGian >= ? ");
@@ -87,35 +87,35 @@ public final class JdbcKiemToanReadRepository implements KiemToanReadConnection 
             params.add(Timestamp.valueOf(toTime));
         }
         sql.append("ORDER BY nk.id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY");
-        params.add(safePage * safeSize);
-        params.add(safeSize);
+        params.add(hopLeTuoiBenhNhan * kichThuocHopLe);
+        params.add(kichThuocHopLe);
 
-        List<KiemToanNhatKyDuLieu> results = new ArrayList<>();
-        try (Connection conn = connectionSupplier.get();
-             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+        List<KiemToanNhatKyDTO> cacKetQua = new ArrayList<>();
+        try (Connection ketNoi = ketNoiNhaCungCapThanhVien.get();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql.toString())) {
             for (int i = 0; i < params.size(); i++) {
-                ps.setObject(i + 1, params.get(i));
+                lenhTruyVan.setObject(i + 1, params.get(i));
             }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Timestamp ts = rs.getTimestamp("thoiGian");
-                    results.add(new KiemToanNhatKyDuLieu(
-                            rs.getLong("id"),
-                            rs.getString("actorName"),
-                            rs.getString("maVaiTroCode"),
-                            rs.getString("loaiDoiTuong"),
-                            rs.getString("hanhDong"),
-                            rs.getString("maDoiTuong"),
-                            rs.getString("detailsText"),
-                            rs.getString("ipOrWorkstation"),
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    Timestamp ts = ketQuaTruyVan.getTimestamp("thoiGian");
+                    cacKetQua.add(new KiemToanNhatKyDTO(
+                            ketQuaTruyVan.getLong("id"),
+                            ketQuaTruyVan.getString("actorName"),
+                            ketQuaTruyVan.getString("maVaiTroCode"),
+                            ketQuaTruyVan.getString("loaiDoiTuong"),
+                            ketQuaTruyVan.getString("hanhDong"),
+                            ketQuaTruyVan.getString("maDoiTuong"),
+                            ketQuaTruyVan.getString("detailsText"),
+                            ketQuaTruyVan.getString("ipOrWorkstation"),
                             ts != null ? ts.toLocalDateTime() : LocalDateTime.now(),
-                            rs.getString("correlationId")
+                            ketQuaTruyVan.getString("correlationId")
                     ).withMaskedSecrets());
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể đọc nhật ký giám sát hệ thống.", ex);
         }
-        return results;
+        return cacKetQua;
     }
 }

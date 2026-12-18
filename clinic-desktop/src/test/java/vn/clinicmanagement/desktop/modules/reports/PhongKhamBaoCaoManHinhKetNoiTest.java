@@ -28,22 +28,22 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
     @Test
     @DisplayName("ReportCompositionRoot builds services cleanly")
     void reportCompositionRootAssemblesCleanly() {
-        BaoCaoCompositionRoot.Services services = BaoCaoCompositionRoot.createDefault();
-        assertNotNull(services);
-        assertNotNull(services.getVisitStatisticsHandler());
-        assertNotNull(services.getRevenueReportHandler());
-        assertNotNull(services.getInventoryReportHandler());
+        BaoCaoCompositionRoot.Services cacDichVu = BaoCaoCompositionRoot.createDefault();
+        assertNotNull(cacDichVu);
+        assertNotNull(cacDichVu.getVisitStatisticsHandler());
+        assertNotNull(cacDichVu.getRevenueReportHandler());
+        assertNotNull(cacDichVu.getInventoryReportHandler());
     }
 
     @Test
     @DisplayName("Zero occurrences of static hardcoded string 1,240 in ClinicReportPanel")
     void verifyZeroHardcodedSampleData() {
-        PhongKhamBaoCaoDesktop panel = new PhongKhamBaoCaoDesktop();
-        assertEquals(0, panel.getTableModel().getRowCount());
+        BaoCaoThongKeManHinh bangDieuKhien = new BaoCaoThongKeManHinh();
+        assertEquals(0, bangDieuKhien.getTableModel().getRowCount());
 
-        for (int r = 0; r < panel.getTableModel().getRowCount(); r++) {
-            for (int c = 0; c < panel.getTableModel().getColumnCount(); c++) {
-                Object val = panel.getTableModel().getValueAt(r, c);
+        for (int r = 0; r < bangDieuKhien.getTableModel().getRowCount(); r++) {
+            for (int c = 0; c < bangDieuKhien.getTableModel().getColumnCount(); c++) {
+                Object val = bangDieuKhien.getTableModel().getValueAt(r, c);
                 if (val != null) {
                     assertFalse(val.toString().contains("1,240"), "Should not contain hardcoded sample data 1,240");
                 }
@@ -63,36 +63,36 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
         lk.setThoiGianTiepNhan(LocalDateTime.of(2026, 10, 15, 9, 0));
         lk.setTrangThai(TrangThaiLuotKham.HOAN_THANH);
 
-        GetLuotKhamThongKeHandler visitHandler = new GetLuotKhamThongKeHandler((f, t, fa, d) -> List.of(lk));
-        GetDoanhThuBaoCaoHandler revenueHandler = new GetDoanhThuBaoCaoHandler((f, t, fa, d) -> List.of());
-        GetKhoBaoCaoHandler inventoryHandler = new GetKhoBaoCaoHandler(new vn.clinicmanagement.application.reports.IKhoBaoCaoDuLieuNguon() {
+        GetLuotKhamThongKeHandler boXuLyLuotKham = new GetLuotKhamThongKeHandler((f, t, fa, d) -> List.of(lk));
+        GetDoanhThuBaoCaoHandler boXuLyDoanhThu = new GetDoanhThuBaoCaoHandler((f, t, fa, d) -> List.of());
+        GetKhoBaoCaoHandler boXuLyTonKho = new GetKhoBaoCaoHandler(new vn.clinicmanagement.application.reports.ports.IKhoBaoCaoDuLieuNguon() {
             @Override public List<vn.clinicmanagement.domain.inventory.TonKho> getBatches(Integer warehouseId) { return List.of(); }
             @Override public vn.clinicmanagement.domain.inventory.MatHang getItemById(int itemId) { return null; }
             @Override public List<vn.clinicmanagement.domain.inventory.MatHang> getAllItems() { return List.of(); }
         });
 
-        BaoCaoCompositionRoot.Services services = BaoCaoCompositionRoot.create(visitHandler, revenueHandler, inventoryHandler);
+        BaoCaoCompositionRoot.Services cacDichVu = BaoCaoCompositionRoot.create(boXuLyLuotKham, boXuLyDoanhThu, boXuLyTonKho);
 
-        PhongKhamBaoCaoDesktop[] panelHolder = new PhongKhamBaoCaoDesktop[1];
+        BaoCaoThongKeManHinh[] bangDieuKhienBoChua = new BaoCaoThongKeManHinh[1];
         SwingUtilities.invokeAndWait(() -> {
-            panelHolder[0] = new PhongKhamBaoCaoDesktop(services);
-            panelHolder[0].getCboReportType().setSelectedIndex(0);
-            panelHolder[0].getTxtFromDate().setText("01/10/2026");
-            panelHolder[0].getTxtToDate().setText("30/10/2026");
+            bangDieuKhienBoChua[0] = new BaoCaoThongKeManHinh(cacDichVu);
+            bangDieuKhienBoChua[0].getCboReportType().setSelectedIndex(0);
+            bangDieuKhienBoChua[0].getTxtFromDate().setText("01/10/2026");
+            bangDieuKhienBoChua[0].getTxtToDate().setText("30/10/2026");
         });
 
-        CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch chotDongBo = new CountDownLatch(1);
         SwingUtilities.invokeLater(() -> {
-            panelHolder[0].executeReportQuery();
-            Timer timer = new Timer(300, e -> latch.countDown());
-            timer.setRepeats(false);
-            timer.start();
+            bangDieuKhienBoChua[0].executeReportQuery();
+            Timer boDemGio = new Timer(300, e -> chotDongBo.countDown());
+            boDemGio.setRepeats(false);
+            boDemGio.start();
         });
 
-        assertTrue(latch.await(3, TimeUnit.SECONDS));
-        assertTrue(panelHolder[0].getTableModel().getRowCount() >= 1);
-        assertEquals("1", panelHolder[0].getTableModel().getValueAt(0, 0));
-        assertEquals("Lượt", panelHolder[0].getTableModel().getValueAt(0, 2));
+        assertTrue(chotDongBo.await(3, TimeUnit.SECONDS));
+        assertTrue(bangDieuKhienBoChua[0].getTableModel().getRowCount() >= 1);
+        assertEquals("1", bangDieuKhienBoChua[0].getTableModel().getValueAt(0, 0));
+        assertEquals("Lượt", bangDieuKhienBoChua[0].getTableModel().getValueAt(0, 2));
     }
 
     @Test
@@ -109,75 +109,75 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
         hd.setTrangThai(TrangThaiHoaDon.DA_THANH_TOAN);
         hd.setNgayLap(LocalDateTime.of(2026, 10, 15, 10, 0));
 
-        GetLuotKhamThongKeHandler visitHandler = new GetLuotKhamThongKeHandler((f, t, fa, d) -> List.of());
-        GetDoanhThuBaoCaoHandler revenueHandler = new GetDoanhThuBaoCaoHandler((f, t, fa, d) -> List.of(hd));
-        GetKhoBaoCaoHandler inventoryHandler = new GetKhoBaoCaoHandler(new vn.clinicmanagement.application.reports.IKhoBaoCaoDuLieuNguon() {
+        GetLuotKhamThongKeHandler boXuLyLuotKham = new GetLuotKhamThongKeHandler((f, t, fa, d) -> List.of());
+        GetDoanhThuBaoCaoHandler boXuLyDoanhThu = new GetDoanhThuBaoCaoHandler((f, t, fa, d) -> List.of(hd));
+        GetKhoBaoCaoHandler boXuLyTonKho = new GetKhoBaoCaoHandler(new vn.clinicmanagement.application.reports.ports.IKhoBaoCaoDuLieuNguon() {
             @Override public List<vn.clinicmanagement.domain.inventory.TonKho> getBatches(Integer warehouseId) { return List.of(); }
             @Override public vn.clinicmanagement.domain.inventory.MatHang getItemById(int itemId) { return null; }
             @Override public List<vn.clinicmanagement.domain.inventory.MatHang> getAllItems() { return List.of(); }
         });
 
-        BaoCaoCompositionRoot.Services services = BaoCaoCompositionRoot.create(visitHandler, revenueHandler, inventoryHandler);
+        BaoCaoCompositionRoot.Services cacDichVu = BaoCaoCompositionRoot.create(boXuLyLuotKham, boXuLyDoanhThu, boXuLyTonKho);
 
-        PhongKhamBaoCaoDesktop[] panelHolder = new PhongKhamBaoCaoDesktop[1];
+        BaoCaoThongKeManHinh[] bangDieuKhienBoChua = new BaoCaoThongKeManHinh[1];
         SwingUtilities.invokeAndWait(() -> {
-            panelHolder[0] = new PhongKhamBaoCaoDesktop(services);
-            panelHolder[0].getCboReportType().setSelectedIndex(1);
-            panelHolder[0].getTxtFromDate().setText("01/10/2026");
-            panelHolder[0].getTxtToDate().setText("30/10/2026");
+            bangDieuKhienBoChua[0] = new BaoCaoThongKeManHinh(cacDichVu);
+            bangDieuKhienBoChua[0].getCboReportType().setSelectedIndex(1);
+            bangDieuKhienBoChua[0].getTxtFromDate().setText("01/10/2026");
+            bangDieuKhienBoChua[0].getTxtToDate().setText("30/10/2026");
         });
 
-        CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch chotDongBo = new CountDownLatch(1);
         SwingUtilities.invokeLater(() -> {
-            panelHolder[0].executeReportQuery();
-            Timer timer = new Timer(300, e -> latch.countDown());
-            timer.setRepeats(false);
-            timer.start();
+            bangDieuKhienBoChua[0].executeReportQuery();
+            Timer boDemGio = new Timer(300, e -> chotDongBo.countDown());
+            boDemGio.setRepeats(false);
+            boDemGio.start();
         });
 
-        assertTrue(latch.await(3, TimeUnit.SECONDS));
-        assertTrue(panelHolder[0].getTableModel().getRowCount() >= 1);
-        assertEquals("1", panelHolder[0].getTableModel().getValueAt(0, 0));
-        assertEquals("VNĐ", panelHolder[0].getTableModel().getValueAt(0, 2));
+        assertTrue(chotDongBo.await(3, TimeUnit.SECONDS));
+        assertTrue(bangDieuKhienBoChua[0].getTableModel().getRowCount() >= 1);
+        assertEquals("1", bangDieuKhienBoChua[0].getTableModel().getValueAt(0, 0));
+        assertEquals("VNĐ", bangDieuKhienBoChua[0].getTableModel().getValueAt(0, 2));
     }
 
     @Test
     @DisplayName("CSV follows the filtered and sorted view and uses the shared escaping")
     void exportReportToCsvWritesCorrectData() throws Exception {
-        var directory = java.nio.file.Files.createTempDirectory("clinic_report_test_");
-        var file = directory.resolve("report.csv");
+        var thuMuc = java.nio.file.Files.createTempDirectory("clinic_report_test_");
+        var tep = thuMuc.resolve("report.csv");
         try {
             SwingUtilities.invokeAndWait(() -> {
-                var panel = new PhongKhamBaoCaoDesktop();
-                var model = panel.getTableModel();
-                model.addRow(new Object[]{"1", "Ca khám B", "Lượt", "10", "15", "+50.0%", "Ghi chú B"});
-                model.addRow(new Object[]{"2", "Ca khám A", "Lượt", "5", "5", "0%", "Ghi chú A"});
-                model.addRow(new Object[]{"3", "Doanh thu", "VNĐ", "0", "0", "0%", ""});
-                panel.getReportUi().keyword.setText("Ca khám");
-                panel.getReportTable().getRowSorter().toggleSortOrder(1);
-                assertDoesNotThrow(() -> panel.exportReportToCsv(file.toFile()));
+                var bangDieuKhien = new BaoCaoThongKeManHinh();
+                var moHinh = bangDieuKhien.getTableModel();
+                moHinh.addRow(new Object[]{"1", "Ca khám B", "Lượt", "10", "15", "+50.0%", "Ghi chú B"});
+                moHinh.addRow(new Object[]{"2", "Ca khám A", "Lượt", "5", "5", "0%", "Ghi chú A"});
+                moHinh.addRow(new Object[]{"3", "Doanh thu", "VNĐ", "0", "0", "0%", ""});
+                bangDieuKhien.getReportUi().tuKhoaThanhVien.setText("Ca khám");
+                bangDieuKhien.getReportTable().getRowSorter().toggleSortOrder(1);
+                assertDoesNotThrow(() -> bangDieuKhien.exportReportToCsv(tep.toFile()));
             });
-            String csv = java.nio.file.Files.readString(file);
+            String csv = java.nio.file.Files.readString(tep);
             assertTrue(csv.startsWith("\ufeff\"STT\",\"Chỉ Tiêu / Hạng Mục\""));
             assertTrue(csv.indexOf("Ca khám A") >= 0 && csv.indexOf("Ca khám A") < csv.indexOf("Ca khám B"));
             assertTrue(csv.contains("\"'+50.0%\""));
             assertFalse(csv.contains("Doanh thu"));
         } finally {
-            java.nio.file.Files.deleteIfExists(file);
-            java.nio.file.Files.delete(directory);
+            java.nio.file.Files.deleteIfExists(tep);
+            java.nio.file.Files.delete(thuMuc);
         }
     }
 
     @Test
     @DisplayName("Export and Print buttons invoke safely in headless mode")
     void exportAndPrintButtonsInvokeSafely() {
-        PhongKhamBaoCaoDesktop panel = new PhongKhamBaoCaoDesktop();
-        assertNotNull(panel.getBtnExport());
-        assertNotNull(panel.getBtnPrint());
+        BaoCaoThongKeManHinh bangDieuKhien = new BaoCaoThongKeManHinh();
+        assertNotNull(bangDieuKhien.getBtnExport());
+        assertNotNull(bangDieuKhien.getBtnPrint());
 
-        assertDoesNotThrow(() -> panel.getBtnExport().doClick());
-        assertDoesNotThrow(() -> panel.getBtnPrint().doClick());
-        assertDoesNotThrow(panel::exportReport);
-        assertDoesNotThrow(panel::printReport);
+        assertDoesNotThrow(() -> bangDieuKhien.getBtnExport().doClick());
+        assertDoesNotThrow(() -> bangDieuKhien.getBtnPrint().doClick());
+        assertDoesNotThrow(bangDieuKhien::exportReport);
+        assertDoesNotThrow(bangDieuKhien::printReport);
     }
 }

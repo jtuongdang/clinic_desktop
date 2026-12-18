@@ -29,14 +29,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class DevUiInspector {
 
-    private static final String APP_PACKAGE_PREFIX = "vn.clinicmanagement.";
-    private static final AtomicBoolean INSTALLED = new AtomicBoolean(false);
+    private static final String TIEN_TO_GOI_UNG_DUNG = "vn.clinicmanagement.";
+    private static final AtomicBoolean DA_CAI_DAT = new AtomicBoolean(false);
 
-    private static boolean active = false;
-    private static RootPaneContainer activeContainer;
-    private static Component previousGlassPane;
-    private static boolean previousGlassPaneVisible;
-    private static InspectorOverlay activeOverlay;
+    private static boolean hoatDongThanhVien = false;
+    private static RootPaneContainer khungChuaHoatDong;
+    private static Component lopPhuTruoc;
+    private static boolean lopPhuTruocHienThi;
+    private static InspectorOverlay cmpCongCuPhatTrienGiaoDienKiemTraHoatDongLopPhu;
 
     private DevUiInspector() {}
 
@@ -89,14 +89,14 @@ public final class DevUiInspector {
         if (GraphicsEnvironment.isHeadless()) {
             return;
         }
-        if (!INSTALLED.compareAndSet(false, true)) {
+        if (!DA_CAI_DAT.compareAndSet(false, true)) {
             return;
         }
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(event -> {
             if (event.getID() != KeyEvent.KEY_PRESSED) {
                 return false;
             }
-            if (active && event.getKeyCode() == KeyEvent.VK_ESCAPE) {
+            if (hoatDongThanhVien && event.getKeyCode() == KeyEvent.VK_ESCAPE) {
                 deactivate();
                 return true;
             }
@@ -110,19 +110,19 @@ public final class DevUiInspector {
 
     // Kiểm tra xem có phải bật tắt phím tắt
     static boolean isToggleShortcut(KeyEvent event) {
-        int code = event.getKeyCode();
-        if (code == KeyEvent.VK_F12 && !event.isAltDown() && !event.isControlDown() && !event.isMetaDown()) {
+        int ma = event.getKeyCode();
+        if (ma == KeyEvent.VK_F12 && !event.isAltDown() && !event.isControlDown() && !event.isMetaDown()) {
             return true;
         }
-        boolean ctrlOrMeta = event.isControlDown() || event.isMetaDown();
-        return code == KeyEvent.VK_I && ctrlOrMeta && event.isShiftDown() && !event.isAltDown();
+        boolean dangGiuCtrlHoacMeta = event.isControlDown() || event.isMetaDown();
+        return ma == KeyEvent.VK_I && dangGiuCtrlHoacMeta && event.isShiftDown() && !event.isAltDown();
     }
 
     /**
      * Bật/tắt chế độ soi trên cửa sổ đang focus.
      */
     public static void toggle() {
-        if (active) {
+        if (hoatDongThanhVien) {
             deactivate();
         } else {
             activateOnActiveWindow();
@@ -131,45 +131,45 @@ public final class DevUiInspector {
 
     // Kiểm tra xem có phải đang hoạt động
     public static boolean isActive() {
-        return active;
+        return hoatDongThanhVien;
     }
 
     // Bật chế độ khi đang hoạt động cửa sổ
     private static void activateOnActiveWindow() {
-        Window window = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
-        if (!(window instanceof RootPaneContainer container)) {
+        Window cuaSo = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+        if (!(cuaSo instanceof RootPaneContainer khungChua)) {
             return;
         }
         deactivate();
 
-        activeContainer = container;
-        previousGlassPane = container.getGlassPane();
-        previousGlassPaneVisible = previousGlassPane != null && previousGlassPane.isVisible();
+        khungChuaHoatDong = khungChua;
+        lopPhuTruoc = khungChua.getGlassPane();
+        lopPhuTruocHienThi = lopPhuTruoc != null && lopPhuTruoc.isVisible();
 
-        activeOverlay = new InspectorOverlay(container);
-        container.setGlassPane(activeOverlay);
-        activeOverlay.setVisible(true);
-        active = true;
+        cmpCongCuPhatTrienGiaoDienKiemTraHoatDongLopPhu = new InspectorOverlay(khungChua);
+        khungChua.setGlassPane(cmpCongCuPhatTrienGiaoDienKiemTraHoatDongLopPhu);
+        cmpCongCuPhatTrienGiaoDienKiemTraHoatDongLopPhu.setVisible(true);
+        hoatDongThanhVien = true;
     }
 
     // Tắt chế độ
     public static void deactivate() {
-        if (!active) {
+        if (!hoatDongThanhVien) {
             return;
         }
-        active = false;
-        if (activeContainer != null) {
-            if (previousGlassPane != null) {
-                activeContainer.setGlassPane(previousGlassPane);
-                previousGlassPane.setVisible(previousGlassPaneVisible);
-            } else if (activeOverlay != null) {
-                activeOverlay.setVisible(false);
+        hoatDongThanhVien = false;
+        if (khungChuaHoatDong != null) {
+            if (lopPhuTruoc != null) {
+                khungChuaHoatDong.setGlassPane(lopPhuTruoc);
+                lopPhuTruoc.setVisible(lopPhuTruocHienThi);
+            } else if (cmpCongCuPhatTrienGiaoDienKiemTraHoatDongLopPhu != null) {
+                cmpCongCuPhatTrienGiaoDienKiemTraHoatDongLopPhu.setVisible(false);
             }
         }
-        activeContainer = null;
-        previousGlassPane = null;
-        previousGlassPaneVisible = false;
-        activeOverlay = null;
+        khungChuaHoatDong = null;
+        lopPhuTruoc = null;
+        lopPhuTruocHienThi = false;
+        cmpCongCuPhatTrienGiaoDienKiemTraHoatDongLopPhu = null;
     }
 
     /**
@@ -183,75 +183,75 @@ public final class DevUiInspector {
             );
         }
 
-        List<String> appAncestors = new ArrayList<>();
-        List<Component> appAncestorInstances = new ArrayList<>();
-        List<String> fullHierarchy = new ArrayList<>();
-        String nearestOwnerClass = null;
+        List<String> ungDungCacToTien = new ArrayList<>();
+        List<Component> ungDungToTienCacTheHien = new ArrayList<>();
+        List<String> dayDuPhanCap = new ArrayList<>();
+        String lopChuGanNhat = null;
 
-        Component current = target;
-        while (current != null) {
-            String rawClassName = current.getClass().getName();
-            String topLevelClass = toTopLevelClassName(rawClassName);
-            fullHierarchy.add(buildHierarchyLabel(current, rawClassName));
+        Component hienTai = target;
+        while (hienTai != null) {
+            String thoTenLop = hienTai.getClass().getName();
+            String lopCapCaoNhat = toTopLevelClassName(thoTenLop);
+            dayDuPhanCap.add(buildHierarchyLabel(hienTai, thoTenLop));
 
-            if (topLevelClass.startsWith(APP_PACKAGE_PREFIX)) {
-                if (nearestOwnerClass == null) {
-                    nearestOwnerClass = topLevelClass;
+            if (lopCapCaoNhat.startsWith(TIEN_TO_GOI_UNG_DUNG)) {
+                if (lopChuGanNhat == null) {
+                    lopChuGanNhat = lopCapCaoNhat;
                 }
-                if (!appAncestors.contains(topLevelClass)) {
-                    appAncestors.add(topLevelClass);
-                    appAncestorInstances.add(current);
+                if (!ungDungCacToTien.contains(lopCapCaoNhat)) {
+                    ungDungCacToTien.add(lopCapCaoNhat);
+                    ungDungToTienCacTheHien.add(hienTai);
                 }
             }
-            current = current.getParent();
+            hienTai = hienTai.getParent();
         }
 
-        List<String> listenerOwners = extractListenerOwners(target);
-        if (nearestOwnerClass == null && !listenerOwners.isEmpty()) {
-            nearestOwnerClass = listenerOwners.get(0);
+        List<String> boLangNgheCacChuSoHuu = extractListenerOwners(target);
+        if (lopChuGanNhat == null && !boLangNgheCacChuSoHuu.isEmpty()) {
+            lopChuGanNhat = boLangNgheCacChuSoHuu.get(0);
         }
 
         // Dùng reflection tìm tên biến (field) giữ component này trong các màn hình cha
-        FieldMatch fieldMatch = findHoldingField(target, appAncestorInstances);
-        String fieldName = fieldMatch != null ? fieldMatch.fieldName() : "";
-        if (fieldMatch != null && fieldMatch.ownerClassName().startsWith(APP_PACKAGE_PREFIX)) {
-            nearestOwnerClass = fieldMatch.ownerClassName();
+        FieldMatch truongKetQuaKhop = findHoldingField(target, ungDungToTienCacTheHien);
+        String tenTruong = truongKetQuaKhop != null ? truongKetQuaKhop.fieldName() : "";
+        if (truongKetQuaKhop != null && truongKetQuaKhop.ownerClassName().startsWith(TIEN_TO_GOI_UNG_DUNG)) {
+            lopChuGanNhat = truongKetQuaKhop.ownerClassName();
         }
 
-        String simpleFileName = nearestOwnerClass != null
-                ? simpleClassName(nearestOwnerClass) + ".java"
+        String donGianTenTep = lopChuGanNhat != null
+                ? simpleClassName(lopChuGanNhat) + ".java"
                 : simpleClassName(toTopLevelClassName(target.getClass().getName())) + ".java";
-        String sourceRelativePath = nearestOwnerClass != null
-                ? toSourceRelativePath(nearestOwnerClass)
+        String duongDanTuongDoiMaNguon = lopChuGanNhat != null
+                ? toSourceRelativePath(lopChuGanNhat)
                 : "";
-        String componentText = extractText(target);
-        String componentName = target.getName() != null ? target.getName() : "";
+        String vanBanThanhPhan = extractText(target);
+        String tenThanhPhan = target.getName() != null ? target.getName() : "";
 
         // Tìm đúng số dòng trong file .java (cả màn hình chính và các class gắn listener)
         List<SourceMatch> matches = findSourceMatches(
-                nearestOwnerClass, listenerOwners, appAncestors, fieldName, componentText, componentName);
-        int primaryLine = matches.isEmpty() ? -1 : matches.get(0).lineNumber();
+                lopChuGanNhat, boLangNgheCacChuSoHuu, ungDungCacToTien, tenTruong, vanBanThanhPhan, tenThanhPhan);
+        int chinhDongChiTiet = matches.isEmpty() ? -1 : matches.get(0).lineNumber();
         if (!matches.isEmpty()) {
-            SourceMatch primary = matches.get(0);
-            simpleFileName = primary.fileName();
-            sourceRelativePath = primary.relativePath();
+            SourceMatch chinh = matches.get(0);
+            donGianTenTep = chinh.fileName();
+            duongDanTuongDoiMaNguon = chinh.relativePath();
         }
 
         return new InspectionResult(
-                simpleFileName,
-                sourceRelativePath,
-                nearestOwnerClass != null ? nearestOwnerClass : target.getClass().getName(),
-                fieldName,
-                primaryLine,
+                donGianTenTep,
+                duongDanTuongDoiMaNguon,
+                lopChuGanNhat != null ? lopChuGanNhat : target.getClass().getName(),
+                tenTruong,
+                chinhDongChiTiet,
                 target.getClass().getSimpleName().isEmpty()
                         ? target.getClass().getName()
                         : target.getClass().getSimpleName(),
-                componentText,
-                componentName,
+                vanBanThanhPhan,
+                tenThanhPhan,
                 matches,
-                listenerOwners,
-                appAncestors,
-                fullHierarchy
+                boLangNgheCacChuSoHuu,
+                ungDungCacToTien,
+                dayDuPhanCap
         );
     }
 
@@ -259,20 +259,20 @@ public final class DevUiInspector {
 
     // Tìm holding ô nhập
     private static FieldMatch findHoldingField(Component target, List<Component> appAncestorInstances) {
-        for (Component ancestor : appAncestorInstances) {
-            if (ancestor == target) {
+        for (Component toTien : appAncestorInstances) {
+            if (toTien == target) {
                 continue;
             }
-            Class<?> cls = ancestor.getClass();
-            while (cls != null && toTopLevelClassName(cls.getName()).startsWith(APP_PACKAGE_PREFIX)) {
-                for (Field field : cls.getDeclaredFields()) {
-                    if (!Component.class.isAssignableFrom(field.getType()) && field.getType() != Object.class) {
+            Class<?> cls = toTien.getClass();
+            while (cls != null && toTopLevelClassName(cls.getName()).startsWith(TIEN_TO_GOI_UNG_DUNG)) {
+                for (Field truong : cls.getDeclaredFields()) {
+                    if (!Component.class.isAssignableFrom(truong.getType()) && truong.getType() != Object.class) {
                         continue;
                     }
                     try {
-                        field.setAccessible(true);
-                        if (field.get(ancestor) == target) {
-                            return new FieldMatch(toTopLevelClassName(cls.getName()), field.getName());
+                        truong.setAccessible(true);
+                        if (truong.get(toTien) == target) {
+                            return new FieldMatch(toTopLevelClassName(cls.getName()), truong.getName());
                         }
                     } catch (Exception ignored) {
                     }
@@ -291,33 +291,33 @@ public final class DevUiInspector {
             String fieldName,
             String componentText,
             String componentName) {
-        Set<String> candidateClasses = new LinkedHashSet<>();
-        if (primaryOwnerClass != null && primaryOwnerClass.startsWith(APP_PACKAGE_PREFIX)) {
-            candidateClasses.add(primaryOwnerClass);
+        Set<String> cacLopUngVien = new LinkedHashSet<>();
+        if (primaryOwnerClass != null && primaryOwnerClass.startsWith(TIEN_TO_GOI_UNG_DUNG)) {
+            cacLopUngVien.add(primaryOwnerClass);
         }
-        candidateClasses.addAll(listenerOwners);
-        candidateClasses.addAll(appAncestors);
+        cacLopUngVien.addAll(listenerOwners);
+        cacLopUngVien.addAll(appAncestors);
 
-        List<SourceMatch> actionMatches = new ArrayList<>();
-        List<SourceMatch> textMatches = new ArrayList<>();
-        List<SourceMatch> fieldMatches = new ArrayList<>();
+        List<SourceMatch> hanhDongCacKetQuaKhop = new ArrayList<>();
+        List<SourceMatch> vanBanCacKetQuaKhop = new ArrayList<>();
+        List<SourceMatch> truongCacKetQuaKhop = new ArrayList<>();
 
-        for (String cls : candidateClasses) {
-            String relPath = toSourceRelativePath(cls);
-            Path resolved = resolveSourceFile(relPath);
-            if (resolved == null) {
+        for (String cls : cacLopUngVien) {
+            String duongDanQuanHe = toSourceRelativePath(cls);
+            Path daXacDinh = resolveSourceFile(duongDanQuanHe);
+            if (daXacDinh == null) {
                 continue;
             }
-            String fileName = simpleClassName(cls) + ".java";
-            scanSourceFile(resolved, fileName, relPath, fieldName, componentText, componentName,
-                    actionMatches, textMatches, fieldMatches);
+            String tenTep = simpleClassName(cls) + ".java";
+            scanSourceFile(daXacDinh, tenTep, duongDanQuanHe, fieldName, componentText, componentName,
+                    hanhDongCacKetQuaKhop, vanBanCacKetQuaKhop, truongCacKetQuaKhop);
         }
 
-        List<SourceMatch> ordered = new ArrayList<>();
-        ordered.addAll(actionMatches);
-        ordered.addAll(textMatches);
-        ordered.addAll(fieldMatches);
-        return ordered;
+        List<SourceMatch> daChiDinh = new ArrayList<>();
+        daChiDinh.addAll(hanhDongCacKetQuaKhop);
+        daChiDinh.addAll(vanBanCacKetQuaKhop);
+        daChiDinh.addAll(truongCacKetQuaKhop);
+        return daChiDinh;
     }
 
     // Xử lý scan mã nguồn tệp tin
@@ -331,36 +331,36 @@ public final class DevUiInspector {
             List<SourceMatch> actionMatches,
             List<SourceMatch> textMatches,
             List<SourceMatch> fieldMatches) {
-        List<String> lines;
+        List<String> cacDongChiTiet;
         try {
-            lines = Files.readAllLines(filePath, StandardCharsets.UTF_8);
+            cacDongChiTiet = Files.readAllLines(filePath, StandardCharsets.UTF_8);
         } catch (IOException ex) {
             return;
         }
 
-        boolean hasField = fieldName != null && !fieldName.isBlank();
-        boolean hasText = componentText != null && componentText.length() >= 2
+        boolean coTruong = fieldName != null && !fieldName.isBlank();
+        boolean coVanBan = componentText != null && componentText.length() >= 2
                 && !componentText.startsWith("JTable (");
-        boolean hasName = componentName != null && !componentName.isBlank();
+        boolean coTen = componentName != null && !componentName.isBlank();
 
-        for (int i = 0; i < lines.size(); i++) {
-            String raw = lines.get(i);
-            String trimmed = raw.trim();
-            int lineNo = i + 1;
+        for (int i = 0; i < cacDongChiTiet.size(); i++) {
+            String tho = cacDongChiTiet.get(i);
+            String trimmed = tho.trim();
+            int dongChiTietNo = i + 1;
 
-            if (hasField && containsIdentifier(trimmed, fieldName)) {
+            if (coTruong && containsIdentifier(trimmed, fieldName)) {
                 if (trimmed.contains("addActionListener") || trimmed.contains("addMouseListener")
                         || trimmed.contains("addChangeListener") || trimmed.contains("addItemListener")) {
-                    actionMatches.add(new SourceMatch(fileName, relPath, lineNo, "Gắn sự kiện", trimmed));
+                    actionMatches.add(new SourceMatch(fileName, relPath, dongChiTietNo, "Gắn sự kiện", trimmed));
                 } else if (fieldMatches.size() < 5) {
-                    fieldMatches.add(new SourceMatch(fileName, relPath, lineNo, "Khai báo / dùng biến", trimmed));
+                    fieldMatches.add(new SourceMatch(fileName, relPath, dongChiTietNo, "Khai báo / dùng biến", trimmed));
                 }
             }
 
-            if (hasText && trimmed.contains("\"" + componentText + "\"")) {
-                textMatches.add(new SourceMatch(fileName, relPath, lineNo, "Tạo nút / nhãn", trimmed));
-            } else if (hasName && trimmed.contains("\"" + componentName + "\"")) {
-                textMatches.add(new SourceMatch(fileName, relPath, lineNo, "Đặt tên component", trimmed));
+            if (coVanBan && trimmed.contains("\"" + componentText + "\"")) {
+                textMatches.add(new SourceMatch(fileName, relPath, dongChiTietNo, "Tạo nút / nhãn", trimmed));
+            } else if (coTen && trimmed.contains("\"" + componentName + "\"")) {
+                textMatches.add(new SourceMatch(fileName, relPath, dongChiTietNo, "Đặt tên component", trimmed));
             }
         }
     }
@@ -369,10 +369,10 @@ public final class DevUiInspector {
     private static boolean containsIdentifier(String line, String identifier) {
         int idx = line.indexOf(identifier);
         while (idx >= 0) {
-            boolean leftOk = idx == 0 || !Character.isJavaIdentifierPart(line.charAt(idx - 1));
-            int end = idx + identifier.length();
-            boolean rightOk = end == line.length() || !Character.isJavaIdentifierPart(line.charAt(end));
-            if (leftOk && rightOk) {
+            boolean traiDongY = idx == 0 || !Character.isJavaIdentifierPart(line.charAt(idx - 1));
+            int ketThuc = idx + identifier.length();
+            boolean phaiDongY = ketThuc == line.length() || !Character.isJavaIdentifierPart(line.charAt(ketThuc));
+            if (traiDongY && phaiDongY) {
                 return true;
             }
             idx = line.indexOf(identifier, idx + 1);
@@ -385,11 +385,11 @@ public final class DevUiInspector {
         if (relativePath == null || relativePath.isBlank()) {
             return null;
         }
-        String testRelPath = relativePath.replace("/src/main/java/", "/src/test/java/");
+        String duongDanKiemThuQuanHe = relativePath.replace("/src/main/java/", "/src/test/java/");
         Path dir = Path.of(System.getProperty("user.dir", ".")).toAbsolutePath().normalize();
-        for (int depth = 0; depth < 6 && dir != null; depth++) {
-            for (String candidate : List.of(relativePath, "desktop/" + relativePath, testRelPath, "desktop/" + testRelPath)) {
-                Path p = dir.resolve(candidate);
+        for (int doSau = 0; doSau < 6 && dir != null; doSau++) {
+            for (String ungVien : List.of(relativePath, "desktop/" + relativePath, duongDanKiemThuQuanHe, "desktop/" + duongDanKiemThuQuanHe)) {
+                Path p = dir.resolve(ungVien);
                 if (Files.isRegularFile(p)) {
                     return p;
                 }
@@ -404,8 +404,8 @@ public final class DevUiInspector {
         if (className == null) {
             return "";
         }
-        int dollarIdx = className.indexOf('$');
-        return dollarIdx >= 0 ? className.substring(0, dollarIdx) : className;
+        int viTriDauDoLa = className.indexOf('$');
+        return viTriDauDoLa >= 0 ? className.substring(0, viTriDauDoLa) : className;
     }
 
     // Xử lý đơn giản lớp tên
@@ -413,8 +413,8 @@ public final class DevUiInspector {
         if (fullClassName == null || fullClassName.isEmpty()) {
             return "";
         }
-        int dotIdx = fullClassName.lastIndexOf('.');
-        return dotIdx >= 0 ? fullClassName.substring(dotIdx + 1) : fullClassName;
+        int dauChamChiSo = fullClassName.lastIndexOf('.');
+        return dauChamChiSo >= 0 ? fullClassName.substring(dauChamChiSo + 1) : fullClassName;
     }
 
     // Chuyển sang mã nguồn tương đối đường dẫn
@@ -422,76 +422,76 @@ public final class DevUiInspector {
         if (topLevelClassName == null || topLevelClassName.isEmpty()) {
             return "";
         }
-        String moduleDir;
+        String thuMucPhanHe;
         if (topLevelClassName.startsWith("vn.clinicmanagement.desktop.")) {
-            moduleDir = "clinic-desktop";
+            thuMucPhanHe = "clinic-desktop";
         } else if (topLevelClassName.startsWith("vn.clinicmanagement.application.")) {
-            moduleDir = "clinic-application";
+            thuMucPhanHe = "clinic-application";
         } else if (topLevelClassName.startsWith("vn.clinicmanagement.domain.")) {
-            moduleDir = "clinic-domain";
+            thuMucPhanHe = "clinic-domain";
         } else if (topLevelClassName.startsWith("vn.clinicmanagement.infrastructure.")) {
-            moduleDir = "clinic-infrastructure";
+            thuMucPhanHe = "clinic-infrastructure";
         } else {
             return topLevelClassName.replace('.', '/') + ".java";
         }
-        return moduleDir + "/src/main/java/" + topLevelClassName.replace('.', '/') + ".java";
+        return thuMucPhanHe + "/src/main/java/" + topLevelClassName.replace('.', '/') + ".java";
     }
 
     // Trích xuất bộ lắng nghe sự kiện owners
     private static List<String> extractListenerOwners(Component target) {
-        Set<String> owners = new LinkedHashSet<>();
-        if (target instanceof AbstractButton button) {
-            for (ActionListener listener : button.getActionListeners()) {
-                addAppClassOwner(owners, listener.getClass().getName());
+        Set<String> cacChuSoHuu = new LinkedHashSet<>();
+        if (target instanceof AbstractButton btnCongCuPhatTrienGiaoDienKiemTraDieuKhien2) {
+            for (ActionListener boLangNghe : btnCongCuPhatTrienGiaoDienKiemTraDieuKhien2.getActionListeners()) {
+                addAppClassOwner(cacChuSoHuu, boLangNghe.getClass().getName());
             }
         }
-        for (var listener : target.getMouseListeners()) {
-            addAppClassOwner(owners, listener.getClass().getName());
+        for (var boLangNghe : target.getMouseListeners()) {
+            addAppClassOwner(cacChuSoHuu, boLangNghe.getClass().getName());
         }
-        return new ArrayList<>(owners);
+        return new ArrayList<>(cacChuSoHuu);
     }
 
     // Thêm app lớp chủ sở hữu
     private static void addAppClassOwner(Set<String> owners, String listenerClassName) {
-        String top = toTopLevelClassName(listenerClassName);
-        if (top.startsWith(APP_PACKAGE_PREFIX) && !top.equals(DevUiInspector.class.getName())) {
-            owners.add(top);
+        String tren = toTopLevelClassName(listenerClassName);
+        if (tren.startsWith(TIEN_TO_GOI_UNG_DUNG) && !tren.equals(DevUiInspector.class.getName())) {
+            owners.add(tren);
         }
     }
 
     // Trích xuất nội dung chữ
     private static String extractText(Component target) {
-        if (target instanceof AbstractButton button) {
-            return safeTrim(button.getText());
+        if (target instanceof AbstractButton btnCongCuPhatTrienGiaoDienKiemTraDieuKhien) {
+            return safeTrim(btnCongCuPhatTrienGiaoDienKiemTraDieuKhien.getText());
         }
-        if (target instanceof JLabel label) {
-            return safeTrim(label.getText());
+        if (target instanceof JLabel lblCongCuPhatTrienGiaoDienKiemTraThongTin2) {
+            return safeTrim(lblCongCuPhatTrienGiaoDienKiemTraThongTin2.getText());
         }
-        if (target instanceof JTextComponent textComp) {
-            String value = safeTrim(textComp.getText());
-            return value.length() > 60 ? value.substring(0, 60) + "..." : value;
+        if (target instanceof JTextComponent txtCongCuPhatTrienGiaoDienKiemTraVanBanPhan2) {
+            String giaTri = safeTrim(txtCongCuPhatTrienGiaoDienKiemTraVanBanPhan2.getText());
+            return giaTri.length() > 60 ? giaTri.substring(0, 60) + "..." : giaTri;
         }
-        if (target instanceof JTabbedPane tabs) {
-            int idx = tabs.getSelectedIndex();
-            return idx >= 0 ? safeTrim(tabs.getTitleAt(idx)) : "";
+        if (target instanceof JTabbedPane tabCongCuPhatTrienGiaoDienKiemTraThe) {
+            int idx = tabCongCuPhatTrienGiaoDienKiemTraThe.getSelectedIndex();
+            return idx >= 0 ? safeTrim(tabCongCuPhatTrienGiaoDienKiemTraThe.getTitleAt(idx)) : "";
         }
-        if (target instanceof JTable table) {
-            return "JTable (" + table.getRowCount() + " dòng, " + table.getColumnCount() + " cột)";
+        if (target instanceof JTable tblCongCuPhatTrienGiaoDienKiemTraBang) {
+            return "JTable (" + tblCongCuPhatTrienGiaoDienKiemTraBang.getRowCount() + " dòng, " + tblCongCuPhatTrienGiaoDienKiemTraBang.getColumnCount() + " cột)";
         }
         return "";
     }
 
     // Dựng cấu trúc phân cấp nhãn
     private static String buildHierarchyLabel(Component c, String rawClassName) {
-        String simple = simpleClassName(rawClassName);
-        String text = extractText(c);
-        String name = c.getName();
-        StringBuilder sb = new StringBuilder(simple);
-        if (name != null && !name.isBlank()) {
-            sb.append(" [name=").append(name).append("]");
+        String donGian = simpleClassName(rawClassName);
+        String vanBan = extractText(c);
+        String ten = c.getName();
+        StringBuilder sb = new StringBuilder(donGian);
+        if (ten != null && !ten.isBlank()) {
+            sb.append(" [name=").append(ten).append("]");
         }
-        if (!text.isEmpty()) {
-            sb.append(" \"").append(text).append("\"");
+        if (!vanBan.isEmpty()) {
+            sb.append(" \"").append(vanBan).append("\"");
         }
         return sb.toString();
     }
@@ -508,128 +508,128 @@ public final class DevUiInspector {
     private static void showInspectionDialog(Window ownerWindow, InspectionResult result) {
         logToConsole(result);
 
-        JDialog dialog = new JDialog(ownerWindow, "Dev UI Inspector — " + result.fileAndLine(),
+        JDialog hopThoai = new JDialog(ownerWindow, "Dev UI Inspector — " + result.fileAndLine(),
                 Dialog.ModalityType.APPLICATION_MODAL);
-        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
 
-        JPanel root = new JPanel(new BorderLayout(10, 10));
-        root.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        JPanel pnlCongCuPhatTrienGiaoDienKiemTraGoc = new JPanel(new BorderLayout(10, 10));
+        pnlCongCuPhatTrienGiaoDienKiemTraGoc.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
 
-        JPanel infoPanel = new JPanel(new GridBagLayout());
+        JPanel pnlCongCuPhatTrienGiaoDienKiemTraThongTin = new JPanel(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(4, 4, 4, 8);
         gbc.anchor = GridBagConstraints.WEST;
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        int row = 0;
-        addInfoRow(infoPanel, gbc, row++, "File & Dòng code:", result.fileAndLine(), true);
-        addInfoRow(infoPanel, gbc, row++, "Đường dẫn:", result.sourceRelativePath().isEmpty()
+        int dong = 0;
+        addInfoRow(pnlCongCuPhatTrienGiaoDienKiemTraThongTin, gbc, dong++, "File & Dòng code:", result.fileAndLine(), true);
+        addInfoRow(pnlCongCuPhatTrienGiaoDienKiemTraThongTin, gbc, dong++, "Đường dẫn:", result.sourceRelativePath().isEmpty()
                 ? result.ownerClassName() : result.sourceRelativePath(), false);
         if (!result.fieldName().isEmpty()) {
-            addInfoRow(infoPanel, gbc, row++, "Tên biến trong code:", result.fieldName(), false);
+            addInfoRow(pnlCongCuPhatTrienGiaoDienKiemTraThongTin, gbc, dong++, "Tên biến trong code:", result.fieldName(), false);
         }
-        addInfoRow(infoPanel, gbc, row++, "Thành phần:", result.componentType()
+        addInfoRow(pnlCongCuPhatTrienGiaoDienKiemTraThongTin, gbc, dong++, "Thành phần:", result.componentType()
                 + (result.componentText().isEmpty() ? "" : "  —  \"" + result.componentText() + "\""), false);
         if (!result.listenerOwners().isEmpty()) {
-            List<String> listenerFiles = result.listenerOwners().stream()
+            List<String> boLangNgheCacTep = result.listenerOwners().stream()
                     .map(c -> simpleClassName(c) + ".java")
                     .toList();
-            addInfoRow(infoPanel, gbc, row++, "Nơi xử lý sự kiện:", String.join(", ", listenerFiles), false);
+            addInfoRow(pnlCongCuPhatTrienGiaoDienKiemTraThongTin, gbc, dong++, "Nơi xử lý sự kiện:", String.join(", ", boLangNgheCacTep), false);
         }
 
-        root.add(infoPanel, BorderLayout.NORTH);
+        pnlCongCuPhatTrienGiaoDienKiemTraGoc.add(pnlCongCuPhatTrienGiaoDienKiemTraThongTin, BorderLayout.NORTH);
 
-        StringBuilder details = new StringBuilder();
-        details.append("=== VỊ TRÍ CHÍNH XÁC TRONG CODE (DÁN VÀO CMD+P / SHIFT+SHIFT ĐỂ NHẢY TỚI NGAY) ===\n");
+        StringBuilder cacChiTiet = new StringBuilder();
+        cacChiTiet.append("=== VỊ TRÍ CHÍNH XÁC TRONG CODE (DÁN VÀO CMD+P / SHIFT+SHIFT ĐỂ NHẢY TỚI NGAY) ===\n");
         if (result.sourceMatches().isEmpty()) {
-            details.append("  (Không tìm thấy file mã nguồn cục bộ để đọc số dòng — hãy mở file trên và Cmd+F chữ nút)\n");
+            cacChiTiet.append("  (Không tìm thấy file mã nguồn cục bộ để đọc số dòng — hãy mở file trên và Cmd+F chữ nút)\n");
         } else {
             for (SourceMatch m : result.sourceMatches()) {
-                details.append("  • [").append(m.kind()).append("] ")
+                cacChiTiet.append("  • [").append(m.kind()).append("] ")
                         .append(m.fileAndLine()).append("\n")
                         .append("      ").append(m.codeLine()).append("\n");
             }
         }
 
-        details.append("\n=== CÁC FILE MÀN HÌNH DỰ ÁN (TỪ GẦN NHẤT → NGOÀI CÙNG) ===\n");
+        cacChiTiet.append("\n=== CÁC FILE MÀN HÌNH DỰ ÁN (TỪ GẦN NHẤT → NGOÀI CÙNG) ===\n");
         if (result.appAncestors().isEmpty()) {
-            details.append("  (Không thuộc package vn.clinicmanagement.*)\n");
+            cacChiTiet.append("  (Không thuộc package vn.clinicmanagement.*)\n");
         } else {
             for (int i = 0; i < result.appAncestors().size(); i++) {
                 String cls = result.appAncestors().get(i);
-                details.append("  ").append(i + 1).append(". ")
+                cacChiTiet.append("  ").append(i + 1).append(". ")
                         .append(simpleClassName(cls)).append(".java")
                         .append("  (").append(toSourceRelativePath(cls)).append(")\n");
             }
         }
 
-        JTextArea textArea = new JTextArea(details.toString(), 14, 72);
-        textArea.setEditable(false);
-        textArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        textArea.setCaretPosition(0);
-        root.add(new JScrollPane(textArea), BorderLayout.CENTER);
+        JTextArea txaCongCuPhatTrienGiaoDienKiemTraVanBanVung = new JTextArea(cacChiTiet.toString(), 14, 72);
+        txaCongCuPhatTrienGiaoDienKiemTraVanBanVung.setEditable(false);
+        txaCongCuPhatTrienGiaoDienKiemTraVanBanVung.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        txaCongCuPhatTrienGiaoDienKiemTraVanBanVung.setCaretPosition(0);
+        pnlCongCuPhatTrienGiaoDienKiemTraGoc.add(new JScrollPane(txaCongCuPhatTrienGiaoDienKiemTraVanBanVung), BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel pnlCongCuPhatTrienGiaoDienKiemTraHanhDong = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 
-        JButton copyFileLineBtn = new JButton("Copy File:Dòng");
-        copyFileLineBtn.addActionListener(e -> {
+        JButton btnCongCuPhatTrienGiaoDienKiemTraSaoChepTepDong = new JButton("Copy File:Dòng");
+        btnCongCuPhatTrienGiaoDienKiemTraSaoChepTepDong.addActionListener(e -> {
             copyToClipboard(result.fileAndLine());
-            copyFileLineBtn.setText("Đã copy!");
+            btnCongCuPhatTrienGiaoDienKiemTraSaoChepTepDong.setText("Đã copy!");
         });
 
-        JButton copyPathBtn = new JButton("Copy đường dẫn");
-        copyPathBtn.setEnabled(!result.sourceRelativePath().isEmpty());
-        copyPathBtn.addActionListener(e -> {
-            String target = result.primaryLineNumber() > 0
+        JButton btnCongCuPhatTrienGiaoDienKiemTraSaoChepDuongDan = new JButton("Copy đường dẫn");
+        btnCongCuPhatTrienGiaoDienKiemTraSaoChepDuongDan.setEnabled(!result.sourceRelativePath().isEmpty());
+        btnCongCuPhatTrienGiaoDienKiemTraSaoChepDuongDan.addActionListener(e -> {
+            String dich = result.primaryLineNumber() > 0
                     ? result.sourceRelativePath() + ":" + result.primaryLineNumber()
                     : result.sourceRelativePath();
-            copyToClipboard(target);
-            copyPathBtn.setText("Đã copy!");
+            copyToClipboard(dich);
+            btnCongCuPhatTrienGiaoDienKiemTraSaoChepDuongDan.setText("Đã copy!");
         });
 
-        JButton copyTextBtn = new JButton("Copy chữ nút/nhãn");
-        copyTextBtn.setEnabled(!result.componentText().isEmpty());
-        copyTextBtn.addActionListener(e -> {
+        JButton btnCongCuPhatTrienGiaoDienKiemTraSaoChepChuNutNhan = new JButton("Copy chữ nút/nhãn");
+        btnCongCuPhatTrienGiaoDienKiemTraSaoChepChuNutNhan.setEnabled(!result.componentText().isEmpty());
+        btnCongCuPhatTrienGiaoDienKiemTraSaoChepChuNutNhan.addActionListener(e -> {
             copyToClipboard(result.componentText());
-            copyTextBtn.setText("Đã copy!");
+            btnCongCuPhatTrienGiaoDienKiemTraSaoChepChuNutNhan.setText("Đã copy!");
         });
 
-        JButton closeBtn = new JButton("Đóng");
-        closeBtn.addActionListener(e -> dialog.dispose());
+        JButton btnCongCuPhatTrienGiaoDienKiemTraDong = new JButton("Đóng");
+        btnCongCuPhatTrienGiaoDienKiemTraDong.addActionListener(e -> hopThoai.dispose());
 
-        actions.add(copyFileLineBtn);
-        actions.add(copyPathBtn);
-        actions.add(copyTextBtn);
-        actions.add(closeBtn);
-        root.add(actions, BorderLayout.SOUTH);
+        pnlCongCuPhatTrienGiaoDienKiemTraHanhDong.add(btnCongCuPhatTrienGiaoDienKiemTraSaoChepTepDong);
+        pnlCongCuPhatTrienGiaoDienKiemTraHanhDong.add(btnCongCuPhatTrienGiaoDienKiemTraSaoChepDuongDan);
+        pnlCongCuPhatTrienGiaoDienKiemTraHanhDong.add(btnCongCuPhatTrienGiaoDienKiemTraSaoChepChuNutNhan);
+        pnlCongCuPhatTrienGiaoDienKiemTraHanhDong.add(btnCongCuPhatTrienGiaoDienKiemTraDong);
+        pnlCongCuPhatTrienGiaoDienKiemTraGoc.add(pnlCongCuPhatTrienGiaoDienKiemTraHanhDong, BorderLayout.SOUTH);
 
-        dialog.setContentPane(root);
-        dialog.pack();
-        dialog.setLocationRelativeTo(ownerWindow);
-        dialog.setVisible(true);
+        hopThoai.setContentPane(pnlCongCuPhatTrienGiaoDienKiemTraGoc);
+        hopThoai.pack();
+        hopThoai.setLocationRelativeTo(ownerWindow);
+        hopThoai.setVisible(true);
     }
 
     // Thêm thông tin dòng
-    private static void addInfoRow(JPanel panel, GridBagConstraints gbc, int row,
+    private static void addInfoRow(JPanel pnlCongCuPhatTrienGiaoDienKiemTraKhung, GridBagConstraints gbc, int row,
                                    String label, String value, boolean highlight) {
         gbc.gridx = 0;
         gbc.gridy = row;
         gbc.weightx = 0;
-        JLabel lbl = new JLabel(label);
-        lbl.setFont(lbl.getFont().deriveFont(Font.BOLD));
-        panel.add(lbl, gbc);
+        JLabel lblCongCuPhatTrienGiaoDienKiemTraThongTin = new JLabel(label);
+        lblCongCuPhatTrienGiaoDienKiemTraThongTin.setFont(lblCongCuPhatTrienGiaoDienKiemTraThongTin.getFont().deriveFont(Font.BOLD));
+        pnlCongCuPhatTrienGiaoDienKiemTraKhung.add(lblCongCuPhatTrienGiaoDienKiemTraThongTin, gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1;
-        JTextField field = new JTextField(value);
-        field.setEditable(false);
-        field.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
-        field.setOpaque(false);
+        JTextField txtCongCuPhatTrienGiaoDienKiemTraTruong = new JTextField(value);
+        txtCongCuPhatTrienGiaoDienKiemTraTruong.setEditable(false);
+        txtCongCuPhatTrienGiaoDienKiemTraTruong.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
+        txtCongCuPhatTrienGiaoDienKiemTraTruong.setOpaque(false);
         if (highlight) {
-            field.setFont(field.getFont().deriveFont(Font.BOLD, 14f));
-            field.setForeground(new Color(180, 35, 24));
+            txtCongCuPhatTrienGiaoDienKiemTraTruong.setFont(txtCongCuPhatTrienGiaoDienKiemTraTruong.getFont().deriveFont(Font.BOLD, 14f));
+            txtCongCuPhatTrienGiaoDienKiemTraTruong.setForeground(new Color(180, 35, 24));
         }
-        panel.add(field, gbc);
+        pnlCongCuPhatTrienGiaoDienKiemTraKhung.add(txtCongCuPhatTrienGiaoDienKiemTraTruong, gbc);
     }
 
     // Sao chép đến bộ nhớ tạm
@@ -663,14 +663,14 @@ public final class DevUiInspector {
      * Lớp phủ trong suốt vẽ khung viền đỏ quanh thành phần đang trỏ chuột.
      */
     private static final class InspectorOverlay extends JComponent {
-        private final RootPaneContainer container;
-        private Component hoveredComponent;
-        private Rectangle hoveredBounds;
-        private Point mousePoint;
-        private String hoverSummary = "Chế độ soi UI (Click chọn • Esc tắt)";
+        private final RootPaneContainer khungChuaThanhVien;
+        private Component thanhPhanDaReChuot;
+        private Rectangle daReChuotGioiHan;
+        private Point chuotDiem;
+        private String tongHopReChuot = "Chế độ soi UI (Click chọn • Esc tắt)";
 
         InspectorOverlay(RootPaneContainer container) {
-            this.container = container;
+            this.khungChuaThanhVien = container;
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
 
@@ -691,12 +691,12 @@ public final class DevUiInspector {
                         deactivate();
                         return;
                     }
-                    Component picked = findTargetComponent(e.getPoint());
-                    Window ownerWindow = (container instanceof Window w) ? w : null;
+                    Component daChon = findTargetComponent(e.getPoint());
+                    Window chuSoHuuCuaSo = (container instanceof Window w) ? w : null;
                     deactivate();
-                    if (picked != null) {
-                        InspectionResult result = inspectComponent(picked);
-                        SwingUtilities.invokeLater(() -> showInspectionDialog(ownerWindow, result));
+                    if (daChon != null) {
+                        InspectionResult ketQua = inspectComponent(daChon);
+                        SwingUtilities.invokeLater(() -> showInspectionDialog(chuSoHuuCuaSo, ketQua));
                     }
                 }
             });
@@ -704,19 +704,19 @@ public final class DevUiInspector {
 
         // Cập nhật di chuột
         private void updateHover(Point point) {
-            this.mousePoint = point;
-            Component target = findTargetComponent(point);
-            this.hoveredComponent = target;
-            if (target != null && target.isShowing()) {
-                Point loc = SwingUtilities.convertPoint(target, 0, 0, this);
-                this.hoveredBounds = new Rectangle(loc.x, loc.y, target.getWidth(), target.getHeight());
-                String ownerName = findQuickOwnerFileName(target);
-                String text = extractText(target);
-                String textPart = text.isEmpty() ? "" : " \"" + text + "\"";
-                this.hoverSummary = ownerName + "  •  " + target.getClass().getSimpleName() + textPart;
+            this.chuotDiem = point;
+            Component dich = findTargetComponent(point);
+            this.thanhPhanDaReChuot = dich;
+            if (dich != null && dich.isShowing()) {
+                Point loc = SwingUtilities.convertPoint(dich, 0, 0, this);
+                this.daReChuotGioiHan = new Rectangle(loc.x, loc.y, dich.getWidth(), dich.getHeight());
+                String tenChuSoHuu = findQuickOwnerFileName(dich);
+                String vanBan = extractText(dich);
+                String vanBanPhan = vanBan.isEmpty() ? "" : " \"" + vanBan + "\"";
+                this.tongHopReChuot = tenChuSoHuu + "  •  " + dich.getClass().getSimpleName() + vanBanPhan;
             } else {
-                this.hoveredBounds = null;
-                this.hoverSummary = "Chế độ soi UI (Click chọn • Esc tắt)";
+                this.daReChuotGioiHan = null;
+                this.tongHopReChuot = "Chế độ soi UI (Click chọn • Esc tắt)";
             }
             repaint();
         }
@@ -725,9 +725,9 @@ public final class DevUiInspector {
         private String findQuickOwnerFileName(Component target) {
             Component c = target;
             while (c != null) {
-                String top = toTopLevelClassName(c.getClass().getName());
-                if (top.startsWith(APP_PACKAGE_PREFIX)) {
-                    return simpleClassName(top) + ".java";
+                String tren = toTopLevelClassName(c.getClass().getName());
+                if (tren.startsWith(TIEN_TO_GOI_UNG_DUNG)) {
+                    return simpleClassName(tren) + ".java";
                 }
                 c = c.getParent();
             }
@@ -736,13 +736,13 @@ public final class DevUiInspector {
 
         // Tìm đích thành phần giao diện
         private Component findTargetComponent(Point glassPoint) {
-            JRootPane rootPane = container.getRootPane();
-            if (rootPane == null) {
+            JRootPane rpnCongCuPhatTrienGiaoDienKiemTraGocKhung = khungChuaThanhVien.getRootPane();
+            if (rpnCongCuPhatTrienGiaoDienKiemTraGocKhung == null) {
                 return null;
             }
-            JLayeredPane layeredPane = rootPane.getLayeredPane();
-            Point layeredPoint = SwingUtilities.convertPoint(this, glassPoint, layeredPane);
-            Component deepest = SwingUtilities.getDeepestComponentAt(layeredPane, layeredPoint.x, layeredPoint.y);
+            JLayeredPane lypCongCuPhatTrienGiaoDienKiemTraPhanLop = rpnCongCuPhatTrienGiaoDienKiemTraGocKhung.getLayeredPane();
+            Point phanLopDiem = SwingUtilities.convertPoint(this, glassPoint, lypCongCuPhatTrienGiaoDienKiemTraPhanLop);
+            Component deepest = SwingUtilities.getDeepestComponentAt(lypCongCuPhatTrienGiaoDienKiemTraPhanLop, phanLopDiem.x, phanLopDiem.y);
             if (deepest == this) {
                 return null;
             }
@@ -756,44 +756,44 @@ public final class DevUiInspector {
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                String banner = "DEV UI INSPECTOR — Di chuột & Click để xem đúng File & Dòng code  (Esc / Chuột phải để tắt)";
+                String bangThongBao = "DEV UI INSPECTOR — Di chuột & Click để xem đúng File & Dòng code  (Esc / Chuột phải để tắt)";
                 g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
-                FontMetrics fmBanner = g2.getFontMetrics();
-                int bw = fmBanner.stringWidth(banner) + 24;
+                FontMetrics thongSoChuBangThongBao = g2.getFontMetrics();
+                int bw = thongSoChuBangThongBao.stringWidth(bangThongBao) + 24;
                 int bh = 26;
                 int bx = Math.max(8, (getWidth() - bw) / 2);
                 g2.setColor(new Color(24, 24, 27, 225));
                 g2.fillRoundRect(bx, 6, bw, bh, 8, 8);
                 g2.setColor(new Color(250, 204, 21));
-                g2.drawString(banner, bx + 12, 6 + fmBanner.getAscent() + 5);
+                g2.drawString(bangThongBao, bx + 12, 6 + thongSoChuBangThongBao.getAscent() + 5);
 
-                if (hoveredBounds != null && hoveredComponent != null) {
+                if (daReChuotGioiHan != null && thanhPhanDaReChuot != null) {
                     g2.setColor(new Color(220, 38, 38, 45));
-                    g2.fillRect(hoveredBounds.x, hoveredBounds.y, hoveredBounds.width, hoveredBounds.height);
+                    g2.fillRect(daReChuotGioiHan.x, daReChuotGioiHan.y, daReChuotGioiHan.width, daReChuotGioiHan.height);
 
                     g2.setColor(new Color(220, 38, 38, 230));
                     g2.setStroke(new BasicStroke(2f));
-                    g2.drawRect(hoveredBounds.x, hoveredBounds.y,
-                            Math.max(1, hoveredBounds.width - 1),
-                            Math.max(1, hoveredBounds.height - 1));
+                    g2.drawRect(daReChuotGioiHan.x, daReChuotGioiHan.y,
+                            Math.max(1, daReChuotGioiHan.width - 1),
+                            Math.max(1, daReChuotGioiHan.height - 1));
                 }
 
-                if (mousePoint != null && hoverSummary != null) {
+                if (chuotDiem != null && tongHopReChuot != null) {
                     FontMetrics fm = g2.getFontMetrics();
-                    int tw = fm.stringWidth(hoverSummary) + 18;
+                    int tw = fm.stringWidth(tongHopReChuot) + 18;
                     int th = 24;
-                    int tx = mousePoint.x + 14;
-                    int ty = mousePoint.y + 18;
-                    if (tx + tw > getWidth() - 8) {
-                        tx = Math.max(8, mousePoint.x - tw - 12);
+                    int giaoDich = chuotDiem.x + 14;
+                    int ty = chuotDiem.y + 18;
+                    if (giaoDich + tw > getWidth() - 8) {
+                        giaoDich = Math.max(8, chuotDiem.x - tw - 12);
                     }
                     if (ty + th > getHeight() - 8) {
-                        ty = Math.max(36, mousePoint.y - th - 12);
+                        ty = Math.max(36, chuotDiem.y - th - 12);
                     }
                     g2.setColor(new Color(17, 24, 39, 235));
-                    g2.fillRoundRect(tx, ty, tw, th, 6, 6);
+                    g2.fillRoundRect(giaoDich, ty, tw, th, 6, 6);
                     g2.setColor(Color.WHITE);
-                    g2.drawString(hoverSummary, tx + 9, ty + fm.getAscent() + 4);
+                    g2.drawString(tongHopReChuot, giaoDich + 9, ty + fm.getAscent() + 4);
                 }
             } finally {
                 g2.dispose();

@@ -41,10 +41,10 @@ public final class KyDuyetTaiLieuRepository {
     }
 
     public static String computeContentHash(String docType, String refCode, String contentSummary) {
-        String safeDoc = docType == null ? "" : docType.trim();
-        String safeRef = refCode == null || refCode.isBlank() ? "UNKNOWN" : refCode.trim();
-        String safeContent = contentSummary == null ? "" : contentSummary.trim();
-        return sha256(safeDoc + "|" + safeRef + "|" + safeContent);
+        String hopLeDoc = docType == null ? "" : docType.trim();
+        String hopLeThamChieu = refCode == null || refCode.isBlank() ? "UNKNOWN" : refCode.trim();
+        String noiDungHopLe = contentSummary == null ? "" : contentSummary.trim();
+        return sha256(hopLeDoc + "|" + hopLeThamChieu + "|" + noiDungHopLe);
     }
 
     public static String recordAction(
@@ -57,24 +57,24 @@ public final class KyDuyetTaiLieuRepository {
             String docType, String refCode, String title, String contentSummary,
             String status, String note, int userId, String userName) {
         if (userName == null || userName.isBlank()) userName = "Bác sĩ #" + userId;
-        String hash = computeContentHash(docType, refCode, contentSummary);
-        LocalDateTime now = LocalDateTime.now();
+        String maBam = computeContentHash(docType, refCode, contentSummary);
+        LocalDateTime hienTai = LocalDateTime.now();
 
         String sql = "INSERT INTO dbo.KyDuyetTaiLieu (loaiTaiLieu, maThamChieu, tieuDe, nguoiKyId, tenNguoiKy, ngayKy, maBamNoiDung, trangThai, ghiChu, createdAt, createdBy, isDeleted) "
                 + "VALUES (?, ?, ?, ?, ?, SYSDATETIME(), ?, ?, ?, SYSDATETIME(), ?, 0)";
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, docType);
-            ps.setString(2, refCode == null || refCode.isBlank() ? "UNKNOWN" : refCode);
-            ps.setString(3, title);
-            ps.setInt(4, userId);
-            ps.setString(5, userName);
-            ps.setString(6, hash);
-            ps.setString(7, status);
-            ps.setString(8, note);
-            ps.setInt(9, userId);
-            ps.executeUpdate();
-            return new SignatureRecord(status, userName, now, hash, note);
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
+            lenhTruyVan.setString(1, docType);
+            lenhTruyVan.setString(2, refCode == null || refCode.isBlank() ? "UNKNOWN" : refCode);
+            lenhTruyVan.setString(3, title);
+            lenhTruyVan.setInt(4, userId);
+            lenhTruyVan.setString(5, userName);
+            lenhTruyVan.setString(6, maBam);
+            lenhTruyVan.setString(7, status);
+            lenhTruyVan.setString(8, note);
+            lenhTruyVan.setInt(9, userId);
+            lenhTruyVan.executeUpdate();
+            return new SignatureRecord(status, userName, hienTai, maBam, note);
         } catch (Exception ex) {
             throw new IllegalStateException("Không lưu được trạng thái ký duyệt tài liệu vào CSDL: " + ex.getMessage(), ex);
         }
@@ -84,19 +84,19 @@ public final class KyDuyetTaiLieuRepository {
         if (refCode == null || refCode.isBlank()) return null;
         String sql = "SELECT TOP 1 trangThai, tenNguoiKy, ngayKy, maBamNoiDung, ghiChu FROM dbo.KyDuyetTaiLieu "
                 + "WHERE loaiTaiLieu = ? AND maThamChieu = ? AND isDeleted = 0 ORDER BY id DESC";
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, docType);
-            ps.setString(2, refCode);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    Timestamp ts = rs.getTimestamp(3);
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql)) {
+            lenhTruyVan.setString(1, docType);
+            lenhTruyVan.setString(2, refCode);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    Timestamp ts = ketQuaTruyVan.getTimestamp(3);
                     return new SignatureRecord(
-                            rs.getString(1),
-                            rs.getString(2),
+                            ketQuaTruyVan.getString(1),
+                            ketQuaTruyVan.getString(2),
                             ts != null ? ts.toLocalDateTime() : LocalDateTime.now(),
-                            rs.getString(4),
-                            rs.getString(5)
+                            ketQuaTruyVan.getString(4),
+                            ketQuaTruyVan.getString(5)
                     );
                 }
             }

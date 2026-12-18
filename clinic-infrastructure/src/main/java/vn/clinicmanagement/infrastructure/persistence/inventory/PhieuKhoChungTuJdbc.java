@@ -24,59 +24,59 @@ import java.util.Optional;
 
 /** Lưu và tải chứng từ Phiếu nhập kho và Phiếu xuất kho. */
 final class PhieuKhoChungTuJdbc {
-    private final JdbcConnectionProvider connections;
-    private final Runnable onChange;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
+    private final Runnable batTienThua;
 
     PhieuKhoChungTuJdbc(JdbcConnectionProvider connections, Runnable onChange) {
-        this.connections = connections;
-        this.onChange = onChange;
+        this.nguonKetNoiThanhVien = connections;
+        this.batTienThua = onChange;
     }
 
     PhieuNhapKho savePhieuNhapKho(PhieuNhapKho p) {
         if (p == null) return null;
-        try (var lease = connections.acquire()) {
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
             LocalDateTime ngayNhap = p.getNgayNhap() != null ? p.getNgayNhap() : LocalDateTime.now();
             String trangThai = p.getTrangThai() != null ? p.getTrangThai().name() : TrangThaiPhieuNhap.TAM.name();
             BigDecimal tongTien = p.getTongTien() != null ? p.getTongTien() : BigDecimal.ZERO;
             if (p.getId() == null || p.getId() <= 0) {
                 String sql = "INSERT INTO PhieuNhapKho (soPhieuNhap, maKho, maNhaCungCap, ngayNhap, tongTien, trangThai, ghiChu, createdBy) "
                         + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-                try (PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-                    ps.setString(1, p.getSoPhieuNhap());
-                    ps.setInt(2, p.getMaKho());
-                    ps.setInt(3, p.getMaNhaCungCap());
-                    ps.setTimestamp(4, Timestamp.valueOf(ngayNhap));
-                    ps.setBigDecimal(5, tongTien);
-                    ps.setString(6, trangThai);
-                    ps.setString(7, p.getGhiChu());
-                    ps.setObject(8, p.getCreatedBy(), Types.INTEGER);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) p.setId(rs.getInt(1));
+                try (PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+                    lenhTruyVan.setString(1, p.getSoPhieuNhap());
+                    lenhTruyVan.setInt(2, p.getMaKho());
+                    lenhTruyVan.setInt(3, p.getMaNhaCungCap());
+                    lenhTruyVan.setTimestamp(4, Timestamp.valueOf(ngayNhap));
+                    lenhTruyVan.setBigDecimal(5, tongTien);
+                    lenhTruyVan.setString(6, trangThai);
+                    lenhTruyVan.setString(7, p.getGhiChu());
+                    lenhTruyVan.setObject(8, p.getCreatedBy(), Types.INTEGER);
+                    try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                        if (ketQuaTruyVan.next()) p.setId(ketQuaTruyVan.getInt(1));
                     }
                 }
             } else {
                 String sql = "UPDATE PhieuNhapKho SET maKho=?, maNhaCungCap=?, ngayNhap=?, tongTien=?, trangThai=?, ghiChu=?, "
                         + "updatedAt=SYSDATETIME(), updatedBy=?, version=version+1 WHERE id=? AND isDeleted=0";
-                try (PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-                    ps.setInt(1, p.getMaKho());
-                    ps.setInt(2, p.getMaNhaCungCap());
-                    ps.setTimestamp(3, Timestamp.valueOf(ngayNhap));
-                    ps.setBigDecimal(4, tongTien);
-                    ps.setString(5, trangThai);
-                    ps.setString(6, p.getGhiChu());
-                    ps.setObject(7, p.getUpdatedBy(), Types.INTEGER);
-                    ps.setInt(8, p.getId());
-                    ps.executeUpdate();
+                try (PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+                    lenhTruyVan.setInt(1, p.getMaKho());
+                    lenhTruyVan.setInt(2, p.getMaNhaCungCap());
+                    lenhTruyVan.setTimestamp(3, Timestamp.valueOf(ngayNhap));
+                    lenhTruyVan.setBigDecimal(4, tongTien);
+                    lenhTruyVan.setString(5, trangThai);
+                    lenhTruyVan.setString(6, p.getGhiChu());
+                    lenhTruyVan.setObject(7, p.getUpdatedBy(), Types.INTEGER);
+                    lenhTruyVan.setInt(8, p.getId());
+                    lenhTruyVan.executeUpdate();
                 }
-                try (PreparedStatement del = lease.connection().prepareStatement("DELETE FROM ChiTietNhapKho WHERE maPhieuNhap = ?")) {
-                    del.setInt(1, p.getId());
-                    del.executeUpdate();
+                try (PreparedStatement xoa = phienMuonKetNoi.connection().prepareStatement("DELETE FROM ChiTietNhapKho WHERE maPhieuNhap = ?")) {
+                    xoa.setInt(1, p.getId());
+                    xoa.executeUpdate();
                 }
             }
             if (p.getId() != null && p.getChiTiets() != null && !p.getChiTiets().isEmpty()) {
-                String lineSql = "INSERT INTO ChiTietNhapKho (maPhieuNhap, maItem, soLo, hanSuDung, soLuong, giaNhap, giaBan, createdBy) "
+                String sqlDongChiTiet = "INSERT INTO ChiTietNhapKho (maPhieuNhap, maItem, soLo, hanSuDung, soLuong, giaNhap, giaBan, createdBy) "
                         + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-                try (PreparedStatement lps = lease.connection().prepareStatement(lineSql)) {
+                try (PreparedStatement lps = phienMuonKetNoi.connection().prepareStatement(sqlDongChiTiet)) {
                     for (ChiTietNhapKho ct : p.getChiTiets()) {
                         if (ct == null) continue;
                         ct.setMaPhieuNhap(p.getId());
@@ -94,7 +94,7 @@ final class PhieuKhoChungTuJdbc {
                     }
                 }
             }
-            onChange.run();
+            batTienThua.run();
             return p;
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể lưu phiếu nhập kho.", ex);
@@ -105,28 +105,28 @@ final class PhieuKhoChungTuJdbc {
         if (id <= 0) return Optional.empty();
         String sql = "SELECT id, soPhieuNhap, maKho, maNhaCungCap, ngayNhap, tongTien, trangThai, ghiChu, createdBy "
                 + "FROM PhieuNhapKho WHERE id = ? AND isDeleted = 0";
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return Optional.empty();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, id);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return Optional.empty();
                 PhieuNhapKho p = new PhieuNhapKho();
-                p.setId(rs.getInt("id"));
-                p.setSoPhieuNhap(rs.getString("soPhieuNhap"));
-                p.setMaKho(rs.getInt("maKho"));
-                p.setMaNhaCungCap(rs.getInt("maNhaCungCap"));
-                Timestamp ngay = rs.getTimestamp("ngayNhap");
+                p.setId(ketQuaTruyVan.getInt("id"));
+                p.setSoPhieuNhap(ketQuaTruyVan.getString("soPhieuNhap"));
+                p.setMaKho(ketQuaTruyVan.getInt("maKho"));
+                p.setMaNhaCungCap(ketQuaTruyVan.getInt("maNhaCungCap"));
+                Timestamp ngay = ketQuaTruyVan.getTimestamp("ngayNhap");
                 if (ngay != null) p.setNgayNhap(ngay.toLocalDateTime());
-                p.setTongTien(rs.getBigDecimal("tongTien"));
-                p.setTrangThai(mapTrangThaiPhieuNhap(rs.getString("trangThai")));
-                p.setGhiChu(rs.getString("ghiChu"));
-                p.setCreatedBy((Integer) rs.getObject("createdBy"));
-                String lineSql = "SELECT id, maPhieuNhap, maItem, soLo, hanSuDung, soLuong, giaNhap, giaBan "
+                p.setTongTien(ketQuaTruyVan.getBigDecimal("tongTien"));
+                p.setTrangThai(mapTrangThaiPhieuNhap(ketQuaTruyVan.getString("trangThai")));
+                p.setGhiChu(ketQuaTruyVan.getString("ghiChu"));
+                p.setCreatedBy((Integer) ketQuaTruyVan.getObject("createdBy"));
+                String sqlDongChiTiet = "SELECT id, maPhieuNhap, maItem, soLo, hanSuDung, soLuong, giaNhap, giaBan "
                         + "FROM ChiTietNhapKho WHERE maPhieuNhap = ? AND isDeleted = 0 ORDER BY id";
-                try (PreparedStatement lps = lease.connection().prepareStatement(lineSql)) {
+                try (PreparedStatement lps = phienMuonKetNoi.connection().prepareStatement(sqlDongChiTiet)) {
                     lps.setInt(1, id);
                     try (ResultSet lrs = lps.executeQuery()) {
-                        List<ChiTietNhapKho> lines = new ArrayList<>();
+                        List<ChiTietNhapKho> cacDongChiTiet = new ArrayList<>();
                         while (lrs.next()) {
                             ChiTietNhapKho ct = new ChiTietNhapKho();
                             ct.setId(lrs.getInt("id"));
@@ -138,9 +138,9 @@ final class PhieuKhoChungTuJdbc {
                             ct.setSoLuong(lrs.getBigDecimal("soLuong"));
                             ct.setGiaNhap(lrs.getBigDecimal("giaNhap"));
                             ct.setGiaBan(lrs.getBigDecimal("giaBan"));
-                            lines.add(ct);
+                            cacDongChiTiet.add(ct);
                         }
-                        p.setChiTiets(lines);
+                        p.setChiTiets(cacDongChiTiet);
                     }
                 }
                 return Optional.of(p);
@@ -152,7 +152,7 @@ final class PhieuKhoChungTuJdbc {
 
     PhieuXuatKho savePhieuXuatKho(PhieuXuatKho p) {
         if (p == null) return null;
-        try (var lease = connections.acquire()) {
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
             LocalDateTime ngayXuat = p.getNgayXuat() != null ? p.getNgayXuat() : LocalDateTime.now();
             String loaiXuat = p.getLoaiXuat() != null ? p.getLoaiXuat().name() : LoaiXuatKho.BAN_THUOC.name();
             String trangThaiNoiBo = p.getMaDonThuoc() != null
@@ -161,30 +161,30 @@ final class PhieuKhoChungTuJdbc {
             BigDecimal tongTien = p.getTongTien() != null ? p.getTongTien() : BigDecimal.ZERO;
             String sql = "INSERT INTO PhieuXuatKho (soPhieuXuat, maKhoXuat, loaiXuat, maDonThuoc, maKhoNhan, ngayXuat, tongTien, trangThaiNoiBo, ghiChu, createdBy) "
                     + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            try (PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-                ps.setString(1, p.getSoPhieuXuat());
-                ps.setInt(2, p.getMaKhoXuat());
-                ps.setString(3, loaiXuat);
-                ps.setObject(4, p.getMaDonThuoc(), Types.INTEGER);
-                ps.setObject(5, p.getMaKhoNhan(), Types.INTEGER);
-                ps.setTimestamp(6, Timestamp.valueOf(ngayXuat));
-                ps.setBigDecimal(7, tongTien);
-                ps.setString(8, trangThaiNoiBo);
-                ps.setString(9, p.getGhiChu());
-                ps.setObject(10, p.getCreatedBy(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) p.setId(rs.getInt(1));
+            try (PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+                lenhTruyVan.setString(1, p.getSoPhieuXuat());
+                lenhTruyVan.setInt(2, p.getMaKhoXuat());
+                lenhTruyVan.setString(3, loaiXuat);
+                lenhTruyVan.setObject(4, p.getMaDonThuoc(), Types.INTEGER);
+                lenhTruyVan.setObject(5, p.getMaKhoNhan(), Types.INTEGER);
+                lenhTruyVan.setTimestamp(6, Timestamp.valueOf(ngayXuat));
+                lenhTruyVan.setBigDecimal(7, tongTien);
+                lenhTruyVan.setString(8, trangThaiNoiBo);
+                lenhTruyVan.setString(9, p.getGhiChu());
+                lenhTruyVan.setObject(10, p.getCreatedBy(), Types.INTEGER);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) p.setId(ketQuaTruyVan.getInt(1));
                 }
             }
             if (p.getId() != null && p.getChiTiets() != null && !p.getChiTiets().isEmpty()) {
-                String lineSql = "INSERT INTO ChiTietXuatKho (maPhieuXuat, maItem, maTonKho, soLuong, donGia, createdBy) "
+                String sqlDongChiTiet = "INSERT INTO ChiTietXuatKho (maPhieuXuat, maItem, maTonKho, soLuong, donGia, createdBy) "
                         + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?)";
                 String txSql = "INSERT INTO InventoryTransaction (maKho, maItem, maTonKho, loaiGiaoDich, soLuongThayDoi, "
                         + "tonTruocKhiThayDoi, tonSauKhiThayDoi, maChungTu, createdBy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-                String balSql = "SELECT soLuongTon FROM TonKho WHERE id = ?";
-                try (PreparedStatement lps = lease.connection().prepareStatement(lineSql);
-                     PreparedStatement tps = lease.connection().prepareStatement(txSql);
-                     PreparedStatement bps = lease.connection().prepareStatement(balSql)) {
+                String sqlCongNo = "SELECT soLuongTon FROM TonKho WHERE id = ?";
+                try (PreparedStatement lps = phienMuonKetNoi.connection().prepareStatement(sqlDongChiTiet);
+                     PreparedStatement tps = phienMuonKetNoi.connection().prepareStatement(txSql);
+                     PreparedStatement bps = phienMuonKetNoi.connection().prepareStatement(sqlCongNo)) {
                     for (ChiTietXuatKho ct : p.getChiTiets()) {
                         if (ct == null) continue;
                         ct.setMaPhieuXuat(p.getId());
@@ -199,18 +199,18 @@ final class PhieuKhoChungTuJdbc {
                             if (lrs.next()) ct.setId(lrs.getInt(1));
                         }
                         if (ct.getMaTonKho() > 0 && qty.signum() > 0) {
-                            BigDecimal after = BigDecimal.ZERO;
+                            BigDecimal sau = BigDecimal.ZERO;
                             bps.setInt(1, ct.getMaTonKho());
                             try (ResultSet brs = bps.executeQuery()) {
-                                if (brs.next() && brs.getBigDecimal(1) != null) after = brs.getBigDecimal(1);
+                                if (brs.next() && brs.getBigDecimal(1) != null) sau = brs.getBigDecimal(1);
                             }
                             tps.setInt(1, p.getMaKhoXuat());
                             tps.setInt(2, ct.getMaItem());
                             tps.setInt(3, ct.getMaTonKho());
                             tps.setString(4, p.getMaDonThuoc() != null ? "XUAT_DON_THUOC" : loaiXuat);
                             tps.setBigDecimal(5, qty.negate());
-                            tps.setBigDecimal(6, after.add(qty));
-                            tps.setBigDecimal(7, after);
+                            tps.setBigDecimal(6, sau.add(qty));
+                            tps.setBigDecimal(7, sau);
                             tps.setString(8, p.getSoPhieuXuat());
                             tps.setObject(9, p.getCreatedBy(), Types.INTEGER);
                             tps.executeUpdate();
@@ -218,7 +218,7 @@ final class PhieuKhoChungTuJdbc {
                     }
                 }
             }
-            onChange.run();
+            batTienThua.run();
             return p;
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể lưu phiếu xuất kho.", ex);
@@ -229,29 +229,29 @@ final class PhieuKhoChungTuJdbc {
         if (id <= 0) return Optional.empty();
         String sql = "SELECT id, soPhieuXuat, maKhoXuat, loaiXuat, maDonThuoc, maKhoNhan, ngayXuat, tongTien, trangThaiNoiBo, ghiChu "
                 + "FROM PhieuXuatKho WHERE id = ? AND isDeleted = 0";
-        try (var lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return Optional.empty();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, id);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return Optional.empty();
                 PhieuXuatKho p = new PhieuXuatKho();
-                p.setId(rs.getInt("id"));
-                p.setSoPhieuXuat(rs.getString("soPhieuXuat"));
-                p.setMaKhoXuat(rs.getInt("maKhoXuat"));
-                p.setLoaiXuat(mapLoaiXuat(rs.getString("loaiXuat")));
-                p.setMaDonThuoc((Integer) rs.getObject("maDonThuoc"));
-                p.setMaKhoNhan((Integer) rs.getObject("maKhoNhan"));
-                Timestamp ngay = rs.getTimestamp("ngayXuat");
+                p.setId(ketQuaTruyVan.getInt("id"));
+                p.setSoPhieuXuat(ketQuaTruyVan.getString("soPhieuXuat"));
+                p.setMaKhoXuat(ketQuaTruyVan.getInt("maKhoXuat"));
+                p.setLoaiXuat(mapLoaiXuat(ketQuaTruyVan.getString("loaiXuat")));
+                p.setMaDonThuoc((Integer) ketQuaTruyVan.getObject("maDonThuoc"));
+                p.setMaKhoNhan((Integer) ketQuaTruyVan.getObject("maKhoNhan"));
+                Timestamp ngay = ketQuaTruyVan.getTimestamp("ngayXuat");
                 if (ngay != null) p.setNgayXuat(ngay.toLocalDateTime());
-                p.setTongTien(rs.getBigDecimal("tongTien"));
-                p.setTrangThaiNoiBo(mapTrangThaiXuat(rs.getString("trangThaiNoiBo")));
-                p.setGhiChu(rs.getString("ghiChu"));
-                String lineSql = "SELECT id, maPhieuXuat, maItem, maTonKho, soLuong, donGia "
+                p.setTongTien(ketQuaTruyVan.getBigDecimal("tongTien"));
+                p.setTrangThaiNoiBo(mapTrangThaiXuat(ketQuaTruyVan.getString("trangThaiNoiBo")));
+                p.setGhiChu(ketQuaTruyVan.getString("ghiChu"));
+                String sqlDongChiTiet = "SELECT id, maPhieuXuat, maItem, maTonKho, soLuong, donGia "
                         + "FROM ChiTietXuatKho WHERE maPhieuXuat = ? AND isDeleted = 0 ORDER BY id";
-                try (PreparedStatement lps = lease.connection().prepareStatement(lineSql)) {
+                try (PreparedStatement lps = phienMuonKetNoi.connection().prepareStatement(sqlDongChiTiet)) {
                     lps.setInt(1, id);
                     try (ResultSet lrs = lps.executeQuery()) {
-                        List<ChiTietXuatKho> lines = new ArrayList<>();
+                        List<ChiTietXuatKho> cacDongChiTiet = new ArrayList<>();
                         while (lrs.next()) {
                             ChiTietXuatKho ct = new ChiTietXuatKho();
                             ct.setId(lrs.getInt("id"));
@@ -260,9 +260,9 @@ final class PhieuKhoChungTuJdbc {
                             ct.setMaTonKho(lrs.getInt("maTonKho"));
                             ct.setSoLuong(lrs.getBigDecimal("soLuong"));
                             ct.setDonGia(lrs.getBigDecimal("donGia"));
-                            lines.add(ct);
+                            cacDongChiTiet.add(ct);
                         }
-                        p.setChiTiets(lines);
+                        p.setChiTiets(cacDongChiTiet);
                     }
                 }
                 return Optional.of(p);

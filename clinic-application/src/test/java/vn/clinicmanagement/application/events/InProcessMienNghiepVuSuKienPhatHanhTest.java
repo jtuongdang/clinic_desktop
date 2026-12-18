@@ -16,36 +16,36 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class InProcessMienNghiepVuSuKienPhatHanhTest {
     @Test
     void publishesOnlyToHandlersRegisteredForTheExactEventClass() {
-        InProcessMienNghiepVuSuKienPhatHanh publisher = new InProcessMienNghiepVuSuKienPhatHanh();
-        List<String> calls = new ArrayList<>();
-        publisher.registerHandler(SyntheticEvent.class, event -> calls.add("base"));
-        publisher.registerHandler(SyntheticChildEvent.class, event -> calls.add("child"));
+        InProcessMienNghiepVuSuKienPhatHanh boPhatHanh = new InProcessMienNghiepVuSuKienPhatHanh();
+        List<String> cacLanGoi = new ArrayList<>();
+        boPhatHanh.registerHandler(SyntheticEvent.class, event -> cacLanGoi.add("base"));
+        boPhatHanh.registerHandler(SyntheticChildEvent.class, event -> cacLanGoi.add("child"));
 
-        publisher.publish(new SyntheticChildEvent());
-        publisher.publish(new SyntheticEvent());
+        boPhatHanh.publish(new SyntheticChildEvent());
+        boPhatHanh.publish(new SyntheticEvent());
 
-        assertEquals(List.of("child", "base"), calls);
+        assertEquals(List.of("child", "base"), cacLanGoi);
     }
 
     @Test
     void publishesHandlersInRegistrationOrderOnTheCallingThread() {
-        InProcessMienNghiepVuSuKienPhatHanh publisher = new InProcessMienNghiepVuSuKienPhatHanh();
-        List<Integer> calls = new ArrayList<>();
-        Thread publishingThread = Thread.currentThread();
-        List<Thread> handlerThreads = new ArrayList<>();
-        publisher.registerHandler(SyntheticEvent.class, event -> {
-            calls.add(1);
-            handlerThreads.add(Thread.currentThread());
+        InProcessMienNghiepVuSuKienPhatHanh boPhatHanh = new InProcessMienNghiepVuSuKienPhatHanh();
+        List<Integer> cacLanGoi = new ArrayList<>();
+        Thread luongPhatHanh = Thread.currentThread();
+        List<Thread> boXuLyCacLuong = new ArrayList<>();
+        boPhatHanh.registerHandler(SyntheticEvent.class, event -> {
+            cacLanGoi.add(1);
+            boXuLyCacLuong.add(Thread.currentThread());
         });
-        publisher.registerHandler(SyntheticEvent.class, event -> {
-            calls.add(2);
-            handlerThreads.add(Thread.currentThread());
+        boPhatHanh.registerHandler(SyntheticEvent.class, event -> {
+            cacLanGoi.add(2);
+            boXuLyCacLuong.add(Thread.currentThread());
         });
 
-        publisher.publish(new SyntheticEvent());
+        boPhatHanh.publish(new SyntheticEvent());
 
-        assertEquals(List.of(1, 2), calls);
-        assertEquals(List.of(publishingThread, publishingThread), handlerThreads);
+        assertEquals(List.of(1, 2), cacLanGoi);
+        assertEquals(List.of(luongPhatHanh, luongPhatHanh), boXuLyCacLuong);
     }
 
     @Test
@@ -55,43 +55,43 @@ class InProcessMienNghiepVuSuKienPhatHanhTest {
 
     @Test
     void rejectsNullRegistrationArgumentsAndEvents() {
-        InProcessMienNghiepVuSuKienPhatHanh publisher = new InProcessMienNghiepVuSuKienPhatHanh();
+        InProcessMienNghiepVuSuKienPhatHanh boPhatHanh = new InProcessMienNghiepVuSuKienPhatHanh();
 
-        assertThrows(NullPointerException.class, () -> publisher.registerHandler(null, handler -> { }));
+        assertThrows(NullPointerException.class, () -> boPhatHanh.registerHandler(null, handler -> { }));
         assertThrows(NullPointerException.class,
-                () -> publisher.registerHandler(SyntheticEvent.class, (IMienNghiepVuSuKienHandler<SyntheticEvent>) null));
-        assertThrows(NullPointerException.class, () -> publisher.publish(null));
+                () -> boPhatHanh.registerHandler(SyntheticEvent.class, (IMienNghiepVuSuKienHandler<SyntheticEvent>) null));
+        assertThrows(NullPointerException.class, () -> boPhatHanh.publish(null));
     }
 
     @Test
     void propagatesTheOriginalHandlerFailureAndStopsDispatch() {
-        InProcessMienNghiepVuSuKienPhatHanh publisher = new InProcessMienNghiepVuSuKienPhatHanh();
-        IllegalStateException failure = new IllegalStateException("synthetic handler failure");
-        List<String> calls = new ArrayList<>();
-        publisher.registerHandler(SyntheticEvent.class, event -> {
-            calls.add("failing");
-            throw failure;
+        InProcessMienNghiepVuSuKienPhatHanh boPhatHanh = new InProcessMienNghiepVuSuKienPhatHanh();
+        IllegalStateException thatBai = new IllegalStateException("synthetic handler failure");
+        List<String> cacLanGoi = new ArrayList<>();
+        boPhatHanh.registerHandler(SyntheticEvent.class, event -> {
+            cacLanGoi.add("failing");
+            throw thatBai;
         });
-        publisher.registerHandler(SyntheticEvent.class, event -> calls.add("later"));
+        boPhatHanh.registerHandler(SyntheticEvent.class, event -> cacLanGoi.add("later"));
 
         IllegalStateException propagated = assertThrows(
-                IllegalStateException.class, () -> publisher.publish(new SyntheticEvent()));
+                IllegalStateException.class, () -> boPhatHanh.publish(new SyntheticEvent()));
 
-        assertSame(failure, propagated);
-        assertEquals(List.of("failing"), calls);
+        assertSame(thatBai, propagated);
+        assertEquals(List.of("failing"), cacLanGoi);
     }
 
     @Test
     void publisherInstancesDoNotShareRegistrations() {
-        InProcessMienNghiepVuSuKienPhatHanh firstPublisher = new InProcessMienNghiepVuSuKienPhatHanh();
-        InProcessMienNghiepVuSuKienPhatHanh secondPublisher = new InProcessMienNghiepVuSuKienPhatHanh();
-        List<String> calls = new ArrayList<>();
-        firstPublisher.registerHandler(SyntheticEvent.class, event -> calls.add("first"));
+        InProcessMienNghiepVuSuKienPhatHanh dauTienBoPhatHanh = new InProcessMienNghiepVuSuKienPhatHanh();
+        InProcessMienNghiepVuSuKienPhatHanh thuHaiBoPhatHanh = new InProcessMienNghiepVuSuKienPhatHanh();
+        List<String> cacLanGoi = new ArrayList<>();
+        dauTienBoPhatHanh.registerHandler(SyntheticEvent.class, event -> cacLanGoi.add("first"));
 
-        firstPublisher.publish(new SyntheticEvent());
-        secondPublisher.publish(new SyntheticEvent());
+        dauTienBoPhatHanh.publish(new SyntheticEvent());
+        thuHaiBoPhatHanh.publish(new SyntheticEvent());
 
-        assertEquals(List.of("first"), calls);
+        assertEquals(List.of("first"), cacLanGoi);
     }
 
     private static class SyntheticEvent implements IMienNghiepVuSuKien {

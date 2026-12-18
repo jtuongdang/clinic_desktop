@@ -16,62 +16,62 @@ class BenhNhanCoSoTest {
 
     @Test
     void initializesRegistrationTimeAndUnassignedRelationships() {
-        LocalDateTime beforeCreation = LocalDateTime.now();
-        BenhNhanCoSo registration = new BenhNhanCoSo();
-        LocalDateTime afterCreation = LocalDateTime.now();
+        LocalDateTime truocTao = LocalDateTime.now();
+        BenhNhanCoSo dangKy = new BenhNhanCoSo();
+        LocalDateTime sauTao = LocalDateTime.now();
 
-        assertEquals(0, registration.getMaBenhNhan());
-        assertEquals(0, registration.getMaCoSo());
-        assertNotNull(registration.getNgayDangKy());
-        assertFalse(registration.getNgayDangKy().isBefore(beforeCreation));
-        assertFalse(registration.getNgayDangKy().isAfter(afterCreation));
-        assertNull(registration.getBenhNhan());
-        assertNull(registration.getCoSo());
-        assertFalse(registration.isDeleted());
-        assertNotNull(registration.getCreatedAt());
+        assertEquals(0, dangKy.getMaBenhNhan());
+        assertEquals(0, dangKy.getMaCoSo());
+        assertNotNull(dangKy.getNgayDangKy());
+        assertFalse(dangKy.getNgayDangKy().isBefore(truocTao));
+        assertFalse(dangKy.getNgayDangKy().isAfter(sauTao));
+        assertNull(dangKy.getBenhNhan());
+        assertNull(dangKy.getCoSo());
+        assertFalse(dangKy.isDeleted());
+        assertNotNull(dangKy.getCreatedAt());
     }
 
     @Test
     void exposesPatientFacilityAndRegistrationPropertiesThroughGettersAndSetters() {
-        BenhNhanCoSo registration = new BenhNhanCoSo();
-        BenhNhan patient = new BenhNhan();
-        CoSo facility = new CoSo();
-        LocalDateTime registeredAt = LocalDateTime.of(2025, 6, 15, 9, 30);
+        BenhNhanCoSo dangKy = new BenhNhanCoSo();
+        BenhNhan benhNhan = new BenhNhan();
+        CoSo coSo = new CoSo();
+        LocalDateTime daDangKyTai = LocalDateTime.of(2025, 6, 15, 9, 30);
 
-        registration.setMaBenhNhan(73);
-        registration.setMaCoSo(19);
-        registration.setNgayDangKy(registeredAt);
-        registration.setBenhNhan(patient);
-        registration.setCoSo(facility);
+        dangKy.setMaBenhNhan(73);
+        dangKy.setMaCoSo(19);
+        dangKy.setNgayDangKy(daDangKyTai);
+        dangKy.setBenhNhan(benhNhan);
+        dangKy.setCoSo(coSo);
 
-        assertEquals(73, registration.getMaBenhNhan());
-        assertEquals(19, registration.getMaCoSo());
-        assertEquals(registeredAt, registration.getNgayDangKy());
-        assertEquals(patient, registration.getBenhNhan());
-        assertEquals(facility, registration.getCoSo());
+        assertEquals(73, dangKy.getMaBenhNhan());
+        assertEquals(19, dangKy.getMaCoSo());
+        assertEquals(daDangKyTai, dangKy.getNgayDangKy());
+        assertEquals(benhNhan, dangKy.getBenhNhan());
+        assertEquals(coSo, dangKy.getCoSo());
 
-        registration.setNgayDangKy(null);
-        assertNull(registration.getNgayDangKy());
+        dangKy.setNgayDangKy(null);
+        assertNull(dangKy.getNgayDangKy());
     }
 
     @Test
     void supportsUpdateSoftDeleteAndRestoreLifecycleAndValidatesActors() {
-        BenhNhanCoSo registration = new BenhNhanCoSo();
+        BenhNhanCoSo dangKy = new BenhNhanCoSo();
 
-        registration.markAsUpdated(41);
-        assertEquals(41, registration.getUpdatedBy());
-        assertNotNull(registration.getUpdatedAt());
-        assertThrows(IllegalArgumentException.class, () -> registration.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> registration.softDelete(-1));
+        dangKy.markAsUpdated(41);
+        assertEquals(41, dangKy.getUpdatedBy());
+        assertNotNull(dangKy.getUpdatedAt());
+        assertThrows(IllegalArgumentException.class, () -> dangKy.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> dangKy.softDelete(-1));
 
-        registration.softDelete(42);
-        assertTrue(registration.isDeleted());
-        assertEquals(42, registration.getDeletedBy());
-        assertNotNull(registration.getDeletedAt());
+        dangKy.softDelete(42);
+        assertTrue(dangKy.isDeleted());
+        assertEquals(42, dangKy.getDeletedBy());
+        assertNotNull(dangKy.getDeletedAt());
 
-        registration.restore();
-        assertFalse(registration.isDeleted());
-        assertNull(registration.getDeletedAt());
-        assertNull(registration.getDeletedBy());
+        dangKy.restore();
+        assertFalse(dangKy.isDeleted());
+        assertNull(dangKy.getDeletedAt());
+        assertNull(dangKy.getDeletedBy());
     }
 }

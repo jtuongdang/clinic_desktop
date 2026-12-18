@@ -1,12 +1,14 @@
 package vn.clinicmanagement.application.common.support;
 
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenYeuCau;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
+
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
@@ -29,32 +31,32 @@ public final class HandlerQuyenHoTro {
     }
 
     public static boolean hasAnyRole(PhanQuyenNguCanh context, Set<String> allowedRoles) {
-        return isValid(context) && isRoleAllowed(context.roleCode(), allowedRoles);
+        return isValid(context) && isRoleAllowed(context.maVaiTro(), allowedRoles);
     }
 
     /** Check the record itself; a valid role or a visible queue is not a data-scope boundary. */
     public static boolean isVisitInScope(PhanQuyenNguCanh context,
             vn.clinicmanagement.domain.examination.LuotKham visit) {
         return isValid(context) && visit != null && !visit.isDeleted()
-                && visit.getMaCoSo() == context.facilityId()
-                && (isRoleAllowed(context.roleCode(), Set.of("ADMIN", "RECEPTIONIST"))
-                    || visit.getMaKhoa() == context.departmentId());
+                && visit.getMaCoSo() == context.idCoSo()
+                && (isRoleAllowed(context.maVaiTro(), Set.of("ADMIN", "RECEPTIONIST"))
+                    || visit.getMaKhoa() == context.idKhoa());
     }
 
     public static boolean isSameActor(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
         return isValid(context) && actor != null
-                && context.employeeId() == actor.employeeId()
-                && context.roleId() == actor.roleId()
-                && Objects.equals(context.roleCode(), actor.roleCode())
-                && context.facilityId() == actor.facilityId()
-                && context.departmentId() == actor.departmentId();
+                && context.idNhanVien() == actor.idNhanVien()
+                && context.idVaiTro() == actor.idVaiTro()
+                && Objects.equals(context.maVaiTro(), actor.maVaiTro())
+                && context.idCoSo() == actor.idCoSo()
+                && context.idKhoa() == actor.idKhoa();
     }
 
     public static boolean isAuthorized(
             PhanQuyenDichVu authorization, PhanQuyenNguCanh context, String module, HanhDongQuyen action) {
         if (authorization == null || !isValid(context)) return false;
         return authorization.evaluate(new PhanQuyenYeuCau(
-                context, module, action, context.facilityId(), context.departmentId())).allowed();
+                context, module, action, context.idCoSo(), context.idKhoa())).duocPhep();
     }
 
     public static <T> KetQua<T> deny(

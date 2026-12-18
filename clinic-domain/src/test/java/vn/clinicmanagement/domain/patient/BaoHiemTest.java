@@ -16,93 +16,93 @@ class BaoHiemTest {
 
     @Test
     void defaultsToHealthInsuranceAndStandardEligibilityFlags() {
-        BaoHiem insurance = new BaoHiem();
+        BaoHiem baoHiem = new BaoHiem();
 
-        assertEquals(0, insurance.getMaBenhNhan());
-        assertEquals(LoaiBaoHiem.BHYT, insurance.getLoaiBaoHiem());
-        assertEquals("", insurance.getSoBaoHiem());
-        assertNull(insurance.getNgayBatDau());
-        assertNull(insurance.getNgayHetHan());
-        assertEquals(0, insurance.getMucHuong());
-        assertEquals("", insurance.getNoiDangKyKCB());
-        assertEquals("", insurance.getMaNoiSong());
-        assertEquals("", insurance.getMaNoiDangKyKCB());
-        assertEquals("", insurance.getDiaChiThe());
-        assertTrue(insurance.isDungTuyen());
-        assertFalse(insurance.isCoGiayKhaiSinh());
-        assertFalse(insurance.isKhongGiuThe());
-        assertFalse(insurance.isMienCungChiTra());
-        assertNull(insurance.getNgayMienCungChiTra());
-        assertNull(insurance.getNgayDu5NamLienTuc());
-        assertNull(insurance.getBenhNhan());
-        assertFalse(insurance.isDeleted());
-        assertNotNull(insurance.getCreatedAt());
+        assertEquals(0, baoHiem.getMaBenhNhan());
+        assertEquals(LoaiBaoHiem.BHYT, baoHiem.getLoaiBaoHiem());
+        assertEquals("", baoHiem.getSoBaoHiem());
+        assertNull(baoHiem.getNgayBatDau());
+        assertNull(baoHiem.getNgayHetHan());
+        assertEquals(0, baoHiem.getMucHuong());
+        assertEquals("", baoHiem.getNoiDangKyKCB());
+        assertEquals("", baoHiem.getMaNoiSong());
+        assertEquals("", baoHiem.getMaNoiDangKyKCB());
+        assertEquals("", baoHiem.getDiaChiThe());
+        assertTrue(baoHiem.isDungTuyen());
+        assertFalse(baoHiem.isCoGiayKhaiSinh());
+        assertFalse(baoHiem.isKhongGiuThe());
+        assertFalse(baoHiem.isMienCungChiTra());
+        assertNull(baoHiem.getNgayMienCungChiTra());
+        assertNull(baoHiem.getNgayDu5NamLienTuc());
+        assertNull(baoHiem.getBenhNhan());
+        assertFalse(baoHiem.isDeleted());
+        assertNotNull(baoHiem.getCreatedAt());
     }
 
     @Test
     void exposesInsuranceAndPatientPropertiesThroughGettersAndSetters() {
-        BaoHiem insurance = new BaoHiem();
-        BenhNhan patient = new BenhNhan();
-        LocalDate start = LocalDate.of(2024, 1, 1);
-        LocalDate end = LocalDate.of(2024, 12, 31);
-        LocalDate copaymentExemption = LocalDate.of(2024, 3, 1);
-        LocalDate continuousCoverage = LocalDate.of(2025, 1, 1);
+        BaoHiem baoHiem = new BaoHiem();
+        BenhNhan benhNhan = new BenhNhan();
+        LocalDate batDau = LocalDate.of(2024, 1, 1);
+        LocalDate ketThuc = LocalDate.of(2024, 12, 31);
+        LocalDate mienDongChiTra = LocalDate.of(2024, 3, 1);
+        LocalDate baoHiemLienTuc = LocalDate.of(2025, 1, 1);
 
-        insurance.setMaBenhNhan(73);
-        insurance.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_SUC_KHOE_TU_NHAN);
-        insurance.setSoBaoHiem("SYNTHETIC-POLICY-001");
-        insurance.setNgayBatDau(start);
-        insurance.setNgayHetHan(end);
-        insurance.setMucHuong(80);
-        insurance.setNoiDangKyKCB("Synthetic facility");
-        insurance.setMaNoiSong("K2");
-        insurance.setMaNoiDangKyKCB("01-025");
-        insurance.setDiaChiThe("Synthetic card address");
-        insurance.setDungTuyen(false);
-        insurance.setCoGiayKhaiSinh(true);
-        insurance.setKhongGiuThe(true);
-        insurance.setMienCungChiTra(true);
-        insurance.setNgayMienCungChiTra(copaymentExemption);
-        insurance.setNgayDu5NamLienTuc(continuousCoverage);
-        insurance.setBenhNhan(patient);
+        baoHiem.setMaBenhNhan(73);
+        baoHiem.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_SUC_KHOE_TU_NHAN);
+        baoHiem.setSoBaoHiem("SYNTHETIC-POLICY-001");
+        baoHiem.setNgayBatDau(batDau);
+        baoHiem.setNgayHetHan(ketThuc);
+        baoHiem.setMucHuong(80);
+        baoHiem.setNoiDangKyKCB("Synthetic facility");
+        baoHiem.setMaNoiSong("K2");
+        baoHiem.setMaNoiDangKyKCB("01-025");
+        baoHiem.setDiaChiThe("Synthetic card address");
+        baoHiem.setDungTuyen(false);
+        baoHiem.setCoGiayKhaiSinh(true);
+        baoHiem.setKhongGiuThe(true);
+        baoHiem.setMienCungChiTra(true);
+        baoHiem.setNgayMienCungChiTra(mienDongChiTra);
+        baoHiem.setNgayDu5NamLienTuc(baoHiemLienTuc);
+        baoHiem.setBenhNhan(benhNhan);
 
-        assertEquals(73, insurance.getMaBenhNhan());
-        assertEquals(LoaiBaoHiem.BAO_HIEM_SUC_KHOE_TU_NHAN, insurance.getLoaiBaoHiem());
-        assertEquals("SYNTHETIC-POLICY-001", insurance.getSoBaoHiem());
-        assertEquals(start, insurance.getNgayBatDau());
-        assertEquals(end, insurance.getNgayHetHan());
-        assertEquals(80, insurance.getMucHuong());
-        assertEquals("Synthetic facility", insurance.getNoiDangKyKCB());
-        assertEquals("K2", insurance.getMaNoiSong());
-        assertEquals("01-025", insurance.getMaNoiDangKyKCB());
-        assertEquals("Synthetic card address", insurance.getDiaChiThe());
-        assertFalse(insurance.isDungTuyen());
-        assertTrue(insurance.isCoGiayKhaiSinh());
-        assertTrue(insurance.isKhongGiuThe());
-        assertTrue(insurance.isMienCungChiTra());
-        assertEquals(copaymentExemption, insurance.getNgayMienCungChiTra());
-        assertEquals(continuousCoverage, insurance.getNgayDu5NamLienTuc());
-        assertEquals(patient, insurance.getBenhNhan());
+        assertEquals(73, baoHiem.getMaBenhNhan());
+        assertEquals(LoaiBaoHiem.BAO_HIEM_SUC_KHOE_TU_NHAN, baoHiem.getLoaiBaoHiem());
+        assertEquals("SYNTHETIC-POLICY-001", baoHiem.getSoBaoHiem());
+        assertEquals(batDau, baoHiem.getNgayBatDau());
+        assertEquals(ketThuc, baoHiem.getNgayHetHan());
+        assertEquals(80, baoHiem.getMucHuong());
+        assertEquals("Synthetic facility", baoHiem.getNoiDangKyKCB());
+        assertEquals("K2", baoHiem.getMaNoiSong());
+        assertEquals("01-025", baoHiem.getMaNoiDangKyKCB());
+        assertEquals("Synthetic card address", baoHiem.getDiaChiThe());
+        assertFalse(baoHiem.isDungTuyen());
+        assertTrue(baoHiem.isCoGiayKhaiSinh());
+        assertTrue(baoHiem.isKhongGiuThe());
+        assertTrue(baoHiem.isMienCungChiTra());
+        assertEquals(mienDongChiTra, baoHiem.getNgayMienCungChiTra());
+        assertEquals(baoHiemLienTuc, baoHiem.getNgayDu5NamLienTuc());
+        assertEquals(benhNhan, baoHiem.getBenhNhan());
     }
 
     @Test
     void supportsUpdateSoftDeleteAndRestoreLifecycleAndValidatesActors() {
-        BaoHiem insurance = new BaoHiem();
+        BaoHiem baoHiem = new BaoHiem();
 
-        insurance.markAsUpdated(31);
-        assertEquals(31, insurance.getUpdatedBy());
-        assertNotNull(insurance.getUpdatedAt());
-        assertThrows(IllegalArgumentException.class, () -> insurance.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> insurance.softDelete(-1));
+        baoHiem.markAsUpdated(31);
+        assertEquals(31, baoHiem.getUpdatedBy());
+        assertNotNull(baoHiem.getUpdatedAt());
+        assertThrows(IllegalArgumentException.class, () -> baoHiem.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> baoHiem.softDelete(-1));
 
-        insurance.softDelete(32);
-        assertTrue(insurance.isDeleted());
-        assertEquals(32, insurance.getDeletedBy());
-        assertNotNull(insurance.getDeletedAt());
+        baoHiem.softDelete(32);
+        assertTrue(baoHiem.isDeleted());
+        assertEquals(32, baoHiem.getDeletedBy());
+        assertNotNull(baoHiem.getDeletedAt());
 
-        insurance.restore();
-        assertFalse(insurance.isDeleted());
-        assertNull(insurance.getDeletedAt());
-        assertNull(insurance.getDeletedBy());
+        baoHiem.restore();
+        assertFalse(baoHiem.isDeleted());
+        assertNull(baoHiem.getDeletedAt());
+        assertNull(baoHiem.getDeletedBy());
     }
 }

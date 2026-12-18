@@ -1,10 +1,10 @@
 package vn.clinicmanagement.application.facility.create;
 
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -21,9 +21,9 @@ import java.util.UUID;
  * Xác thực thẩm quyền ADMIN, tính duy nhất của mã phòng và tính hợp lệ của tên/khoa/cơ sở.
  */
 public final class CreatePhongHandler implements CommandHandler<CreatePhongCommand, CreatePhongBienNhan> {
-    private final IPhongKhamRepository phongKhamRepository;
-    private final TransactionBoundary transactionBoundary;
-    private final KiemToanWriteConnection auditWritePort;
+    private final IPhongKhamRepository phongKhamKhoLuuTru;
+    private final TransactionBoundary giaoDichRanhGioiThanhVien2;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
 
     public CreatePhongHandler(IPhongKhamRepository phongKhamRepository) {
         this(phongKhamRepository, null, null);
@@ -37,9 +37,9 @@ public final class CreatePhongHandler implements CommandHandler<CreatePhongComma
             IPhongKhamRepository phongKhamRepository,
             TransactionBoundary transactionBoundary,
             KiemToanWriteConnection auditWritePort) {
-        this.phongKhamRepository = Objects.requireNonNull(phongKhamRepository, "phongKhamRepository");
-        this.transactionBoundary = transactionBoundary;
-        this.auditWritePort = auditWritePort;
+        this.phongKhamKhoLuuTru = Objects.requireNonNull(phongKhamRepository, "phongKhamRepository");
+        this.giaoDichRanhGioiThanhVien2 = transactionBoundary;
+        this.congGhiKiemToanThanhVien = auditWritePort;
     }
 
     @Override
@@ -49,8 +49,8 @@ public final class CreatePhongHandler implements CommandHandler<CreatePhongComma
         }
 
         // 1. Kiểm tra thẩm quyền (Chỉ ADMIN)
-        String role = command.getCurrentUserRole();
-        if (role == null || role.isBlank() || !role.trim().equalsIgnoreCase("ADMIN")) {
+        String vaiTro = command.getCurrentUserRole();
+        if (vaiTro == null || vaiTro.isBlank() || !vaiTro.trim().equalsIgnoreCase("ADMIN")) {
             return KetQua.failure("AUTHZ_DENIED", "Chỉ Quản trị viên (ADMIN) mới có quyền tạo phòng khám.");
         }
 
@@ -75,40 +75,40 @@ public final class CreatePhongHandler implements CommandHandler<CreatePhongComma
         }
 
         // 5. Kiểm tra mã phòng duy nhất
-        if (phongKhamRepository.existsByMaPhong(maPhong)) {
+        if (phongKhamKhoLuuTru.existsByMaPhong(maPhong)) {
             return KetQua.failure("ROOM_CODE_DUPLICATE", "Mã phòng khám đã tồn tại trong hệ thống: " + maPhong);
         }
 
         // 6. Khởi tạo đối tượng PhongKham miền
-        PhongKham room = new PhongKham();
-        room.setMaPhong(maPhong);
-        room.setMaKhoa(command.getMaKhoa());
-        room.setTenPhong(tenPhong);
-        room.setViTri(command.getViTri() != null && !command.getViTri().isBlank()
+        PhongKham phong = new PhongKham();
+        phong.setMaPhong(maPhong);
+        phong.setMaKhoa(command.getMaKhoa());
+        phong.setTenPhong(tenPhong);
+        phong.setViTri(command.getViTri() != null && !command.getViTri().isBlank()
                 ? command.getViTri().trim()
                 : command.getLoaiPhong());
-        room.setHoatDong(true);
+        phong.setHoatDong(true);
 
-        if (transactionBoundary != null) {
-            return transactionBoundary.inTransaction(() -> persistAndBuildReceipt(room, command, maPhong, tenPhong));
+        if (giaoDichRanhGioiThanhVien2 != null) {
+            return giaoDichRanhGioiThanhVien2.inTransaction(() -> persistAndBuildReceipt(phong, command, maPhong, tenPhong));
         }
 
-        return persistAndBuildReceipt(room, command, maPhong, tenPhong);
+        return persistAndBuildReceipt(phong, command, maPhong, tenPhong);
     }
 
     private KetQua<CreatePhongBienNhan> persistAndBuildReceipt(PhongKham room, CreatePhongCommand command,
                                                             String maPhong, String tenPhong) {
-        phongKhamRepository.add(room);
+        phongKhamKhoLuuTru.add(room);
         int generatedId = room.getId() != null && room.getId() > 0 ? room.getId() : 1;
-        if (auditWritePort != null) {
-            HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
+        if (congGhiKiemToanThanhVien != null) {
+            HeThongKiemToanNhapLieu banGhi = new HeThongKiemToanNhapLieu(
                     1, 1, command.getCurrentUserRole(), command.getMaCoSo(), command.getMaKhoa(),
                     KiemToanHanhDongMa.SYSTEM_PARAM_UPDATED, KiemToanTaiNguyenLoai.SYSTEM_PARAMETER,
                     generatedId, KiemToanKetQua.SUCCESS, null, Instant.now(), "DESKTOP", UUID.randomUUID());
-            auditWritePort.appendIndependently(entry);
+            congGhiKiemToanThanhVien.ghiDocLap(banGhi);
         }
 
-        CreatePhongBienNhan receipt = new CreatePhongBienNhan(
+        CreatePhongBienNhan phieuThu = new CreatePhongBienNhan(
                 generatedId,
                 maPhong,
                 tenPhong,
@@ -120,6 +120,6 @@ public final class CreatePhongHandler implements CommandHandler<CreatePhongComma
                 LocalDateTime.now(),
                 "Tạo phòng khám thành công."
         );
-        return KetQua.success(receipt);
+        return KetQua.success(phieuThu);
     }
 }

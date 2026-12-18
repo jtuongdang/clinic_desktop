@@ -19,7 +19,7 @@ import java.util.Optional;
 
 /** Đọc các phòng khám đang hoạt động cùng khoa và cơ sở để phục vụ đăng ký tiếp đón. */
 public final class PhongKhamRepository implements IPhongKhamRepository {
-    private static final String ROOM_SELECT = "SELECT p.id roomId, p.maKhoa, p.tenPhong roomName, p.viTri, p.hoatDong roomActive, "
+    private static final String PHONG_CHON = "SELECT p.id roomId, p.maKhoa, p.tenPhong roomName, p.viTri, p.hoatDong roomActive, "
             + "p.version roomVersion, p.createdAt roomCreatedAt, p.createdBy roomCreatedBy, p.updatedAt roomUpdatedAt, "
             + "p.updatedBy roomUpdatedBy, p.isDeleted roomDeleted, p.deletedAt roomDeletedAt, p.deletedBy roomDeletedBy, "
             + "k.id khoaId, k.maCoSo, k.tenKhoa, k.moTa khoaMoTa, k.hoatDong khoaActive, k.version khoaVersion, "
@@ -27,25 +27,25 @@ public final class PhongKhamRepository implements IPhongKhamRepository {
             + "FROM PhongKham p INNER JOIN Khoa k ON k.id=p.maKhoa "
             + "INNER JOIN CoSo c ON c.id=k.maCoSo";
 
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
-    public PhongKhamRepository(JdbcConnectionProvider connections) { this.connections = connections; }
+    public PhongKhamRepository(JdbcConnectionProvider connections) { this.nguonKetNoiThanhVien = connections; }
 
     @Override
     public Optional<PhongKham> getById(int id) {
-        return query(ROOM_SELECT + " WHERE p.id=? AND p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
+        return query(PHONG_CHON + " WHERE p.id=? AND p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                 + "AND c.hoatDong=1 AND c.isDeleted=0", ps -> ps.setInt(1, id)).stream().findFirst();
     }
 
     @Override
     public List<PhongKham> getActiveRooms() {
-        return query(ROOM_SELECT + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
+        return query(PHONG_CHON + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                 + "AND c.hoatDong=1 AND c.isDeleted=0 ORDER BY c.id, k.id, p.tenPhong", ps -> {});
     }
 
     public List<PhongKham> getActiveRoomsInFacility(int facilityId) {
         if (facilityId <= 0) return List.of();
-        return query(ROOM_SELECT + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
+        return query(PHONG_CHON + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                 + "AND c.hoatDong=1 AND c.isDeleted=0 AND k.maCoSo=? ORDER BY k.tenKhoa,p.tenPhong,p.id",
                 ps -> ps.setInt(1, facilityId));
     }
@@ -62,55 +62,55 @@ public final class PhongKhamRepository implements IPhongKhamRepository {
     @Override
     public List<PhongKham> getActiveRoomsByFacility(int facilityId) {
         if (facilityId <= 0) return List.of();
-        String sql = ROOM_SELECT + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
+        String sql = PHONG_CHON + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                 + "AND c.hoatDong=1 AND c.isDeleted=0 AND k.maCoSo=? "
                 + "ORDER BY k.tenKhoa, p.tenPhong";
         return query(sql, ps -> ps.setInt(1, facilityId));
     }
 
     static String scopedActiveRoomsSql() {
-        return ROOM_SELECT + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
+        return PHONG_CHON + " WHERE p.hoatDong=1 AND p.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                 + "AND c.hoatDong=1 AND c.isDeleted=0 AND k.maCoSo=? AND k.id=? "
                 + "ORDER BY p.tenPhong";
     }
 
     private List<PhongKham> query(String sql, JdbcTemplateHoTro.SqlBinder binder) {
-        return JdbcTemplateHoTro.queryList(connections, sql, binder, PhongKhamRepository::mapRoom,
+        return JdbcTemplateHoTro.queryList(nguonKetNoiThanhVien, sql, binder, PhongKhamRepository::mapRoom,
                 "Lỗi truy cập danh mục phòng khám.");
     }
 
     private static PhongKham mapRoom(ResultSet rs) throws SQLException {
-        PhongKham room = new PhongKham();
-        room.setId(rs.getInt("roomId"));
-        room.setMaKhoa(rs.getInt("maKhoa"));
-        room.setTenPhong(rs.getString("roomName"));
-        room.setViTri(rs.getString("viTri"));
-        room.setHoatDong(rs.getBoolean("roomActive"));
-        room.setVersion(rs.getLong("roomVersion"));
-        room.setCreatedAt(ResultSetDocHoTro.localDateTime(rs, "roomCreatedAt"));
-        room.setCreatedBy((Integer) rs.getObject("roomCreatedBy"));
-        room.setUpdatedAt(ResultSetDocHoTro.localDateTime(rs, "roomUpdatedAt"));
-        room.setUpdatedBy((Integer) rs.getObject("roomUpdatedBy"));
-        room.setDeleted(rs.getBoolean("roomDeleted"));
-        room.setDeletedAt(ResultSetDocHoTro.localDateTime(rs, "roomDeletedAt"));
-        room.setDeletedBy((Integer) rs.getObject("roomDeletedBy"));
+        PhongKham phong = new PhongKham();
+        phong.setId(rs.getInt("roomId"));
+        phong.setMaKhoa(rs.getInt("maKhoa"));
+        phong.setTenPhong(rs.getString("roomName"));
+        phong.setViTri(rs.getString("viTri"));
+        phong.setHoatDong(rs.getBoolean("roomActive"));
+        phong.setVersion(rs.getLong("roomVersion"));
+        phong.setCreatedAt(ResultSetDocHoTro.localDateTime(rs, "roomCreatedAt"));
+        phong.setCreatedBy((Integer) rs.getObject("roomCreatedBy"));
+        phong.setUpdatedAt(ResultSetDocHoTro.localDateTime(rs, "roomUpdatedAt"));
+        phong.setUpdatedBy((Integer) rs.getObject("roomUpdatedBy"));
+        phong.setDeleted(rs.getBoolean("roomDeleted"));
+        phong.setDeletedAt(ResultSetDocHoTro.localDateTime(rs, "roomDeletedAt"));
+        phong.setDeletedBy((Integer) rs.getObject("roomDeletedBy"));
 
-        Khoa department = new Khoa();
-        department.setId(rs.getInt("khoaId"));
-        department.setMaCoSo(rs.getInt("maCoSo"));
-        department.setTenKhoa(rs.getString("tenKhoa"));
-        department.setMoTa(rs.getString("khoaMoTa"));
-        department.setHoatDong(rs.getBoolean("khoaActive"));
-        department.setVersion(rs.getLong("khoaVersion"));
-        department.setDeleted(rs.getBoolean("khoaDeleted"));
+        Khoa khoa2 = new Khoa();
+        khoa2.setId(rs.getInt("khoaId"));
+        khoa2.setMaCoSo(rs.getInt("maCoSo"));
+        khoa2.setTenKhoa(rs.getString("tenKhoa"));
+        khoa2.setMoTa(rs.getString("khoaMoTa"));
+        khoa2.setHoatDong(rs.getBoolean("khoaActive"));
+        khoa2.setVersion(rs.getLong("khoaVersion"));
+        khoa2.setDeleted(rs.getBoolean("khoaDeleted"));
 
-        CoSo facility = new CoSo();
-        facility.setId(rs.getInt("coSoId"));
-        facility.setTenCoSo(rs.getString("tenCoSo"));
-        facility.setDiaChi(rs.getString("coSoDiaChi"));
-        facility.setHoatDong(rs.getBoolean("coSoActive"));
-        department.setCoSo(facility);
-        room.setKhoa(department);
-        return room;
+        CoSo coSo = new CoSo();
+        coSo.setId(rs.getInt("coSoId"));
+        coSo.setTenCoSo(rs.getString("tenCoSo"));
+        coSo.setDiaChi(rs.getString("coSoDiaChi"));
+        coSo.setHoatDong(rs.getBoolean("coSoActive"));
+        khoa2.setCoSo(coSo);
+        phong.setKhoa(khoa2);
+        return phong;
     }
 }

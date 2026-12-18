@@ -24,147 +24,147 @@ class HoaDonTest {
 
     @Test
     void defaultsToUnpaidInvoiceWithEmptyCollections() {
-        HoaDon invoice = new HoaDon();
+        HoaDon hoaDon = new HoaDon();
 
-        assertEquals("", invoice.getSoHoaDon());
-        assertEquals(0, invoice.getMaLuotKham());
-        assertEquals(0, invoice.getMaBenhNhan());
-        assertEquals(0, invoice.getMaCoSo());
-        assertNotNull(invoice.getNgayLap());
-        assertEquals(BigDecimal.ZERO, invoice.getTongTien());
-        assertEquals(BigDecimal.ZERO, invoice.getSoTienBaoHiemChiTra());
-        assertEquals(BigDecimal.ZERO, invoice.getSoTienBenhNhanChiTra());
-        assertEquals(BigDecimal.ZERO, invoice.getDaThanhToan());
-        assertEquals(TrangThaiHoaDon.CHO_THANH_TOAN, invoice.getTrangThai());
-        assertEquals("", invoice.getGhiChu());
-        assertEquals(BigDecimal.ZERO, invoice.getSoTienTamUng());
-        assertEquals(BigDecimal.ZERO, invoice.getSoTienGiamGia());
-        assertEquals(BigDecimal.ZERO, invoice.getChietKhauPhanTram());
-        assertEquals("", invoice.getLyDoGiamGia());
-        assertEquals(BigDecimal.ZERO, invoice.getSoTienHoanTra());
-        assertEquals("", invoice.getSoHoaDonDienTu());
-        assertEquals("", invoice.getMaTraCuuHddt());
-        assertNull(invoice.getLuotKham());
-        assertNull(invoice.getBenhNhan());
-        assertNull(invoice.getCoSo());
-        assertTrue(invoice.getChiTietHoaDons().isEmpty());
-        assertTrue(invoice.getPhieuThus().isEmpty());
-        assertNull(invoice.getCongNoBenhNhan());
+        assertEquals("", hoaDon.getSoHoaDon());
+        assertEquals(0, hoaDon.getMaLuotKham());
+        assertEquals(0, hoaDon.getMaBenhNhan());
+        assertEquals(0, hoaDon.getMaCoSo());
+        assertNotNull(hoaDon.getNgayLap());
+        assertEquals(BigDecimal.ZERO, hoaDon.getTongTien());
+        assertEquals(BigDecimal.ZERO, hoaDon.getSoTienBaoHiemChiTra());
+        assertEquals(BigDecimal.ZERO, hoaDon.getSoTienBenhNhanChiTra());
+        assertEquals(BigDecimal.ZERO, hoaDon.getDaThanhToan());
+        assertEquals(TrangThaiHoaDon.CHO_THANH_TOAN, hoaDon.getTrangThai());
+        assertEquals("", hoaDon.getGhiChu());
+        assertEquals(BigDecimal.ZERO, hoaDon.getSoTienTamUng());
+        assertEquals(BigDecimal.ZERO, hoaDon.getSoTienGiamGia());
+        assertEquals(BigDecimal.ZERO, hoaDon.getChietKhauPhanTram());
+        assertEquals("", hoaDon.getLyDoGiamGia());
+        assertEquals(BigDecimal.ZERO, hoaDon.getSoTienHoanTra());
+        assertEquals("", hoaDon.getSoHoaDonDienTu());
+        assertEquals("", hoaDon.getMaTraCuuHddt());
+        assertNull(hoaDon.getLuotKham());
+        assertNull(hoaDon.getBenhNhan());
+        assertNull(hoaDon.getCoSo());
+        assertTrue(hoaDon.getChiTietHoaDons().isEmpty());
+        assertTrue(hoaDon.getPhieuThus().isEmpty());
+        assertNull(hoaDon.getCongNoBenhNhan());
     }
 
     @Test
     void exposesInvoicePropertiesAndAssociationsThroughGettersAndSetters() {
-        HoaDon invoice = new HoaDon();
+        HoaDon hoaDon = new HoaDon();
         LocalDateTime createdAt = LocalDateTime.of(2026, 11, 7, 9, 30);
-        LuotKham visit = new LuotKham();
-        BenhNhan patient = new BenhNhan();
-        CoSo facility = new CoSo();
-        List<ChiTietHoaDon> details = new ArrayList<>(List.of(new ChiTietHoaDon()));
-        List<PhieuThu> receipts = new ArrayList<>(List.of(new PhieuThu()));
-        CongNoBenhNhan debt = new CongNoBenhNhan();
+        LuotKham luotKham = new LuotKham();
+        BenhNhan benhNhan = new BenhNhan();
+        CoSo coSo = new CoSo();
+        List<ChiTietHoaDon> cacChiTiet = new ArrayList<>(List.of(new ChiTietHoaDon()));
+        List<PhieuThu> cacPhieuThu = new ArrayList<>(List.of(new PhieuThu()));
+        CongNoBenhNhan congNo = new CongNoBenhNhan();
 
-        invoice.setSoHoaDon("HD-SYNTHETIC-001");
-        invoice.setMaLuotKham(12);
-        invoice.setMaBenhNhan(34);
-        invoice.setMaCoSo(56);
-        invoice.setNgayLap(createdAt);
-        invoice.setTongTien(new BigDecimal("1250.00"));
-        invoice.setSoTienBaoHiemChiTra(new BigDecimal("250.00"));
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("1000.00"));
-        invoice.setDaThanhToan(new BigDecimal("300.00"));
-        invoice.setTrangThai(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
-        invoice.setGhiChu("Synthetic invoice");
-        invoice.setSoTienTamUng(new BigDecimal("100.00"));
-        invoice.setSoTienGiamGia(new BigDecimal("50.00"));
-        invoice.setChietKhauPhanTram(new BigDecimal("5.00"));
-        invoice.setLyDoGiamGia("Synthetic discount");
-        invoice.setSoTienHoanTra(new BigDecimal("25.00"));
-        invoice.setSoHoaDonDienTu("E-SYNTHETIC-001");
-        invoice.setMaTraCuuHddt("LOOKUP-SYNTHETIC-001");
-        invoice.setLuotKham(visit);
-        invoice.setBenhNhan(patient);
-        invoice.setCoSo(facility);
-        invoice.setChiTietHoaDons(details);
-        invoice.setPhieuThu(receipts);
-        invoice.setCongNoBenhNhan(debt);
+        hoaDon.setSoHoaDon("HD-SYNTHETIC-001");
+        hoaDon.setMaLuotKham(12);
+        hoaDon.setMaBenhNhan(34);
+        hoaDon.setMaCoSo(56);
+        hoaDon.setNgayLap(createdAt);
+        hoaDon.setTongTien(new BigDecimal("1250.00"));
+        hoaDon.setSoTienBaoHiemChiTra(new BigDecimal("250.00"));
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("1000.00"));
+        hoaDon.setDaThanhToan(new BigDecimal("300.00"));
+        hoaDon.setTrangThai(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
+        hoaDon.setGhiChu("Synthetic invoice");
+        hoaDon.setSoTienTamUng(new BigDecimal("100.00"));
+        hoaDon.setSoTienGiamGia(new BigDecimal("50.00"));
+        hoaDon.setChietKhauPhanTram(new BigDecimal("5.00"));
+        hoaDon.setLyDoGiamGia("Synthetic discount");
+        hoaDon.setSoTienHoanTra(new BigDecimal("25.00"));
+        hoaDon.setSoHoaDonDienTu("E-SYNTHETIC-001");
+        hoaDon.setMaTraCuuHddt("LOOKUP-SYNTHETIC-001");
+        hoaDon.setLuotKham(luotKham);
+        hoaDon.setBenhNhan(benhNhan);
+        hoaDon.setCoSo(coSo);
+        hoaDon.setChiTietHoaDons(cacChiTiet);
+        hoaDon.setPhieuThu(cacPhieuThu);
+        hoaDon.setCongNoBenhNhan(congNo);
 
-        assertEquals("HD-SYNTHETIC-001", invoice.getSoHoaDon());
-        assertEquals(12, invoice.getMaLuotKham());
-        assertEquals(34, invoice.getMaBenhNhan());
-        assertEquals(56, invoice.getMaCoSo());
-        assertEquals(createdAt, invoice.getNgayLap());
-        assertEquals(new BigDecimal("1250.00"), invoice.getTongTien());
-        assertEquals(new BigDecimal("250.00"), invoice.getSoTienBaoHiemChiTra());
-        assertEquals(new BigDecimal("1000.00"), invoice.getSoTienBenhNhanChiTra());
-        assertEquals(new BigDecimal("300.00"), invoice.getDaThanhToan());
-        assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, invoice.getTrangThai());
-        assertEquals("Synthetic invoice", invoice.getGhiChu());
-        assertEquals(new BigDecimal("100.00"), invoice.getSoTienTamUng());
-        assertEquals(new BigDecimal("50.00"), invoice.getSoTienGiamGia());
-        assertEquals(new BigDecimal("5.00"), invoice.getChietKhauPhanTram());
-        assertEquals("Synthetic discount", invoice.getLyDoGiamGia());
-        assertEquals(new BigDecimal("25.00"), invoice.getSoTienHoanTra());
-        assertEquals("E-SYNTHETIC-001", invoice.getSoHoaDonDienTu());
-        assertEquals("LOOKUP-SYNTHETIC-001", invoice.getMaTraCuuHddt());
-        assertEquals(visit, invoice.getLuotKham());
-        assertEquals(patient, invoice.getBenhNhan());
-        assertEquals(facility, invoice.getCoSo());
-        assertEquals(details, invoice.getChiTietHoaDons());
-        assertEquals(receipts, invoice.getPhieuThus());
-        assertEquals(debt, invoice.getCongNoBenhNhan());
+        assertEquals("HD-SYNTHETIC-001", hoaDon.getSoHoaDon());
+        assertEquals(12, hoaDon.getMaLuotKham());
+        assertEquals(34, hoaDon.getMaBenhNhan());
+        assertEquals(56, hoaDon.getMaCoSo());
+        assertEquals(createdAt, hoaDon.getNgayLap());
+        assertEquals(new BigDecimal("1250.00"), hoaDon.getTongTien());
+        assertEquals(new BigDecimal("250.00"), hoaDon.getSoTienBaoHiemChiTra());
+        assertEquals(new BigDecimal("1000.00"), hoaDon.getSoTienBenhNhanChiTra());
+        assertEquals(new BigDecimal("300.00"), hoaDon.getDaThanhToan());
+        assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, hoaDon.getTrangThai());
+        assertEquals("Synthetic invoice", hoaDon.getGhiChu());
+        assertEquals(new BigDecimal("100.00"), hoaDon.getSoTienTamUng());
+        assertEquals(new BigDecimal("50.00"), hoaDon.getSoTienGiamGia());
+        assertEquals(new BigDecimal("5.00"), hoaDon.getChietKhauPhanTram());
+        assertEquals("Synthetic discount", hoaDon.getLyDoGiamGia());
+        assertEquals(new BigDecimal("25.00"), hoaDon.getSoTienHoanTra());
+        assertEquals("E-SYNTHETIC-001", hoaDon.getSoHoaDonDienTu());
+        assertEquals("LOOKUP-SYNTHETIC-001", hoaDon.getMaTraCuuHddt());
+        assertEquals(luotKham, hoaDon.getLuotKham());
+        assertEquals(benhNhan, hoaDon.getBenhNhan());
+        assertEquals(coSo, hoaDon.getCoSo());
+        assertEquals(cacChiTiet, hoaDon.getChiTietHoaDons());
+        assertEquals(cacPhieuThu, hoaDon.getPhieuThus());
+        assertEquals(congNo, hoaDon.getCongNoBenhNhan());
     }
 
     @Test
     void recordsPartialThenFullPaymentsAndPublishesPaymentEvents() {
-        HoaDon invoice = new HoaDon();
-        invoice.setId(42);
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("1000.00"));
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setId(42);
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("1000.00"));
 
-        invoice.recordPayment(new BigDecimal("400.00"), PhuongThucThanhToan.TIEN_MAT, 7, "First payment");
+        hoaDon.recordPayment(new BigDecimal("400.00"), PhuongThucThanhToan.TIEN_MAT, 7, "First payment");
 
-        assertEquals(new BigDecimal("400.00"), invoice.getDaThanhToan());
-        assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, invoice.getTrangThai());
-        assertEquals(1, invoice.getPhieuThus().size());
-        PhieuThu firstReceipt = invoice.getPhieuThus().get(0);
-        assertEquals(42, firstReceipt.getMaHoaDon());
-        assertEquals(new BigDecimal("400.00"), firstReceipt.getSoTien());
-        assertEquals(PhuongThucThanhToan.TIEN_MAT, firstReceipt.getPhuongThuc());
-        assertEquals(7, firstReceipt.getNguoiThu());
-        assertEquals("First payment", firstReceipt.getGhiChu());
+        assertEquals(new BigDecimal("400.00"), hoaDon.getDaThanhToan());
+        assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, hoaDon.getTrangThai());
+        assertEquals(1, hoaDon.getPhieuThus().size());
+        PhieuThu dauTienPhieuThu = hoaDon.getPhieuThus().get(0);
+        assertEquals(42, dauTienPhieuThu.getMaHoaDon());
+        assertEquals(new BigDecimal("400.00"), dauTienPhieuThu.getSoTien());
+        assertEquals(PhuongThucThanhToan.TIEN_MAT, dauTienPhieuThu.getPhuongThuc());
+        assertEquals(7, dauTienPhieuThu.getNguoiThu());
+        assertEquals("First payment", dauTienPhieuThu.getGhiChu());
 
-        invoice.recordPayment(new BigDecimal("600.00"), PhuongThucThanhToan.CHUYEN_KHOAN, 8, "Final payment");
+        hoaDon.recordPayment(new BigDecimal("600.00"), PhuongThucThanhToan.CHUYEN_KHOAN, 8, "Final payment");
 
-        assertEquals(new BigDecimal("1000.00"), invoice.getDaThanhToan());
-        assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, invoice.getTrangThai());
-        assertEquals(2, invoice.getPhieuThus().size());
-        assertEquals(2, invoice.getDomainEvents().size());
-        ThanhToanDaGhiNhanSuKien firstEvent = assertInstanceOf(
-                ThanhToanDaGhiNhanSuKien.class, invoice.getDomainEvents().get(0));
-        assertEquals(42, firstEvent.getInvoiceId());
-        assertEquals(new BigDecimal("400.00"), firstEvent.getAmountPaid());
-        assertEquals(PhuongThucThanhToan.TIEN_MAT.name(), firstEvent.getPaymentMethod());
-        ThanhToanDaGhiNhanSuKien secondEvent = assertInstanceOf(
-                ThanhToanDaGhiNhanSuKien.class, invoice.getDomainEvents().get(1));
-        assertEquals(42, secondEvent.getInvoiceId());
-        assertEquals(new BigDecimal("600.00"), secondEvent.getAmountPaid());
-        assertEquals(PhuongThucThanhToan.CHUYEN_KHOAN.name(), secondEvent.getPaymentMethod());
+        assertEquals(new BigDecimal("1000.00"), hoaDon.getDaThanhToan());
+        assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, hoaDon.getTrangThai());
+        assertEquals(2, hoaDon.getPhieuThus().size());
+        assertEquals(2, hoaDon.getDomainEvents().size());
+        ThanhToanDaGhiNhanSuKien dauTienSuKien = assertInstanceOf(
+                ThanhToanDaGhiNhanSuKien.class, hoaDon.getDomainEvents().get(0));
+        assertEquals(42, dauTienSuKien.getInvoiceId());
+        assertEquals(new BigDecimal("400.00"), dauTienSuKien.getAmountPaid());
+        assertEquals(PhuongThucThanhToan.TIEN_MAT.name(), dauTienSuKien.getPaymentMethod());
+        ThanhToanDaGhiNhanSuKien thuHaiSuKien = assertInstanceOf(
+                ThanhToanDaGhiNhanSuKien.class, hoaDon.getDomainEvents().get(1));
+        assertEquals(42, thuHaiSuKien.getInvoiceId());
+        assertEquals(new BigDecimal("600.00"), thuHaiSuKien.getAmountPaid());
+        assertEquals(PhuongThucThanhToan.CHUYEN_KHOAN.name(), thuHaiSuKien.getPaymentMethod());
     }
 
     @Test
     void rejectsNullZeroAndNegativePaymentsWithoutChangingInvoice() {
-        HoaDon invoice = new HoaDon();
-        invoice.setSoTienBenhNhanChiTra(new BigDecimal("100.00"));
+        HoaDon hoaDon = new HoaDon();
+        hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("100.00"));
 
         assertThrows(IllegalArgumentException.class,
-                () -> invoice.recordPayment(null, PhuongThucThanhToan.TIEN_MAT, 7, ""));
+                () -> hoaDon.recordPayment(null, PhuongThucThanhToan.TIEN_MAT, 7, ""));
         assertThrows(IllegalArgumentException.class,
-                () -> invoice.recordPayment(BigDecimal.ZERO, PhuongThucThanhToan.TIEN_MAT, 7, ""));
+                () -> hoaDon.recordPayment(BigDecimal.ZERO, PhuongThucThanhToan.TIEN_MAT, 7, ""));
         assertThrows(IllegalArgumentException.class,
-                () -> invoice.recordPayment(new BigDecimal("-0.01"), PhuongThucThanhToan.TIEN_MAT, 7, ""));
+                () -> hoaDon.recordPayment(new BigDecimal("-0.01"), PhuongThucThanhToan.TIEN_MAT, 7, ""));
 
-        assertEquals(BigDecimal.ZERO, invoice.getDaThanhToan());
-        assertEquals(TrangThaiHoaDon.CHO_THANH_TOAN, invoice.getTrangThai());
-        assertTrue(invoice.getPhieuThus().isEmpty());
-        assertTrue(invoice.getDomainEvents().isEmpty());
+        assertEquals(BigDecimal.ZERO, hoaDon.getDaThanhToan());
+        assertEquals(TrangThaiHoaDon.CHO_THANH_TOAN, hoaDon.getTrangThai());
+        assertTrue(hoaDon.getPhieuThus().isEmpty());
+        assertTrue(hoaDon.getDomainEvents().isEmpty());
     }
 }

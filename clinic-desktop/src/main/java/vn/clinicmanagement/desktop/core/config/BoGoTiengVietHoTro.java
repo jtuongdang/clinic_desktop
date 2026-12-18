@@ -23,29 +23,29 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class BoGoTiengVietHoTro {
 
-    private static final AtomicBoolean INSTALLED = new AtomicBoolean(false);
+    private static final AtomicBoolean DA_CAI_DAT = new AtomicBoolean(false);
 
     private BoGoTiengVietHoTro() {}
 
     // Cài đặt áp dụng cho toàn bộ giao diện ứng dụng
     public static void installGlobally() {
-        if (GraphicsEnvironment.isHeadless() || !INSTALLED.compareAndSet(false, true)) {
+        if (GraphicsEnvironment.isHeadless() || !DA_CAI_DAT.compareAndSet(false, true)) {
             return;
         }
         try {
-            long mask = AWTEvent.MOUSE_EVENT_MASK
+            long che = AWTEvent.MOUSE_EVENT_MASK
                     | AWTEvent.FOCUS_EVENT_MASK
                     | AWTEvent.KEY_EVENT_MASK;
 
             Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
                 if (event instanceof MouseEvent me && me.getID() == MouseEvent.MOUSE_PRESSED) {
-                    Component focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-                    if (focusOwner instanceof JTextComponent && focusOwner != me.getSource()) {
-                        flushComposition(focusOwner);
+                    Component thanhPhanDangNhanTieuDiem = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+                    if (thanhPhanDangNhanTieuDiem instanceof JTextComponent && thanhPhanDangNhanTieuDiem != me.getSource()) {
+                        flushComposition(thanhPhanDangNhanTieuDiem);
                     }
                 } else if (event instanceof KeyEvent ke && ke.getID() == KeyEvent.KEY_PRESSED) {
-                    int code = ke.getKeyCode();
-                    if (code == KeyEvent.VK_TAB || code == KeyEvent.VK_ENTER || code == KeyEvent.VK_ESCAPE) {
+                    int ma = ke.getKeyCode();
+                    if (ma == KeyEvent.VK_TAB || ma == KeyEvent.VK_ENTER || ma == KeyEvent.VK_ESCAPE) {
                         Component src = ke.getComponent();
                         if (src instanceof JTextComponent) {
                             flushComposition(src);
@@ -57,7 +57,7 @@ public final class BoGoTiengVietHoTro {
                         flushComposition(src);
                     }
                 }
-            }, mask);
+            }, che);
         } catch (Throwable ignored) {
             // An toàn trong môi trường bị hạn chế quyền AWTEventListener hoặc test headless
         }

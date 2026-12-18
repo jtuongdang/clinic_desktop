@@ -5,20 +5,20 @@ import java.math.BigDecimal;
 
 public class DinhMucVatTuDichVu extends BaseEntity<Integer> {
     private int maDichVu;
-    private int maItem;
+    private int maPhanTuThanhVien2;
     private BigDecimal soLuongDinhMuc = BigDecimal.ONE;
     private DanhMucDichVu danhMucDichVu;
-    private MatHang item;
+    private MatHang phanTuThanhVien;
 
     public DinhMucVatTuDichVu() {}
     public int getMaDichVu() { return maDichVu; }
     public void setMaDichVu(int maDichVu) { this.maDichVu = maDichVu; }
-    public int getMaItem() { return maItem; }
-    public void setMaItem(int maItem) { this.maItem = maItem; }
+    public int getMaItem() { return maPhanTuThanhVien2; }
+    public void setMaItem(int maItem) { this.maPhanTuThanhVien2 = maItem; }
     public BigDecimal getSoLuongDinhMuc() { return soLuongDinhMuc; }
     public void setSoLuongDinhMuc(BigDecimal soLuongDinhMuc) { this.soLuongDinhMuc = soLuongDinhMuc; }
     public DanhMucDichVu getDanhMucDichVu() { return danhMucDichVu; }
     public void setDanhMucDichVu(DanhMucDichVu danhMucDichVu) { this.danhMucDichVu = danhMucDichVu; }
-    public MatHang getItem() { return item; }
-    public void setItem(MatHang item) { this.item = item; }
+    public MatHang getItem() { return phanTuThanhVien; }
+    public void setItem(MatHang item) { this.phanTuThanhVien = item; }
 }

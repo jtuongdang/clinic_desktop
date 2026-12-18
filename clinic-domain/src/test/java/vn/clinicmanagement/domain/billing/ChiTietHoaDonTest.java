@@ -11,36 +11,36 @@ class ChiTietHoaDonTest {
 
     @Test
     void defaultsToOneUnitWithZeroPriceAndNoInvoice() {
-        ChiTietHoaDon detail = new ChiTietHoaDon();
+        ChiTietHoaDon chiTiet = new ChiTietHoaDon();
 
-        assertEquals(0, detail.getMaHoaDon());
-        assertEquals("", detail.getLoaiDoiTuong());
-        assertEquals(0, detail.getMaDoiTuong());
-        assertEquals("", detail.getMoTa());
-        assertEquals(BigDecimal.ONE, detail.getSoLuong());
-        assertEquals(BigDecimal.ZERO, detail.getDonGia());
-        assertNull(detail.getHoaDon());
+        assertEquals(0, chiTiet.getMaHoaDon());
+        assertEquals("", chiTiet.getLoaiDoiTuong());
+        assertEquals(0, chiTiet.getMaDoiTuong());
+        assertEquals("", chiTiet.getMoTa());
+        assertEquals(BigDecimal.ONE, chiTiet.getSoLuong());
+        assertEquals(BigDecimal.ZERO, chiTiet.getDonGia());
+        assertNull(chiTiet.getHoaDon());
     }
 
     @Test
     void storesInvoiceLinePropertiesAndAssociation() {
-        ChiTietHoaDon detail = new ChiTietHoaDon();
-        HoaDon invoice = new HoaDon();
+        ChiTietHoaDon chiTiet = new ChiTietHoaDon();
+        HoaDon hoaDon = new HoaDon();
 
-        detail.setMaHoaDon(42);
-        detail.setLoaiDoiTuong("DICH_VU");
-        detail.setMaDoiTuong(17);
-        detail.setMoTa("Synthetic consultation service");
-        detail.setSoLuong(new BigDecimal("2.50"));
-        detail.setDonGia(new BigDecimal("125.00"));
-        detail.setHoaDon(invoice);
+        chiTiet.setMaHoaDon(42);
+        chiTiet.setLoaiDoiTuong("DICH_VU");
+        chiTiet.setMaDoiTuong(17);
+        chiTiet.setMoTa("Synthetic consultation service");
+        chiTiet.setSoLuong(new BigDecimal("2.50"));
+        chiTiet.setDonGia(new BigDecimal("125.00"));
+        chiTiet.setHoaDon(hoaDon);
 
-        assertEquals(42, detail.getMaHoaDon());
-        assertEquals("DICH_VU", detail.getLoaiDoiTuong());
-        assertEquals(17, detail.getMaDoiTuong());
-        assertEquals("Synthetic consultation service", detail.getMoTa());
-        assertEquals(new BigDecimal("2.50"), detail.getSoLuong());
-        assertEquals(new BigDecimal("125.00"), detail.getDonGia());
-        assertEquals(invoice, detail.getHoaDon());
+        assertEquals(42, chiTiet.getMaHoaDon());
+        assertEquals("DICH_VU", chiTiet.getLoaiDoiTuong());
+        assertEquals(17, chiTiet.getMaDoiTuong());
+        assertEquals("Synthetic consultation service", chiTiet.getMoTa());
+        assertEquals(new BigDecimal("2.50"), chiTiet.getSoLuong());
+        assertEquals(new BigDecimal("125.00"), chiTiet.getDonGia());
+        assertEquals(hoaDon, chiTiet.getHoaDon());
     }
 }

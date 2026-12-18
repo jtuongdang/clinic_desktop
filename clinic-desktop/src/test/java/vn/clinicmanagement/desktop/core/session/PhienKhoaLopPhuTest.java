@@ -14,23 +14,23 @@ class PhienKhoaLopPhuTest {
 
     @Test void visibleGlassPaneBlocksWorkspaceInputAndOffersOnlyReauthenticationOrLogout() throws Exception {
         AtomicBoolean authenticated = new AtomicBoolean();
-        AtomicBoolean loggedOut = new AtomicBoolean();
+        AtomicBoolean daGhiNhatKyDauRa = new AtomicBoolean();
         SwingUtilities.invokeAndWait(() -> {
-            PhienKhoaLopPhu overlay = new PhienKhoaLopPhu(credentials -> {
+            PhienKhoaLopPhu lopPhu = new PhienKhoaLopPhu(credentials -> {
                 authenticated.set(true);
                 credentials.clear();
-            }, () -> loggedOut.set(true));
-            overlay.setSize(800, 600);
-            overlay.setVisible(true);
-            assertTrue(overlay.isInputBlocked());
-            assertTrue(overlay.contains(400, 300));
-            assertEquals(1, overlay.getComponentCount());
-            overlay.getUnlockButton().doClick();
+            }, () -> daGhiNhatKyDauRa.set(true));
+            lopPhu.setSize(800, 600);
+            lopPhu.setVisible(true);
+            assertTrue(lopPhu.isInputBlocked());
+            assertTrue(lopPhu.contains(400, 300));
+            assertEquals(1, lopPhu.getComponentCount());
+            lopPhu.getUnlockButton().doClick();
             assertTrue(authenticated.get());
-            overlay.getLogoutButton().doClick();
-            assertTrue(loggedOut.get());
-            overlay.setVisible(false);
-            assertFalse(overlay.isInputBlocked());
+            lopPhu.getLogoutButton().doClick();
+            assertTrue(daGhiNhatKyDauRa.get());
+            lopPhu.setVisible(false);
+            assertFalse(lopPhu.isInputBlocked());
         });
     }
 }

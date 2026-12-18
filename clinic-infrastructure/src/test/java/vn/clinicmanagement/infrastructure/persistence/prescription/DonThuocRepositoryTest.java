@@ -27,64 +27,64 @@ class DonThuocRepositoryTest {
     @Test
     void getByLuotKhamIdLoadsPrescriptionHeadersAndJoinedMedicineDetails() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        Map<String, Object> headerRow = new HashMap<>();
-        headerRow.put("id", 55);
-        headerRow.put("maLuotKham", 12);
-        headerRow.put("maBacSi", 3);
-        headerRow.put("maCoSo", 1);
-        headerRow.put("maKhoXuat", 1);
-        headerRow.put("ngayKe", Timestamp.valueOf(LocalDateTime.of(2026, 11, 18, 10, 30)));
-        headerRow.put("trangThai", "DA_DUYET");
-        headerRow.put("ghiChu", "Uống đủ nước");
-        headerRow.put("loiDanDonThuoc", "Tái khám sau 3 ngày");
-        headerRow.put("version", 1L);
-        jdbc.headerRows = List.of(headerRow);
+        Map<String, Object> dongTieuDe = new HashMap<>();
+        dongTieuDe.put("id", 55);
+        dongTieuDe.put("maLuotKham", 12);
+        dongTieuDe.put("maBacSi", 3);
+        dongTieuDe.put("maCoSo", 1);
+        dongTieuDe.put("maKhoXuat", 1);
+        dongTieuDe.put("ngayKe", Timestamp.valueOf(LocalDateTime.of(2026, 11, 18, 10, 30)));
+        dongTieuDe.put("trangThai", "DA_DUYET");
+        dongTieuDe.put("ghiChu", "Uống đủ nước");
+        dongTieuDe.put("loiDanDonThuoc", "Tái khám sau 3 ngày");
+        dongTieuDe.put("version", 1L);
+        jdbc.cacDongTieuDe = List.of(dongTieuDe);
 
-        Map<String, Object> detailRow = new HashMap<>();
-        detailRow.put("id", 101);
-        detailRow.put("maDonThuoc", 55);
-        detailRow.put("maItem", 7);
-        detailRow.put("soLuongKe", new BigDecimal("10"));
-        detailRow.put("soLuongDaXuat", BigDecimal.ZERO);
-        detailRow.put("lieuDung", "1 gói/lần");
-        detailRow.put("tanSuat", "Ngày 2 lần");
-        detailRow.put("soNgay", 5);
-        detailRow.put("huongDan", "Uống trước ăn");
-        detailRow.put("donGiaKe", new BigDecimal("3357"));
-        detailRow.put("duongDung", "Uống");
-        detailRow.put("sang", new BigDecimal("1"));
-        detailRow.put("trua", BigDecimal.ZERO);
-        detailRow.put("chieu", new BigDecimal("1"));
-        detailRow.put("toi", BigDecimal.ZERO);
-        detailRow.put("itemCode", "THUOC004");
-        detailRow.put("itemName", "Gastropulgite 2.5g");
-        detailRow.put("itemUnit", "Gói");
-        detailRow.put("itemPack", "Hộp 30 gói");
-        detailRow.put("itemPrice", new BigDecimal("3357"));
-        detailRow.put("itemType", "THUOC");
-        jdbc.detailRows = List.of(detailRow);
-        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
-        DonThuocRepository repo = new DonThuocRepository(new JdbcConnectionProvider(tx));
+        Map<String, Object> dongChiTiet = new HashMap<>();
+        dongChiTiet.put("id", 101);
+        dongChiTiet.put("maDonThuoc", 55);
+        dongChiTiet.put("maItem", 7);
+        dongChiTiet.put("soLuongKe", new BigDecimal("10"));
+        dongChiTiet.put("soLuongDaXuat", BigDecimal.ZERO);
+        dongChiTiet.put("lieuDung", "1 gói/lần");
+        dongChiTiet.put("tanSuat", "Ngày 2 lần");
+        dongChiTiet.put("soNgay", 5);
+        dongChiTiet.put("huongDan", "Uống trước ăn");
+        dongChiTiet.put("donGiaKe", new BigDecimal("3357"));
+        dongChiTiet.put("duongDung", "Uống");
+        dongChiTiet.put("sang", new BigDecimal("1"));
+        dongChiTiet.put("trua", BigDecimal.ZERO);
+        dongChiTiet.put("chieu", new BigDecimal("1"));
+        dongChiTiet.put("toi", BigDecimal.ZERO);
+        dongChiTiet.put("itemCode", "THUOC004");
+        dongChiTiet.put("itemName", "Gastropulgite 2.5g");
+        dongChiTiet.put("itemUnit", "Gói");
+        dongChiTiet.put("itemPack", "Hộp 30 gói");
+        dongChiTiet.put("itemPrice", new BigDecimal("3357"));
+        dongChiTiet.put("itemType", "THUOC");
+        jdbc.cacDongChiTietThanhVien2 = List.of(dongChiTiet);
+        JdbcGiaoDichQuanLy giaoDich = transactionManager(jdbc.createConnection());
+        DonThuocRepository khoLuuTru = new DonThuocRepository(new JdbcConnectionProvider(giaoDich));
 
-        List<DonThuoc> list = tx.inTransaction(() -> KetQua.success(repo.getByLuotKhamId(12)))
+        List<DonThuoc> danhSach = giaoDich.inTransaction(() -> KetQua.success(khoLuuTru.getByLuotKhamId(12)))
                 .getValue().orElseThrow();
 
-        assertEquals(1, list.size());
-        DonThuoc rx = list.get(0);
+        assertEquals(1, danhSach.size());
+        DonThuoc rx = danhSach.get(0);
         assertEquals(55, rx.getId());
         assertEquals(TrangThaiDonThuoc.DA_DUYET, rx.getTrangThai());
         assertEquals("Uống đủ nước", rx.getGhiChu());
         assertEquals(1, rx.getChiTietDonThuocs().size());
-        ChiTietDonThuoc detail = rx.getChiTietDonThuocs().get(0);
-        assertEquals("THUOC004", detail.getItem().getMaItem());
-        assertEquals("Gastropulgite 2.5g", detail.getItem().getTenItem());
-        assertEquals(new BigDecimal("10"), detail.getSoLuongKe());
+        ChiTietDonThuoc chiTiet = rx.getChiTietDonThuocs().get(0);
+        assertEquals("THUOC004", chiTiet.getItem().getMaItem());
+        assertEquals("Gastropulgite 2.5g", chiTiet.getItem().getTenItem());
+        assertEquals(new BigDecimal("10"), chiTiet.getSoLuongKe());
     }
 
     @Test
     void addPersistsHeaderAndDetailsAssigningGeneratedIds() {
         SyntheticJdbc jdbc = new SyntheticJdbc();
-        jdbc.nextInsertedId = 700;
+        jdbc.maKeTiepDaChen = 700;
 
         DonThuoc rx = new DonThuoc();
         rx.setMaLuotKham(12);
@@ -94,50 +94,50 @@ class DonThuocRepositoryTest {
         rx.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
         rx.setGhiChu("Đơn mới");
 
-        ChiTietDonThuoc detail = new ChiTietDonThuoc();
-        detail.setMaItem(7);
-        detail.setSoLuongKe(new BigDecimal("6"));
-        detail.setDonGiaKe(new BigDecimal("210"));
-        detail.setDuongDung("Uống");
-        detail.setHuongDan("Uống sau ăn");
-        rx.setChiTietDonThuocs(List.of(detail));
-        JdbcGiaoDichQuanLy tx = transactionManager(jdbc.createConnection());
-        DonThuocRepository repo = new DonThuocRepository(new JdbcConnectionProvider(tx));
+        ChiTietDonThuoc chiTiet = new ChiTietDonThuoc();
+        chiTiet.setMaItem(7);
+        chiTiet.setSoLuongKe(new BigDecimal("6"));
+        chiTiet.setDonGiaKe(new BigDecimal("210"));
+        chiTiet.setDuongDung("Uống");
+        chiTiet.setHuongDan("Uống sau ăn");
+        rx.setChiTietDonThuocs(List.of(chiTiet));
+        JdbcGiaoDichQuanLy giaoDich = transactionManager(jdbc.createConnection());
+        DonThuocRepository khoLuuTru = new DonThuocRepository(new JdbcConnectionProvider(giaoDich));
 
-        tx.inTransaction(() -> {
-            repo.add(rx);
+        giaoDich.inTransaction(() -> {
+            khoLuuTru.add(rx);
             return KetQua.success(rx);
         });
 
         assertNotNull(rx.getId());
         assertEquals(700, rx.getId());
-        assertEquals(700, detail.getMaDonThuoc());
-        assertNotNull(detail.getId());
-        assertTrue(jdbc.executedSqls.stream().anyMatch(s -> s.contains("INSERT INTO DonThuoc")));
-        assertTrue(jdbc.executedSqls.stream().anyMatch(s -> s.contains("INSERT INTO ChiTietDonThuoc")));
+        assertEquals(700, chiTiet.getMaDonThuoc());
+        assertNotNull(chiTiet.getId());
+        assertTrue(jdbc.daThucThiCacSql.stream().anyMatch(s -> s.contains("INSERT INTO DonThuoc")));
+        assertTrue(jdbc.daThucThiCacSql.stream().anyMatch(s -> s.contains("INSERT INTO ChiTietDonThuoc")));
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(Connection connection) {
         try {
-            Class<?> supplierType = Class.forName(
+            Class<?> loaiNhaCungCap = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
-            Object supplier = Proxy.newProxyInstance(
-                    supplierType.getClassLoader(),
-                    new Class<?>[]{supplierType},
+            Object nhaCungCap = Proxy.newProxyInstance(
+                    loaiNhaCungCap.getClassLoader(),
+                    new Class<?>[]{loaiNhaCungCap},
                     (proxy, method, args) -> connection);
-            var constructor = JdbcGiaoDichQuanLy.class.getDeclaredConstructor(supplierType);
-            constructor.setAccessible(true);
-            return constructor.newInstance(supplier);
+            var hamKhoiTao = JdbcGiaoDichQuanLy.class.getDeclaredConstructor(loaiNhaCungCap);
+            hamKhoiTao.setAccessible(true);
+            return hamKhoiTao.newInstance(nhaCungCap);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }
     }
 
     private static final class SyntheticJdbc {
-        private final List<String> executedSqls = new ArrayList<>();
-        private List<Map<String, Object>> headerRows = List.of();
-        private List<Map<String, Object>> detailRows = List.of();
-        private int nextInsertedId = 100;
+        private final List<String> daThucThiCacSql = new ArrayList<>();
+        private List<Map<String, Object>> cacDongTieuDe = List.of();
+        private List<Map<String, Object>> cacDongChiTietThanhVien2 = List.of();
+        private int maKeTiepDaChen = 100;
 
         private Connection createConnection() {
             return (Connection) Proxy.newProxyInstance(
@@ -151,21 +151,21 @@ class DonThuocRepositoryTest {
         }
 
         private PreparedStatement prepareStatement(String sql) {
-            executedSqls.add(sql);
-            boolean isInsert = sql.contains("INSERT INTO");
-            List<Map<String, Object>> rowsForQuery;
-            if (isInsert) {
-                rowsForQuery = List.of(Map.of("GENERATED_ID", nextInsertedId++));
+            daThucThiCacSql.add(sql);
+            boolean laChen = sql.contains("INSERT INTO");
+            List<Map<String, Object>> cacDongTruyVan;
+            if (laChen) {
+                cacDongTruyVan = List.of(Map.of("GENERATED_ID", maKeTiepDaChen++));
             } else if (sql.contains("FROM ChiTietDonThuoc")) {
-                rowsForQuery = detailRows;
+                cacDongTruyVan = cacDongChiTietThanhVien2;
             } else {
-                rowsForQuery = headerRows;
+                cacDongTruyVan = cacDongTieuDe;
             }
             return (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(),
                     new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "executeQuery" -> resultSet(rowsForQuery);
+                        case "executeQuery" -> resultSet(cacDongTruyVan);
                         case "executeUpdate" -> 1;
                         case "close" -> null;
                         default -> null;
@@ -173,32 +173,32 @@ class DonThuocRepositoryTest {
         }
 
         private ResultSet resultSet(List<Map<String, Object>> rowsToIterate) {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(),
                     new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> ++cursor[0] < rowsToIterate.size();
+                        case "next" -> ++conTro[0] < rowsToIterate.size();
                         case "getInt" -> {
-                            Map<String, Object> row = rowsToIterate.get(cursor[0]);
-                            Object val = args[0] instanceof Integer ? row.get("GENERATED_ID") : row.get(String.valueOf(args[0]));
+                            Map<String, Object> dong = rowsToIterate.get(conTro[0]);
+                            Object val = args[0] instanceof Integer ? dong.get("GENERATED_ID") : dong.get(String.valueOf(args[0]));
                             yield val instanceof Number n ? n.intValue() : 0;
                         }
                         case "getLong" -> {
-                            Object val = rowsToIterate.get(cursor[0]).get(String.valueOf(args[0]));
+                            Object val = rowsToIterate.get(conTro[0]).get(String.valueOf(args[0]));
                             yield val instanceof Number n ? n.longValue() : 0L;
                         }
-                        case "getObject" -> rowsToIterate.get(cursor[0]).get(String.valueOf(args[0]));
+                        case "getObject" -> rowsToIterate.get(conTro[0]).get(String.valueOf(args[0]));
                         case "getString" -> {
-                            Object val = rowsToIterate.get(cursor[0]).get(String.valueOf(args[0]));
+                            Object val = rowsToIterate.get(conTro[0]).get(String.valueOf(args[0]));
                             yield val != null ? val.toString() : null;
                         }
                         case "getBigDecimal" -> {
-                            Object val = rowsToIterate.get(cursor[0]).get(String.valueOf(args[0]));
+                            Object val = rowsToIterate.get(conTro[0]).get(String.valueOf(args[0]));
                             yield val instanceof BigDecimal bd ? bd : null;
                         }
                         case "getTimestamp" -> {
-                            Object val = rowsToIterate.get(cursor[0]).get(String.valueOf(args[0]));
+                            Object val = rowsToIterate.get(conTro[0]).get(String.valueOf(args[0]));
                             yield val instanceof Timestamp ts ? ts : null;
                         }
                         case "close" -> null;

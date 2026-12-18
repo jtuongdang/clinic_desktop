@@ -1,9 +1,9 @@
 package vn.clinicmanagement.infrastructure.persistence.inventory;
 
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.BaoCaoKetQua;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.FunctionalFoodConsultData;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.FunctionalFoodConsultLine;
-import vn.clinicmanagement.application.inventory.NhaThuocBaoCaoReadPort.FunctionalFoodItem;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.BaoCaoKetQua;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.FunctionalFoodConsultData;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.FunctionalFoodConsultLine;
+import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.FunctionalFoodItem;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
@@ -18,11 +18,11 @@ import java.util.List;
 
 /** Truy vấn danh mục, phiếu tư vấn và báo cáo thống kê Thực phẩm chức năng (TPCN). */
 final class ThucPhamChucNangBaoCaoQuery {
-    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private final JdbcConnectionProvider connections;
+    private static final DateTimeFormatter DINH_DANG_NGAY_GIO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     ThucPhamChucNangBaoCaoQuery(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     List<FunctionalFoodItem> listFunctionalFoodItems(int facilityId) {
@@ -40,26 +40,26 @@ final class ThucPhamChucNangBaoCaoQuery {
                   AND (i.nhomThuoc = N'Thực phẩm chức năng' OR i.thongTinThuoc LIKE N'%<entry key="thucPhamChucNang">true</entry>%')
                 ORDER BY i.tenItem
                 """;
-        List<FunctionalFoodItem> items = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    items.add(new FunctionalFoodItem(
-                            rs.getInt("id"), text(rs, "maItem"), text(rs, "tenItem"),
-                            text(rs, "donViCoBan"), text(rs, "quyCachDongGoi"),
-                            money(rs, "giaBanMacDinh"), money(rs, "stock")));
+        List<FunctionalFoodItem> cacPhanTu = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacPhanTu.add(new FunctionalFoodItem(
+                            ketQuaTruyVan.getInt("id"), text(ketQuaTruyVan, "maItem"), text(ketQuaTruyVan, "tenItem"),
+                            text(ketQuaTruyVan, "donViCoBan"), text(ketQuaTruyVan, "quyCachDongGoi"),
+                            money(ketQuaTruyVan, "giaBanMacDinh"), money(ketQuaTruyVan, "stock")));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải danh mục thực phẩm chức năng.", ex);
         }
-        return List.copyOf(items);
+        return List.copyOf(cacPhanTu);
     }
 
     FunctionalFoodConsultData getFunctionalFoodConsultation(int visitId, int facilityId) {
-        String headerSql = """
+        String sqlTieuDe = """
                 SELECT TOP 1 l.id, l.maLuotKham, b.maBenhNhan, b.ho + N' ' + b.ten AS patientName,
                        ISNULL(b.gioiTinh, N'') gioiTinh,
                        LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N'')))) AS doctorName,
@@ -75,14 +75,14 @@ final class ThucPhamChucNangBaoCaoQuery {
                                     AND (i.nhomThuoc = N'Thực phẩm chức năng' OR i.thongTinThuoc LIKE N'%<entry key="thucPhamChucNang">true</entry>%')))
                 ORDER BY d.id DESC
                 """;
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(headerSql)) {
-            ps.setInt(1, visitId);
-            ps.setInt(2, facilityId);
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next()) return null;
-                int donId = rs.getInt("donId");
-                String lineSql = """
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sqlTieuDe)) {
+            lenhTruyVan.setInt(1, visitId);
+            lenhTruyVan.setInt(2, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) return null;
+                int donId = ketQuaTruyVan.getInt("donId");
+                String sqlDongChiTiet = """
                         SELECT i.maItem, i.tenItem, ISNULL(i.donViCoBan, N'') donViCoBan,
                                ct.soLuongKe, ISNULL(ct.donGiaKe, 0) donGiaKe,
                                (ct.soLuongKe * ISNULL(ct.donGiaKe, 0)) thanhTien,
@@ -95,24 +95,24 @@ final class ThucPhamChucNangBaoCaoQuery {
                           AND (i.nhomThuoc = N'Thực phẩm chức năng' OR i.thongTinThuoc LIKE N'%<entry key="thucPhamChucNang">true</entry>%')
                         ORDER BY ct.id
                         """;
-                List<FunctionalFoodConsultLine> lines = new ArrayList<>();
-                try (var lps = lease.connection().prepareStatement(lineSql)) {
+                List<FunctionalFoodConsultLine> cacDongChiTiet = new ArrayList<>();
+                try (var lps = phienMuonKetNoi.connection().prepareStatement(sqlDongChiTiet)) {
                     lps.setInt(1, donId);
                     try (var lrs = lps.executeQuery()) {
                         while (lrs.next()) {
-                            lines.add(new FunctionalFoodConsultLine(
+                            cacDongChiTiet.add(new FunctionalFoodConsultLine(
                                     text(lrs, "maItem"), text(lrs, "tenItem"), text(lrs, "donViCoBan"),
                                     money(lrs, "soLuongKe"), money(lrs, "donGiaKe"), money(lrs, "thanhTien"),
                                     text(lrs, "lieuDung"), text(lrs, "tanSuat"), text(lrs, "huongDan")));
                         }
                     }
                 }
-                Timestamp ngayKe = rs.getTimestamp("ngayKe");
+                Timestamp ngayKe = ketQuaTruyVan.getTimestamp("ngayKe");
                 return new FunctionalFoodConsultData(
-                        rs.getInt("id"), text(rs, "maLuotKham"), text(rs, "maBenhNhan"),
-                        text(rs, "patientName"), text(rs, "gioiTinh"), text(rs, "doctorName"),
+                        ketQuaTruyVan.getInt("id"), text(ketQuaTruyVan, "maLuotKham"), text(ketQuaTruyVan, "maBenhNhan"),
+                        text(ketQuaTruyVan, "patientName"), text(ketQuaTruyVan, "gioiTinh"), text(ketQuaTruyVan, "doctorName"),
                         ngayKe == null ? LocalDateTime.now() : ngayKe.toLocalDateTime(),
-                        text(rs, "loiDan"), lines);
+                        text(ketQuaTruyVan, "loiDan"), cacDongChiTiet);
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải phiếu tư vấn thực phẩm chức năng.", ex);
@@ -139,30 +139,30 @@ final class ThucPhamChucNangBaoCaoQuery {
                 """;
         List<String> cols = List.of("Ngày kê", "Mã lượt khám", "Bệnh nhân", "Bác sĩ tư vấn",
                 "Mã TPCN", "Tên thực phẩm chức năng", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền");
-        List<List<Object>> rows = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            ps.setTimestamp(2, Timestamp.valueOf(from));
-            ps.setTimestamp(3, Timestamp.valueOf(to));
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    BigDecimal amount = money(rs, "thanhTien");
-                    total = total.add(amount);
-                    Timestamp ts = rs.getTimestamp("ngayKe");
-                    rows.add(List.of(
-                            ts == null ? "" : ts.toLocalDateTime().format(DT_FMT),
-                            text(rs, "maLuotKham"), text(rs, "patientName"), text(rs, "doctorName"),
-                            text(rs, "maItem"), text(rs, "tenItem"), text(rs, "donViCoBan"),
-                            money(rs, "soLuongKe"), money(rs, "donGiaKe"), amount));
+        List<List<Object>> cacDong = new ArrayList<>();
+        BigDecimal tong = BigDecimal.ZERO;
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            lenhTruyVan.setTimestamp(2, Timestamp.valueOf(from));
+            lenhTruyVan.setTimestamp(3, Timestamp.valueOf(to));
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    BigDecimal soTien = money(ketQuaTruyVan, "thanhTien");
+                    tong = tong.add(soTien);
+                    Timestamp ts = ketQuaTruyVan.getTimestamp("ngayKe");
+                    cacDong.add(List.of(
+                            ts == null ? "" : ts.toLocalDateTime().format(DINH_DANG_NGAY_GIO),
+                            text(ketQuaTruyVan, "maLuotKham"), text(ketQuaTruyVan, "patientName"), text(ketQuaTruyVan, "doctorName"),
+                            text(ketQuaTruyVan, "maItem"), text(ketQuaTruyVan, "tenItem"), text(ketQuaTruyVan, "donViCoBan"),
+                            money(ketQuaTruyVan, "soLuongKe"), money(ketQuaTruyVan, "donGiaKe"), soTien));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải báo cáo thực phẩm chức năng.", ex);
         }
-        return new BaoCaoKetQua("Báo Cáo Thống Kê Thực Phẩm Chức Năng", cols, rows,
-                "Tổng giá trị tư vấn TPCN: " + String.format("%,.0f đ (%d dòng)", total, rows.size()));
+        return new BaoCaoKetQua("Báo Cáo Thống Kê Thực Phẩm Chức Năng", cols, cacDong,
+                "Tổng giá trị tư vấn TPCN: " + String.format("%,.0f đ (%d dòng)", tong, cacDong.size()));
     }
 
     private static String text(ResultSet rs, String col) throws SQLException {

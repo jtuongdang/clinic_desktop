@@ -1,8 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.identity;
 
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.payroll.CauHinhThamSoLuongDuLieu;
-import vn.clinicmanagement.application.payroll.CauHinhThamSoLuongRepository;
+import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
+import vn.clinicmanagement.application.payroll.ports.CauHinhThamSoLuongRepository;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 
 import java.math.BigDecimal;
@@ -16,14 +16,14 @@ import java.util.Objects;
 
 /** Triển khai JDBC đọc/ghi bảng CauHinhThamSoLuong. */
 public final class CauHinhThamSoLuongJdbcRepository implements CauHinhThamSoLuongRepository {
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public CauHinhThamSoLuongJdbcRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections, "connections");
     }
 
     @Override
-    public List<CauHinhThamSoLuongDuLieu> listAll() {
+    public List<CauHinhThamSoLuongDTO> layDanhSachThamSoLuong() {
         String sql = """
                 SELECT c.id, c.maVaiTro, ISNULL(vt.tenVaiTro, N'Tất cả vai trò') AS tenVaiTro,
                        c.maKhoa, ISNULL(k.tenKhoa, N'Tất cả khoa') AS tenKhoa,
@@ -36,41 +36,41 @@ public final class CauHinhThamSoLuongJdbcRepository implements CauHinhThamSoLuon
                 ORDER BY CASE WHEN c.maVaiTro IS NULL AND c.maKhoa IS NULL THEN 0 ELSE 1 END,
                          tenVaiTro, tenKhoa, c.id
                 """;
-        List<CauHinhThamSoLuongDuLieu> rows = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql);
-             var rs = ps.executeQuery()) {
-            while (rs.next()) {
-                rows.add(map(rs));
+        List<CauHinhThamSoLuongDTO> cacDong = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql);
+             var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+            while (ketQuaTruyVan.next()) {
+                cacDong.add(map(ketQuaTruyVan));
             }
-            return List.copyOf(rows);
+            return List.copyOf(cacDong);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được cấu hình tham số lương.", ex);
         }
     }
 
     @Override
-    public KetQua<Integer> save(CauHinhThamSoLuongDuLieu policy, int actorId) {
-        if (!connections.isTransactionActive()) {
+    public KetQua<Integer> luuThamSoLuong(CauHinhThamSoLuongDTO policy, int actorId) {
+        if (!nguonKetNoiThanhVien.isTransactionActive()) {
             throw new IllegalStateException("Lưu cấu hình tham số lương yêu cầu giao dịch đang hoạt động.");
         }
-        try (var lease = connections.acquire()) {
-            var c = lease.connection();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            var c = phienMuonKetNoi.connection();
             // Kiểm tra trùng phạm vi (maVaiTro, maKhoa)
-            String dupSql = """
+            String sqlTrung = """
                     SELECT id FROM dbo.CauHinhThamSoLuong
                     WHERE isDeleted = 0 AND id <> ?
                       AND ((maVaiTro IS NULL AND ? IS NULL) OR maVaiTro = ?)
                       AND ((maKhoa IS NULL AND ? IS NULL) OR maKhoa = ?)
                     """;
-            try (var ps = c.prepareStatement(dupSql)) {
-                ps.setInt(1, policy.id());
-                setNullableInt(ps, 2, policy.roleId());
-                setNullableInt(ps, 3, policy.roleId());
-                setNullableInt(ps, 4, policy.departmentId());
-                setNullableInt(ps, 5, policy.departmentId());
-                try (var rs = ps.executeQuery()) {
-                    if (rs.next()) {
+            try (var lenhTruyVan = c.prepareStatement(sqlTrung)) {
+                lenhTruyVan.setInt(1, policy.id());
+                setNullableInt(lenhTruyVan, 2, policy.idVaiTro());
+                setNullableInt(lenhTruyVan, 3, policy.idVaiTro());
+                setNullableInt(lenhTruyVan, 4, policy.idKhoa());
+                setNullableInt(lenhTruyVan, 5, policy.idKhoa());
+                try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (ketQuaTruyVan.next()) {
                         return KetQua.failure("DUPLICATE_PAYROLL_POLICY",
                                 "Đã tồn tại cấu hình lương cho cặp Vai trò và Khoa này.");
                     }
@@ -78,37 +78,37 @@ public final class CauHinhThamSoLuongJdbcRepository implements CauHinhThamSoLuon
             }
 
             if (policy.id() <= 0) {
-                String insertSql = """
+                String sqlChen = """
                         INSERT INTO dbo.CauHinhThamSoLuong
                             (maVaiTro, maKhoa, donGiaLuotKham, soNgayCongChuan, soGioCongChuan,
                              heSoTangCa, phuCapCaTruc, thuongChuyenCan, tyLeBhxh, hoatDong, createdBy)
                         OUTPUT INSERTED.id
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """;
-                try (var ps = c.prepareStatement(insertSql)) {
-                    bindFields(ps, policy);
-                    ps.setInt(11, actorId);
-                    try (var rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            return KetQua.success(rs.getInt(1));
+                try (var lenhTruyVan = c.prepareStatement(sqlChen)) {
+                    bindFields(lenhTruyVan, policy);
+                    lenhTruyVan.setInt(11, actorId);
+                    try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                        if (ketQuaTruyVan.next()) {
+                            return KetQua.success(ketQuaTruyVan.getInt(1));
                         }
                     }
                 }
                 return KetQua.failure("PAYROLL_POLICY_SAVE_FAILED", "Không thể tạo mới cấu hình tham số lương.");
             }
 
-            String updateSql = """
+            String sqlCapNhat = """
                     UPDATE dbo.CauHinhThamSoLuong
                     SET maVaiTro = ?, maKhoa = ?, donGiaLuotKham = ?, soNgayCongChuan = ?, soGioCongChuan = ?,
                         heSoTangCa = ?, phuCapCaTruc = ?, thuongChuyenCan = ?, tyLeBhxh = ?, hoatDong = ?,
                         updatedAt = SYSUTCDATETIME(), updatedBy = ?, version = version + 1
                     WHERE id = ? AND isDeleted = 0
                     """;
-            try (var ps = c.prepareStatement(updateSql)) {
-                bindFields(ps, policy);
-                ps.setInt(11, actorId);
-                ps.setInt(12, policy.id());
-                if (ps.executeUpdate() != 1) {
+            try (var lenhTruyVan = c.prepareStatement(sqlCapNhat)) {
+                bindFields(lenhTruyVan, policy);
+                lenhTruyVan.setInt(11, actorId);
+                lenhTruyVan.setInt(12, policy.id());
+                if (lenhTruyVan.executeUpdate() != 1) {
                     return KetQua.failure("PAYROLL_POLICY_NOT_FOUND", "Không tìm thấy dòng cấu hình tham số lương.");
                 }
             }
@@ -119,33 +119,33 @@ public final class CauHinhThamSoLuongJdbcRepository implements CauHinhThamSoLuon
     }
 
     @Override
-    public KetQua<Integer> delete(int id, int actorId) {
-        if (!connections.isTransactionActive()) {
+    public KetQua<Integer> xoaThamSoLuong(int id, int actorId) {
+        if (!nguonKetNoiThanhVien.isTransactionActive()) {
             throw new IllegalStateException("Xóa cấu hình tham số lương yêu cầu giao dịch đang hoạt động.");
         }
-        try (var lease = connections.acquire()) {
-            var c = lease.connection();
-            try (var check = c.prepareStatement(
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            var c = phienMuonKetNoi.connection();
+            try (var kiemTra = c.prepareStatement(
                     "SELECT maVaiTro, maKhoa FROM dbo.CauHinhThamSoLuong WHERE id = ? AND isDeleted = 0")) {
-                check.setInt(1, id);
-                try (var rs = check.executeQuery()) {
-                    if (!rs.next()) {
+                kiemTra.setInt(1, id);
+                try (var ketQuaTruyVan = kiemTra.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) {
                         return KetQua.failure("PAYROLL_POLICY_NOT_FOUND", "Không tìm thấy cấu hình tham số lương.");
                     }
-                    if (rs.getObject("maVaiTro") == null && rs.getObject("maKhoa") == null) {
+                    if (ketQuaTruyVan.getObject("maVaiTro") == null && ketQuaTruyVan.getObject("maKhoa") == null) {
                         return KetQua.failure("DEFAULT_PAYROLL_POLICY_PROTECTED",
                                 "Không thể xóa dòng cấu hình mặc định toàn hệ thống.");
                     }
                 }
             }
-            try (var ps = c.prepareStatement("""
+            try (var lenhTruyVan = c.prepareStatement("""
                     UPDATE dbo.CauHinhThamSoLuong
                     SET isDeleted = 1, hoatDong = 0, updatedAt = SYSUTCDATETIME(), updatedBy = ?, version = version + 1
                     WHERE id = ? AND isDeleted = 0
                     """)) {
-                ps.setInt(1, actorId);
-                ps.setInt(2, id);
-                ps.executeUpdate();
+                lenhTruyVan.setInt(1, actorId);
+                lenhTruyVan.setInt(2, id);
+                lenhTruyVan.executeUpdate();
             }
             return KetQua.success(id);
         } catch (SQLException ex) {
@@ -153,17 +153,17 @@ public final class CauHinhThamSoLuongJdbcRepository implements CauHinhThamSoLuon
         }
     }
 
-    private static void bindFields(PreparedStatement ps, CauHinhThamSoLuongDuLieu p) throws SQLException {
-        setNullableInt(ps, 1, p.roleId());
-        setNullableInt(ps, 2, p.departmentId());
-        ps.setBigDecimal(3, p.examVisitRate());
-        ps.setBigDecimal(4, p.standardWorkDays());
-        ps.setBigDecimal(5, p.standardWorkHours());
-        ps.setBigDecimal(6, p.overtimeMultiplier());
-        ps.setBigDecimal(7, p.onCallShiftAllowance());
-        ps.setBigDecimal(8, p.perfectAttendanceBonus());
-        ps.setBigDecimal(9, p.socialInsuranceRate());
-        ps.setBoolean(10, p.active());
+    private static void bindFields(PreparedStatement ps, CauHinhThamSoLuongDTO p) throws SQLException {
+        setNullableInt(ps, 1, p.idVaiTro());
+        setNullableInt(ps, 2, p.idKhoa());
+        ps.setBigDecimal(3, p.tyLeKhamLuot());
+        ps.setBigDecimal(4, p.soNgayCongChuan());
+        ps.setBigDecimal(5, p.soGioCongChuan());
+        ps.setBigDecimal(6, p.heSoTangCa());
+        ps.setBigDecimal(7, p.phuCapCaTruc());
+        ps.setBigDecimal(8, p.thuongChuyenCan());
+        ps.setBigDecimal(9, p.tyLeBaoHiemXaHoi());
+        ps.setBoolean(10, p.dangHoatDong());
     }
 
     private static void setNullableInt(PreparedStatement ps, int index, Integer value) throws SQLException {
@@ -174,8 +174,8 @@ public final class CauHinhThamSoLuongJdbcRepository implements CauHinhThamSoLuon
         }
     }
 
-    private static CauHinhThamSoLuongDuLieu map(ResultSet rs) throws SQLException {
-        return new CauHinhThamSoLuongDuLieu(
+    private static CauHinhThamSoLuongDTO map(ResultSet rs) throws SQLException {
+        return new CauHinhThamSoLuongDTO(
                 rs.getInt("id"),
                 (Integer) rs.getObject("maVaiTro"),
                 rs.getString("tenVaiTro"),

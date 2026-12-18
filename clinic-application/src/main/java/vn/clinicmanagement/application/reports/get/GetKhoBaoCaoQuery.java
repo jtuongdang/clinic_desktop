@@ -1,9 +1,9 @@
 package vn.clinicmanagement.application.reports.get;
 
-import vn.clinicmanagement.application.reports.KhoBaoCaoDuLieu;
+import vn.clinicmanagement.application.reports.dto.KhoBaoCaoDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Query;
 
 import java.time.LocalDate;
@@ -14,29 +14,29 @@ import java.util.Locale;
  * Truy vấn báo cáo xuất nhập tồn kho dược & cảnh báo hết hạn (RPT-01).
  * Thẩm quyền truy cập: ADMIN, DIRECTOR, PHARMACIST.
  */
-public class GetKhoBaoCaoQuery implements Query<KhoBaoCaoDuLieu> {
+public class GetKhoBaoCaoQuery implements Query<KhoBaoCaoDTO> {
 
-    public static final int DEFAULT_EXPIRY_ALERT_DAYS = 180; // 6 tháng
+    public static final int SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO = 180; // 6 tháng
 
-    private final String currentUserRole;
-    private final LocalDate fromDate;
-    private final LocalDate toDate;
-    private final Integer warehouseId;
-    private final int expiryAlertDays;
-    private final PhanQuyenNguCanh authorizationContext;
-    private final KiemToanTacNhanNguCanh auditActorContext;
+    private final String hienTaiVaiTroNguoiDung;
+    private final LocalDate tuNgayThanhVien;
+    private final LocalDate denNgayThanhVien;
+    private final Integer maKhoThanhVien;
+    private final int soNgayHanDungCanhBao;
+    private final PhanQuyenNguCanh phanQuyenNguCanhThanhVien;
+    private final KiemToanTacNhanNguCanh kiemToanNguoiThucHienNguCanhThanhVien;
 
     public GetKhoBaoCaoQuery(String currentUserRole, LocalDate fromDate, LocalDate toDate,
                                    Integer warehouseId, int expiryAlertDays,
                                    PhanQuyenNguCanh authorizationContext,
                                    KiemToanTacNhanNguCanh auditActorContext) {
-        this.currentUserRole = currentUserRole;
-        this.fromDate = fromDate;
-        this.toDate = toDate != null ? toDate : LocalDate.now();
-        this.warehouseId = warehouseId;
-        this.expiryAlertDays = expiryAlertDays > 0 ? expiryAlertDays : DEFAULT_EXPIRY_ALERT_DAYS;
-        this.authorizationContext = authorizationContext;
-        this.auditActorContext = auditActorContext;
+        this.hienTaiVaiTroNguoiDung = currentUserRole;
+        this.tuNgayThanhVien = fromDate;
+        this.denNgayThanhVien = toDate != null ? toDate : LocalDate.now();
+        this.maKhoThanhVien = warehouseId;
+        this.soNgayHanDungCanhBao = expiryAlertDays > 0 ? expiryAlertDays : SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO;
+        this.phanQuyenNguCanhThanhVien = authorizationContext;
+        this.kiemToanNguoiThucHienNguCanhThanhVien = auditActorContext;
     }
 
     public GetKhoBaoCaoQuery(String currentUserRole, LocalDate fromDate, LocalDate toDate,
@@ -45,7 +45,7 @@ public class GetKhoBaoCaoQuery implements Query<KhoBaoCaoDuLieu> {
     }
 
     public GetKhoBaoCaoQuery(String currentUserRole, LocalDate fromDate, LocalDate toDate, Integer warehouseId) {
-        this(currentUserRole, fromDate, toDate, warehouseId, DEFAULT_EXPIRY_ALERT_DAYS, null, null);
+        this(currentUserRole, fromDate, toDate, warehouseId, SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO, null, null);
     }
 
     public GetKhoBaoCaoQuery(String currentUserRole, Integer warehouseId, int expiryAlertDays) {
@@ -53,69 +53,69 @@ public class GetKhoBaoCaoQuery implements Query<KhoBaoCaoDuLieu> {
     }
 
     public GetKhoBaoCaoQuery(String currentUserRole, Integer warehouseId) {
-        this(currentUserRole, null, LocalDate.now(), warehouseId, DEFAULT_EXPIRY_ALERT_DAYS, null, null);
+        this(currentUserRole, null, LocalDate.now(), warehouseId, SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO, null, null);
     }
 
     public GetKhoBaoCaoQuery(String currentUserRole) {
-        this(currentUserRole, null, LocalDate.now(), null, DEFAULT_EXPIRY_ALERT_DAYS, null, null);
+        this(currentUserRole, null, LocalDate.now(), null, SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO, null, null);
     }
 
     public GetKhoBaoCaoQuery(String currentUserRole, LocalDateTime fromTime, LocalDateTime toTime) {
         this(currentUserRole,
                 fromTime != null ? fromTime.toLocalDate() : null,
                 toTime != null ? toTime.toLocalDate() : LocalDate.now(),
-                null, DEFAULT_EXPIRY_ALERT_DAYS, null, null);
+                null, SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO, null, null);
     }
 
     public GetKhoBaoCaoQuery(PhanQuyenNguCanh authContext, Integer warehouseId) {
-        this(authContext != null ? authContext.roleCode() : null,
-                null, LocalDate.now(), warehouseId, DEFAULT_EXPIRY_ALERT_DAYS, authContext, null);
+        this(authContext != null ? authContext.maVaiTro() : null,
+                null, LocalDate.now(), warehouseId, SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO, authContext, null);
     }
 
     public GetKhoBaoCaoQuery(PhanQuyenNguCanh authContext, KiemToanTacNhanNguCanh auditContext, Integer warehouseId) {
-        this(authContext != null ? authContext.roleCode() : null,
-                null, LocalDate.now(), warehouseId, DEFAULT_EXPIRY_ALERT_DAYS, authContext, auditContext);
+        this(authContext != null ? authContext.maVaiTro() : null,
+                null, LocalDate.now(), warehouseId, SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO, authContext, auditContext);
     }
 
     public String getEffectiveRole() {
-        if (currentUserRole != null && !currentUserRole.isBlank()) {
-            return currentUserRole.trim().toUpperCase(Locale.ROOT);
+        if (hienTaiVaiTroNguoiDung != null && !hienTaiVaiTroNguoiDung.isBlank()) {
+            return hienTaiVaiTroNguoiDung.trim().toUpperCase(Locale.ROOT);
         }
-        if (authorizationContext != null && authorizationContext.roleCode() != null && !authorizationContext.roleCode().isBlank()) {
-            return authorizationContext.roleCode().trim().toUpperCase(Locale.ROOT);
+        if (phanQuyenNguCanhThanhVien != null && phanQuyenNguCanhThanhVien.maVaiTro() != null && !phanQuyenNguCanhThanhVien.maVaiTro().isBlank()) {
+            return phanQuyenNguCanhThanhVien.maVaiTro().trim().toUpperCase(Locale.ROOT);
         }
-        if (auditActorContext != null && auditActorContext.roleCode() != null && !auditActorContext.roleCode().isBlank()) {
-            return auditActorContext.roleCode().trim().toUpperCase(Locale.ROOT);
+        if (kiemToanNguoiThucHienNguCanhThanhVien != null && kiemToanNguoiThucHienNguCanhThanhVien.maVaiTro() != null && !kiemToanNguoiThucHienNguCanhThanhVien.maVaiTro().isBlank()) {
+            return kiemToanNguoiThucHienNguCanhThanhVien.maVaiTro().trim().toUpperCase(Locale.ROOT);
         }
         return null;
     }
 
-    public String getCurrentUserRole() { return currentUserRole; }
-    public String currentUserRole() { return currentUserRole; }
-    public String getRole() { return currentUserRole; }
-    public String role() { return currentUserRole; }
+    public String getCurrentUserRole() { return hienTaiVaiTroNguoiDung; }
+    public String currentUserRole() { return hienTaiVaiTroNguoiDung; }
+    public String getRole() { return hienTaiVaiTroNguoiDung; }
+    public String role() { return hienTaiVaiTroNguoiDung; }
 
-    public LocalDate getFromDate() { return fromDate; }
-    public LocalDate fromDate() { return fromDate; }
-    public LocalDate getTuNgay() { return fromDate; }
-    public LocalDate tuNgay() { return fromDate; }
+    public LocalDate getFromDate() { return tuNgayThanhVien; }
+    public LocalDate fromDate() { return tuNgayThanhVien; }
+    public LocalDate getTuNgay() { return tuNgayThanhVien; }
+    public LocalDate tuNgay() { return tuNgayThanhVien; }
 
-    public LocalDate getToDate() { return toDate; }
-    public LocalDate toDate() { return toDate; }
-    public LocalDate getDenNgay() { return toDate; }
-    public LocalDate denNgay() { return toDate; }
+    public LocalDate getToDate() { return denNgayThanhVien; }
+    public LocalDate toDate() { return denNgayThanhVien; }
+    public LocalDate getDenNgay() { return denNgayThanhVien; }
+    public LocalDate denNgay() { return denNgayThanhVien; }
 
-    public Integer getWarehouseId() { return warehouseId; }
-    public Integer warehouseId() { return warehouseId; }
-    public Integer getKhoId() { return warehouseId; }
-    public Integer khoId() { return warehouseId; }
+    public Integer getWarehouseId() { return maKhoThanhVien; }
+    public Integer warehouseId() { return maKhoThanhVien; }
+    public Integer getKhoId() { return maKhoThanhVien; }
+    public Integer khoId() { return maKhoThanhVien; }
 
-    public int getExpiryAlertDays() { return expiryAlertDays; }
-    public int expiryAlertDays() { return expiryAlertDays; }
+    public int getExpiryAlertDays() { return soNgayHanDungCanhBao; }
+    public int expiryAlertDays() { return soNgayHanDungCanhBao; }
 
-    public PhanQuyenNguCanh getAuthorizationContext() { return authorizationContext; }
-    public PhanQuyenNguCanh authorizationContext() { return authorizationContext; }
+    public PhanQuyenNguCanh getAuthorizationContext() { return phanQuyenNguCanhThanhVien; }
+    public PhanQuyenNguCanh authorizationContext() { return phanQuyenNguCanhThanhVien; }
 
-    public KiemToanTacNhanNguCanh getAuditActorContext() { return auditActorContext; }
-    public KiemToanTacNhanNguCanh auditActorContext() { return auditActorContext; }
+    public KiemToanTacNhanNguCanh getAuditActorContext() { return kiemToanNguoiThucHienNguCanhThanhVien; }
+    public KiemToanTacNhanNguCanh auditActorContext() { return kiemToanNguoiThucHienNguCanhThanhVien; }
 }

@@ -24,94 +24,94 @@ class BenhNhanCoSoRepositoryTest {
     @Test
     void requiresAnExistingTransactionBeforeReadingOrWriting() {
         SyntheticJdbc jdbc = new SyntheticJdbc(false);
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
         assertThrows(IllegalStateException.class,
-                () -> persistence.repository.ensureActiveLink(41, 11, 5));
+                () -> luuTru.repository.ensureActiveLink(41, 11, 5));
 
-        assertTrue(jdbc.statements.isEmpty());
+        assertTrue(jdbc.cacCauLenh.isEmpty());
     }
 
     @Test
     void insertsWithPatientFacilityAndAuthenticatedActorAndRecordsOneChange() {
         SyntheticJdbc jdbc = new SyntheticJdbc(false);
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<Integer> result = persistence.transactions.inTransaction(() -> {
-            assertTrue(persistence.connections.isTransactionActive());
-            assertTrue(persistence.repository.ensureActiveLink(41, 11, 5));
-            return KetQua.success(jdbc.insertCount);
+        KetQua<Integer> ketQua = luuTru.transactions.inTransaction(() -> {
+            assertTrue(luuTru.connections.isTransactionActive());
+            assertTrue(luuTru.repository.ensureActiveLink(41, 11, 5));
+            return KetQua.success(jdbc.soLuongChen);
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, result.valueOrThrow());
-        assertEquals(2, jdbc.statements.size());
-        RecordedStatement select = jdbc.statements.get(0);
-        assertTrue(select.sql.contains("UPDLOCK, HOLDLOCK"));
-        assertTrue(select.sql.contains("INDEX(UX_BenhNhanCoSo_Active_Patient_Facility)"));
-        assertTrue(select.sql.contains("maBenhNhan=? AND maCoSo=? AND isDeleted=0"));
-        assertEquals(Map.of(1, 41, 2, 11), select.bindings);
-        RecordedStatement insert = jdbc.statements.get(1);
-        assertTrue(insert.sql.startsWith("INSERT INTO BenhNhanCoSo (maBenhNhan, maCoSo, createdBy)"));
-        assertEquals(Map.of(1, 41, 2, 11, 3, 5), insert.bindings);
-        assertEquals(1, jdbc.commits);
-        assertEquals(0, jdbc.rollbacks);
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, ketQua.valueOrThrow());
+        assertEquals(2, jdbc.cacCauLenh.size());
+        RecordedStatement chon = jdbc.cacCauLenh.get(0);
+        assertTrue(chon.sql.contains("UPDLOCK, HOLDLOCK"));
+        assertTrue(chon.sql.contains("INDEX(UX_BenhNhanCoSo_Active_Patient_Facility)"));
+        assertTrue(chon.sql.contains("maBenhNhan=? AND maCoSo=? AND isDeleted=0"));
+        assertEquals(Map.of(1, 41, 2, 11), chon.cacLienKetThanhVien);
+        RecordedStatement chen = jdbc.cacCauLenh.get(1);
+        assertTrue(chen.sql.startsWith("INSERT INTO BenhNhanCoSo (maBenhNhan, maCoSo, createdBy)"));
+        assertEquals(Map.of(1, 41, 2, 11, 3, 5), chen.cacLienKetThanhVien);
+        assertEquals(1, jdbc.soLanXacNhan);
+        assertEquals(0, jdbc.soLanHoanTac);
     }
 
     @Test
     void activeLinkIsIdempotentAndDoesNotRecordAChange() {
         SyntheticJdbc jdbc = new SyntheticJdbc(true);
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<Integer> result = persistence.transactions.inTransaction(() -> {
-            assertFalse(persistence.repository.ensureActiveLink(41, 11, 5));
-            assertFalse(persistence.repository.ensureActiveLink(41, 11, 5));
-            return KetQua.success(jdbc.insertCount);
+        KetQua<Integer> ketQua = luuTru.transactions.inTransaction(() -> {
+            assertFalse(luuTru.repository.ensureActiveLink(41, 11, 5));
+            assertFalse(luuTru.repository.ensureActiveLink(41, 11, 5));
+            return KetQua.success(jdbc.soLuongChen);
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(0, result.valueOrThrow());
-        assertEquals(2, jdbc.statements.size());
-        assertEquals(0, jdbc.insertCount);
+        assertTrue(ketQua.isSuccess());
+        assertEquals(0, ketQua.valueOrThrow());
+        assertEquals(2, jdbc.cacCauLenh.size());
+        assertEquals(0, jdbc.soLuongChen);
     }
 
     @Test
     void softDeletedOnlyLinkIsNotReusedAndAReplacementIsInserted() {
         SyntheticJdbc jdbc = new SyntheticJdbc(false);
-        jdbc.hasSoftDeletedLink = true;
-        Persistence persistence = persistence(jdbc);
+        jdbc.coMemDaXoaLienKet = true;
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<Integer> result = persistence.transactions.inTransaction(() -> {
-            assertTrue(persistence.repository.ensureActiveLink(41, 11, 5));
+        KetQua<Integer> ketQua = luuTru.transactions.inTransaction(() -> {
+            assertTrue(luuTru.repository.ensureActiveLink(41, 11, 5));
             return KetQua.success(1);
         });
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, result.valueOrThrow());
-        assertTrue(jdbc.hasSoftDeletedLink);
-        assertTrue(jdbc.hasActiveLink);
-        assertEquals(1, jdbc.insertCount);
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, ketQua.valueOrThrow());
+        assertTrue(jdbc.coMemDaXoaLienKet);
+        assertTrue(jdbc.coHoatDongLienKet);
+        assertEquals(1, jdbc.soLuongChen);
     }
 
     private static Persistence persistence(SyntheticJdbc jdbc) {
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        return new Persistence(transactions, connections,
-                new BenhNhanCoSoRepository(connections));
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        return new Persistence(quanLyGiaoDich, nguonKetNoi,
+                new BenhNhanCoSoRepository(nguonKetNoi));
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(
             Connection connection) {
         try {
-            Class<?> supplierType = Class.forName(
+            Class<?> loaiNhaCungCap = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
-            Object supplier = Proxy.newProxyInstance(
-                    supplierType.getClassLoader(), new Class<?>[]{supplierType},
+            Object nhaCungCap = Proxy.newProxyInstance(
+                    loaiNhaCungCap.getClassLoader(), new Class<?>[]{loaiNhaCungCap},
                     (proxy, method, args) -> connection);
-            Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(supplierType);
-            constructor.setAccessible(true);
-            return constructor.newInstance(supplier);
+            Constructor<JdbcGiaoDichQuanLy> hamKhoiTao = JdbcGiaoDichQuanLy.class
+                    .getDeclaredConstructor(loaiNhaCungCap);
+            hamKhoiTao.setAccessible(true);
+            return hamKhoiTao.newInstance(nhaCungCap);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", ex);
         }
@@ -121,27 +121,27 @@ class BenhNhanCoSoRepositoryTest {
                                BenhNhanCoSoRepository repository) {}
 
     private static final class SyntheticJdbc {
-        private final Connection connection;
-        private final List<RecordedStatement> statements = new ArrayList<>();
-        private boolean hasActiveLink;
-        private boolean hasSoftDeletedLink;
-        private int insertCount;
-        private int commits;
-        private int rollbacks;
+        private final Connection ketNoiThanhVien;
+        private final List<RecordedStatement> cacCauLenh = new ArrayList<>();
+        private boolean coHoatDongLienKet;
+        private boolean coMemDaXoaLienKet;
+        private int soLuongChen;
+        private int soLanXacNhan;
+        private int soLanHoanTac;
 
         private SyntheticJdbc(boolean hasActiveLink) {
-            this.hasActiveLink = hasActiveLink;
-            connection = (Connection) Proxy.newProxyInstance(
+            this.coHoatDongLienKet = hasActiveLink;
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setAutoCommit", "close" -> null;
                         case "prepareStatement" -> prepareStatement((String) args[0]);
                         case "commit" -> {
-                            commits++;
+                            soLanXacNhan++;
                             yield null;
                         }
                         case "rollback" -> {
-                            rollbacks++;
+                            soLanHoanTac++;
                             yield null;
                         }
                         case "isClosed" -> false;
@@ -153,17 +153,17 @@ class BenhNhanCoSoRepositoryTest {
         }
 
         private PreparedStatement prepareStatement(String sql) {
-            RecordedStatement statement = new RecordedStatement(this, sql);
-            statements.add(statement);
-            return statement.preparedStatement;
+            RecordedStatement cauLenh = new RecordedStatement(this, sql);
+            cacCauLenh.add(cauLenh);
+            return cauLenh.lenhTruyVanThanhVien;
         }
 
         private ResultSet resultSet(boolean hasRow) {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(), new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> hasRow && ++cursor[0] == 0;
+                        case "next" -> hasRow && ++conTro[0] == 0;
                         case "getInt" -> 1;
                         case "close" -> null;
                         case "toString" -> "SyntheticPatientFacilityResultSet";
@@ -177,23 +177,23 @@ class BenhNhanCoSoRepositoryTest {
     private static final class RecordedStatement {
         private final SyntheticJdbc jdbc;
         private final String sql;
-        private final Map<Integer, Object> bindings = new LinkedHashMap<>();
-        private final PreparedStatement preparedStatement;
+        private final Map<Integer, Object> cacLienKetThanhVien = new LinkedHashMap<>();
+        private final PreparedStatement lenhTruyVanThanhVien;
 
         private RecordedStatement(SyntheticJdbc jdbc, String sql) {
             this.jdbc = jdbc;
             this.sql = sql;
-            preparedStatement = (PreparedStatement) Proxy.newProxyInstance(
+            lenhTruyVanThanhVien = (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(), new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setInt" -> {
-                            bindings.put((Integer) args[0], args[1]);
+                            cacLienKetThanhVien.put((Integer) args[0], args[1]);
                             yield null;
                         }
-                        case "executeQuery" -> jdbc.resultSet(jdbc.hasActiveLink);
+                        case "executeQuery" -> jdbc.resultSet(jdbc.coHoatDongLienKet);
                         case "executeUpdate" -> {
-                            jdbc.insertCount++;
-                            jdbc.hasActiveLink = true;
+                            jdbc.soLuongChen++;
+                            jdbc.coHoatDongLienKet = true;
                             yield 1;
                         }
                         case "close" -> null;

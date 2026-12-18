@@ -25,22 +25,22 @@ public class CoKieuBang extends JTable {
     // Khởi tạo kiểu hiển thị
     private void initStyle() {
         setRowHeight(30);
-        setFont(UngDungPhongChu.BODY);
+        setFont(UngDungPhongChu.THAN);
         setShowGrid(true);
         setGridColor(new Color(225, 230, 235));
         setSelectionBackground(new Color(210, 230, 250));
         setSelectionForeground(Color.BLACK);
 
-        JTableHeader header = getTableHeader();
-        header.setPreferredSize(new Dimension(100, 32));
-        header.setFont(UngDungPhongChu.BODY_BOLD);
-        header.setBackground(new Color(236, 240, 245));
-        header.setForeground(new Color(40, 50, 60));
+        JTableHeader thdDungChungCoKieuBangTieuDe = getTableHeader();
+        thdDungChungCoKieuBangTieuDe.setPreferredSize(new Dimension(100, 32));
+        thdDungChungCoKieuBangTieuDe.setFont(UngDungPhongChu.THAN_DAM);
+        thdDungChungCoKieuBangTieuDe.setBackground(new Color(236, 240, 245));
+        thdDungChungCoKieuBangTieuDe.setForeground(new Color(40, 50, 60));
 
-        DefaultTableCellRenderer center = new DefaultTableCellRenderer();
-        center.setHorizontalAlignment(SwingConstants.CENTER);
+        DefaultTableCellRenderer rdrDungChungCoKieuBangGiua = new DefaultTableCellRenderer();
+        rdrDungChungCoKieuBangGiua.setHorizontalAlignment(SwingConstants.CENTER);
         if (getColumnCount() > 0) {
-            getColumnModel().getColumn(0).setCellRenderer(center);
+            getColumnModel().getColumn(0).setCellRenderer(rdrDungChungCoKieuBangGiua);
         }
     }
 }

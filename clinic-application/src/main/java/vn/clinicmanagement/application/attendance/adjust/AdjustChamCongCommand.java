@@ -1,7 +1,7 @@
 package vn.clinicmanagement.application.attendance.adjust;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 
 import java.math.BigDecimal;
@@ -12,13 +12,13 @@ import java.time.LocalDateTime;
  * Chỉ dành cho người có thẩm quyền ADMIN hoặc HR_ADMIN.
  */
 public record AdjustChamCongCommand(
-        int attendanceId,
-        LocalDateTime newCheckInTime,
-        LocalDateTime newCheckOutTime,
-        BigDecimal adjustedWorkHours,
-        String reason,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext
+        int idChamCong,
+        LocalDateTime gioVaoMoi,
+        LocalDateTime gioRaMoi,
+        BigDecimal soGioLamDaDieuChinh,
+        String lyDo,
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
 ) implements Command<AdjustChamCongBienNhan> {
 
     public AdjustChamCongCommand(int attendanceId,

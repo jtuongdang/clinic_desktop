@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.examination;
 
-import vn.clinicmanagement.application.examination.KhamBenhQueueActionsPort;
+import vn.clinicmanagement.application.examination.queue.KhamBenhQueueActionsPort;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
 
@@ -20,14 +20,15 @@ import java.util.Objects;
 /** Triển khai SQL Server cho các thao tác ngữ cảnh trên hàng đợi Khám Bệnh & Buồng giường nội trú. */
 public final class KhamBenhQueueActionsRepository implements KhamBenhQueueActionsPort {
 
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final ZoneId NGHIEP_VU_MUI_GIO = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public KhamBenhQueueActionsRepository(JdbcConnectionProvider connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+        this.nguonKetNoiThanhVien = Objects.requireNonNull(connections, "connections");
     }
 
+    // Gọi bẹnh nhân vào phòng khám
     @Override
     public void callPatientToRoom(int visitId, int facilityId, int actorId) {
         String sql = """
@@ -37,120 +38,122 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
                     updatedAt = SYSUTCDATETIME(), updatedBy = ?
                 WHERE id = ? AND maCoSo = ? AND isDeleted = 0
                 """;
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, actorId);
-            ps.setInt(2, visitId);
-            ps.setInt(3, facilityId);
-            ps.executeUpdate();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, actorId);
+            lenhTruyVan.setInt(2, visitId);
+            lenhTruyVan.setInt(3, facilityId);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể gọi bệnh nhân vào phòng khám.", ex);
         }
     }
 
+    // chuyển lượt khám sang hom nay
     @Override
     public CarryOverResult moveVisitToToday(int visitId, int facilityId, int actorId) {
         if (visitId <= 0 || facilityId <= 0) {
             throw new IllegalArgumentException("Lượt khám không hợp lệ.");
         }
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
-        LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
-        try (var lease = connections.acquire()) {
-            Connection c = lease.connection();
-            boolean previousAutoCommit = c.getAutoCommit();
-            if (previousAutoCommit) {
+        LocalDate homNay = LocalDate.now(NGHIEP_VU_MUI_GIO);
+        LocalDateTime hienTai = LocalDateTime.now(NGHIEP_VU_MUI_GIO);
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            Connection c = phienMuonKetNoi.connection();
+            boolean truocTuDongXacNhanGiaoDich = c.getAutoCommit();
+            if (truocTuDongXacNhanGiaoDich) {
                 c.setAutoCommit(false);
             }
             try {
-                Integer roomId = null;
-                LocalDate currentVisitDate = null;
-                String status = "";
-                int currentQueue = 0;
-                String currentDisplay = "";
+                Integer maPhong = null;
+                LocalDate ngayHienTaiLuotKham = null;
+                String trangThai2 = "";
+                int hienTaiHangDoi = 0;
+                String hienTaiHienThi = "";
 
-                String selectSql = """
+                String sqlChon = """
                         SELECT maPhongKham, ngayKham, ISNULL(trangThai, N'') AS trangThai,
                                ISNULL(soThuTu, 0) AS soThuTu, ISNULL(soThuTuDisplay, '') AS soThuTuDisplay
                         FROM dbo.LuotKham WITH (UPDLOCK, HOLDLOCK)
                         WHERE id = ? AND maCoSo = ? AND isDeleted = 0
                         """;
-                try (var ps = c.prepareStatement(selectSql)) {
-                    ps.setInt(1, visitId);
-                    ps.setInt(2, facilityId);
-                    try (var rs = ps.executeQuery()) {
-                        if (!rs.next()) {
+                try (var lenhTruyVan = c.prepareStatement(sqlChon)) {
+                    lenhTruyVan.setInt(1, visitId);
+                    lenhTruyVan.setInt(2, facilityId);
+                    try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                        if (!ketQuaTruyVan.next()) {
                             throw new IllegalStateException("Không tìm thấy lượt khám cần chuyển.");
                         }
-                        int r = rs.getInt("maPhongKham");
-                        if (!rs.wasNull() && r > 0) {
-                            roomId = r;
+                        int r = ketQuaTruyVan.getInt("maPhongKham");
+                        if (!ketQuaTruyVan.wasNull() && r > 0) {
+                            maPhong = r;
                         }
-                        Date d = rs.getDate("ngayKham");
-                        currentVisitDate = d != null ? d.toLocalDate() : null;
-                        status = text(rs, "trangThai").trim().toUpperCase(Locale.ROOT);
-                        currentQueue = rs.getInt("soThuTu");
-                        currentDisplay = text(rs, "soThuTuDisplay");
+                        Date d = ketQuaTruyVan.getDate("ngayKham");
+                        ngayHienTaiLuotKham = d != null ? d.toLocalDate() : null;
+                        trangThai2 = text(ketQuaTruyVan, "trangThai").trim().toUpperCase(Locale.ROOT);
+                        hienTaiHangDoi = ketQuaTruyVan.getInt("soThuTu");
+                        hienTaiHienThi = text(ketQuaTruyVan, "soThuTuDisplay");
                     }
                 }
 
-                if ("DA_KHAM".equals(status) || "KET_LUAN".equals(status)
-                        || "HOAN_THANH".equals(status) || "HOAN_TAT".equals(status)
-                        || "DA_HUY".equals(status)) {
+                if ("DA_KHAM".equals(trangThai2) || "KET_LUAN".equals(trangThai2)
+                        || "HOAN_THANH".equals(trangThai2) || "HOAN_TAT".equals(trangThai2)
+                        || "DA_HUY".equals(trangThai2)) {
                     throw new IllegalStateException("Chỉ có thể chuyển các lượt khám chưa hoàn thành sang hôm nay.");
                 }
 
-                if (today.equals(currentVisitDate)) {
-                    if (previousAutoCommit) {
+                if (homNay.equals(ngayHienTaiLuotKham)) {
+                    if (truocTuDongXacNhanGiaoDich) {
                         c.commit();
                     }
-                    return new CarryOverResult(visitId, today, currentQueue,
-                            currentDisplay.isBlank() ? String.valueOf(currentQueue) : currentDisplay, true);
+                    // trả về giá trị hiện tại mà không thay đổi gì
+                    return new CarryOverResult(visitId, homNay, hienTaiHangDoi,
+                            hienTaiHienThi.isBlank() ? String.valueOf(hienTaiHangDoi) : hienTaiHienThi, true);
                 }
 
-                int nextQueue;
-                String nextQueueSql = roomId != null
+                int keTiepHangDoi;
+                String sqlKeTiepHangDoi = maPhong != null
                         ? "SELECT ISNULL(MAX(soThuTu), 0) + 1 FROM dbo.LuotKham WITH (UPDLOCK, HOLDLOCK) "
                           + "WHERE maPhongKham = ? AND ngayKham = ? AND isDeleted = 0"
                         : "SELECT ISNULL(MAX(soThuTu), 0) + 1 FROM dbo.LuotKham WITH (UPDLOCK, HOLDLOCK) "
                           + "WHERE maCoSo = ? AND ngayKham = ? AND isDeleted = 0";
-                try (var ps = c.prepareStatement(nextQueueSql)) {
-                    ps.setInt(1, roomId != null ? roomId : facilityId);
-                    ps.setObject(2, today);
-                    try (var rs = ps.executeQuery()) {
-                        nextQueue = rs.next() ? rs.getInt(1) : 1;
+                try (var lenhTruyVan = c.prepareStatement(sqlKeTiepHangDoi)) {
+                    lenhTruyVan.setInt(1, maPhong != null ? maPhong : facilityId);
+                    lenhTruyVan.setObject(2, homNay);
+                    try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                        keTiepHangDoi = ketQuaTruyVan.next() ? ketQuaTruyVan.getInt(1) : 1;
                     }
                 }
-                String nextDisplay = nextQueue < 10 ? "0" + nextQueue : String.valueOf(nextQueue);
+                String keTiepHienThi = keTiepHangDoi < 10 ? "0" + keTiepHangDoi : String.valueOf(keTiepHangDoi);
 
-                String updateSql = """
+                String sqlCapNhat = """
                         UPDATE dbo.LuotKham
                         SET ngayKham = ?, soThuTu = ?, soThuTuDisplay = ?,
                             thoiGianTiepNhan = ?, updatedAt = SYSUTCDATETIME(), updatedBy = ?
                         WHERE id = ? AND maCoSo = ? AND isDeleted = 0
                         """;
-                try (var ps = c.prepareStatement(updateSql)) {
-                    ps.setObject(1, today);
-                    ps.setInt(2, nextQueue);
-                    ps.setString(3, nextDisplay);
-                    ps.setTimestamp(4, Timestamp.valueOf(now));
-                    ps.setInt(5, actorId);
-                    ps.setInt(6, visitId);
-                    ps.setInt(7, facilityId);
-                    ps.executeUpdate();
+                try (var lenhTruyVan = c.prepareStatement(sqlCapNhat)) {
+                    lenhTruyVan.setObject(1, homNay);
+                    lenhTruyVan.setInt(2, keTiepHangDoi);
+                    lenhTruyVan.setString(3, keTiepHienThi);
+                    lenhTruyVan.setTimestamp(4, Timestamp.valueOf(hienTai));
+                    lenhTruyVan.setInt(5, actorId);
+                    lenhTruyVan.setInt(6, visitId);
+                    lenhTruyVan.setInt(7, facilityId);
+                    lenhTruyVan.executeUpdate();
                 }
 
-                if (previousAutoCommit) {
+                if (truocTuDongXacNhanGiaoDich) {
                     c.commit();
                 }
-                return new CarryOverResult(visitId, today, nextQueue, nextDisplay, false);
+                return new CarryOverResult(visitId, homNay, keTiepHangDoi, keTiepHienThi, false);
             } catch (Exception ex) {
-                if (previousAutoCommit) {
+                if (truocTuDongXacNhanGiaoDich) {
                     try { c.rollback(); } catch (SQLException ignored) {}
                 }
-                if (ex instanceof RuntimeException runtime) throw runtime;
+                if (ex instanceof RuntimeException lucChay) throw lucChay;
                 throw new IllegalStateException("Không thể chuyển lượt khám sang hôm nay.", ex);
             } finally {
-                if (previousAutoCommit) {
+                if (truocTuDongXacNhanGiaoDich) {
                     try { c.setAutoCommit(true); } catch (SQLException ignored) {}
                 }
             }
@@ -165,30 +168,30 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
                 INSERT INTO dbo.LichHen (maBenhNhan, maBacSi, maCoSo, thoiGianBatDau, thoiGianKetThuc, trangThai, lyDo, nguonDat, createdBy)
                 VALUES (?, ?, ?, ?, ?, 'CHO_XAC_NHAN', ?, 'BAC_SI', ?)
                 """;
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, patientId);
-            ps.setInt(2, doctorId);
-            ps.setInt(3, facilityId);
-            ps.setTimestamp(4, Timestamp.valueOf(date));
-            ps.setTimestamp(5, Timestamp.valueOf(date.plusMinutes(30)));
-            ps.setString(6, reason);
-            ps.setInt(7, doctorId);
-            ps.executeUpdate();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, patientId);
+            lenhTruyVan.setInt(2, doctorId);
+            lenhTruyVan.setInt(3, facilityId);
+            lenhTruyVan.setTimestamp(4, Timestamp.valueOf(date));
+            lenhTruyVan.setTimestamp(5, Timestamp.valueOf(date.plusMinutes(30)));
+            lenhTruyVan.setString(6, reason);
+            lenhTruyVan.setInt(7, doctorId);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể đặt lịch hẹn tái khám.", ex);
         }
     }
 
     @Override
-    public GuardianInfo getGuardianInfo(int patientId) {
+    public GuardianInfo layThongTinNguoiGiamHo(int patientId) {
         String sql = "SELECT ISNULL(nguoiLienHeTen, N'') ten, ISNULL(nguoiLienHeDienThoai, N'') sdt FROM dbo.BenhNhan WHERE id = ? AND isDeleted = 0";
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, patientId);
-            try (var rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return new GuardianInfo(text(rs, "ten"), text(rs, "sdt"));
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, patientId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    return new GuardianInfo(text(ketQuaTruyVan, "ten"), text(ketQuaTruyVan, "sdt"));
                 }
             }
         } catch (SQLException ex) {
@@ -198,28 +201,28 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
     }
 
     @Override
-    public void updateGuardianInfo(int patientId, GuardianInfo info, int actorId) {
+    public void capNhatThongTinNguoiGiamHo(int patientId, GuardianInfo info, int actorId) {
         String sql = "UPDATE dbo.BenhNhan SET nguoiLienHeTen = ?, nguoiLienHeDienThoai = ?, updatedAt = SYSUTCDATETIME(), updatedBy = ? WHERE id = ? AND isDeleted = 0";
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setString(1, info.contactName());
-            ps.setString(2, info.contactPhone());
-            ps.setInt(3, actorId);
-            ps.setInt(4, patientId);
-            ps.executeUpdate();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setString(1, info.tenNguoiLienHe());
+            lenhTruyVan.setString(2, info.soDienThoaiLienHe());
+            lenhTruyVan.setInt(3, actorId);
+            lenhTruyVan.setInt(4, patientId);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể cập nhật thông tin bố, mẹ, người nhà.", ex);
         }
     }
 
     @Override
-    public String getVisitNote(int visitId) {
+    public String layGhiChuLuotKham(int visitId) {
         String sql = "SELECT ISNULL(loiDanBacSi, N'') note FROM dbo.LuotKham WHERE id = ? AND isDeleted = 0";
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, visitId);
-            try (var rs = ps.executeQuery()) {
-                if (rs.next()) return text(rs, "note");
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, visitId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) return text(ketQuaTruyVan, "note");
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải thông tin ghi chú.", ex);
@@ -228,21 +231,21 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
     }
 
     @Override
-    public void updateVisitNote(int visitId, String note, int actorId) {
+    public void capNhatGhiChuLuotKham(int visitId, String note, int actorId) {
         String sql = "UPDATE dbo.LuotKham SET loiDanBacSi = ?, updatedAt = SYSUTCDATETIME(), updatedBy = ? WHERE id = ? AND isDeleted = 0";
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setString(1, note);
-            ps.setInt(2, actorId);
-            ps.setInt(3, visitId);
-            ps.executeUpdate();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setString(1, note);
+            lenhTruyVan.setInt(2, actorId);
+            lenhTruyVan.setInt(3, visitId);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể lưu ghi chú lượt khám.", ex);
         }
     }
 
     @Override
-    public List<ReexamHistoryRow> listReexamHistory(int patientId, int facilityId) {
+    public List<ReexamHistoryRow> layLichSuTaiKham(int patientId, int facilityId) {
         String sql = """
                 SELECT l.id, CAST(l.id AS VARCHAR(20)) maLuotKham,
                        l.thoiGianTiepNhan,
@@ -254,31 +257,31 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
                 WHERE l.maBenhNhan = ? AND l.maCoSo = ? AND l.isDeleted = 0
                 ORDER BY l.thoiGianTiepNhan DESC, l.id DESC
                 """;
-        List<ReexamHistoryRow> rows = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, patientId);
-            ps.setInt(2, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    rows.add(new ReexamHistoryRow(
-                            rs.getInt("id"),
-                            text(rs, "maLuotKham"),
-                            ts(rs, "thoiGianTiepNhan"),
-                            text(rs, "tenPhong"),
-                            text(rs, "diagnosis"),
-                            text(rs, "trangThai")
+        List<ReexamHistoryRow> cacDong = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, patientId);
+            lenhTruyVan.setInt(2, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacDong.add(new ReexamHistoryRow(
+                            ketQuaTruyVan.getInt("id"),
+                            text(ketQuaTruyVan, "maLuotKham"),
+                            ts(ketQuaTruyVan, "thoiGianTiepNhan"),
+                            text(ketQuaTruyVan, "tenPhong"),
+                            text(ketQuaTruyVan, "diagnosis"),
+                            text(ketQuaTruyVan, "trangThai")
                     ));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải lịch sử khám lại.", ex);
         }
-        return List.copyOf(rows);
+        return List.copyOf(cacDong);
     }
 
     @Override
-    public PatientCardData getPatientCardData(int visitId, int facilityId) {
+    public PatientCardData layThongTinTheBenhNhan(int visitId, int facilityId) {
         String sql = """
                 SELECT l.id, CAST(l.id AS VARCHAR(20)) maLuotKham,
                        ISNULL(b.maBenhNhanFormat, CAST(b.id AS VARCHAR(20))) maBenhNhan,
@@ -296,27 +299,27 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
                 LEFT JOIN dbo.PhongKham pk ON pk.id = l.maPhongKham
                 WHERE l.id = ? AND l.maCoSo = ? AND l.isDeleted = 0
                 """;
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, visitId);
-            ps.setInt(2, facilityId);
-            try (var rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    Date dob = rs.getDate("ngaySinh");
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, visitId);
+            lenhTruyVan.setInt(2, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    Date ngaySinh2 = ketQuaTruyVan.getDate("ngaySinh");
                     return new PatientCardData(
-                            rs.getInt("id"),
-                            text(rs, "maLuotKham"),
-                            text(rs, "maBenhNhan"),
-                            text(rs, "patientName"),
-                            dob != null ? dob.toLocalDate() : null,
-                            text(rs, "gioiTinh"),
-                            text(rs, "dienThoai"),
-                            text(rs, "diaChi"),
-                            text(rs, "tenKhoa"),
-                            text(rs, "tenPhong"),
-                            text(rs, "doiTuongKham"),
-                            text(rs, "soThe"),
-                            ts(rs, "thoiGianTiepNhan")
+                            ketQuaTruyVan.getInt("id"),
+                            text(ketQuaTruyVan, "maLuotKham"),
+                            text(ketQuaTruyVan, "maBenhNhan"),
+                            text(ketQuaTruyVan, "patientName"),
+                            ngaySinh2 != null ? ngaySinh2.toLocalDate() : null,
+                            text(ketQuaTruyVan, "gioiTinh"),
+                            text(ketQuaTruyVan, "dienThoai"),
+                            text(ketQuaTruyVan, "diaChi"),
+                            text(ketQuaTruyVan, "tenKhoa"),
+                            text(ketQuaTruyVan, "tenPhong"),
+                            text(ketQuaTruyVan, "doiTuongKham"),
+                            text(ketQuaTruyVan, "soThe"),
+                            ts(ketQuaTruyVan, "thoiGianTiepNhan")
                     );
                 }
             }
@@ -329,12 +332,12 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
     @Override
     public void changeVisitSubject(int visitId, String subjectType, int actorId) {
         String sql = "UPDATE dbo.LuotKham SET doiTuongKham = ?, updatedAt = SYSUTCDATETIME(), updatedBy = ? WHERE id = ? AND isDeleted = 0";
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setString(1, subjectType);
-            ps.setInt(2, actorId);
-            ps.setInt(3, visitId);
-            ps.executeUpdate();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setString(1, subjectType);
+            lenhTruyVan.setInt(2, actorId);
+            lenhTruyVan.setInt(3, visitId);
+            lenhTruyVan.executeUpdate();
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể đổi đối tượng khám.", ex);
         }
@@ -342,11 +345,11 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
 
     @Override
     public EmrSyncSummary syncEmrSummary(int visitId, int facilityId, int actorId) {
-        try (var lease = connections.acquire()) {
-            var c = lease.connection();
-            int vitals = countByVisit(c, "SELECT COUNT(*) FROM dbo.SinhHieu WHERE maLuotKham = ? AND isDeleted = 0", visitId);
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            var c = phienMuonKetNoi.connection();
+            int sinhHieu = countByVisit(c, "SELECT COUNT(*) FROM dbo.SinhHieu WHERE maLuotKham = ? AND isDeleted = 0", visitId);
             int diags = countByVisit(c, "SELECT COUNT(*) FROM dbo.ChanDoan WHERE maLuotKham = ? AND isDeleted = 0", visitId);
-            int orders = countByVisit(c, "SELECT COUNT(*) FROM dbo.ChiDinhDichVu WHERE maLuotKham = ? AND isDeleted = 0", visitId);
+            int cacChiDinh = countByVisit(c, "SELECT COUNT(*) FROM dbo.ChiDinhDichVu WHERE maLuotKham = ? AND isDeleted = 0", visitId);
             int rxs = countByVisit(c, "SELECT COUNT(*) FROM dbo.DonThuoc WHERE maLuotKham = ? AND isDeleted = 0", visitId);
             try (var up = c.prepareStatement("UPDATE dbo.LuotKham SET updatedAt = SYSUTCDATETIME(), updatedBy = ? WHERE id = ? AND maCoSo = ? AND isDeleted = 0")) {
                 up.setInt(1, actorId);
@@ -354,14 +357,14 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
                 up.setInt(3, facilityId);
                 up.executeUpdate();
             }
-            return new EmrSyncSummary(visitId, vitals, diags, orders, rxs, LocalDateTime.now());
+            return new EmrSyncSummary(visitId, sinhHieu, diags, cacChiDinh, rxs, LocalDateTime.now());
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể đồng bộ dữ liệu EMR.", ex);
         }
     }
 
     @Override
-    public List<InpatientAdmissionRow> listInpatientAdmissions(int facilityId) {
+    public List<InpatientAdmissionRow> layDanhSachLuotNhapVien(int facilityId) {
         String sql = """
                 SELECT l.id, CAST(l.id AS VARCHAR(20)) maLuotKham,
                        ISNULL(b.maBenhNhanFormat, CAST(b.id AS VARCHAR(20))) maBenhNhan,
@@ -381,39 +384,39 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
                   AND (l.huongXuTri = 'NHAP_VIEN_NOI_TRU' OR l.hinhThucDieuTri = 'NOI_TRU')
                 ORDER BY l.thoiGianTiepNhan DESC, l.id DESC
                 """;
-        List<InpatientAdmissionRow> list = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    list.add(new InpatientAdmissionRow(
-                            rs.getInt("id"),
-                            text(rs, "maLuotKham"),
-                            text(rs, "maBenhNhan"),
-                            text(rs, "patientName"),
-                            text(rs, "gioiTinh"),
-                            text(rs, "tenKhoa"),
-                            text(rs, "huongDieuTri"),
-                            text(rs, "bedInfo"),
-                            ts(rs, "thoiGianTiepNhan")
+        List<InpatientAdmissionRow> danhSach = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    danhSach.add(new InpatientAdmissionRow(
+                            ketQuaTruyVan.getInt("id"),
+                            text(ketQuaTruyVan, "maLuotKham"),
+                            text(ketQuaTruyVan, "maBenhNhan"),
+                            text(ketQuaTruyVan, "patientName"),
+                            text(ketQuaTruyVan, "gioiTinh"),
+                            text(ketQuaTruyVan, "tenKhoa"),
+                            text(ketQuaTruyVan, "huongDieuTri"),
+                            text(ketQuaTruyVan, "bedInfo"),
+                            ts(ketQuaTruyVan, "thoiGianTiepNhan")
                     ));
                 }
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tải danh sách nhập viện nội trú.", ex);
         }
-        return List.copyOf(list);
+        return List.copyOf(danhSach);
     }
 
     @Override
     public void assignInpatientBed(int visitId, String wardName, String bedCode, String note, int actorId) {
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement("SELECT maCoSo FROM dbo.LuotKham WHERE id=? AND isDeleted=0")) {
-            ps.setInt(1, visitId);
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy lượt khám.");
-                assignInpatientBed(visitId, rs.getInt(1), wardName, bedCode, note, actorId);
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement("SELECT maCoSo FROM dbo.LuotKham WHERE id=? AND isDeleted=0")) {
+            lenhTruyVan.setInt(1, visitId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (!ketQuaTruyVan.next()) throw new IllegalArgumentException("Không tìm thấy lượt khám.");
+                assignInpatientBed(visitId, ketQuaTruyVan.getInt(1), wardName, bedCode, note, actorId);
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể tìm cơ sở của lượt khám.", ex);
@@ -422,13 +425,13 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
 
     @Override
     public void assignInpatientBed(int visitId, int facilityId, String wardName, String bedCode, String note, int actorId) {
-        String ward = Objects.toString(wardName, "").strip().replaceAll("\\s+", " ");
-        String bed = Objects.toString(bedCode, "").strip().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
-        String details = Objects.toString(note, "").strip();
-        if (ward.isEmpty() || ward.length()>120 || bed.isEmpty() || bed.length()>50 || details.length()>500) {
+        String buongBenh = Objects.toString(wardName, "").strip().replaceAll("\\s+", " ");
+        String giuong = Objects.toString(bedCode, "").strip().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
+        String cacChiTiet = Objects.toString(note, "").strip();
+        if (buongBenh.isEmpty() || buongBenh.length()>120 || giuong.isEmpty() || giuong.length()>50 || cacChiTiet.length()>500) {
             throw new IllegalArgumentException("Nhập buồng (tối đa 120 ký tự), giường (50 ký tự) và ghi chú (500 ký tự).");
         }
-        writeBed(visitId, facilityId, actorId, ward, bed, details);
+        writeBed(visitId, facilityId, actorId, buongBenh, giuong, cacChiTiet);
     }
 
     @Override
@@ -438,23 +441,23 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
 
     private void writeBed(int visitId, int facilityId, int actorId, String ward, String bed, String note) {
         if (visitId<=0 || facilityId<=0 || actorId<=0) throw new IllegalArgumentException("Thông tin lượt khám không hợp lệ.");
-        try (var lease = connections.acquire()) {
-            var c = lease.connection();
-            boolean ownsTransaction = c.getAutoCommit();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            var c = phienMuonKetNoi.connection();
+            boolean cacCaNhanGiaoDich = c.getAutoCommit();
             java.sql.Savepoint savepoint = null;
-            if (ownsTransaction) c.setAutoCommit(false);
+            if (cacCaNhanGiaoDich) c.setAutoCommit(false);
             else savepoint = c.setSavepoint();
             try {
                 // Serialize assignments within the facility, including concurrent claims on an empty bed.
-                try (var lock = c.prepareStatement("SELECT id FROM dbo.CoSo WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND hoatDong=1 AND isDeleted=0")) {
-                    lock.setInt(1, facilityId);
-                    lock.setQueryTimeout(10);
-                    try (var rs = lock.executeQuery()) {
-                        if (!rs.next()) throw new IllegalStateException("Cơ sở không còn hoạt động.");
+                try (var khoa2 = c.prepareStatement("SELECT id FROM dbo.CoSo WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND hoatDong=1 AND isDeleted=0")) {
+                    khoa2.setInt(1, facilityId);
+                    khoa2.setQueryTimeout(10);
+                    try (var ketQuaTruyVan = khoa2.executeQuery()) {
+                        if (!ketQuaTruyVan.next()) throw new IllegalStateException("Cơ sở không còn hoạt động.");
                     }
                 }
-                int department;
-                String visitSql = """
+                int khoa3;
+                String sqlLuotKham = """
                         SELECT l.maKhoa FROM dbo.LuotKham l WITH (UPDLOCK,HOLDLOCK)
                         WHERE l.id=? AND l.maCoSo=? AND l.isDeleted=0 AND l.trangThai<>'DA_HUY'
                           AND (l.huongXuTri='NHAP_VIEN_NOI_TRU' OR l.hinhThucDieuTri='NOI_TRU')
@@ -467,16 +470,16 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
                               AND (vt.tenVaiTro='ADMIN' OR (vt.tenVaiTro='DOCTOR' AND EXISTS (
                                 SELECT 1 FROM dbo.NhanVienKhoa nk WHERE nk.maNhanVien=nv.id AND nk.maKhoa=l.maKhoa AND nk.isDeleted=0))))
                         """;
-                try (var ps = c.prepareStatement(visitSql)) {
-                    ps.setInt(1,visitId); ps.setInt(2,facilityId); ps.setInt(3,actorId);
-                    try (var rs = ps.executeQuery()) {
-                        if (!rs.next()) throw new IllegalStateException("Lượt khám không thuộc phạm vi được phân giường hoặc chưa có chỉ định nhập viện.");
-                        department = rs.getInt(1);
+                try (var lenhTruyVan = c.prepareStatement(sqlLuotKham)) {
+                    lenhTruyVan.setInt(1,visitId); lenhTruyVan.setInt(2,facilityId); lenhTruyVan.setInt(3,actorId);
+                    try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                        if (!ketQuaTruyVan.next()) throw new IllegalStateException("Lượt khám không thuộc phạm vi được phân giường hoặc chưa có chỉ định nhập viện.");
+                        khoa3 = ketQuaTruyVan.getInt(1);
                     }
                 }
                 if (ward == null) {
-                    try (var ps = c.prepareStatement("UPDATE dbo.PhanGiuongNoiTru SET dangSuDung=0,updatedAt=SYSUTCDATETIME(),updatedBy=? WHERE maLuotKham=?")) {
-                        ps.setInt(1,actorId); ps.setInt(2,visitId); ps.executeUpdate();
+                    try (var lenhTruyVan = c.prepareStatement("UPDATE dbo.PhanGiuongNoiTru SET dangSuDung=0,updatedAt=SYSUTCDATETIME(),updatedBy=? WHERE maLuotKham=?")) {
+                        lenhTruyVan.setInt(1,actorId); lenhTruyVan.setInt(2,visitId); lenhTruyVan.executeUpdate();
                     }
                 } else {
                     String occupiedSql = """
@@ -485,33 +488,33 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
                               AND (l.huongXuTri='NHAP_VIEN_NOI_TRU' OR l.hinhThucDieuTri='NOI_TRU')
                               AND pg.dangSuDung=1 AND pg.tenBuong=? AND pg.maGiuong=? AND pg.maLuotKham<>?
                             """;
-                    try (var ps = c.prepareStatement(occupiedSql)) {
-                        ps.setInt(1,facilityId); ps.setInt(2,department); ps.setString(3,ward); ps.setString(4,bed); ps.setInt(5,visitId);
-                        try (var rs = ps.executeQuery()) {
-                            if (rs.next()) throw new IllegalStateException("Giường này đang được bệnh nhân khác sử dụng trong khoa.");
+                    try (var lenhTruyVan = c.prepareStatement(occupiedSql)) {
+                        lenhTruyVan.setInt(1,facilityId); lenhTruyVan.setInt(2,khoa3); lenhTruyVan.setString(3,ward); lenhTruyVan.setString(4,bed); lenhTruyVan.setInt(5,visitId);
+                        try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                            if (ketQuaTruyVan.next()) throw new IllegalStateException("Giường này đang được bệnh nhân khác sử dụng trong khoa.");
                         }
                     }
-                    String saveSql = """
+                    String sqlLuu = """
                             UPDATE dbo.PhanGiuongNoiTru SET tenBuong=?,maGiuong=?,ghiChu=?,dangSuDung=1,
                                 updatedAt=SYSUTCDATETIME(),updatedBy=? WHERE maLuotKham=?;
                             IF @@ROWCOUNT=0 INSERT dbo.PhanGiuongNoiTru(tenBuong,maGiuong,ghiChu,updatedBy,maLuotKham)
                                 VALUES(?,?,?,?,?);
                             """;
-                    try (var ps = c.prepareStatement(saveSql)) {
-                        for (int offset : new int[]{0,5}) {
-                            ps.setString(offset+1,ward); ps.setString(offset+2,bed); ps.setString(offset+3,note);
-                            ps.setInt(offset+4,actorId); ps.setInt(offset+5,visitId);
+                    try (var lenhTruyVan = c.prepareStatement(sqlLuu)) {
+                        for (int doLech : new int[]{0,5}) {
+                            lenhTruyVan.setString(doLech+1,ward); lenhTruyVan.setString(doLech+2,bed); lenhTruyVan.setString(doLech+3,note);
+                            lenhTruyVan.setInt(doLech+4,actorId); lenhTruyVan.setInt(doLech+5,visitId);
                         }
-                        ps.executeUpdate();
+                        lenhTruyVan.executeUpdate();
                     }
                 }
-                if (ownsTransaction) c.commit();
+                if (cacCaNhanGiaoDich) c.commit();
             } catch (SQLException | RuntimeException ex) {
-                if (ownsTransaction) c.rollback();
+                if (cacCaNhanGiaoDich) c.rollback();
                 else c.rollback(savepoint);
                 throw ex;
             } finally {
-                if (ownsTransaction) c.setAutoCommit(true);
+                if (cacCaNhanGiaoDich) c.setAutoCommit(true);
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Không thể lưu phân giường nội trú.", ex);
@@ -519,10 +522,10 @@ public final class KhamBenhQueueActionsRepository implements KhamBenhQueueAction
     }
 
     private static int countByVisit(java.sql.Connection c, String sql, int visitId) throws SQLException {
-        try (var ps = c.prepareStatement(sql)) {
-            ps.setInt(1, visitId);
-            try (var rs = ps.executeQuery()) {
-                return rs.next() ? rs.getInt(1) : 0;
+        try (var lenhTruyVan = c.prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, visitId);
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                return ketQuaTruyVan.next() ? ketQuaTruyVan.getInt(1) : 0;
             }
         }
     }

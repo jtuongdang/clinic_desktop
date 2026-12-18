@@ -1,6 +1,8 @@
 package vn.clinicmanagement.desktop.modules.reception;
 
-import vn.clinicmanagement.desktop.modules.reception.components.BenhNhanDangKyBieuMauDesktop;
+import vn.clinicmanagement.desktop.modules.reception.manhinh.DangKyKhamBenhManHinh;
+
+import vn.clinicmanagement.desktop.modules.reception.dangky.DangKyKhamBenhBieuMau;
 import vn.clinicmanagement.domain.service.DanhMucDichVu;
 import vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
@@ -12,12 +14,12 @@ import javax.swing.*;
 public final class TiepDonKiemThuDuLieu {
     private TiepDonKiemThuDuLieu() { }
     public static DanhMucDichVu service() {var s=new DanhMucDichVu();s.setId(11);s.setTenDichVu("Khám kiểm thử");s.setLoaiDichVu(LoaiDichVu.KHAM);s.setHoatDong(true);return s;}
-    public static void loadService(TiepDonDesktop panel){panel.getFormPanel().setClinicalServices(List.of(service()));}
+    public static void loadService(DangKyKhamBenhManHinh panel){panel.getFormPanel().setClinicalServices(List.of(service()));}
     public static IChiDinhDichVuRepository serviceRepository(){return (IChiDinhDichVuRepository)Proxy.newProxyInstance(TiepDonKiemThuDuLieu.class.getClassLoader(),new Class[]{IChiDinhDichVuRepository.class},(p,m,a)->switch(m.getName()){case "getDichVuById"->Optional.of(service());case "searchDichVu"->List.of(service());default->throw new UnsupportedOperationException(m.getName());});}
-    public static Object value(BenhNhanDangKyBieuMauDesktop panel,String field){try{var f=panel.getClass().getDeclaredField(field);f.setAccessible(true);return f.get(panel);}catch(ReflectiveOperationException e){throw new AssertionError(e);}}
-    public static String text(BenhNhanDangKyBieuMauDesktop panel,String field){return ((JTextField)value(panel,field)).getText();}
-    public static void fillRequired(BenhNhanDangKyBieuMauDesktop panel){
-        ((JTextField)value(panel,"txtHoTen")).setText("Nguyễn Văn Kiểm Thử");
-        ((JTextField)value(panel,"txtDay")).setText("01");((JTextField)value(panel,"txtMonth")).setText("01");((JTextField)value(panel,"txtYear")).setText("1999");
+    public static Object value(DangKyKhamBenhBieuMau panel,String field){try{var f=panel.getClass().getDeclaredField(field);f.setAccessible(true);return f.get(panel);}catch(ReflectiveOperationException e){throw new AssertionError(e);}}
+    public static String text(DangKyKhamBenhBieuMau panel,String field){return ((JTextField)value(panel,field)).getText();}
+    public static void fillRequired(DangKyKhamBenhBieuMau panel){
+        ((JTextField)value(panel,"oNhapHoTen")).setText("Nguyễn Văn Kiểm Thử");
+        ((JTextField)value(panel,"oNhapNgayThanhVien")).setText("01");((JTextField)value(panel,"oNhapMonth")).setText("01");((JTextField)value(panel,"oNhapYear")).setText("1999");
     }
 }

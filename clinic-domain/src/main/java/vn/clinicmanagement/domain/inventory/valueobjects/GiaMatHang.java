@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 
 /** Value Object bất biến biểu diễn cặp giá nhập và giá bán mặc định của mặt hàng. */
 public record GiaMatHang(BigDecimal giaNhap, BigDecimal giaBan) implements Serializable {
-    public static final GiaMatHang ZERO = new GiaMatHang(BigDecimal.ZERO, BigDecimal.ZERO);
+    public static final GiaMatHang KHONG = new GiaMatHang(BigDecimal.ZERO, BigDecimal.ZERO);
 
     public GiaMatHang {
         giaNhap = giaNhap != null ? giaNhap : BigDecimal.ZERO;

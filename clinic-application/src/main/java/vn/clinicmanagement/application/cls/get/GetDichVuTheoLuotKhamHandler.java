@@ -1,17 +1,17 @@
 package vn.clinicmanagement.application.cls.get;
 
-import vn.clinicmanagement.application.cls.DichVuYeuCauDuLieu;
-import vn.clinicmanagement.application.cls.XetNghiemKetQuaDuLieu;
+import vn.clinicmanagement.application.cls.dto.DichVuYeuCauDTO;
+import vn.clinicmanagement.application.cls.dto.XetNghiemKetQuaDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.QueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository;
@@ -29,13 +29,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 
-public final class GetDichVuTheoLuotKhamHandler implements QueryHandler<GetDichVuTheoLuotKhamQuery, List<DichVuYeuCauDuLieu>> {
+public final class GetDichVuTheoLuotKhamHandler implements QueryHandler<GetDichVuTheoLuotKhamQuery, List<DichVuYeuCauDTO>> {
 
-    private static final Set<String> ALLOWED_ROLES = Set.of("DOCTOR", "LAB_TECH", "RECEPTIONIST", "ADMIN");
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("DOCTOR", "LAB_TECH", "RECEPTIONIST", "ADMIN");
 
-    private final IChiDinhDichVuRepository serviceRepository;
-    private final KiemToanWriteConnection auditWritePort;
-    private final BiFunction<Integer, PhanQuyenNguCanh, Optional<List<ChiDinhDichVu>>> readOrders;
+    private final IChiDinhDichVuRepository dichVuKhoLuuTruThanhVien;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final BiFunction<Integer, PhanQuyenNguCanh, Optional<List<ChiDinhDichVu>>> docCacChiDinh;
 
     public GetDichVuTheoLuotKhamHandler(
             IChiDinhDichVuRepository serviceRepository,
@@ -49,48 +49,48 @@ public final class GetDichVuTheoLuotKhamHandler implements QueryHandler<GetDichV
             IChiDinhDichVuRepository serviceRepository,
             KiemToanWriteConnection auditWritePort,
             BiFunction<Integer, PhanQuyenNguCanh, Optional<List<ChiDinhDichVu>>> readOrders) {
-        this.serviceRepository = Objects.requireNonNull(serviceRepository, "serviceRepository");
-        this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
-        this.readOrders = Objects.requireNonNull(readOrders, "readOrders");
+        this.dichVuKhoLuuTruThanhVien = Objects.requireNonNull(serviceRepository, "serviceRepository");
+        this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.docCacChiDinh = Objects.requireNonNull(readOrders, "readOrders");
     }
 
     @Override
-    public KetQua<List<DichVuYeuCauDuLieu>> handle(GetDichVuTheoLuotKhamQuery query) {
+    public KetQua<List<DichVuYeuCauDTO>> handle(GetDichVuTheoLuotKhamQuery query) {
         if (query == null) {
             return KetQua.failure("VALIDATION_ERROR", "Truy vấn chỉ định dịch vụ không được để trống.");
         }
-        if (query.visitId() <= 0) {
+        if (query.idLuotKham() <= 0) {
             return KetQua.failure("INVALID_VISIT", "Mã lượt khám không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = query.sessionContext();
-        if (!isAuthorized(context)) {
-            emitDeniedAudit(context, query.auditActorContext());
+        PhanQuyenNguCanh nguCanh = query.nguCanhPhien();
+        if (!isAuthorized(nguCanh)) {
+            emitDeniedAudit(nguCanh, query.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền tra cứu dịch vụ kỹ thuật/cận lâm sàng trong phiên hiện tại.");
         }
 
-        var orders = readOrders.apply(query.visitId(), context);
-        if (orders.isEmpty()) {
-            emitDeniedAudit(context, query.auditActorContext());
+        var cacChiDinh = docCacChiDinh.apply(query.idLuotKham(), nguCanh);
+        if (cacChiDinh.isEmpty()) {
+            emitDeniedAudit(nguCanh, query.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTH_ACCESS_DENIED", "Lượt khám không có trong phạm vi được phép đọc chỉ định.");
         }
-        List<DichVuYeuCauDuLieu> dtos = new ArrayList<>();
+        List<DichVuYeuCauDTO> cacDto = new ArrayList<>();
 
-        for (ChiDinhDichVu order : orders.orElseThrow()) {
-            if (order == null) continue;
-            int orderId = order.getId() != null ? order.getId() : 0;
-            Optional<DanhMucDichVu> catalogOpt = serviceRepository.getDichVuById(order.getMaDichVu());
-            String serviceCode = catalogOpt.map(DanhMucDichVu::getMaDichVu).orElse("");
-            String serviceName = catalogOpt.map(DanhMucDichVu::getTenDichVu).orElse("");
-            String serviceType = catalogOpt.map(d -> d.getLoaiDichVu() != null ? d.getLoaiDichVu().name() : "").orElse("");
+        for (ChiDinhDichVu chiDinh : cacChiDinh.orElseThrow()) {
+            if (chiDinh == null) continue;
+            int maChiDinh = chiDinh.getId() != null ? chiDinh.getId() : 0;
+            Optional<DanhMucDichVu> catalogOpt = dichVuKhoLuuTruThanhVien.getDichVuById(chiDinh.getMaDichVu());
+            String maDichVu = catalogOpt.map(DanhMucDichVu::getMaDichVu).orElse("");
+            String tenDichVu = catalogOpt.map(DanhMucDichVu::getTenDichVu).orElse("");
+            String loaiDichVu = catalogOpt.map(d -> d.getLoaiDichVu() != null ? d.getLoaiDichVu().name() : "").orElse("");
 
-            List<ChiTietKetQuaXetNghiem> results = serviceRepository.getKetQuaByChiDinh(orderId);
-            List<XetNghiemKetQuaDuLieu> resultDtos = new ArrayList<>();
-            for (ChiTietKetQuaXetNghiem res : results) {
+            List<ChiTietKetQuaXetNghiem> cacKetQua = dichVuKhoLuuTruThanhVien.getKetQuaByChiDinh(maChiDinh);
+            List<XetNghiemKetQuaDTO> ketQuaCacDto = new ArrayList<>();
+            for (ChiTietKetQuaXetNghiem res : cacKetQua) {
                 if (res == null) continue;
-                resultDtos.add(new XetNghiemKetQuaDuLieu(
+                ketQuaCacDto.add(new XetNghiemKetQuaDTO(
                         res.getId() != null ? res.getId() : 0,
-                        orderId,
+                        maChiDinh,
                         res.getTenChiSo(),
                         res.getGiaTri(),
                         res.getDonViDo(),
@@ -98,42 +98,42 @@ public final class GetDichVuTheoLuotKhamHandler implements QueryHandler<GetDichV
                         res.getDanhGia()));
             }
 
-            dtos.add(new DichVuYeuCauDuLieu(
-                    orderId,
-                    order.getMaLuotKham(),
-                    order.getMaDichVu(),
-                    serviceCode,
-                    serviceName,
-                    serviceType,
-                    order.getMaBacSiChiDinh(),
-                    order.getSoLuong(),
-                    order.getDonGia(),
-                    order.getTrangThai() != null ? order.getTrangThai().name() : "",
-                    order.getKetQua(),
-                    order.getKetLuan(),
-                    order.getDanhSachHinhAnhUrl(),
-                    order.getMaPhongThucHien(),
-                    order.getBacSiThucHien(),
-                    order.getThoiGianChiDinh(),
-                    order.getThoiGianThucHien(),
-                    order.getThoiGianTraKetQua(),
-                    resultDtos));
+            cacDto.add(new DichVuYeuCauDTO(
+                    maChiDinh,
+                    chiDinh.getMaLuotKham(),
+                    chiDinh.getMaDichVu(),
+                    maDichVu,
+                    tenDichVu,
+                    loaiDichVu,
+                    chiDinh.getMaBacSiChiDinh(),
+                    chiDinh.getSoLuong(),
+                    chiDinh.getDonGia(),
+                    chiDinh.getTrangThai() != null ? chiDinh.getTrangThai().name() : "",
+                    chiDinh.getKetQua(),
+                    chiDinh.getKetLuan(),
+                    chiDinh.getDanhSachHinhAnhUrl(),
+                    chiDinh.getMaPhongThucHien(),
+                    chiDinh.getBacSiThucHien(),
+                    chiDinh.getThoiGianChiDinh(),
+                    chiDinh.getThoiGianThucHien(),
+                    chiDinh.getThoiGianTraKetQua(),
+                    ketQuaCacDto));
         }
 
-        emitSuccessAudit(context, query.auditActorContext(), query.visitId());
-        return KetQua.success(dtos);
+        emitSuccessAudit(nguCanh, query.nguCanhTacNhanKiemToan(), query.idLuotKham());
+        return KetQua.success(cacDto);
     }
 
     private boolean isAuthorized(PhanQuyenNguCanh context) {
-        return HandlerQuyenHoTro.hasAnyRole(context, ALLOWED_ROLES);
+        return HandlerQuyenHoTro.hasAnyRole(context, DUOC_PHEP_CAC_VAI_TRO);
     }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        HandlerKiemToanHoTro.appendDenied(auditWritePort, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        HandlerKiemToanHoTro.appendDenied(congGhiKiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int visitId) {
-        HandlerKiemToanHoTro.appendIndependent(auditWritePort, context, actor,
+        HandlerKiemToanHoTro.appendIndependent(congGhiKiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.SERVICE_ORDER, visitId,
                 KiemToanKetQua.SUCCESS, null);
     }

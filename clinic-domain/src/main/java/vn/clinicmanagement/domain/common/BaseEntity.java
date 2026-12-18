@@ -14,82 +14,82 @@ import java.util.Objects;
  */
 public abstract class BaseEntity<TId> {
     private TId id;
-    private Long version = 0L;
+    private Long phienBanThanhVien = 0L;
 
-    private LocalDateTime createdAt;
-    private Integer createdBy;
-    private LocalDateTime updatedAt;
-    private Integer updatedBy;
+    private LocalDateTime thoiDiemTao;
+    private Integer nguoiTao;
+    private LocalDateTime thoiDiemCapNhat;
+    private Integer nguoiCapNhat;
 
-    private boolean isDeleted;
-    private LocalDateTime deletedAt;
-    private Integer deletedBy;
+    private boolean daXoaThanhVien;
+    private LocalDateTime thoiDiemXoa;
+    private Integer nguoiXoa;
 
-    private transient List<IMienNghiepVuSuKien> domainEvents = new ArrayList<>();
+    private transient List<IMienNghiepVuSuKien> nghiepVuCacSuKien = new ArrayList<>();
 
     protected BaseEntity() {
-        this.createdAt = LocalDateTime.now();
-        this.isDeleted = false;
-        this.version = 0L;
+        this.thoiDiemTao = LocalDateTime.now();
+        this.daXoaThanhVien = false;
+        this.phienBanThanhVien = 0L;
     }
 
     public TId getId() { return id; }
     public void setId(TId id) { this.id = id; }
 
-    public Long getVersion() { return version; }
-    public void setVersion(Long version) { this.version = version; }
+    public Long getVersion() { return phienBanThanhVien; }
+    public void setVersion(Long version) { this.phienBanThanhVien = version; }
 
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public LocalDateTime getCreatedAt() { return thoiDiemTao; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.thoiDiemTao = createdAt; }
 
-    public Integer getCreatedBy() { return createdBy; }
+    public Integer getCreatedBy() { return nguoiTao; }
     public void setCreatedBy(Integer createdBy) {
         if (createdBy != null && createdBy <= 0) {
             throw new IllegalArgumentException("Người tạo bản ghi phải là người dùng hợp lệ.");
         }
-        this.createdBy = createdBy;
+        this.nguoiTao = createdBy;
     }
 
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public LocalDateTime getUpdatedAt() { return thoiDiemCapNhat; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.thoiDiemCapNhat = updatedAt; }
 
-    public Integer getUpdatedBy() { return updatedBy; }
+    public Integer getUpdatedBy() { return nguoiCapNhat; }
     public void setUpdatedBy(Integer updatedBy) {
         validateNullableActor(updatedBy, "Người cập nhật bản ghi phải là người dùng hợp lệ.");
-        this.updatedBy = updatedBy;
+        this.nguoiCapNhat = updatedBy;
     }
 
-    public boolean isDeleted() { return isDeleted; }
-    public void setDeleted(boolean deleted) { isDeleted = deleted; }
+    public boolean isDeleted() { return daXoaThanhVien; }
+    public void setDeleted(boolean deleted) { daXoaThanhVien = deleted; }
 
-    public LocalDateTime getDeletedAt() { return deletedAt; }
-    public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
+    public LocalDateTime getDeletedAt() { return thoiDiemXoa; }
+    public void setDeletedAt(LocalDateTime deletedAt) { this.thoiDiemXoa = deletedAt; }
 
-    public Integer getDeletedBy() { return deletedBy; }
+    public Integer getDeletedBy() { return nguoiXoa; }
     public void setDeletedBy(Integer deletedBy) {
         validateNullableActor(deletedBy, "Người xóa bản ghi phải là người dùng hợp lệ.");
-        this.deletedBy = deletedBy;
+        this.nguoiXoa = deletedBy;
     }
 
     public void markAsUpdated(int updatedBy) {
         validateActor(updatedBy, "Người cập nhật bản ghi phải là người dùng hợp lệ.");
-        this.updatedAt = LocalDateTime.now();
-        this.updatedBy = updatedBy;
+        this.thoiDiemCapNhat = LocalDateTime.now();
+        this.nguoiCapNhat = updatedBy;
     }
 
     public void softDelete(int deletedBy) {
         validateActor(deletedBy, "Người xóa bản ghi phải là người dùng hợp lệ.");
-        if (this.isDeleted) return;
-        this.isDeleted = true;
-        this.deletedAt = LocalDateTime.now();
-        this.deletedBy = deletedBy;
+        if (this.daXoaThanhVien) return;
+        this.daXoaThanhVien = true;
+        this.thoiDiemXoa = LocalDateTime.now();
+        this.nguoiXoa = deletedBy;
     }
 
     public void restore() {
-        if (!this.isDeleted) return;
-        this.isDeleted = false;
-        this.deletedAt = null;
-        this.deletedBy = null;
+        if (!this.daXoaThanhVien) return;
+        this.daXoaThanhVien = false;
+        this.thoiDiemXoa = null;
+        this.nguoiXoa = null;
     }
 
     private static void validateNullableActor(Integer actorId, String message) {
@@ -102,34 +102,34 @@ public abstract class BaseEntity<TId> {
 
     public void registerDomainEvent(IMienNghiepVuSuKien event) {
         Objects.requireNonNull(event, "event must not be null");
-        if (this.domainEvents == null) this.domainEvents = new ArrayList<>();
-        this.domainEvents.add(event);
+        if (this.nghiepVuCacSuKien == null) this.nghiepVuCacSuKien = new ArrayList<>();
+        this.nghiepVuCacSuKien.add(event);
     }
 
     public List<IMienNghiepVuSuKien> getDomainEvents() {
-        if (this.domainEvents == null) return Collections.emptyList();
-        return Collections.unmodifiableList(new ArrayList<>(this.domainEvents));
+        if (this.nghiepVuCacSuKien == null) return Collections.emptyList();
+        return Collections.unmodifiableList(new ArrayList<>(this.nghiepVuCacSuKien));
     }
 
     public List<IMienNghiepVuSuKien> pullDomainEvents() {
-        if (this.domainEvents == null || this.domainEvents.isEmpty()) {
+        if (this.nghiepVuCacSuKien == null || this.nghiepVuCacSuKien.isEmpty()) {
             return Collections.emptyList();
         }
-        List<IMienNghiepVuSuKien> events = new ArrayList<>(this.domainEvents);
-        this.domainEvents.clear();
-        return Collections.unmodifiableList(events);
+        List<IMienNghiepVuSuKien> cacSuKien = new ArrayList<>(this.nghiepVuCacSuKien);
+        this.nghiepVuCacSuKien.clear();
+        return Collections.unmodifiableList(cacSuKien);
     }
 
     public void clearDomainEvents() {
-        if (this.domainEvents != null) this.domainEvents.clear();
+        if (this.nghiepVuCacSuKien != null) this.nghiepVuCacSuKien.clear();
     }
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
-        BaseEntity<?> that = (BaseEntity<?>) o;
-        return id != null && Objects.equals(id, that.id);
+        BaseEntity<?> doiTuongSoSanh = (BaseEntity<?>) o;
+        return id != null && Objects.equals(id, doiTuongSoSanh.id);
     }
 
     @Override

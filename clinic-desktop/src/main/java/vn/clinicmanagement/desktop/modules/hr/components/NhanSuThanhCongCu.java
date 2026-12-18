@@ -1,15 +1,22 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
-import vn.clinicmanagement.application.hr.NhanSuLuongPort.PayrollPeriodOption;
+import vn.clinicmanagement.desktop.modules.hr.dialogs.HoSoNhanVienBieuMau;
+
+import vn.clinicmanagement.desktop.modules.hr.dialogs.MaTranPhanQuyenVaiTroBieuMau;
+
+import vn.clinicmanagement.desktop.modules.hr.dialogs.DanhMucCaTrucBieuMau;
+
+import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollPeriodOption;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.ViewSection;
-import vn.clinicmanagement.desktop.modules.pharmacy.components.NhaThuocBieuTuong;
+import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.time.LocalDate;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.addMenuItem;
 
@@ -31,26 +38,24 @@ public final class NhanSuThanhCongCu extends JPanel {
             Runnable onCheckOut,
             Runnable onAdjustAttendance,
             Runnable onPrintMatrix,
-            Runnable onCalculatePayroll,
-            Runnable onAdjustPayrollLine,
-            Runnable onShowPayslip,
-            Runnable onPrintPeriodPayroll,
-            Runnable onLockPayroll,
-            Runnable onReopenPayroll,
+            Supplier<JPopupMenu> payrollMenu,
             Runnable onExportCsv,
             Consumer<ViewSection> onSwitchSection,
             Runnable onFilterChanged,
-            Runnable onPeriodSelected,
             Runnable onMonthYearChanged,
             Consumer<String> onQuickSearch,
             Runnable onReloadAll
     ) {}
 
-    private final JTextField txtQuickSearch = new JTextField(14);
-    private final JComboBox<Integer> cboMonth = new JComboBox<>();
-    private final JComboBox<Integer> cboYear = new JComboBox<>();
-    private final JComboBox<PayrollPeriodOption> cboPeriod = new JComboBox<>();
-    private final JComboBox<String> cboDeptFilter = new JComboBox<>();
+    private final JButton btnNhanSuChinhTienLuong = createToolbarButton("Tiền Lương ▾", NhaThuocBieuTuong.createReportIcon(), 90);
+    private final JPanel pnlNhanSuChinhKhoaBoLoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+    private final JPanel pnlNhanSuChinhNgayBoLoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+    private final JPanel pnlNhanSuChinhKyBoLoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+    private final JTextField txtNhanSuChinhNhanhTimKiem = new JTextField(14);
+    private final JComboBox<Integer> cmpNhanSuChinhThang = new JComboBox<>();
+    private final JComboBox<Integer> cmpNhanSuChinhNam = new JComboBox<>();
+    private final JComboBox<PayrollPeriodOption> cmpNhanSuChinhKy = new JComboBox<>();
+    private final JComboBox<String> cmpNhanSuChinhKhoaBoLoc = new JComboBox<>();
 
     public NhanSuThanhCongCu(Actions actions) {
         super(new BorderLayout());
@@ -58,140 +63,147 @@ public final class NhanSuThanhCongCu extends JPanel {
         setBackground(new Color(235, 241, 247));
         setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(189, 202, 215)));
 
-        LocalDate today = LocalDate.now();
-        for (int m = 1; m <= 12; m++) cboMonth.addItem(m);
-        cboMonth.setSelectedItem(today.getMonthValue());
-        for (int y = today.getYear() - 2; y <= today.getYear() + 1; y++) cboYear.addItem(y);
-        cboYear.setSelectedItem(today.getYear());
+        LocalDate homNay = LocalDate.now();
+        for (int m = 1; m <= 12; m++) cmpNhanSuChinhThang.addItem(m);
+        cmpNhanSuChinhThang.setSelectedItem(homNay.getMonthValue());
+        for (int y = homNay.getYear() - 2; y <= homNay.getYear() + 1; y++) cmpNhanSuChinhNam.addItem(y);
+        cmpNhanSuChinhNam.setSelectedItem(homNay.getYear());
 
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        left.setOpaque(false);
+        JPanel pnlNhanSuChinhTrai = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        pnlNhanSuChinhTrai.setOpaque(false);
 
-        JButton btnProfile = createToolbarButton("Hồ Sơ NV ▾", NhaThuocBieuTuong.createPlusIcon(), 84);
-        JButton btnAttendance = createToolbarButton("Chấm Công ▾", NhaThuocBieuTuong.createListIcon(), 90);
-        JButton btnPayroll = createToolbarButton("Tiền Lương ▾", NhaThuocBieuTuong.createReportIcon(), 90);
-        JButton btnList = createToolbarButton("Danh Sách ▾", NhaThuocBieuTuong.createMenuIcon(), 88);
+        JButton btnNhanSuChinhHoSo = createToolbarButton("Hồ Sơ NV ▾", NhaThuocBieuTuong.createPlusIcon(), 84);
+        JButton btnNhanSuChinhChamCong = createToolbarButton("Chấm Công ▾", NhaThuocBieuTuong.createListIcon(), 90);
+        JButton btnNhanSuChinhDanhSach = createToolbarButton("Danh Sách ▾", NhaThuocBieuTuong.createMenuIcon(), 88);
 
-        JPopupMenu profileMenu = new JPopupMenu();
-        addMenuItem(profileMenu, "Thêm Nhân Viên Mới", actions.onCreateEmployee());
-        addMenuItem(profileMenu, "Cập Nhật Nhân Viên Đang Chọn", actions.onEditSelectedEmployee());
-        addMenuItem(profileMenu, "Phân Vai Trò", actions.onAssignRoles());
-        addMenuItem(profileMenu, "Đặt Lại Mật Khẩu", actions.onResetPassword());
-        addMenuItem(profileMenu, "Ma Trận Phân Quyền", actions.onOpenPermissionMatrix());
-        profileMenu.addSeparator();
-        addMenuItem(profileMenu, "Khóa / Mở Khóa Tài Khoản", actions.onToggleEmployeeStatus());
-        btnProfile.addActionListener(e -> profileMenu.show(btnProfile, 0, btnProfile.getHeight()));
+        JPopupMenu pumNhanSuChinhHoSo = new JPopupMenu();
+        addMenuItem(pumNhanSuChinhHoSo, HoSoNhanVienBieuMau.TIEU_DE_THEM, actions.onCreateEmployee());
+        addMenuItem(pumNhanSuChinhHoSo, "Cập Nhật Nhân Viên Đang Chọn", actions.onEditSelectedEmployee());
+        addMenuItem(pumNhanSuChinhHoSo, "Phân Vai Trò", actions.onAssignRoles());
+        addMenuItem(pumNhanSuChinhHoSo, "Đặt Lại Mật Khẩu", actions.onResetPassword());
+        addMenuItem(pumNhanSuChinhHoSo, MaTranPhanQuyenVaiTroBieuMau.TIEU_DE, actions.onOpenPermissionMatrix());
+        pumNhanSuChinhHoSo.addSeparator();
+        addMenuItem(pumNhanSuChinhHoSo, "Khóa / Mở Khóa Tài Khoản", actions.onToggleEmployeeStatus());
+        btnNhanSuChinhHoSo.addActionListener(e -> pumNhanSuChinhHoSo.show(btnNhanSuChinhHoSo, 0, btnNhanSuChinhHoSo.getHeight()));
 
-        JPopupMenu attendanceMenu = new JPopupMenu();
-        addMenuItem(attendanceMenu, "Xếp Lịch Làm Việc / Hàng Loạt", actions.onOpenScheduleDialog());
-        addMenuItem(attendanceMenu, "Quản Lý Danh Mục Ca Trực", actions.onManageShifts());
-        attendanceMenu.addSeparator();
-        addMenuItem(attendanceMenu, "Check-in Nhân Viên", actions.onCheckIn());
-        addMenuItem(attendanceMenu, "Check-out Nhân Viên", actions.onCheckOut());
-        addMenuItem(attendanceMenu, "Điều Chỉnh Giờ Công", actions.onAdjustAttendance());
-        attendanceMenu.addSeparator();
-        addMenuItem(attendanceMenu, "In Lịch Làm Việc / Chấm Công", actions.onPrintMatrix());
-        addMenuItem(attendanceMenu, "Xem Lịch Làm Việc / Ca Trực", () -> actions.onSwitchSection().accept(ViewSection.SCHEDULES));
-        addMenuItem(attendanceMenu, "Xem Bảng Chấm Công Tháng", () -> actions.onSwitchSection().accept(ViewSection.ATTENDANCE));
-        btnAttendance.addActionListener(e -> attendanceMenu.show(btnAttendance, 0, btnAttendance.getHeight()));
+        JPopupMenu pumNhanSuChinhChamCong = new JPopupMenu();
+        addMenuItem(pumNhanSuChinhChamCong, "Xếp Lịch Làm Việc / Hàng Loạt", actions.onOpenScheduleDialog());
+        addMenuItem(pumNhanSuChinhChamCong, DanhMucCaTrucBieuMau.TIEU_DE, actions.onManageShifts());
+        pumNhanSuChinhChamCong.addSeparator();
+        addMenuItem(pumNhanSuChinhChamCong, "Check-in Nhân Viên", actions.onCheckIn());
+        addMenuItem(pumNhanSuChinhChamCong, "Check-out Nhân Viên", actions.onCheckOut());
+        addMenuItem(pumNhanSuChinhChamCong, "Điều Chỉnh Giờ Công", actions.onAdjustAttendance());
+        pumNhanSuChinhChamCong.addSeparator();
+        addMenuItem(pumNhanSuChinhChamCong, "In Lịch Làm Việc / Chấm Công", actions.onPrintMatrix());
+        addMenuItem(pumNhanSuChinhChamCong, "Xem " + ViewSection.SCHEDULES.nhanThanhVien, () -> actions.onSwitchSection().accept(ViewSection.SCHEDULES));
+        addMenuItem(pumNhanSuChinhChamCong, "Xem " + ViewSection.ATTENDANCE.nhanThanhVien, () -> actions.onSwitchSection().accept(ViewSection.ATTENDANCE));
+        btnNhanSuChinhChamCong.addActionListener(e -> pumNhanSuChinhChamCong.show(btnNhanSuChinhChamCong, 0, btnNhanSuChinhChamCong.getHeight()));
 
-        JPopupMenu payrollMenu = new JPopupMenu();
-        addMenuItem(payrollMenu, "Tính / Tạo Kỳ Lương", actions.onCalculatePayroll());
-        addMenuItem(payrollMenu, "Điều Chỉnh Dòng Lương Đang Chọn", actions.onAdjustPayrollLine());
-        addMenuItem(payrollMenu, "Xem / In Phiếu Lương Cá Nhân", actions.onShowPayslip());
-        addMenuItem(payrollMenu, "In Bảng Lương Toàn Kỳ", actions.onPrintPeriodPayroll());
-        payrollMenu.addSeparator();
-        addMenuItem(payrollMenu, "Chốt Kỳ Lương", actions.onLockPayroll());
-        addMenuItem(payrollMenu, "Mở Khóa Kỳ Lương", actions.onReopenPayroll());
-        payrollMenu.addSeparator();
-        addMenuItem(payrollMenu, "Xem Kỳ Lương & Bảng Lương", () -> actions.onSwitchSection().accept(ViewSection.PAYROLL));
-        btnPayroll.addActionListener(e -> payrollMenu.show(btnPayroll, 0, btnPayroll.getHeight()));
+        btnNhanSuChinhTienLuong.addActionListener(e -> {
+            JPopupMenu pumNhanSuChinhTrinhDon = actions.payrollMenu().get();
+            if (pumNhanSuChinhTrinhDon.getComponentCount() > 0) pumNhanSuChinhTrinhDon.show(btnNhanSuChinhTienLuong, 0, btnNhanSuChinhTienLuong.getHeight());
+        });
 
-        JPopupMenu listMenu = new JPopupMenu();
-        addMenuItem(listMenu, "Tất Cả Nhân Sự", () -> actions.onSwitchSection().accept(ViewSection.ALL_EMPLOYEES));
-        addMenuItem(listMenu, "Nhân Sự Đang Hoạt Động", () -> actions.onSwitchSection().accept(ViewSection.ACTIVE_EMPLOYEES));
-        addMenuItem(listMenu, "Nhân Sự Đã Khóa", () -> actions.onSwitchSection().accept(ViewSection.LOCKED_EMPLOYEES));
-        addMenuItem(listMenu, "Lịch Làm Việc / Ca Trực", () -> actions.onSwitchSection().accept(ViewSection.SCHEDULES));
-        addMenuItem(listMenu, "Bảng Chấm Công Tháng", () -> actions.onSwitchSection().accept(ViewSection.ATTENDANCE));
-        addMenuItem(listMenu, "Kỳ Lương & Bảng Lương", () -> actions.onSwitchSection().accept(ViewSection.PAYROLL));
-        listMenu.addSeparator();
-        addMenuItem(listMenu, "Xuất CSV Bảng Hiện Tại", actions.onExportCsv());
-        btnList.addActionListener(e -> listMenu.show(btnList, 0, btnList.getHeight()));
+        JPopupMenu pumNhanSuChinhDanhSach = new JPopupMenu();
+        addMenuItem(pumNhanSuChinhDanhSach, ViewSection.ALL_EMPLOYEES.nhanThanhVien, () -> actions.onSwitchSection().accept(ViewSection.ALL_EMPLOYEES));
+        addMenuItem(pumNhanSuChinhDanhSach, "Nhân Sự Đang Hoạt Động", () -> actions.onSwitchSection().accept(ViewSection.ACTIVE_EMPLOYEES));
+        addMenuItem(pumNhanSuChinhDanhSach, "Nhân Sự Đã Khóa", () -> actions.onSwitchSection().accept(ViewSection.LOCKED_EMPLOYEES));
+        addMenuItem(pumNhanSuChinhDanhSach, ViewSection.SCHEDULES.nhanThanhVien, () -> actions.onSwitchSection().accept(ViewSection.SCHEDULES));
+        addMenuItem(pumNhanSuChinhDanhSach, ViewSection.ATTENDANCE.nhanThanhVien, () -> actions.onSwitchSection().accept(ViewSection.ATTENDANCE));
+        pumNhanSuChinhDanhSach.addSeparator();
+        addMenuItem(pumNhanSuChinhDanhSach, "Xuất CSV Bảng Hiện Tại", actions.onExportCsv());
+        btnNhanSuChinhDanhSach.addActionListener(e -> pumNhanSuChinhDanhSach.show(btnNhanSuChinhDanhSach, 0, btnNhanSuChinhDanhSach.getHeight()));
 
-        left.add(btnProfile);
-        left.add(btnAttendance);
-        left.add(btnPayroll);
-        left.add(btnList);
-        add(left, BorderLayout.WEST);
+        pnlNhanSuChinhTrai.add(btnNhanSuChinhHoSo);
+        pnlNhanSuChinhTrai.add(btnNhanSuChinhChamCong);
+        pnlNhanSuChinhTrai.add(btnNhanSuChinhTienLuong);
+        pnlNhanSuChinhTrai.add(btnNhanSuChinhDanhSach);
+        add(pnlNhanSuChinhTrai, BorderLayout.WEST);
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 14));
-        right.setOpaque(false);
-        right.setBorder(new EmptyBorder(0, 4, 0, 8));
+        JPanel pnlNhanSuChinhPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 14));
+        pnlNhanSuChinhPhai.setOpaque(false);
+        pnlNhanSuChinhPhai.setBorder(new EmptyBorder(0, 4, 0, 8));
 
-        right.add(new JLabel("Khoa:"));
-        cboDeptFilter.addItem("Tất cả khoa");
-        cboDeptFilter.setPreferredSize(new Dimension(130, 24));
-        cboDeptFilter.addActionListener(e -> actions.onFilterChanged().run());
-        right.add(cboDeptFilter);
+        pnlNhanSuChinhKhoaBoLoc.setOpaque(false);
+        pnlNhanSuChinhPhai.add(pnlNhanSuChinhKhoaBoLoc);
+        pnlNhanSuChinhKhoaBoLoc.add(new JLabel("Khoa:"));
+        cmpNhanSuChinhKhoaBoLoc.addItem("Tất cả khoa");
+        cmpNhanSuChinhKhoaBoLoc.setPreferredSize(new Dimension(130, 24));
+        cmpNhanSuChinhKhoaBoLoc.addActionListener(e -> actions.onFilterChanged().run());
+        pnlNhanSuChinhKhoaBoLoc.add(cmpNhanSuChinhKhoaBoLoc);
 
-        right.add(new JLabel("Tháng:"));
-        cboMonth.setPreferredSize(new Dimension(56, 24));
-        cboMonth.addActionListener(e -> actions.onMonthYearChanged().run());
-        right.add(cboMonth);
+        pnlNhanSuChinhNgayBoLoc.setOpaque(false);
+        pnlNhanSuChinhPhai.add(pnlNhanSuChinhNgayBoLoc);
+        pnlNhanSuChinhNgayBoLoc.add(new JLabel("Tháng:"));
+        cmpNhanSuChinhThang.setPreferredSize(new Dimension(56, 24));
+        cmpNhanSuChinhThang.addActionListener(e -> actions.onMonthYearChanged().run());
+        pnlNhanSuChinhNgayBoLoc.add(cmpNhanSuChinhThang);
 
-        right.add(new JLabel("Năm:"));
-        cboYear.setPreferredSize(new Dimension(68, 24));
-        cboYear.addActionListener(e -> actions.onMonthYearChanged().run());
-        right.add(cboYear);
+        pnlNhanSuChinhNgayBoLoc.add(new JLabel("Năm:"));
+        cmpNhanSuChinhNam.setPreferredSize(new Dimension(68, 24));
+        cmpNhanSuChinhNam.addActionListener(e -> actions.onMonthYearChanged().run());
+        pnlNhanSuChinhNgayBoLoc.add(cmpNhanSuChinhNam);
 
-        right.add(new JLabel("Kỳ:"));
-        cboPeriod.setPreferredSize(new Dimension(170, 24));
-        cboPeriod.addActionListener(e -> actions.onPeriodSelected().run());
-        right.add(cboPeriod);
+        pnlNhanSuChinhKyBoLoc.setOpaque(false);
+        pnlNhanSuChinhPhai.add(pnlNhanSuChinhKyBoLoc);
+        pnlNhanSuChinhKyBoLoc.add(new JLabel("Kỳ đang chọn:"));
+        cmpNhanSuChinhKy.setPreferredSize(new Dimension(170, 24));
+        pnlNhanSuChinhKyBoLoc.add(cmpNhanSuChinhKy);
 
-        right.add(new JLabel("Tìm:"));
-        txtQuickSearch.setPreferredSize(new Dimension(115, 24));
-        txtQuickSearch.addActionListener(e -> actions.onQuickSearch().accept(txtQuickSearch.getText()));
-        right.add(txtQuickSearch);
+        pnlNhanSuChinhPhai.add(new JLabel("Tìm:"));
+        txtNhanSuChinhNhanhTimKiem.setPreferredSize(new Dimension(115, 24));
+        txtNhanSuChinhNhanhTimKiem.addActionListener(e -> actions.onQuickSearch().accept(txtNhanSuChinhNhanhTimKiem.getText()));
+        pnlNhanSuChinhPhai.add(txtNhanSuChinhNhanhTimKiem);
 
-        JButton btnRefresh = new JButton("Tìm Kiếm");
-        btnRefresh.setFont(UngDungPhongChu.BODY_BOLD);
-        btnRefresh.addActionListener(e -> actions.onReloadAll().run());
-        right.add(btnRefresh);
-        add(right, BorderLayout.EAST);
+        JButton btnNhanSuChinhTimKiem = new JButton("Tìm Kiếm");
+        btnNhanSuChinhTimKiem.setFont(UngDungPhongChu.THAN_DAM);
+        btnNhanSuChinhTimKiem.addActionListener(e -> actions.onReloadAll().run());
+        pnlNhanSuChinhPhai.add(btnNhanSuChinhTimKiem);
+        add(pnlNhanSuChinhPhai, BorderLayout.EAST);
+        setSection(ViewSection.ALL_EMPLOYEES);
+    }
+
+    public void setSection(ViewSection section) {
+        boolean bangLuong = section == ViewSection.PAYROLL;
+        btnNhanSuChinhTienLuong.setVisible(bangLuong);
+        pnlNhanSuChinhKyBoLoc.setVisible(bangLuong);
+        pnlNhanSuChinhKhoaBoLoc.setVisible(!bangLuong);
+        pnlNhanSuChinhNgayBoLoc.setVisible(section == ViewSection.SCHEDULES || section == ViewSection.ATTENDANCE);
+        revalidate();
+        repaint();
     }
 
     // Lấy cbo tháng
-    public JComboBox<Integer> getCboMonth() { return cboMonth; }
+    public JComboBox<Integer> getCboMonth() { return cmpNhanSuChinhThang; }
     // Lấy cbo năm
-    public JComboBox<Integer> getCboYear() { return cboYear; }
+    public JComboBox<Integer> getCboYear() { return cmpNhanSuChinhNam; }
     // Lấy cbo kỳ
-    public JComboBox<PayrollPeriodOption> getCboPeriod() { return cboPeriod; }
+    public JComboBox<PayrollPeriodOption> getCboPeriod() { return cmpNhanSuChinhKy; }
     // Lấy cbo khoa bộ lọc
-    public JComboBox<String> getCboDeptFilter() { return cboDeptFilter; }
+    public JComboBox<String> getCboDeptFilter() { return cmpNhanSuChinhKhoaBoLoc; }
 
     // Xử lý đang chọn tháng
     public int selectedMonth() {
-        return cboMonth.getSelectedItem() instanceof Integer m ? m : LocalDate.now().getMonthValue();
+        return cmpNhanSuChinhThang.getSelectedItem() instanceof Integer m ? m : LocalDate.now().getMonthValue();
     }
 
     // Xử lý đang chọn năm
     public int selectedYear() {
-        return cboYear.getSelectedItem() instanceof Integer y ? y : LocalDate.now().getYear();
+        return cmpNhanSuChinhNam.getSelectedItem() instanceof Integer y ? y : LocalDate.now().getYear();
     }
 
     // Tạo thanh công cụ nút bấm
     private static JButton createToolbarButton(String text, Icon icon, int width) {
-        JButton btn = new JButton(text, icon);
-        btn.setVerticalTextPosition(SwingConstants.BOTTOM);
-        btn.setHorizontalTextPosition(SwingConstants.CENTER);
-        btn.setFont(UngDungPhongChu.SMALL);
-        btn.setForeground(new Color(20, 30, 45));
-        btn.setPreferredSize(new Dimension(width, 54));
-        btn.setContentAreaFilled(false);
-        btn.setFocusPainted(false);
-        btn.setBorder(new EmptyBorder(3, 4, 3, 4));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return btn;
+        JButton btnNhanSuChinhThaoTac = new JButton(text, icon);
+        btnNhanSuChinhThaoTac.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnNhanSuChinhThaoTac.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnNhanSuChinhThaoTac.setFont(UngDungPhongChu.NHO);
+        btnNhanSuChinhThaoTac.setForeground(new Color(20, 30, 45));
+        btnNhanSuChinhThaoTac.setPreferredSize(new Dimension(width, 54));
+        btnNhanSuChinhThaoTac.setContentAreaFilled(false);
+        btnNhanSuChinhThaoTac.setFocusPainted(false);
+        btnNhanSuChinhThaoTac.setBorder(new EmptyBorder(3, 4, 3, 4));
+        btnNhanSuChinhThaoTac.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btnNhanSuChinhThaoTac;
     }
 }

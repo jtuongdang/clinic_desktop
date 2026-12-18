@@ -39,9 +39,9 @@ import java.util.function.Supplier;
  */
 public class CoSoDuLieuDiCuChay {
 
-    private static final String MIGRATION_TABLE = "__schema_migrations";
+    private static final String BANG_DI_CU = "__schema_migrations";
 
-    private static final String[] MIGRATION_FILES = {
+    private static final String[] DI_CU_CAC_TEP = {
             "migrations/V1__Initial_Clinic_Schema.sql",
             "migrations/V2__Seed_Initial_Data.sql",
             "migrations/V3__Repair_Demo_Account_Passwords.sql",
@@ -89,7 +89,8 @@ public class CoSoDuLieuDiCuChay {
             "migrations/V47__Separate_Inpatient_Bed_Assignments.sql",
             "migrations/V48__Add_Department_Treatment_Intake.sql",
             "migrations/V49__Grant_Director_Departments_In_Assigned_Facilities.sql",
-            "migrations/V50__Admin_All_Operational_Functions_And_Departments.sql"
+            "migrations/V50__Admin_All_Operational_Functions_And_Departments.sql",
+            "migrations/V51__Retire_Unused_Auto_Logout_Parameter.sql"
     };
 
     /**
@@ -100,36 +101,36 @@ public class CoSoDuLieuDiCuChay {
         System.out.println(" BẮT ĐẦU QUÁ TRÌNH MIGRATION CƠ SỞ DỮ LIỆU SQL SERVER");
         System.out.println("=================================================================");
 
-        try (Connection conn = SqlConnection.getConnection()) {
-            conn.setAutoCommit(false);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
 
             // 1. Khởi tạo bảng tracking nếu chưa tồn tại
-            initMigrationTable(conn);
+            initMigrationTable(ketNoi);
 
             // 2. Chạy từng script migration
-            for (String scriptPath : MIGRATION_FILES) {
-                String scriptName = extractFileName(scriptPath);
-                if (isMigrationApplied(conn, scriptName)) {
-                    System.out.println(" [BỎ QUA] " + scriptName + " (Đã được áp dụng trước đó)");
+            for (String duongDanKichBan : DI_CU_CAC_TEP) {
+                String tenKichBan = extractFileName(duongDanKichBan);
+                if (isMigrationApplied(ketNoi, tenKichBan)) {
+                    System.out.println(" [BỎ QUA] " + tenKichBan + " (Đã được áp dụng trước đó)");
                     continue;
                 }
 
-                System.out.println(" [THỰC THI] Đang chạy " + scriptName + "...");
-                long startTime = System.currentTimeMillis();
+                System.out.println(" [THỰC THI] Đang chạy " + tenKichBan + "...");
+                long gioBatDau = System.currentTimeMillis();
 
-                String sqlContent = loadScriptContent(scriptPath);
-                if (sqlContent == null || sqlContent.trim().isEmpty()) {
-                    System.err.println(" Không tìm thấy nội dung script: " + scriptPath);
-                    conn.rollback();
+                String noiDungSql = loadScriptContent(duongDanKichBan);
+                if (noiDungSql == null || noiDungSql.trim().isEmpty()) {
+                    System.err.println(" Không tìm thấy nội dung script: " + duongDanKichBan);
+                    ketNoi.rollback();
                     return false;
                 }
 
-                long duration = System.currentTimeMillis() - startTime;
-                executeMigration(conn, scriptName, sqlContent, duration);
-                System.out.println("  HOÀN THÀNH: " + scriptName + " (" + duration + " ms)");
+                long thoiLuong = System.currentTimeMillis() - gioBatDau;
+                executeMigration(ketNoi, tenKichBan, noiDungSql, thoiLuong);
+                System.out.println("  HOÀN THÀNH: " + tenKichBan + " (" + thoiLuong + " ms)");
             }
 
-            conn.setAutoCommit(true);
+            ketNoi.setAutoCommit(true);
             System.out.println("=================================================================");
             System.out.println(" Hoàn tất migration cơ sở dữ liệu.");
             System.out.println("=================================================================");
@@ -142,10 +143,10 @@ public class CoSoDuLieuDiCuChay {
     }
 
     private static void initMigrationTable(Connection conn) throws SQLException {
-        DatabaseMetaData meta = conn.getMetaData();
-        try (ResultSet rs = meta.getTables(null, null, MIGRATION_TABLE, new String[]{"TABLE"})) {
-            if (!rs.next()) {
-                String createTableSql = "CREATE TABLE " + MIGRATION_TABLE + " ("
+        DatabaseMetaData sieuDuLieu = conn.getMetaData();
+        try (ResultSet ketQuaTruyVan = sieuDuLieu.getTables(null, null, BANG_DI_CU, new String[]{"TABLE"})) {
+            if (!ketQuaTruyVan.next()) {
+                String sqlTaoBang = "CREATE TABLE " + BANG_DI_CU + " ("
                         + "id INT IDENTITY(1,1) PRIMARY KEY, "
                         + "script_name NVARCHAR(255) NOT NULL UNIQUE, "
                         + "installed_on DATETIME2 NOT NULL DEFAULT GETDATE(), "
@@ -153,21 +154,21 @@ public class CoSoDuLieuDiCuChay {
                         + "success BIT NOT NULL DEFAULT 1"
                         + ");";
                 try (Statement stmt = conn.createStatement()) {
-                    stmt.execute(createTableSql);
+                    stmt.execute(sqlTaoBang);
                 }
                 conn.commit();
-                System.out.println(" [KHỞI TẠO] Đã tạo bảng quản lý migration: " + MIGRATION_TABLE);
+                System.out.println(" [KHỞI TẠO] Đã tạo bảng quản lý migration: " + BANG_DI_CU);
             }
         }
     }
 
     private static boolean isMigrationApplied(Connection conn, String scriptName) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM " + MIGRATION_TABLE + " WHERE script_name = ? AND success = 1";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, scriptName);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt(1) > 0;
+        String sql = "SELECT COUNT(*) FROM " + BANG_DI_CU + " WHERE script_name = ? AND success = 1";
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(sql)) {
+            lenhTruyVan.setString(1, scriptName);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                if (ketQuaTruyVan.next()) {
+                    return ketQuaTruyVan.getInt(1) > 0;
                 }
             }
         }
@@ -175,11 +176,11 @@ public class CoSoDuLieuDiCuChay {
     }
 
     private static void recordMigration(Connection conn, String scriptName, long duration) throws SQLException {
-        String sql = "INSERT INTO " + MIGRATION_TABLE + " (script_name, execution_time_ms, success) VALUES (?, ?, 1)";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, scriptName);
-            ps.setLong(2, duration);
-            ps.executeUpdate();
+        String sql = "INSERT INTO " + BANG_DI_CU + " (script_name, execution_time_ms, success) VALUES (?, ?, 1)";
+        try (PreparedStatement lenhTruyVan = conn.prepareStatement(sql)) {
+            lenhTruyVan.setString(1, scriptName);
+            lenhTruyVan.setLong(2, duration);
+            lenhTruyVan.executeUpdate();
         }
     }
 
@@ -199,10 +200,10 @@ public class CoSoDuLieuDiCuChay {
         }
 
         StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line).append("\n");
+        try (BufferedReader boDoc = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String dongChiTiet;
+            while ((dongChiTiet = boDoc.readLine()) != null) {
+                sb.append(dongChiTiet).append("\n");
             }
         } catch (Exception ex) {
             return null;
@@ -215,8 +216,8 @@ public class CoSoDuLieuDiCuChay {
         // Chỉ tách khi GO đứng riêng trên một dòng; hỗ trợ cả LF và CRLF.
         List<String> batches = SQLMayChuLoTach.split(sqlContent);
         try (Statement stmt = conn.createStatement()) {
-            for (String batch : batches) {
-                stmt.execute(batch);
+            for (String lo : batches) {
+                stmt.execute(lo);
             }
         }
     }

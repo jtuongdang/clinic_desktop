@@ -27,67 +27,67 @@ class DanhMucDichVuTest {
     @Test
     @DisplayName("Should initialize service catalog with valid domain defaults and implement IAggregateRoot")
     void initializesWithSensibleDefaults() {
-        DanhMucDichVu service = new DanhMucDichVu();
+        DanhMucDichVu dichVu = new DanhMucDichVu();
 
-        assertInstanceOf(IAggregateRoot.class, service);
-        assertNull(service.getId());
-        assertEquals(0L, service.getVersion());
-        assertNotNull(service.getCreatedAt());
-        assertNull(service.getCreatedBy());
-        assertNull(service.getUpdatedAt());
-        assertNull(service.getUpdatedBy());
-        assertFalse(service.isDeleted());
-        assertNull(service.getDeletedAt());
-        assertNull(service.getDeletedBy());
-        assertTrue(service.getDomainEvents().isEmpty());
+        assertInstanceOf(IAggregateRoot.class, dichVu);
+        assertNull(dichVu.getId());
+        assertEquals(0L, dichVu.getVersion());
+        assertNotNull(dichVu.getCreatedAt());
+        assertNull(dichVu.getCreatedBy());
+        assertNull(dichVu.getUpdatedAt());
+        assertNull(dichVu.getUpdatedBy());
+        assertFalse(dichVu.isDeleted());
+        assertNull(dichVu.getDeletedAt());
+        assertNull(dichVu.getDeletedBy());
+        assertTrue(dichVu.getDomainEvents().isEmpty());
 
-        assertEquals("", service.getMaDichVu());
-        assertEquals("", service.getTenDichVu());
-        assertEquals(LoaiDichVu.KHAM, service.getLoaiDichVu());
-        assertEquals(BigDecimal.ZERO, service.getDonGia());
-        assertEquals(BigDecimal.ZERO, service.getGiaBHYT());
-        assertTrue(service.isHoatDong());
-        assertNull(service.getMoTa());
+        assertEquals("", dichVu.getMaDichVu());
+        assertEquals("", dichVu.getTenDichVu());
+        assertEquals(LoaiDichVu.KHAM, dichVu.getLoaiDichVu());
+        assertEquals(BigDecimal.ZERO, dichVu.getDonGia());
+        assertEquals(BigDecimal.ZERO, dichVu.getGiaBHYT());
+        assertTrue(dichVu.isHoatDong());
+        assertNull(dichVu.getMoTa());
     }
 
     @Test
     @DisplayName("Should mutate and retrieve all service catalog attributes")
     void exposesAndMutatesAllServiceCatalogFields() {
-        DanhMucDichVu service = new DanhMucDichVu();
+        DanhMucDichVu dichVu = new DanhMucDichVu();
 
-        service.setId(42);
-        service.setMaDichVu("CLS-XN-001");
-        service.setTenDichVu("Tổng phân tích tế bào máu ngoại vi bằng laser (24 thông số)");
-        service.setLoaiDichVu(LoaiDichVu.XET_NGHIEM);
-        service.setDonGia(new BigDecimal("120000.00"));
-        service.setGiaBHYT(new BigDecimal("48600.00"));
-        service.setHoatDong(false);
-        service.setMoTa("Xét nghiệm huyết học thường quy");
+        dichVu.setId(42);
+        dichVu.setMaDichVu("CLS-XN-001");
+        dichVu.setTenDichVu("Tổng phân tích tế bào máu ngoại vi bằng laser (24 thông số)");
+        dichVu.setLoaiDichVu(LoaiDichVu.XET_NGHIEM);
+        dichVu.setDonGia(new BigDecimal("120000.00"));
+        dichVu.setGiaBHYT(new BigDecimal("48600.00"));
+        dichVu.setHoatDong(false);
+        dichVu.setMoTa("Xét nghiệm huyết học thường quy");
 
-        assertEquals(42, service.getId());
-        assertEquals("CLS-XN-001", service.getMaDichVu());
-        assertEquals("Tổng phân tích tế bào máu ngoại vi bằng laser (24 thông số)", service.getTenDichVu());
-        assertEquals(LoaiDichVu.XET_NGHIEM, service.getLoaiDichVu());
-        assertEquals(new BigDecimal("120000.00"), service.getDonGia());
-        assertEquals(new BigDecimal("48600.00"), service.getGiaBHYT());
-        assertFalse(service.isHoatDong());
-        assertEquals("Xét nghiệm huyết học thường quy", service.getMoTa());
+        assertEquals(42, dichVu.getId());
+        assertEquals("CLS-XN-001", dichVu.getMaDichVu());
+        assertEquals("Tổng phân tích tế bào máu ngoại vi bằng laser (24 thông số)", dichVu.getTenDichVu());
+        assertEquals(LoaiDichVu.XET_NGHIEM, dichVu.getLoaiDichVu());
+        assertEquals(new BigDecimal("120000.00"), dichVu.getDonGia());
+        assertEquals(new BigDecimal("48600.00"), dichVu.getGiaBHYT());
+        assertFalse(dichVu.isHoatDong());
+        assertEquals("Xét nghiệm huyết học thường quy", dichVu.getMoTa());
 
-        service.setHoatDong(true);
-        assertTrue(service.isHoatDong());
+        dichVu.setHoatDong(true);
+        assertTrue(dichVu.isHoatDong());
 
-        service.setMoTa(null);
-        assertNull(service.getMoTa());
+        dichVu.setMoTa(null);
+        assertNull(dichVu.getMoTa());
     }
 
     @ParameterizedTest(name = "LoaiDichVu {0} should be set and validated accurately")
     @EnumSource(LoaiDichVu.class)
     @DisplayName("Should accept all defined LoaiDichVu enum classifications")
     void supportsAllServiceTypes(LoaiDichVu serviceType) {
-        DanhMucDichVu service = new DanhMucDichVu();
-        service.setLoaiDichVu(serviceType);
+        DanhMucDichVu dichVu = new DanhMucDichVu();
+        dichVu.setLoaiDichVu(serviceType);
 
-        assertEquals(serviceType, service.getLoaiDichVu());
+        assertEquals(serviceType, dichVu.getLoaiDichVu());
         assertTrue(serviceType.getValue() >= 1 && serviceType.getValue() <= 4);
         assertNotNull(serviceType.getDescription());
         assertEquals(serviceType, LoaiDichVu.fromValue(serviceType.getValue()));
@@ -96,52 +96,52 @@ class DanhMucDichVuTest {
     @Test
     @DisplayName("Should handle BaseEntity auditing, soft delete, and restore lifecycles")
     void supportsBaseEntityLifecycleAndActorValidation() {
-        DanhMucDichVu service = new DanhMucDichVu();
+        DanhMucDichVu dichVu = new DanhMucDichVu();
 
-        service.setVersion(1L);
-        assertEquals(1L, service.getVersion());
+        dichVu.setVersion(1L);
+        assertEquals(1L, dichVu.getVersion());
 
-        service.setCreatedBy(5);
-        assertEquals(5, service.getCreatedBy());
-        assertThrows(IllegalArgumentException.class, () -> service.setCreatedBy(0));
-        assertThrows(IllegalArgumentException.class, () -> service.setCreatedBy(-10));
+        dichVu.setCreatedBy(5);
+        assertEquals(5, dichVu.getCreatedBy());
+        assertThrows(IllegalArgumentException.class, () -> dichVu.setCreatedBy(0));
+        assertThrows(IllegalArgumentException.class, () -> dichVu.setCreatedBy(-10));
 
-        service.markAsUpdated(12);
-        assertEquals(12, service.getUpdatedBy());
-        assertNotNull(service.getUpdatedAt());
-        assertThrows(IllegalArgumentException.class, () -> service.markAsUpdated(0));
-        assertThrows(IllegalArgumentException.class, () -> service.markAsUpdated(-1));
+        dichVu.markAsUpdated(12);
+        assertEquals(12, dichVu.getUpdatedBy());
+        assertNotNull(dichVu.getUpdatedAt());
+        assertThrows(IllegalArgumentException.class, () -> dichVu.markAsUpdated(0));
+        assertThrows(IllegalArgumentException.class, () -> dichVu.markAsUpdated(-1));
 
-        service.softDelete(16);
-        assertTrue(service.isDeleted());
-        assertEquals(16, service.getDeletedBy());
-        assertNotNull(service.getDeletedAt());
-        assertThrows(IllegalArgumentException.class, () -> service.softDelete(0));
-        assertThrows(IllegalArgumentException.class, () -> service.softDelete(-5));
+        dichVu.softDelete(16);
+        assertTrue(dichVu.isDeleted());
+        assertEquals(16, dichVu.getDeletedBy());
+        assertNotNull(dichVu.getDeletedAt());
+        assertThrows(IllegalArgumentException.class, () -> dichVu.softDelete(0));
+        assertThrows(IllegalArgumentException.class, () -> dichVu.softDelete(-5));
 
         // Không làm gì khi thực thể đã bị xóa mềm.
-        service.softDelete(99);
-        assertEquals(16, service.getDeletedBy());
+        dichVu.softDelete(99);
+        assertEquals(16, dichVu.getDeletedBy());
 
-        service.restore();
-        assertFalse(service.isDeleted());
-        assertNull(service.getDeletedAt());
-        assertNull(service.getDeletedBy());
+        dichVu.restore();
+        assertFalse(dichVu.isDeleted());
+        assertNull(dichVu.getDeletedAt());
+        assertNull(dichVu.getDeletedBy());
     }
 
     @Test
     @DisplayName("Should manage domain events through the BaseEntity domain event hub")
     void managesDomainEventsHub() {
-        DanhMucDichVu service = new DanhMucDichVu();
-        IMienNghiepVuSuKien event = new TestDomainEvent();
+        DanhMucDichVu dichVu = new DanhMucDichVu();
+        IMienNghiepVuSuKien suKien = new TestDomainEvent();
 
-        service.registerDomainEvent(event);
-        List<IMienNghiepVuSuKien> events = service.getDomainEvents();
-        assertEquals(1, events.size());
+        dichVu.registerDomainEvent(suKien);
+        List<IMienNghiepVuSuKien> cacSuKien = dichVu.getDomainEvents();
+        assertEquals(1, cacSuKien.size());
 
-        List<IMienNghiepVuSuKien> pulled = service.pullDomainEvents();
+        List<IMienNghiepVuSuKien> pulled = dichVu.pullDomainEvents();
         assertEquals(1, pulled.size());
-        assertTrue(service.getDomainEvents().isEmpty());
+        assertTrue(dichVu.getDomainEvents().isEmpty());
     }
 
     private static class TestDomainEvent extends TruuTuongMienNghiepVuSuKien {}
@@ -149,22 +149,22 @@ class DanhMucDichVuTest {
     @Test
     @DisplayName("Should respect identity-based equality and hash code contracts")
     void respectsEqualsAndHashCodeContracts() {
-        DanhMucDichVu service1 = new DanhMucDichVu();
-        DanhMucDichVu service2 = new DanhMucDichVu();
+        DanhMucDichVu dichVu1 = new DanhMucDichVu();
+        DanhMucDichVu dichVu2 = new DanhMucDichVu();
 
         // Các ID `null` không được xem là bằng nhau.
-        assertNotEquals(service1, service2);
+        assertNotEquals(dichVu1, dichVu2);
 
-        service1.setId(10);
-        service2.setId(10);
-        assertEquals(service1, service2);
-        assertEquals(service1.hashCode(), service2.hashCode());
+        dichVu1.setId(10);
+        dichVu2.setId(10);
+        assertEquals(dichVu1, dichVu2);
+        assertEquals(dichVu1.hashCode(), dichVu2.hashCode());
 
-        service2.setId(20);
-        assertNotEquals(service1, service2);
+        dichVu2.setId(20);
+        assertNotEquals(dichVu1, dichVu2);
 
-        assertEquals(service1, service1);
-        assertNotEquals(service1, null);
-        assertNotEquals(service1, "a string");
+        assertEquals(dichVu1, dichVu1);
+        assertNotEquals(dichVu1, null);
+        assertNotEquals(dichVu1, "a string");
     }
 }

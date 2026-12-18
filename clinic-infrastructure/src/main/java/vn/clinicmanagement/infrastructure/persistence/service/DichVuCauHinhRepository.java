@@ -1,9 +1,14 @@
 package vn.clinicmanagement.infrastructure.persistence.service;
 
-import vn.clinicmanagement.application.catalog.DichVuCauHinh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+
+import vn.clinicmanagement.application.catalog.config.DichVuCauHinh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.audit.*;
 import vn.clinicmanagement.infrastructure.persistence.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -13,102 +18,102 @@ import java.util.*;
 
 /** Core catalog, optional fields and audit are updated atomically. No existing order is repriced. */
 public final class DichVuCauHinhRepository {
-    private static final String SELECT="SELECT d.*,c.giaTriXml FROM DanhMucDichVu d LEFT JOIN DichVuCauHinh c ON c.maDichVu=d.id WHERE d.isDeleted=0";
-    private final JdbcConnectionProvider connections;
-    private final JdbcGiaoDichQuanLy tx;
-    private final KiemToanWriteConnection audit;
-    public DichVuCauHinhRepository(JdbcConnectionProvider connections,JdbcGiaoDichQuanLy tx,KiemToanWriteConnection audit){this.connections=connections;this.tx=tx;this.audit=audit;}
+    private static final String CHON="SELECT d.*,c.giaTriXml FROM DanhMucDichVu d LEFT JOIN DichVuCauHinh c ON c.maDichVu=d.id WHERE d.isDeleted=0";
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
+    private final JdbcGiaoDichQuanLy giaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
+    public DichVuCauHinhRepository(JdbcConnectionProvider connections,JdbcGiaoDichQuanLy tx,KiemToanWriteConnection audit){this.nguonKetNoiThanhVien=connections;this.giaoDichThanhVien=tx;this.kiemToanThanhVien=audit;}
     private static void authorize(PhanQuyenNguCanh context){
-        if(context==null||!context.isValid()||!"ADMIN".equals(context.roleCode()))throw new IllegalStateException("Không có quyền cập nhật danh mục dịch vụ.");
+        if(context==null||!context.isValid()||!"ADMIN".equals(context.maVaiTro()))throw new IllegalStateException("Không có quyền cập nhật danh mục dịch vụ.");
     }
     public List<DichVuCauHinh> list(PhanQuyenNguCanh context){
         authorize(context);
-        try(var lease=connections.acquire();var ps=lease.connection().prepareStatement(SELECT+" ORDER BY d.id");var rs=ps.executeQuery()){
-            List<DichVuCauHinh> result=new ArrayList<>();while(rs.next())result.add(withRelationalMaterials(lease.connection(),map(rs),context));return List.copyOf(result);
+        try(var phienMuonKetNoi=nguonKetNoiThanhVien.acquire();var lenhTruyVan=phienMuonKetNoi.connection().prepareStatement(CHON+" ORDER BY d.id");var ketQuaTruyVan=lenhTruyVan.executeQuery()){
+            List<DichVuCauHinh> ketQua=new ArrayList<>();while(ketQuaTruyVan.next())ketQua.add(withRelationalMaterials(phienMuonKetNoi.connection(),map(ketQuaTruyVan),context));return List.copyOf(ketQua);
         }catch(SQLException ex){throw new IllegalStateException("Không tải được danh mục cấu hình dịch vụ.",ex);}
     }
     public DichVuCauHinh load(int id,PhanQuyenNguCanh context){
         authorize(context);
-        try(var lease=connections.acquire();var ps=lease.connection().prepareStatement(SELECT+" AND d.id=?")){
-            ps.setInt(1,id);try(var rs=ps.executeQuery()){if(rs.next())return withRelationalMaterials(lease.connection(),map(rs),context);throw new IllegalStateException("Dịch vụ không còn tồn tại.");}
+        try(var phienMuonKetNoi=nguonKetNoiThanhVien.acquire();var lenhTruyVan=phienMuonKetNoi.connection().prepareStatement(CHON+" AND d.id=?")){
+            lenhTruyVan.setInt(1,id);try(var ketQuaTruyVan=lenhTruyVan.executeQuery()){if(ketQuaTruyVan.next())return withRelationalMaterials(phienMuonKetNoi.connection(),map(ketQuaTruyVan),context);throw new IllegalStateException("Dịch vụ không còn tồn tại.");}
         }catch(SQLException ex){throw new IllegalStateException("Không tải được cấu hình dịch vụ.",ex);}
     }
-    public List<vn.clinicmanagement.application.catalog.VatTuHaoPhi> materials(PhanQuyenNguCanh context){
+    public List<vn.clinicmanagement.application.catalog.dto.VatTuHaoPhi> materials(PhanQuyenNguCanh context){
         authorize(context);
         String sql="SELECT i.id,i.maItem,i.tenItem,i.donViCoBan,ISNULL(i.quyCachDongGoi,N'') packing,i.loaiItem itemType,"
                 +"COALESCE(NULLIF(i.nhomThuoc,N''),CASE WHEN i.loaiItem LIKE 'HOA[_]CHAT%' OR i.maItem LIKE 'HC%' THEN N'Hóa chất' ELSE N'Vật tư' END) itemGroup,i.giaBanMacDinh "
                 +"FROM Item i WHERE i.isDeleted=0 AND i.hoatDong=1 "
                 +"AND (i.loaiItem IN ('VAT_TU','HOA_CHAT') OR i.loaiItem LIKE 'HOA[_]CHAT%' OR i.maItem LIKE 'HC%' OR i.nhomThuoc LIKE N'%Hóa chất%') "
                 +"ORDER BY i.tenItem,i.id";
-        try(var lease=connections.acquire();var ps=lease.connection().prepareStatement(sql)){
-            List<vn.clinicmanagement.application.catalog.VatTuHaoPhi> result=new ArrayList<>();
-            try(var rs=ps.executeQuery()){while(rs.next())result.add(new vn.clinicmanagement.application.catalog.VatTuHaoPhi(rs.getInt("id"),rs.getString("maItem"),rs.getString("tenItem"),
-                    rs.getString("donViCoBan"),rs.getString("packing"),rs.getString("itemGroup"),0,"",null,null,rs.getBigDecimal("giaBanMacDinh"),rs.getString("itemType")));}
-            return List.copyOf(result);
+        try(var phienMuonKetNoi=nguonKetNoiThanhVien.acquire();var lenhTruyVan=phienMuonKetNoi.connection().prepareStatement(sql)){
+            List<vn.clinicmanagement.application.catalog.dto.VatTuHaoPhi> ketQua=new ArrayList<>();
+            try(var ketQuaTruyVan=lenhTruyVan.executeQuery()){while(ketQuaTruyVan.next())ketQua.add(new vn.clinicmanagement.application.catalog.dto.VatTuHaoPhi(ketQuaTruyVan.getInt("id"),ketQuaTruyVan.getString("maItem"),ketQuaTruyVan.getString("tenItem"),
+                    ketQuaTruyVan.getString("donViCoBan"),ketQuaTruyVan.getString("packing"),ketQuaTruyVan.getString("itemGroup"),0,"",null,null,ketQuaTruyVan.getBigDecimal("giaBanMacDinh"),ketQuaTruyVan.getString("itemType")));}
+            return List.copyOf(ketQua);
         }catch(SQLException ex){throw new IllegalStateException("Không tải được danh mục hóa chất / vật tư toàn hệ thống.",ex);}
     }
     public KetQua<DichVuCauHinh> save(DichVuCauHinh value,PhanQuyenNguCanh context){
         if(value==null)return KetQua.failure("INVALID","Thiếu thông tin dịch vụ.");
-        try{authorize(context);value.validate();}catch(IllegalArgumentException|IllegalStateException ex){return KetQua.failure("INVALID",ex.getMessage());}
-        Map<String,String> nonInventoryValues=new LinkedHashMap<>(value.values());
-        String materialDefinition=nonInventoryValues.remove("consumedMaterialsDefinition");
-        nonInventoryValues.remove("consumedMaterials");
-        String specimenType=nonInventoryValues.remove("labSpecimenType");
-        boolean systemMaterials=materialDefinition!=null&&vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.decode(materialDefinition).isSystemLevel();
-        if(systemMaterials){
-            var definition=vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.decode(materialDefinition);
-            nonInventoryValues.put("consumedMaterialsDefinition",definition.encode());
-            nonInventoryValues.put("consumedMaterials",definition.summary());
+        try{authorize(context);value.kiemTraCauHinhDichVu();}catch(IllegalArgumentException|IllegalStateException ex){return KetQua.failure("INVALID",ex.getMessage());}
+        Map<String,String> khongTonKhoCacGiaTri=new LinkedHashMap<>(value.cacGiaTri());
+        String vatTuDinhNghia=khongTonKhoCacGiaTri.remove("consumedMaterialsDefinition");
+        khongTonKhoCacGiaTri.remove("consumedMaterials");
+        String loaiBenhPham2=khongTonKhoCacGiaTri.remove("labSpecimenType");
+        boolean heThongCacVatTu=vatTuDinhNghia!=null&&vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(vatTuDinhNghia).laCauHinhCapHeThong();
+        if(heThongCacVatTu){
+            var dinhNghia=vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(vatTuDinhNghia);
+            khongTonKhoCacGiaTri.put("consumedMaterialsDefinition",dinhNghia.chuyenCauHinhSangChuoi());
+            khongTonKhoCacGiaTri.put("consumedMaterials",dinhNghia.tomTatCauHinhVatTuHaoPhi());
         }
-        String xml=encode(nonInventoryValues);
-        return tx.inTransaction(()->{
-            try(var lease=connections.acquire()){
+        String xml=encode(khongTonKhoCacGiaTri);
+        return giaoDichThanhVien.inTransaction(()->{
+            try(var phienMuonKetNoi=nguonKetNoiThanhVien.acquire()){
                 if(!value.value("consumedMaterialsDefinition").isBlank()){
-                    var materials=vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.decode(value.value("consumedMaterialsDefinition"));
-                    for(var line:materials.lines()){
-                        if(systemMaterials){
-                            try(var check=lease.connection().prepareStatement("SELECT TOP 1 i.id FROM Item i WHERE i.id=? AND i.isDeleted=0 AND i.hoatDong=1 "
+                    var cacVatTu=vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(value.value("consumedMaterialsDefinition"));
+                    for(var dongChiTiet:cacVatTu.cacDong()){
+                        if(heThongCacVatTu){
+                            try(var kiemTra=phienMuonKetNoi.connection().prepareStatement("SELECT TOP 1 i.id FROM Item i WHERE i.id=? AND i.isDeleted=0 AND i.hoatDong=1 "
                                     +"AND (i.loaiItem IN ('VAT_TU','HOA_CHAT') OR i.loaiItem LIKE 'HOA[_]CHAT%' OR i.maItem LIKE 'HC%' OR i.nhomThuoc LIKE N'%Hóa chất%')")){
-                                check.setInt(1,line.itemId());
-                                try(var rs=check.executeQuery()){if(!rs.next())return KetQua.failure("MATERIAL_UNAVAILABLE","Hóa chất / vật tư không còn hợp lệ trong danh mục hệ thống.");}
+                                kiemTra.setInt(1,dongChiTiet.idMatHang());
+                                try(var ketQuaTruyVan=kiemTra.executeQuery()){if(!ketQuaTruyVan.next())return KetQua.failure("MATERIAL_UNAVAILABLE","Hóa chất / vật tư không còn hợp lệ trong danh mục hệ thống.");}
                             }
                             continue;
                         }
-                        try(var check=lease.connection().prepareStatement(
+                        try(var kiemTra=phienMuonKetNoi.connection().prepareStatement(
                             "SELECT TOP 1 i.id FROM Item i JOIN Kho k ON 1=1 "
                             +"WHERE i.id=? AND k.id=? AND k.maCoSo=? AND i.isDeleted=0 AND i.hoatDong=1 "
                             +"AND (i.loaiItem IN ('VAT_TU','HOA_CHAT') OR i.loaiItem LIKE 'HOA[_]CHAT%' OR i.maItem LIKE 'HC%' OR i.nhomThuoc LIKE N'%Hóa chất%') "
                             +"AND k.isDeleted=0 AND k.trangThai='HOAT_DONG' AND k.loaiKho LIKE 'TU[_]TRUC%' AND EXISTS(SELECT 1 FROM dbo.TuTrucKhoKhoa m WHERE m.maKho=k.id AND m.maCoSo=k.maCoSo AND m.maKhoa=?)")){
-                        check.setInt(1,line.itemId());check.setInt(2,line.warehouseId());check.setInt(3,context.facilityId());check.setInt(4,context.departmentId());
-                        try(var rs=check.executeQuery()){if(!rs.next())return KetQua.failure("MATERIAL_UNAVAILABLE","Hóa chất, vật tư hoặc kho hao phí không còn hợp lệ trong cơ sở hiện tại.");}
+                        kiemTra.setInt(1,dongChiTiet.idMatHang());kiemTra.setInt(2,dongChiTiet.idKho());kiemTra.setInt(3,context.idCoSo());kiemTra.setInt(4,context.idKhoa());
+                        try(var ketQuaTruyVan=kiemTra.executeQuery()){if(!ketQuaTruyVan.next())return KetQua.failure("MATERIAL_UNAVAILABLE","Hóa chất, vật tư hoặc kho hao phí không còn hợp lệ trong cơ sở hiện tại.");}
                         }
                     }
                 }
-                if(!systemMaterials&&materialDefinition!=null)saveRelationalMaterials(lease.connection(),value.id(),context,materialDefinition);
+                if(!heThongCacVatTu&&vatTuDinhNghia!=null)saveRelationalMaterials(phienMuonKetNoi.connection(),value.id(),context,vatTuDinhNghia);
                 String sql="UPDATE DanhMucDichVu SET maDichVu=?,tenDichVu=?,loaiDichVu=?,nhomDichVu=?,giaBHYT=?,donGia=?,giaVienPhi=?,giaNuocNgoai=?,hoatDong=?,moTa=?,updatedBy=?,"
                         +"loaiBenhPham=CASE WHEN ? IS NULL THEN loaiBenhPham ELSE NULLIF(?,N'') END,"
                         +"updatedAt=SYSDATETIME(),version=version+1 WHERE id=? AND version=? AND isDeleted=0";
-                try(var ps=lease.connection().prepareStatement(sql)){
-                    ps.setString(1,value.value("code").trim());ps.setString(2,value.value("name").trim());
-                    ps.setString(3,switch(value.value("category")){case "Khám bệnh"->"KHAM";case "Xét nghiệm"->"XET_NGHIEM";case "Chẩn đoán hình ảnh"->"CDHA";default->"DVKHAC";});
-                    ps.setString(4,value.value("group").trim());ps.setBigDecimal(5,DichVuCauHinh.number(value.value("insurancePrice")));
-                    ps.setBigDecimal(6,DichVuCauHinh.number(value.value("servicePrice")));
-                    ps.setBigDecimal(7,DichVuCauHinh.number(value.value("hospitalPrice")));
-                    ps.setBigDecimal(8,DichVuCauHinh.number(value.value("foreignPrice")));
-                    ps.setBoolean(9,!Boolean.parseBoolean(value.value("locked")));
-                    ps.setString(10,value.value("note"));ps.setInt(11,context.employeeId());
-                    ps.setString(12,specimenType);ps.setString(13,specimenType);
-                    ps.setInt(14,value.id());ps.setLong(15,value.version());
-                    if(ps.executeUpdate()!=1)return KetQua.failure("CONFLICT","Dịch vụ đã được người khác sửa. Đóng và mở lại để tải bản mới; nội dung đang nhập vẫn được giữ.");
+                try(var lenhTruyVan=phienMuonKetNoi.connection().prepareStatement(sql)){
+                    lenhTruyVan.setString(1,value.value("code").trim());lenhTruyVan.setString(2,value.value("name").trim());
+                    lenhTruyVan.setString(3,switch(value.value("category")){case "Khám bệnh"->"KHAM";case "Xét nghiệm"->"XET_NGHIEM";case "Chẩn đoán hình ảnh"->"CDHA";default->"DVKHAC";});
+                    lenhTruyVan.setString(4,value.value("group").trim());lenhTruyVan.setBigDecimal(5,DichVuCauHinh.number(value.value("insurancePrice")));
+                    lenhTruyVan.setBigDecimal(6,DichVuCauHinh.number(value.value("servicePrice")));
+                    lenhTruyVan.setBigDecimal(7,DichVuCauHinh.number(value.value("hospitalPrice")));
+                    lenhTruyVan.setBigDecimal(8,DichVuCauHinh.number(value.value("foreignPrice")));
+                    lenhTruyVan.setBoolean(9,!Boolean.parseBoolean(value.value("locked")));
+                    lenhTruyVan.setString(10,value.value("note"));lenhTruyVan.setInt(11,context.idNhanVien());
+                    lenhTruyVan.setString(12,loaiBenhPham2);lenhTruyVan.setString(13,loaiBenhPham2);
+                    lenhTruyVan.setInt(14,value.id());lenhTruyVan.setLong(15,value.phienBan());
+                    if(lenhTruyVan.executeUpdate()!=1)return KetQua.failure("CONFLICT","Dịch vụ đã được người khác sửa. Đóng và mở lại để tải bản mới; nội dung đang nhập vẫn được giữ.");
                 }
-                try(var ps=lease.connection().prepareStatement("UPDATE DichVuCauHinh SET giaTriXml=?,updatedAt=SYSDATETIME(),updatedBy=? WHERE maDichVu=?")){
-                    ps.setString(1,xml);ps.setInt(2,context.employeeId());ps.setInt(3,value.id());
-                    if(ps.executeUpdate()==0)try(var insert=lease.connection().prepareStatement("INSERT INTO DichVuCauHinh(maDichVu,giaTriXml,updatedBy) VALUES(?,?,?)")){
-                        insert.setInt(1,value.id());insert.setString(2,xml);insert.setInt(3,context.employeeId());insert.executeUpdate();
+                try(var lenhTruyVan=phienMuonKetNoi.connection().prepareStatement("UPDATE DichVuCauHinh SET giaTriXml=?,updatedAt=SYSDATETIME(),updatedBy=? WHERE maDichVu=?")){
+                    lenhTruyVan.setString(1,xml);lenhTruyVan.setInt(2,context.idNhanVien());lenhTruyVan.setInt(3,value.id());
+                    if(lenhTruyVan.executeUpdate()==0)try(var chen=phienMuonKetNoi.connection().prepareStatement("INSERT INTO DichVuCauHinh(maDichVu,giaTriXml,updatedBy) VALUES(?,?,?)")){
+                        chen.setInt(1,value.id());chen.setString(2,xml);chen.setInt(3,context.idNhanVien());chen.executeUpdate();
                     }
                 }
-                audit.appendInCurrentTransaction(new HeThongKiemToanNhapLieu(context.employeeId(),context.roleId(),context.roleCode(),context.facilityId(),context.departmentId(),
-                        KiemToanHanhDongMa.SERVICE_CATALOG_UPDATED,KiemToanTaiNguyenLoai.SERVICE_CATALOG,value.id(),KiemToanKetQua.SUCCESS,null,Instant.now(),null,context.sessionId()));
+                kiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(context.idNhanVien(),context.idVaiTro(),context.maVaiTro(),context.idCoSo(),context.idKhoa(),
+                        KiemToanHanhDongMa.SERVICE_CATALOG_UPDATED,KiemToanTaiNguyenLoai.SERVICE_CATALOG,value.id(),KiemToanKetQua.SUCCESS,null,Instant.now(),null,context.idPhien()));
                 return KetQua.success(load(value.id(),context));
             }catch(SQLException ex){
                 if(ex.getErrorCode()==2601||ex.getErrorCode()==2627)return KetQua.failure("DUPLICATE","Mã dịch vụ đã tồn tại. Chọn mã khác.");
@@ -117,66 +122,66 @@ public final class DichVuCauHinhRepository {
         });
     }
     private static DichVuCauHinh map(ResultSet rs)throws SQLException{
-        Map<String,String> fields=new LinkedHashMap<>(decode(rs.getString("giaTriXml")));
-        fields.put("code",rs.getString("maDichVu"));fields.put("name",rs.getString("tenDichVu"));
-        fields.put("category",switch(rs.getString("loaiDichVu")){case "KHAM","KHAM_BENH"->"Khám bệnh";case "XET_NGHIEM"->"Xét nghiệm";case "CDHA","CHAN_DOAN_HINH_ANH"->"Chẩn đoán hình ảnh";default->"Chuyên khoa";});
-        fields.put("group",Objects.toString(rs.getString("nhomDichVu"),""));
-        fields.put("insurancePrice",rs.getBigDecimal("giaBHYT").toPlainString());fields.put("servicePrice",rs.getBigDecimal("donGia").toPlainString());
-        var hospitalPrice=rs.getBigDecimal("giaVienPhi");if(hospitalPrice!=null)fields.put("hospitalPrice",hospitalPrice.toPlainString());
-        var foreignPrice=rs.getBigDecimal("giaNuocNgoai");if(foreignPrice!=null)fields.put("foreignPrice",foreignPrice.toPlainString());
-        fields.put("note",Objects.toString(rs.getString("moTa"),""));fields.put("locked",String.valueOf(!rs.getBoolean("hoatDong")));
-        String specimenType=rs.getString("loaiBenhPham");
-        if(specimenType!=null)fields.put("labSpecimenType",specimenType);
-        return new DichVuCauHinh(rs.getInt("id"),rs.getLong("version"),fields);
+        Map<String,String> cacTruong=new LinkedHashMap<>(decode(rs.getString("giaTriXml")));
+        cacTruong.put("code",rs.getString("maDichVu"));cacTruong.put("name",rs.getString("tenDichVu"));
+        cacTruong.put("category",switch(rs.getString("loaiDichVu")){case "KHAM","KHAM_BENH"->"Khám bệnh";case "XET_NGHIEM"->"Xét nghiệm";case "CDHA","CHAN_DOAN_HINH_ANH"->"Chẩn đoán hình ảnh";default->"Chuyên khoa";});
+        cacTruong.put("group",Objects.toString(rs.getString("nhomDichVu"),""));
+        cacTruong.put("insurancePrice",rs.getBigDecimal("giaBHYT").toPlainString());cacTruong.put("servicePrice",rs.getBigDecimal("donGia").toPlainString());
+        var giaBenhVien=rs.getBigDecimal("giaVienPhi");if(giaBenhVien!=null)cacTruong.put("hospitalPrice",giaBenhVien.toPlainString());
+        var giaNuocNgoai2=rs.getBigDecimal("giaNuocNgoai");if(giaNuocNgoai2!=null)cacTruong.put("foreignPrice",giaNuocNgoai2.toPlainString());
+        cacTruong.put("note",Objects.toString(rs.getString("moTa"),""));cacTruong.put("locked",String.valueOf(!rs.getBoolean("hoatDong")));
+        String loaiBenhPham2=rs.getString("loaiBenhPham");
+        if(loaiBenhPham2!=null)cacTruong.put("labSpecimenType",loaiBenhPham2);
+        return new DichVuCauHinh(rs.getInt("id"),rs.getLong("version"),cacTruong);
     }
     private static DichVuCauHinh withRelationalMaterials(Connection c,DichVuCauHinh value,PhanQuyenNguCanh context)throws SQLException{
         // A system definition is shared by every department, including an explicitly empty definition.
         if(!value.value("consumedMaterialsDefinition").isBlank()
-                &&vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.decode(value.value("consumedMaterialsDefinition")).isSystemLevel())return value;
+                &&vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(value.value("consumedMaterialsDefinition")).laCauHinhCapHeThong())return value;
         String sql="SELECT h.stage,h.rounding,h.version,i.id,i.maItem,i.tenItem,i.donViCoBan,ISNULL(i.quyCachDongGoi,N''),k.id,k.tenKho,d.soLuongDinhMuc,i.loaiItem "
                 +"FROM dbo.DichVuVatTuHaoPhi h LEFT JOIN dbo.DichVuVatTuHaoPhiDong d ON d.maCauHinh=h.id "
                 +"LEFT JOIN dbo.Item i ON i.id=d.maItem LEFT JOIN dbo.Kho k ON k.id=h.maKho "
                 +"WHERE h.maDichVu=? ORDER BY h.updatedAt DESC,h.id DESC,d.id";
-        Map<Integer,vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Line> lines=new LinkedHashMap<>();
-        vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Stage stage=null;boolean rounding=false,found=false;
-        try(var ps=c.prepareStatement(sql)){ps.setInt(1,value.id());try(var rs=ps.executeQuery()){
-            while(rs.next()){
-                found=true;var rowStage=vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Stage.valueOf(rs.getString(1));boolean rowRounding=rs.getBoolean(2);
-                if(stage!=null&&(stage!=rowStage||rounding!=rowRounding))throw new SQLException("Inconsistent service consumption config scope");stage=rowStage;rounding=rowRounding;
-                if(rs.getObject(4)!=null)lines.putIfAbsent(rs.getInt(4),new vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Line(rs.getInt(4),0,rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8),"",rs.getBigDecimal(11),rs.getString(12)));
+        Map<Integer,vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.Line> cacDongChiTiet=new LinkedHashMap<>();
+        vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.Stage giaiDoan=null;boolean lamTron=false,timThay=false;
+        try(var lenhTruyVan=c.prepareStatement(sql)){lenhTruyVan.setInt(1,value.id());try(var ketQuaTruyVan=lenhTruyVan.executeQuery()){
+            while(ketQuaTruyVan.next()){
+                timThay=true;var dongGiaiDoan=vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.Stage.valueOf(ketQuaTruyVan.getString(1));boolean dongLamTron=ketQuaTruyVan.getBoolean(2);
+                if(giaiDoan!=null&&(giaiDoan!=dongGiaiDoan||lamTron!=dongLamTron))throw new SQLException("Inconsistent service consumption config scope");giaiDoan=dongGiaiDoan;lamTron=dongLamTron;
+                if(ketQuaTruyVan.getObject(4)!=null)cacDongChiTiet.putIfAbsent(ketQuaTruyVan.getInt(4),new vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.Line(ketQuaTruyVan.getInt(4),0,ketQuaTruyVan.getString(5),ketQuaTruyVan.getString(6),ketQuaTruyVan.getString(7),ketQuaTruyVan.getString(8),"",ketQuaTruyVan.getBigDecimal(11),ketQuaTruyVan.getString(12)));
             }
         }}
-        if(!found)return value;
-        var definition=new vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh(stage,rounding,List.copyOf(lines.values()));
-        Map<String,String> fields=new LinkedHashMap<>(value.values());fields.put("consumedMaterialsDefinition",definition.encode());fields.put("consumedMaterials",definition.summary());
-        return new DichVuCauHinh(value.id(),value.version(),fields);
+        if(!timThay)return value;
+        var dinhNghia=new vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh(giaiDoan,lamTron,List.copyOf(cacDongChiTiet.values()));
+        Map<String,String> cacTruong=new LinkedHashMap<>(value.cacGiaTri());cacTruong.put("consumedMaterialsDefinition",dinhNghia.chuyenCauHinhSangChuoi());cacTruong.put("consumedMaterials",dinhNghia.tomTatCauHinhVatTuHaoPhi());
+        return new DichVuCauHinh(value.id(),value.phienBan(),cacTruong);
     }
     private static void saveRelationalMaterials(Connection c,int serviceId,PhanQuyenNguCanh context,String encoded)throws SQLException{
-        var definition=vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.decode(encoded);definition.validate();
-        Map<Integer,List<vn.clinicmanagement.application.catalog.VatTuHaoPhiCauHinh.Line>> groups=new TreeMap<>();
-        for(var line:definition.lines())groups.computeIfAbsent(line.warehouseId(),ignored->new ArrayList<>()).add(line);
+        var dinhNghia=vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(encoded);dinhNghia.kiemTraCauHinhVatTuHaoPhi();
+        Map<Integer,List<vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.Line>> cacNhom=new TreeMap<>();
+        for(var dongChiTiet:dinhNghia.cacDong())cacNhom.computeIfAbsent(dongChiTiet.idKho(),ignored->new ArrayList<>()).add(dongChiTiet);
         Map<Integer,Integer> existing=new HashMap<>();
-        try(var ps=c.prepareStatement("SELECT id,maKho FROM dbo.DichVuVatTuHaoPhi WHERE maDichVu=? AND maCoSo=? AND maKhoa=?")){
-            ps.setInt(1,serviceId);ps.setInt(2,context.facilityId());ps.setInt(3,context.departmentId());try(var rs=ps.executeQuery()){while(rs.next())existing.put(rs.getInt(2),rs.getInt(1));}}
-        Set<Integer> keep=new HashSet<>();
-        for(var entry:groups.entrySet()){
-            int warehouse=entry.getKey(),headerId;
-            Integer old=existing.get(warehouse);
-            if(old==null){
-                try(var ps=c.prepareStatement("INSERT INTO dbo.DichVuVatTuHaoPhi(maDichVu,maCoSo,maKhoa,maKho,stage,rounding,updatedBy) OUTPUT INSERTED.id VALUES(?,?,?,?,?,?,?)")){
-                    ps.setInt(1,serviceId);ps.setInt(2,context.facilityId());ps.setInt(3,context.departmentId());ps.setInt(4,warehouse);ps.setString(5,definition.stage().name());ps.setBoolean(6,definition.rounding());ps.setInt(7,context.employeeId());try(var rs=ps.executeQuery()){rs.next();headerId=rs.getInt(1);}}
+        try(var lenhTruyVan=c.prepareStatement("SELECT id,maKho FROM dbo.DichVuVatTuHaoPhi WHERE maDichVu=? AND maCoSo=? AND maKhoa=?")){
+            lenhTruyVan.setInt(1,serviceId);lenhTruyVan.setInt(2,context.idCoSo());lenhTruyVan.setInt(3,context.idKhoa());try(var ketQuaTruyVan=lenhTruyVan.executeQuery()){while(ketQuaTruyVan.next())existing.put(ketQuaTruyVan.getInt(2),ketQuaTruyVan.getInt(1));}}
+        Set<Integer> giu=new HashSet<>();
+        for(var banGhi:cacNhom.entrySet()){
+            int kho2=banGhi.getKey(),maTieuDe;
+            Integer cu=existing.get(kho2);
+            if(cu==null){
+                try(var lenhTruyVan=c.prepareStatement("INSERT INTO dbo.DichVuVatTuHaoPhi(maDichVu,maCoSo,maKhoa,maKho,stage,rounding,updatedBy) OUTPUT INSERTED.id VALUES(?,?,?,?,?,?,?)")){
+                    lenhTruyVan.setInt(1,serviceId);lenhTruyVan.setInt(2,context.idCoSo());lenhTruyVan.setInt(3,context.idKhoa());lenhTruyVan.setInt(4,kho2);lenhTruyVan.setString(5,dinhNghia.giaiDoan().name());lenhTruyVan.setBoolean(6,dinhNghia.lamTron());lenhTruyVan.setInt(7,context.idNhanVien());try(var ketQuaTruyVan=lenhTruyVan.executeQuery()){ketQuaTruyVan.next();maTieuDe=ketQuaTruyVan.getInt(1);}}
             }else{
-                headerId=old;try(var ps=c.prepareStatement("UPDATE dbo.DichVuVatTuHaoPhi SET stage=?,rounding=?,version=version+1,updatedAt=SYSUTCDATETIME(),updatedBy=? WHERE id=?")){
-                    ps.setString(1,definition.stage().name());ps.setBoolean(2,definition.rounding());ps.setInt(3,context.employeeId());ps.setInt(4,headerId);ps.executeUpdate();}
+                maTieuDe=cu;try(var lenhTruyVan=c.prepareStatement("UPDATE dbo.DichVuVatTuHaoPhi SET stage=?,rounding=?,version=version+1,updatedAt=SYSUTCDATETIME(),updatedBy=? WHERE id=?")){
+                    lenhTruyVan.setString(1,dinhNghia.giaiDoan().name());lenhTruyVan.setBoolean(2,dinhNghia.lamTron());lenhTruyVan.setInt(3,context.idNhanVien());lenhTruyVan.setInt(4,maTieuDe);lenhTruyVan.executeUpdate();}
             }
-            keep.add(headerId);
-            try(var del=c.prepareStatement("DELETE FROM dbo.DichVuVatTuHaoPhiDong WHERE maCauHinh=?")){del.setInt(1,headerId);del.executeUpdate();}
-            try(var ins=c.prepareStatement("INSERT INTO dbo.DichVuVatTuHaoPhiDong(maCauHinh,maItem,soLuongDinhMuc,donVi) VALUES(?,?,?,?)")){
-                for(var line:entry.getValue()){ins.setInt(1,headerId);ins.setInt(2,line.itemId());ins.setBigDecimal(3,line.quantity());ins.setString(4,line.unit());ins.addBatch();}ins.executeBatch();
+            giu.add(maTieuDe);
+            try(var xoa=c.prepareStatement("DELETE FROM dbo.DichVuVatTuHaoPhiDong WHERE maCauHinh=?")){xoa.setInt(1,maTieuDe);xoa.executeUpdate();}
+            try(var baoHiem=c.prepareStatement("INSERT INTO dbo.DichVuVatTuHaoPhiDong(maCauHinh,maItem,soLuongDinhMuc,donVi) VALUES(?,?,?,?)")){
+                for(var dongChiTiet:banGhi.getValue()){baoHiem.setInt(1,maTieuDe);baoHiem.setInt(2,dongChiTiet.idMatHang());baoHiem.setBigDecimal(3,dongChiTiet.soLuong());baoHiem.setString(4,dongChiTiet.donVi());baoHiem.addBatch();}baoHiem.executeBatch();
             }
         }
-        List<Integer> stale=existing.entrySet().stream().filter(e->!keep.contains(e.getValue())).map(Map.Entry::getValue).toList();
-        for(int id:stale){try(var del=c.prepareStatement("DELETE FROM dbo.DichVuVatTuHaoPhiDong WHERE maCauHinh=?")){del.setInt(1,id);del.executeUpdate();}try(var del=c.prepareStatement("DELETE FROM dbo.DichVuVatTuHaoPhi WHERE id=?")){del.setInt(1,id);del.executeUpdate();}}
+        List<Integer> daCu=existing.entrySet().stream().filter(e->!giu.contains(e.getValue())).map(Map.Entry::getValue).toList();
+        for(int id:daCu){try(var xoa=c.prepareStatement("DELETE FROM dbo.DichVuVatTuHaoPhiDong WHERE maCauHinh=?")){xoa.setInt(1,id);xoa.executeUpdate();}try(var xoa=c.prepareStatement("DELETE FROM dbo.DichVuVatTuHaoPhi WHERE id=?")){xoa.setInt(1,id);xoa.executeUpdate();}}
     }
     static String encode(Map<String,String> values){
         Properties p=new Properties();p.putAll(values);
@@ -187,28 +192,28 @@ public final class DichVuCauHinhRepository {
         if(xml==null||xml.isBlank())return Map.of();Properties p=new Properties();
         try(var bytes=new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))){p.loadFromXML(bytes);}
         catch(IOException ex){throw new IllegalStateException("Cấu hình dịch vụ bị lỗi; không thể mở để ghi đè.",ex);}
-        Map<String,String> result=new LinkedHashMap<>();p.forEach((k,v)->result.put(k.toString(),v.toString()));return result;
+        Map<String,String> ketQua=new LinkedHashMap<>();p.forEach((k,v)->ketQua.put(k.toString(),v.toString()));return ketQua;
     }
 
     public static void addService(String code, String name, String type,
                                   java.math.BigDecimal price, java.math.BigDecimal insurancePrice) throws java.sql.SQLException {
-        try(var conn=vn.clinicmanagement.infrastructure.persistence.SqlConnection.getConnection();
-            var ps=conn.prepareStatement("INSERT INTO dbo.DanhMucDichVu (maDichVu, tenDichVu, loaiDichVu, donGia, giaBHYT, hoatDong, createdAt, isDeleted) VALUES (?, ?, ?, ?, ?, 1, SYSDATETIME(), 0)")){
-            ps.setString(1,code);ps.setString(2,name);ps.setString(3,type);
-            ps.setBigDecimal(4,price);
-            ps.setBigDecimal(5,insurancePrice);
-            ps.executeUpdate();
+        try(var ketNoi=vn.clinicmanagement.infrastructure.persistence.SqlConnection.getConnection();
+            var lenhTruyVan=ketNoi.prepareStatement("INSERT INTO dbo.DanhMucDichVu (maDichVu, tenDichVu, loaiDichVu, donGia, giaBHYT, hoatDong, createdAt, isDeleted) VALUES (?, ?, ?, ?, ?, 1, SYSDATETIME(), 0)")){
+            lenhTruyVan.setString(1,code);lenhTruyVan.setString(2,name);lenhTruyVan.setString(3,type);
+            lenhTruyVan.setBigDecimal(4,price);
+            lenhTruyVan.setBigDecimal(5,insurancePrice);
+            lenhTruyVan.executeUpdate();
         }
     }
 
     public static void updateServicePrice(int id, java.math.BigDecimal price,
                                           java.math.BigDecimal insurancePrice) throws java.sql.SQLException {
-        try(var conn=vn.clinicmanagement.infrastructure.persistence.SqlConnection.getConnection();
-            var ps=conn.prepareStatement("UPDATE dbo.DanhMucDichVu SET donGia = ?, giaBHYT = ?, updatedAt = SYSDATETIME() WHERE id = ? AND isDeleted = 0")){
-            ps.setBigDecimal(1,price);
-            ps.setBigDecimal(2,insurancePrice);
-            ps.setInt(3,id);
-            ps.executeUpdate();
+        try(var ketNoi=vn.clinicmanagement.infrastructure.persistence.SqlConnection.getConnection();
+            var lenhTruyVan=ketNoi.prepareStatement("UPDATE dbo.DanhMucDichVu SET donGia = ?, giaBHYT = ?, updatedAt = SYSDATETIME() WHERE id = ? AND isDeleted = 0")){
+            lenhTruyVan.setBigDecimal(1,price);
+            lenhTruyVan.setBigDecimal(2,insurancePrice);
+            lenhTruyVan.setInt(3,id);
+            lenhTruyVan.executeUpdate();
         }
     }
 }

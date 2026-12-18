@@ -80,7 +80,7 @@ class DomainValueObjectsTest {
         assertFalse(lk.getTrangThaiKhoaEMR().locked());
 
         lk.setEmrLocked(true);
-        assertThrows(EMRDaKhoaNgoaiLe.class, () -> lk.capNhatBenhAnLamSang(BenhAnLamSang.EMPTY));
+        assertThrows(EMRDaKhoaNgoaiLe.class, () -> lk.capNhatBenhAnLamSang(BenhAnLamSang.RONG));
         assertThrows(IllegalArgumentException.class, () -> TrangThaiKhoaEMR.lock(0, "SIG", null));
     }
 

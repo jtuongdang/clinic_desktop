@@ -12,5 +12,5 @@ public record ThongTinDuocLy(
         String hangSanXuat,
         String nuocSanXuat
 ) implements Serializable {
-    public static final ThongTinDuocLy EMPTY = new ThongTinDuocLy(null, null, "", null, "", "", "");
+    public static final ThongTinDuocLy RONG = new ThongTinDuocLy(null, null, "", null, "", "", "");
 }

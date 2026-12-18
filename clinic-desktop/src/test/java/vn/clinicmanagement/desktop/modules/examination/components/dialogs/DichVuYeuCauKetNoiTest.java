@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
-import vn.clinicmanagement.desktop.modules.examination.components.tabs.XetNghiemYeuCauTheDesktop;
+import vn.clinicmanagement.desktop.modules.examination.components.tabs.KhamBenhXetNghiemThe;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -14,18 +14,18 @@ class DichVuYeuCauKetNoiTest {
     @Test
     @DisplayName("ServiceOrderPanel initializes cleanly with default services and context")
     void serviceOrderPanelInitializesCleanly() {
-        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
-        DichVuYeuCauDesktop panel = new DichVuYeuCauDesktop(() -> {}, services);
-        assertNotNull(panel, "ServiceOrderPanel must not be null");
-        assertDoesNotThrow(() -> panel.setVisitContext(10, 2, 1));
+        KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
+        ChiDinhDichVuBieuMau bangDieuKhien = new ChiDinhDichVuBieuMau(() -> {}, cacDichVu);
+        assertNotNull(bangDieuKhien, "ServiceOrderPanel must not be null");
+        assertDoesNotThrow(() -> bangDieuKhien.setVisitContext(10, 2, 1));
     }
 
     @Test
     @DisplayName("LabOrderTabPanel initializes cleanly and accepts visit context")
     void labOrderTabPanelInitializesCleanly() {
-        KhamBenhCompositionRoot.Services services = KhamBenhCompositionRoot.createDefault();
-        XetNghiemYeuCauTheDesktop panel = new XetNghiemYeuCauTheDesktop(() -> {}, services);
-        assertNotNull(panel, "LabOrderTabPanel must not be null");
-        assertDoesNotThrow(() -> panel.loadServicesForVisit(10));
+        KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
+        KhamBenhXetNghiemThe bangDieuKhien = new KhamBenhXetNghiemThe(() -> {}, cacDichVu);
+        assertNotNull(bangDieuKhien, "LabOrderTabPanel must not be null");
+        assertDoesNotThrow(() -> bangDieuKhien.loadServicesForVisit(10));
     }
 }

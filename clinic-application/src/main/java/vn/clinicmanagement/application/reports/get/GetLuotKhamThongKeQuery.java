@@ -1,9 +1,9 @@
 package vn.clinicmanagement.application.reports.get;
 
-import vn.clinicmanagement.application.reports.LuotKhamThongKeDuLieu;
+import vn.clinicmanagement.application.reports.dto.LuotKhamThongKeDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Query;
 
 import java.time.LocalDate;
@@ -14,27 +14,27 @@ import java.util.Locale;
  * Truy vấn thống kê lượt khám bệnh và phân bố khoa/phòng (RPT-01).
  * Thẩm quyền truy cập: ADMIN, DIRECTOR, DOCTOR.
  */
-public class GetLuotKhamThongKeQuery implements Query<LuotKhamThongKeDuLieu> {
+public class GetLuotKhamThongKeQuery implements Query<LuotKhamThongKeDTO> {
 
-    private final String currentUserRole;
-    private final LocalDate fromDate;
-    private final LocalDate toDate;
-    private final Integer facilityId;
-    private final Integer departmentId;
-    private final PhanQuyenNguCanh authorizationContext;
-    private final KiemToanTacNhanNguCanh auditActorContext;
+    private final String hienTaiVaiTroNguoiDung;
+    private final LocalDate tuNgayThanhVien;
+    private final LocalDate denNgayThanhVien;
+    private final Integer maCoSoThanhVien;
+    private final Integer maKhoaThanhVien;
+    private final PhanQuyenNguCanh phanQuyenNguCanhThanhVien;
+    private final KiemToanTacNhanNguCanh kiemToanNguoiThucHienNguCanhThanhVien;
 
     public GetLuotKhamThongKeQuery(String currentUserRole, LocalDate fromDate, LocalDate toDate,
                                    Integer facilityId, Integer departmentId,
                                    PhanQuyenNguCanh authorizationContext,
                                    KiemToanTacNhanNguCanh auditActorContext) {
-        this.currentUserRole = currentUserRole;
-        this.fromDate = fromDate;
-        this.toDate = toDate;
-        this.facilityId = facilityId;
-        this.departmentId = departmentId;
-        this.authorizationContext = authorizationContext;
-        this.auditActorContext = auditActorContext;
+        this.hienTaiVaiTroNguoiDung = currentUserRole;
+        this.tuNgayThanhVien = fromDate;
+        this.denNgayThanhVien = toDate;
+        this.maCoSoThanhVien = facilityId;
+        this.maKhoaThanhVien = departmentId;
+        this.phanQuyenNguCanhThanhVien = authorizationContext;
+        this.kiemToanNguoiThucHienNguCanhThanhVien = auditActorContext;
     }
 
     public GetLuotKhamThongKeQuery(String currentUserRole, LocalDate fromDate, LocalDate toDate,
@@ -58,59 +58,59 @@ public class GetLuotKhamThongKeQuery implements Query<LuotKhamThongKeDuLieu> {
     }
 
     public GetLuotKhamThongKeQuery(PhanQuyenNguCanh authContext, LocalDate fromDate, LocalDate toDate) {
-        this(authContext != null ? authContext.roleCode() : null,
+        this(authContext != null ? authContext.maVaiTro() : null,
                 fromDate, toDate,
-                authContext != null ? authContext.facilityId() : null,
-                authContext != null ? authContext.departmentId() : null,
+                authContext != null ? authContext.idCoSo() : null,
+                authContext != null ? authContext.idKhoa() : null,
                 authContext, null);
     }
 
     public GetLuotKhamThongKeQuery(PhanQuyenNguCanh authContext, KiemToanTacNhanNguCanh auditContext,
                                    LocalDate fromDate, LocalDate toDate) {
-        this(authContext != null ? authContext.roleCode() : null,
+        this(authContext != null ? authContext.maVaiTro() : null,
                 fromDate, toDate,
-                authContext != null ? authContext.facilityId() : null,
-                authContext != null ? authContext.departmentId() : null,
+                authContext != null ? authContext.idCoSo() : null,
+                authContext != null ? authContext.idKhoa() : null,
                 authContext, auditContext);
     }
 
     public String getEffectiveRole() {
-        if (currentUserRole != null && !currentUserRole.isBlank()) {
-            return currentUserRole.trim().toUpperCase(Locale.ROOT);
+        if (hienTaiVaiTroNguoiDung != null && !hienTaiVaiTroNguoiDung.isBlank()) {
+            return hienTaiVaiTroNguoiDung.trim().toUpperCase(Locale.ROOT);
         }
-        if (authorizationContext != null && authorizationContext.roleCode() != null && !authorizationContext.roleCode().isBlank()) {
-            return authorizationContext.roleCode().trim().toUpperCase(Locale.ROOT);
+        if (phanQuyenNguCanhThanhVien != null && phanQuyenNguCanhThanhVien.maVaiTro() != null && !phanQuyenNguCanhThanhVien.maVaiTro().isBlank()) {
+            return phanQuyenNguCanhThanhVien.maVaiTro().trim().toUpperCase(Locale.ROOT);
         }
-        if (auditActorContext != null && auditActorContext.roleCode() != null && !auditActorContext.roleCode().isBlank()) {
-            return auditActorContext.roleCode().trim().toUpperCase(Locale.ROOT);
+        if (kiemToanNguoiThucHienNguCanhThanhVien != null && kiemToanNguoiThucHienNguCanhThanhVien.maVaiTro() != null && !kiemToanNguoiThucHienNguCanhThanhVien.maVaiTro().isBlank()) {
+            return kiemToanNguoiThucHienNguCanhThanhVien.maVaiTro().trim().toUpperCase(Locale.ROOT);
         }
         return null;
     }
 
-    public String getCurrentUserRole() { return currentUserRole; }
-    public String currentUserRole() { return currentUserRole; }
-    public String getRole() { return currentUserRole; }
-    public String role() { return currentUserRole; }
+    public String getCurrentUserRole() { return hienTaiVaiTroNguoiDung; }
+    public String currentUserRole() { return hienTaiVaiTroNguoiDung; }
+    public String getRole() { return hienTaiVaiTroNguoiDung; }
+    public String role() { return hienTaiVaiTroNguoiDung; }
 
-    public LocalDate getFromDate() { return fromDate; }
-    public LocalDate fromDate() { return fromDate; }
-    public LocalDate getTuNgay() { return fromDate; }
-    public LocalDate tuNgay() { return fromDate; }
+    public LocalDate getFromDate() { return tuNgayThanhVien; }
+    public LocalDate fromDate() { return tuNgayThanhVien; }
+    public LocalDate getTuNgay() { return tuNgayThanhVien; }
+    public LocalDate tuNgay() { return tuNgayThanhVien; }
 
-    public LocalDate getToDate() { return toDate; }
-    public LocalDate toDate() { return toDate; }
-    public LocalDate getDenNgay() { return toDate; }
-    public LocalDate denNgay() { return toDate; }
+    public LocalDate getToDate() { return denNgayThanhVien; }
+    public LocalDate toDate() { return denNgayThanhVien; }
+    public LocalDate getDenNgay() { return denNgayThanhVien; }
+    public LocalDate denNgay() { return denNgayThanhVien; }
 
-    public Integer getFacilityId() { return facilityId; }
-    public Integer facilityId() { return facilityId; }
+    public Integer getFacilityId() { return maCoSoThanhVien; }
+    public Integer facilityId() { return maCoSoThanhVien; }
 
-    public Integer getDepartmentId() { return departmentId; }
-    public Integer departmentId() { return departmentId; }
+    public Integer getDepartmentId() { return maKhoaThanhVien; }
+    public Integer departmentId() { return maKhoaThanhVien; }
 
-    public PhanQuyenNguCanh getAuthorizationContext() { return authorizationContext; }
-    public PhanQuyenNguCanh authorizationContext() { return authorizationContext; }
+    public PhanQuyenNguCanh getAuthorizationContext() { return phanQuyenNguCanhThanhVien; }
+    public PhanQuyenNguCanh authorizationContext() { return phanQuyenNguCanhThanhVien; }
 
-    public KiemToanTacNhanNguCanh getAuditActorContext() { return auditActorContext; }
-    public KiemToanTacNhanNguCanh auditActorContext() { return auditActorContext; }
+    public KiemToanTacNhanNguCanh getAuditActorContext() { return kiemToanNguoiThucHienNguCanhThanhVien; }
+    public KiemToanTacNhanNguCanh auditActorContext() { return kiemToanNguoiThucHienNguCanhThanhVien; }
 }

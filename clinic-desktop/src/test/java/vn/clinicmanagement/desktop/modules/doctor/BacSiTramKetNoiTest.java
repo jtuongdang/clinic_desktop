@@ -5,22 +5,22 @@ import vn.clinicmanagement.desktop.modules.doctor.model.BenhNhanKhamDuLieu;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.auth.DaHoanTatDangNhapPhien;
-import vn.clinicmanagement.application.auth.DaXacThucNguoiDung;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
+import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
-import vn.clinicmanagement.desktop.modules.examination.KhamBenhDesktop.MucLuotKham;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.MucLuotKham;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuHandler;
-import vn.clinicmanagement.application.reception.BacSiHangDoiConnection;
+import vn.clinicmanagement.application.reception.queue.BacSiHangDoiConnection;
 import vn.clinicmanagement.application.reception.get.GetBacSiHangDoiHandler;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.domain.repositories.ITienSuBenhRepository;
@@ -53,15 +53,15 @@ class BacSiTramKetNoiTest {
     @Test
     @DisplayName("DoctorStationPanel initializes cleanly without hardcoded TEST BN 060 / TEST BN 033 sample data")
     void initializesWithoutHardcodedSampleData() {
-        BacSiTramDesktop panel = new BacSiTramDesktop();
-        assertNotNull(panel);
+        BacSiDieuTriManHinh bangDieuKhien = new BacSiDieuTriManHinh();
+        assertNotNull(bangDieuKhien);
 
-        List<JLabel> labels = descendantsOfType(panel, JLabel.class);
-        for (JLabel lbl : labels) {
-            String text = lbl.getText();
-            if (text != null) {
-                assertFalse(text.contains("TEST BN 060"), "Must not contain TEST BN 060: " + text);
-                assertFalse(text.contains("TEST BN 033"), "Must not contain TEST BN 033: " + text);
+        List<JLabel> cacNhan = descendantsOfType(bangDieuKhien, JLabel.class);
+        for (JLabel lbl : cacNhan) {
+            String vanBan = lbl.getText();
+            if (vanBan != null) {
+                assertFalse(vanBan.contains("TEST BN 060"), "Must not contain TEST BN 060: " + vanBan);
+                assertFalse(vanBan.contains("TEST BN 033"), "Must not contain TEST BN 033: " + vanBan);
             }
         }
     }
@@ -69,157 +69,157 @@ class BacSiTramKetNoiTest {
     @Test
     @DisplayName("Loads real doctor queue data and updates UI components dynamically")
     void loadsRealDoctorQueueAndUpdatesComponents() throws Exception {
-        List<TiepDonHangDoiMatHang> syntheticQueue = List.of(
+        List<TiepDonHangDoiMatHang> tongHopHangDoi = List.of(
                 new TiepDonHangDoiMatHang(10, 101, "BN-2026-001", "Nguyễn Văn Thực",
                         1, "Phòng Khám Nội 1", 1, "01", "Chờ khám", LocalDateTime.of(2026, 11, 7, 8, 30)),
                 new TiepDonHangDoiMatHang(11, 102, "BN-2026-002", "Trần Thị Thật",
                         1, "Phòng Khám Nội 1", 2, "02", "Chờ khám", LocalDateTime.of(2026, 11, 7, 8, 45))
         );
 
-        BacSiHangDoiConnection mockPort = (date, facilityId, departmentId) -> syntheticQueue;
-        PhanQuyenDichVu mockAuth = createMockAuthzService();
-        RecordingAuditPort auditPort = new RecordingAuditPort();
+        BacSiHangDoiConnection congGiaLap = (date, facilityId, departmentId) -> tongHopHangDoi;
+        PhanQuyenDichVu giaLapXacThuc = createMockAuthzService();
+        RecordingAuditPort congKiemToan = new RecordingAuditPort();
 
-        GetBacSiHangDoiHandler queueHandler = new GetBacSiHangDoiHandler(mockPort, mockAuth, auditPort);
-        ITienSuBenhRepository historyRepo = createMockHistoryRepo();
-        GetBenhNhanTienSuHandler historyHandler = new GetBenhNhanTienSuHandler(historyRepo, mockAuth, auditPort);
+        GetBacSiHangDoiHandler boXuLyHangDoi = new GetBacSiHangDoiHandler(congGiaLap, giaLapXacThuc, congKiemToan);
+        ITienSuBenhRepository lichSuKhoLuuTru = createMockHistoryRepo();
+        GetBenhNhanTienSuHandler boXuLyLichSu = new GetBenhNhanTienSuHandler(lichSuKhoLuuTru, giaLapXacThuc, congKiemToan);
 
-        BacSiCompositionRoot.Services services = new BacSiCompositionRoot.Services(queueHandler, historyHandler);
-        BacSiTramDesktop panel = new BacSiTramDesktop(services);
+        BacSiCompositionRoot.Services cacDichVu = new BacSiCompositionRoot.Services(boXuLyHangDoi, boXuLyLichSu);
+        BacSiDieuTriManHinh bangDieuKhien = new BacSiDieuTriManHinh(cacDichVu);
 
-        runOnEdtAndWait(panel::refreshData);
+        runOnEdtAndWait(bangDieuKhien::refreshData);
         // Chờ ngắn để `SwingWorker` chạy nền và EDT cập nhật giao diện.
         Thread.sleep(200);
 
-        List<BenhNhanKhamDuLieu> loadedPatients = panel.getQueueSidebar().getPatients();
-        assertEquals(2, loadedPatients.size());
-        assertEquals("Nguyễn Văn Thực", loadedPatients.get(0).getName());
-        assertEquals("BN-2026-001", loadedPatients.get(0).getCode());
-        assertEquals("Trần Thị Thật", loadedPatients.get(1).getName());
-        assertEquals("BN-2026-002", loadedPatients.get(1).getCode());
+        List<BenhNhanKhamDuLieu> daTaiCacBenhNhan = bangDieuKhien.getQueueSidebar().getPatients();
+        assertEquals(2, daTaiCacBenhNhan.size());
+        assertEquals("Nguyễn Văn Thực", daTaiCacBenhNhan.get(0).getName());
+        assertEquals("BN-2026-001", daTaiCacBenhNhan.get(0).getCode());
+        assertEquals("Trần Thị Thật", daTaiCacBenhNhan.get(1).getName());
+        assertEquals("BN-2026-002", daTaiCacBenhNhan.get(1).getCode());
 
         // Kiểm tra nhãn giao diện đã cập nhật theo bệnh nhân được chọn.
-        List<JLabel> labels = descendantsOfType(panel, JLabel.class);
-        boolean foundRealPatient = false;
-        for (JLabel lbl : labels) {
-            String text = lbl.getText();
-            if (text != null && text.contains("Nguyễn Văn Thực")) {
-                foundRealPatient = true;
+        List<JLabel> cacNhan = descendantsOfType(bangDieuKhien, JLabel.class);
+        boolean timThayThucBenhNhan = false;
+        for (JLabel lbl : cacNhan) {
+            String vanBan = lbl.getText();
+            if (vanBan != null && vanBan.contains("Nguyễn Văn Thực")) {
+                timThayThucBenhNhan = true;
             }
-            if (text != null) {
-                assertFalse(text.contains("TEST BN 060"));
-                assertFalse(text.contains("TEST BN 033"));
+            if (vanBan != null) {
+                assertFalse(vanBan.contains("TEST BN 060"));
+                assertFalse(vanBan.contains("TEST BN 033"));
             }
         }
-        assertTrue(foundRealPatient, "Doctor station UI must display real patient name");
+        assertTrue(timThayThucBenhNhan, "Doctor station UI must display real patient name");
     }
 
     @Test
     @DisplayName("Handles empty queue gracefully without crashing or showing dummy data")
     void handlesEmptyQueueGracefully() throws Exception {
-        BacSiHangDoiConnection emptyPort = (date, facilityId, departmentId) -> List.of();
-        PhanQuyenDichVu mockAuth = createMockAuthzService();
-        RecordingAuditPort auditPort = new RecordingAuditPort();
+        BacSiHangDoiConnection congRong = (date, facilityId, departmentId) -> List.of();
+        PhanQuyenDichVu giaLapXacThuc = createMockAuthzService();
+        RecordingAuditPort congKiemToan = new RecordingAuditPort();
 
-        GetBacSiHangDoiHandler queueHandler = new GetBacSiHangDoiHandler(emptyPort, mockAuth, auditPort);
-        ITienSuBenhRepository historyRepo = createMockHistoryRepo();
-        GetBenhNhanTienSuHandler historyHandler = new GetBenhNhanTienSuHandler(historyRepo, mockAuth, auditPort);
+        GetBacSiHangDoiHandler boXuLyHangDoi = new GetBacSiHangDoiHandler(congRong, giaLapXacThuc, congKiemToan);
+        ITienSuBenhRepository lichSuKhoLuuTru = createMockHistoryRepo();
+        GetBenhNhanTienSuHandler boXuLyLichSu = new GetBenhNhanTienSuHandler(lichSuKhoLuuTru, giaLapXacThuc, congKiemToan);
 
-        BacSiCompositionRoot.Services services = new BacSiCompositionRoot.Services(queueHandler, historyHandler);
-        BacSiTramDesktop panel = new BacSiTramDesktop(services);
+        BacSiCompositionRoot.Services cacDichVu = new BacSiCompositionRoot.Services(boXuLyHangDoi, boXuLyLichSu);
+        BacSiDieuTriManHinh bangDieuKhien = new BacSiDieuTriManHinh(cacDichVu);
 
-        runOnEdtAndWait(panel::refreshData);
+        runOnEdtAndWait(bangDieuKhien::refreshData);
         Thread.sleep(150);
 
-        assertEquals(0, panel.getQueueSidebar().getPatients().size());
-        assertEquals(0, panel.getInFlightWorkersCount());
+        assertEquals(0, bangDieuKhien.getQueueSidebar().getPatients().size());
+        assertEquals(0, bangDieuKhien.getInFlightWorkersCount());
     }
 
     @Test
     void actionBarDoesNotOpenUnrelatedOrUnwiredTabs() throws Exception {
         runOnEdtAndWait(() -> {
-            BacSiTramDesktop panel = new BacSiTramDesktop();
-            var bar = panel.getActionBar();
-            JTabbedPane tabs = panel.getClinicalTabs();
+            BacSiDieuTriManHinh bangDieuKhien = new BacSiDieuTriManHinh();
+            var thanh = bangDieuKhien.getActionBar();
+            JTabbedPane cacThe = bangDieuKhien.getClinicalTabs();
 
-            for (JButton unavailable : List.of(bar.getBtnService(), bar.getBtnMedicine(),
-                    bar.getBtnRegimen(), bar.getBtnPayment())) {
-                if (unavailable != bar.getBtnMedicine()) assertFalse(unavailable.isEnabled());
-                unavailable.doClick(0);
-                assertEquals(0, tabs.getSelectedIndex());
+            for (JButton khongKhaDung : List.of(thanh.getBtnService(), thanh.getBtnMedicine(),
+                    thanh.getBtnRegimen(), thanh.getBtnPayment())) {
+                if (khongKhaDung != thanh.getBtnMedicine()) assertFalse(khongKhaDung.isEnabled());
+                khongKhaDung.doClick(0);
+                assertEquals(0, cacThe.getSelectedIndex());
             }
-            bar.getBtnMedicalRecord().doClick(0);
-            bar.getBtnPrint().doClick(0);
-            bar.getBtnMenu().doClick(0);
-            assertEquals(0, tabs.getSelectedIndex());
+            thanh.getBtnMedicalRecord().doClick(0);
+            thanh.getBtnPrint().doClick(0);
+            thanh.getBtnMenu().doClick(0);
+            assertEquals(0, cacThe.getSelectedIndex());
         });
     }
 
     @Test
     void opensExistingSectionsForSelectedVisitAndStopsRoutingWhenScopeChanges() throws Exception {
-        var priorRegistration = LocalDateTime.of(2026, 12, 10, 8, 30);
-        var scheduledDate = LocalDate.of(2026, 12, 12);
-        var queue = List.of(
+        var truocDoDangKy = LocalDateTime.of(2026, 12, 10, 8, 30);
+        var ngayDaXepLich = LocalDate.of(2026, 12, 12);
+        var hangDoi = List.of(
                 new TiepDonHangDoiMatHang(41, 101, "QA-101", "Bệnh nhân QA",
-                        1, "Phòng QA", 1, "01", "CHO_KHAM", priorRegistration, scheduledDate),
+                        1, "Phòng QA", 1, "01", "CHO_KHAM", truocDoDangKy, ngayDaXepLich),
                 new TiepDonHangDoiMatHang(42, 101, "QA-101", "Bệnh nhân QA",
-                        1, "Phòng QA", 2, "02", "DANG_KHAM", priorRegistration, scheduledDate));
+                        1, "Phòng QA", 2, "02", "DANG_KHAM", truocDoDangKy, ngayDaXepLich));
         var auth = createMockAuthzService();
-        var audit = new RecordingAuditPort();
-        var services = new BacSiCompositionRoot.Services(
+        var kiemToan = new RecordingAuditPort();
+        var cacDichVu = new BacSiCompositionRoot.Services(
                 new GetBacSiHangDoiHandler((date, facility, department) -> {
                     assertEquals(1, facility);
                     assertEquals(1, department);
-                    return queue;
-                }, auth, audit),
-                new GetBenhNhanTienSuHandler(createMockHistoryRepo(), auth, audit));
+                    return hangDoi;
+                }, auth, kiemToan),
+                new GetBenhNhanTienSuHandler(createMockHistoryRepo(), auth, kiemToan));
 
-        var clock = Clock.systemUTC();
-        var lifecycle = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
-                new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), clock, audit, Runnable::run);
-        lifecycle.startSession(new DaHoanTatDangNhapPhien(1, "qa", "Bác sĩ QA",
+        var dongHo = Clock.systemUTC();
+        var vongDoi = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
+                new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), dongHo, kiemToan, Runnable::run);
+        vongDoi.startSession(new DaHoanTatDangNhapPhien(1, "qa", "Bác sĩ QA",
                 new DaXacThucNguoiDung.RoleChoice(1, "DOCTOR", "Bác sĩ"),
                 new DaXacThucNguoiDung.WorkScopeChoice(1, "Cơ sở QA", 1, "Khoa QA"),
-                UUID.randomUUID(), clock.instant()));
+                UUID.randomUUID(), dongHo.instant()));
 
         List<MucLuotKham> opened = new ArrayList<>();
-        BacSiTramDesktop[] holder = new BacSiTramDesktop[1];
+        BacSiDieuTriManHinh[] boChua = new BacSiDieuTriManHinh[1];
         runOnEdtAndWait(() -> {
-            holder[0] = new BacSiTramDesktop(services, lifecycle, (patient, section) -> {
+            boChua[0] = new BacSiDieuTriManHinh(cacDichVu, vongDoi, (patient, section) -> {
                 assertEquals(42, patient.getVisitId());
-                assertEquals(scheduledDate, patient.getVisitDate());
+                assertEquals(ngayDaXepLich, patient.getVisitDate());
                 opened.add(section);
             });
-            holder[0].onShow();
-            assertFalse(findVisitButton(holder[0], MucLuotKham.CONG_KHAM).isEnabled());
+            boChua[0].onShow();
+            assertFalse(findVisitButton(boChua[0], MucLuotKham.CONG_KHAM).isEnabled());
         });
 
-        BacSiTramDesktop panel = holder[0];
-        long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
-        while (panel.getInFlightWorkersCount() != 0 && System.nanoTime() < deadline) {
+        BacSiDieuTriManHinh bangDieuKhien = boChua[0];
+        long hanChot = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+        while (bangDieuKhien.getInFlightWorkersCount() != 0 && System.nanoTime() < hanChot) {
             Thread.sleep(15);
         }
         runOnEdtAndWait(() -> {
-            assertEquals(2, panel.getQueueSidebar().getPatients().size());
-            panel.getQueueSidebar().selectPatient(1);
-            panel.getActionBar().getBtnMedicine().doClick(0);
-            assertEquals("Thuốc", panel.getClinicalTabs().getTitleAt(panel.getClinicalTabs().getSelectedIndex()));
-            for (MucLuotKham section : List.of(MucLuotKham.CONG_KHAM, MucLuotKham.THUOC, MucLuotKham.XU_TRI)) {
-                JButton open = findVisitButton(panel, section);
-                assertTrue(open.isEnabled());
-                open.doClick(0);
+            assertEquals(2, bangDieuKhien.getQueueSidebar().getPatients().size());
+            bangDieuKhien.getQueueSidebar().selectPatient(1);
+            bangDieuKhien.getActionBar().getBtnMedicine().doClick(0);
+            assertEquals("Thuốc", bangDieuKhien.getClinicalTabs().getTitleAt(bangDieuKhien.getClinicalTabs().getSelectedIndex()));
+            for (MucLuotKham muc : List.of(MucLuotKham.CONG_KHAM, MucLuotKham.THUOC, MucLuotKham.XU_TRI)) {
+                JButton mo = findVisitButton(bangDieuKhien, muc);
+                assertTrue(mo.isEnabled());
+                mo.doClick(0);
             }
             assertEquals(List.of(MucLuotKham.CONG_KHAM, MucLuotKham.THUOC, MucLuotKham.XU_TRI), opened);
-            lifecycle.clear();
-            findVisitButton(panel, MucLuotKham.CONG_KHAM).doClick(0);
+            vongDoi.clear();
+            findVisitButton(bangDieuKhien, MucLuotKham.CONG_KHAM).doClick(0);
             assertEquals(3, opened.size());
-            panel.onHide();
-            assertFalse(findVisitButton(panel, MucLuotKham.CONG_KHAM).isEnabled());
-            assertTrue(panel.getQueueSidebar().getPatients().isEmpty());
+            bangDieuKhien.onHide();
+            assertFalse(findVisitButton(bangDieuKhien, MucLuotKham.CONG_KHAM).isEnabled());
+            assertTrue(bangDieuKhien.getQueueSidebar().getPatients().isEmpty());
         });
     }
 
-    private static JButton findVisitButton(BacSiTramDesktop panel, MucLuotKham section) {
+    private static JButton findVisitButton(BacSiDieuTriManHinh panel, MucLuotKham section) {
         return descendantsOfType(panel, JButton.class).stream()
                 .filter(button -> ("doctor.open." + section.name()).equals(button.getName()))
                 .findFirst().orElseThrow();
@@ -234,45 +234,45 @@ class BacSiTramKetNoiTest {
     }
 
     private static PhanQuyenDichVu createMockAuthzService() {
-        vn.clinicmanagement.domain.identity.NhanVien employee = new vn.clinicmanagement.domain.identity.NhanVien();
-        employee.setId(1);
-        vn.clinicmanagement.domain.identity.VaiTro role = new vn.clinicmanagement.domain.identity.VaiTro();
-        role.setId(1);
-        role.setTenVaiTro("DOCTOR");
-        vn.clinicmanagement.domain.repositories.INhanVienRepository employees = (vn.clinicmanagement.domain.repositories.INhanVienRepository) java.lang.reflect.Proxy.newProxyInstance(
+        vn.clinicmanagement.domain.identity.NhanVien nhanVien = new vn.clinicmanagement.domain.identity.NhanVien();
+        nhanVien.setId(1);
+        vn.clinicmanagement.domain.identity.VaiTro vaiTro = new vn.clinicmanagement.domain.identity.VaiTro();
+        vaiTro.setId(1);
+        vaiTro.setTenVaiTro("DOCTOR");
+        vn.clinicmanagement.domain.repositories.INhanVienRepository cacNhanVien = (vn.clinicmanagement.domain.repositories.INhanVienRepository) java.lang.reflect.Proxy.newProxyInstance(
                 vn.clinicmanagement.domain.repositories.INhanVienRepository.class.getClassLoader(),
                 new Class<?>[]{vn.clinicmanagement.domain.repositories.INhanVienRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getById" -> Optional.of(employee);
-                    case "getAssignedRoles" -> List.of(role);
+                    case "getById" -> Optional.of(nhanVien);
+                    case "getAssignedRoles" -> List.of(vaiTro);
                     case "getAssignedWorkScopes" -> List.of(new vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi(
                             1, "Synthetic facility", 1, "Synthetic department"));
                     default -> null;
                 });
-        vn.clinicmanagement.domain.system.MaTranPhanQuyen perm = new vn.clinicmanagement.domain.system.MaTranPhanQuyen();
-        perm.setMaVaiTro(1);
-        perm.setPhanHe("RECEPTION");
-        perm.setHanhDong(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
-        perm.setDuocPhep(true);
-        perm.setPhamViDuLieu(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHOA_PHONG);
-        vn.clinicmanagement.domain.repositories.IHeThongRepository system = new vn.clinicmanagement.domain.repositories.IHeThongRepository() {
-            @Override public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return List.of(perm); }
+        vn.clinicmanagement.domain.system.MaTranPhanQuyen quyen = new vn.clinicmanagement.domain.system.MaTranPhanQuyen();
+        quyen.setMaVaiTro(1);
+        quyen.setPhanHe("RECEPTION");
+        quyen.setHanhDong(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
+        quyen.setDuocPhep(true);
+        quyen.setPhamViDuLieu(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHOA_PHONG);
+        vn.clinicmanagement.domain.repositories.IHeThongRepository heThong = new vn.clinicmanagement.domain.repositories.IHeThongRepository() {
+            @Override public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return List.of(quyen); }
             @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
         };
         return new PhanQuyenDichVu(
-                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.HoatDongPhienConnection.ActiveSession(
+                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession(
                         sessionId, 1, 1, "DOCTOR", 1, 1, true, true, true)),
-                employees, system);
+                cacNhanVien, heThong);
     }
 
     private static <T extends Component> List<T> descendantsOfType(Container root, Class<T> type) {
         List<T> matches = new ArrayList<>();
-        for (Component component : root.getComponents()) {
-            if (type.isInstance(component)) {
-                matches.add(type.cast(component));
+        for (Component thanhPhan : root.getComponents()) {
+            if (type.isInstance(thanhPhan)) {
+                matches.add(type.cast(thanhPhan));
             }
-            if (component instanceof Container) {
-                matches.addAll(descendantsOfType((Container) component, type));
+            if (thanhPhan instanceof Container) {
+                matches.addAll(descendantsOfType((Container) thanhPhan, type));
             }
         }
         return matches;

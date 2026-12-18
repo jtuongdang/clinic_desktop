@@ -6,10 +6,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record PrescribeThuocBienNhan(
-        int prescriptionId,
-        int visitId,
-        int itemCount,
-        BigDecimal totalAmount,
+        int idDonThuoc,
+        int idLuotKham,
+        int soMatHang,
+        BigDecimal tongSoTien,
         TrangThaiDonThuoc trangThai,
-        LocalDateTime prescribedAt) {
+        LocalDateTime thoiDiemKeDon) {
 }

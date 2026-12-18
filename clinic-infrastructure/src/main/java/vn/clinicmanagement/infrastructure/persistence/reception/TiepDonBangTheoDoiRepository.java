@@ -14,7 +14,7 @@ public final class TiepDonBangTheoDoiRepository {
 
     public static List<Luot> loadVisits(int facilityId, LocalDateTime fromTs, LocalDateTime toTs, String statusFilter)
             throws SQLException {
-        List<Luot> rows = new ArrayList<>();
+        List<Luot> cacDong = new ArrayList<>();
         StringBuilder sql = new StringBuilder(
                 "SELECT l.id AS visitId, ISNULL(l.soThuTuDisplay, CAST(ISNULL(l.soThuTu, 0) AS VARCHAR(20))) AS stt, "
                 + "l.thoiGianTiepNhan, ISNULL(l.maLuotKham, CAST(l.id AS VARCHAR(20))) AS maLuot, "
@@ -31,45 +31,45 @@ public final class TiepDonBangTheoDoiRepository {
         }
         sql.append("ORDER BY l.thoiGianTiepNhan DESC, l.id DESC");
 
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
-            ps.setInt(1, facilityId);
-            ps.setTimestamp(2, Timestamp.valueOf(fromTs));
-            ps.setTimestamp(3, Timestamp.valueOf(toTs));
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sql.toString())) {
+            lenhTruyVan.setInt(1, facilityId);
+            lenhTruyVan.setTimestamp(2, Timestamp.valueOf(fromTs));
+            lenhTruyVan.setTimestamp(3, Timestamp.valueOf(toTs));
             if (statusFilter != null) {
-                ps.setString(4, statusFilter);
+                lenhTruyVan.setString(4, statusFilter);
             }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Timestamp ts = rs.getTimestamp("thoiGianTiepNhan");
-                    rows.add(new Luot(rs.getInt("visitId"), rs.getString("stt"), ts == null ? null : ts.toLocalDateTime(),
-                            rs.getString("maLuot"), rs.getString("maBN"), rs.getString("tenBN"), rs.getString("sdt"),
-                            rs.getString("tenPhong"), rs.getString("trangThai"), rs.getBoolean("uuTien"), rs.getString("ghiChu")));
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    Timestamp ts = ketQuaTruyVan.getTimestamp("thoiGianTiepNhan");
+                    cacDong.add(new Luot(ketQuaTruyVan.getInt("visitId"), ketQuaTruyVan.getString("stt"), ts == null ? null : ts.toLocalDateTime(),
+                            ketQuaTruyVan.getString("maLuot"), ketQuaTruyVan.getString("maBN"), ketQuaTruyVan.getString("tenBN"), ketQuaTruyVan.getString("sdt"),
+                            ketQuaTruyVan.getString("tenPhong"), ketQuaTruyVan.getString("trangThai"), ketQuaTruyVan.getBoolean("uuTien"), ketQuaTruyVan.getString("ghiChu")));
                 }
             }
         }
-        return rows;
+        return cacDong;
     }
 
     public record RoomQueueInfo(String roomName, String currentServing, List<String> waitingList) {}
 
     public static List<RoomQueueInfo> loadBoard(int facilityId) throws SQLException {
-        Map<Integer, String> roomNames = new LinkedHashMap<>();
-        Map<Integer, String> serving = new LinkedHashMap<>();
-        Map<Integer, List<String>> waiting = new LinkedHashMap<>();
+        Map<Integer, String> phongCacTen = new LinkedHashMap<>();
+        Map<Integer, String> dangPhucVu = new LinkedHashMap<>();
+        Map<Integer, List<String>> dangCho = new LinkedHashMap<>();
 
-        try (Connection conn = SqlConnection.getConnection()) {
-            String roomSql = "SELECT p.id, p.tenPhong FROM dbo.PhongKham p "
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            String sqlPhong = "SELECT p.id, p.tenPhong FROM dbo.PhongKham p "
                     + "JOIN dbo.Khoa k ON k.id = p.maKhoa "
                     + "WHERE k.maCoSo = ? AND p.isDeleted = 0 AND p.hoatDong = 1 "
                     + "ORDER BY p.tenPhong";
-            try (PreparedStatement ps = conn.prepareStatement(roomSql)) {
-                ps.setInt(1, facilityId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        int id = rs.getInt(1);
-                        roomNames.put(id, rs.getString(2));
-                        waiting.put(id, new ArrayList<>());
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(sqlPhong)) {
+                lenhTruyVan.setInt(1, facilityId);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    while (ketQuaTruyVan.next()) {
+                        int id = ketQuaTruyVan.getInt(1);
+                        phongCacTen.put(id, ketQuaTruyVan.getString(2));
+                        dangCho.put(id, new ArrayList<>());
                     }
                 }
             }
@@ -80,28 +80,28 @@ public final class TiepDonBangTheoDoiRepository {
                     + "WHERE l.isDeleted = 0 AND l.maCoSo = ? AND l.ngayKham = CAST(GETDATE() AS DATE) "
                     + "AND l.trangThai IN ('DANG_KHAM', 'CHO_KHAM') AND l.maPhongKham IS NOT NULL "
                     + "ORDER BY l.uuTienTiepDon DESC, l.soThuTu ASC, l.id ASC";
-            try (PreparedStatement ps = conn.prepareStatement(qSql)) {
-                ps.setInt(1, facilityId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        int roomId = rs.getInt(1);
-                        String stt = rs.getString(2);
-                        String pat = rs.getString(3);
-                        String status = rs.getString(4);
-                        String display = stt + " - " + pat;
-                        if ("DANG_KHAM".equals(status) && !serving.containsKey(roomId)) {
-                            serving.put(roomId, display);
-                        } else if ("CHO_KHAM".equals(status)) {
-                            waiting.computeIfAbsent(roomId, k -> new ArrayList<>()).add(display);
+            try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(qSql)) {
+                lenhTruyVan.setInt(1, facilityId);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    while (ketQuaTruyVan.next()) {
+                        int maPhong = ketQuaTruyVan.getInt(1);
+                        String stt = ketQuaTruyVan.getString(2);
+                        String benhNhan = ketQuaTruyVan.getString(3);
+                        String trangThai2 = ketQuaTruyVan.getString(4);
+                        String hienThi = stt + " - " + benhNhan;
+                        if ("DANG_KHAM".equals(trangThai2) && !dangPhucVu.containsKey(maPhong)) {
+                            dangPhucVu.put(maPhong, hienThi);
+                        } else if ("CHO_KHAM".equals(trangThai2)) {
+                            dangCho.computeIfAbsent(maPhong, k -> new ArrayList<>()).add(hienThi);
                         }
                     }
                 }
             }
         }
-        List<RoomQueueInfo> list = new ArrayList<>();
-        roomNames.forEach((id, name) -> list.add(new RoomQueueInfo(
-                name, serving.getOrDefault(id, "Chưa có lượt đang khám"),
-                waiting.getOrDefault(id, List.of()))));
-        return list;
+        List<RoomQueueInfo> danhSach = new ArrayList<>();
+        phongCacTen.forEach((id, name) -> danhSach.add(new RoomQueueInfo(
+                name, dangPhucVu.getOrDefault(id, "Chưa có lượt đang khám"),
+                dangCho.getOrDefault(id, List.of()))));
+        return danhSach;
     }
 }

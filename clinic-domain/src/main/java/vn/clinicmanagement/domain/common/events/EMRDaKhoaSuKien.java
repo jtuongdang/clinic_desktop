@@ -1,18 +1,18 @@
 package vn.clinicmanagement.domain.common.events;
 
 public class EMRDaKhoaSuKien extends TruuTuongMienNghiepVuSuKien {
-    private final int visitId;
-    private final int doctorId;
-    private final String signature;
+    private final int maLuotKhamThanhVien;
+    private final int maBacSiThanhVien;
+    private final String chuKyThanhVien;
 
     public EMRDaKhoaSuKien(int visitId, int doctorId, String signature) {
         super();
-        this.visitId = visitId;
-        this.doctorId = doctorId;
-        this.signature = signature;
+        this.maLuotKhamThanhVien = visitId;
+        this.maBacSiThanhVien = doctorId;
+        this.chuKyThanhVien = signature;
     }
 
-    public int getVisitId() { return visitId; }
-    public int getDoctorId() { return doctorId; }
-    public String getSignature() { return signature; }
+    public int getVisitId() { return maLuotKhamThanhVien; }
+    public int getDoctorId() { return maBacSiThanhVien; }
+    public String getSignature() { return chuKyThanhVien; }
 }

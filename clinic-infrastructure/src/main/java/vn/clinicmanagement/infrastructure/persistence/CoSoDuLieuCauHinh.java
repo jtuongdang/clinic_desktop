@@ -6,76 +6,76 @@ import java.util.Properties;
 import java.util.function.Supplier;
 
 final class CoSoDuLieuCauHinh {
-    private final Supplier<Properties> propertiesSource;
-    private final Supplier<Map<String, String>> environmentSource;
-    private ResolvedConfiguration loadedConfiguration;
-    private boolean loaded;
-    private String programmaticConnectionString = "";
+    private final Supplier<Properties> cacThuocTinhNguon;
+    private final Supplier<Map<String, String>> moiTruongNguon;
+    private ResolvedConfiguration daTaiCauHinh;
+    private boolean daTaiThanhVien;
+    private String chuoiKetNoiTuMa = "";
 
     CoSoDuLieuCauHinh(
             Supplier<Properties> propertiesSource,
             Supplier<Map<String, String>> environmentSource) {
-        this.propertiesSource = Objects.requireNonNull(propertiesSource);
-        this.environmentSource = Objects.requireNonNull(environmentSource);
+        this.cacThuocTinhNguon = Objects.requireNonNull(propertiesSource);
+        this.moiTruongNguon = Objects.requireNonNull(environmentSource);
     }
 
     static ResolvedConfiguration resolve(Properties properties, Map<String, String> environment) {
         Objects.requireNonNull(properties);
         Objects.requireNonNull(environment);
 
-        String environmentConnectionString = environment.get("DB_CONNECTION_STRING");
+        String moiTruongKetNoiChuoi = environment.get("DB_CONNECTION_STRING");
         String url = override(properties.getProperty("db.url"), environment.get("DB_URL"));
-        String username = override(properties.getProperty("db.username"), environment.get("DB_USERNAME"));
-        String password = override(properties.getProperty("db.password"), environment.get("DB_PASSWORD"));
-        String driver = override(properties.getProperty("db.driver"), environment.get("DB_DRIVER"));
+        String tenNguoiDung = override(properties.getProperty("db.username"), environment.get("DB_USERNAME"));
+        String matKhau = override(properties.getProperty("db.password"), environment.get("DB_PASSWORD"));
+        String trinhDieuKhien = override(properties.getProperty("db.driver"), environment.get("DB_DRIVER"));
 
-        if ((url == null || url.isBlank()) && (environmentConnectionString == null || environmentConnectionString.isBlank())) {
+        if ((url == null || url.isBlank()) && (moiTruongKetNoiChuoi == null || moiTruongKetNoiChuoi.isBlank())) {
             url = "jdbc:sqlserver://localhost:1433;databaseName=clinicDb;encrypt=true;trustServerCertificate=true";
-            username = "sa";
-            password = "Password123!";
-            driver = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
+            tenNguoiDung = "sa";
+            matKhau = "Password123!";
+            trinhDieuKhien = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
         }
 
         return new ResolvedConfiguration(
                 url,
-                username,
-                password,
-                driver,
-                nonblank(environmentConnectionString)
-                        ? environmentConnectionString
+                tenNguoiDung,
+                matKhau,
+                trinhDieuKhien,
+                nonblank(moiTruongKetNoiChuoi)
+                        ? moiTruongKetNoiChuoi
                         : "");
     }
 
     synchronized ResolvedConfiguration getConfiguration() {
-        if (!programmaticConnectionString.isEmpty()) {
-            if (loaded) {
-                return withConnectionString(loadedConfiguration, programmaticConnectionString);
+        if (!chuoiKetNoiTuMa.isEmpty()) {
+            if (daTaiThanhVien) {
+                return withConnectionString(daTaiCauHinh, chuoiKetNoiTuMa);
             }
-            return new ResolvedConfiguration(null, null, null, null, programmaticConnectionString);
+            return new ResolvedConfiguration(null, null, null, null, chuoiKetNoiTuMa);
         }
 
         loadIfNeeded();
-        return loadedConfiguration;
+        return daTaiCauHinh;
     }
 
     synchronized void setConnectionString(String connectionString) {
-        programmaticConnectionString = connectionString == null ? "" : connectionString.trim();
+        chuoiKetNoiTuMa = connectionString == null ? "" : connectionString.trim();
     }
 
     synchronized void configure(String url, String username, String password) {
         loadIfNeeded();
-        loadedConfiguration = new ResolvedConfiguration(
+        daTaiCauHinh = new ResolvedConfiguration(
                 url,
                 username,
                 password,
-                loadedConfiguration.driver(),
-                loadedConfiguration.connectionString());
+                daTaiCauHinh.driver(),
+                daTaiCauHinh.connectionString());
     }
 
     private void loadIfNeeded() {
-        if (!loaded) {
-            loadedConfiguration = resolve(propertiesSource.get(), environmentSource.get());
-            loaded = true;
+        if (!daTaiThanhVien) {
+            daTaiCauHinh = resolve(cacThuocTinhNguon.get(), moiTruongNguon.get());
+            daTaiThanhVien = true;
         }
     }
 

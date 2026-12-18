@@ -34,8 +34,8 @@ public final class JdbcTemplateHoTro {
 
     public static <T> T withConnection(
             JdbcConnectionProvider connections, ConnectionWork<T> work, String errorMessage) {
-        try (var lease = connections.acquire()) {
-            return work.execute(lease.connection());
+        try (var phienMuonKetNoi = connections.acquire()) {
+            return work.execute(phienMuonKetNoi.connection());
         } catch (SQLException ex) {
             throw new IllegalStateException(errorMessage, ex);
         }
@@ -49,16 +49,16 @@ public final class JdbcTemplateHoTro {
 
     public static <T> List<T> queryList(
             Connection connection, String sql, SqlBinder binder, RowMapper<T> mapper) throws SQLException {
-        List<T> items = new ArrayList<>();
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            if (binder != null) binder.bind(ps);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    items.add(mapper.map(rs));
+        List<T> cacPhanTu = new ArrayList<>();
+        try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+            if (binder != null) binder.bind(lenhTruyVan);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    cacPhanTu.add(mapper.map(ketQuaTruyVan));
                 }
             }
         }
-        return items;
+        return cacPhanTu;
     }
 
     public static <T> Optional<T> queryOne(
@@ -69,10 +69,10 @@ public final class JdbcTemplateHoTro {
 
     public static <T> Optional<T> queryOne(
             Connection connection, String sql, SqlBinder binder, RowMapper<T> mapper) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            if (binder != null) binder.bind(ps);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.ofNullable(mapper.map(rs)) : Optional.empty();
+        try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+            if (binder != null) binder.bind(lenhTruyVan);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                return ketQuaTruyVan.next() ? Optional.ofNullable(mapper.map(ketQuaTruyVan)) : Optional.empty();
             }
         }
     }
@@ -84,9 +84,9 @@ public final class JdbcTemplateHoTro {
 
     public static int executeUpdate(
             Connection connection, String sql, SqlBinder binder) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            if (binder != null) binder.bind(ps);
-            return ps.executeUpdate();
+        try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+            if (binder != null) binder.bind(lenhTruyVan);
+            return lenhTruyVan.executeUpdate();
         }
     }
 

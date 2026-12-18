@@ -1,19 +1,22 @@
 package vn.clinicmanagement.application.reception;
 
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.register.DangKyBienNhan;
+
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.BaseEntity;
@@ -61,53 +64,53 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RegisterBenhNhanHandlerTest {
-    private static final int ROOM_ID = 31;
-    private static final int FACILITY_ID = 11;
-    private static final int DEPARTMENT_ID = 21;
-    private static final String SYNTHETIC_CCCD = "synthetic-cccd-001";
-    private static final UUID CORRELATION_ID =
+    private static final int MA_PHONG = 31;
+    private static final int MA_CO_SO = 11;
+    private static final int MA_KHOA = 21;
+    private static final String TONG_HOP_CCCD = "synthetic-cccd-001";
+    private static final UUID MA_LIEN_KET =
             UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
-    private static final PhanQuyenNguCanh ACTOR =
-            new PhanQuyenNguCanh(5, 31, "RECEPTIONIST", FACILITY_ID, DEPARTMENT_ID, CORRELATION_ID);
-    private static final UUID AUDIT_CORRELATION_ID = UUID.fromString("f48e1b30-1ca3-4f24-9a01-5ddc001ac123");
+    private static final PhanQuyenNguCanh NGUOI_THUC_HIEN =
+            new PhanQuyenNguCanh(5, 31, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_LIEN_KET);
+    private static final UUID KIEM_TOAN_MA_LIEN_KET = UUID.fromString("f48e1b30-1ca3-4f24-9a01-5ddc001ac123");
 
     @Test
     void invalidCommandIsRejectedBeforeTransactionOrPersistence() {
-        Fixture fixture = new Fixture();
+        Fixture duLieuKiemThu = new Fixture();
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(null);
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(null);
 
-        assertFailure(result, "PATIENT_VALIDATION");
-        assertEquals(0, fixture.transactions.calls);
-        assertNoWritesOrVisit(fixture);
+        assertFailure(ketQua, "PATIENT_VALIDATION");
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertNoWritesOrVisit(duLieuKiemThu);
     }
 
     @Test
     void optionalPatientAndEmergencyPhonesRemainUnchangedOnInsertAndUpdate() {
         for (boolean existing : List.of(false, true)) {
-            for (String primary : new String[]{null, "", " \t "}) {
-                for (String emergency : new String[]{null, "", " \t "}) {
-                    Fixture fixture = new Fixture();
-                    BenhNhan patient = validPatient();
-                    patient.setDienThoai(primary);
+            for (String chinh : new String[]{null, "", " \t "}) {
+                for (String capCuu : new String[]{null, "", " \t "}) {
+                    Fixture duLieuKiemThu = new Fixture();
+                    BenhNhan benhNhan = validPatient();
+                    benhNhan.setDienThoai(chinh);
                     if (existing) {
-                        patient.setId(52);
-                        fixture.duplicatePatient = validPatient();
-                        fixture.duplicatePatient.setId(52);
-                        fixture.duplicatePatient.setNguoiLienHeDienThoai(emergency);
+                        benhNhan.setId(52);
+                        duLieuKiemThu.trungBenhNhan = validPatient();
+                        duLieuKiemThu.trungBenhNhan.setId(52);
+                        duLieuKiemThu.trungBenhNhan.setNguoiLienHeDienThoai(capCuu);
                     } else {
-                        patient.setNguoiLienHeDienThoai(emergency);
+                        benhNhan.setNguoiLienHeDienThoai(capCuu);
                     }
 
-                    KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, null,
+                    KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, null,
                             DoiTuongKham.THU_PHI));
 
-                    assertTrue(result.isSuccess());
-                    assertEquals(existing ? 0 : 1, fixture.patientAdds.get());
-                    assertEquals(existing ? 1 : 0, fixture.patientUpdates.get());
-                    assertEquals(primary, fixture.savedPatientPhone);
-                    assertEquals(emergency, fixture.savedEmergencyPhone);
-                    assertEquals(primary, patient.getDienThoai());
+                    assertTrue(ketQua.isSuccess());
+                    assertEquals(existing ? 0 : 1, duLieuKiemThu.benhNhanCacThem.get());
+                    assertEquals(existing ? 1 : 0, duLieuKiemThu.benhNhanCacCapNhat.get());
+                    assertEquals(chinh, duLieuKiemThu.daLuuBenhNhanSoDienThoai);
+                    assertEquals(capCuu, duLieuKiemThu.daLuuCapCuuSoDienThoai);
+                    assertEquals(chinh, benhNhan.getDienThoai());
                 }
             }
         }
@@ -116,234 +119,234 @@ class RegisterBenhNhanHandlerTest {
     @Test
     void normalizesEditablePhonesAndPreservesStoredEmergencyPhoneOnUpdate() {
         for (boolean existing : List.of(false, true)) {
-            for (boolean internationalPrimary : List.of(false, true)) {
-                Fixture fixture = new Fixture();
-                BenhNhan patient = validPatient();
-                patient.setDienThoai(internationalPrimary ? " +84 3.123-456\t78 " : " 03 123.456-78 ");
-                String emergency = internationalPrimary ? " 09 123.456-78 " : " +84 9.123-456\t78 ";
+            for (boolean quocTeChinh : List.of(false, true)) {
+                Fixture duLieuKiemThu = new Fixture();
+                BenhNhan benhNhan = validPatient();
+                benhNhan.setDienThoai(quocTeChinh ? " +84 3.123-456\t78 " : " 03 123.456-78 ");
+                String capCuu = quocTeChinh ? " 09 123.456-78 " : " +84 9.123-456\t78 ";
                 if (existing) {
-                    patient.setId(52);
-                    fixture.duplicatePatient = validPatient();
-                    fixture.duplicatePatient.setId(52);
-                    fixture.duplicatePatient.setNguoiLienHeDienThoai(emergency);
+                    benhNhan.setId(52);
+                    duLieuKiemThu.trungBenhNhan = validPatient();
+                    duLieuKiemThu.trungBenhNhan.setId(52);
+                    duLieuKiemThu.trungBenhNhan.setNguoiLienHeDienThoai(capCuu);
                 } else {
-                    patient.setNguoiLienHeDienThoai(emergency);
+                    benhNhan.setNguoiLienHeDienThoai(capCuu);
                 }
 
-                KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, null,
+                KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, null,
                         DoiTuongKham.THU_PHI));
 
-                assertTrue(result.isSuccess());
-                assertEquals(existing ? 0 : 1, fixture.patientAdds.get());
-                assertEquals(existing ? 1 : 0, fixture.patientUpdates.get());
-                assertEquals(internationalPrimary ? "+84312345678" : "0312345678", fixture.savedPatientPhone);
-                String normalizedEmergency = internationalPrimary ? "0912345678" : "+84912345678";
-                assertEquals(existing ? emergency : normalizedEmergency, fixture.savedEmergencyPhone);
+                assertTrue(ketQua.isSuccess());
+                assertEquals(existing ? 0 : 1, duLieuKiemThu.benhNhanCacThem.get());
+                assertEquals(existing ? 1 : 0, duLieuKiemThu.benhNhanCacCapNhat.get());
+                assertEquals(quocTeChinh ? "+84312345678" : "0312345678", duLieuKiemThu.daLuuBenhNhanSoDienThoai);
+                String daChuanHoaCapCuu = quocTeChinh ? "0912345678" : "+84912345678";
+                assertEquals(existing ? capCuu : daChuanHoaCapCuu, duLieuKiemThu.daLuuCapCuuSoDienThoai);
             }
         }
     }
 
     @Test
     void rejectsInvalidPatientOrEmergencyPhoneBeforeTransaction() {
-        for (boolean emergencyPhone : List.of(false, true)) {
-            Fixture fixture = new Fixture();
-            BenhNhan patient = validPatient();
-            if (emergencyPhone) patient.setNguoiLienHeDienThoai("not-a-phone");
-            else patient.setDienThoai("not-a-phone");
+        for (boolean capCuuSoDienThoai : List.of(false, true)) {
+            Fixture duLieuKiemThu = new Fixture();
+            BenhNhan benhNhan = validPatient();
+            if (capCuuSoDienThoai) benhNhan.setNguoiLienHeDienThoai("not-a-phone");
+            else benhNhan.setDienThoai("not-a-phone");
 
-            KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, null,
+            KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, null,
                     DoiTuongKham.THU_PHI));
 
-            assertFailure(result, "PATIENT_VALIDATION");
-            assertEquals(0, fixture.transactions.calls);
-            assertNoWritesOrVisit(fixture);
-            assertFalse(result.getError().orElseThrow().message().contains("not-a-phone"));
-            assertTrue(fixture.auditEntries.isEmpty());
-            assertTrue(fixture.independentAuditEntries.isEmpty());
+            assertFailure(ketQua, "PATIENT_VALIDATION");
+            assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+            assertNoWritesOrVisit(duLieuKiemThu);
+            assertFalse(ketQua.getError().orElseThrow().thongDiep().contains("not-a-phone"));
+            assertTrue(duLieuKiemThu.kiemToanCacBanGhi.isEmpty());
+            assertTrue(duLieuKiemThu.docLapKiemToanCacBanGhi.isEmpty());
         }
     }
 
     @Test
     void insuranceWithUnknownStartAndValidExpiryIsAcceptedWithoutInventingStart() {
-        Fixture fixture = new Fixture();
-        BaoHiem insurance = validInsurance();
-        LocalDate expiry = LocalDate.now().plusYears(1);
-        insurance.setNgayBatDau(null);
-        insurance.setNgayHetHan(expiry);
+        Fixture duLieuKiemThu = new Fixture();
+        BaoHiem baoHiem = validInsurance();
+        LocalDate hanDung = LocalDate.now().plusYears(1);
+        baoHiem.setNgayBatDau(null);
+        baoHiem.setNgayHetHan(hanDung);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), insurance));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), baoHiem));
 
-        assertCardRegistrationSucceeded(fixture, result);
-        assertNull(insurance.getNgayBatDau());
-        assertEquals(expiry, insurance.getNgayHetHan());
+        assertCardRegistrationSucceeded(duLieuKiemThu, ketQua);
+        assertNull(baoHiem.getNgayBatDau());
+        assertEquals(hanDung, baoHiem.getNgayHetHan());
     }
 
     @Test
     void expiredInsuranceIsAcceptedWithoutAdjudicatingCoverage() {
-        Fixture fixture = new Fixture();
-        BaoHiem insurance = validInsurance();
-        LocalDate expiry = LocalDate.now().minusDays(1);
-        LocalDate start = expiry.minusYears(1);
-        insurance.setNgayBatDau(start);
-        insurance.setNgayHetHan(expiry);
+        Fixture duLieuKiemThu = new Fixture();
+        BaoHiem baoHiem = validInsurance();
+        LocalDate hanDung = LocalDate.now().minusDays(1);
+        LocalDate batDau = hanDung.minusYears(1);
+        baoHiem.setNgayBatDau(batDau);
+        baoHiem.setNgayHetHan(hanDung);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), insurance));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), baoHiem));
 
-        assertCardRegistrationSucceeded(fixture, result);
-        assertEquals(start, insurance.getNgayBatDau());
-        assertEquals(expiry, insurance.getNgayHetHan());
+        assertCardRegistrationSucceeded(duLieuKiemThu, ketQua);
+        assertEquals(batDau, baoHiem.getNgayBatDau());
+        assertEquals(hanDung, baoHiem.getNgayHetHan());
     }
 
     @Test
     void insuranceStartingInFutureIsAcceptedWithoutAdjudicatingCoverage() {
-        Fixture fixture = new Fixture();
-        BaoHiem insurance = validInsurance();
-        LocalDate start = LocalDate.now().plusDays(1);
-        LocalDate expiry = start.plusYears(1);
-        insurance.setNgayBatDau(start);
-        insurance.setNgayHetHan(expiry);
+        Fixture duLieuKiemThu = new Fixture();
+        BaoHiem baoHiem = validInsurance();
+        LocalDate batDau = LocalDate.now().plusDays(1);
+        LocalDate hanDung = batDau.plusYears(1);
+        baoHiem.setNgayBatDau(batDau);
+        baoHiem.setNgayHetHan(hanDung);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), insurance));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), baoHiem));
 
-        assertCardRegistrationSucceeded(fixture, result);
-        assertEquals(start, insurance.getNgayBatDau());
-        assertEquals(expiry, insurance.getNgayHetHan());
+        assertCardRegistrationSucceeded(duLieuKiemThu, ketQua);
+        assertEquals(batDau, baoHiem.getNgayBatDau());
+        assertEquals(hanDung, baoHiem.getNgayHetHan());
     }
 
     @Test
     void insuranceStartingAndExpiringTodayIsAcceptedWithInclusiveBoundary() {
-        Fixture fixture = new Fixture();
-        BaoHiem insurance = validInsurance();
-        LocalDate today = LocalDate.now();
-        insurance.setNgayBatDau(today);
-        insurance.setNgayHetHan(today);
+        Fixture duLieuKiemThu = new Fixture();
+        BaoHiem baoHiem = validInsurance();
+        LocalDate homNay = LocalDate.now();
+        baoHiem.setNgayBatDau(homNay);
+        baoHiem.setNgayHetHan(homNay);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), insurance));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), baoHiem));
 
-        assertCardRegistrationSucceeded(fixture, result);
-        assertEquals(today, insurance.getNgayBatDau());
-        assertEquals(today, insurance.getNgayHetHan());
+        assertCardRegistrationSucceeded(duLieuKiemThu, ketQua);
+        assertEquals(homNay, baoHiem.getNgayBatDau());
+        assertEquals(homNay, baoHiem.getNgayHetHan());
     }
 
     @Test
     void invertedKnownInsuranceDatesAreRejectedBeforeTransactionForAnyPayerWithCardNumber() {
-        for (DoiTuongKham payer : List.of(DoiTuongKham.BHYT, DoiTuongKham.THU_PHI)) {
-            Fixture fixture = new Fixture();
-            BaoHiem insurance = validInsurance();
-            insurance.setNgayBatDau(LocalDate.of(2025, 1, 2));
-            insurance.setNgayHetHan(LocalDate.of(2025, 1, 1));
+        for (DoiTuongKham benChiTra : List.of(DoiTuongKham.BHYT, DoiTuongKham.THU_PHI)) {
+            Fixture duLieuKiemThu = new Fixture();
+            BaoHiem baoHiem = validInsurance();
+            baoHiem.setNgayBatDau(LocalDate.of(2025, 1, 2));
+            baoHiem.setNgayHetHan(LocalDate.of(2025, 1, 1));
 
-            KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), insurance, payer));
+            KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), baoHiem, benChiTra));
 
-            assertValidationBeforeTransaction(fixture, result,
+            assertValidationBeforeTransaction(duLieuKiemThu, ketQua,
                     "Ngày bắt đầu thẻ BHYT phải trước hoặc bằng ngày hết hạn.");
         }
     }
 
     @Test
     void missingInsuranceExpiryIsRejectedBeforeTransactionForKnownOrUnknownStart() {
-        for (DoiTuongKham payer : List.of(DoiTuongKham.BHYT, DoiTuongKham.THU_PHI)) {
-            for (boolean knownStart : List.of(false, true)) {
-                Fixture fixture = new Fixture();
-                BaoHiem insurance = validInsurance();
-                insurance.setNgayBatDau(knownStart ? LocalDate.of(2025, 1, 1) : null);
-                insurance.setNgayHetHan(null);
+        for (DoiTuongKham benChiTra : List.of(DoiTuongKham.BHYT, DoiTuongKham.THU_PHI)) {
+            for (boolean batDauDaBiet : List.of(false, true)) {
+                Fixture duLieuKiemThu = new Fixture();
+                BaoHiem baoHiem = validInsurance();
+                baoHiem.setNgayBatDau(batDauDaBiet ? LocalDate.of(2025, 1, 1) : null);
+                baoHiem.setNgayHetHan(null);
 
-                KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), insurance, payer));
+                KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), baoHiem, benChiTra));
 
-                assertValidationBeforeTransaction(fixture, result, "Vui lòng nhập hạn thẻ BHYT.");
+                assertValidationBeforeTransaction(duLieuKiemThu, ketQua, "Vui lòng nhập hạn thẻ BHYT.");
             }
         }
     }
 
     @Test
     void bhytPayerWithoutInsuranceOrCardNumberIsRejectedBeforeTransaction() {
-        List<BaoHiem> cards = new ArrayList<>();
-        cards.add(null);
-        for (String number : new String[]{null, "", "  "}) {
-            BaoHiem insurance = validInsurance();
-            insurance.setSoBaoHiem(number);
-            cards.add(insurance);
+        List<BaoHiem> cacThe = new ArrayList<>();
+        cacThe.add(null);
+        for (String so : new String[]{null, "", "  "}) {
+            BaoHiem baoHiem = validInsurance();
+            baoHiem.setSoBaoHiem(so);
+            cacThe.add(baoHiem);
         }
-        for (BaoHiem insurance : cards) {
-            Fixture fixture = new Fixture();
+        for (BaoHiem baoHiem : cacThe) {
+            Fixture duLieuKiemThu = new Fixture();
 
-            KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), insurance));
+            KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), baoHiem));
 
-            assertValidationBeforeTransaction(fixture, result, "Đối tượng BHYT cần có số thẻ và hạn thẻ.");
+            assertValidationBeforeTransaction(duLieuKiemThu, ketQua, "Đối tượng BHYT cần có số thẻ và hạn thẻ.");
         }
     }
 
     @Test
     void insuranceDatesWithoutCardNumberDoNotBlockSelfPayReceptionOrPersistCard() {
-        Fixture fixture = new Fixture();
-        BaoHiem insurance = validInsurance();
-        insurance.setSoBaoHiem("  ");
-        insurance.setNgayBatDau(LocalDate.of(2025, 1, 2));
-        insurance.setNgayHetHan(LocalDate.of(2025, 1, 1));
+        Fixture duLieuKiemThu = new Fixture();
+        BaoHiem baoHiem = validInsurance();
+        baoHiem.setSoBaoHiem("  ");
+        baoHiem.setNgayBatDau(LocalDate.of(2025, 1, 2));
+        baoHiem.setNgayHetHan(LocalDate.of(2025, 1, 1));
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), insurance,
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), baoHiem,
                 DoiTuongKham.THU_PHI));
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, fixture.patientAdds.get());
-        assertEquals(1, fixture.visitCalls.get());
-        assertEquals(0, fixture.insuranceAdds.get());
-        assertEquals(0, fixture.insuranceUpdates.get());
-        assertFalse(fixture.transactions.committedWrites.contains("insurance"));
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(0, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(0, duLieuKiemThu.baoHiemCacCapNhat.get());
+        assertFalse(duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan.contains("insurance"));
     }
 
     @Test
     void newPatientRegistrationPersistsPatientInsuranceAndVisitReceipt() {
-        Fixture fixture = new Fixture();
-        LocalDateTime patientCreatedAt = LocalDateTime.of(2026, 5, 1, 8, 0);
-        LocalDateTime insuranceCreatedAt = LocalDateTime.of(2026, 5, 1, 8, 1);
-        BenhNhan patient = validPatient();
-        patient.setCreatedAt(patientCreatedAt);
-        patient.setCreatedBy(ACTOR.employeeId());
-        BaoHiem insurance = validInsurance();
-        insurance.setCreatedAt(insuranceCreatedAt);
-        insurance.setCreatedBy(ACTOR.employeeId());
-        fixture.patientInsertId = 41;
-        fixture.visit = visit(91, 7, "Q-007");
+        Fixture duLieuKiemThu = new Fixture();
+        LocalDateTime benhNhanThoiDiemTao = LocalDateTime.of(2026, 5, 1, 8, 0);
+        LocalDateTime baoHiemThoiDiemTao = LocalDateTime.of(2026, 5, 1, 8, 1);
+        BenhNhan benhNhan = validPatient();
+        benhNhan.setCreatedAt(benhNhanThoiDiemTao);
+        benhNhan.setCreatedBy(NGUOI_THUC_HIEN.idNhanVien());
+        BaoHiem baoHiem = validInsurance();
+        baoHiem.setCreatedAt(baoHiemThoiDiemTao);
+        baoHiem.setCreatedBy(NGUOI_THUC_HIEN.idNhanVien());
+        duLieuKiemThu.maBenhNhanChen = 41;
+        duLieuKiemThu.luotKhamThanhVien = visit(91, 7, "Q-007");
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, insurance));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, baoHiem));
 
-        assertTrue(result.isSuccess());
-        DangKyBienNhan receipt = result.valueOrThrow();
-        assertEquals(41, receipt.patientId());
-        assertEquals("SYNTH-PATIENT-41", receipt.patientCode());
-        assertEquals(91, receipt.visitId());
-        assertEquals(7, receipt.queueNumber());
-        assertEquals("Q-007", receipt.queueNumberDisplay());
-        assertEquals(1, fixture.patientAdds.get());
-        assertEquals(0, fixture.patientUpdates.get());
-        assertEquals(1, fixture.insuranceAdds.get());
-        assertEquals(0, fixture.insuranceUpdates.get());
-        assertEquals(41, insurance.getMaBenhNhan());
-        assertNotNull(fixture.addedPatientMetadata);
-        assertNull(fixture.addedPatientMetadata.id());
-        assertEquals(0L, fixture.addedPatientMetadata.version());
-        assertEquals(patientCreatedAt, fixture.addedPatientMetadata.createdAt());
-        assertEquals(ACTOR.employeeId(), fixture.addedPatientMetadata.createdBy());
-        assertNull(fixture.addedPatientMetadata.updatedBy());
-        assertNull(fixture.updatedPatientMetadata);
-        assertNotNull(fixture.addedInsuranceMetadata);
-        assertNull(fixture.addedInsuranceMetadata.id());
-        assertEquals(0L, fixture.addedInsuranceMetadata.version());
-        assertEquals(insuranceCreatedAt, fixture.addedInsuranceMetadata.createdAt());
-        assertEquals(ACTOR.employeeId(), fixture.addedInsuranceMetadata.createdBy());
-        assertNull(fixture.addedInsuranceMetadata.updatedBy());
-        assertNull(fixture.updatedInsuranceMetadata);
-        assertEquals(1, fixture.visitCalls.get());
-        assertEquals(java.util.Arrays.asList(41, FACILITY_ID, DEPARTMENT_ID, ROOM_ID, 11, "Khám bệnh",
-                "Synthetic reason", DoiTuongKham.BHYT, true, 5), fixture.visitArguments);
-        assertEquals(1, fixture.patientFacilityCalls.get());
-        assertEquals(List.of(41, FACILITY_ID, ACTOR.employeeId()), fixture.patientFacilityArguments);
-        assertTrue(fixture.transactions.committedWrites.contains("patient-facility"));
-        assertEquals(1, fixture.transactions.calls);
-        assertEquals(0, fixture.transactions.failures);
-        assertAuditEvents(fixture.auditEntries,
+        assertTrue(ketQua.isSuccess());
+        DangKyBienNhan phieuThu = ketQua.valueOrThrow();
+        assertEquals(41, phieuThu.idBenhNhan());
+        assertEquals("SYNTH-PATIENT-41", phieuThu.maBenhNhan());
+        assertEquals(91, phieuThu.idLuotKham());
+        assertEquals(7, phieuThu.soThuTu());
+        assertEquals("Q-007", phieuThu.soThuTuHienThi());
+        assertEquals(1, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(0, duLieuKiemThu.benhNhanCacCapNhat.get());
+        assertEquals(1, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(0, duLieuKiemThu.baoHiemCacCapNhat.get());
+        assertEquals(41, baoHiem.getMaBenhNhan());
+        assertNotNull(duLieuKiemThu.daThemBenhNhanSieuDuLieu);
+        assertNull(duLieuKiemThu.daThemBenhNhanSieuDuLieu.id());
+        assertEquals(0L, duLieuKiemThu.daThemBenhNhanSieuDuLieu.phienBan());
+        assertEquals(benhNhanThoiDiemTao, duLieuKiemThu.daThemBenhNhanSieuDuLieu.thoiDiemTao());
+        assertEquals(NGUOI_THUC_HIEN.idNhanVien(), duLieuKiemThu.daThemBenhNhanSieuDuLieu.nguoiTao());
+        assertNull(duLieuKiemThu.daThemBenhNhanSieuDuLieu.updatedBy());
+        assertNull(duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu);
+        assertNotNull(duLieuKiemThu.daThemBaoHiemSieuDuLieu);
+        assertNull(duLieuKiemThu.daThemBaoHiemSieuDuLieu.id());
+        assertEquals(0L, duLieuKiemThu.daThemBaoHiemSieuDuLieu.phienBan());
+        assertEquals(baoHiemThoiDiemTao, duLieuKiemThu.daThemBaoHiemSieuDuLieu.thoiDiemTao());
+        assertEquals(NGUOI_THUC_HIEN.idNhanVien(), duLieuKiemThu.daThemBaoHiemSieuDuLieu.nguoiTao());
+        assertNull(duLieuKiemThu.daThemBaoHiemSieuDuLieu.updatedBy());
+        assertNull(duLieuKiemThu.daCapNhatBaoHiemSieuDuLieu);
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(java.util.Arrays.asList(41, MA_CO_SO, MA_KHOA, MA_PHONG, 11, "Khám bệnh",
+                "Synthetic reason", DoiTuongKham.BHYT, true, 5), duLieuKiemThu.cacDoiSoLuotKham);
+        assertEquals(1, duLieuKiemThu.benhNhanCoSoCacLanGoi.get());
+        assertEquals(List.of(41, MA_CO_SO, NGUOI_THUC_HIEN.idNhanVien()), duLieuKiemThu.cacDoiSoBenhNhanCoSo);
+        assertTrue(duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan.contains("patient-facility"));
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
+        assertAuditEvents(duLieuKiemThu.kiemToanCacBanGhi,
                 KiemToanHanhDongMa.PATIENT_CREATED, KiemToanTaiNguyenLoai.PATIENT, 41,
                 KiemToanHanhDongMa.INSURANCE_CREATED, KiemToanTaiNguyenLoai.INSURANCE, 71,
                 KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.VISIT, 91);
@@ -351,171 +354,171 @@ class RegisterBenhNhanHandlerTest {
 
     @Test
     void newPatientAndInsuranceWithNullCreatedByPopulatesCreatedByBeforeCallingAdd() {
-        Fixture fixture = new Fixture();
-        BenhNhan patient = validPatient();
-        BaoHiem insurance = validInsurance();
-        assertNull(patient.getCreatedBy());
-        assertNull(insurance.getCreatedBy());
-        fixture.patientInsertId = 41;
-        fixture.visit = visit(91, 7, "Q-007");
+        Fixture duLieuKiemThu = new Fixture();
+        BenhNhan benhNhan = validPatient();
+        BaoHiem baoHiem = validInsurance();
+        assertNull(benhNhan.getCreatedBy());
+        assertNull(baoHiem.getCreatedBy());
+        duLieuKiemThu.maBenhNhanChen = 41;
+        duLieuKiemThu.luotKhamThanhVien = visit(91, 7, "Q-007");
 
-        RegisterBenhNhanCommand command = command(patient, insurance);
-        assertEquals(ACTOR.employeeId(), command.createdBy());
+        RegisterBenhNhanCommand lenh = command(benhNhan, baoHiem);
+        assertEquals(NGUOI_THUC_HIEN.idNhanVien(), lenh.nguoiTao());
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command);
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(lenh);
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, fixture.patientAdds.get());
-        assertEquals(1, fixture.insuranceAdds.get());
-        assertNotNull(fixture.addedPatientMetadata);
-        assertEquals(command.createdBy(), fixture.addedPatientMetadata.createdBy());
-        assertEquals(command.createdBy(), patient.getCreatedBy());
-        assertNotNull(fixture.addedInsuranceMetadata);
-        assertEquals(command.createdBy(), fixture.addedInsuranceMetadata.createdBy());
-        assertEquals(command.createdBy(), insurance.getCreatedBy());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(1, duLieuKiemThu.baoHiemCacThem.get());
+        assertNotNull(duLieuKiemThu.daThemBenhNhanSieuDuLieu);
+        assertEquals(lenh.nguoiTao(), duLieuKiemThu.daThemBenhNhanSieuDuLieu.nguoiTao());
+        assertEquals(lenh.nguoiTao(), benhNhan.getCreatedBy());
+        assertNotNull(duLieuKiemThu.daThemBaoHiemSieuDuLieu);
+        assertEquals(lenh.nguoiTao(), duLieuKiemThu.daThemBaoHiemSieuDuLieu.nguoiTao());
+        assertEquals(lenh.nguoiTao(), baoHiem.getCreatedBy());
     }
 
     @Test
     void existingPatientAndInsuranceMergeFormFieldsAndPreserveStoredData() {
-        Fixture fixture = new Fixture();
-        LocalDateTime persistedPatientCreatedAt = LocalDateTime.of(2025, 2, 10, 8, 15);
-        LocalDateTime persistedInsuranceCreatedAt = LocalDateTime.of(2025, 2, 10, 8, 20);
-        BenhNhan patient = validPatient();
-        patient.setId(52);
-        patient.setMaBenhNhanFormat("SYNTH-SUBMITTED-52");
-        patient.setHo("Updated Synthetic");
-        patient.setTen("Record");
-        patient.setNgaySinh(LocalDate.of(1991, 3, 4));
-        patient.setGioiTinh(GioiTinh.O);
-        patient.setNoiSinh("Synthetic birthplace");
-        patient.setSoNhaThonPho("Synthetic street");
-        patient.setMaXa("XA-UPDATED");
-        patient.setDiaChi("Synthetic updated address");
-        patient.setNgheNghiep("Synthetic job");
-        patient.setDienThoai(" 03 123.456-78 ");
-        patient.setEmail("");
-        patient.setDanToc("Legacy ethnicity");
-        patient.setQuocTich("Legacy nationality");
-        patient.setSoCCCD("synthetic-cccd-edited");
-        patient.setNgayCapCCCD(LocalDate.of(2020, 5, 6));
-        patient.setNoiCapCCCD("Synthetic issuing authority");
-        patient.setNoiLamViec("Synthetic workplace");
-        patient.setCreatedAt(LocalDateTime.of(2026, 6, 1, 9, 0));
-        patient.setCreatedBy(99);
-        BenhNhan storedPatient = validPatient();
-        storedPatient.setId(52);
-        storedPatient.setMaBenhNhanFormat("SYNTH-EXISTING-52");
-        storedPatient.setGioiTinh(GioiTinh.O);
-        storedPatient.setDanToc("Legacy ethnicity");
-        storedPatient.setQuocTich("Legacy nationality");
-        storedPatient.setEmail("stored@example.test");
-        storedPatient.setMaTinh("TINH-01");
-        storedPatient.setMaHuyen("HUYEN-01");
-        storedPatient.setNguoiLienHeTen("Synthetic Contact");
-        storedPatient.setNguoiLienHeDienThoai("legacy extension 42");
-        storedPatient.setUsername("synthetic-account");
-        storedPatient.setPasswordHash("synthetic-hash-marker");
-        TienSuBenh history = new TienSuBenh();
-        storedPatient.setTienSuBenhs(List.of(history));
-        storedPatient.setVersion(4L);
-        storedPatient.setCreatedAt(persistedPatientCreatedAt);
-        storedPatient.setCreatedBy(2);
-        fixture.duplicatePatient = storedPatient;
-        BaoHiem insurance = validInsurance();
-        insurance.setNgayBatDau(LocalDate.of(2029, 1, 1));
-        insurance.setMaNoiSong("K2");
-        insurance.setMaNoiDangKyKCB("SYNTH-KCB");
-        insurance.setNoiDangKyKCB("Synthetic facility");
-        insurance.setDiaChiThe("Synthetic card address");
-        insurance.setDungTuyen(false);
-        insurance.setCoGiayKhaiSinh(true);
-        insurance.setKhongGiuThe(true);
-        insurance.setMienCungChiTra(true);
-        insurance.setNgayMienCungChiTra(LocalDate.of(2029, 2, 1));
-        insurance.setNgayDu5NamLienTuc(LocalDate.of(2029, 3, 1));
-        insurance.setCreatedAt(LocalDateTime.of(2026, 6, 1, 9, 5));
-        insurance.setCreatedBy(98);
-        BaoHiem currentInsurance = new BaoHiem();
-        currentInsurance.setId(8);
-        currentInsurance.setMaBenhNhan(52);
-        currentInsurance.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_TAI_NAN);
-        currentInsurance.setBenhNhan(storedPatient);
-        currentInsurance.setVersion(3L);
-        currentInsurance.setCreatedAt(persistedInsuranceCreatedAt);
-        currentInsurance.setCreatedBy(3);
-        fixture.currentInsurance = currentInsurance;
-        fixture.visit = visit(92, 8, "Q-008");
+        Fixture duLieuKiemThu = new Fixture();
+        LocalDateTime daLuuBenhNhanThoiDiemTao = LocalDateTime.of(2025, 2, 10, 8, 15);
+        LocalDateTime daLuuBaoHiemThoiDiemTao = LocalDateTime.of(2025, 2, 10, 8, 20);
+        BenhNhan benhNhan = validPatient();
+        benhNhan.setId(52);
+        benhNhan.setMaBenhNhanFormat("SYNTH-SUBMITTED-52");
+        benhNhan.setHo("Updated Synthetic");
+        benhNhan.setTen("Record");
+        benhNhan.setNgaySinh(LocalDate.of(1991, 3, 4));
+        benhNhan.setGioiTinh(GioiTinh.O);
+        benhNhan.setNoiSinh("Synthetic birthplace");
+        benhNhan.setSoNhaThonPho("Synthetic street");
+        benhNhan.setMaXa("XA-UPDATED");
+        benhNhan.setDiaChi("Synthetic updated address");
+        benhNhan.setNgheNghiep("Synthetic job");
+        benhNhan.setDienThoai(" 03 123.456-78 ");
+        benhNhan.setEmail("");
+        benhNhan.setDanToc("Legacy ethnicity");
+        benhNhan.setQuocTich("Legacy nationality");
+        benhNhan.setSoCCCD("synthetic-cccd-edited");
+        benhNhan.setNgayCapCCCD(LocalDate.of(2020, 5, 6));
+        benhNhan.setNoiCapCCCD("Synthetic issuing authority");
+        benhNhan.setNoiLamViec("Synthetic workplace");
+        benhNhan.setCreatedAt(LocalDateTime.of(2026, 6, 1, 9, 0));
+        benhNhan.setCreatedBy(99);
+        BenhNhan benhNhanDaLuu = validPatient();
+        benhNhanDaLuu.setId(52);
+        benhNhanDaLuu.setMaBenhNhanFormat("SYNTH-EXISTING-52");
+        benhNhanDaLuu.setGioiTinh(GioiTinh.O);
+        benhNhanDaLuu.setDanToc("Legacy ethnicity");
+        benhNhanDaLuu.setQuocTich("Legacy nationality");
+        benhNhanDaLuu.setEmail("stored@example.test");
+        benhNhanDaLuu.setMaTinh("TINH-01");
+        benhNhanDaLuu.setMaHuyen("HUYEN-01");
+        benhNhanDaLuu.setNguoiLienHeTen("Synthetic Contact");
+        benhNhanDaLuu.setNguoiLienHeDienThoai("legacy extension 42");
+        benhNhanDaLuu.setUsername("synthetic-account");
+        benhNhanDaLuu.setPasswordHash("synthetic-hash-marker");
+        TienSuBenh lichSu = new TienSuBenh();
+        benhNhanDaLuu.setTienSuBenhs(List.of(lichSu));
+        benhNhanDaLuu.setVersion(4L);
+        benhNhanDaLuu.setCreatedAt(daLuuBenhNhanThoiDiemTao);
+        benhNhanDaLuu.setCreatedBy(2);
+        duLieuKiemThu.trungBenhNhan = benhNhanDaLuu;
+        BaoHiem baoHiem = validInsurance();
+        baoHiem.setNgayBatDau(LocalDate.of(2029, 1, 1));
+        baoHiem.setMaNoiSong("K2");
+        baoHiem.setMaNoiDangKyKCB("SYNTH-KCB");
+        baoHiem.setNoiDangKyKCB("Synthetic facility");
+        baoHiem.setDiaChiThe("Synthetic card address");
+        baoHiem.setDungTuyen(false);
+        baoHiem.setCoGiayKhaiSinh(true);
+        baoHiem.setKhongGiuThe(true);
+        baoHiem.setMienCungChiTra(true);
+        baoHiem.setNgayMienCungChiTra(LocalDate.of(2029, 2, 1));
+        baoHiem.setNgayDu5NamLienTuc(LocalDate.of(2029, 3, 1));
+        baoHiem.setCreatedAt(LocalDateTime.of(2026, 6, 1, 9, 5));
+        baoHiem.setCreatedBy(98);
+        BaoHiem hienTaiBaoHiem = new BaoHiem();
+        hienTaiBaoHiem.setId(8);
+        hienTaiBaoHiem.setMaBenhNhan(52);
+        hienTaiBaoHiem.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_TAI_NAN);
+        hienTaiBaoHiem.setBenhNhan(benhNhanDaLuu);
+        hienTaiBaoHiem.setVersion(3L);
+        hienTaiBaoHiem.setCreatedAt(daLuuBaoHiemThoiDiemTao);
+        hienTaiBaoHiem.setCreatedBy(3);
+        duLieuKiemThu.hienTaiBaoHiemThanhVien = hienTaiBaoHiem;
+        duLieuKiemThu.luotKhamThanhVien = visit(92, 8, "Q-008");
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, insurance));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, baoHiem));
 
-        assertTrue(result.isSuccess());
-        assertEquals(52, result.valueOrThrow().patientId());
-        assertEquals("SYNTH-EXISTING-52", result.valueOrThrow().patientCode());
-        assertEquals(0, fixture.patientAdds.get());
-        assertEquals(1, fixture.patientUpdates.get());
-        assertEquals(0, fixture.insuranceAdds.get());
-        assertEquals(1, fixture.insuranceUpdates.get());
-        assertNotNull(fixture.updatedPatientMetadata);
-        assertEquals(52, fixture.updatedPatientMetadata.id());
-        assertEquals(4L, fixture.updatedPatientMetadata.version());
-        assertEquals(persistedPatientCreatedAt, fixture.updatedPatientMetadata.createdAt());
-        assertEquals(2, fixture.updatedPatientMetadata.createdBy());
-        assertEquals(ACTOR.employeeId(), fixture.updatedPatientMetadata.updatedBy());
-        BenhNhan savedPatient = fixture.updatedPatient;
-        assertEquals("TINH-01", savedPatient.getMaTinh());
-        assertEquals("HUYEN-01", savedPatient.getMaHuyen());
-        assertEquals("Synthetic Contact", savedPatient.getNguoiLienHeTen());
-        assertEquals("legacy extension 42", savedPatient.getNguoiLienHeDienThoai());
-        assertEquals("synthetic-account", savedPatient.getUsername());
-        assertEquals("synthetic-hash-marker", savedPatient.getPasswordHash());
-        assertEquals(List.of(history), savedPatient.getTienSuBenhs());
-        assertEquals(patient.getHo(), savedPatient.getHo());
-        assertEquals(patient.getTen(), savedPatient.getTen());
-        assertEquals(patient.getNgaySinh(), savedPatient.getNgaySinh());
-        assertEquals(GioiTinh.O, savedPatient.getGioiTinh());
-        assertEquals(patient.getNoiSinh(), savedPatient.getNoiSinh());
-        assertEquals(patient.getSoNhaThonPho(), savedPatient.getSoNhaThonPho());
-        assertEquals(patient.getMaXa(), savedPatient.getMaXa());
-        assertEquals(patient.getDiaChi(), savedPatient.getDiaChi());
-        assertEquals(patient.getNgheNghiep(), savedPatient.getNgheNghiep());
-        assertEquals("0312345678", savedPatient.getDienThoai());
-        assertEquals("", savedPatient.getEmail());
-        assertEquals("Legacy ethnicity", savedPatient.getDanToc());
-        assertEquals("Legacy nationality", savedPatient.getQuocTich());
-        assertEquals(patient.getSoCCCD(), savedPatient.getSoCCCD());
-        assertEquals(patient.getNgayCapCCCD(), savedPatient.getNgayCapCCCD());
-        assertEquals(patient.getNoiCapCCCD(), savedPatient.getNoiCapCCCD());
-        assertEquals(patient.getNoiLamViec(), savedPatient.getNoiLamViec());
-        assertNotNull(fixture.updatedInsuranceMetadata);
-        assertEquals(8, fixture.updatedInsuranceMetadata.id());
-        assertEquals(3L, fixture.updatedInsuranceMetadata.version());
-        assertEquals(persistedInsuranceCreatedAt, fixture.updatedInsuranceMetadata.createdAt());
-        assertEquals(3, fixture.updatedInsuranceMetadata.createdBy());
-        assertEquals(ACTOR.employeeId(), fixture.updatedInsuranceMetadata.updatedBy());
-        BaoHiem savedCard = fixture.updatedInsurance;
-        assertEquals(52, savedCard.getMaBenhNhan());
-        assertEquals(LoaiBaoHiem.BAO_HIEM_TAI_NAN, savedCard.getLoaiBaoHiem());
-        assertSame(storedPatient, savedCard.getBenhNhan());
-        assertEquals(insurance.getSoBaoHiem(), savedCard.getSoBaoHiem());
-        assertEquals(insurance.getNgayBatDau(), savedCard.getNgayBatDau());
-        assertEquals(insurance.getNgayHetHan(), savedCard.getNgayHetHan());
-        assertEquals(insurance.getMucHuong(), savedCard.getMucHuong());
-        assertEquals(insurance.getMaNoiSong(), savedCard.getMaNoiSong());
-        assertEquals(insurance.getMaNoiDangKyKCB(), savedCard.getMaNoiDangKyKCB());
-        assertEquals(insurance.getNoiDangKyKCB(), savedCard.getNoiDangKyKCB());
-        assertEquals(insurance.getDiaChiThe(), savedCard.getDiaChiThe());
-        assertFalse(savedCard.isDungTuyen());
-        assertTrue(savedCard.isCoGiayKhaiSinh());
-        assertTrue(savedCard.isKhongGiuThe());
-        assertTrue(savedCard.isMienCungChiTra());
-        assertEquals(insurance.getNgayMienCungChiTra(), savedCard.getNgayMienCungChiTra());
-        assertEquals(insurance.getNgayDu5NamLienTuc(), savedCard.getNgayDu5NamLienTuc());
-        assertEquals(1, fixture.visitCalls.get());
-        assertEquals(1, fixture.patientFacilityCalls.get());
-        assertEquals(List.of(52, FACILITY_ID, ACTOR.employeeId()), fixture.patientFacilityArguments);
-        assertEquals(1, fixture.transactions.calls);
-        assertEquals(0, fixture.transactions.failures);
-        assertAuditEvents(fixture.auditEntries,
+        assertTrue(ketQua.isSuccess());
+        assertEquals(52, ketQua.valueOrThrow().idBenhNhan());
+        assertEquals("SYNTH-EXISTING-52", ketQua.valueOrThrow().maBenhNhan());
+        assertEquals(0, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(1, duLieuKiemThu.benhNhanCacCapNhat.get());
+        assertEquals(0, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(1, duLieuKiemThu.baoHiemCacCapNhat.get());
+        assertNotNull(duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu);
+        assertEquals(52, duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.id());
+        assertEquals(4L, duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.phienBan());
+        assertEquals(daLuuBenhNhanThoiDiemTao, duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.thoiDiemTao());
+        assertEquals(2, duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.nguoiTao());
+        assertEquals(NGUOI_THUC_HIEN.idNhanVien(), duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.updatedBy());
+        BenhNhan daLuuBenhNhan = duLieuKiemThu.daCapNhatBenhNhanThanhVien;
+        assertEquals("TINH-01", daLuuBenhNhan.getMaTinh());
+        assertEquals("HUYEN-01", daLuuBenhNhan.getMaHuyen());
+        assertEquals("Synthetic Contact", daLuuBenhNhan.getNguoiLienHeTen());
+        assertEquals("legacy extension 42", daLuuBenhNhan.getNguoiLienHeDienThoai());
+        assertEquals("synthetic-account", daLuuBenhNhan.getUsername());
+        assertEquals("synthetic-hash-marker", daLuuBenhNhan.getPasswordHash());
+        assertEquals(List.of(lichSu), daLuuBenhNhan.getTienSuBenhs());
+        assertEquals(benhNhan.getHo(), daLuuBenhNhan.getHo());
+        assertEquals(benhNhan.getTen(), daLuuBenhNhan.getTen());
+        assertEquals(benhNhan.getNgaySinh(), daLuuBenhNhan.getNgaySinh());
+        assertEquals(GioiTinh.O, daLuuBenhNhan.getGioiTinh());
+        assertEquals(benhNhan.getNoiSinh(), daLuuBenhNhan.getNoiSinh());
+        assertEquals(benhNhan.getSoNhaThonPho(), daLuuBenhNhan.getSoNhaThonPho());
+        assertEquals(benhNhan.getMaXa(), daLuuBenhNhan.getMaXa());
+        assertEquals(benhNhan.getDiaChi(), daLuuBenhNhan.getDiaChi());
+        assertEquals(benhNhan.getNgheNghiep(), daLuuBenhNhan.getNgheNghiep());
+        assertEquals("0312345678", daLuuBenhNhan.getDienThoai());
+        assertEquals("", daLuuBenhNhan.getEmail());
+        assertEquals("Legacy ethnicity", daLuuBenhNhan.getDanToc());
+        assertEquals("Legacy nationality", daLuuBenhNhan.getQuocTich());
+        assertEquals(benhNhan.getSoCCCD(), daLuuBenhNhan.getSoCCCD());
+        assertEquals(benhNhan.getNgayCapCCCD(), daLuuBenhNhan.getNgayCapCCCD());
+        assertEquals(benhNhan.getNoiCapCCCD(), daLuuBenhNhan.getNoiCapCCCD());
+        assertEquals(benhNhan.getNoiLamViec(), daLuuBenhNhan.getNoiLamViec());
+        assertNotNull(duLieuKiemThu.daCapNhatBaoHiemSieuDuLieu);
+        assertEquals(8, duLieuKiemThu.daCapNhatBaoHiemSieuDuLieu.id());
+        assertEquals(3L, duLieuKiemThu.daCapNhatBaoHiemSieuDuLieu.phienBan());
+        assertEquals(daLuuBaoHiemThoiDiemTao, duLieuKiemThu.daCapNhatBaoHiemSieuDuLieu.thoiDiemTao());
+        assertEquals(3, duLieuKiemThu.daCapNhatBaoHiemSieuDuLieu.nguoiTao());
+        assertEquals(NGUOI_THUC_HIEN.idNhanVien(), duLieuKiemThu.daCapNhatBaoHiemSieuDuLieu.updatedBy());
+        BaoHiem daLuuThe = duLieuKiemThu.daCapNhatBaoHiemThanhVien;
+        assertEquals(52, daLuuThe.getMaBenhNhan());
+        assertEquals(LoaiBaoHiem.BAO_HIEM_TAI_NAN, daLuuThe.getLoaiBaoHiem());
+        assertSame(benhNhanDaLuu, daLuuThe.getBenhNhan());
+        assertEquals(baoHiem.getSoBaoHiem(), daLuuThe.getSoBaoHiem());
+        assertEquals(baoHiem.getNgayBatDau(), daLuuThe.getNgayBatDau());
+        assertEquals(baoHiem.getNgayHetHan(), daLuuThe.getNgayHetHan());
+        assertEquals(baoHiem.getMucHuong(), daLuuThe.getMucHuong());
+        assertEquals(baoHiem.getMaNoiSong(), daLuuThe.getMaNoiSong());
+        assertEquals(baoHiem.getMaNoiDangKyKCB(), daLuuThe.getMaNoiDangKyKCB());
+        assertEquals(baoHiem.getNoiDangKyKCB(), daLuuThe.getNoiDangKyKCB());
+        assertEquals(baoHiem.getDiaChiThe(), daLuuThe.getDiaChiThe());
+        assertFalse(daLuuThe.isDungTuyen());
+        assertTrue(daLuuThe.isCoGiayKhaiSinh());
+        assertTrue(daLuuThe.isKhongGiuThe());
+        assertTrue(daLuuThe.isMienCungChiTra());
+        assertEquals(baoHiem.getNgayMienCungChiTra(), daLuuThe.getNgayMienCungChiTra());
+        assertEquals(baoHiem.getNgayDu5NamLienTuc(), daLuuThe.getNgayDu5NamLienTuc());
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(1, duLieuKiemThu.benhNhanCoSoCacLanGoi.get());
+        assertEquals(List.of(52, MA_CO_SO, NGUOI_THUC_HIEN.idNhanVien()), duLieuKiemThu.cacDoiSoBenhNhanCoSo);
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
+        assertAuditEvents(duLieuKiemThu.kiemToanCacBanGhi,
                 KiemToanHanhDongMa.PATIENT_UPDATED, KiemToanTaiNguyenLoai.PATIENT, 52,
                 KiemToanHanhDongMa.INSURANCE_UPDATED, KiemToanTaiNguyenLoai.INSURANCE, 8,
                 KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.VISIT, 92);
@@ -523,26 +526,26 @@ class RegisterBenhNhanHandlerTest {
 
     @Test
     void existingInsuranceIsRetainedWhenFormOmitsCardOrCardNumber() {
-        for (BaoHiem insurance : new BaoHiem[]{null, new BaoHiem()}) {
-            Fixture fixture = new Fixture();
-            BenhNhan patient = validPatient();
-            patient.setId(52);
-            fixture.duplicatePatient = validPatient();
-            fixture.duplicatePatient.setId(52);
-            fixture.currentInsurance = validInsurance();
-            fixture.currentInsurance.setId(8);
-            fixture.currentInsurance.setMaBenhNhan(52);
-            fixture.currentInsurance.setLoaiBaoHiem(LoaiBaoHiem.KHAC);
+        for (BaoHiem baoHiem : new BaoHiem[]{null, new BaoHiem()}) {
+            Fixture duLieuKiemThu = new Fixture();
+            BenhNhan benhNhan = validPatient();
+            benhNhan.setId(52);
+            duLieuKiemThu.trungBenhNhan = validPatient();
+            duLieuKiemThu.trungBenhNhan.setId(52);
+            duLieuKiemThu.hienTaiBaoHiemThanhVien = validInsurance();
+            duLieuKiemThu.hienTaiBaoHiemThanhVien.setId(8);
+            duLieuKiemThu.hienTaiBaoHiemThanhVien.setMaBenhNhan(52);
+            duLieuKiemThu.hienTaiBaoHiemThanhVien.setLoaiBaoHiem(LoaiBaoHiem.KHAC);
 
-            KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, insurance,
+            KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, baoHiem,
                     DoiTuongKham.THU_PHI));
 
-            assertTrue(result.isSuccess());
-            assertEquals(0, fixture.insuranceAdds.get());
-            assertEquals(0, fixture.insuranceUpdates.get());
-            assertEquals("synthetic-insurance-001", fixture.currentInsurance.getSoBaoHiem());
-            assertEquals(LoaiBaoHiem.KHAC, fixture.currentInsurance.getLoaiBaoHiem());
-            assertAuditEvents(fixture.auditEntries,
+            assertTrue(ketQua.isSuccess());
+            assertEquals(0, duLieuKiemThu.baoHiemCacThem.get());
+            assertEquals(0, duLieuKiemThu.baoHiemCacCapNhat.get());
+            assertEquals("synthetic-insurance-001", duLieuKiemThu.hienTaiBaoHiemThanhVien.getSoBaoHiem());
+            assertEquals(LoaiBaoHiem.KHAC, duLieuKiemThu.hienTaiBaoHiemThanhVien.getLoaiBaoHiem());
+            assertAuditEvents(duLieuKiemThu.kiemToanCacBanGhi,
                     KiemToanHanhDongMa.PATIENT_UPDATED, KiemToanTaiNguyenLoai.PATIENT, 52,
                     KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.VISIT, 93);
         }
@@ -550,45 +553,45 @@ class RegisterBenhNhanHandlerTest {
 
     @Test
     void existingPatientWithoutExistingInsuranceUpdatesPatientMetadataAndAddsNewInsurance() {
-        Fixture fixture = new Fixture();
-        LocalDateTime persistedPatientCreatedAt = LocalDateTime.of(2025, 3, 15, 10, 30);
-        LocalDateTime newInsuranceCreatedAt = LocalDateTime.of(2026, 6, 2, 11, 0);
-        BenhNhan patient = validPatient();
-        patient.setId(52);
-        patient.setMaBenhNhanFormat("SYNTH-EXISTING-52");
-        patient.setCreatedAt(LocalDateTime.of(2026, 6, 2, 10, 59));
-        patient.setCreatedBy(99);
-        fixture.duplicatePatient = validPatient();
-        fixture.duplicatePatient.setId(52);
-        fixture.duplicatePatient.setVersion(6L);
-        fixture.duplicatePatient.setCreatedAt(persistedPatientCreatedAt);
-        fixture.duplicatePatient.setCreatedBy(2);
-        BaoHiem insurance = validInsurance();
-        insurance.setCreatedAt(newInsuranceCreatedAt);
-        insurance.setCreatedBy(ACTOR.employeeId());
-        fixture.visit = visit(95, 11, "Q-011");
+        Fixture duLieuKiemThu = new Fixture();
+        LocalDateTime daLuuBenhNhanThoiDiemTao = LocalDateTime.of(2025, 3, 15, 10, 30);
+        LocalDateTime moiBaoHiemThoiDiemTao = LocalDateTime.of(2026, 6, 2, 11, 0);
+        BenhNhan benhNhan = validPatient();
+        benhNhan.setId(52);
+        benhNhan.setMaBenhNhanFormat("SYNTH-EXISTING-52");
+        benhNhan.setCreatedAt(LocalDateTime.of(2026, 6, 2, 10, 59));
+        benhNhan.setCreatedBy(99);
+        duLieuKiemThu.trungBenhNhan = validPatient();
+        duLieuKiemThu.trungBenhNhan.setId(52);
+        duLieuKiemThu.trungBenhNhan.setVersion(6L);
+        duLieuKiemThu.trungBenhNhan.setCreatedAt(daLuuBenhNhanThoiDiemTao);
+        duLieuKiemThu.trungBenhNhan.setCreatedBy(2);
+        BaoHiem baoHiem = validInsurance();
+        baoHiem.setCreatedAt(moiBaoHiemThoiDiemTao);
+        baoHiem.setCreatedBy(NGUOI_THUC_HIEN.idNhanVien());
+        duLieuKiemThu.luotKhamThanhVien = visit(95, 11, "Q-011");
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, insurance));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, baoHiem));
 
-        assertTrue(result.isSuccess());
-        assertEquals(0, fixture.patientAdds.get());
-        assertEquals(1, fixture.patientUpdates.get());
-        assertEquals(1, fixture.insuranceAdds.get());
-        assertEquals(0, fixture.insuranceUpdates.get());
-        assertNotNull(fixture.updatedPatientMetadata);
-        assertEquals(52, fixture.updatedPatientMetadata.id());
-        assertEquals(6L, fixture.updatedPatientMetadata.version());
-        assertEquals(persistedPatientCreatedAt, fixture.updatedPatientMetadata.createdAt());
-        assertEquals(2, fixture.updatedPatientMetadata.createdBy());
-        assertEquals(ACTOR.employeeId(), fixture.updatedPatientMetadata.updatedBy());
-        assertNotNull(fixture.addedInsuranceMetadata);
-        assertNull(fixture.addedInsuranceMetadata.id());
-        assertEquals(0L, fixture.addedInsuranceMetadata.version());
-        assertEquals(newInsuranceCreatedAt, fixture.addedInsuranceMetadata.createdAt());
-        assertEquals(ACTOR.employeeId(), fixture.addedInsuranceMetadata.createdBy());
-        assertNull(fixture.addedInsuranceMetadata.updatedBy());
-        assertNull(fixture.updatedInsuranceMetadata);
-        assertAuditEvents(fixture.auditEntries,
+        assertTrue(ketQua.isSuccess());
+        assertEquals(0, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(1, duLieuKiemThu.benhNhanCacCapNhat.get());
+        assertEquals(1, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(0, duLieuKiemThu.baoHiemCacCapNhat.get());
+        assertNotNull(duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu);
+        assertEquals(52, duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.id());
+        assertEquals(6L, duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.phienBan());
+        assertEquals(daLuuBenhNhanThoiDiemTao, duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.thoiDiemTao());
+        assertEquals(2, duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.nguoiTao());
+        assertEquals(NGUOI_THUC_HIEN.idNhanVien(), duLieuKiemThu.daCapNhatBenhNhanSieuDuLieu.updatedBy());
+        assertNotNull(duLieuKiemThu.daThemBaoHiemSieuDuLieu);
+        assertNull(duLieuKiemThu.daThemBaoHiemSieuDuLieu.id());
+        assertEquals(0L, duLieuKiemThu.daThemBaoHiemSieuDuLieu.phienBan());
+        assertEquals(moiBaoHiemThoiDiemTao, duLieuKiemThu.daThemBaoHiemSieuDuLieu.thoiDiemTao());
+        assertEquals(NGUOI_THUC_HIEN.idNhanVien(), duLieuKiemThu.daThemBaoHiemSieuDuLieu.nguoiTao());
+        assertNull(duLieuKiemThu.daThemBaoHiemSieuDuLieu.updatedBy());
+        assertNull(duLieuKiemThu.daCapNhatBaoHiemSieuDuLieu);
+        assertAuditEvents(duLieuKiemThu.kiemToanCacBanGhi,
                 KiemToanHanhDongMa.PATIENT_UPDATED, KiemToanTaiNguyenLoai.PATIENT, 52,
                 KiemToanHanhDongMa.INSURANCE_CREATED, KiemToanTaiNguyenLoai.INSURANCE, 71,
                 KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.VISIT, 95);
@@ -596,427 +599,427 @@ class RegisterBenhNhanHandlerTest {
 
     @Test
     void registrationWithoutPersistedInsuranceWritesNoInsuranceAuditEvent() {
-        Fixture fixture = new Fixture();
-        fixture.visit = visit(94, 10, "Q-010");
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.luotKhamThanhVien = visit(94, 10, "Q-010");
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), null,
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), null,
                 DoiTuongKham.THU_PHI));
 
-        assertTrue(result.isSuccess());
-        assertEquals(0, fixture.insuranceAdds.get());
-        assertEquals(0, fixture.insuranceUpdates.get());
-        assertAuditEvents(fixture.auditEntries,
+        assertTrue(ketQua.isSuccess());
+        assertEquals(0, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(0, duLieuKiemThu.baoHiemCacCapNhat.get());
+        assertAuditEvents(duLieuKiemThu.kiemToanCacBanGhi,
                 KiemToanHanhDongMa.PATIENT_CREATED, KiemToanTaiNguyenLoai.PATIENT, 41,
                 KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.VISIT, 94);
     }
 
     @Test
     void inactiveOrUnlinkedRoomIsRejectedWithoutWrites() {
-        List<PhongKham> unavailableRooms = new ArrayList<>();
-        PhongKham inactive = activeRoom();
-        inactive.setHoatDong(false);
-        unavailableRooms.add(inactive);
-        PhongKham withoutDepartment = activeRoom();
-        withoutDepartment.setKhoa(null);
-        unavailableRooms.add(withoutDepartment);
-        PhongKham withoutFacility = activeRoom();
-        withoutFacility.getKhoa().setCoSo(null);
-        unavailableRooms.add(withoutFacility);
+        List<PhongKham> khongKhaDungCacPhong = new ArrayList<>();
+        PhongKham ngungHoatDong = activeRoom();
+        ngungHoatDong.setHoatDong(false);
+        khongKhaDungCacPhong.add(ngungHoatDong);
+        PhongKham khongCoKhoa = activeRoom();
+        khongCoKhoa.setKhoa(null);
+        khongKhaDungCacPhong.add(khongCoKhoa);
+        PhongKham khongCoCoSo = activeRoom();
+        khongCoCoSo.getKhoa().setCoSo(null);
+        khongKhaDungCacPhong.add(khongCoCoSo);
 
-        for (PhongKham room : unavailableRooms) {
-            Fixture fixture = new Fixture();
-            fixture.room = room;
+        for (PhongKham phong : khongKhaDungCacPhong) {
+            Fixture duLieuKiemThu = new Fixture();
+            duLieuKiemThu.phongThanhVien = phong;
 
-            KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), validInsurance()));
+            KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
-            assertFailure(result, "ROOM_UNAVAILABLE");
-            assertNoWritesOrVisit(fixture);
-            assertEquals(1, fixture.transactions.failures);
+            assertFailure(ketQua, "ROOM_UNAVAILABLE");
+            assertNoWritesOrVisit(duLieuKiemThu);
+            assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
         }
     }
 
     @Test
     void receptionistCanRegisterIntoAnotherDepartmentWithinSameFacility() {
-        Fixture fixture = new Fixture();
-        fixture.room = activeRoom(FACILITY_ID, DEPARTMENT_ID + 1);
-        BenhNhan patient = validPatient();
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.phongThanhVien = activeRoom(MA_CO_SO, MA_KHOA + 1);
+        BenhNhan benhNhan = validPatient();
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, validInsurance()));
 
-        assertTrue(result.isSuccess());
-        assertEquals(Integer.valueOf(DEPARTMENT_ID + 1), fixture.visitArguments.get(2));
+        assertTrue(ketQua.isSuccess());
+        assertEquals(Integer.valueOf(MA_KHOA + 1), duLieuKiemThu.cacDoiSoLuotKham.get(2));
     }
 
     @Test
     void roomOutsideSelectedFacilityIsDeniedAndAudited() {
-        Fixture fixture = new Fixture();
-        fixture.room = activeRoom(FACILITY_ID + 1, DEPARTMENT_ID);
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.phongThanhVien = activeRoom(MA_CO_SO + 1, MA_KHOA);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
-        assertFailure(result, "AUTH_SCOPE_MISMATCH");
-        assertNoWritesOrVisit(fixture);
-        assertEquals(1, fixture.independentAuditEntries.size());
-        assertNull(fixture.independentAuditEntries.get(0).resourceId());
+        assertFailure(ketQua, "AUTH_SCOPE_MISMATCH");
+        assertNoWritesOrVisit(duLieuKiemThu);
+        assertEquals(1, duLieuKiemThu.docLapKiemToanCacBanGhi.size());
+        assertNull(duLieuKiemThu.docLapKiemToanCacBanGhi.get(0).idTaiNguyen());
     }
 
     @Test
     void missingPatientGrantIsDeniedAndAuditedWithoutFormOrPatientDetails() {
-        Fixture fixture = new Fixture();
-        fixture.grants.removeIf(grant -> grant.getPhanHe().equals("PATIENT"));
-        BenhNhan patient = validPatient();
-        patient.setDienThoai("03 123.456-78");
-        patient.setNguoiLienHeDienThoai("+84 9.123-456 78");
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("PATIENT"));
+        BenhNhan benhNhan = validPatient();
+        benhNhan.setDienThoai("03 123.456-78");
+        benhNhan.setNguoiLienHeDienThoai("+84 9.123-456 78");
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, validInsurance()));
 
-        assertFailure(result, "AUTHORIZATION_DENIED");
-        assertEquals(0, fixture.transactions.calls);
-        assertNoWritesOrVisit(fixture);
-        assertEquals("03 123.456-78", patient.getDienThoai());
-        assertEquals("+84 9.123-456 78", patient.getNguoiLienHeDienThoai());
-        assertEquals(1, fixture.independentAuditEntries.size());
-        HeThongKiemToanNhapLieu denial = fixture.independentAuditEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, denial.actionCode());
-        assertNull(denial.resourceId());
-        assertNull(denial.resourceType());
-        assertFalse(denial.toString().contains(SYNTHETIC_CCCD));
-        assertFalse(denial.toString().contains("Synthetic reason"));
-        assertFalse(denial.toString().contains("synthetic-insurance-001"));
+        assertFailure(ketQua, "AUTHORIZATION_DENIED");
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertNoWritesOrVisit(duLieuKiemThu);
+        assertEquals("03 123.456-78", benhNhan.getDienThoai());
+        assertEquals("+84 9.123-456 78", benhNhan.getNguoiLienHeDienThoai());
+        assertEquals(1, duLieuKiemThu.docLapKiemToanCacBanGhi.size());
+        HeThongKiemToanNhapLieu tuChoi = duLieuKiemThu.docLapKiemToanCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, tuChoi.maHanhDong());
+        assertNull(tuChoi.idTaiNguyen());
+        assertNull(tuChoi.loaiTaiNguyen());
+        assertFalse(tuChoi.toString().contains(TONG_HOP_CCCD));
+        assertFalse(tuChoi.toString().contains("Synthetic reason"));
+        assertFalse(tuChoi.toString().contains("synthetic-insurance-001"));
     }
 
     @Test
     void denialAuditFailureCannotPermitRegistrationOrExposeAuditError() {
-        Fixture fixture = new Fixture();
-        fixture.grants.removeIf(grant -> grant.getPhanHe().equals("PATIENT"));
-        fixture.independentAuditFailure =
-                new IllegalStateException("synthetic audit failure containing " + SYNTHETIC_CCCD);
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("PATIENT"));
+        duLieuKiemThu.docLapKiemToanThatBai =
+                new IllegalStateException("synthetic audit failure containing " + TONG_HOP_CCCD);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
-        assertFailure(result, "AUTHORIZATION_DENIED");
-        assertNoWritesOrVisit(fixture);
-        assertFalse(result.getError().orElseThrow().message().contains("synthetic audit failure"));
-        assertFalse(result.getError().orElseThrow().message().contains(SYNTHETIC_CCCD));
+        assertFailure(ketQua, "AUTHORIZATION_DENIED");
+        assertNoWritesOrVisit(duLieuKiemThu);
+        assertFalse(ketQua.getError().orElseThrow().thongDiep().contains("synthetic audit failure"));
+        assertFalse(ketQua.getError().orElseThrow().thongDiep().contains(TONG_HOP_CCCD));
     }
 
     @Test
     void existingPatientRequiresPatientUpdateGrant() {
-        Fixture fixture = new Fixture();
-        fixture.grants.removeIf(grant -> grant.getPhanHe().equals("PATIENT")
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("PATIENT")
                 && grant.getHanhDong() == HanhDongQuyen.SUA);
-        BenhNhan patient = validPatient();
-        patient.setId(52);
-        fixture.duplicatePatient = validPatient();
-        fixture.duplicatePatient.setId(52);
+        BenhNhan benhNhan = validPatient();
+        benhNhan.setId(52);
+        duLieuKiemThu.trungBenhNhan = validPatient();
+        duLieuKiemThu.trungBenhNhan.setId(52);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, validInsurance()));
 
-        assertFailure(result, "AUTHORIZATION_DENIED");
-        assertEquals(0, fixture.transactions.calls);
-        assertEquals(0, fixture.patientUpdates.get());
-        assertEquals(0, fixture.visitCalls.get());
-        assertEquals(1, fixture.independentAuditEntries.size());
+        assertFailure(ketQua, "AUTHORIZATION_DENIED");
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(0, duLieuKiemThu.benhNhanCacCapNhat.get());
+        assertEquals(0, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(1, duLieuKiemThu.docLapKiemToanCacBanGhi.size());
     }
 
     @Test
     void visitRequiresReceptionCreateGrant() {
-        Fixture fixture = new Fixture();
-        fixture.grants.removeIf(grant -> grant.getPhanHe().equals("RECEPTION"));
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("RECEPTION"));
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
-        assertFailure(result, "AUTHORIZATION_DENIED");
-        assertEquals(0, fixture.transactions.calls);
-        assertNoWritesOrVisit(fixture);
-        assertEquals(1, fixture.independentAuditEntries.size());
+        assertFailure(ketQua, "AUTHORIZATION_DENIED");
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertNoWritesOrVisit(duLieuKiemThu);
+        assertEquals(1, duLieuKiemThu.docLapKiemToanCacBanGhi.size());
     }
 
     @Test
     void existingPatientOutsideScopeIsNeverUpdated() {
-        Fixture fixture = new Fixture();
-        BenhNhan patient = validPatient();
-        patient.setId(912);
-        patient.setDienThoai("03 123.456-78");
-        patient.setNguoiLienHeDienThoai("+84 9.123-456 78");
+        Fixture duLieuKiemThu = new Fixture();
+        BenhNhan benhNhan = validPatient();
+        benhNhan.setId(912);
+        benhNhan.setDienThoai("03 123.456-78");
+        benhNhan.setNguoiLienHeDienThoai("+84 9.123-456 78");
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, validInsurance()));
 
-        assertFailure(result, "AUTH_SCOPE_MISMATCH");
-        assertEquals("03 123.456-78", patient.getDienThoai());
-        assertEquals("+84 9.123-456 78", patient.getNguoiLienHeDienThoai());
-        assertEquals(0, fixture.patientUpdates.get());
-        assertEquals(0, fixture.insuranceAdds.get());
-        assertEquals(0, fixture.visitCalls.get());
-        assertEquals(1, fixture.transactions.failures);
+        assertFailure(ketQua, "AUTH_SCOPE_MISMATCH");
+        assertEquals("03 123.456-78", benhNhan.getDienThoai());
+        assertEquals("+84 9.123-456 78", benhNhan.getNguoiLienHeDienThoai());
+        assertEquals(0, duLieuKiemThu.benhNhanCacCapNhat.get());
+        assertEquals(0, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(0, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
     }
 
     @Test
     void databaseCccdConflictOnInsertOrUpdateReturnsStableErrorWithoutInsuranceOrVisit() {
         for (boolean existing : List.of(false, true)) {
-            Fixture fixture = new Fixture();
-            fixture.identityConflictOnWrite = true;
-            BenhNhan patient = validPatient();
+            Fixture duLieuKiemThu = new Fixture();
+            duLieuKiemThu.dinhDanhXungDotBatGhi = true;
+            BenhNhan benhNhan = validPatient();
             if (existing) {
-                patient.setId(52);
-                fixture.duplicatePatient = validPatient();
-                fixture.duplicatePatient.setId(52);
+                benhNhan.setId(52);
+                duLieuKiemThu.trungBenhNhan = validPatient();
+                duLieuKiemThu.trungBenhNhan.setId(52);
             }
 
-            KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, validInsurance()));
+            KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, validInsurance()));
 
-            assertFailure(result, "PATIENT_REGISTRATION_FAILED");
-            assertEquals(existing ? 0 : 1, fixture.patientAdds.get());
-            assertEquals(existing ? 1 : 0, fixture.patientUpdates.get());
-            assertEquals(0, fixture.insuranceAdds.get());
-            assertEquals(0, fixture.insuranceUpdates.get());
-            assertEquals(0, fixture.visitCalls.get());
-            assertTrue(fixture.auditEntries.isEmpty());
-            assertEquals(1, fixture.transactions.failures);
+            assertFailure(ketQua, "PATIENT_REGISTRATION_FAILED");
+            assertEquals(existing ? 0 : 1, duLieuKiemThu.benhNhanCacThem.get());
+            assertEquals(existing ? 1 : 0, duLieuKiemThu.benhNhanCacCapNhat.get());
+            assertEquals(0, duLieuKiemThu.baoHiemCacThem.get());
+            assertEquals(0, duLieuKiemThu.baoHiemCacCapNhat.get());
+            assertEquals(0, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+            assertTrue(duLieuKiemThu.kiemToanCacBanGhi.isEmpty());
+            assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
         }
     }
 
     @Test
     void insuranceFailureReturnsSafeErrorAndDoesNotCreateVisit() {
-        Fixture fixture = new Fixture();
-        fixture.insuranceFailure = new IllegalStateException("failure containing " + SYNTHETIC_CCCD);
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.baoHiemThatBai = new IllegalStateException("failure containing " + TONG_HOP_CCCD);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
-        assertSafePersistenceFailure(result);
-        assertEquals(1, fixture.patientAdds.get());
-        assertEquals(1, fixture.insuranceAdds.get());
-        assertEquals(0, fixture.visitCalls.get());
-        assertEquals(1, fixture.transactions.failures);
+        assertSafePersistenceFailure(ketQua);
+        assertEquals(1, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(1, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(0, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
     }
 
     @Test
     void queueFailureReturnsSafeErrorWithoutFurtherPersistenceCalls() {
-        Fixture fixture = new Fixture();
-        fixture.queueFailure = new IllegalStateException("failure containing " + SYNTHETIC_CCCD);
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.hangDoiThatBai = new IllegalStateException("failure containing " + TONG_HOP_CCCD);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
-        assertSafePersistenceFailure(result);
-        assertEquals(1, fixture.patientAdds.get());
-        assertEquals(1, fixture.insuranceAdds.get());
-        assertEquals(1, fixture.visitCalls.get());
-        assertEquals(1, fixture.transactions.failures);
+        assertSafePersistenceFailure(ketQua);
+        assertEquals(1, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(1, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
     }
 
     @Test
     void existingActivePatientFacilityLinkDoesNotStageAnotherInsert() {
-        Fixture fixture = new Fixture();
-        fixture.patientFacilityAlreadyActive = true;
-        BenhNhan patient = validPatient();
-        patient.setId(52);
-        fixture.duplicatePatient = validPatient();
-        fixture.duplicatePatient.setId(52);
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.benhNhanCoSoDaHoatDong = true;
+        BenhNhan benhNhan = validPatient();
+        benhNhan.setId(52);
+        duLieuKiemThu.trungBenhNhan = validPatient();
+        duLieuKiemThu.trungBenhNhan.setId(52);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(patient, validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(benhNhan, validInsurance()));
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, fixture.patientFacilityCalls.get());
-        assertEquals(List.of(52, FACILITY_ID, ACTOR.employeeId()), fixture.patientFacilityArguments);
-        assertFalse(fixture.transactions.committedWrites.contains("patient-facility"));
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, duLieuKiemThu.benhNhanCoSoCacLanGoi.get());
+        assertEquals(List.of(52, MA_CO_SO, NGUOI_THUC_HIEN.idNhanVien()), duLieuKiemThu.cacDoiSoBenhNhanCoSo);
+        assertFalse(duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan.contains("patient-facility"));
     }
 
     @Test
     void patientFacilityFailureRollsBackFullRegistrationAndReturnsSafeFailure() {
-        Fixture fixture = new Fixture();
-        fixture.patientFacilityFailure =
-                new IllegalStateException("synthetic facility-link failure containing " + SYNTHETIC_CCCD);
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.benhNhanCoSoThatBai =
+                new IllegalStateException("synthetic facility-link failure containing " + TONG_HOP_CCCD);
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
-        assertSafePersistenceFailure(result);
-        assertEquals(1, fixture.patientAdds.get());
-        assertEquals(1, fixture.insuranceAdds.get());
-        assertEquals(1, fixture.visitCalls.get());
-        assertEquals(1, fixture.patientFacilityCalls.get());
-        assertEquals(List.of(41, FACILITY_ID, ACTOR.employeeId()), fixture.patientFacilityArguments);
-        assertEquals(List.of(), fixture.transactions.committedWrites);
-        assertEquals(List.of(), fixture.transactions.stagedWrites);
-        assertEquals(1, fixture.transactions.failures);
+        assertSafePersistenceFailure(ketQua);
+        assertEquals(1, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(1, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(1, duLieuKiemThu.benhNhanCoSoCacLanGoi.get());
+        assertEquals(List.of(41, MA_CO_SO, NGUOI_THUC_HIEN.idNhanVien()), duLieuKiemThu.cacDoiSoBenhNhanCoSo);
+        assertEquals(List.of(), duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan);
+        assertEquals(List.of(), duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiChoXacNhan);
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
     }
 
     @Test
     void auditFailureAfterBusinessWritesReturnsSafeFailureAndTransactionRollsBackAllWrites() {
-        Fixture fixture = new Fixture();
-        fixture.auditFailureAction = KiemToanHanhDongMa.VISIT_REGISTERED;
-        fixture.auditFailure = new IllegalStateException("synthetic audit storage failure");
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.kiemToanThatBaiHanhDong = KiemToanHanhDongMa.VISIT_REGISTERED;
+        duLieuKiemThu.kiemToanThatBaiThanhVien = new IllegalStateException("synthetic audit storage failure");
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(command(validPatient(), validInsurance()));
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
-        assertSafePersistenceFailure(result);
-        assertEquals(1, fixture.patientAdds.get());
-        assertEquals(1, fixture.insuranceAdds.get());
-        assertEquals(1, fixture.visitCalls.get());
-        assertEquals(List.of(), fixture.transactions.committedWrites);
-        assertEquals(List.of(), fixture.transactions.stagedWrites);
-        assertEquals(1, fixture.transactions.failures);
+        assertSafePersistenceFailure(ketQua);
+        assertEquals(1, duLieuKiemThu.benhNhanCacThem.get());
+        assertEquals(1, duLieuKiemThu.baoHiemCacThem.get());
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(List.of(), duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan);
+        assertEquals(List.of(), duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiChoXacNhan);
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
     }
 
     private static void assertCardRegistrationSucceeded(Fixture fixture, KetQua<DangKyBienNhan> result) {
         assertTrue(result.isSuccess());
-        assertEquals(1, fixture.transactions.calls);
-        assertEquals(0, fixture.transactions.failures);
-        assertEquals(1, fixture.patientAdds.get());
-        assertEquals(1, fixture.insuranceAdds.get());
-        assertEquals(1, fixture.visitCalls.get());
-        assertEquals(1, fixture.patientFacilityCalls.get());
-        assertTrue(fixture.transactions.committedWrites.contains("insurance"));
+        assertEquals(1, fixture.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(0, fixture.quanLyGiaoDichThanhVien.soLanThatBai);
+        assertEquals(1, fixture.benhNhanCacThem.get());
+        assertEquals(1, fixture.baoHiemCacThem.get());
+        assertEquals(1, fixture.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(1, fixture.benhNhanCoSoCacLanGoi.get());
+        assertTrue(fixture.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan.contains("insurance"));
     }
 
     @Test
     void validatesAndForwardsSelectedClinicalServiceToVisitRegistration() {
-        Fixture fixture = new Fixture();
-        DanhMucDichVu service = new DanhMucDichVu();
-        service.setId(11);
-        service.setMaDichVu("DV_KHAM_TMH");
-        service.setTenDichVu("Khám Tai mũi họng");
-        service.setLoaiDichVu(LoaiDichVu.KHAM);
-        service.setHoatDong(true);
-        fixture.clinicalService = service;
+        Fixture duLieuKiemThu = new Fixture();
+        DanhMucDichVu dichVu = new DanhMucDichVu();
+        dichVu.setId(11);
+        dichVu.setMaDichVu("DV_KHAM_TMH");
+        dichVu.setTenDichVu("Khám Tai mũi họng");
+        dichVu.setLoaiDichVu(LoaiDichVu.KHAM);
+        dichVu.setHoatDong(true);
+        duLieuKiemThu.lamSangDichVu = dichVu;
 
         RegisterBenhNhanCommand cmd = new RegisterBenhNhanCommand(
-                validPatient(), null, ROOM_ID, 11, "Khám bệnh", "Đau họng",
-                DoiTuongKham.THU_PHI, false, 5, ACTOR,
-                new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", FACILITY_ID,
-                        DEPARTMENT_ID, "synthetic-station", AUDIT_CORRELATION_ID));
+                validPatient(), null, MA_PHONG, 11, "Khám bệnh", "Đau họng",
+                DoiTuongKham.THU_PHI, false, 5, NGUOI_THUC_HIEN,
+                new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", MA_CO_SO,
+                        MA_KHOA, "synthetic-station", KIEM_TOAN_MA_LIEN_KET));
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(cmd);
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(cmd);
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, fixture.visitCalls.get());
-        assertEquals(Integer.valueOf(11), fixture.visitArguments.get(4));
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+        assertEquals(Integer.valueOf(11), duLieuKiemThu.cacDoiSoLuotKham.get(4));
     }
 
     @Test
     void rejectsMissingInactiveOrNonExamClinicalServiceBeforePatientOrVisitWrites() {
-        for (int scenario = 0; scenario < 3; scenario++) {
-            Fixture fixture = new Fixture();
-            if (scenario == 0) fixture.clinicalService = null;
-            if (scenario == 1) {
-                DanhMucDichVu inactive = new DanhMucDichVu();
-                inactive.setId(11);
-                inactive.setLoaiDichVu(LoaiDichVu.KHAM);
-                inactive.setHoatDong(false);
-                fixture.clinicalService = inactive;
-            } else if (scenario == 2) {
-                DanhMucDichVu lab = new DanhMucDichVu();
-                lab.setId(11);
-                lab.setLoaiDichVu(LoaiDichVu.XET_NGHIEM);
-                lab.setHoatDong(true);
-                fixture.clinicalService = lab;
+        for (int kichBan = 0; kichBan < 3; kichBan++) {
+            Fixture duLieuKiemThu = new Fixture();
+            if (kichBan == 0) duLieuKiemThu.lamSangDichVu = null;
+            if (kichBan == 1) {
+                DanhMucDichVu ngungHoatDong = new DanhMucDichVu();
+                ngungHoatDong.setId(11);
+                ngungHoatDong.setLoaiDichVu(LoaiDichVu.KHAM);
+                ngungHoatDong.setHoatDong(false);
+                duLieuKiemThu.lamSangDichVu = ngungHoatDong;
+            } else if (kichBan == 2) {
+                DanhMucDichVu xetNghiem = new DanhMucDichVu();
+                xetNghiem.setId(11);
+                xetNghiem.setLoaiDichVu(LoaiDichVu.XET_NGHIEM);
+                xetNghiem.setHoatDong(true);
+                duLieuKiemThu.lamSangDichVu = xetNghiem;
             }
 
             RegisterBenhNhanCommand cmd = new RegisterBenhNhanCommand(
-                    validPatient(), null, ROOM_ID, 11, "Khám bệnh", "Đau họng",
-                    DoiTuongKham.THU_PHI, false, 5, ACTOR,
-                    new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", FACILITY_ID,
-                            DEPARTMENT_ID, "synthetic-station", AUDIT_CORRELATION_ID));
+                    validPatient(), null, MA_PHONG, 11, "Khám bệnh", "Đau họng",
+                    DoiTuongKham.THU_PHI, false, 5, NGUOI_THUC_HIEN,
+                    new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", MA_CO_SO,
+                            MA_KHOA, "synthetic-station", KIEM_TOAN_MA_LIEN_KET));
 
-            KetQua<DangKyBienNhan> result = fixture.handler.handle(cmd);
+            KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(cmd);
 
-            assertFailure(result, "SERVICE_UNAVAILABLE");
-            assertNoWritesOrVisit(fixture);
-            assertEquals(0, fixture.patientFacilityCalls.get());
-            assertTrue(fixture.auditEntries.isEmpty());
+            assertFailure(ketQua, "SERVICE_UNAVAILABLE");
+            assertNoWritesOrVisit(duLieuKiemThu);
+            assertEquals(0, duLieuKiemThu.benhNhanCoSoCacLanGoi.get());
+            assertTrue(duLieuKiemThu.kiemToanCacBanGhi.isEmpty());
         }
     }
 
     @Test
     void loiTaiDanhMucDichVuChanDangKyTruocKhiGhiDuLieu() {
-        Fixture fixture = new Fixture();
-        fixture.serviceFailure = new IllegalStateException("synthetic catalog unavailable");
-        var result = fixture.handler.handle(command(validPatient(), null, DoiTuongKham.THU_PHI));
-        assertFailure(result, "SERVICE_CATALOG_FAILED");
-        assertNoWritesOrVisit(fixture);
-        assertTrue(result.getError().orElseThrow().message().contains("danh mục dịch vụ"));
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.dichVuThatBai = new IllegalStateException("synthetic catalog unavailable");
+        var ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), null, DoiTuongKham.THU_PHI));
+        assertFailure(ketQua, "SERVICE_CATALOG_FAILED");
+        assertNoWritesOrVisit(duLieuKiemThu);
+        assertTrue(ketQua.getError().orElseThrow().thongDiep().contains("danh mục dịch vụ"));
     }
 
     @Test
     void theBaoHiemDaLuuCoIdKhongDuongTraLoiDuLieuVaRollback() {
-        for (Integer invalid : java.util.Arrays.asList(0, -1, null)) {
-            Fixture fixture = new Fixture();
-            fixture.currentInsurance = validInsurance();
-            fixture.currentInsurance.setId(invalid);
-            var result = fixture.handler.handle(command(validPatient(), validInsurance()));
-            assertFailure(result, "REGISTRATION_DATA_INVALID");
-            assertTrue(result.getError().orElseThrow().message().contains("thẻ BHYT"));
-            assertEquals(0, fixture.insuranceUpdates.get());
-            assertEquals(0, fixture.visitCalls.get());
-            assertTrue(fixture.transactions.committedWrites.isEmpty());
-            assertEquals(1, fixture.transactions.failures);
+        for (Integer khongHopLe : java.util.Arrays.asList(0, -1, null)) {
+            Fixture duLieuKiemThu = new Fixture();
+            duLieuKiemThu.hienTaiBaoHiemThanhVien = validInsurance();
+            duLieuKiemThu.hienTaiBaoHiemThanhVien.setId(khongHopLe);
+            var ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
+            assertFailure(ketQua, "REGISTRATION_DATA_INVALID");
+            assertTrue(ketQua.getError().orElseThrow().thongDiep().contains("thẻ BHYT"));
+            assertEquals(0, duLieuKiemThu.baoHiemCacCapNhat.get());
+            assertEquals(0, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
+            assertTrue(duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan.isEmpty());
+            assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.soLanThatBai);
         }
     }
 
     @Test
     void maBenhNhanDuocCapKhongDuongKhongDuocGhiAuditThanhCong() {
-        Fixture fixture = new Fixture(); fixture.patientInsertId = 0;
-        var result = fixture.handler.handle(command(validPatient(), null, DoiTuongKham.THU_PHI));
-        assertFailure(result, "REGISTRATION_DATA_INVALID");
-        assertTrue(fixture.auditEntries.isEmpty());
-        assertTrue(fixture.transactions.committedWrites.isEmpty());
-        assertEquals(0, fixture.visitCalls.get());
+        Fixture duLieuKiemThu = new Fixture(); duLieuKiemThu.maBenhNhanChen = 0;
+        var ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), null, DoiTuongKham.THU_PHI));
+        assertFailure(ketQua, "REGISTRATION_DATA_INVALID");
+        assertTrue(duLieuKiemThu.kiemToanCacBanGhi.isEmpty());
+        assertTrue(duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan.isEmpty());
+        assertEquals(0, duLieuKiemThu.luotKhamCacLanGoiThanhVien.get());
     }
 
     @Test
     void rejectsAbsentServiceIdBeforeOpeningTransaction() {
-        Fixture fixture = new Fixture();
-        var cmd = new RegisterBenhNhanCommand(validPatient(), null, ROOM_ID, "Khám bệnh", "",
-                DoiTuongKham.THU_PHI, false, 5, ACTOR,
-                new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", FACILITY_ID, DEPARTMENT_ID, "synthetic-station", AUDIT_CORRELATION_ID));
-        assertValidationBeforeTransaction(fixture, fixture.handler.handle(cmd), "Vui lòng chọn dịch vụ khám trước khi đăng ký.");
-        assertNoWritesOrVisit(fixture);
+        Fixture duLieuKiemThu = new Fixture();
+        var cmd = new RegisterBenhNhanCommand(validPatient(), null, MA_PHONG, "Khám bệnh", "",
+                DoiTuongKham.THU_PHI, false, 5, NGUOI_THUC_HIEN,
+                new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", MA_CO_SO, MA_KHOA, "synthetic-station", KIEM_TOAN_MA_LIEN_KET));
+        assertValidationBeforeTransaction(duLieuKiemThu, duLieuKiemThu.boXuLyThanhVien.handle(cmd), "Vui lòng chọn dịch vụ khám trước khi đăng ký.");
+        assertNoWritesOrVisit(duLieuKiemThu);
     }
 
     @Test
     void rejectsNonPositiveClinicalServiceIdBeforeTransaction() {
-        Fixture fixture = new Fixture();
+        Fixture duLieuKiemThu = new Fixture();
         RegisterBenhNhanCommand cmd = new RegisterBenhNhanCommand(
-                validPatient(), null, ROOM_ID, 0, "Khám bệnh", "Đau họng",
-                DoiTuongKham.THU_PHI, false, 5, ACTOR,
-                new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", FACILITY_ID,
-                        DEPARTMENT_ID, "synthetic-station", AUDIT_CORRELATION_ID));
+                validPatient(), null, MA_PHONG, 0, "Khám bệnh", "Đau họng",
+                DoiTuongKham.THU_PHI, false, 5, NGUOI_THUC_HIEN,
+                new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", MA_CO_SO,
+                        MA_KHOA, "synthetic-station", KIEM_TOAN_MA_LIEN_KET));
 
-        KetQua<DangKyBienNhan> result = fixture.handler.handle(cmd);
+        KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(cmd);
 
-        assertValidationBeforeTransaction(fixture, result, "Mã dịch vụ khám không hợp lệ.");
+        assertValidationBeforeTransaction(duLieuKiemThu, ketQua, "Mã dịch vụ khám không hợp lệ.");
     }
 
     private static void assertValidationBeforeTransaction(Fixture fixture, KetQua<DangKyBienNhan> result,
                                                          String message) {
         assertFailure(result, "PATIENT_VALIDATION");
-        assertEquals(message, result.getError().orElseThrow().message());
-        assertEquals(0, fixture.transactions.calls);
+        assertEquals(message, result.getError().orElseThrow().thongDiep());
+        assertEquals(0, fixture.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
         assertNoWritesOrVisit(fixture);
-        assertEquals(0, fixture.patientFacilityCalls.get());
-        assertTrue(fixture.auditEntries.isEmpty());
-        assertTrue(fixture.independentAuditEntries.isEmpty());
-        assertTrue(fixture.transactions.stagedWrites.isEmpty());
-        assertTrue(fixture.transactions.committedWrites.isEmpty());
+        assertEquals(0, fixture.benhNhanCoSoCacLanGoi.get());
+        assertTrue(fixture.kiemToanCacBanGhi.isEmpty());
+        assertTrue(fixture.docLapKiemToanCacBanGhi.isEmpty());
+        assertTrue(fixture.quanLyGiaoDichThanhVien.cacLanGhiChoXacNhan.isEmpty());
+        assertTrue(fixture.quanLyGiaoDichThanhVien.cacLanGhiDaXacNhan.isEmpty());
     }
 
     private static void assertSafePersistenceFailure(KetQua<DangKyBienNhan> result) {
         assertFailure(result, "PATIENT_REGISTRATION_FAILED");
-        String message = result.getError().orElseThrow().message();
-        assertFalse(message.contains("failure containing"));
-        assertFalse(message.contains(SYNTHETIC_CCCD));
+        String thongBao = result.getError().orElseThrow().thongDiep();
+        assertFalse(thongBao.contains("failure containing"));
+        assertFalse(thongBao.contains(TONG_HOP_CCCD));
     }
 
     private static void assertFailure(KetQua<DangKyBienNhan> result, String code) {
         assertTrue(result.isFailure());
-        assertEquals(code, result.getError().orElseThrow().code());
+        assertEquals(code, result.getError().orElseThrow().ma());
     }
 
     private static void assertNoWritesOrVisit(Fixture fixture) {
-        assertEquals(0, fixture.patientAdds.get());
-        assertEquals(0, fixture.patientUpdates.get());
-        assertEquals(0, fixture.insuranceAdds.get());
-        assertEquals(0, fixture.insuranceUpdates.get());
-        assertEquals(0, fixture.visitCalls.get());
+        assertEquals(0, fixture.benhNhanCacThem.get());
+        assertEquals(0, fixture.benhNhanCacCapNhat.get());
+        assertEquals(0, fixture.baoHiemCacThem.get());
+        assertEquals(0, fixture.baoHiemCacCapNhat.get());
+        assertEquals(0, fixture.luotKhamCacLanGoiThanhVien.get());
     }
 
     private static RegisterBenhNhanCommand command(BenhNhan patient, BaoHiem insurance) {
@@ -1024,79 +1027,79 @@ class RegisterBenhNhanHandlerTest {
     }
 
     private static RegisterBenhNhanCommand command(BenhNhan patient, BaoHiem insurance, DoiTuongKham payerType) {
-        return new RegisterBenhNhanCommand(patient, insurance, ROOM_ID, 11, "Khám bệnh", "Synthetic reason",
-                payerType, true, 5, ACTOR, new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", FACILITY_ID,
-                DEPARTMENT_ID, "synthetic-station", AUDIT_CORRELATION_ID));
+        return new RegisterBenhNhanCommand(patient, insurance, MA_PHONG, 11, "Khám bệnh", "Synthetic reason",
+                payerType, true, 5, NGUOI_THUC_HIEN, new KiemToanTacNhanNguCanh(5, 31, "RECEPTIONIST", MA_CO_SO,
+                MA_KHOA, "synthetic-station", KIEM_TOAN_MA_LIEN_KET));
     }
 
     private static void assertAuditEvents(List<HeThongKiemToanNhapLieu> events, Object... expected) {
         assertEquals(expected.length / 3, events.size());
         for (int i = 0; i < events.size(); i++) {
-            HeThongKiemToanNhapLieu event = events.get(i);
-            assertEquals(expected[i * 3], event.actionCode());
-            assertEquals(expected[i * 3 + 1], event.resourceType());
-            assertEquals(expected[i * 3 + 2], event.resourceId());
-            assertEquals(ACTOR.employeeId(), event.actorEmployeeId());
-            assertEquals(ACTOR.roleId(), event.roleId());
-            assertEquals(ACTOR.roleCode(), event.roleCode());
-            assertEquals(ACTOR.facilityId(), event.facilityId());
-            assertEquals(ACTOR.departmentId(), event.departmentId());
-            assertEquals("synthetic-station", event.workstationId());
-            assertEquals(AUDIT_CORRELATION_ID, event.correlationId());
-            assertEquals(KiemToanKetQua.SUCCESS, event.outcome());
-            assertNull(event.reasonCode());
-            assertNotNull(event.occurredAtUtc());
-            assertFalse(event.toString().contains(SYNTHETIC_CCCD));
-            assertFalse(event.toString().contains("Synthetic Patient"));
-            assertFalse(event.toString().contains("Synthetic reason"));
-            assertFalse(event.toString().contains("synthetic-insurance-001"));
+            HeThongKiemToanNhapLieu suKien = events.get(i);
+            assertEquals(expected[i * 3], suKien.maHanhDong());
+            assertEquals(expected[i * 3 + 1], suKien.loaiTaiNguyen());
+            assertEquals(expected[i * 3 + 2], suKien.idTaiNguyen());
+            assertEquals(NGUOI_THUC_HIEN.idNhanVien(), suKien.idNhanVienTacDong());
+            assertEquals(NGUOI_THUC_HIEN.idVaiTro(), suKien.idVaiTro());
+            assertEquals(NGUOI_THUC_HIEN.maVaiTro(), suKien.maVaiTro());
+            assertEquals(NGUOI_THUC_HIEN.idCoSo(), suKien.idCoSo());
+            assertEquals(NGUOI_THUC_HIEN.idKhoa(), suKien.idKhoa());
+            assertEquals("synthetic-station", suKien.idMayTram());
+            assertEquals(KIEM_TOAN_MA_LIEN_KET, suKien.maTuongQuan());
+            assertEquals(KiemToanKetQua.SUCCESS, suKien.ketQua());
+            assertNull(suKien.maLyDo());
+            assertNotNull(suKien.thoiDiemPhatSinhUTC());
+            assertFalse(suKien.toString().contains(TONG_HOP_CCCD));
+            assertFalse(suKien.toString().contains("Synthetic Patient"));
+            assertFalse(suKien.toString().contains("Synthetic reason"));
+            assertFalse(suKien.toString().contains("synthetic-insurance-001"));
         }
     }
 
     private static BenhNhan validPatient() {
-        BenhNhan patient = new BenhNhan();
-        patient.setHo("Synthetic");
-        patient.setTen("Patient");
-        patient.setNgaySinh(LocalDate.of(1990, 1, 1));
-        patient.setSoCCCD(SYNTHETIC_CCCD);
-        return patient;
+        BenhNhan benhNhan = new BenhNhan();
+        benhNhan.setHo("Synthetic");
+        benhNhan.setTen("Patient");
+        benhNhan.setNgaySinh(LocalDate.of(1990, 1, 1));
+        benhNhan.setSoCCCD(TONG_HOP_CCCD);
+        return benhNhan;
     }
 
     private static BaoHiem validInsurance() {
-        BaoHiem insurance = new BaoHiem();
-        insurance.setSoBaoHiem("synthetic-insurance-001");
-        insurance.setNgayHetHan(LocalDate.of(2030, 1, 1));
-        insurance.setMucHuong(80);
-        return insurance;
+        BaoHiem baoHiem = new BaoHiem();
+        baoHiem.setSoBaoHiem("synthetic-insurance-001");
+        baoHiem.setNgayHetHan(LocalDate.of(2030, 1, 1));
+        baoHiem.setMucHuong(80);
+        return baoHiem;
     }
 
     private static PhongKham activeRoom() {
-        return activeRoom(FACILITY_ID, DEPARTMENT_ID);
+        return activeRoom(MA_CO_SO, MA_KHOA);
     }
 
     private static PhongKham activeRoom(int facilityId, int departmentId) {
-        CoSo facility = new CoSo();
-        facility.setId(facilityId);
-        Khoa department = new Khoa();
-        department.setId(departmentId);
-        department.setCoSo(facility);
-        PhongKham room = new PhongKham();
-        room.setId(ROOM_ID);
-        room.setMaKhoa(departmentId);
-        room.setKhoa(department);
-        return room;
+        CoSo coSo = new CoSo();
+        coSo.setId(facilityId);
+        Khoa khoa = new Khoa();
+        khoa.setId(departmentId);
+        khoa.setCoSo(coSo);
+        PhongKham phong = new PhongKham();
+        phong.setId(MA_PHONG);
+        phong.setMaKhoa(departmentId);
+        phong.setKhoa(khoa);
+        return phong;
     }
 
     private static LuotKham visit(int id, int queueNumber, String displayNumber) {
-        LuotKham visit = new LuotKham();
-        visit.setId(id);
-        visit.setSoThuTu(queueNumber);
-        visit.setSoThuTuDisplay(displayNumber);
-        return visit;
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(id);
+        luotKham.setSoThuTu(queueNumber);
+        luotKham.setSoThuTuDisplay(displayNumber);
+        return luotKham;
     }
 
     private static <T> T proxy(Class<T> type, Invocation invocation) {
-        Object proxy = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, args) -> {
+        Object doiTuongDaiDien = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, args) -> {
             if (method.getDeclaringClass() == Object.class) {
                 return switch (method.getName()) {
                     case "equals" -> instance == args[0];
@@ -1107,7 +1110,7 @@ class RegisterBenhNhanHandlerTest {
             }
             return invocation.invoke(method.getName(), args);
         });
-        return type.cast(proxy);
+        return type.cast(doiTuongDaiDien);
     }
 
     private static Object defaultValue(String method) {
@@ -1124,212 +1127,212 @@ class RegisterBenhNhanHandlerTest {
     }
 
     private static final class Fixture {
-        private final AtomicInteger patientAdds = new AtomicInteger();
-        private final AtomicInteger patientUpdates = new AtomicInteger();
-        private final AtomicInteger insuranceAdds = new AtomicInteger();
-        private final AtomicInteger insuranceUpdates = new AtomicInteger();
-        private final AtomicInteger visitCalls = new AtomicInteger();
-        private final AtomicInteger patientFacilityCalls = new AtomicInteger();
-        private final List<Object> visitArguments = new ArrayList<>();
-        private final List<Object> patientFacilityArguments = new ArrayList<>();
-        private final List<HeThongKiemToanNhapLieu> auditEntries = new ArrayList<>();
-        private final List<HeThongKiemToanNhapLieu> independentAuditEntries = new ArrayList<>();
-        private final TransactionProbe transactions = new TransactionProbe();
-        private final RegisterBenhNhanHandler handler;
-        private final List<MaTranPhanQuyen> grants = new ArrayList<>(List.of(
+        private final AtomicInteger benhNhanCacThem = new AtomicInteger();
+        private final AtomicInteger benhNhanCacCapNhat = new AtomicInteger();
+        private final AtomicInteger baoHiemCacThem = new AtomicInteger();
+        private final AtomicInteger baoHiemCacCapNhat = new AtomicInteger();
+        private final AtomicInteger luotKhamCacLanGoiThanhVien = new AtomicInteger();
+        private final AtomicInteger benhNhanCoSoCacLanGoi = new AtomicInteger();
+        private final List<Object> cacDoiSoLuotKham = new ArrayList<>();
+        private final List<Object> cacDoiSoBenhNhanCoSo = new ArrayList<>();
+        private final List<HeThongKiemToanNhapLieu> kiemToanCacBanGhi = new ArrayList<>();
+        private final List<HeThongKiemToanNhapLieu> docLapKiemToanCacBanGhi = new ArrayList<>();
+        private final TransactionProbe quanLyGiaoDichThanhVien = new TransactionProbe();
+        private final RegisterBenhNhanHandler boXuLyThanhVien;
+        private final List<MaTranPhanQuyen> cacQuyenCapThanhVien = new ArrayList<>(List.of(
                 grant("PATIENT", HanhDongQuyen.TAO),
                 grant("PATIENT", HanhDongQuyen.SUA),
                 grant("RECEPTION", HanhDongQuyen.TAO)));
-        private PhongKham room = activeRoom();
-        private RuntimeException serviceFailure;
-        private DanhMucDichVu clinicalService = defaultService();
+        private PhongKham phongThanhVien = activeRoom();
+        private RuntimeException dichVuThatBai;
+        private DanhMucDichVu lamSangDichVu = defaultService();
         private static DanhMucDichVu defaultService() {
-            var service = new DanhMucDichVu(); service.setId(11); service.setLoaiDichVu(LoaiDichVu.KHAM);
-            service.setTenDichVu("Khám kiểm thử"); service.setHoatDong(true); return service;
+            var dichVu = new DanhMucDichVu(); dichVu.setId(11); dichVu.setLoaiDichVu(LoaiDichVu.KHAM);
+            dichVu.setTenDichVu("Khám kiểm thử"); dichVu.setHoatDong(true); return dichVu;
         }
-        private BenhNhan duplicatePatient;
-        private BaoHiem currentInsurance;
-        private MetadataSnapshot addedPatientMetadata;
-        private MetadataSnapshot updatedPatientMetadata;
-        private MetadataSnapshot addedInsuranceMetadata;
-        private MetadataSnapshot updatedInsuranceMetadata;
-        private BenhNhan updatedPatient;
-        private BaoHiem updatedInsurance;
-        private String savedPatientPhone;
-        private String savedEmergencyPhone;
-        private int patientInsertId = 41;
-        private boolean identityConflictOnWrite;
-        private RuntimeException insuranceFailure;
-        private RuntimeException queueFailure;
-        private RuntimeException patientFacilityFailure;
-        private RuntimeException auditFailure;
-        private RuntimeException independentAuditFailure;
-        private KiemToanHanhDongMa auditFailureAction;
-        private int insuranceInsertId = 71;
-        private boolean patientFacilityAlreadyActive;
-        private LuotKham visit = visit(93, 9, "Q-009");
+        private BenhNhan trungBenhNhan;
+        private BaoHiem hienTaiBaoHiemThanhVien;
+        private MetadataSnapshot daThemBenhNhanSieuDuLieu;
+        private MetadataSnapshot daCapNhatBenhNhanSieuDuLieu;
+        private MetadataSnapshot daThemBaoHiemSieuDuLieu;
+        private MetadataSnapshot daCapNhatBaoHiemSieuDuLieu;
+        private BenhNhan daCapNhatBenhNhanThanhVien;
+        private BaoHiem daCapNhatBaoHiemThanhVien;
+        private String daLuuBenhNhanSoDienThoai;
+        private String daLuuCapCuuSoDienThoai;
+        private int maBenhNhanChen = 41;
+        private boolean dinhDanhXungDotBatGhi;
+        private RuntimeException baoHiemThatBai;
+        private RuntimeException hangDoiThatBai;
+        private RuntimeException benhNhanCoSoThatBai;
+        private RuntimeException kiemToanThatBaiThanhVien;
+        private RuntimeException docLapKiemToanThatBai;
+        private KiemToanHanhDongMa kiemToanThatBaiHanhDong;
+        private int maBaoHiemChen = 71;
+        private boolean benhNhanCoSoDaHoatDong;
+        private LuotKham luotKhamThanhVien = visit(93, 9, "Q-009");
 
         private Fixture() {
-            IBenhNhanRepository patients = proxy(IBenhNhanRepository.class, (method, args) -> {
+            IBenhNhanRepository cacBenhNhan = proxy(IBenhNhanRepository.class, (method, args) -> {
                 return switch (method) {
-                    case "getByIdInScope" -> Optional.ofNullable(duplicatePatient);
+                    case "getByIdInScope" -> Optional.ofNullable(trungBenhNhan);
                     case "add" -> {
-                        patientAdds.incrementAndGet();
-                        if (identityConflictOnWrite) throw new BenhNhanDinhDanhXungDotNgoaiLe();
-                        BenhNhan patient = (BenhNhan) args[0];
-                        addedPatientMetadata = MetadataSnapshot.of(patient);
-                        savedPatientPhone = patient.getDienThoai();
-                        savedEmergencyPhone = patient.getNguoiLienHeDienThoai();
-                        patient.setId(patientInsertId);
-                        patient.setMaBenhNhanFormat("SYNTH-PATIENT-" + patientInsertId);
-                        transactions.stage("patient");
+                        benhNhanCacThem.incrementAndGet();
+                        if (dinhDanhXungDotBatGhi) throw new BenhNhanDinhDanhXungDotNgoaiLe();
+                        BenhNhan benhNhan = (BenhNhan) args[0];
+                        daThemBenhNhanSieuDuLieu = MetadataSnapshot.of(benhNhan);
+                        daLuuBenhNhanSoDienThoai = benhNhan.getDienThoai();
+                        daLuuCapCuuSoDienThoai = benhNhan.getNguoiLienHeDienThoai();
+                        benhNhan.setId(maBenhNhanChen);
+                        benhNhan.setMaBenhNhanFormat("SYNTH-PATIENT-" + maBenhNhanChen);
+                        quanLyGiaoDichThanhVien.stage("patient");
                         yield null;
                     }
                     case "update" -> {
-                        patientUpdates.incrementAndGet();
-                        if (identityConflictOnWrite) throw new BenhNhanDinhDanhXungDotNgoaiLe();
-                        BenhNhan patient = (BenhNhan) args[0];
-                        updatedPatient = patient;
-                        updatedPatientMetadata = MetadataSnapshot.of(patient);
-                        savedPatientPhone = patient.getDienThoai();
-                        savedEmergencyPhone = patient.getNguoiLienHeDienThoai();
-                        transactions.stage("patient");
+                        benhNhanCacCapNhat.incrementAndGet();
+                        if (dinhDanhXungDotBatGhi) throw new BenhNhanDinhDanhXungDotNgoaiLe();
+                        BenhNhan benhNhan = (BenhNhan) args[0];
+                        daCapNhatBenhNhanThanhVien = benhNhan;
+                        daCapNhatBenhNhanSieuDuLieu = MetadataSnapshot.of(benhNhan);
+                        daLuuBenhNhanSoDienThoai = benhNhan.getDienThoai();
+                        daLuuCapCuuSoDienThoai = benhNhan.getNguoiLienHeDienThoai();
+                        quanLyGiaoDichThanhVien.stage("patient");
                         yield null;
                     }
                     default -> defaultValue(method);
                 };
             });
-            IBenhNhanCoSoRepository patientFacilities = proxy(IBenhNhanCoSoRepository.class, (method, args) -> {
+            IBenhNhanCoSoRepository benhNhanCacCoSo = proxy(IBenhNhanCoSoRepository.class, (method, args) -> {
                 if (!method.equals("ensureActiveLink")) return defaultValue(method);
-                patientFacilityCalls.incrementAndGet();
-                patientFacilityArguments.clear();
-                patientFacilityArguments.addAll(List.of(args));
-                if (patientFacilityFailure != null) throw patientFacilityFailure;
-                if (patientFacilityAlreadyActive) return false;
-                transactions.stage("patient-facility");
+                benhNhanCoSoCacLanGoi.incrementAndGet();
+                cacDoiSoBenhNhanCoSo.clear();
+                cacDoiSoBenhNhanCoSo.addAll(List.of(args));
+                if (benhNhanCoSoThatBai != null) throw benhNhanCoSoThatBai;
+                if (benhNhanCoSoDaHoatDong) return false;
+                quanLyGiaoDichThanhVien.stage("patient-facility");
                 return true;
             });
-            IBaoHiemRepository insuranceCards = proxy(IBaoHiemRepository.class, (method, args) -> {
+            IBaoHiemRepository baoHiemCacThe = proxy(IBaoHiemRepository.class, (method, args) -> {
                 return switch (method) {
-                    case "getLatestByPatientId" -> Optional.ofNullable(currentInsurance);
+                    case "getLatestByPatientId" -> Optional.ofNullable(hienTaiBaoHiemThanhVien);
                     case "add" -> {
-                        insuranceAdds.incrementAndGet();
-                        if (insuranceFailure != null) throw insuranceFailure;
-                        BaoHiem card = (BaoHiem) args[0];
-                        addedInsuranceMetadata = MetadataSnapshot.of(card);
-                        card.setId(insuranceInsertId);
-                        transactions.stage("insurance");
+                        baoHiemCacThem.incrementAndGet();
+                        if (baoHiemThatBai != null) throw baoHiemThatBai;
+                        BaoHiem the = (BaoHiem) args[0];
+                        daThemBaoHiemSieuDuLieu = MetadataSnapshot.of(the);
+                        the.setId(maBaoHiemChen);
+                        quanLyGiaoDichThanhVien.stage("insurance");
                         yield null;
                     }
                     case "update" -> {
-                        insuranceUpdates.incrementAndGet();
-                        if (insuranceFailure != null) throw insuranceFailure;
-                        updatedInsurance = (BaoHiem) args[0];
-                        updatedInsuranceMetadata = MetadataSnapshot.of(updatedInsurance);
-                        transactions.stage("insurance");
+                        baoHiemCacCapNhat.incrementAndGet();
+                        if (baoHiemThatBai != null) throw baoHiemThatBai;
+                        daCapNhatBaoHiemThanhVien = (BaoHiem) args[0];
+                        daCapNhatBaoHiemSieuDuLieu = MetadataSnapshot.of(daCapNhatBaoHiemThanhVien);
+                        quanLyGiaoDichThanhVien.stage("insurance");
                         yield null;
                     }
                     default -> defaultValue(method);
                 };
             });
-            IPhongKhamRepository rooms = proxy(IPhongKhamRepository.class, (method, args) ->
-                    method.equals("getById") ? Optional.ofNullable(room) : defaultValue(method));
-            TiepDonHangDoiConnection queue = proxy(TiepDonHangDoiConnection.class, (method, args) -> {
+            IPhongKhamRepository cacPhong = proxy(IPhongKhamRepository.class, (method, args) ->
+                    method.equals("getById") ? Optional.ofNullable(phongThanhVien) : defaultValue(method));
+            TiepDonHangDoiConnection hangDoi = proxy(TiepDonHangDoiConnection.class, (method, args) -> {
                 if (!method.equals("registerVisit")) return defaultValue(method);
-                visitCalls.incrementAndGet();
-                visitArguments.clear();
-                visitArguments.addAll(java.util.Arrays.asList(args));
-                if (queueFailure != null) throw queueFailure;
-                transactions.stage("visit");
-                return visit;
+                luotKhamCacLanGoiThanhVien.incrementAndGet();
+                cacDoiSoLuotKham.clear();
+                cacDoiSoLuotKham.addAll(java.util.Arrays.asList(args));
+                if (hangDoiThatBai != null) throw hangDoiThatBai;
+                quanLyGiaoDichThanhVien.stage("visit");
+                return luotKhamThanhVien;
             });
-            IChiDinhDichVuRepository serviceRepository = proxy(IChiDinhDichVuRepository.class, (method, args) -> {
+            IChiDinhDichVuRepository dichVuKhoLuuTru = proxy(IChiDinhDichVuRepository.class, (method, args) -> {
                 if (method.equals("getDichVuById")) {
-                    if (serviceFailure != null) throw serviceFailure;
-                    return Optional.ofNullable(clinicalService).filter(service -> service.getId() != null && service.getId().equals(args[0]));
+                    if (dichVuThatBai != null) throw dichVuThatBai;
+                    return Optional.ofNullable(lamSangDichVu).filter(service -> service.getId() != null && service.getId().equals(args[0]));
                 }
                 return defaultValue(method);
             });
-            KiemToanWriteConnection audit = proxy(KiemToanWriteConnection.class, (method, args) -> {
+            KiemToanWriteConnection kiemToan = proxy(KiemToanWriteConnection.class, (method, args) -> {
                 if (method.equals("appendIndependently")) {
-                    if (independentAuditFailure != null) throw independentAuditFailure;
-                    independentAuditEntries.add((HeThongKiemToanNhapLieu) args[0]);
+                    if (docLapKiemToanThatBai != null) throw docLapKiemToanThatBai;
+                    docLapKiemToanCacBanGhi.add((HeThongKiemToanNhapLieu) args[0]);
                     return null;
                 }
                 if (!method.equals("appendInCurrentTransaction")) return null;
-                HeThongKiemToanNhapLieu entry = (HeThongKiemToanNhapLieu) args[0];
-                if (entry.actionCode() == auditFailureAction && auditFailure != null) throw auditFailure;
-                auditEntries.add(entry);
-                transactions.stage("audit");
+                HeThongKiemToanNhapLieu banGhi = (HeThongKiemToanNhapLieu) args[0];
+                if (banGhi.maHanhDong() == kiemToanThatBaiHanhDong && kiemToanThatBaiThanhVien != null) throw kiemToanThatBaiThanhVien;
+                kiemToanCacBanGhi.add(banGhi);
+                quanLyGiaoDichThanhVien.stage("audit");
                 return null;
             });
-            handler = new RegisterBenhNhanHandler(patients, patientFacilities, insuranceCards, rooms, queue,
-                    transactions, audit, authorizationService(), serviceRepository);
+            boXuLyThanhVien = new RegisterBenhNhanHandler(cacBenhNhan, benhNhanCacCoSo, baoHiemCacThe, cacPhong, hangDoi,
+                    quanLyGiaoDichThanhVien, kiemToan, authorizationService(), dichVuKhoLuuTru);
         }
 
         private PhanQuyenDichVu authorizationService() {
-            NhanVien employee = new NhanVien();
-            employee.setId(ACTOR.employeeId());
-            VaiTro role = new VaiTro();
-            role.setId(ACTOR.roleId());
-            role.setTenVaiTro(ACTOR.roleCode());
-            INhanVienRepository employeeRepository = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
-                case "getById" -> Optional.of(employee);
-                case "getAssignedRoles" -> List.of(role);
+            NhanVien nhanVien = new NhanVien();
+            nhanVien.setId(NGUOI_THUC_HIEN.idNhanVien());
+            VaiTro vaiTro = new VaiTro();
+            vaiTro.setId(NGUOI_THUC_HIEN.idVaiTro());
+            vaiTro.setTenVaiTro(NGUOI_THUC_HIEN.maVaiTro());
+            INhanVienRepository nhanVienKhoLuuTru = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
+                case "getById" -> Optional.of(nhanVien);
+                case "getAssignedRoles" -> List.of(vaiTro);
                 case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(
-                        FACILITY_ID, "Synthetic facility", DEPARTMENT_ID, "Synthetic department"));
+                        MA_CO_SO, "Synthetic facility", MA_KHOA, "Synthetic department"));
                 default -> defaultValue(method);
             });
-            IHeThongRepository systemRepository = new IHeThongRepository() {
-                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return grants; }
+            IHeThongRepository heThongKhoLuuTru = new IHeThongRepository() {
+                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return cacQuyenCapThanhVien; }
                 @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
             };
-            HoatDongPhienConnection activeSessionPort = sessionId -> Optional.of(new HoatDongPhienConnection.ActiveSession(
-                    sessionId, ACTOR.employeeId(), ACTOR.roleId(), ACTOR.roleCode(),
-                    FACILITY_ID, DEPARTMENT_ID, true, true, true));
-            return new PhanQuyenDichVu(activeSessionPort, employeeRepository, systemRepository);
+            HoatDongPhienConnection congHoatDongPhien = sessionId -> Optional.of(new HoatDongPhienConnection.ActiveSession(
+                    sessionId, NGUOI_THUC_HIEN.idNhanVien(), NGUOI_THUC_HIEN.idVaiTro(), NGUOI_THUC_HIEN.maVaiTro(),
+                    MA_CO_SO, MA_KHOA, true, true, true));
+            return new PhanQuyenDichVu(congHoatDongPhien, nhanVienKhoLuuTru, heThongKhoLuuTru);
         }
     }
 
     private static MaTranPhanQuyen grant(String module, HanhDongQuyen action) {
-        MaTranPhanQuyen grant = new MaTranPhanQuyen();
-        grant.setId(1);
-        grant.setMaVaiTro(ACTOR.roleId());
-        grant.setPhanHe(module);
-        grant.setHanhDong(action);
-        grant.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
-        grant.setDuocPhep(true);
-        return grant;
+        MaTranPhanQuyen capQuyen = new MaTranPhanQuyen();
+        capQuyen.setId(1);
+        capQuyen.setMaVaiTro(NGUOI_THUC_HIEN.idVaiTro());
+        capQuyen.setPhanHe(module);
+        capQuyen.setHanhDong(action);
+        capQuyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+        capQuyen.setDuocPhep(true);
+        return capQuyen;
     }
 
     private static final class TransactionProbe implements TransactionBoundary {
-        private int calls;
-        private int failures;
-        private final List<String> stagedWrites = new ArrayList<>();
-        private final List<String> committedWrites = new ArrayList<>();
+        private int cacLanGoiThanhVien;
+        private int soLanThatBai;
+        private final List<String> cacLanGhiChoXacNhan = new ArrayList<>();
+        private final List<String> cacLanGhiDaXacNhan = new ArrayList<>();
 
         @Override
         public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
-            calls++;
-            int writeCheckpoint = stagedWrites.size();
-            KetQua<T> result = operation.get();
-            if (result.isFailure()) {
-                failures++;
-                stagedWrites.subList(writeCheckpoint, stagedWrites.size()).clear();
+            cacLanGoiThanhVien++;
+            int diemKiemTraGhi = cacLanGhiChoXacNhan.size();
+            KetQua<T> ketQua = operation.get();
+            if (ketQua.isFailure()) {
+                soLanThatBai++;
+                cacLanGhiChoXacNhan.subList(diemKiemTraGhi, cacLanGhiChoXacNhan.size()).clear();
             } else {
-                committedWrites.addAll(stagedWrites.subList(writeCheckpoint, stagedWrites.size()));
-                stagedWrites.subList(writeCheckpoint, stagedWrites.size()).clear();
+                cacLanGhiDaXacNhan.addAll(cacLanGhiChoXacNhan.subList(diemKiemTraGhi, cacLanGhiChoXacNhan.size()));
+                cacLanGhiChoXacNhan.subList(diemKiemTraGhi, cacLanGhiChoXacNhan.size()).clear();
             }
-            return result;
+            return ketQua;
         }
 
         private void stage(String write) {
-            stagedWrites.add(write);
+            cacLanGhiChoXacNhan.add(write);
         }
     }
 
-    private record MetadataSnapshot(Integer id, Long version, LocalDateTime createdAt,
-                                    Integer createdBy, LocalDateTime updatedAt, Integer updatedBy) {
+    private record MetadataSnapshot(Integer id, Long phienBan, LocalDateTime thoiDiemTao,
+                                    Integer nguoiTao, LocalDateTime thoiDiemCapNhat, Integer updatedBy) {
         private static MetadataSnapshot of(BaseEntity<Integer> entity) {
             return new MetadataSnapshot(entity.getId(), entity.getVersion(), entity.getCreatedAt(),
                     entity.getCreatedBy(), entity.getUpdatedAt(), entity.getUpdatedBy());

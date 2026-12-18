@@ -1,9 +1,9 @@
 package vn.clinicmanagement.application.hr.assign;
 
-import vn.clinicmanagement.application.hr.NhanSuKiemToanHanhDong;
-import vn.clinicmanagement.application.hr.NhanSuKiemToanNhatKy;
-import vn.clinicmanagement.application.hr.NhanSuPhanQuyen;
-import vn.clinicmanagement.application.hr.NhanVienVaiTroPhanCong;
+import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanHanhDong;
+import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanNhatKy;
+import vn.clinicmanagement.application.hr.authorization.NhanSuPhanQuyen;
+import vn.clinicmanagement.application.hr.ports.NhanVienVaiTroPhanCong;
 
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -15,42 +15,42 @@ import java.util.HashSet;
 
 public final class AssignNhanVienVaiTroHandler implements
         CommandHandler<AssignNhanVienVaiTroCommand, AssignNhanVienVaiTroBienNhan> {
-    private final INhanVienRepository employees;
-    private final NhanVienVaiTroPhanCong roleAssignments;
-    private final NhanSuPhanQuyen authorization;
-    private final NhanSuKiemToanNhatKy auditLog;
-    private final TransactionBoundary transactions;
+    private final INhanVienRepository cacNhanVienThanhVien;
+    private final NhanVienVaiTroPhanCong vaiTroCacPhanCongThanhVien;
+    private final NhanSuPhanQuyen phanQuyenThanhVien;
+    private final NhanSuKiemToanNhatKy kiemToanNhatKy;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
 
     public AssignNhanVienVaiTroHandler(INhanVienRepository employees, NhanVienVaiTroPhanCong roleAssignments,
                                       NhanSuPhanQuyen authorization, NhanSuKiemToanNhatKy auditLog,
                                       TransactionBoundary transactions) {
-        this.employees = employees;
-        this.roleAssignments = roleAssignments;
-        this.authorization = authorization;
-        this.auditLog = auditLog;
-        this.transactions = transactions;
+        this.cacNhanVienThanhVien = employees;
+        this.vaiTroCacPhanCongThanhVien = roleAssignments;
+        this.phanQuyenThanhVien = authorization;
+        this.kiemToanNhatKy = auditLog;
+        this.quanLyGiaoDichThanhVien = transactions;
     }
 
     @Override
     public KetQua<AssignNhanVienVaiTroBienNhan> handle(AssignNhanVienVaiTroCommand command) {
-        if (command == null || command.actorId() <= 0 || command.employeeId() <= 0
-                || command.roleIds().stream().anyMatch(id -> id == null || id <= 0)
-                || new HashSet<>(command.roleIds()).size() != command.roleIds().size()) {
+        if (command == null || command.idTacNhan() <= 0 || command.idNhanVien() <= 0
+                || command.dsIdVaiTro().stream().anyMatch(id -> id == null || id <= 0)
+                || new HashSet<>(command.dsIdVaiTro()).size() != command.dsIdVaiTro().size()) {
             return KetQua.failure("HR_INVALID", "Thông tin phân quyền nhân viên không hợp lệ.");
         }
-        return transactions.inTransaction(() -> {
-            if (!authorization.canManageEmployees(command.actorId())) {
+        return quanLyGiaoDichThanhVien.inTransaction(() -> {
+            if (!phanQuyenThanhVien.coQuyenQuanLyNhanSu(command.idTacNhan())) {
                 return KetQua.failure("HR_FORBIDDEN", "Không có quyền quản lý nhân viên.");
             }
-            NhanVien employee = employees.getById(command.employeeId()).orElse(null);
-            if (employee == null || employee.isDeleted()) {
+            NhanVien nhanVien = cacNhanVienThanhVien.getById(command.idNhanVien()).orElse(null);
+            if (nhanVien == null || nhanVien.isDeleted()) {
                 return KetQua.failure("HR_EMPLOYEE_NOT_FOUND", "Không tìm thấy nhân viên.");
             }
-            roleAssignments.replaceRoleIds(employee.getId(), command.roleIds());
-            employee.markAsUpdated(command.actorId());
-            employees.update(employee);
-            auditLog.append(NhanSuKiemToanHanhDong.ROLE_ASSIGNMENT_CHANGED, command.actorId(), employee.getId());
-            return KetQua.success(new AssignNhanVienVaiTroBienNhan(employee.getId(), command.roleIds()));
+            vaiTroCacPhanCongThanhVien.replaceRoleIds(nhanVien.getId(), command.dsIdVaiTro());
+            nhanVien.markAsUpdated(command.idTacNhan());
+            cacNhanVienThanhVien.update(nhanVien);
+            kiemToanNhatKy.ghiNhatKyNhanSu(NhanSuKiemToanHanhDong.ROLE_ASSIGNMENT_CHANGED, command.idTacNhan(), nhanVien.getId());
+            return KetQua.success(new AssignNhanVienVaiTroBienNhan(nhanVien.getId(), command.dsIdVaiTro()));
         });
     }
 }

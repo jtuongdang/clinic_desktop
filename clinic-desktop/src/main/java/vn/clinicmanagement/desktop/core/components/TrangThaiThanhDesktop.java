@@ -16,135 +16,135 @@ import java.time.format.DateTimeFormatter;
  */
 public class TrangThaiThanhDesktop extends JPanel {
 
-    private static final Color BG_BAR = new Color(240, 242, 246);
-    private static final Color BG_NOTIFY = new Color(255, 251, 214); // Nền vàng nhạt của ô Thông báo (0)
-    private static final Color BORDER_TOP = new Color(185, 195, 210);
-    private static final Color SEPARATOR = new Color(188, 196, 208);
+    private static final Color MAU_NEN_THANH = new Color(240, 242, 246);
+    private static final Color MAU_NEN_THONG_BAO = new Color(255, 251, 214); // Nền vàng nhạt của ô Thông báo (0)
+    private static final Color VIEN_TREN = new Color(185, 195, 210);
+    private static final Color DAU_PHAN_CACH = new Color(188, 196, 208);
 
-    private static final Color COLOR_BLUE_TEXT = new Color(22, 55, 145);
-    private static final Color COLOR_DARK_TEXT = new Color(25, 25, 25);
+    private static final Color VAN_BAN_MAU_XANH_DUONG = new Color(22, 55, 145);
+    private static final Color MAU_CHU_DAM = new Color(25, 25, 25);
 
-    private static final int BAR_HEIGHT = 25;
-    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+    private static final int CHIEU_CAO_THANH = 25;
+    private static final DateTimeFormatter NGAY_GIO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
-    private final JLabel lblClock = new JLabel("", SwingConstants.CENTER);
+    private final JLabel lblDungChungTrangThaiThanhDesktopDongHo = new JLabel("", SwingConstants.CENTER);
 
     public TrangThaiThanhDesktop() {
         setLayout(new GridBagLayout());
-        setBackground(BG_BAR);
-        setPreferredSize(new Dimension(100, BAR_HEIGHT));
-        setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_TOP));
+        setBackground(MAU_NEN_THANH);
+        setPreferredSize(new Dimension(100, CHIEU_CAO_THANH));
+        setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, VIEN_TREN));
 
         NguoiDungPhien s = NguoiDungPhien.getInstance();
-        String facilityName = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current().upperFacilityName();
-        String facilityText = facilityName;
-        String stationText = s.getStationId() != null ? s.getStationId() : "";
+        String tenCoSo = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current().upperFacilityName();
+        String vanBanCoSo = tenCoSo;
+        String vanBanTram = s.getStationId() != null ? s.getStationId() : "";
 
         int x = 0;
 
         // 1. Đã đăng ký (Chữ xanh đậm căn giữa)
-        addCell(x++, createFixedTextCell("Đã đăng ký", COLOR_BLUE_TEXT, 96, null), 0);
+        addCell(x++, createFixedTextCell("Đã đăng ký", VAN_BAN_MAU_XANH_DUONG, 96, null), 0);
 
         // 2. [EHC] - Phần mềm... (Có icon EHC vuông xanh-cam bên trái)
-        addCell(x++, createFixedIconCell(new EhcMiniIcon(), "[JTuongTech] - Phần mềm...", COLOR_DARK_TEXT, 148, null, true), 0);
+        addCell(x++, createFixedIconCell(new EhcMiniIcon(), "[JTuongTech] - Phần mềm...", MAU_CHU_DAM, 148, null, true), 0);
 
         // 3. Tên phòng khám / cơ sở (Ô duy nhất co giãn linh hoạt theo chiều ngang màn hình)
-        JLabel lblFacility = new JLabel(facilityText, SwingConstants.CENTER);
-        lblFacility.setFont(UngDungPhongChu.SMALL);
-        lblFacility.setForeground(COLOR_DARK_TEXT);
-        lblFacility.setToolTipText(facilityText);
-        JComponent facilityCell = wrapCell(lblFacility, 220, 80, null, true);
-        addCell(x++, facilityCell, 1.0);
+        JLabel lblDungChungTrangThaiThanhDesktopCoSo = new JLabel(vanBanCoSo, SwingConstants.CENTER);
+        lblDungChungTrangThaiThanhDesktopCoSo.setFont(UngDungPhongChu.NHO);
+        lblDungChungTrangThaiThanhDesktopCoSo.setForeground(MAU_CHU_DAM);
+        lblDungChungTrangThaiThanhDesktopCoSo.setToolTipText(vanBanCoSo);
+        JComponent cmpDungChungTrangThaiThanhDesktopCoSoO = wrapCell(lblDungChungTrangThaiThanhDesktopCoSo, 220, 80, null, true);
+        addCell(x++, cmpDungChungTrangThaiThanhDesktopCoSoO, 1.0);
 
         // 4. Số thu: duongng test (Chữ xanh đậm)
-        addCell(x++, createFixedTextCell("Số thu: " + stationText, COLOR_BLUE_TEXT, 142, null), 0);
+        addCell(x++, createFixedTextCell("Số thu: " + vanBanTram, VAN_BAN_MAU_XANH_DUONG, 142, null), 0);
 
         // 5. DB: SHIHh VN (Chữ xanh đậm)
-        addCell(x++, createFixedTextCell("DB: SHIHh VN", COLOR_BLUE_TEXT, 108, null), 0);
+        addCell(x++, createFixedTextCell("DB: SHIHh VN", VAN_BAN_MAU_XANH_DUONG, 108, null), 0);
 
         // 6. VN (Chữ xanh đậm)
-        addCell(x++, createFixedTextCell("VN", COLOR_BLUE_TEXT, 32, null), 0);
+        addCell(x++, createFixedTextCell("VN", VAN_BAN_MAU_XANH_DUONG, 32, null), 0);
 
         // 7. Đồng hồ thời gian thực (Chữ đen)
-        lblClock.setFont(UngDungPhongChu.SMALL);
-        lblClock.setForeground(COLOR_DARK_TEXT);
+        lblDungChungTrangThaiThanhDesktopDongHo.setFont(UngDungPhongChu.NHO);
+        lblDungChungTrangThaiThanhDesktopDongHo.setForeground(MAU_CHU_DAM);
         updateClock();
-        addCell(x++, wrapCell(lblClock, 162, 162, null, true), 0);
+        addCell(x++, wrapCell(lblDungChungTrangThaiThanhDesktopDongHo, 162, 162, null, true), 0);
 
         // 8. Thông báo (0) (Nền vàng nhạt, icon xanh, chữ xanh)
-        addCell(x++, createFixedIconCell(new NotifyMiniIcon(), "Thông báo (0)", COLOR_BLUE_TEXT, 118, BG_NOTIFY, true), 0);
+        addCell(x++, createFixedIconCell(new NotifyMiniIcon(), "Thông báo (0)", VAN_BAN_MAU_XANH_DUONG, 118, MAU_NEN_THONG_BAO, true), 0);
 
         // 9. Trợ giúp (Icon mic xám + chữ đen, không có vạch ngăn phải cùng)
-        addCell(x, createFixedIconCell(new MicMiniIcon(), "Trợ giúp", COLOR_DARK_TEXT, 80, null, false), 0);
+        addCell(x, createFixedIconCell(new MicMiniIcon(), "Trợ giúp", MAU_CHU_DAM, 80, null, false), 0);
 
         new Timer(1000, e -> updateClock()).start();
     }
 
     // Thêm ô
-    private void addCell(int x, JComponent cell, double weightX) {
+    private void addCell(int x, JComponent cmpDungChungTrangThaiThanhDesktopThanhPhan, double weightX) {
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = x;
         c.gridy = 0;
         c.weightx = weightX;
         c.weighty = 1.0;
         c.fill = GridBagConstraints.BOTH;
-        add(cell, c);
+        add(cmpDungChungTrangThaiThanhDesktopThanhPhan, c);
     }
 
     // Tạo fixed nội dung chữ ô
     private JComponent createFixedTextCell(String text, Color textColor, int width, Color bgColor) {
-        JLabel lbl = new JLabel(text, SwingConstants.CENTER);
-        lbl.setFont(UngDungPhongChu.SMALL);
-        lbl.setForeground(textColor);
-        lbl.setToolTipText(text);
-        return wrapCell(lbl, width, width, bgColor, true);
+        JLabel lblDungChungTrangThaiThanhDesktopThongTin = new JLabel(text, SwingConstants.CENTER);
+        lblDungChungTrangThaiThanhDesktopThongTin.setFont(UngDungPhongChu.NHO);
+        lblDungChungTrangThaiThanhDesktopThongTin.setForeground(textColor);
+        lblDungChungTrangThaiThanhDesktopThongTin.setToolTipText(text);
+        return wrapCell(lblDungChungTrangThaiThanhDesktopThongTin, width, width, bgColor, true);
     }
 
     // Tạo fixed biểu tượng ô
     private JComponent createFixedIconCell(Icon icon, String text, Color textColor, int width, Color bgColor, boolean rightBorder) {
-        JLabel lbl = new JLabel(text, icon, SwingConstants.CENTER);
-        lbl.setIconTextGap(5);
-        lbl.setFont(UngDungPhongChu.SMALL);
-        lbl.setForeground(textColor);
-        lbl.setToolTipText(text);
-        return wrapCell(lbl, width, width, bgColor, rightBorder);
+        JLabel lblDungChungTrangThaiThanhDesktopThongTin2 = new JLabel(text, icon, SwingConstants.CENTER);
+        lblDungChungTrangThaiThanhDesktopThongTin2.setIconTextGap(5);
+        lblDungChungTrangThaiThanhDesktopThongTin2.setFont(UngDungPhongChu.NHO);
+        lblDungChungTrangThaiThanhDesktopThongTin2.setForeground(textColor);
+        lblDungChungTrangThaiThanhDesktopThongTin2.setToolTipText(text);
+        return wrapCell(lblDungChungTrangThaiThanhDesktopThongTin2, width, width, bgColor, rightBorder);
     }
 
     // Bọc giao diện ô
-    private JComponent wrapCell(JComponent content, int prefWidth, int minWidth, Color bgColor, boolean rightBorder) {
-        JPanel p = new JPanel(new BorderLayout());
+    private JComponent wrapCell(JComponent cmpDungChungTrangThaiThanhDesktopNoiDung, int prefWidth, int minWidth, Color bgColor, boolean rightBorder) {
+        JPanel pnlDungChungTrangThaiThanhDesktopKhung = new JPanel(new BorderLayout());
         if (bgColor != null) {
-            p.setOpaque(true);
-            p.setBackground(bgColor);
+            pnlDungChungTrangThaiThanhDesktopKhung.setOpaque(true);
+            pnlDungChungTrangThaiThanhDesktopKhung.setBackground(bgColor);
         } else {
-            p.setOpaque(false);
+            pnlDungChungTrangThaiThanhDesktopKhung.setOpaque(false);
         }
 
         if (rightBorder) {
-            p.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 0, 1, SEPARATOR),
+            pnlDungChungTrangThaiThanhDesktopKhung.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 0, 1, DAU_PHAN_CACH),
                     BorderFactory.createEmptyBorder(0, 5, 0, 5)
             ));
         } else {
-            p.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 5));
+            pnlDungChungTrangThaiThanhDesktopKhung.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 5));
         }
 
-        p.add(content, BorderLayout.CENTER);
-        int naturalW = content.getPreferredSize().width + 16;
-        int w = prefWidth == minWidth ? Math.max(prefWidth, naturalW) : prefWidth;
+        pnlDungChungTrangThaiThanhDesktopKhung.add(cmpDungChungTrangThaiThanhDesktopNoiDung, BorderLayout.CENTER);
+        int chieuRongTuNhien = cmpDungChungTrangThaiThanhDesktopNoiDung.getPreferredSize().width + 16;
+        int w = prefWidth == minWidth ? Math.max(prefWidth, chieuRongTuNhien) : prefWidth;
         int mw = prefWidth == minWidth ? w : minWidth;
-        p.setPreferredSize(new Dimension(w, BAR_HEIGHT));
-        p.setMinimumSize(new Dimension(mw, BAR_HEIGHT));
-        return p;
+        pnlDungChungTrangThaiThanhDesktopKhung.setPreferredSize(new Dimension(w, CHIEU_CAO_THANH));
+        pnlDungChungTrangThaiThanhDesktopKhung.setMinimumSize(new Dimension(mw, CHIEU_CAO_THANH));
+        return pnlDungChungTrangThaiThanhDesktopKhung;
     }
 
     // Cập nhật đồng hồ
     private void updateClock() {
-        LocalDateTime now = LocalDateTime.now();
-        String thu = now.getDayOfWeek() == DayOfWeek.SUNDAY
+        LocalDateTime hienTai = LocalDateTime.now();
+        String thu = hienTai.getDayOfWeek() == DayOfWeek.SUNDAY
                 ? "CN"
-                : "Thứ " + (now.getDayOfWeek().getValue() + 1);
-        lblClock.setText(thu + ", " + now.format(DATE_TIME));
+                : "Thứ " + (hienTai.getDayOfWeek().getValue() + 1);
+        lblDungChungTrangThaiThanhDesktopDongHo.setText(thu + ", " + hienTai.format(NGAY_GIO));
     }
 
     /** Icon vuông xanh-cam của EHC ở ô thứ 2 */

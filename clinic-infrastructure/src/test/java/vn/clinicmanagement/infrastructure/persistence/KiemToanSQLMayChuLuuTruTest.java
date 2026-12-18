@@ -17,19 +17,19 @@ import vn.clinicmanagement.infrastructure.persistence.facility.PhongKhamReposito
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenYeuCau;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
-import vn.clinicmanagement.application.reception.BenhNhanSearchMatHang;
-import vn.clinicmanagement.application.reception.TiepDonHangDoiMatHang;
+import vn.clinicmanagement.application.reception.search.BenhNhanSearchMatHang;
+import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
-import vn.clinicmanagement.application.reception.DangKyBienNhan;
+import vn.clinicmanagement.application.reception.register.DangKyBienNhan;
 import vn.clinicmanagement.application.reception.search.SearchBenhNhanHandler;
 import vn.clinicmanagement.application.reception.search.SearchBenhNhanQuery;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
@@ -76,12 +76,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KiemToanSQLMayChuLuuTruTest {
 
-    private static final Pattern DATABASE_NAME_PATTERN = Pattern.compile("clinic_test_[A-Za-z0-9_]+");
-    private static final Pattern DATABASE_OPTION_PATTERN =
+    private static final Pattern TEN_CSDL_MAU = Pattern.compile("clinic_test_[A-Za-z0-9_]+");
+    private static final Pattern CSDL_TUY_CHON_MAU =
             Pattern.compile("(?i);\\s*(?:databaseName|database)\\s*=[^;]*");
-    private static final Pattern EMBEDDED_CREDENTIAL_PATTERN =
+    private static final Pattern NHUNG_THONG_TIN_XAC_THUC_MAU =
             Pattern.compile("(?i);\\s*(?:user|username|" + "pass" + "word)\\s*=");
-    private static final String TEMPORARY_REJECT_TRIGGER = "TR_NhatKyHeThong_RejectSyntheticPatientCreated";
+    private static final String TAM_TU_CHOI_KICH_HOAT = "TR_NhatKyHeThong_RejectSyntheticPatientCreated";
 
     @Test
     void verifiesV6AppendOnlyAndRollsBackSyntheticReceptionRegistrationWhenPatientCreatedAuditInsertIsRejected()
@@ -91,18 +91,18 @@ class KiemToanSQLMayChuLuuTruTest {
                 "Set clinic.sqlserver.audit.enabled=true or clinic.test.sqlserver=true to opt in"
         );
 
-        String databaseName = resolveDatabaseName();
+        String tenCsdl = resolveDatabaseName();
         Assumptions.assumeTrue(
-                databaseName != null && DATABASE_NAME_PATTERN.matcher(databaseName).matches(),
+                tenCsdl != null && TEN_CSDL_MAU.matcher(tenCsdl).matches(),
                 "Set clinic.sqlserver.test.database or clinic.test.sqlserver.databaseName to a clinic_test_* database"
         );
 
-        configureSyntheticDatabase(databaseName);
+        configureSyntheticDatabase(tenCsdl);
 
-        try (Connection connection = SqlConnection.getConnection()) {
+        try (Connection ketNoi = SqlConnection.getConnection()) {
             assertEquals(
-                    databaseName,
-                    queryString(connection, "SELECT DB_NAME()"),
+                    tenCsdl,
+                    queryString(ketNoi, "SELECT DB_NAME()"),
                     "The SQL Server connection must select only the explicitly named clinic_test_* database"
             );
         } catch (SQLException exception) {
@@ -115,183 +115,183 @@ class KiemToanSQLMayChuLuuTruTest {
             throw new AssertionError("DatabaseMigrationRunner reported a migration failure");
         }
 
-        try (Connection connection = SqlConnection.getConnection()) {
-            assertMigrationAndAppendOnlyBehavior(connection);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            assertMigrationAndAppendOnlyBehavior(ketNoi);
         } catch (SQLException exception) {
             throw new AssertionError(
                     "Could not verify V6 append-only migration behavior; connection details were suppressed"
             );
         }
 
-        String generatedSuffix = Long.toString(ThreadLocalRandom.current().nextLong(10_000_000L, 100_000_000L));
-        String syntheticCccd = "0000" + generatedSuffix;
-        String syntheticPhone = "09" + generatedSuffix;
-        String syntheticCardNumber = "SYNTH" + generatedSuffix;
-        LocalDate today = LocalDate.now();
+        String daTaoHauTo = Long.toString(ThreadLocalRandom.current().nextLong(10_000_000L, 100_000_000L));
+        String tongHopCccd = "0000" + daTaoHauTo;
+        String tongHopSoDienThoai = "09" + daTaoHauTo;
+        String soTongHopThe = "SYNTH" + daTaoHauTo;
+        LocalDate homNay = LocalDate.now();
 
-        ReceptionServices services = ReceptionServices.create();
-        PhongKham room = services.rooms().getActiveRooms().stream().findFirst()
+        ReceptionServices cacDichVu = ReceptionServices.create();
+        PhongKham phong = cacDichVu.rooms().getActiveRooms().stream().findFirst()
                 .orElseThrow(() -> new AssertionError("No active seeded clinic room is available"));
-        int serviceId;
-        try (Connection connection = SqlConnection.getConnection()) {
-            serviceId = queryInt(connection, """
+        int maDichVu;
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            maDichVu = queryInt(ketNoi, """
                     SELECT MIN(id) FROM dbo.DanhMucDichVu
                     WHERE loaiDichVu IN ('KHAM','KHAM_BENH') AND hoatDong=1 AND isDeleted=0
                     """);
         }
-        assertTrue(serviceId > 0, "A seeded consultation service is required");
-        AuthorizationFixture actor = resolveSyntheticActor(room);
-        PhanQuyenNguCanh authorizationContext = actor.authorizationContext();
-        KiemToanTacNhanNguCanh actorContext = actor.auditActorContext();
-        services.authorizationContext().set(actor);
+        assertTrue(maDichVu > 0, "A seeded consultation service is required");
+        AuthorizationFixture nguoiThucHien = resolveSyntheticActor(phong);
+        PhanQuyenNguCanh phanQuyenNguCanh = nguoiThucHien.authorizationContext();
+        KiemToanTacNhanNguCanh nguoiThucHienNguCanh = nguoiThucHien.auditActorContext();
+        cacDichVu.authorizationContext().set(nguoiThucHien);
 
         assertTrue(
-                services.authorization().evaluate(new PhanQuyenYeuCau(
-                        authorizationContext, "PATIENT", HanhDongQuyen.TAO,
-                        actorContext.facilityId(), actorContext.departmentId())).allowed(),
+                cacDichVu.authorization().evaluate(new PhanQuyenYeuCau(
+                        phanQuyenNguCanh, "PATIENT", HanhDongQuyen.TAO,
+                        nguoiThucHienNguCanh.idCoSo(), nguoiThucHienNguCanh.idKhoa())).duocPhep(),
                 "Synthetic reception actor must be allowed by persisted HeThongRepository grants before trigger installation"
         );
 
-        BenhNhan patient = new BenhNhan();
-        patient.setHo("Synthetic");
-        patient.setTen("AuditRollback" + generatedSuffix);
-        patient.setNgaySinh(LocalDate.of(1990, 1, 2));
-        patient.setGioiTinh(GioiTinh.M);
-        patient.setDienThoai(syntheticPhone);
-        patient.setSoCCCD(syntheticCccd);
-        patient.setDiaChi("Synthetic audit rollback address");
-        patient.setCreatedBy(actorContext.employeeId());
+        BenhNhan benhNhan = new BenhNhan();
+        benhNhan.setHo("Synthetic");
+        benhNhan.setTen("AuditRollback" + daTaoHauTo);
+        benhNhan.setNgaySinh(LocalDate.of(1990, 1, 2));
+        benhNhan.setGioiTinh(GioiTinh.M);
+        benhNhan.setDienThoai(tongHopSoDienThoai);
+        benhNhan.setSoCCCD(tongHopCccd);
+        benhNhan.setDiaChi("Synthetic audit rollback address");
+        benhNhan.setCreatedBy(nguoiThucHienNguCanh.idNhanVien());
 
-        BaoHiem insurance = new BaoHiem();
-        insurance.setLoaiBaoHiem(LoaiBaoHiem.BHYT);
-        insurance.setSoBaoHiem(syntheticCardNumber);
-        insurance.setNgayBatDau(today.minusDays(1));
-        insurance.setNgayHetHan(today.plusYears(1));
-        insurance.setMucHuong(80);
-        insurance.setCreatedBy(actorContext.employeeId());
+        BaoHiem baoHiem = new BaoHiem();
+        baoHiem.setLoaiBaoHiem(LoaiBaoHiem.BHYT);
+        baoHiem.setSoBaoHiem(soTongHopThe);
+        baoHiem.setNgayBatDau(homNay.minusDays(1));
+        baoHiem.setNgayHetHan(homNay.plusYears(1));
+        baoHiem.setMucHuong(80);
+        baoHiem.setCreatedBy(nguoiThucHienNguCanh.idNhanVien());
 
-        Integer generatedPatientIdBeforeRollback;
-        boolean triggerInstalled = false;
+        Integer daTaoMaBenhNhanTruocHoanTac;
+        boolean kichHoatDaCai = false;
         try {
-            installTemporaryPatientCreatedRejectTrigger(actorContext.correlationId());
-            triggerInstalled = true;
+            installTemporaryPatientCreatedRejectTrigger(nguoiThucHienNguCanh.maTuongQuan());
+            kichHoatDaCai = true;
 
-            KetQua<DangKyBienNhan> registrationResult = services.registerPatient().handle(
+            KetQua<DangKyBienNhan> ketQuaDangKy = cacDichVu.registerPatient().handle(
                     new RegisterBenhNhanCommand(
-                            patient,
-                            insurance,
-                            room.getId(),
-                            serviceId,
+                            benhNhan,
+                            baoHiem,
+                            phong.getId(),
+                            maDichVu,
                             "WALK_IN",
                             "Synthetic audit rollback test",
                             DoiTuongKham.BHYT,
                             false,
-                            actorContext.employeeId(),
-                            authorizationContext,
-                            actorContext
+                            nguoiThucHienNguCanh.idNhanVien(),
+                            phanQuyenNguCanh,
+                            nguoiThucHienNguCanh
                     )
             );
 
             assertTrue(
-                    registrationResult.isFailure(),
+                    ketQuaDangKy.isFailure(),
                     "Reception registration must fail when PATIENT_CREATED audit insert is rejected"
             );
             assertEquals(
                     "PATIENT_REGISTRATION_FAILED",
-                    registrationResult.getError().orElseThrow().code(),
+                    ketQuaDangKy.getError().orElseThrow().ma(),
                     "Rejected audit insert must surface the safe registration failure code"
             );
-            String errorMessage = registrationResult.getError().orElseThrow().message();
-            assertFalse(errorMessage.contains(syntheticCccd), "Failure message must not expose CCCD");
-            assertFalse(errorMessage.contains(syntheticCardNumber), "Failure message must not expose BHYT");
+            String thongBaoLoi = ketQuaDangKy.getError().orElseThrow().thongDiep();
+            assertFalse(thongBaoLoi.contains(tongHopCccd), "Failure message must not expose CCCD");
+            assertFalse(thongBaoLoi.contains(soTongHopThe), "Failure message must not expose BHYT");
             assertFalse(
-                    errorMessage.contains("Synthetic audit rollback test"),
+                    thongBaoLoi.contains("Synthetic audit rollback test"),
                     "Failure message must not expose free-text reason"
             );
 
-            generatedPatientIdBeforeRollback = patient.getId();
+            daTaoMaBenhNhanTruocHoanTac = benhNhan.getId();
             assertNotNull(
-                    generatedPatientIdBeforeRollback,
+                    daTaoMaBenhNhanTruocHoanTac,
                     "Patient insert must assign a synthetic ID before the PATIENT_CREATED audit insert is rejected"
             );
             assertTrue(
-                    generatedPatientIdBeforeRollback > 0,
+                    daTaoMaBenhNhanTruocHoanTac > 0,
                     "Generated patient ID prior to transaction rollback must be positive"
             );
 
-            try (Connection connection = SqlConnection.getConnection()) {
+            try (Connection ketNoi = SqlConnection.getConnection()) {
                 assertEquals(
                         0,
                         queryCountByIntOrString(
-                                connection,
+                                ketNoi,
                                 "SELECT COUNT(*) FROM BenhNhan WHERE id = ? OR soCCCD = ?",
-                                generatedPatientIdBeforeRollback,
-                                syntheticCccd
+                                daTaoMaBenhNhanTruocHoanTac,
+                                tongHopCccd
                         ),
                         "Patient row must be rolled back when PATIENT_CREATED audit insert fails"
                 );
                 assertEquals(
                         0,
                         queryCountByIntOrString(
-                                connection,
+                                ketNoi,
                                 "SELECT COUNT(*) FROM BaoHiem WHERE maBenhNhan = ? OR soBaoHiem = ?",
-                                generatedPatientIdBeforeRollback,
-                                syntheticCardNumber
+                                daTaoMaBenhNhanTruocHoanTac,
+                                soTongHopThe
                         ),
                         "Insurance row must remain absent when PATIENT_CREATED audit insert fails"
                 );
                 assertEquals(
                         0,
                         queryCountByInt(
-                                connection,
+                                ketNoi,
                                 "SELECT COUNT(*) FROM LuotKham WHERE maBenhNhan = ?",
-                                generatedPatientIdBeforeRollback
+                                daTaoMaBenhNhanTruocHoanTac
                         ),
                         "Visit row must remain absent when PATIENT_CREATED audit insert fails"
                 );
                 assertEquals(
                         0,
                         queryCountByString(
-                                connection,
+                                ketNoi,
                                 "SELECT COUNT(*) FROM NhatKyHeThong WHERE correlationId = ?",
-                                actorContext.correlationId().toString()
+                                nguoiThucHienNguCanh.maTuongQuan().toString()
                         ),
                         "Rejected PATIENT_CREATED audit row must not persist"
                 );
             }
 
-            List<BenhNhanSearchMatHang> matches = services.searchPatients()
-                    .handle(new SearchBenhNhanQuery(syntheticCccd, authorizationContext, actorContext))
+            List<BenhNhanSearchMatHang> matches = cacDichVu.searchPatients()
+                    .handle(new SearchBenhNhanQuery(tongHopCccd, phanQuyenNguCanh, nguoiThucHienNguCanh))
                     .valueOrThrow();
             assertTrue(matches.isEmpty(), "Rolled-back synthetic patient must not appear in reception search");
 
-            List<TiepDonHangDoiMatHang> queue = services.getQueue()
-                    .handle(new GetTiepDonHangDoiQuery(today, authorizationContext, actorContext))
+            List<TiepDonHangDoiMatHang> hangDoi = cacDichVu.getQueue()
+                    .handle(new GetTiepDonHangDoiQuery(homNay, phanQuyenNguCanh, nguoiThucHienNguCanh))
                     .valueOrThrow()
-                    .queue();
+                    .hangDoi();
             assertFalse(
-                    queue.stream().anyMatch(item -> item.patientId() == generatedPatientIdBeforeRollback),
+                    hangDoi.stream().anyMatch(item -> item.idBenhNhan() == daTaoMaBenhNhanTruocHoanTac),
                     "Rolled-back synthetic registration must not appear in the reception queue"
             );
-            try (Connection connection = SqlConnection.getConnection()) {
-                assertEquals(1, querySuccessfulAuditCount(connection, "PATIENT_SEARCH", actorContext.correlationId()),
+            try (Connection ketNoi = SqlConnection.getConnection()) {
+                assertEquals(1, querySuccessfulAuditCount(ketNoi, "PATIENT_SEARCH", nguoiThucHienNguCanh.maTuongQuan()),
                         "Protected patient search must persist its successful read audit");
-                assertEquals(1, querySuccessfulAuditCount(connection, "PATIENT_VIEW", actorContext.correlationId()),
+                assertEquals(1, querySuccessfulAuditCount(ketNoi, "PATIENT_VIEW", nguoiThucHienNguCanh.maTuongQuan()),
                         "Protected reception queue read must persist its successful read audit");
             }
         } finally {
-            if (triggerInstalled) {
+            if (kichHoatDaCai) {
                 dropTemporaryPatientCreatedRejectTrigger();
             }
         }
 
-        try (Connection connection = SqlConnection.getConnection()) {
+        try (Connection ketNoi = SqlConnection.getConnection()) {
             assertEquals(
                     0,
                     queryCountByString(
-                            connection,
+                            ketNoi,
                             "SELECT COUNT(*) FROM sys.triggers WHERE name = ?",
-                            TEMPORARY_REJECT_TRIGGER
+                            TAM_TU_CHOI_KICH_HOAT
                     ),
                     "Temporary rejecting trigger must be removed in finally"
             );
@@ -305,41 +305,41 @@ class KiemToanSQLMayChuLuuTruTest {
     }
 
     private static String resolveDatabaseName() {
-        for (String key : List.of(
+        for (String khoa : List.of(
                 "clinic.sqlserver.test.database",
                 "clinic.test.sqlserver.databaseName",
                 "clinic.sqlserver.audit.database")) {
-            String value = System.getProperty(key);
-            if (value != null && !value.isBlank()) {
-                return value.trim();
+            String giaTri = System.getProperty(khoa);
+            if (giaTri != null && !giaTri.isBlank()) {
+                return giaTri.trim();
             }
         }
         return null;
     }
 
     private static void configureSyntheticDatabase(String databaseName) {
-        if (databaseName == null || !DATABASE_NAME_PATTERN.matcher(databaseName).matches()) {
+        if (databaseName == null || !TEN_CSDL_MAU.matcher(databaseName).matches()) {
             throw new IllegalArgumentException(
                     "SQL Server test database must match clinic_test_[A-Za-z0-9_]+"
             );
         }
-        Properties properties = loadLocalProperties();
-        String baseUrl = requiredProperty(properties, "db.url").trim();
-        String username = requiredProperty(properties, "db.username").trim();
-        String credentialValue = requiredProperty(properties, "db." + "password");
-        String selectedUrl = selectDatabase(baseUrl, databaseName);
+        Properties cacThuocTinh = loadLocalProperties();
+        String urlCoSo = requiredProperty(cacThuocTinh, "db.url").trim();
+        String tenNguoiDung = requiredProperty(cacThuocTinh, "db.username").trim();
+        String giaTriThongTinXacThuc = requiredProperty(cacThuocTinh, "db." + "password");
+        String urlDaChon = selectDatabase(urlCoSo, databaseName);
 
         SqlConnection.setConnectionString("");
-        SqlConnection.configure(selectedUrl, username, credentialValue);
+        SqlConnection.configure(urlDaChon, tenNguoiDung, giaTriThongTinXacThuc);
     }
 
     private static Properties loadLocalProperties() {
-        Properties properties = new Properties();
-        try (InputStream classpathInput = KiemToanSQLMayChuLuuTruTest.class.getClassLoader()
+        Properties cacThuocTinh = new Properties();
+        try (InputStream duongDanLopDauVao = KiemToanSQLMayChuLuuTruTest.class.getClassLoader()
                 .getResourceAsStream("db.properties")) {
-            if (classpathInput != null) {
-                properties.load(classpathInput);
-                return properties;
+            if (duongDanLopDauVao != null) {
+                cacThuocTinh.load(duongDanLopDauVao);
+                return cacThuocTinh;
             }
         } catch (IOException exception) {
             throw new AssertionError(
@@ -347,13 +347,13 @@ class KiemToanSQLMayChuLuuTruTest {
             );
         }
 
-        for (Path candidate : List.of(
+        for (Path ungVien : List.of(
                 Path.of("src", "main", "resources", "db.properties"),
                 Path.of("clinic-infrastructure", "src", "main", "resources", "db.properties"))) {
-            if (Files.isRegularFile(candidate)) {
-                try (InputStream fileInput = Files.newInputStream(candidate)) {
-                    properties.load(fileInput);
-                    return properties;
+            if (Files.isRegularFile(ungVien)) {
+                try (InputStream tepDauVao = Files.newInputStream(ungVien)) {
+                    cacThuocTinh.load(tepDauVao);
+                    return cacThuocTinh;
                 } catch (IOException exception) {
                     throw new AssertionError(
                             "Could not load the ignored local SQL Server configuration after opt-in"
@@ -367,42 +367,42 @@ class KiemToanSQLMayChuLuuTruTest {
     }
 
     private static String requiredProperty(Properties properties, String name) {
-        String value = properties.getProperty(name);
-        if (value == null || value.isBlank()) {
+        String giaTri = properties.getProperty(name);
+        if (giaTri == null || giaTri.isBlank()) {
             throw new IllegalStateException("The ignored local SQL Server configuration is incomplete");
         }
-        return value;
+        return giaTri;
     }
 
     private static String selectDatabase(String baseUrl, String databaseName) {
         if (!baseUrl.toLowerCase(Locale.ROOT).startsWith("jdbc:sqlserver:")
-                || EMBEDDED_CREDENTIAL_PATTERN.matcher(baseUrl).find()) {
+                || NHUNG_THONG_TIN_XAC_THUC_MAU.matcher(baseUrl).find()) {
             throw new IllegalArgumentException(
                     "db.url must be a SQL Server URL without embedded credentials"
             );
         }
-        String serverUrl = DATABASE_OPTION_PATTERN.matcher(baseUrl).replaceAll("")
+        String urlMayChu = CSDL_TUY_CHON_MAU.matcher(baseUrl).replaceAll("")
                 .replaceFirst(";+$", "");
-        return serverUrl + ";databaseName=" + databaseName;
+        return urlMayChu + ";databaseName=" + databaseName;
     }
 
     private static boolean runMigrationsWithoutConsoleOutput() {
-        PrintStream originalOut = System.out;
-        PrintStream originalErr = System.err;
-        try (PrintStream suppressed = new PrintStream(OutputStream.nullOutputStream(), true, StandardCharsets.UTF_8)) {
-            System.setOut(suppressed);
-            System.setErr(suppressed);
+        PrintStream dauRaGoc = System.out;
+        PrintStream banGocLoi = System.err;
+        try (PrintStream biBoQua = new PrintStream(OutputStream.nullOutputStream(), true, StandardCharsets.UTF_8)) {
+            System.setOut(biBoQua);
+            System.setErr(biBoQua);
             try {
                 return CoSoDuLieuDiCuChay.runMigrations();
             } finally {
-                System.setOut(originalOut);
-                System.setErr(originalErr);
+                System.setOut(dauRaGoc);
+                System.setErr(banGocLoi);
             }
         }
     }
 
     private static void assertMigrationAndAppendOnlyBehavior(Connection connection) throws SQLException {
-        List<String> requiredMigrations = List.of(
+        List<String> batBuocCacDiCu = List.of(
                         "V1__Initial_Clinic_Schema.sql",
                         "V2__Seed_Initial_Data.sql",
                         "V3__Repair_Demo_Account_Passwords.sql",
@@ -413,7 +413,7 @@ class KiemToanSQLMayChuLuuTruTest {
                         "V8__Seed_Approved_Permission_Grants.sql",
                         "V9__Enforce_Active_Patient_Facility_Uniqueness.sql"
                 );
-        assertTrue(queryMigrationRecords(connection).containsAll(requiredMigrations),
+        assertTrue(queryMigrationRecords(connection).containsAll(batBuocCacDiCu),
                 "All V1-V9 migrations must be recorded as successful");
         assertEquals(
                 0,
@@ -499,34 +499,34 @@ class KiemToanSQLMayChuLuuTruTest {
                 "Each append-only trigger must reject both UPDATE and DELETE"
         );
 
-        int auditId;
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(
+        int maKiemToan;
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery(
                      "INSERT INTO NhatKyHeThong (maNhanVien, hanhDong, chiTiet) "
                              + "OUTPUT INSERTED.id VALUES (NULL, 'SYNTHETIC_APPEND_ONLY_TEST', 'synthetic payload')")) {
-            if (!resultSet.next()) {
+            if (!ketQuaTruyVan.next()) {
                 throw new SQLException("Synthetic audit insert returned no identity");
             }
-            auditId = resultSet.getInt(1);
+            maKiemToan = ketQuaTruyVan.getInt(1);
         }
 
-        try (Statement statement = connection.createStatement()) {
+        try (Statement cauLenh = connection.createStatement()) {
             assertThrows(
                     SQLException.class,
-                    () -> statement.executeUpdate(
-                            "UPDATE NhatKyHeThong SET chiTiet = 'tampered synthetic payload' WHERE id = " + auditId
+                    () -> cauLenh.executeUpdate(
+                            "UPDATE NhatKyHeThong SET chiTiet = 'tampered synthetic payload' WHERE id = " + maKiemToan
                     )
             );
             assertThrows(
                     SQLException.class,
-                    () -> statement.executeUpdate(
-                            "UPDATE NhatKyHeThong SET isDeleted = 1, deletedAt = SYSDATETIME() WHERE id = " + auditId
+                    () -> cauLenh.executeUpdate(
+                            "UPDATE NhatKyHeThong SET isDeleted = 1, deletedAt = SYSDATETIME() WHERE id = " + maKiemToan
                     )
             );
             assertThrows(
                     SQLException.class,
-                    () -> statement.executeUpdate(
-                            "DELETE FROM NhatKyHeThong WHERE id = " + auditId
+                    () -> cauLenh.executeUpdate(
+                            "DELETE FROM NhatKyHeThong WHERE id = " + maKiemToan
                     )
             );
         }
@@ -536,7 +536,7 @@ class KiemToanSQLMayChuLuuTruTest {
                 queryCountByInt(
                         connection,
                         "SELECT COUNT(*) FROM NhatKyHeThong WHERE id = ? AND chiTiet = 'synthetic payload' AND isDeleted = 0",
-                        auditId
+                        maKiemToan
                 ),
                 "Append-only trigger must preserve the stored synthetic audit row after rejected UPDATE and DELETE"
         );
@@ -544,26 +544,26 @@ class KiemToanSQLMayChuLuuTruTest {
 
     private static AuthorizationFixture resolveSyntheticActor(PhongKham room)
             throws SQLException {
-        int facilityId = room.getKhoa().getCoSo().getId();
-        int departmentId = room.getKhoa().getId();
-        try (Connection connection = SqlConnection.getConnection()) {
-            int employeeId = queryInt(
-                    connection,
+        int maCoSo2 = room.getKhoa().getCoSo().getId();
+        int maKhoa2 = room.getKhoa().getId();
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            int maNhanVien2 = queryInt(
+                    ketNoi,
                     "SELECT TOP 1 id FROM NhanVien WHERE hoatDong = 1 AND isDeleted = 0 ORDER BY id"
             );
-            int roleId = queryInt(
-                    connection,
+            int maVaiTro2 = queryInt(
+                    ketNoi,
                     "SELECT id FROM VaiTro WHERE isDeleted = 0 AND tenVaiTro = N'RECEPTIONIST'"
             );
-            UUID sessionId = UUID.randomUUID();
-            UUID correlationId = UUID.randomUUID();
-            PhanQuyenNguCanh authorizationContext = new PhanQuyenNguCanh(
-                    employeeId, roleId, "RECEPTIONIST", facilityId, departmentId, sessionId);
-            KiemToanTacNhanNguCanh auditActorContext = new KiemToanTacNhanNguCanh(
-                    employeeId, roleId, "RECEPTIONIST", facilityId, departmentId,
-                    "synthetic-workstation", correlationId);
-            return new AuthorizationFixture(authorizationContext, auditActorContext,
-                    sessionId, employeeId, roleId, facilityId, departmentId);
+            UUID maPhien = UUID.randomUUID();
+            UUID maLienKet = UUID.randomUUID();
+            PhanQuyenNguCanh phanQuyenNguCanh = new PhanQuyenNguCanh(
+                    maNhanVien2, maVaiTro2, "RECEPTIONIST", maCoSo2, maKhoa2, maPhien);
+            KiemToanTacNhanNguCanh kiemToanNguoiThucHienNguCanh = new KiemToanTacNhanNguCanh(
+                    maNhanVien2, maVaiTro2, "RECEPTIONIST", maCoSo2, maKhoa2,
+                    "synthetic-workstation", maLienKet);
+            return new AuthorizationFixture(phanQuyenNguCanh, kiemToanNguoiThucHienNguCanh,
+                    maPhien, maNhanVien2, maVaiTro2, maCoSo2, maKhoa2);
         }
     }
 
@@ -571,28 +571,28 @@ class KiemToanSQLMayChuLuuTruTest {
             throws SQLException {
         String sql = "SELECT COUNT(*) FROM NhatKyHeThong WHERE hanhDong = ? AND correlationId = ? "
                 + "AND ketQua = 'SUCCESS' AND isDeleted = 0";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, action);
-            statement.setString(2, correlationId.toString());
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (!resultSet.next()) throw new SQLException("Audit count query returned no result");
-                return resultSet.getInt(1);
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setString(1, action);
+            cauLenh.setString(2, correlationId.toString());
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                if (!ketQuaTruyVan.next()) throw new SQLException("Audit count query returned no result");
+                return ketQuaTruyVan.getInt(1);
             }
         }
     }
 
     private static void installTemporaryPatientCreatedRejectTrigger(UUID correlationId) throws SQLException {
-        String correlationLiteral = correlationId.toString();
-        try (Connection connection = SqlConnection.getConnection()) {
+        String chuoiLienKet = correlationId.toString();
+        try (Connection ketNoi = SqlConnection.getConnection()) {
             if (queryCountByString(
-                    connection,
+                    ketNoi,
                     "SELECT COUNT(*) FROM sys.triggers WHERE name = ?",
-                    TEMPORARY_REJECT_TRIGGER
+                    TAM_TU_CHOI_KICH_HOAT
             ) != 0) {
                 throw new SQLException("Refusing to replace an existing test trigger");
             }
         }
-        String triggerSql = "CREATE TRIGGER dbo." + TEMPORARY_REJECT_TRIGGER + "\n"
+        String sqlKichHoat = "CREATE TRIGGER dbo." + TAM_TU_CHOI_KICH_HOAT + "\n"
                 + "ON dbo.NhatKyHeThong\n"
                 + "AFTER INSERT\n"
                 + "AS\n"
@@ -602,94 +602,94 @@ class KiemToanSQLMayChuLuuTruTest {
                 + "        SELECT 1\n"
                 + "        FROM inserted\n"
                 + "        WHERE hanhDong = N'PATIENT_CREATED'\n"
-                + "          AND correlationId = '" + correlationLiteral + "'\n"
+                + "          AND correlationId = '" + chuoiLienKet + "'\n"
                 + "    )\n"
                 + "    BEGIN\n"
                 + "        THROW 51001, 'Synthetic PATIENT_CREATED audit insert rejected.', 1;\n"
                 + "    END;\n"
                 + "END;";
-        try (Connection connection = SqlConnection.getConnection();
-             Statement statement = connection.createStatement()) {
-            statement.execute(triggerSql);
+        try (Connection ketNoi = SqlConnection.getConnection();
+             Statement cauLenh = ketNoi.createStatement()) {
+            cauLenh.execute(sqlKichHoat);
         }
     }
 
     private static void dropTemporaryPatientCreatedRejectTrigger() throws SQLException {
-        String dropSql = "IF OBJECT_ID(N'dbo." + TEMPORARY_REJECT_TRIGGER + "', N'TR') IS NOT NULL "
-                + "DROP TRIGGER dbo." + TEMPORARY_REJECT_TRIGGER + ";";
-        try (Connection connection = SqlConnection.getConnection();
-             Statement statement = connection.createStatement()) {
-            statement.execute(dropSql);
+        String sqlTha = "IF OBJECT_ID(N'dbo." + TAM_TU_CHOI_KICH_HOAT + "', N'TR') IS NOT NULL "
+                + "DROP TRIGGER dbo." + TAM_TU_CHOI_KICH_HOAT + ";";
+        try (Connection ketNoi = SqlConnection.getConnection();
+             Statement cauLenh = ketNoi.createStatement()) {
+            cauLenh.execute(sqlTha);
         }
     }
 
     private static List<String> queryMigrationRecords(Connection connection) throws SQLException {
-        List<String> scriptNames = new ArrayList<>();
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(
+        List<String> kichBanCacTen = new ArrayList<>();
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery(
                      "SELECT script_name FROM __schema_migrations WHERE success = 1 ORDER BY script_name"
              )) {
-            while (resultSet.next()) {
-                scriptNames.add(resultSet.getString(1));
+            while (ketQuaTruyVan.next()) {
+                kichBanCacTen.add(ketQuaTruyVan.getString(1));
             }
         }
-        return scriptNames;
+        return kichBanCacTen;
     }
 
     private static int queryInt(Connection connection, String sql) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(sql)) {
-            if (!resultSet.next()) {
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery(sql)) {
+            if (!ketQuaTruyVan.next()) {
                 throw new SQLException("Scalar int query returned no result");
             }
-            return resultSet.getInt(1);
+            return ketQuaTruyVan.getInt(1);
         }
     }
 
     private static String queryString(Connection connection, String sql) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(sql)) {
-            if (!resultSet.next()) {
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery(sql)) {
+            if (!ketQuaTruyVan.next()) {
                 throw new SQLException("Scalar string query returned no result");
             }
-            return resultSet.getString(1);
+            return ketQuaTruyVan.getString(1);
         }
     }
 
     private static int queryCountByInt(Connection connection, String sql, int value) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, value);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (!resultSet.next()) {
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setInt(1, value);
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                if (!ketQuaTruyVan.next()) {
                     throw new SQLException("Count query returned no result");
                 }
-                return resultSet.getInt(1);
+                return ketQuaTruyVan.getInt(1);
             }
         }
     }
 
     private static int queryCountByString(Connection connection, String sql, String value) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, value);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (!resultSet.next()) {
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setString(1, value);
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                if (!ketQuaTruyVan.next()) {
                     throw new SQLException("Count query returned no result");
                 }
-                return resultSet.getInt(1);
+                return ketQuaTruyVan.getInt(1);
             }
         }
     }
 
     private static int queryCountByIntOrString(Connection connection, String sql, int id, String code)
             throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, id);
-            statement.setString(2, code);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (!resultSet.next()) {
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setInt(1, id);
+            cauLenh.setString(2, code);
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                if (!ketQuaTruyVan.next()) {
                     throw new SQLException("Count query returned no result");
                 }
-                return resultSet.getInt(1);
+                return ketQuaTruyVan.getInt(1);
             }
         }
     }
@@ -703,36 +703,36 @@ class KiemToanSQLMayChuLuuTruTest {
             PhanQuyenDichVu authorization) {
 
         private static ReceptionServices create() {
-            JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy();
-            JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-            BenhNhanRepository patients = new BenhNhanRepository(connections);
-            BenhNhanCoSoRepository patientFacilities = new BenhNhanCoSoRepository(connections);
-            BaoHiemRepository insurance = new BaoHiemRepository(connections);
-            PhongKhamRepository rooms = new PhongKhamRepository(connections);
-            TiepDonHangDoiRepository queue = new TiepDonHangDoiRepository(connections);
-            JdbcKiemToanRepository auditPort = new JdbcKiemToanRepository(
-                    connections, SqlConnection::getConnection);
-            AtomicReference<AuthorizationFixture> authorizationContext = new AtomicReference<>();
-            HoatDongPhienConnection activeSessions = sessionId -> {
-                AuthorizationFixture fixture = authorizationContext.get();
-                if (fixture == null || !sessionId.equals(fixture.sessionId())) return Optional.empty();
-                PhanQuyenNguCanh context = fixture.authorizationContext();
-                return Optional.of(new HoatDongPhienConnection.ActiveSession(sessionId, context.employeeId(),
-                        context.roleId(), context.roleCode(), context.facilityId(), context.departmentId(),
+            JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
+            JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+            BenhNhanRepository cacBenhNhan = new BenhNhanRepository(nguonKetNoi);
+            BenhNhanCoSoRepository benhNhanCacCoSo = new BenhNhanCoSoRepository(nguonKetNoi);
+            BaoHiemRepository baoHiem = new BaoHiemRepository(nguonKetNoi);
+            PhongKhamRepository cacPhong = new PhongKhamRepository(nguonKetNoi);
+            TiepDonHangDoiRepository hangDoi = new TiepDonHangDoiRepository(nguonKetNoi);
+            JdbcKiemToanRepository congKiemToan = new JdbcKiemToanRepository(
+                    nguonKetNoi, SqlConnection::getConnection);
+            AtomicReference<AuthorizationFixture> phanQuyenNguCanh = new AtomicReference<>();
+            HoatDongPhienConnection hoatDongCacPhien = sessionId -> {
+                AuthorizationFixture duLieuKiemThu = phanQuyenNguCanh.get();
+                if (duLieuKiemThu == null || !sessionId.equals(duLieuKiemThu.sessionId())) return Optional.empty();
+                PhanQuyenNguCanh nguCanh = duLieuKiemThu.authorizationContext();
+                return Optional.of(new HoatDongPhienConnection.ActiveSession(sessionId, nguCanh.idNhanVien(),
+                        nguCanh.idVaiTro(), nguCanh.maVaiTro(), nguCanh.idCoSo(), nguCanh.idKhoa(),
                         true, true, true));
             };
-            INhanVienRepository syntheticEmployees = syntheticEmployeeRepository(authorizationContext);
-            PhanQuyenDichVu authorization = new PhanQuyenDichVu(activeSessions,
-                    syntheticEmployees,
-                    new HeThongRepository(connections));
+            INhanVienRepository tongHopCacNhanVien = syntheticEmployeeRepository(phanQuyenNguCanh);
+            PhanQuyenDichVu phanQuyen = new PhanQuyenDichVu(hoatDongCacPhien,
+                    tongHopCacNhanVien,
+                    new HeThongRepository(nguonKetNoi));
             return new ReceptionServices(
-                    rooms,
-                    new RegisterBenhNhanHandler(patients, patientFacilities, insurance, rooms, queue, transactions,
-                            auditPort, authorization, new ChiDinhDichVuRepository(connections)),
-                    new SearchBenhNhanHandler(patients, insurance, authorization, auditPort),
-                    new GetTiepDonHangDoiHandler(queue, authorization, auditPort),
-                    authorizationContext,
-                    authorization
+                    cacPhong,
+                    new RegisterBenhNhanHandler(cacBenhNhan, benhNhanCacCoSo, baoHiem, cacPhong, hangDoi, quanLyGiaoDich,
+                            congKiemToan, phanQuyen, new ChiDinhDichVuRepository(nguonKetNoi)),
+                    new SearchBenhNhanHandler(cacBenhNhan, baoHiem, phanQuyen, congKiemToan),
+                    new GetTiepDonHangDoiHandler(hangDoi, phanQuyen, congKiemToan),
+                    phanQuyenNguCanh,
+                    phanQuyen
             );
         }
     }
@@ -742,21 +742,21 @@ class KiemToanSQLMayChuLuuTruTest {
         return (INhanVienRepository) Proxy.newProxyInstance(
                 INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                 (proxy, method, arguments) -> {
-                    AuthorizationFixture fixture = authorizationContext.get();
+                    AuthorizationFixture duLieuKiemThu = authorizationContext.get();
                     return switch (method.getName()) {
-                        case "getById" -> fixture != null && (int) arguments[0] == fixture.employeeId()
-                                ? Optional.of(syntheticEmployee(fixture.employeeId())) : Optional.empty();
+                        case "getById" -> duLieuKiemThu != null && (int) arguments[0] == duLieuKiemThu.employeeId()
+                                ? Optional.of(syntheticEmployee(duLieuKiemThu.employeeId())) : Optional.empty();
                         case "getAssignedRoles" -> {
-                            requireFixture(fixture, (int) arguments[0]);
-                            VaiTro role = new VaiTro();
-                            role.setId(fixture.roleId());
-                            role.setTenVaiTro("RECEPTIONIST");
-                            yield List.of(role);
+                            requireFixture(duLieuKiemThu, (int) arguments[0]);
+                            VaiTro vaiTro = new VaiTro();
+                            vaiTro.setId(duLieuKiemThu.roleId());
+                            vaiTro.setTenVaiTro("RECEPTIONIST");
+                            yield List.of(vaiTro);
                         }
                         case "getAssignedWorkScopes" -> {
-                            requireFixture(fixture, (int) arguments[0]);
-                            yield List.of(new NhanVienWorkPhamVi(fixture.facilityId(), "Synthetic facility",
-                                    fixture.departmentId(), "Synthetic department"));
+                            requireFixture(duLieuKiemThu, (int) arguments[0]);
+                            yield List.of(new NhanVienWorkPhamVi(duLieuKiemThu.facilityId(), "Synthetic facility",
+                                    duLieuKiemThu.departmentId(), "Synthetic department"));
                         }
                         case "toString" -> "SyntheticAuthorizationEmployeeRepository";
                         default -> throw new UnsupportedOperationException(
@@ -772,9 +772,9 @@ class KiemToanSQLMayChuLuuTruTest {
     }
 
     private static NhanVien syntheticEmployee(int employeeId) {
-        NhanVien employee = new NhanVien();
-        employee.setId(employeeId);
-        return employee;
+        NhanVien nhanVien = new NhanVien();
+        nhanVien.setId(employeeId);
+        return nhanVien;
     }
 
     private record AuthorizationFixture(PhanQuyenNguCanh authorizationContext,

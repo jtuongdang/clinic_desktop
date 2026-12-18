@@ -2,16 +2,16 @@ package vn.clinicmanagement.application.prescription.prescribe;
 
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.billing.DonThuocVienPhiDongBo;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.billing.sync.DonThuocVienPhiDongBo;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -41,16 +41,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class PrescribeThuocHandler
         implements CommandHandler<PrescribeThuocCommand, PrescribeThuocBienNhan> {
-    private static final AtomicInteger SYNTHETIC_PRESCRIPTION_ID = new AtomicInteger(Integer.MAX_VALUE);
+    private static final AtomicInteger MA_TONG_HOP_DON_THUOC = new AtomicInteger(Integer.MAX_VALUE);
 
-    private final IDonThuocRepository prescriptionRepository;
-    private final ILuotKhamRepository visitRepository;
-    private final IBenhNhanRepository patientRepository;
-    private final IKhoRepository inventoryRepository;
-    private final LamSangThuocAnToanDichVu drugSafetyService;
-    private final TransactionBoundary transactions;
-    private final KiemToanWriteConnection audit;
-    private final DonThuocVienPhiDongBo billingSync;
+    private final IDonThuocRepository donThuocKhoLuuTruThanhVien;
+    private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
+    private final IBenhNhanRepository benhNhanKhoLuuTruThanhVien2;
+    private final IKhoRepository tonKhoKhoLuuTruThanhVien;
+    private final LamSangThuocAnToanDichVu anToanThuocDichVu;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final DonThuocVienPhiDongBo vienPhiDongBo;
 
     public PrescribeThuocHandler(
             IDonThuocRepository prescriptionRepository,
@@ -73,79 +73,79 @@ public final class PrescribeThuocHandler
             TransactionBoundary transactions,
             KiemToanWriteConnection audit,
             DonThuocVienPhiDongBo billingSync) {
-        this.prescriptionRepository = Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
-        this.visitRepository = Objects.requireNonNull(visitRepository, "visitRepository");
-        this.patientRepository = Objects.requireNonNull(patientRepository, "patientRepository");
-        this.inventoryRepository = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
-        this.drugSafetyService = Objects.requireNonNull(drugSafetyService, "drugSafetyService");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
-        this.audit = Objects.requireNonNull(audit, "audit");
-        this.billingSync = billingSync;
+        this.donThuocKhoLuuTruThanhVien = Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
+        this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
+        this.benhNhanKhoLuuTruThanhVien2 = Objects.requireNonNull(patientRepository, "patientRepository");
+        this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
+        this.anToanThuocDichVu = Objects.requireNonNull(drugSafetyService, "drugSafetyService");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
+        this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
+        this.vienPhiDongBo = billingSync;
     }
 
     @Override
     public KetQua<PrescribeThuocBienNhan> handle(PrescribeThuocCommand command) {
-        if (command == null || command.visitId() <= 0 || command.doctorId() <= 0 || command.facilityId() <= 0) {
+        if (command == null || command.idLuotKham() <= 0 || command.idBacSi() <= 0 || command.idCoSo() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Thông tin kê đơn không hợp lệ.");
         }
-        if (command.items() == null || command.items().isEmpty()) {
+        if (command.cacMatHang() == null || command.cacMatHang().isEmpty()) {
             return KetQua.failure("VALIDATION_ERROR", "Đơn thuốc phải có ít nhất một loại thuốc.");
         }
-        for (DonThuocMatHangDauVao item : command.items()) {
-            if (item == null || item.itemId() <= 0 || item.soLuongKe() == null
-                    || item.soLuongKe().compareTo(BigDecimal.ZERO) <= 0) {
+        for (DonThuocMatHangDauVao phanTu : command.cacMatHang()) {
+            if (phanTu == null || phanTu.idMatHang() <= 0 || phanTu.soLuongKe() == null
+                    || phanTu.soLuongKe().compareTo(BigDecimal.ZERO) <= 0) {
                 return KetQua.failure("VALIDATION_ERROR", "Chi tiết thuốc kê đơn không hợp lệ.");
             }
         }
 
-        PhanQuyenNguCanh context = command.authorizationContext();
-        if (context == null || !context.isValid()
-                || !("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()))) {
-            return deny(context, command.auditActorContext());
+        PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
+        if (nguCanh == null || !nguCanh.isValid()
+                || !("DOCTOR".equals(nguCanh.maVaiTro()) || "ADMIN".equals(nguCanh.maVaiTro()))) {
+            return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
-        Optional<LuotKham> visitResult = visitRepository.getById(command.visitId());
-        if (visitResult.isEmpty()) {
+        Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(command.idLuotKham());
+        if (ketQuaLuotKham.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
         }
 
-        LuotKham visit = visitResult.get();
-        if (!HandlerQuyenHoTro.isVisitInScope(context, visit)) {
-            return deny(context, command.auditActorContext());
+        LuotKham luotKham = ketQuaLuotKham.get();
+        if (!HandlerQuyenHoTro.isVisitInScope(nguCanh, luotKham)) {
+            return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
-        if ("DOCTOR".equals(context.roleCode())
-                && visit.getMaBacSi() != null && visit.getMaBacSi() != command.doctorId()) {
+        if ("DOCTOR".equals(nguCanh.maVaiTro())
+                && luotKham.getMaBacSi() != null && luotKham.getMaBacSi() != command.idBacSi()) {
             return KetQua.failure("DOCTOR_MISMATCH", "Chỉ bác sĩ phụ trách mới có quyền kê đơn thuốc.");
         }
-        if (visit.isEmrLocked()) {
+        if (luotKham.isEmrLocked()) {
             return KetQua.failure("EMR_LOCKED", "Hồ sơ bệnh án đã bị khóa không thể kê đơn thuốc.");
         }
-        if (!visit.isActiveExamination()) {
+        if (!luotKham.isActiveExamination()) {
             return KetQua.failure("INVALID_STATE", "Chỉ có thể kê đơn khi lượt khám đang diễn ra.");
         }
 
-        Optional<BenhNhan> patientResult = patientRepository.getById(visit.getMaBenhNhan());
-        if (patientResult.isEmpty()) {
+        Optional<BenhNhan> ketQuaBenhNhan = benhNhanKhoLuuTruThanhVien2.getById(luotKham.getMaBenhNhan());
+        if (ketQuaBenhNhan.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy bệnh nhân.");
         }
-        BenhNhan patient = patientResult.get();
+        BenhNhan benhNhan = ketQuaBenhNhan.get();
 
-        List<MatHang> resolvedItems = new ArrayList<>(command.items().size());
-        for (DonThuocMatHangDauVao itemInput : command.items()) {
-            Optional<MatHang> itemResult = inventoryRepository.getItemById(itemInput.itemId());
-            if (itemResult.isEmpty()) {
+        List<MatHang> cacPhanTuDaXacDinh = new ArrayList<>(command.cacMatHang().size());
+        for (DonThuocMatHangDauVao phanTuDauVao : command.cacMatHang()) {
+            Optional<MatHang> ketQuaPhanTu = tonKhoKhoLuuTruThanhVien.getItemById(phanTuDauVao.idMatHang());
+            if (ketQuaPhanTu.isEmpty()) {
                 return KetQua.failure("NOT_FOUND", "Không tìm thấy thuốc.");
             }
-            resolvedItems.add(itemResult.get());
+            cacPhanTuDaXacDinh.add(ketQuaPhanTu.get());
         }
 
-        List<LamSangThuocAnToanDichVu.SafetyWarning> warnings =
-                drugSafetyService.evaluatePrescriptionSafety(patient, resolvedItems);
-        if (!warnings.isEmpty() && !command.overrideAllergyWarning()) {
-            return KetQua.failure("ALLERGY_WARNING", warnings.get(0).warningMessage());
+        List<LamSangThuocAnToanDichVu.SafetyWarning> cacCanhBao =
+                anToanThuocDichVu.evaluatePrescriptionSafety(benhNhan, cacPhanTuDaXacDinh);
+        if (!cacCanhBao.isEmpty() && !command.ghiDeCanhBaoDiUng()) {
+            return KetQua.failure("ALLERGY_WARNING", cacCanhBao.get(0).warningMessage());
         }
 
-        return transactions.inTransaction(() -> createPrescription(command, context, visit, resolvedItems));
+        return quanLyGiaoDichThanhVien.inTransaction(() -> createPrescription(command, nguCanh, luotKham, cacPhanTuDaXacDinh));
     }
 
     private KetQua<PrescribeThuocBienNhan> createPrescription(
@@ -153,65 +153,65 @@ public final class PrescribeThuocHandler
             PhanQuyenNguCanh context,
             LuotKham visit,
             List<MatHang> resolvedItems) {
-        DonThuoc prescription = new DonThuoc();
-        prescription.setMaLuotKham(visit.getId());
-        prescription.setMaBacSi(command.doctorId());
-        prescription.setMaCoSo(command.facilityId());
-        prescription.setMaKhoXuat(command.warehouseId());
-        prescription.setGhiChu(command.ghiChu() != null ? command.ghiChu() : "");
-        prescription.setLoiDanDonThuoc(command.loiDanDonThuoc() != null ? command.loiDanDonThuoc() : "");
-        prescription.setTrangThai(TrangThaiDonThuoc.TAM);
-        prescription.setNgayKe(LocalDateTime.now());
+        DonThuoc donThuoc = new DonThuoc();
+        donThuoc.setMaLuotKham(visit.getId());
+        donThuoc.setMaBacSi(command.idBacSi());
+        donThuoc.setMaCoSo(command.idCoSo());
+        donThuoc.setMaKhoXuat(command.idKho());
+        donThuoc.setGhiChu(command.ghiChu() != null ? command.ghiChu() : "");
+        donThuoc.setLoiDanDonThuoc(command.loiDanDonThuoc() != null ? command.loiDanDonThuoc() : "");
+        donThuoc.setTrangThai(TrangThaiDonThuoc.TAM);
+        donThuoc.setNgayKe(LocalDateTime.now());
 
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        List<ChiTietDonThuoc> details = new ArrayList<>(command.items().size());
-        for (int index = 0; index < command.items().size(); index++) {
-            DonThuocMatHangDauVao itemInput = command.items().get(index);
-            BigDecimal unitPrice = itemInput.donGiaKe() != null ? itemInput.donGiaKe() : BigDecimal.ZERO;
-            ChiTietDonThuoc detail = new ChiTietDonThuoc();
-            detail.setMaItem(itemInput.itemId());
-            detail.setSoLuongKe(itemInput.soLuongKe());
-            detail.setDonGiaKe(unitPrice);
-            detail.capNhatLieuDung(new LieuDungThuoc(
-                    itemInput.duongDung(), itemInput.lieuDung(), itemInput.tanSuat(), itemInput.soNgay(),
-                    itemInput.sang(), itemInput.trua(), itemInput.chieu(), itemInput.toi(), itemInput.huongDan()));
-            detail.setDonThuoc(prescription);
-            detail.setItem(resolvedItems.get(index));
-            details.add(detail);
-            totalAmount = totalAmount.add(detail.getThanhTienVO().getAmount());
+        BigDecimal soTienTong = BigDecimal.ZERO;
+        List<ChiTietDonThuoc> cacChiTiet = new ArrayList<>(command.cacMatHang().size());
+        for (int chiSo = 0; chiSo < command.cacMatHang().size(); chiSo++) {
+            DonThuocMatHangDauVao phanTuDauVao = command.cacMatHang().get(chiSo);
+            BigDecimal donGia = phanTuDauVao.donGiaKe() != null ? phanTuDauVao.donGiaKe() : BigDecimal.ZERO;
+            ChiTietDonThuoc chiTiet = new ChiTietDonThuoc();
+            chiTiet.setMaItem(phanTuDauVao.idMatHang());
+            chiTiet.setSoLuongKe(phanTuDauVao.soLuongKe());
+            chiTiet.setDonGiaKe(donGia);
+            chiTiet.capNhatLieuDung(new LieuDungThuoc(
+                    phanTuDauVao.duongDung(), phanTuDauVao.lieuDung(), phanTuDauVao.tanSuat(), phanTuDauVao.soNgay(),
+                    phanTuDauVao.sang(), phanTuDauVao.trua(), phanTuDauVao.chieu(), phanTuDauVao.toi(), phanTuDauVao.huongDan()));
+            chiTiet.setDonThuoc(donThuoc);
+            chiTiet.setItem(resolvedItems.get(chiSo));
+            cacChiTiet.add(chiTiet);
+            soTienTong = soTienTong.add(chiTiet.getThanhTienVO().getAmount());
         }
-        prescription.setChiTietDonThuocs(details);
+        donThuoc.setChiTietDonThuocs(cacChiTiet);
 
-        prescriptionRepository.add(prescription);
-        if (prescription.getId() == null) {
-            prescription.setId(SYNTHETIC_PRESCRIPTION_ID.getAndUpdate(
+        donThuocKhoLuuTruThanhVien.add(donThuoc);
+        if (donThuoc.getId() == null) {
+            donThuoc.setId(MA_TONG_HOP_DON_THUOC.getAndUpdate(
                     current -> current > 1 ? current - 1 : Integer.MAX_VALUE));
         }
 
-        if (billingSync != null) {
-            boolean visitIsBhyt = visit.getDoiTuongKham() == vn.clinicmanagement.domain.common.enums.DoiTuongKham.BHYT;
-            var synced = billingSync.syncPrescriptionCharges(prescription, visitIsBhyt, 0,
-                    context.employeeId(), command.facilityId());
+        if (vienPhiDongBo != null) {
+            boolean luotKhamCoBhyt = visit.getDoiTuongKham() == vn.clinicmanagement.domain.common.enums.DoiTuongKham.BHYT;
+            var synced = vienPhiDongBo.syncPrescriptionCharges(donThuoc, luotKhamCoBhyt, 0,
+                    context.idNhanVien(), command.idCoSo());
             if (synced.isFailure()) {
                 var err = synced.getError().orElseThrow();
-                return KetQua.failure(err.code(), err.message());
+                return KetQua.failure(err.ma(), err.thongDiep());
             }
         }
 
-        HandlerKiemToanHoTro.appendSuccess(audit, context, command.auditActorContext(),
-                KiemToanHanhDongMa.RX_CREATED, KiemToanTaiNguyenLoai.PRESCRIPTION, prescription.getId());
+        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, context, command.nguCanhTacNhanKiemToan(),
+                KiemToanHanhDongMa.RX_CREATED, KiemToanTaiNguyenLoai.PRESCRIPTION, donThuoc.getId());
 
         return KetQua.success(new PrescribeThuocBienNhan(
-                prescription.getId(),
+                donThuoc.getId(),
                 visit.getId(),
-                details.size(),
-                totalAmount,
-                prescription.getTrangThai(),
-                prescription.getNgayKe()));
+                cacChiTiet.size(),
+                soTienTong,
+                donThuoc.getTrangThai(),
+                donThuoc.getNgayKe()));
     }
 
     private KetQua<PrescribeThuocBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.deny(audit, context, actor,
+        return HandlerQuyenHoTro.deny(kiemToanThanhVien, context, actor,
                 "AUTH_ACCESS_DENIED", "Không được phép kê đơn thuốc trong phiên hiện tại.");
     }
 }

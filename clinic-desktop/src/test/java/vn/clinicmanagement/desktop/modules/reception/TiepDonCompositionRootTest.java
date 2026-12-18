@@ -2,10 +2,10 @@ package vn.clinicmanagement.desktop.modules.reception;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuery;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
@@ -33,123 +33,123 @@ class TiepDonCompositionRootTest {
 
     @Test
     void constructsAllHandlersWithSharedInfrastructure() {
-        JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy();
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(tx);
-        JdbcKiemToanRepository audit = new JdbcKiemToanRepository(connections, () -> {
+        JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(giaoDich);
+        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(nguonKetNoi, () -> {
             throw new UnsupportedOperationException("Synthetic in-memory test; clinicDb connection forbidden");
         });
 
-        HoatDongPhienConnection sessionPort = sessionId -> Optional.empty();
-        NhanVienRepository employees = new NhanVienRepository(connections);
-        HeThongRepository system = new HeThongRepository(connections);
-        PhanQuyenDichVu authz = new PhanQuyenDichVu(sessionPort, employees, system);
+        HoatDongPhienConnection congPhien = sessionId -> Optional.empty();
+        NhanVienRepository cacNhanVien = new NhanVienRepository(nguonKetNoi);
+        HeThongRepository heThong = new HeThongRepository(nguonKetNoi);
+        PhanQuyenDichVu authz = new PhanQuyenDichVu(congPhien, cacNhanVien, heThong);
 
-        TiepDonCompositionRoot root = new TiepDonCompositionRoot(
-                tx, connections, audit, authz);
+        TiepDonCompositionRoot goc = new TiepDonCompositionRoot(
+                giaoDich, nguonKetNoi, kiemToan, authz);
 
-        assertNotNull(root.registerPatientHandler());
-        assertNotNull(root.getRegisterPatientHandler());
-        assertNotNull(root.searchPatientsHandler());
-        assertNotNull(root.getSearchPatientsHandler());
-        assertNotNull(root.getReceptionQueueHandler());
-        assertNotNull(root.getGetReceptionQueueHandler());
-        assertNotNull(root.getActiveReceptionRoomsHandler());
-        assertNotNull(root.getGetActiveReceptionRoomsHandler());
-        assertNotNull(root.serviceRepository());
-        assertNotNull(root.getServiceRepository());
+        assertNotNull(goc.registerPatientHandler());
+        assertNotNull(goc.getRegisterPatientHandler());
+        assertNotNull(goc.searchPatientsHandler());
+        assertNotNull(goc.getSearchPatientsHandler());
+        assertNotNull(goc.getReceptionQueueHandler());
+        assertNotNull(goc.getGetReceptionQueueHandler());
+        assertNotNull(goc.getActiveReceptionRoomsHandler());
+        assertNotNull(goc.getGetActiveReceptionRoomsHandler());
+        assertNotNull(goc.serviceRepository());
+        assertNotNull(goc.getServiceRepository());
 
-        assertSame(tx, root.transactionManager());
-        assertSame(tx, root.getTransactionManager());
-        assertSame(connections, root.connectionProvider());
-        assertSame(connections, root.getConnectionProvider());
-        assertSame(audit, root.auditRepository());
-        assertSame(audit, root.getAuditRepository());
-        assertSame(authz, root.authorizationService());
-        assertSame(authz, root.getAuthorizationService());
+        assertSame(giaoDich, goc.transactionManager());
+        assertSame(giaoDich, goc.getTransactionManager());
+        assertSame(nguonKetNoi, goc.connectionProvider());
+        assertSame(nguonKetNoi, goc.getConnectionProvider());
+        assertSame(kiemToan, goc.auditRepository());
+        assertSame(kiemToan, goc.getAuditRepository());
+        assertSame(authz, goc.authorizationService());
+        assertSame(authz, goc.getAuthorizationService());
     }
 
     @Test
     void defaultConstructorAssemblesAllHandlers() {
-        TiepDonCompositionRoot root = new TiepDonCompositionRoot();
+        TiepDonCompositionRoot goc = new TiepDonCompositionRoot();
 
-        assertNotNull(root.registerPatientHandler());
-        assertNotNull(root.searchPatientsHandler());
-        assertNotNull(root.getReceptionQueueHandler());
-        assertNotNull(root.getActiveReceptionRoomsHandler());
-        assertNotNull(root.transactionManager());
-        assertNotNull(root.connectionProvider());
-        assertNotNull(root.auditRepository());
-        assertNotNull(root.authorizationService());
+        assertNotNull(goc.registerPatientHandler());
+        assertNotNull(goc.searchPatientsHandler());
+        assertNotNull(goc.getReceptionQueueHandler());
+        assertNotNull(goc.getActiveReceptionRoomsHandler());
+        assertNotNull(goc.transactionManager());
+        assertNotNull(goc.connectionProvider());
+        assertNotNull(goc.auditRepository());
+        assertNotNull(goc.authorizationService());
     }
 
     @Test
     void factoryMethodsAssembleAllHandlers() {
-        HoatDongPhienConnection sessionPort = sessionId -> Optional.empty();
-        TiepDonCompositionRoot root = new TiepDonCompositionRoot(sessionPort);
+        HoatDongPhienConnection congPhien = sessionId -> Optional.empty();
+        TiepDonCompositionRoot goc = new TiepDonCompositionRoot(congPhien);
 
-        assertNotNull(root.registerPatientHandler());
-        assertNotNull(root.searchPatientsHandler());
-        assertNotNull(root.getReceptionQueueHandler());
-        assertNotNull(root.getActiveReceptionRoomsHandler());
+        assertNotNull(goc.registerPatientHandler());
+        assertNotNull(goc.searchPatientsHandler());
+        assertNotNull(goc.getReceptionQueueHandler());
+        assertNotNull(goc.getActiveReceptionRoomsHandler());
     }
 
     @Test
     void handlersEnforceDefaultDenyAuthorizationWithoutSession() {
-        JdbcGiaoDichQuanLy tx = new JdbcGiaoDichQuanLy();
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(tx);
-        JdbcKiemToanRepository audit = new JdbcKiemToanRepository(connections, () -> {
+        JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(giaoDich);
+        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(nguonKetNoi, () -> {
             throw new UnsupportedOperationException("Synthetic in-memory test; clinicDb connection forbidden");
         });
 
         // Cổng phiên mặc định từ chối (không tìm thấy phiên đang hoạt động).
-        HoatDongPhienConnection sessionPort = sessionId -> Optional.empty();
-        NhanVienRepository employees = new NhanVienRepository(connections);
-        HeThongRepository system = new HeThongRepository(connections);
-        PhanQuyenDichVu authz = new PhanQuyenDichVu(sessionPort, employees, system);
+        HoatDongPhienConnection congPhien = sessionId -> Optional.empty();
+        NhanVienRepository cacNhanVien = new NhanVienRepository(nguonKetNoi);
+        HeThongRepository heThong = new HeThongRepository(nguonKetNoi);
+        PhanQuyenDichVu authz = new PhanQuyenDichVu(congPhien, cacNhanVien, heThong);
 
-        TiepDonCompositionRoot root = new TiepDonCompositionRoot(tx, connections, audit, authz);
+        TiepDonCompositionRoot goc = new TiepDonCompositionRoot(giaoDich, nguonKetNoi, kiemToan, authz);
 
         // Đánh giá phải từ chối an toàn nếu phiên không hợp lệ.
-        PhanQuyenNguCanh invalidContext = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh khongHopLeNguCanh = new PhanQuyenNguCanh(
                 10, 2, "RECEPTIONIST", 1, 1, UUID.randomUUID());
 
-        KetQua<?> roomsResult = root.getActiveReceptionRoomsHandler().handle(
-                new GetHoatDongTiepDonPhongQuery(invalidContext, null));
-        assertTrue(roomsResult.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", roomsResult.getError().orElseThrow().code());
+        KetQua<?> ketQuaCacPhong = goc.getActiveReceptionRoomsHandler().handle(
+                new GetHoatDongTiepDonPhongQuery(khongHopLeNguCanh, null));
+        assertTrue(ketQuaCacPhong.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQuaCacPhong.getError().orElseThrow().ma());
 
-        KetQua<?> queueResult = root.getReceptionQueueHandler().handle(
-                new GetTiepDonHangDoiQuery(LocalDate.now(), invalidContext, null));
-        assertTrue(queueResult.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", queueResult.getError().orElseThrow().code());
+        KetQua<?> ketQuaHangDoi = goc.getReceptionQueueHandler().handle(
+                new GetTiepDonHangDoiQuery(LocalDate.now(), khongHopLeNguCanh, null));
+        assertTrue(ketQuaHangDoi.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQuaHangDoi.getError().orElseThrow().ma());
 
-        KetQua<?> searchResult = root.searchPatientsHandler().handle(
-                new SearchBenhNhanQuery("0123456789", invalidContext, null));
-        assertTrue(searchResult.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", searchResult.getError().orElseThrow().code());
+        KetQua<?> ketQuaTimKiem = goc.searchPatientsHandler().handle(
+                new SearchBenhNhanQuery("0123456789", khongHopLeNguCanh, null));
+        assertTrue(ketQuaTimKiem.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQuaTimKiem.getError().orElseThrow().ma());
     }
 
     @Test
     void defaultRootWithoutActiveSessionPortDeniesProtectedHandlersWithMatchingActorContexts() {
-        TiepDonCompositionRoot root = new TiepDonCompositionRoot();
+        TiepDonCompositionRoot goc = new TiepDonCompositionRoot();
 
-        UUID sessionId = UUID.randomUUID();
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                10, 2, "RECEPTIONIST", 1, 1, sessionId);
+        UUID maPhien = UUID.randomUUID();
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                10, 2, "RECEPTIONIST", 1, 1, maPhien);
 
-        KetQua<?> roomsResult = root.getActiveReceptionRoomsHandler().handle(
-                new GetHoatDongTiepDonPhongQuery(authContext, null));
-        assertTrue(roomsResult.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", roomsResult.getError().orElseThrow().code());
+        KetQua<?> ketQuaCacPhong = goc.getActiveReceptionRoomsHandler().handle(
+                new GetHoatDongTiepDonPhongQuery(xacThucNguCanh, null));
+        assertTrue(ketQuaCacPhong.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQuaCacPhong.getError().orElseThrow().ma());
 
-        KetQua<?> queueResult = root.getReceptionQueueHandler().handle(
-                new GetTiepDonHangDoiQuery(LocalDate.now(), authContext, null));
-        assertTrue(queueResult.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", queueResult.getError().orElseThrow().code());
+        KetQua<?> ketQuaHangDoi = goc.getReceptionQueueHandler().handle(
+                new GetTiepDonHangDoiQuery(LocalDate.now(), xacThucNguCanh, null));
+        assertTrue(ketQuaHangDoi.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQuaHangDoi.getError().orElseThrow().ma());
 
-        KetQua<?> searchResult = root.searchPatientsHandler().handle(
-                new SearchBenhNhanQuery("0123456789", authContext, null));
-        assertTrue(searchResult.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", searchResult.getError().orElseThrow().code());
+        KetQua<?> ketQuaTimKiem = goc.searchPatientsHandler().handle(
+                new SearchBenhNhanQuery("0123456789", xacThucNguCanh, null));
+        assertTrue(ketQuaTimKiem.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQuaTimKiem.getError().orElseThrow().ma());
     }
 }

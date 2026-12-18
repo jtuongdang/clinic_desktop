@@ -16,105 +16,105 @@ class SinhHieuTest {
 
     @Test
     void initializesEmptyMeasurementsAndBaseEntityDefaults() {
-        SinhHieu vitals = new SinhHieu();
+        SinhHieu sinhHieu = new SinhHieu();
 
-        assertNull(vitals.getId());
-        assertEquals(0, vitals.getMaLuotKham());
-        assertNull(vitals.getMach());
-        assertNull(vitals.getNhietDo());
-        assertNull(vitals.getHuyetApTamThu());
-        assertNull(vitals.getHuyetApTamTruong());
-        assertNull(vitals.getNhipTho());
-        assertNull(vitals.getCanNang());
-        assertNull(vitals.getChieuCao());
-        assertNull(vitals.getBmi());
-        assertNull(vitals.getSpo2());
-        assertNull(vitals.getLuotKham());
-        assertEquals(0L, vitals.getVersion());
-        assertNotNull(vitals.getCreatedAt());
-        assertFalse(vitals.isDeleted());
+        assertNull(sinhHieu.getId());
+        assertEquals(0, sinhHieu.getMaLuotKham());
+        assertNull(sinhHieu.getMach());
+        assertNull(sinhHieu.getNhietDo());
+        assertNull(sinhHieu.getHuyetApTamThu());
+        assertNull(sinhHieu.getHuyetApTamTruong());
+        assertNull(sinhHieu.getNhipTho());
+        assertNull(sinhHieu.getCanNang());
+        assertNull(sinhHieu.getChieuCao());
+        assertNull(sinhHieu.getBmi());
+        assertNull(sinhHieu.getSpo2());
+        assertNull(sinhHieu.getLuotKham());
+        assertEquals(0L, sinhHieu.getVersion());
+        assertNotNull(sinhHieu.getCreatedAt());
+        assertFalse(sinhHieu.isDeleted());
     }
 
     @Test
     void exposesVisitAndVitalMeasurementsThroughGettersAndSetters() {
-        SinhHieu vitals = new SinhHieu();
-        LuotKham visit = new LuotKham();
-        BigDecimal temperature = new BigDecimal("36.7");
-        BigDecimal weight = new BigDecimal("62.5");
-        BigDecimal height = new BigDecimal("168.0");
+        SinhHieu sinhHieu = new SinhHieu();
+        LuotKham luotKham = new LuotKham();
+        BigDecimal nhietDo = new BigDecimal("36.7");
+        BigDecimal trongSo = new BigDecimal("62.5");
+        BigDecimal chieuCao = new BigDecimal("168.0");
         BigDecimal bmi = new BigDecimal("22.1");
-        BigDecimal oxygenSaturation = new BigDecimal("98.0");
+        BigDecimal doBaoHoaOxy = new BigDecimal("98.0");
 
-        vitals.setId(31);
-        vitals.setMaLuotKham(42);
-        vitals.setMach(72);
-        vitals.setNhietDo(temperature);
-        vitals.setHuyetApTamThu(118);
-        vitals.setHuyetApTamTruong(76);
-        vitals.setNhipTho(16);
-        vitals.setCanNang(weight);
-        vitals.setChieuCao(height);
-        vitals.setBmi(bmi);
-        vitals.setSpo2(oxygenSaturation);
-        vitals.setLuotKham(visit);
+        sinhHieu.setId(31);
+        sinhHieu.setMaLuotKham(42);
+        sinhHieu.setMach(72);
+        sinhHieu.setNhietDo(nhietDo);
+        sinhHieu.setHuyetApTamThu(118);
+        sinhHieu.setHuyetApTamTruong(76);
+        sinhHieu.setNhipTho(16);
+        sinhHieu.setCanNang(trongSo);
+        sinhHieu.setChieuCao(chieuCao);
+        sinhHieu.setBmi(bmi);
+        sinhHieu.setSpo2(doBaoHoaOxy);
+        sinhHieu.setLuotKham(luotKham);
 
-        assertEquals(31, vitals.getId());
-        assertEquals(42, vitals.getMaLuotKham());
-        assertEquals(72, vitals.getMach());
-        assertEquals(temperature, vitals.getNhietDo());
-        assertEquals(118, vitals.getHuyetApTamThu());
-        assertEquals(76, vitals.getHuyetApTamTruong());
-        assertEquals(16, vitals.getNhipTho());
-        assertEquals(weight, vitals.getCanNang());
-        assertEquals(height, vitals.getChieuCao());
-        assertEquals(bmi, vitals.getBmi());
-        assertEquals(oxygenSaturation, vitals.getSpo2());
-        assertEquals(visit, vitals.getLuotKham());
+        assertEquals(31, sinhHieu.getId());
+        assertEquals(42, sinhHieu.getMaLuotKham());
+        assertEquals(72, sinhHieu.getMach());
+        assertEquals(nhietDo, sinhHieu.getNhietDo());
+        assertEquals(118, sinhHieu.getHuyetApTamThu());
+        assertEquals(76, sinhHieu.getHuyetApTamTruong());
+        assertEquals(16, sinhHieu.getNhipTho());
+        assertEquals(trongSo, sinhHieu.getCanNang());
+        assertEquals(chieuCao, sinhHieu.getChieuCao());
+        assertEquals(bmi, sinhHieu.getBmi());
+        assertEquals(doBaoHoaOxy, sinhHieu.getSpo2());
+        assertEquals(luotKham, sinhHieu.getLuotKham());
 
-        vitals.setMach(null);
-        vitals.setNhietDo(null);
-        vitals.setHuyetApTamThu(null);
-        vitals.setHuyetApTamTruong(null);
-        vitals.setNhipTho(null);
-        vitals.setCanNang(null);
-        vitals.setChieuCao(null);
-        vitals.setBmi(null);
-        vitals.setSpo2(null);
-        vitals.setLuotKham(null);
-        assertNull(vitals.getMach());
-        assertNull(vitals.getNhietDo());
-        assertNull(vitals.getHuyetApTamThu());
-        assertNull(vitals.getHuyetApTamTruong());
-        assertNull(vitals.getNhipTho());
-        assertNull(vitals.getCanNang());
-        assertNull(vitals.getChieuCao());
-        assertNull(vitals.getBmi());
-        assertNull(vitals.getSpo2());
-        assertNull(vitals.getLuotKham());
+        sinhHieu.setMach(null);
+        sinhHieu.setNhietDo(null);
+        sinhHieu.setHuyetApTamThu(null);
+        sinhHieu.setHuyetApTamTruong(null);
+        sinhHieu.setNhipTho(null);
+        sinhHieu.setCanNang(null);
+        sinhHieu.setChieuCao(null);
+        sinhHieu.setBmi(null);
+        sinhHieu.setSpo2(null);
+        sinhHieu.setLuotKham(null);
+        assertNull(sinhHieu.getMach());
+        assertNull(sinhHieu.getNhietDo());
+        assertNull(sinhHieu.getHuyetApTamThu());
+        assertNull(sinhHieu.getHuyetApTamTruong());
+        assertNull(sinhHieu.getNhipTho());
+        assertNull(sinhHieu.getCanNang());
+        assertNull(sinhHieu.getChieuCao());
+        assertNull(sinhHieu.getBmi());
+        assertNull(sinhHieu.getSpo2());
+        assertNull(sinhHieu.getLuotKham());
     }
 
     @Test
     void supportsBaseEntityUpdateDeleteAndRestoreLifecycle() {
-        SinhHieu vitals = new SinhHieu();
-        LocalDateTime beforeUpdate = LocalDateTime.now();
+        SinhHieu sinhHieu = new SinhHieu();
+        LocalDateTime truocCapNhat = LocalDateTime.now();
 
-        vitals.markAsUpdated(17);
+        sinhHieu.markAsUpdated(17);
 
-        assertEquals(17, vitals.getUpdatedBy());
-        assertNotNull(vitals.getUpdatedAt());
-        assertFalse(vitals.getUpdatedAt().isBefore(beforeUpdate));
-        assertThrows(IllegalArgumentException.class, () -> vitals.markAsUpdated(0));
+        assertEquals(17, sinhHieu.getUpdatedBy());
+        assertNotNull(sinhHieu.getUpdatedAt());
+        assertFalse(sinhHieu.getUpdatedAt().isBefore(truocCapNhat));
+        assertThrows(IllegalArgumentException.class, () -> sinhHieu.markAsUpdated(0));
 
-        vitals.softDelete(18);
-        LocalDateTime deletedAt = vitals.getDeletedAt();
-        assertTrue(vitals.isDeleted());
-        assertEquals(18, vitals.getDeletedBy());
+        sinhHieu.softDelete(18);
+        LocalDateTime deletedAt = sinhHieu.getDeletedAt();
+        assertTrue(sinhHieu.isDeleted());
+        assertEquals(18, sinhHieu.getDeletedBy());
         assertNotNull(deletedAt);
-        assertThrows(IllegalArgumentException.class, () -> vitals.softDelete(-1));
+        assertThrows(IllegalArgumentException.class, () -> sinhHieu.softDelete(-1));
 
-        vitals.restore();
-        assertFalse(vitals.isDeleted());
-        assertNull(vitals.getDeletedAt());
-        assertNull(vitals.getDeletedBy());
+        sinhHieu.restore();
+        assertFalse(sinhHieu.isDeleted());
+        assertNull(sinhHieu.getDeletedAt());
+        assertNull(sinhHieu.getDeletedBy());
     }
 }

@@ -13,32 +13,32 @@ import static org.junit.jupiter.api.Assertions.*;
 class DocDuLieuNenTest {
     @Test
     void keepsTheEdtAvailableAndDeliversTheResultOnIt() throws Exception {
-        CountDownLatch reading = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch dangDoc = new CountDownLatch(1);
+        CountDownLatch giaiPhong = new CountDownLatch(1);
         CompletableFuture<String> delivered = new CompletableFuture<>();
         SwingUtilities.invokeAndWait(() -> DocDuLieuNen.load(() -> {
             assertFalse(SwingUtilities.isEventDispatchThread());
-            reading.countDown();
-            assertTrue(release.await(3, TimeUnit.SECONDS));
+            dangDoc.countDown();
+            assertTrue(giaiPhong.await(3, TimeUnit.SECONDS));
             return "QA";
         }, value -> delivered.complete(SwingUtilities.isEventDispatchThread() ? value : "wrong thread"),
                 delivered::completeExceptionally));
         try {
-            assertTrue(reading.await(3, TimeUnit.SECONDS));
+            assertTrue(dangDoc.await(3, TimeUnit.SECONDS));
             SwingUtilities.invokeAndWait(() -> assertFalse(delivered.isDone()));
         } finally {
-            release.countDown();
+            giaiPhong.countDown();
         }
         assertEquals("QA", delivered.get(3, TimeUnit.SECONDS));
     }
 
     @Test
     void forwardsTheOriginalFailureOnTheEdt() throws Exception {
-        var failure = new SQLException("QA");
+        var thatBai = new SQLException("QA");
         var delivered = new CompletableFuture<Throwable>();
-        SwingUtilities.invokeAndWait(() -> DocDuLieuNen.load(() -> { throw failure; },
+        SwingUtilities.invokeAndWait(() -> DocDuLieuNen.load(() -> { throw thatBai; },
                 value -> delivered.completeExceptionally(new AssertionError("No result expected")),
                 error -> delivered.complete(SwingUtilities.isEventDispatchThread() ? error : null)));
-        assertSame(failure, delivered.get(3, TimeUnit.SECONDS));
+        assertSame(thatBai, delivered.get(3, TimeUnit.SECONDS));
     }
 }

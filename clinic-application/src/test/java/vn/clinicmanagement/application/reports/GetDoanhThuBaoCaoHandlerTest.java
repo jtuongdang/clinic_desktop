@@ -1,15 +1,18 @@
 package vn.clinicmanagement.application.reports;
 
+import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoDTO;
+import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoMatHangDTO;
+
 import vn.clinicmanagement.application.reports.get.GetDoanhThuBaoCaoHandler;
 import vn.clinicmanagement.application.reports.get.GetDoanhThuBaoCaoQuery;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.HoaDon;
@@ -27,54 +30,54 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("GetRevenueReportHandler Tests (RPT-01)")
 class GetDoanhThuBaoCaoHandlerTest {
 
-    private BaoCaoTestHoTro.InMemoryInvoiceRepository invoiceRepo;
-    private BaoCaoTestHoTro.RecordingAuditWritePort auditPort;
-    private GetDoanhThuBaoCaoHandler handler;
+    private BaoCaoTestHoTro.InMemoryInvoiceRepository hoaDonKhoLuuTruThanhVien;
+    private BaoCaoTestHoTro.RecordingAuditWritePort congKiemToanThanhVien;
+    private GetDoanhThuBaoCaoHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        invoiceRepo = new BaoCaoTestHoTro.InMemoryInvoiceRepository();
-        auditPort = new BaoCaoTestHoTro.RecordingAuditWritePort();
-        handler = new GetDoanhThuBaoCaoHandler(invoiceRepo, auditPort);
+        hoaDonKhoLuuTruThanhVien = new BaoCaoTestHoTro.InMemoryInvoiceRepository();
+        congKiemToanThanhVien = new BaoCaoTestHoTro.RecordingAuditWritePort();
+        boXuLyThanhVien = new GetDoanhThuBaoCaoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
     }
 
     @Test
     @DisplayName("ADMIN, DIRECTOR, ACCOUNTANT được phép truy vấn báo cáo doanh thu")
     void shouldAllowAuthorizedRolesToQueryRevenueReport() {
-        String[] authorizedRoles = {"ADMIN", "DIRECTOR", "ACCOUNTANT", "admin", "director", "accountant"};
+        String[] daCapQuyenCacVaiTro = {"ADMIN", "DIRECTOR", "ACCOUNTANT", "admin", "director", "accountant"};
 
-        for (String role : authorizedRoles) {
-            GetDoanhThuBaoCaoQuery query = new GetDoanhThuBaoCaoQuery(role, LocalDate.now().minusDays(7), LocalDate.now());
-            KetQua<DoanhThuBaoCaoDuLieu> result = handler.handle(query);
+        for (String vaiTro : daCapQuyenCacVaiTro) {
+            GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery(vaiTro, LocalDate.now().minusDays(7), LocalDate.now());
+            KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
-            assertTrue(result.isSuccess(), "Vai trò " + role + " phải được phép truy vấn báo cáo doanh thu");
-            assertNotNull(result.valueOrThrow());
+            assertTrue(ketQua.isSuccess(), "Vai trò " + vaiTro + " phải được phép truy vấn báo cáo doanh thu");
+            assertNotNull(ketQua.valueOrThrow());
         }
     }
 
     @Test
     @DisplayName("Từ chối DOCTOR, PHARMACIST, RECEPTIONIST, CASHIER và null truy vấn báo cáo doanh thu")
     void shouldDenyUnauthorizedRolesFromQueryingRevenueReport() {
-        String[] unauthorizedRoles = {"DOCTOR", "PHARMACIST", "RECEPTIONIST", "CASHIER", "LAB_TECH", "GUEST", "", null};
+        String[] khongCoQuyenCacVaiTro = {"DOCTOR", "PHARMACIST", "RECEPTIONIST", "CASHIER", "LAB_TECH", "GUEST", "", null};
 
-        for (String role : unauthorizedRoles) {
-            GetDoanhThuBaoCaoQuery query = new GetDoanhThuBaoCaoQuery(role, LocalDate.now().minusDays(7), LocalDate.now());
-            KetQua<DoanhThuBaoCaoDuLieu> result = handler.handle(query);
+        for (String vaiTro : khongCoQuyenCacVaiTro) {
+            GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery(vaiTro, LocalDate.now().minusDays(7), LocalDate.now());
+            KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
-            assertTrue(result.isFailure(), "Vai trò " + role + " phải bị từ chối");
-            assertEquals("AUTHZ_DENIED", result.getError().orElseThrow().code());
+            assertTrue(ketQua.isFailure(), "Vai trò " + vaiTro + " phải bị từ chối");
+            assertEquals("AUTHZ_DENIED", ketQua.getError().orElseThrow().ma());
         }
     }
 
     @Test
     @DisplayName("Tính toán chính xác tổng doanh thu và phân nhóm khám bệnh, cận lâm sàng, thuốc")
     void shouldCalculateRevenueAggregatesByCategoriesAccurately() {
-        LocalDate today = LocalDate.now();
+        LocalDate homNay = LocalDate.now();
 
         // Hóa đơn 1: Khám bệnh (150,000) + Cận lâm sàng (250,000)
         HoaDon hd1 = new HoaDon();
         hd1.setSoHoaDon("HD-001");
-        hd1.setNgayLap(today.atTime(9, 30));
+        hd1.setNgayLap(homNay.atTime(9, 30));
         hd1.setTongTien(new BigDecimal("400000"));
         hd1.setSoTienBaoHiemChiTra(new BigDecimal("80000"));
         hd1.setSoTienBenhNhanChiTra(new BigDecimal("320000"));
@@ -99,12 +102,12 @@ class GetDoanhThuBaoCaoHandlerTest {
         pt1.setSoTien(new BigDecimal("320000"));
         pt1.setPhuongThuc(PhuongThucThanhToan.TIEN_MAT);
         hd1.getPhieuThus().add(pt1);
-        invoiceRepo.save(hd1);
+        hoaDonKhoLuuTruThanhVien.save(hd1);
 
         // Hóa đơn 2: Thuốc (500,000) thanh toán chuyển khoản
         HoaDon hd2 = new HoaDon();
         hd2.setSoHoaDon("HD-002");
-        hd2.setNgayLap(today.atTime(11, 0));
+        hd2.setNgayLap(homNay.atTime(11, 0));
         hd2.setTongTien(new BigDecimal("500000"));
         hd2.setSoTienBaoHiemChiTra(BigDecimal.ZERO);
         hd2.setSoTienBenhNhanChiTra(new BigDecimal("500000"));
@@ -121,13 +124,13 @@ class GetDoanhThuBaoCaoHandlerTest {
         pt2.setSoTien(new BigDecimal("500000"));
         pt2.setPhuongThuc(PhuongThucThanhToan.CHUYEN_KHOAN);
         hd2.getPhieuThus().add(pt2);
-        invoiceRepo.save(hd2);
+        hoaDonKhoLuuTruThanhVien.save(hd2);
 
-        GetDoanhThuBaoCaoQuery query = new GetDoanhThuBaoCaoQuery("ACCOUNTANT", today.minusDays(1), today);
-        KetQua<DoanhThuBaoCaoDuLieu> result = handler.handle(query);
+        GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery("ACCOUNTANT", homNay.minusDays(1), homNay);
+        KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isSuccess());
-        DoanhThuBaoCaoDuLieu dto = result.valueOrThrow();
+        assertTrue(ketQua.isSuccess());
+        DoanhThuBaoCaoDTO dto = ketQua.valueOrThrow();
 
         // Tổng doanh thu: 400,000 + 500,000 = 900,000
         assertEquals(new BigDecimal("900000"), dto.getTotalRevenue());
@@ -156,33 +159,33 @@ class GetDoanhThuBaoCaoHandlerTest {
     @Test
     @DisplayName("Loại trừ hóa đơn ngoài khoảng thời gian và hóa đơn đã hủy")
     void shouldExcludeOutOfRangeAndCancelledInvoices() {
-        LocalDate today = LocalDate.now();
+        LocalDate homNay = LocalDate.now();
 
         // Hóa đơn hôm nay hợp lệ (100,000)
         HoaDon hd1 = new HoaDon();
-        hd1.setNgayLap(today.atTime(10, 0));
+        hd1.setNgayLap(homNay.atTime(10, 0));
         hd1.setTongTien(new BigDecimal("100000"));
         hd1.setTrangThai(TrangThaiHoaDon.DA_THANH_TOAN);
-        invoiceRepo.save(hd1);
+        hoaDonKhoLuuTruThanhVien.save(hd1);
 
         // Hóa đơn 2 tháng trước (ngoài khoảng)
-        HoaDon hdOld = new HoaDon();
-        hdOld.setNgayLap(today.minusMonths(2).atTime(10, 0));
-        hdOld.setTongTien(new BigDecimal("200000"));
-        invoiceRepo.save(hdOld);
+        HoaDon hoaDonCu = new HoaDon();
+        hoaDonCu.setNgayLap(homNay.minusMonths(2).atTime(10, 0));
+        hoaDonCu.setTongTien(new BigDecimal("200000"));
+        hoaDonKhoLuuTruThanhVien.save(hoaDonCu);
 
         // Hóa đơn hôm nay nhưng đã hủy (DA_HUY)
         HoaDon hdCancelled = new HoaDon();
-        hdCancelled.setNgayLap(today.atTime(12, 0));
+        hdCancelled.setNgayLap(homNay.atTime(12, 0));
         hdCancelled.setTongTien(new BigDecimal("300000"));
         hdCancelled.setTrangThai(TrangThaiHoaDon.DA_HUY);
-        invoiceRepo.save(hdCancelled);
+        hoaDonKhoLuuTruThanhVien.save(hdCancelled);
 
-        GetDoanhThuBaoCaoQuery query = new GetDoanhThuBaoCaoQuery("ADMIN", today.minusDays(1), today);
-        KetQua<DoanhThuBaoCaoDuLieu> result = handler.handle(query);
+        GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery("ADMIN", homNay.minusDays(1), homNay);
+        KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isSuccess());
-        DoanhThuBaoCaoDuLieu dto = result.valueOrThrow();
+        assertTrue(ketQua.isSuccess());
+        DoanhThuBaoCaoDTO dto = ketQua.valueOrThrow();
         assertEquals(new BigDecimal("100000"), dto.getTotalRevenue());
         assertEquals(1, dto.getTotalInvoices());
     }
@@ -190,58 +193,58 @@ class GetDoanhThuBaoCaoHandlerTest {
     @Test
     @DisplayName("Báo lỗi INVALID_DATE_RANGE khi từ ngày lớn hơn đến ngày")
     void shouldFailWhenFromDateIsAfterToDate() {
-        LocalDate today = LocalDate.now();
-        GetDoanhThuBaoCaoQuery query = new GetDoanhThuBaoCaoQuery("ADMIN", today, today.minusDays(1));
+        LocalDate homNay = LocalDate.now();
+        GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery("ADMIN", homNay, homNay.minusDays(1));
 
-        KetQua<DoanhThuBaoCaoDuLieu> result = handler.handle(query);
+        KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("INVALID_DATE_RANGE", result.getError().orElseThrow().code());
+        assertTrue(ketQua.isFailure());
+        assertEquals("INVALID_DATE_RANGE", ketQua.getError().orElseThrow().ma());
     }
 
     @Test
     @DisplayName("Báo lỗi QUERY_INVALID khi query là null")
     void shouldFailWhenQueryIsNull() {
-        KetQua<DoanhThuBaoCaoDuLieu> result = handler.handle(null);
+        KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(null);
 
-        assertTrue(result.isFailure());
-        assertEquals("QUERY_INVALID", result.getError().orElseThrow().code());
+        assertTrue(ketQua.isFailure());
+        assertEquals("QUERY_INVALID", ketQua.getError().orElseThrow().ma());
     }
 
     @Test
     @DisplayName("Hỗ trợ trích xuất vai trò từ AuthorizationContext và AuditActorContext")
     void shouldExtractRoleFromAuthorizationContext() {
-        UUID sessionId = UUID.randomUUID();
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(10, 1, "DIRECTOR", 1, 1, sessionId);
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(10, 1, "DIRECTOR", 1, 1, "WS-01", UUID.randomUUID());
+        UUID maPhien = UUID.randomUUID();
+        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(10, 1, "DIRECTOR", 1, 1, maPhien);
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(10, 1, "DIRECTOR", 1, 1, "WS-01", UUID.randomUUID());
 
-        GetDoanhThuBaoCaoQuery query = new GetDoanhThuBaoCaoQuery(auth, actor, LocalDate.now().minusDays(5), LocalDate.now());
-        KetQua<DoanhThuBaoCaoDuLieu> result = handler.handle(query);
+        GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery(auth, nguoiThucHien, LocalDate.now().minusDays(5), LocalDate.now());
+        KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isSuccess());
-        assertEquals("DIRECTOR", query.getEffectiveRole());
+        assertTrue(ketQua.isSuccess());
+        assertEquals("DIRECTOR", truyVan.getEffectiveRole());
 
         // Kiểm tra đã ghi audit CATALOG_VIEW
-        assertFalse(auditPort.systemAudits.isEmpty());
-        assertEquals(KiemToanHanhDongMa.CATALOG_VIEW, auditPort.systemAudits.get(0).actionCode());
-        assertEquals(KiemToanKetQua.SUCCESS, auditPort.systemAudits.get(0).outcome());
+        assertFalse(congKiemToanThanhVien.heThongCacKiemToan.isEmpty());
+        assertEquals(KiemToanHanhDongMa.CATALOG_VIEW, congKiemToanThanhVien.heThongCacKiemToan.get(0).maHanhDong());
+        assertEquals(KiemToanKetQua.SUCCESS, congKiemToanThanhVien.heThongCacKiemToan.get(0).ketQua());
     }
 
     @Test
     @DisplayName("Kiểm tra định dạng bảng 7 cột toTableRow trên RevenueReportItemDto")
     void shouldFormatTableRowAccurately() {
-        DoanhThuBaoCaoMatHangDuLieu item = new DoanhThuBaoCaoMatHangDuLieu(
+        DoanhThuBaoCaoMatHangDTO phanTu = new DoanhThuBaoCaoMatHangDTO(
                 1, "Khám chuyên khoa", "VNĐ", 50,
                 new BigDecimal("15000000"), new BigDecimal("12000000"), 25.0,
                 BigDecimal.ZERO, new BigDecimal("15000000"), 100.0, "Tăng 25%"
         );
 
-        Object[] row = item.toTableRow(1);
-        assertEquals(7, row.length);
-        assertEquals("1", row[0]);
-        assertEquals("Khám chuyên khoa", row[1]);
-        assertEquals("VNĐ", row[2]);
-        assertTrue(row[4].toString().contains("15"));
-        assertTrue(row[5].toString().contains("+25.0%"));
+        Object[] dong = phanTu.toTableRow(1);
+        assertEquals(7, dong.length);
+        assertEquals("1", dong[0]);
+        assertEquals("Khám chuyên khoa", dong[1]);
+        assertEquals("VNĐ", dong[2]);
+        assertTrue(dong[4].toString().contains("15"));
+        assertTrue(dong[5].toString().contains("+25.0%"));
     }
 }

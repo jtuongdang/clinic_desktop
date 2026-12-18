@@ -1,12 +1,20 @@
 package vn.clinicmanagement.application.examination;
 
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+
 import vn.clinicmanagement.application.examination.lock.KhoaEMRBienNhan;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRCommand;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.*;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -21,185 +29,185 @@ import java.lang.reflect.Proxy;
 import static org.junit.jupiter.api.Assertions.*;
 
 class KhoaEMRHandlerTest {
-    private static final int VISIT_ID = 73;
-    private static final int DOCTOR_ID = 17;
-    private static final int EMPLOYEE_ID = 17;
-    private static final int ROLE_ID = 4;
-    private static final int FACILITY_ID = 3;
-    private static final int DEPARTMENT_ID = 8;
-    private static final UUID SESSION_ID = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
-    private static final UUID CORRELATION_ID = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
-    private static final String SIGNATURE = "synthetic-signature";
+    private static final int MA_LUOT_KHAM = 73;
+    private static final int MA_BAC_SI = 17;
+    private static final int MA_NHAN_VIEN = 17;
+    private static final int MA_VAI_TRO_THANH_VIEN = 4;
+    private static final int MA_CO_SO = 3;
+    private static final int MA_KHOA = 8;
+    private static final UUID MA_PHIEN = UUID.fromString("a43eeb1d-7e98-4ceb-8b84-903a1fdab203");
+    private static final UUID MA_LIEN_KET = UUID.fromString("0b8a0d60-0cc7-4fc8-9534-754f5f0e0017");
+    private static final String CHU_KY = "synthetic-signature";
 
     @Test
     void locksCompletedVisitAsDoctorAndAuditsWithinTransaction() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.HOAN_THANH);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.HOAN_THANH);
 
-        KetQua<KhoaEMRBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR", SIGNATURE));
+        KetQua<KhoaEMRBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR", CHU_KY));
 
-        assertTrue(result.isSuccess());
-        KhoaEMRBienNhan receipt = result.valueOrThrow();
-        assertEquals(VISIT_ID, receipt.visitId());
-        assertTrue(receipt.emrLocked());
-        assertNotNull(receipt.lockedAt());
-        assertEquals(DOCTOR_ID, receipt.lockedBy());
-        assertEquals(SIGNATURE, receipt.signature());
-        assertSame(fixture.visit, fixture.updated);
-        assertEquals(1, fixture.transactions.calls);
-        assertEquals(1, fixture.repositoryReads);
-        assertTrue(fixture.audit.inTransaction);
-        assertSuccessAudit(fixture.audit.entry);
+        assertTrue(ketQua.isSuccess());
+        KhoaEMRBienNhan phieuThu = ketQua.valueOrThrow();
+        assertEquals(MA_LUOT_KHAM, phieuThu.idLuotKham());
+        assertTrue(phieuThu.hoSoDienTuDaKhoa());
+        assertNotNull(phieuThu.thoiDiemKhoa());
+        assertEquals(MA_BAC_SI, phieuThu.nguoiKhoa());
+        assertEquals(CHU_KY, phieuThu.chuKy());
+        assertSame(duLieuKiemThu.luotKhamThanhVien, duLieuKiemThu.daCapNhat);
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(1, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.inGiaoDich);
+        assertSuccessAudit(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void locksCompletedVisitAsAdmin() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.HOAN_THANH);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.HOAN_THANH);
 
-        KetQua<KhoaEMRBienNhan> result = fixture.handler().handle(fixture.command("ADMIN", SIGNATURE));
+        KetQua<KhoaEMRBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("ADMIN", CHU_KY));
 
-        assertTrue(result.isSuccess());
-        assertTrue(result.valueOrThrow().emrLocked());
-        assertEquals(KiemToanHanhDongMa.EMR_LOCKED, fixture.audit.entry.actionCode());
-        assertEquals(KiemToanKetQua.SUCCESS, fixture.audit.entry.outcome());
+        assertTrue(ketQua.isSuccess());
+        assertTrue(ketQua.valueOrThrow().hoSoDienTuDaKhoa());
+        assertEquals(KiemToanHanhDongMa.EMR_LOCKED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+        assertEquals(KiemToanKetQua.SUCCESS, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.ketQua());
     }
 
     @Test
     void rejectsVisitThatDoesNotExist() {
-        Fixture fixture = new Fixture(null);
+        Fixture duLieuKiemThu = new Fixture(null);
 
-        KetQua<KhoaEMRBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR", SIGNATURE));
+        KetQua<KhoaEMRBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR", CHU_KY));
 
-        assertFailure(result, "NOT_FOUND", "Không tìm thấy lượt khám.");
-        assertNull(fixture.updated);
-        assertNull(fixture.audit.entry);
+        assertFailure(ketQua, "NOT_FOUND", "Không tìm thấy lượt khám.");
+        assertNull(duLieuKiemThu.daCapNhat);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void rejectsVisitThatIsNotCompleted() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.DANG_KHAM);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.DANG_KHAM);
 
-        KetQua<KhoaEMRBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR", SIGNATURE));
+        KetQua<KhoaEMRBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR", CHU_KY));
 
-        assertFailure(result, "INVALID_STATE", "Chỉ có thể khóa bệnh án khi lượt khám đã hoàn thành.");
-        assertEquals(TrangThaiLuotKham.DANG_KHAM, fixture.visit.getTrangThai());
-        assertNull(fixture.updated);
-        assertNull(fixture.audit.entry);
+        assertFailure(ketQua, "INVALID_STATE", "Chỉ có thể khóa bệnh án khi lượt khám đã hoàn thành.");
+        assertEquals(TrangThaiLuotKham.DANG_KHAM, duLieuKiemThu.luotKhamThanhVien.getTrangThai());
+        assertNull(duLieuKiemThu.daCapNhat);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void rejectsAlreadyLockedEmr() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.HOAN_THANH);
-        fixture.visit.lockEmr("prior-synthetic-signature", DOCTOR_ID);
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.HOAN_THANH);
+        duLieuKiemThu.luotKhamThanhVien.lockEmr("prior-synthetic-signature", MA_BAC_SI);
 
-        KetQua<KhoaEMRBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR", SIGNATURE));
+        KetQua<KhoaEMRBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR", CHU_KY));
 
-        assertFailure(result, "EMR_ALREADY_LOCKED", "Hồ sơ bệnh án đã bị khóa trước đó.");
-        assertNull(fixture.updated);
-        assertNull(fixture.audit.entry);
+        assertFailure(ketQua, "EMR_ALREADY_LOCKED", "Hồ sơ bệnh án đã bị khóa trước đó.");
+        assertNull(duLieuKiemThu.daCapNhat);
+        assertNull(duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2);
     }
 
     @Test
     void rejectsEmptyOrBlankSignatures() {
-        for (String signature : new String[]{"", "  \t"}) {
-            Fixture fixture = new Fixture(TrangThaiLuotKham.HOAN_THANH);
+        for (String chuKy : new String[]{"", "  \t"}) {
+            Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.HOAN_THANH);
 
-            KetQua<KhoaEMRBienNhan> result = fixture.handler().handle(fixture.command("DOCTOR", signature));
+            KetQua<KhoaEMRBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("DOCTOR", chuKy));
 
-            assertFailure(result, "VALIDATION_ERROR", "Thông tin khóa bệnh án không hợp lệ.");
-            assertEquals(0, fixture.repositoryReads);
-            assertEquals(0, fixture.transactions.calls);
-            assertNull(fixture.updated);
+            assertFailure(ketQua, "VALIDATION_ERROR", "Thông tin khóa bệnh án không hợp lệ.");
+            assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+            assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+            assertNull(duLieuKiemThu.daCapNhat);
         }
     }
 
     @Test
     void deniesReceptionistAndOtherRolesWithIndependentForbiddenAudit() {
-        for (String roleCode : new String[]{"RECEPTIONIST", "OTHER"}) {
-            Fixture fixture = new Fixture(TrangThaiLuotKham.HOAN_THANH);
+        for (String maVaiTro : new String[]{"RECEPTIONIST", "OTHER"}) {
+            Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.HOAN_THANH);
 
-            KetQua<KhoaEMRBienNhan> result = fixture.handler().handle(fixture.command(roleCode, SIGNATURE));
+            KetQua<KhoaEMRBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command(maVaiTro, CHU_KY));
 
-            assertTrue(result.isFailure());
-            assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-            assertEquals(0, fixture.repositoryReads);
-            assertEquals(0, fixture.transactions.calls);
-            assertNull(fixture.updated);
-            assertEquals(1, fixture.audit.independentWrites);
-            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, fixture.audit.entry.actionCode());
-            assertEquals(KiemToanKetQua.DENIED, fixture.audit.entry.outcome());
-            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, fixture.audit.entry.reasonCode());
+            assertTrue(ketQua.isFailure());
+            assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+            assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+            assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+            assertNull(duLieuKiemThu.daCapNhat);
+            assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
+            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+            assertEquals(KiemToanKetQua.DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.ketQua());
+            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maLyDo());
         }
     }
 
     @Test
     void deniesDoctorWithoutValidSessionContext() {
-        Fixture fixture = new Fixture(TrangThaiLuotKham.HOAN_THANH);
-        PhanQuyenNguCanh invalidContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, "DOCTOR", FACILITY_ID, DEPARTMENT_ID, null);
-        KhoaEMRCommand command = new KhoaEMRCommand(
-                VISIT_ID, DOCTOR_ID, SIGNATURE, invalidContext, actor("DOCTOR"));
+        Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.HOAN_THANH);
+        PhanQuyenNguCanh khongHopLeNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "DOCTOR", MA_CO_SO, MA_KHOA, null);
+        KhoaEMRCommand lenh = new KhoaEMRCommand(
+                MA_LUOT_KHAM, MA_BAC_SI, CHU_KY, khongHopLeNguCanh, actor("DOCTOR"));
 
-        KetQua<KhoaEMRBienNhan> result = fixture.handler().handle(command);
+        KetQua<KhoaEMRBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, fixture.repositoryReads);
-        assertEquals(0, fixture.transactions.calls);
-        assertEquals(1, fixture.audit.independentWrites);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, fixture.audit.entry.actionCode());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, fixture.audit.entry.reasonCode());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, duLieuKiemThu.khoLuuTruCacLanDoc);
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacLanGhi);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maHanhDong());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, duLieuKiemThu.kiemToanThanhVien.banGhiThanhVien2.maLyDo());
     }
 
     private static void assertFailure(KetQua<KhoaEMRBienNhan> result, String code, String message) {
         assertTrue(result.isFailure());
-        assertEquals(code, result.getError().orElseThrow().code());
-        assertEquals(message, result.getError().orElseThrow().message());
+        assertEquals(code, result.getError().orElseThrow().ma());
+        assertEquals(message, result.getError().orElseThrow().thongDiep());
     }
 
     private static void assertSuccessAudit(HeThongKiemToanNhapLieu entry) {
-        assertEquals(KiemToanHanhDongMa.EMR_LOCKED, entry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.VISIT, entry.resourceType());
-        assertEquals(VISIT_ID, entry.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, entry.outcome());
-        assertEquals(CORRELATION_ID, entry.correlationId());
+        assertEquals(KiemToanHanhDongMa.EMR_LOCKED, entry.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.VISIT, entry.loaiTaiNguyen());
+        assertEquals(MA_LUOT_KHAM, entry.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, entry.ketQua());
+        assertEquals(MA_LIEN_KET, entry.maTuongQuan());
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+        return new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
-        return new KiemToanTacNhanNguCanh(EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, "station-1",
-                CORRELATION_ID);
+        return new KiemToanTacNhanNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, "station-1",
+                MA_LIEN_KET);
     }
 
     private static final class Fixture {
-        final LuotKham visit;
-        int repositoryReads;
-        LuotKham updated;
-        final TransactionFixture transactions = new TransactionFixture();
-        final AuditFixture audit = new AuditFixture(transactions);
-        final ILuotKhamRepository visits;
+        final LuotKham luotKhamThanhVien;
+        int khoLuuTruCacLanDoc;
+        LuotKham daCapNhat;
+        final TransactionFixture quanLyGiaoDichThanhVien = new TransactionFixture();
+        final AuditFixture kiemToanThanhVien = new AuditFixture(quanLyGiaoDichThanhVien);
+        final ILuotKhamRepository cacLuotKhamThanhVien;
 
         Fixture(TrangThaiLuotKham state) {
             if (state == null) {
-                visit = null;
+                luotKhamThanhVien = null;
             } else {
-                visit = new LuotKham();
-        visit.setMaCoSo(FACILITY_ID);
-        visit.setMaKhoa(DEPARTMENT_ID);
-                visit.setId(VISIT_ID);
-                visit.setTrangThai(state);
+                luotKhamThanhVien = new LuotKham();
+        luotKhamThanhVien.setMaCoSo(MA_CO_SO);
+        luotKhamThanhVien.setMaKhoa(MA_KHOA);
+                luotKhamThanhVien.setId(MA_LUOT_KHAM);
+                luotKhamThanhVien.setTrangThai(state);
             }
-            visits = (ILuotKhamRepository) Proxy.newProxyInstance(
+            cacLuotKhamThanhVien = (ILuotKhamRepository) Proxy.newProxyInstance(
                     ILuotKhamRepository.class.getClassLoader(), new Class<?>[]{ILuotKhamRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "getById" -> {
-                            repositoryReads++;
-                            yield Optional.ofNullable(visit);
+                            khoLuuTruCacLanDoc++;
+                            yield Optional.ofNullable(luotKhamThanhVien);
                         }
                         case "update" -> {
-                            updated = (LuotKham) args[0];
+                            daCapNhat = (LuotKham) args[0];
                             yield null;
                         }
                         default -> null;
@@ -207,51 +215,51 @@ class KhoaEMRHandlerTest {
         }
 
         KhoaEMRHandler handler() {
-            return new KhoaEMRHandler(visits, transactions, audit);
+            return new KhoaEMRHandler(cacLuotKhamThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
         }
 
         KhoaEMRCommand command(String roleCode, String signature) {
-            PhanQuyenNguCanh context = context(roleCode);
-            return new KhoaEMRCommand(VISIT_ID, DOCTOR_ID, signature, context, actor(roleCode));
+            PhanQuyenNguCanh nguCanh = context(roleCode);
+            return new KhoaEMRCommand(MA_LUOT_KHAM, MA_BAC_SI, signature, nguCanh, actor(roleCode));
         }
     }
 
     private static final class TransactionFixture implements TransactionBoundary {
-        boolean current;
-        int calls;
+        boolean hienTaiThanhVien2;
+        int cacLanGoiThanhVien;
 
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-            calls++;
-            current = true;
+            cacLanGoiThanhVien++;
+            hienTaiThanhVien2 = true;
             try {
                 return operation.get();
             } finally {
-                current = false;
+                hienTaiThanhVien2 = false;
             }
         }
     }
 
     private static final class AuditFixture implements KiemToanWriteConnection {
-        private final TransactionFixture transactions;
-        boolean inTransaction;
-        int independentWrites;
-        HeThongKiemToanNhapLieu entry;
+        private final TransactionFixture quanLyGiaoDichThanhVien;
+        boolean inGiaoDich;
+        int docLapCacLanGhi;
+        HeThongKiemToanNhapLieu banGhiThanhVien2;
 
         AuditFixture(TransactionFixture transactions) {
-            this.transactions = transactions;
+            this.quanLyGiaoDichThanhVien = transactions;
         }
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
-            inTransaction = transactions.current;
-            entry = auditEntry;
+            inGiaoDich = quanLyGiaoDichThanhVien.hienTaiThanhVien2;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
-            independentWrites++;
-            entry = auditEntry;
+            docLapCacLanGhi++;
+            banGhiThanhVien2 = auditEntry;
         }
 
         @Override

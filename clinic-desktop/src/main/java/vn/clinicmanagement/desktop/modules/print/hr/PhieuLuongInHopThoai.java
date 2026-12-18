@@ -1,22 +1,14 @@
 package vn.clinicmanagement.desktop.modules.print.hr;
 
-
 import vn.clinicmanagement.desktop.modules.hr.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.core.docx.DOCXBang;
-import vn.clinicmanagement.desktop.core.docx.DOCXQuanLy;
-import vn.clinicmanagement.desktop.core.docx.DOCXTaiLieu;
 import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
-import vn.clinicmanagement.application.hr.NhanSuLuongPort.PayrollRow;
+import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollRow;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
-import java.awt.print.PageFormat;
-import java.awt.print.Printable;
-import java.awt.print.PrinterException;
-import java.awt.print.PrinterJob;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
@@ -26,180 +18,79 @@ import java.util.List;
  * Hộp thoại xem trước và in Phiếu Lương Nhân Viên theo chuẩn phiếu in của hệ thống (tờ giấy trắng trên nền xám + thanh công cụ in).
  */
 public final class PhieuLuongInHopThoai extends JDialog {
-    private static final DecimalFormat MONEY_FMT = new DecimalFormat("#,##0");
-    private static final Font SERIF_TITLE = UngDungPhongChu.printFont(Font.BOLD, 18);
-    private static final Font SERIF_SUB = UngDungPhongChu.printFont(Font.BOLD, 12);
-    private static final Font SERIF_BODY = UngDungPhongChu.printFont(Font.PLAIN, 12);
-    private static final Font SERIF_BOLD = UngDungPhongChu.printFont(Font.BOLD, 12);
+    public static final String TEN_PHIEU_LUONG = "Phiếu Lương Cá Nhân";
+    public static final String TEN_BANG_LUONG = "Bảng Lương Toàn Kỳ";
+    private static final DecimalFormat TIEN_DINH_DANG = new DecimalFormat("#,##0");
+    private static final Font TIEU_DE_CO_CHAN = UngDungPhongChu.printFont(Font.BOLD, 18);
+    private static final Font CO_CHAN_PHU = UngDungPhongChu.printFont(Font.BOLD, 12);
+    private static final Font CO_CHAN_THAN = UngDungPhongChu.printFont(Font.PLAIN, 12);
+    private static final Font CO_CHAN_DAM = UngDungPhongChu.printFont(Font.BOLD, 12);
 
-    private final JPanel paper;
-    private java.util.function.Supplier<DOCXTaiLieu> docxSupplier;
-    private String docxFileName = "PhieuLuong.docx";
+    private final JPanel pnlInNhanSuPhieuLuongInGiay;
+    private final String tenTacVuIn;
+    private String tenTepPdf = "PhieuLuong.pdf";
 
     private PhieuLuongInHopThoai(Window owner, PayrollRow row, String periodName, int attDays, BigDecimal attHours) {
         this(owner,
-                "Xem trước phiếu in — Phiếu Lương " + row.fullName(),
-                "  Xem trước bản in — Phiếu Lương Cá Nhân (Khổ A4/A5)",
+                "In — " + TEN_PHIEU_LUONG + " — " + row.hoTen(),
+                "Xem trước phiếu in — Phiếu Lương " + row.hoTen(),
+                TEN_PHIEU_LUONG + " (Khổ A4/A5)",
                 "In Phiếu Lương",
                 940, 740);
-        this.docxFileName = "PhieuLuong_" + row.maNhanVien() + ".docx";
-        this.docxSupplier = () -> buildPayslipDocx(row, periodName, attDays, attHours);
+        this.tenTepPdf = "PhieuLuong_" + row.maNhanVien() + ".pdf";
         initPaper(buildPaperSheet(row, periodName, attDays, attHours));
     }
 
     private PhieuLuongInHopThoai(Window owner, String periodName, List<PayrollRow> rows) {
         this(owner,
+                "In — " + TEN_BANG_LUONG + " — " + periodName,
                 "Xem trước phiếu in — Bảng Tổng Hợp Thanh Toán Lương " + periodName,
-                "  Xem trước bản in — Bảng Tổng Hợp Thanh Toán Lương Toàn Kỳ (Khổ A4 Ngang)",
-                "In Bảng Lương Toàn Kỳ",
+                TEN_BANG_LUONG + " (Khổ A4 ngang)",
+                "In " + TEN_BANG_LUONG,
                 1080, 760);
-        this.docxFileName = "BangTongHopLuong_" + periodName + ".docx";
-        this.docxSupplier = () -> buildPeriodSummaryDocx(periodName, rows);
+        this.tenTepPdf = "BangTongHopLuong_" + periodName + ".pdf";
         initPaper(buildPeriodSummarySheet(periodName, rows));
     }
 
-    private PhieuLuongInHopThoai(Window owner, String title, String subtitle, JTable sourceTable) {
+    private PhieuLuongInHopThoai(Window owner, String title, String subtitle, JTable tblInNhanSuPhieuLuongInNguonBang) {
         this(owner,
+                "In — " + title,
                 "Xem trước phiếu in — " + title,
-                "  Xem trước bản in — " + title + " (Khổ A4 Ngang)",
+                title + " (Khổ A4 ngang)",
                 "In Bảng",
                 1120, 760);
-        this.docxFileName = title + ".docx";
-        this.docxSupplier = () -> buildGenericTableDocx(title, subtitle, sourceTable);
-        initPaper(buildGenericTableSheet(title, subtitle, sourceTable));
+        this.tenTepPdf = title + ".pdf";
+        initPaper(buildGenericTableSheet(title, subtitle, tblInNhanSuPhieuLuongInNguonBang));
     }
 
-    private PhieuLuongInHopThoai(Window owner, String title, String hintText, String printBtnText, int w, int h) {
+    private PhieuLuongInHopThoai(Window owner, String title, String previousTitle, String hintText, String printBtnText, int w, int h) {
         super(owner, title, ModalityType.APPLICATION_MODAL);
-        this.paper = new JPanel(new BorderLayout());
+        this.tenTacVuIn = "PhieuLuong_" + previousTitle;
+        this.pnlInNhanSuPhieuLuongInGiay = new JPanel(new BorderLayout());
         setSize(w, h);
         setMinimumSize(new Dimension(780, 580));
         PhieuInKhungHoTro.maximizeToScreen(this, owner);
         setLayout(new BorderLayout());
 
-        add(PhieuInKhungHoTro.createPreviewToolbar(hintText, printBtnText, this::printPaper, this::exportWord, this::dispose), BorderLayout.NORTH);
+        add(PhieuInKhungHoTro.createPreviewToolbar(hintText, printBtnText, this::inPhieuLuongNhanVien, this::xuatPdfPhieuLuongNhanVien, this::dispose), BorderLayout.NORTH);
     }
 
-    // Xuất file Word
-    private void exportWord() {
-        if (docxSupplier == null) return;
-        DOCXQuanLy.promptAndExportDocument(this, docxFileName, docxSupplier.get());
-    }
-
-    // Dựng payslip file Word
-    static DOCXTaiLieu buildPayslipDocx(PayrollRow r, String periodName, int attDays, BigDecimal attHours) {
-        var facility = PhieuInKhungHoTro.class != null ? vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current() : null;
-        DOCXTaiLieu doc = new DOCXTaiLieu().setPageSizeMm(297, 210);
-        doc.addTwoColumnHeader(
-                facility.upperFacilityName(),
-                "Phòng Tài Chính - Kế Toán & Nhân Sự",
-                "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
-                "Độc lập - Tự do - Hạnh phúc");
-        doc.addTitle("PHIẾU THANH TOÁN LƯƠNG NHÂN VIÊN");
-        doc.addParagraph("Kỳ lương: " + (periodName != null ? periodName : ""), false, true, "center", 22);
-        doc.addKeyValueParagraph("Mã nhân viên", r.maNhanVien() + "    |    Họ và tên: " + r.fullName());
-        doc.addKeyValueParagraph("Chức vụ", r.positionName().isBlank() ? "Nhân viên" : r.positionName());
-        doc.addKeyValueParagraph("Ngày công trong kỳ", attDays + " ngày (" + attHours + " giờ)    |    Hệ số: " + r.factor());
-
-        BigDecimal basePart = r.baseSalary().multiply(r.factor());
-        BigDecimal gross = basePart.add(r.allowance()).add(r.examCommission());
-        DOCXBang table = new DOCXBang(true);
-        table.setColumnWidthsPercent(8, 48, 22, 22);
-        table.setColumnAlignments("center", "left", "left", "right");
-        table.addRow("STT", "Nội dung khoản thu nhập / khấu trừ", "Diễn giải", "Số tiền (VNĐ)");
-        table.addRow("1", "Lương theo hệ số (" + MONEY_FMT.format(r.baseSalary()) + " x " + r.factor() + ")", "Thu nhập chính", MONEY_FMT.format(basePart));
-        table.addRow("2", "Phụ cấp chức vụ / chuyên môn / ăn trưa", "Phụ cấp cố định", MONEY_FMT.format(r.allowance()));
-        table.addRow("3", "Thù lao khám bệnh & hoa hồng chuyên môn", "Theo lượt thực hiện", MONEY_FMT.format(r.examCommission()));
-        table.addRow("", "TỔNG THU NHẬP (A)", "", MONEY_FMT.format(gross));
-        table.addRow("4", "Khấu trừ đi muộn / về sớm / khác", "Khoản trừ trong kỳ", "-" + MONEY_FMT.format(r.deduction()));
-        table.addRow("", "THỰC LĨNH (B)", "", MONEY_FMT.format(r.netSalary()) + " đ");
-        doc.addTable(table);
-
-        doc.addSignatureRow(
-                new String[]{"NGƯỜI LẬP PHIẾU", "(Ký, ghi rõ họ tên)"},
-                new String[]{"KẾ TOÁN TRƯỞNG", "(Ký, ghi rõ họ tên)"},
-                new String[]{"NGƯỜI NHẬN LƯƠNG", "(Ký, ghi rõ họ tên)", r.fullName()});
-        return doc;
-    }
-
-    // Dựng kỳ tóm tắt file Word
-    static DOCXTaiLieu buildPeriodSummaryDocx(String periodName, List<PayrollRow> rows) {
-        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
-        DOCXTaiLieu doc = new DOCXTaiLieu().setPageSizeMm(297, 210);
-        doc.addTwoColumnHeader(
-                facility.upperFacilityName(),
-                "Phòng Tài Chính - Kế Toán & Nhân Sự",
-                "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
-                "Độc lập - Tự do - Hạnh phúc");
-        doc.addTitle("BẢNG TỔNG HỢP THANH TOÁN LƯƠNG");
-        doc.addParagraph("Kỳ lương: " + (periodName != null ? periodName : ""), false, true, "center", 22);
-        DOCXBang table = new DOCXBang(true);
-        table.setColumnWidthsPercent(6, 12, 24, 16, 14, 14, 14);
-        table.setColumnAlignments("center", "left", "left", "right", "right", "right", "right");
-        table.addRow("STT", "Mã NV", "Họ và tên", "Lương CB", "Phụ cấp", "Khấu trừ", "Thực lĩnh");
-        BigDecimal totalNet = BigDecimal.ZERO;
-        for (int i = 0; i < rows.size(); i++) {
-            PayrollRow r = rows.get(i);
-            totalNet = totalNet.add(r.netSalary());
-            table.addRow(
-                    String.valueOf(i + 1),
-                    r.maNhanVien(),
-                    r.fullName(),
-                    MONEY_FMT.format(r.baseSalary()),
-                    MONEY_FMT.format(r.allowance()),
-                    MONEY_FMT.format(r.deduction()),
-                    MONEY_FMT.format(r.netSalary()));
-        }
-        table.addRow("", "", "TỔNG CỘNG (" + rows.size() + " nhân viên)", "", "", "", MONEY_FMT.format(totalNet) + " đ");
-        doc.addTable(table);
-        return doc;
-    }
-
-    // Dựng generic bảng file Word
-    static DOCXTaiLieu buildGenericTableDocx(String title, String subtitle, JTable sourceTable) {
-        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
-        DOCXTaiLieu doc = new DOCXTaiLieu().setPageSizeMm(297, 210);
-        doc.addTwoColumnHeader(
-                facility.upperFacilityName(),
-                "Phòng Tài Chính - Kế Toán & Nhân Sự",
-                "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
-                "Độc lập - Tự do - Hạnh phúc");
-        doc.addTitle(title != null ? title : "BẢNG BÁO CÁO");
-        if (subtitle != null && !subtitle.isBlank()) {
-            doc.addParagraph(subtitle, false, true, "center", 22);
-        }
-        if (sourceTable != null && sourceTable.getColumnCount() > 0) {
-            DOCXBang table = new DOCXBang(true);
-            int cols = sourceTable.getColumnCount();
-            String[] headers = new String[cols];
-            for (int c = 0; c < cols; c++) {
-                headers[c] = sourceTable.getColumnName(c);
-            }
-            table.addRow(headers);
-            for (int r = 0; r < sourceTable.getRowCount(); r++) {
-                String[] rowVals = new String[cols];
-                for (int c = 0; c < cols; c++) {
-                    Object val = sourceTable.getValueAt(r, c);
-                    rowVals[c] = val != null ? String.valueOf(val) : "";
-                }
-                table.addRow(rowVals);
-            }
-            doc.addTable(table);
-        }
-        return doc;
+    private void xuatPdfPhieuLuongNhanVien() {
+        PhieuInKhungHoTro.exportPagesAsPdf(this, List.of(pnlInNhanSuPhieuLuongInGiay),
+                tenTepPdf.replaceAll("[\\\\/:*?\"<>|]", "_"), true, false);
     }
 
     // Khởi tạo paper
-    private void initPaper(JPanel sheet) {
-        paper.removeAll();
-        paper.setOpaque(false);
-        paper.add(sheet, BorderLayout.CENTER);
-        add(PhieuInKhungHoTro.wrapPaperViewport(paper), BorderLayout.CENTER);
+    private void initPaper(JPanel pnlInNhanSuPhieuLuongInSheet) {
+        pnlInNhanSuPhieuLuongInGiay.removeAll();
+        pnlInNhanSuPhieuLuongInGiay.setOpaque(false);
+        pnlInNhanSuPhieuLuongInGiay.add(pnlInNhanSuPhieuLuongInSheet, BorderLayout.CENTER);
+        add(PhieuInKhungHoTro.wrapPaperViewport(pnlInNhanSuPhieuLuongInGiay), BorderLayout.CENTER);
     }
 
     // Dựng paper sheet
     private JPanel buildPaperSheet(PayrollRow r, String periodName, int attDays, BigDecimal attHours) {
-        JPanel sheet = new JPanel(new BorderLayout(0, 12)) {
+        JPanel pnlInNhanSuPhieuLuongInTrangTinh = new JPanel(new BorderLayout(0, 12)) {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -213,215 +104,215 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 g2.dispose();
             }
         };
-        sheet.setOpaque(false);
-        sheet.setPreferredSize(new Dimension(790, 620));
-        sheet.setBorder(new EmptyBorder(26, 34, 28, 38));
+        pnlInNhanSuPhieuLuongInTrangTinh.setOpaque(false);
+        pnlInNhanSuPhieuLuongInTrangTinh.setPreferredSize(new Dimension(790, 620));
+        pnlInNhanSuPhieuLuongInTrangTinh.setBorder(new EmptyBorder(26, 34, 28, 38));
 
         // 1. Header: Facility + National Motto + Title
-        JPanel top = new JPanel(new BorderLayout(0, 10));
-        top.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInTren = new JPanel(new BorderLayout(0, 10));
+        pnlInNhanSuPhieuLuongInTren.setOpaque(false);
 
-        JPanel orgRow = new JPanel(new GridLayout(1, 2, 16, 0));
-        orgRow.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInDongDenChuc3 = new JPanel(new GridLayout(1, 2, 16, 0));
+        pnlInNhanSuPhieuLuongInDongDenChuc3.setOpaque(false);
 
-        JPanel orgLeft = new JPanel();
-        orgLeft.setLayout(new BoxLayout(orgLeft, BoxLayout.Y_AXIS));
-        orgLeft.setOpaque(false);
-        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
-        JLabel lDept = new JLabel(facility.upperGoverningBody());
-        lDept.setFont(SERIF_BODY);
-        JLabel lHosp = new JLabel(facility.upperFacilityName());
-        lHosp.setFont(SERIF_SUB);
-        JLabel lAddr = new JLabel("Phòng Tài Chính - Kế Toán & Nhân Sự");
-        lAddr.setFont(SERIF_BODY.deriveFont(Font.ITALIC, 11f));
-        orgLeft.add(lDept);
-        orgLeft.add(lHosp);
-        orgLeft.add(lAddr);
+        JPanel pnlInNhanSuPhieuLuongInDenChucTrai3 = new JPanel();
+        pnlInNhanSuPhieuLuongInDenChucTrai3.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInDenChucTrai3, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInDenChucTrai3.setOpaque(false);
+        var coSo = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        JLabel lblInNhanSuPhieuLuongInLKhoa2 = new JLabel(coSo.upperGoverningBody());
+        lblInNhanSuPhieuLuongInLKhoa2.setFont(CO_CHAN_THAN);
+        JLabel lblInNhanSuPhieuLuongInLHosp2 = new JLabel(coSo.upperFacilityName());
+        lblInNhanSuPhieuLuongInLHosp2.setFont(CO_CHAN_PHU);
+        JLabel lblInNhanSuPhieuLuongInPhongTaiChinhKeToan2 = new JLabel("Phòng Tài Chính - Kế Toán & Nhân Sự");
+        lblInNhanSuPhieuLuongInPhongTaiChinhKeToan2.setFont(CO_CHAN_THAN.deriveFont(Font.ITALIC, 11f));
+        pnlInNhanSuPhieuLuongInDenChucTrai3.add(lblInNhanSuPhieuLuongInLKhoa2);
+        pnlInNhanSuPhieuLuongInDenChucTrai3.add(lblInNhanSuPhieuLuongInLHosp2);
+        pnlInNhanSuPhieuLuongInDenChucTrai3.add(lblInNhanSuPhieuLuongInPhongTaiChinhKeToan2);
 
-        JPanel orgRight = new JPanel();
-        orgRight.setLayout(new BoxLayout(orgRight, BoxLayout.Y_AXIS));
-        orgRight.setOpaque(false);
-        JLabel lRep = new JLabel("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM");
-        lRep.setFont(SERIF_SUB);
-        lRep.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        JLabel lMot = new JLabel("Độc lập - Tự do - Hạnh phúc");
-        lMot.setFont(SERIF_BODY.deriveFont(Font.BOLD | Font.ITALIC, 12f));
-        lMot.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        orgRight.add(lRep);
-        orgRight.add(lMot);
+        JPanel pnlInNhanSuPhieuLuongInDenChucPhai2 = new JPanel();
+        pnlInNhanSuPhieuLuongInDenChucPhai2.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInDenChucPhai2, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInDenChucPhai2.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInNam = new JLabel("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM");
+        lblInNhanSuPhieuLuongInNam.setFont(CO_CHAN_PHU);
+        lblInNhanSuPhieuLuongInNam.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        JLabel lblInNhanSuPhieuLuongInDocLapTuDoHanh2 = new JLabel("Độc lập - Tự do - Hạnh phúc");
+        lblInNhanSuPhieuLuongInDocLapTuDoHanh2.setFont(CO_CHAN_THAN.deriveFont(Font.BOLD | Font.ITALIC, 12f));
+        lblInNhanSuPhieuLuongInDocLapTuDoHanh2.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        pnlInNhanSuPhieuLuongInDenChucPhai2.add(lblInNhanSuPhieuLuongInNam);
+        pnlInNhanSuPhieuLuongInDenChucPhai2.add(lblInNhanSuPhieuLuongInDocLapTuDoHanh2);
 
-        orgRow.add(orgLeft);
-        orgRow.add(orgRight);
-        top.add(orgRow, BorderLayout.NORTH);
+        pnlInNhanSuPhieuLuongInDongDenChuc3.add(pnlInNhanSuPhieuLuongInDenChucTrai3);
+        pnlInNhanSuPhieuLuongInDongDenChuc3.add(pnlInNhanSuPhieuLuongInDenChucPhai2);
+        pnlInNhanSuPhieuLuongInTren.add(pnlInNhanSuPhieuLuongInDongDenChuc3, BorderLayout.NORTH);
 
-        JPanel titleBox = new JPanel();
-        titleBox.setLayout(new BoxLayout(titleBox, BoxLayout.Y_AXIS));
-        titleBox.setOpaque(false);
-        titleBox.setBorder(new EmptyBorder(6, 0, 4, 0));
-        JLabel lTitle = new JLabel("PHIẾU THANH TOÁN LƯƠNG NHÂN VIÊN");
-        lTitle.setFont(SERIF_TITLE);
-        lTitle.setForeground(new Color(125, 20, 20));
-        lTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel lPeriod = new JLabel(periodName);
-        lPeriod.setFont(SERIF_BOLD.deriveFont(13f));
-        lPeriod.setAlignmentX(Component.CENTER_ALIGNMENT);
-        titleBox.add(lTitle);
-        titleBox.add(Box.createVerticalStrut(3));
-        titleBox.add(lPeriod);
-        top.add(titleBox, BorderLayout.CENTER);
+        JPanel pnlInNhanSuPhieuLuongInTieuDe2 = new JPanel();
+        pnlInNhanSuPhieuLuongInTieuDe2.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInTieuDe2, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInTieuDe2.setOpaque(false);
+        pnlInNhanSuPhieuLuongInTieuDe2.setBorder(new EmptyBorder(6, 0, 4, 0));
+        JLabel lblInNhanSuPhieuLuongIn = new JLabel("PHIẾU THANH TOÁN LƯƠNG NHÂN VIÊN");
+        lblInNhanSuPhieuLuongIn.setFont(TIEU_DE_CO_CHAN);
+        lblInNhanSuPhieuLuongIn.setForeground(new Color(125, 20, 20));
+        lblInNhanSuPhieuLuongIn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel lblInNhanSuPhieuLuongInKy = new JLabel(periodName);
+        lblInNhanSuPhieuLuongInKy.setFont(CO_CHAN_DAM.deriveFont(13f));
+        lblInNhanSuPhieuLuongInKy.setAlignmentX(Component.CENTER_ALIGNMENT);
+        pnlInNhanSuPhieuLuongInTieuDe2.add(lblInNhanSuPhieuLuongIn);
+        pnlInNhanSuPhieuLuongInTieuDe2.add(Box.createVerticalStrut(3));
+        pnlInNhanSuPhieuLuongInTieuDe2.add(lblInNhanSuPhieuLuongInKy);
+        pnlInNhanSuPhieuLuongInTren.add(pnlInNhanSuPhieuLuongInTieuDe2, BorderLayout.CENTER);
 
         // Employee Info Grid
-        JPanel infoGrid = new JPanel(new GridLayout(3, 2, 18, 4));
-        infoGrid.setOpaque(false);
-        infoGrid.setBorder(BorderFactory.createCompoundBorder(
+        JPanel pnlInNhanSuPhieuLuongInThongTinLuoi = new JPanel(new GridLayout(3, 2, 18, 4));
+        pnlInNhanSuPhieuLuongInThongTinLuoi.setOpaque(false);
+        pnlInNhanSuPhieuLuongInThongTinLuoi.setBorder(BorderFactory.createCompoundBorder(
                 new LineBorder(new Color(210, 215, 220), 1),
                 new EmptyBorder(8, 12, 8, 12)));
-        infoGrid.add(infoLine("Mã nhân viên: ", r.maNhanVien()));
-        infoGrid.add(infoLine("Họ và tên: ", r.fullName()));
-        infoGrid.add(infoLine("Chức vụ: ", r.positionName().isBlank() ? "Nhân viên" : r.positionName()));
-        infoGrid.add(infoLine("Ngày công trong kỳ: ", attDays + " ngày (" + attHours + " giờ)"));
-        infoGrid.add(infoLine("Hệ số lương: ", String.valueOf(r.factor())));
-        infoGrid.add(infoLine("Ngày lập phiếu: ", LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
-        top.add(infoGrid, BorderLayout.SOUTH);
-        sheet.add(top, BorderLayout.NORTH);
+        pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Mã nhân viên: ", r.maNhanVien()));
+        pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Họ và tên: ", r.hoTen()));
+        pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Chức vụ: ", r.tenChucVu().isBlank() ? "Nhân viên" : r.tenChucVu()));
+        pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Ngày công trong kỳ: ", attDays + " ngày (" + attHours + " giờ)"));
+        pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Hệ số lương: ", String.valueOf(r.heSo())));
+        pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Ngày lập phiếu: ", LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+        pnlInNhanSuPhieuLuongInTren.add(pnlInNhanSuPhieuLuongInThongTinLuoi, BorderLayout.SOUTH);
+        pnlInNhanSuPhieuLuongInTrangTinh.add(pnlInNhanSuPhieuLuongInTren, BorderLayout.NORTH);
 
         // 2. Center Table of Earnings & Deductions
-        BigDecimal basePart = r.baseSalary().multiply(r.factor());
-        BigDecimal gross = basePart.add(r.allowance()).add(r.examCommission());
+        BigDecimal coSoPhan = r.luongCoBan().multiply(r.heSo());
+        BigDecimal tongTruocGiam = coSoPhan.add(r.phuCap()).add(r.hoaHongKham());
 
-        String[][] rows = {
-                {"1", "Lương theo hệ số (" + MONEY_FMT.format(r.baseSalary()) + " x " + r.factor() + ")", "Thu nhập chính", MONEY_FMT.format(basePart)},
-                {"2", "Phụ cấp chức vụ / chuyên môn / ăn trưa", "Phụ cấp cố định", MONEY_FMT.format(r.allowance())},
-                {"3", "Thù lao khám bệnh & hoa hồng chuyên môn", "Theo lượt thực hiện", MONEY_FMT.format(r.examCommission())},
-                {"", "TỔNG THU NHẬP (A)", "", MONEY_FMT.format(gross)},
-                {"4", "Khấu trừ đi muộn / về sớm / khác", "Khoản trừ trong kỳ", "-" + MONEY_FMT.format(r.deduction())},
-                {"", "THỰC LĨNH CHUYỂN KHOẢN / TIỀN MẶT (B)", "", MONEY_FMT.format(r.netSalary()) + " đ"}
+        String[][] cacDong = {
+                {"1", "Lương theo hệ số (" + TIEN_DINH_DANG.format(r.luongCoBan()) + " x " + r.heSo() + ")", "Thu nhập chính", TIEN_DINH_DANG.format(coSoPhan)},
+                {"2", "Phụ cấp chức vụ / chuyên môn / ăn trưa", "Phụ cấp cố định", TIEN_DINH_DANG.format(r.phuCap())},
+                {"3", "Thù lao khám bệnh & hoa hồng chuyên môn", "Theo lượt thực hiện", TIEN_DINH_DANG.format(r.hoaHongKham())},
+                {"", "TỔNG THU NHẬP (A)", "", TIEN_DINH_DANG.format(tongTruocGiam)},
+                {"4", "Khấu trừ đi muộn / về sớm / khác", "Khoản trừ trong kỳ", "-" + TIEN_DINH_DANG.format(r.khoanTru())},
+                {"", "THỰC LĨNH CHUYỂN KHOẢN / TIỀN MẶT (B)", "", TIEN_DINH_DANG.format(r.luongThucLanh()) + " đ"}
         };
 
-        JPanel tablePanel = new JPanel(new GridBagLayout());
-        tablePanel.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInBang = new JPanel(new GridBagLayout());
+        pnlInNhanSuPhieuLuongInBang.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.BOTH;
         gbc.gridy = 0;
 
-        String[] headers = {"STT", "Nội dung khoản thu nhập / khấu trừ", "Diễn giải", "Số tiền (VNĐ)"};
-        double[] weights = {0.07, 0.50, 0.23, 0.20};
-        for (int c = 0; c < headers.length; c++) {
+        String[] cacTieuDe = {"STT", "Nội dung khoản thu nhập / khấu trừ", "Diễn giải", "Số tiền (VNĐ)"};
+        double[] cacTrongSo = {0.07, 0.50, 0.23, 0.20};
+        for (int c = 0; c < cacTieuDe.length; c++) {
             gbc.gridx = c;
-            gbc.weightx = weights[c];
-            JLabel h = new JLabel(headers[c], c == 0 ? SwingConstants.CENTER : c == 3 ? SwingConstants.RIGHT : SwingConstants.LEFT);
-            h.setFont(SERIF_BOLD);
-            h.setOpaque(true);
-            h.setBackground(new Color(238, 242, 247));
-            h.setBorder(BorderFactory.createCompoundBorder(
+            gbc.weightx = cacTrongSo[c];
+            JLabel lblInNhanSuPhieuLuongInThongTin8 = new JLabel(cacTieuDe[c], c == 0 ? SwingConstants.CENTER : c == 3 ? SwingConstants.RIGHT : SwingConstants.LEFT);
+            lblInNhanSuPhieuLuongInThongTin8.setFont(CO_CHAN_DAM);
+            lblInNhanSuPhieuLuongInThongTin8.setOpaque(true);
+            lblInNhanSuPhieuLuongInThongTin8.setBackground(new Color(238, 242, 247));
+            lblInNhanSuPhieuLuongInThongTin8.setBorder(BorderFactory.createCompoundBorder(
                     new LineBorder(new Color(160, 170, 180), 1),
                     new EmptyBorder(6, 8, 6, 8)));
-            tablePanel.add(h, gbc);
+            pnlInNhanSuPhieuLuongInBang.add(lblInNhanSuPhieuLuongInThongTin8, gbc);
         }
 
-        for (int i = 0; i < rows.length; i++) {
+        for (int i = 0; i < cacDong.length; i++) {
             gbc.gridy = i + 1;
-            boolean highlightTotal = i == 3 || i == 5;
-            boolean finalNet = i == 5;
+            boolean toDamDongTong = i == 3 || i == 5;
+            boolean cuoiThucLinh = i == 5;
             for (int c = 0; c < 4; c++) {
                 gbc.gridx = c;
-                gbc.weightx = weights[c];
-                JLabel cell = new JLabel(rows[i][c], c == 0 ? SwingConstants.CENTER : c == 3 ? SwingConstants.RIGHT : SwingConstants.LEFT);
-                cell.setFont(highlightTotal ? SERIF_BOLD.deriveFont(finalNet ? 13.5f : 12f) : SERIF_BODY);
-                if (finalNet) {
-                    cell.setForeground(new Color(175, 20, 20));
+                gbc.weightx = cacTrongSo[c];
+                JLabel lblInNhanSuPhieuLuongInThongTin3 = new JLabel(cacDong[i][c], c == 0 ? SwingConstants.CENTER : c == 3 ? SwingConstants.RIGHT : SwingConstants.LEFT);
+                lblInNhanSuPhieuLuongInThongTin3.setFont(toDamDongTong ? CO_CHAN_DAM.deriveFont(cuoiThucLinh ? 13.5f : 12f) : CO_CHAN_THAN);
+                if (cuoiThucLinh) {
+                    lblInNhanSuPhieuLuongInThongTin3.setForeground(new Color(175, 20, 20));
                 }
-                cell.setOpaque(highlightTotal);
-                if (highlightTotal) {
-                    cell.setBackground(finalNet ? new Color(255, 248, 235) : new Color(246, 248, 250));
+                lblInNhanSuPhieuLuongInThongTin3.setOpaque(toDamDongTong);
+                if (toDamDongTong) {
+                    lblInNhanSuPhieuLuongInThongTin3.setBackground(cuoiThucLinh ? new Color(255, 248, 235) : new Color(246, 248, 250));
                 }
-                cell.setBorder(BorderFactory.createCompoundBorder(
+                lblInNhanSuPhieuLuongInThongTin3.setBorder(BorderFactory.createCompoundBorder(
                         new LineBorder(new Color(180, 185, 192), 1),
                         new EmptyBorder(6, 8, 6, 8)));
-                tablePanel.add(cell, gbc);
+                pnlInNhanSuPhieuLuongInBang.add(lblInNhanSuPhieuLuongInThongTin3, gbc);
             }
         }
-        JPanel centerWrap = new JPanel(new BorderLayout());
-        centerWrap.setOpaque(false);
-        centerWrap.add(tablePanel, BorderLayout.NORTH);
-        sheet.add(centerWrap, BorderLayout.CENTER);
+        JPanel pnlInNhanSuPhieuLuongInGiuaBaoLai = new JPanel(new BorderLayout());
+        pnlInNhanSuPhieuLuongInGiuaBaoLai.setOpaque(false);
+        pnlInNhanSuPhieuLuongInGiuaBaoLai.add(pnlInNhanSuPhieuLuongInBang, BorderLayout.NORTH);
+        pnlInNhanSuPhieuLuongInTrangTinh.add(pnlInNhanSuPhieuLuongInGiuaBaoLai, BorderLayout.CENTER);
 
         // 3. Footer Signatures
-        LocalDate now = LocalDate.now();
-        JPanel footer = new JPanel(new BorderLayout(0, 8));
-        footer.setOpaque(false);
-        JLabel lDate = new JLabel("Ngày " + now.getDayOfMonth() + " tháng " + now.getMonthValue() + " năm " + now.getYear(), SwingConstants.RIGHT);
-        lDate.setFont(SERIF_BODY.deriveFont(Font.ITALIC));
-        footer.add(lDate, BorderLayout.NORTH);
+        LocalDate hienTai = LocalDate.now();
+        JPanel pnlInNhanSuPhieuLuongInChanTrang3 = new JPanel(new BorderLayout(0, 8));
+        pnlInNhanSuPhieuLuongInChanTrang3.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInNgay3 = new JLabel("Ngày " + hienTai.getDayOfMonth() + " tháng " + hienTai.getMonthValue() + " năm " + hienTai.getYear(), SwingConstants.RIGHT);
+        lblInNhanSuPhieuLuongInNgay3.setFont(CO_CHAN_THAN.deriveFont(Font.ITALIC));
+        pnlInNhanSuPhieuLuongInChanTrang3.add(lblInNhanSuPhieuLuongInNgay3, BorderLayout.NORTH);
 
-        JPanel signs = new JPanel(new GridLayout(1, 3, 12, 0));
-        signs.setOpaque(false);
-        signs.add(signBox("NGƯỜI LẬP BIỂU", "(Ký, ghi rõ họ tên)"));
-        signs.add(signBox("KẾ TOÁN TRƯỞNG", "(Ký, ghi rõ họ tên)"));
-        signs.add(signBox("NGƯỜI NHẬN LƯƠNG", "(Ký, ghi rõ họ tên)"));
-        footer.add(signs, BorderLayout.CENTER);
-        sheet.add(footer, BorderLayout.SOUTH);
+        JPanel pnlInNhanSuPhieuLuongInDauHieu = new JPanel(new GridLayout(1, 3, 12, 0));
+        pnlInNhanSuPhieuLuongInDauHieu.setOpaque(false);
+        pnlInNhanSuPhieuLuongInDauHieu.add(signBox("NGƯỜI LẬP BIỂU", "(Ký, ghi rõ họ tên)"));
+        pnlInNhanSuPhieuLuongInDauHieu.add(signBox("KẾ TOÁN TRƯỞNG", "(Ký, ghi rõ họ tên)"));
+        pnlInNhanSuPhieuLuongInDauHieu.add(signBox("NGƯỜI NHẬN LƯƠNG", "(Ký, ghi rõ họ tên)"));
+        pnlInNhanSuPhieuLuongInChanTrang3.add(pnlInNhanSuPhieuLuongInDauHieu, BorderLayout.CENTER);
+        pnlInNhanSuPhieuLuongInTrangTinh.add(pnlInNhanSuPhieuLuongInChanTrang3, BorderLayout.SOUTH);
 
-        return sheet;
+        return pnlInNhanSuPhieuLuongInTrangTinh;
     }
 
     // Hiển thị thông báo thông tin dòng
     private static JPanel infoLine(String label, String value) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        p.setOpaque(false);
-        JLabel l = new JLabel(label);
-        l.setFont(SERIF_BODY);
-        JLabel v = new JLabel(value != null ? value : "");
-        v.setFont(SERIF_BOLD);
-        p.add(l);
-        p.add(v);
-        return p;
+        JPanel pnlInNhanSuPhieuLuongInKhung2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        pnlInNhanSuPhieuLuongInKhung2.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInThongTin = new JLabel(label);
+        lblInNhanSuPhieuLuongInThongTin.setFont(CO_CHAN_THAN);
+        JLabel lblInNhanSuPhieuLuongInThongTin6 = new JLabel(value != null ? value : "");
+        lblInNhanSuPhieuLuongInThongTin6.setFont(CO_CHAN_DAM);
+        pnlInNhanSuPhieuLuongInKhung2.add(lblInNhanSuPhieuLuongInThongTin);
+        pnlInNhanSuPhieuLuongInKhung2.add(lblInNhanSuPhieuLuongInThongTin6);
+        return pnlInNhanSuPhieuLuongInKhung2;
     }
 
     // Tạo vùng ký tên hộp
     private static JPanel signBox(String title, String sub) {
-        JPanel p = new JPanel();
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setOpaque(false);
-        JLabel t = new JLabel(title);
-        t.setFont(SERIF_BOLD);
-        t.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel s = new JLabel(sub);
-        s.setFont(SERIF_BODY.deriveFont(Font.ITALIC, 11f));
-        s.setAlignmentX(Component.CENTER_ALIGNMENT);
-        p.add(t);
-        p.add(s);
-        p.add(Box.createVerticalStrut(48));
-        return p;
+        JPanel pnlInNhanSuPhieuLuongInKhung = new JPanel();
+        pnlInNhanSuPhieuLuongInKhung.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInKhung, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInKhung.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInThongTin2 = new JLabel(title);
+        lblInNhanSuPhieuLuongInThongTin2.setFont(CO_CHAN_DAM);
+        lblInNhanSuPhieuLuongInThongTin2.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel lblInNhanSuPhieuLuongInThongTin11 = new JLabel(sub);
+        lblInNhanSuPhieuLuongInThongTin11.setFont(CO_CHAN_THAN.deriveFont(Font.ITALIC, 11f));
+        lblInNhanSuPhieuLuongInThongTin11.setAlignmentX(Component.CENTER_ALIGNMENT);
+        pnlInNhanSuPhieuLuongInKhung.add(lblInNhanSuPhieuLuongInThongTin2);
+        pnlInNhanSuPhieuLuongInKhung.add(lblInNhanSuPhieuLuongInThongTin11);
+        pnlInNhanSuPhieuLuongInKhung.add(Box.createVerticalStrut(48));
+        return pnlInNhanSuPhieuLuongInKhung;
     }
 
     // In paper
-    private void printPaper() {
-        PhieuInKhungHoTro.printComponent(this, paper, "PhieuLuong_" + getTitle());
+    private void inPhieuLuongNhanVien() {
+        PhieuInKhungHoTro.printComponent(this, pnlInNhanSuPhieuLuongInGiay, tenTacVuIn);
     }
 
     // Hiển thị hộp thoại
-    public static void showDialog(Window owner, PayrollRow row, String periodName, int attDays, BigDecimal attHours) {
+    public static void moHopThoaiInPhieuLuongNhanVien(Window owner, PayrollRow row, String periodName, int attDays, BigDecimal attHours) {
         new PhieuLuongInHopThoai(owner, row, periodName, attDays, attHours).setVisible(true);
     }
 
     // Hiển thị kỳ tóm tắt hộp thoại
-    public static void showPeriodSummaryDialog(Window owner, String periodName, List<PayrollRow> rows) {
+    public static void moHopThoaiInBangLuongCaKy(Window owner, String periodName, List<PayrollRow> rows) {
         new PhieuLuongInHopThoai(owner, periodName, rows).setVisible(true);
     }
 
     // Hiển thị bảng in hộp thoại
-    public static void showTablePrintDialog(Window owner, String title, String subtitle, JTable sourceTable) {
-        new PhieuLuongInHopThoai(owner, title, subtitle, sourceTable).setVisible(true);
+    public static void moHopThoaiInBangLuongTheoBang(Window owner, String title, String subtitle, JTable tblInNhanSuPhieuLuongInNguonBang2) {
+        new PhieuLuongInHopThoai(owner, title, subtitle, tblInNhanSuPhieuLuongInNguonBang2).setVisible(true);
     }
 
     // Dựng generic bảng sheet
-    private JPanel buildGenericTableSheet(String title, String subtitle, JTable sourceTable) {
-        int rowsCount = sourceTable.getRowCount();
-        int colsCount = sourceTable.getColumnCount();
-        int sheetHeight = Math.max(620, 290 + rowsCount * 24);
-        int sheetWidth = Math.max(980, colsCount > 15 ? 1140 : 980);
-        JPanel sheet = new JPanel(new BorderLayout(0, 12)) {
+    private JPanel buildGenericTableSheet(String title, String subtitle, JTable tblInNhanSuPhieuLuongInNguonBang4) {
+        int soLuongCacDong = tblInNhanSuPhieuLuongInNguonBang4.getRowCount();
+        int soLuongCacCot = tblInNhanSuPhieuLuongInNguonBang4.getColumnCount();
+        int chieuCaoTrangTinh = Math.max(620, 290 + soLuongCacDong * 24);
+        int chieuRongTrangTinh = Math.max(980, soLuongCacCot > 15 ? 1140 : 980);
+        JPanel pnlInNhanSuPhieuLuongInTrangTinh2 = new JPanel(new BorderLayout(0, 12)) {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -435,116 +326,116 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 g2.dispose();
             }
         };
-        sheet.setOpaque(false);
-        sheet.setPreferredSize(new Dimension(sheetWidth, sheetHeight));
-        sheet.setBorder(new EmptyBorder(22, 24, 24, 28));
+        pnlInNhanSuPhieuLuongInTrangTinh2.setOpaque(false);
+        pnlInNhanSuPhieuLuongInTrangTinh2.setPreferredSize(new Dimension(chieuRongTrangTinh, chieuCaoTrangTinh));
+        pnlInNhanSuPhieuLuongInTrangTinh2.setBorder(new EmptyBorder(22, 24, 24, 28));
 
-        JPanel top = new JPanel(new BorderLayout(0, 8));
-        top.setOpaque(false);
-        JPanel orgRow = new JPanel(new GridLayout(1, 2, 16, 0));
-        orgRow.setOpaque(false);
-        JPanel orgLeft = new JPanel();
-        orgLeft.setLayout(new BoxLayout(orgLeft, BoxLayout.Y_AXIS));
-        orgLeft.setOpaque(false);
-        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
-        JLabel lDept = new JLabel(facility.upperGoverningBody());
-        lDept.setFont(SERIF_BODY);
-        JLabel lHosp = new JLabel(facility.upperFacilityName());
-        lHosp.setFont(SERIF_SUB);
-        orgLeft.add(lDept);
-        orgLeft.add(lHosp);
-        JPanel orgRight = new JPanel();
-        orgRight.setLayout(new BoxLayout(orgRight, BoxLayout.Y_AXIS));
-        orgRight.setOpaque(false);
-        JLabel lRep = new JLabel("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM");
-        lRep.setFont(SERIF_SUB);
-        lRep.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        JLabel lMot = new JLabel("Độc lập - Tự do - Hạnh phúc");
-        lMot.setFont(SERIF_BODY.deriveFont(Font.BOLD | Font.ITALIC, 12f));
-        lMot.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        orgRight.add(lRep);
-        orgRight.add(lMot);
-        orgRow.add(orgLeft);
-        orgRow.add(orgRight);
-        top.add(orgRow, BorderLayout.NORTH);
+        JPanel pnlInNhanSuPhieuLuongInTren2 = new JPanel(new BorderLayout(0, 8));
+        pnlInNhanSuPhieuLuongInTren2.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInDongDenChuc2 = new JPanel(new GridLayout(1, 2, 16, 0));
+        pnlInNhanSuPhieuLuongInDongDenChuc2.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInDenChucTrai = new JPanel();
+        pnlInNhanSuPhieuLuongInDenChucTrai.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInDenChucTrai, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInDenChucTrai.setOpaque(false);
+        var coSo = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        JLabel lblInNhanSuPhieuLuongInLKhoa3 = new JLabel(coSo.upperGoverningBody());
+        lblInNhanSuPhieuLuongInLKhoa3.setFont(CO_CHAN_THAN);
+        JLabel lblInNhanSuPhieuLuongInLHosp3 = new JLabel(coSo.upperFacilityName());
+        lblInNhanSuPhieuLuongInLHosp3.setFont(CO_CHAN_PHU);
+        pnlInNhanSuPhieuLuongInDenChucTrai.add(lblInNhanSuPhieuLuongInLKhoa3);
+        pnlInNhanSuPhieuLuongInDenChucTrai.add(lblInNhanSuPhieuLuongInLHosp3);
+        JPanel pnlInNhanSuPhieuLuongInDenChucPhai = new JPanel();
+        pnlInNhanSuPhieuLuongInDenChucPhai.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInDenChucPhai, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInDenChucPhai.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInNam2 = new JLabel("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM");
+        lblInNhanSuPhieuLuongInNam2.setFont(CO_CHAN_PHU);
+        lblInNhanSuPhieuLuongInNam2.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        JLabel lblInNhanSuPhieuLuongInDocLapTuDoHanh = new JLabel("Độc lập - Tự do - Hạnh phúc");
+        lblInNhanSuPhieuLuongInDocLapTuDoHanh.setFont(CO_CHAN_THAN.deriveFont(Font.BOLD | Font.ITALIC, 12f));
+        lblInNhanSuPhieuLuongInDocLapTuDoHanh.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        pnlInNhanSuPhieuLuongInDenChucPhai.add(lblInNhanSuPhieuLuongInNam2);
+        pnlInNhanSuPhieuLuongInDenChucPhai.add(lblInNhanSuPhieuLuongInDocLapTuDoHanh);
+        pnlInNhanSuPhieuLuongInDongDenChuc2.add(pnlInNhanSuPhieuLuongInDenChucTrai);
+        pnlInNhanSuPhieuLuongInDongDenChuc2.add(pnlInNhanSuPhieuLuongInDenChucPhai);
+        pnlInNhanSuPhieuLuongInTren2.add(pnlInNhanSuPhieuLuongInDongDenChuc2, BorderLayout.NORTH);
 
-        JPanel titleBox = new JPanel();
-        titleBox.setLayout(new BoxLayout(titleBox, BoxLayout.Y_AXIS));
-        titleBox.setOpaque(false);
-        JLabel lTitle = new JLabel(title.toUpperCase());
-        lTitle.setFont(SERIF_TITLE);
-        lTitle.setForeground(new Color(125, 20, 20));
-        lTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel lSub = new JLabel(subtitle);
-        lSub.setFont(SERIF_BOLD.deriveFont(12.5f));
-        lSub.setAlignmentX(Component.CENTER_ALIGNMENT);
-        titleBox.add(lTitle);
-        titleBox.add(Box.createVerticalStrut(3));
-        titleBox.add(lSub);
-        top.add(titleBox, BorderLayout.CENTER);
-        sheet.add(top, BorderLayout.NORTH);
+        JPanel pnlInNhanSuPhieuLuongInTieuDe = new JPanel();
+        pnlInNhanSuPhieuLuongInTieuDe.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInTieuDe, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInTieuDe.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInTieuDe = new JLabel(title.toUpperCase());
+        lblInNhanSuPhieuLuongInTieuDe.setFont(TIEU_DE_CO_CHAN);
+        lblInNhanSuPhieuLuongInTieuDe.setForeground(new Color(125, 20, 20));
+        lblInNhanSuPhieuLuongInTieuDe.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel lblInNhanSuPhieuLuongInTieuDePhu = new JLabel(subtitle);
+        lblInNhanSuPhieuLuongInTieuDePhu.setFont(CO_CHAN_DAM.deriveFont(12.5f));
+        lblInNhanSuPhieuLuongInTieuDePhu.setAlignmentX(Component.CENTER_ALIGNMENT);
+        pnlInNhanSuPhieuLuongInTieuDe.add(lblInNhanSuPhieuLuongInTieuDe);
+        pnlInNhanSuPhieuLuongInTieuDe.add(Box.createVerticalStrut(3));
+        pnlInNhanSuPhieuLuongInTieuDe.add(lblInNhanSuPhieuLuongInTieuDePhu);
+        pnlInNhanSuPhieuLuongInTren2.add(pnlInNhanSuPhieuLuongInTieuDe, BorderLayout.CENTER);
+        pnlInNhanSuPhieuLuongInTrangTinh2.add(pnlInNhanSuPhieuLuongInTren2, BorderLayout.NORTH);
 
-        JPanel grid = new JPanel(new GridBagLayout());
-        grid.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInLuoi = new JPanel(new GridBagLayout());
+        pnlInNhanSuPhieuLuongInLuoi.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.BOTH;
         gbc.gridy = 0;
-        Font cellFont = colsCount > 20 ? SERIF_BODY.deriveFont(9.5f) : SERIF_BODY.deriveFont(11f);
-        Font headFont = colsCount > 20 ? SERIF_BOLD.deriveFont(9.5f) : SERIF_BOLD.deriveFont(11f);
-        for (int c = 0; c < colsCount; c++) {
+        Font oKieuChu = soLuongCacCot > 20 ? CO_CHAN_THAN.deriveFont(9.5f) : CO_CHAN_THAN.deriveFont(11f);
+        Font dauKieuChu = soLuongCacCot > 20 ? CO_CHAN_DAM.deriveFont(9.5f) : CO_CHAN_DAM.deriveFont(11f);
+        for (int c = 0; c < soLuongCacCot; c++) {
             gbc.gridx = c;
             gbc.weightx = c == 2 ? 2.8 : c <= 1 ? 1.0 : 0.6;
-            JLabel h = new JLabel(String.valueOf(sourceTable.getColumnModel().getColumn(c).getHeaderValue()),
+            JLabel lblInNhanSuPhieuLuongInThongTin7 = new JLabel(String.valueOf(tblInNhanSuPhieuLuongInNguonBang4.getColumnModel().getColumn(c).getHeaderValue()),
                     c == 2 ? SwingConstants.LEFT : SwingConstants.CENTER);
-            h.setFont(headFont);
-            h.setOpaque(true);
-            h.setBackground(new Color(238, 242, 247));
-            h.setBorder(BorderFactory.createCompoundBorder(
+            lblInNhanSuPhieuLuongInThongTin7.setFont(dauKieuChu);
+            lblInNhanSuPhieuLuongInThongTin7.setOpaque(true);
+            lblInNhanSuPhieuLuongInThongTin7.setBackground(new Color(238, 242, 247));
+            lblInNhanSuPhieuLuongInThongTin7.setBorder(BorderFactory.createCompoundBorder(
                     new LineBorder(new Color(160, 170, 180), 1),
                     new EmptyBorder(3, 2, 3, 2)));
-            grid.add(h, gbc);
+            pnlInNhanSuPhieuLuongInLuoi.add(lblInNhanSuPhieuLuongInThongTin7, gbc);
         }
-        for (int r = 0; r < rowsCount; r++) {
+        for (int r = 0; r < soLuongCacDong; r++) {
             gbc.gridy = r + 1;
-            for (int c = 0; c < colsCount; c++) {
+            for (int c = 0; c < soLuongCacCot; c++) {
                 gbc.gridx = c;
                 gbc.weightx = c == 2 ? 2.8 : c <= 1 ? 1.0 : 0.6;
-                Object val = sourceTable.getValueAt(r, c);
-                JLabel cell = new JLabel(val != null ? val.toString() : "",
+                Object val = tblInNhanSuPhieuLuongInNguonBang4.getValueAt(r, c);
+                JLabel lblInNhanSuPhieuLuongInThongTin4 = new JLabel(val != null ? val.toString() : "",
                         c == 2 ? SwingConstants.LEFT : SwingConstants.CENTER);
-                cell.setFont(cellFont);
-                cell.setBorder(BorderFactory.createCompoundBorder(
+                lblInNhanSuPhieuLuongInThongTin4.setFont(oKieuChu);
+                lblInNhanSuPhieuLuongInThongTin4.setBorder(BorderFactory.createCompoundBorder(
                         new LineBorder(new Color(190, 195, 202), 1),
                         new EmptyBorder(3, 2, 3, 2)));
-                grid.add(cell, gbc);
+                pnlInNhanSuPhieuLuongInLuoi.add(lblInNhanSuPhieuLuongInThongTin4, gbc);
             }
         }
-        JPanel centerWrap = new JPanel(new BorderLayout());
-        centerWrap.setOpaque(false);
-        centerWrap.add(grid, BorderLayout.NORTH);
-        sheet.add(centerWrap, BorderLayout.CENTER);
+        JPanel pnlInNhanSuPhieuLuongInGiuaBaoLai3 = new JPanel(new BorderLayout());
+        pnlInNhanSuPhieuLuongInGiuaBaoLai3.setOpaque(false);
+        pnlInNhanSuPhieuLuongInGiuaBaoLai3.add(pnlInNhanSuPhieuLuongInLuoi, BorderLayout.NORTH);
+        pnlInNhanSuPhieuLuongInTrangTinh2.add(pnlInNhanSuPhieuLuongInGiuaBaoLai3, BorderLayout.CENTER);
 
-        LocalDate now = LocalDate.now();
-        JPanel footer = new JPanel(new BorderLayout(0, 8));
-        footer.setOpaque(false);
-        JLabel lDate = new JLabel("Ngày " + now.getDayOfMonth() + " tháng " + now.getMonthValue() + " năm " + now.getYear(), SwingConstants.RIGHT);
-        lDate.setFont(SERIF_BODY.deriveFont(Font.ITALIC));
-        footer.add(lDate, BorderLayout.NORTH);
-        JPanel signs = new JPanel(new GridLayout(1, 3, 12, 0));
-        signs.setOpaque(false);
-        signs.add(signBox("NGƯỜI LẬP BIỂU", "(Ký, ghi rõ họ tên)"));
-        signs.add(signBox("TRƯỞNG PHÒNG HÀNH CHÍNH", "(Ký, ghi rõ họ tên)"));
-        signs.add(signBox("BAN GIÁM ĐỐC", "(Ký, đóng dấu)"));
-        footer.add(signs, BorderLayout.CENTER);
-        sheet.add(footer, BorderLayout.SOUTH);
+        LocalDate hienTai = LocalDate.now();
+        JPanel pnlInNhanSuPhieuLuongInChanTrang = new JPanel(new BorderLayout(0, 8));
+        pnlInNhanSuPhieuLuongInChanTrang.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInNgay2 = new JLabel("Ngày " + hienTai.getDayOfMonth() + " tháng " + hienTai.getMonthValue() + " năm " + hienTai.getYear(), SwingConstants.RIGHT);
+        lblInNhanSuPhieuLuongInNgay2.setFont(CO_CHAN_THAN.deriveFont(Font.ITALIC));
+        pnlInNhanSuPhieuLuongInChanTrang.add(lblInNhanSuPhieuLuongInNgay2, BorderLayout.NORTH);
+        JPanel pnlInNhanSuPhieuLuongInDauHieu2 = new JPanel(new GridLayout(1, 3, 12, 0));
+        pnlInNhanSuPhieuLuongInDauHieu2.setOpaque(false);
+        pnlInNhanSuPhieuLuongInDauHieu2.add(signBox("NGƯỜI LẬP BIỂU", "(Ký, ghi rõ họ tên)"));
+        pnlInNhanSuPhieuLuongInDauHieu2.add(signBox("TRƯỞNG PHÒNG HÀNH CHÍNH", "(Ký, ghi rõ họ tên)"));
+        pnlInNhanSuPhieuLuongInDauHieu2.add(signBox("BAN GIÁM ĐỐC", "(Ký, đóng dấu)"));
+        pnlInNhanSuPhieuLuongInChanTrang.add(pnlInNhanSuPhieuLuongInDauHieu2, BorderLayout.CENTER);
+        pnlInNhanSuPhieuLuongInTrangTinh2.add(pnlInNhanSuPhieuLuongInChanTrang, BorderLayout.SOUTH);
 
-        return sheet;
+        return pnlInNhanSuPhieuLuongInTrangTinh2;
     }
 
     // Dựng kỳ tóm tắt sheet
     private JPanel buildPeriodSummarySheet(String periodName, List<PayrollRow> rows) {
-        int rowHeight = Math.max(620, 320 + rows.size() * 28);
-        JPanel sheet = new JPanel(new BorderLayout(0, 12)) {
+        int chieuCaoDong = Math.max(620, 320 + rows.size() * 28);
+        JPanel pnlInNhanSuPhieuLuongInTrangTinh3 = new JPanel(new BorderLayout(0, 12)) {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -558,158 +449,158 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 g2.dispose();
             }
         };
-        sheet.setOpaque(false);
-        sheet.setPreferredSize(new Dimension(960, rowHeight));
-        sheet.setBorder(new EmptyBorder(24, 28, 26, 32));
+        pnlInNhanSuPhieuLuongInTrangTinh3.setOpaque(false);
+        pnlInNhanSuPhieuLuongInTrangTinh3.setPreferredSize(new Dimension(960, chieuCaoDong));
+        pnlInNhanSuPhieuLuongInTrangTinh3.setBorder(new EmptyBorder(24, 28, 26, 32));
 
-        JPanel top = new JPanel(new BorderLayout(0, 8));
-        top.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInTren3 = new JPanel(new BorderLayout(0, 8));
+        pnlInNhanSuPhieuLuongInTren3.setOpaque(false);
 
-        JPanel orgRow = new JPanel(new GridLayout(1, 2, 16, 0));
-        orgRow.setOpaque(false);
-        JPanel orgLeft = new JPanel();
-        orgLeft.setLayout(new BoxLayout(orgLeft, BoxLayout.Y_AXIS));
-        orgLeft.setOpaque(false);
-        var facility = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
-        JLabel lDept = new JLabel(facility.upperGoverningBody());
-        lDept.setFont(SERIF_BODY);
-        JLabel lHosp = new JLabel(facility.upperFacilityName());
-        lHosp.setFont(SERIF_SUB);
-        JLabel lAddr = new JLabel("Phòng Tài Chính - Kế Toán & Nhân Sự");
-        lAddr.setFont(SERIF_BODY.deriveFont(Font.ITALIC, 11f));
-        orgLeft.add(lDept);
-        orgLeft.add(lHosp);
-        orgLeft.add(lAddr);
+        JPanel pnlInNhanSuPhieuLuongInDongDenChuc = new JPanel(new GridLayout(1, 2, 16, 0));
+        pnlInNhanSuPhieuLuongInDongDenChuc.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInDenChucTrai2 = new JPanel();
+        pnlInNhanSuPhieuLuongInDenChucTrai2.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInDenChucTrai2, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInDenChucTrai2.setOpaque(false);
+        var coSo = vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn.current();
+        JLabel lblInNhanSuPhieuLuongInLKhoa = new JLabel(coSo.upperGoverningBody());
+        lblInNhanSuPhieuLuongInLKhoa.setFont(CO_CHAN_THAN);
+        JLabel lblInNhanSuPhieuLuongInLHosp = new JLabel(coSo.upperFacilityName());
+        lblInNhanSuPhieuLuongInLHosp.setFont(CO_CHAN_PHU);
+        JLabel lblInNhanSuPhieuLuongInPhongTaiChinhKeToan = new JLabel("Phòng Tài Chính - Kế Toán & Nhân Sự");
+        lblInNhanSuPhieuLuongInPhongTaiChinhKeToan.setFont(CO_CHAN_THAN.deriveFont(Font.ITALIC, 11f));
+        pnlInNhanSuPhieuLuongInDenChucTrai2.add(lblInNhanSuPhieuLuongInLKhoa);
+        pnlInNhanSuPhieuLuongInDenChucTrai2.add(lblInNhanSuPhieuLuongInLHosp);
+        pnlInNhanSuPhieuLuongInDenChucTrai2.add(lblInNhanSuPhieuLuongInPhongTaiChinhKeToan);
 
-        JPanel orgRight = new JPanel();
-        orgRight.setLayout(new BoxLayout(orgRight, BoxLayout.Y_AXIS));
-        orgRight.setOpaque(false);
-        JLabel lRep = new JLabel("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM");
-        lRep.setFont(SERIF_SUB);
-        lRep.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        JLabel lMot = new JLabel("Độc lập - Tự do - Hạnh phúc");
-        lMot.setFont(SERIF_BODY.deriveFont(Font.BOLD | Font.ITALIC, 12f));
-        lMot.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        orgRight.add(lRep);
-        orgRight.add(lMot);
-        orgRow.add(orgLeft);
-        orgRow.add(orgRight);
-        top.add(orgRow, BorderLayout.NORTH);
+        JPanel pnlInNhanSuPhieuLuongInDenChucPhai3 = new JPanel();
+        pnlInNhanSuPhieuLuongInDenChucPhai3.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInDenChucPhai3, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInDenChucPhai3.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInNam3 = new JLabel("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM");
+        lblInNhanSuPhieuLuongInNam3.setFont(CO_CHAN_PHU);
+        lblInNhanSuPhieuLuongInNam3.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        JLabel lblInNhanSuPhieuLuongInDocLapTuDoHanh3 = new JLabel("Độc lập - Tự do - Hạnh phúc");
+        lblInNhanSuPhieuLuongInDocLapTuDoHanh3.setFont(CO_CHAN_THAN.deriveFont(Font.BOLD | Font.ITALIC, 12f));
+        lblInNhanSuPhieuLuongInDocLapTuDoHanh3.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        pnlInNhanSuPhieuLuongInDenChucPhai3.add(lblInNhanSuPhieuLuongInNam3);
+        pnlInNhanSuPhieuLuongInDenChucPhai3.add(lblInNhanSuPhieuLuongInDocLapTuDoHanh3);
+        pnlInNhanSuPhieuLuongInDongDenChuc.add(pnlInNhanSuPhieuLuongInDenChucTrai2);
+        pnlInNhanSuPhieuLuongInDongDenChuc.add(pnlInNhanSuPhieuLuongInDenChucPhai3);
+        pnlInNhanSuPhieuLuongInTren3.add(pnlInNhanSuPhieuLuongInDongDenChuc, BorderLayout.NORTH);
 
-        JPanel titleBox = new JPanel();
-        titleBox.setLayout(new BoxLayout(titleBox, BoxLayout.Y_AXIS));
-        titleBox.setOpaque(false);
-        JLabel lTitle = new JLabel("BẢNG TỔNG HỢP THANH TOÁN LƯƠNG TOÀN BỘ KỲ LƯƠNG");
-        lTitle.setFont(SERIF_TITLE);
-        lTitle.setForeground(new Color(125, 20, 20));
-        lTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel lPeriod = new JLabel(periodName + "  •  Tổng số nhân sự: " + rows.size());
-        lPeriod.setFont(SERIF_BOLD.deriveFont(13f));
-        lPeriod.setAlignmentX(Component.CENTER_ALIGNMENT);
-        titleBox.add(lTitle);
-        titleBox.add(Box.createVerticalStrut(3));
-        titleBox.add(lPeriod);
-        top.add(titleBox, BorderLayout.CENTER);
-        sheet.add(top, BorderLayout.NORTH);
+        JPanel pnlInNhanSuPhieuLuongInTieuDe3 = new JPanel();
+        pnlInNhanSuPhieuLuongInTieuDe3.setLayout(new BoxLayout(pnlInNhanSuPhieuLuongInTieuDe3, BoxLayout.Y_AXIS));
+        pnlInNhanSuPhieuLuongInTieuDe3.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInLuong = new JLabel("BẢNG TỔNG HỢP THANH TOÁN LƯƠNG TOÀN BỘ KỲ LƯƠNG");
+        lblInNhanSuPhieuLuongInLuong.setFont(TIEU_DE_CO_CHAN);
+        lblInNhanSuPhieuLuongInLuong.setForeground(new Color(125, 20, 20));
+        lblInNhanSuPhieuLuongInLuong.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel lblInNhanSuPhieuLuongInTongSoNhanSu = new JLabel(periodName + "  •  Tổng số nhân sự: " + rows.size());
+        lblInNhanSuPhieuLuongInTongSoNhanSu.setFont(CO_CHAN_DAM.deriveFont(13f));
+        lblInNhanSuPhieuLuongInTongSoNhanSu.setAlignmentX(Component.CENTER_ALIGNMENT);
+        pnlInNhanSuPhieuLuongInTieuDe3.add(lblInNhanSuPhieuLuongInLuong);
+        pnlInNhanSuPhieuLuongInTieuDe3.add(Box.createVerticalStrut(3));
+        pnlInNhanSuPhieuLuongInTieuDe3.add(lblInNhanSuPhieuLuongInTongSoNhanSu);
+        pnlInNhanSuPhieuLuongInTren3.add(pnlInNhanSuPhieuLuongInTieuDe3, BorderLayout.CENTER);
+        pnlInNhanSuPhieuLuongInTrangTinh3.add(pnlInNhanSuPhieuLuongInTren3, BorderLayout.NORTH);
 
-        JPanel tablePanel = new JPanel(new GridBagLayout());
-        tablePanel.setOpaque(false);
+        JPanel pnlInNhanSuPhieuLuongInBang2 = new JPanel(new GridBagLayout());
+        pnlInNhanSuPhieuLuongInBang2.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.BOTH;
         gbc.gridy = 0;
 
-        String[] headers = {"STT", "Mã NV", "Họ và tên", "Chức vụ", "Lương CB", "Hệ số", "Phụ cấp", "Thù lao", "Khấu trừ", "Thực lĩnh"};
-        double[] weights = {0.04, 0.08, 0.17, 0.15, 0.11, 0.06, 0.09, 0.09, 0.09, 0.12};
-        for (int c = 0; c < headers.length; c++) {
+        String[] cacTieuDe = {"STT", "Mã NV", "Họ và tên", "Chức vụ", "Lương CB", "Hệ số", "Phụ cấp", "Thù lao", "Khấu trừ", "Thực lĩnh"};
+        double[] cacTrongSo = {0.04, 0.08, 0.17, 0.15, 0.11, 0.06, 0.09, 0.09, 0.09, 0.12};
+        for (int c = 0; c < cacTieuDe.length; c++) {
             gbc.gridx = c;
-            gbc.weightx = weights[c];
-            int align = c <= 1 || c == 5 ? SwingConstants.CENTER : c >= 4 ? SwingConstants.RIGHT : SwingConstants.LEFT;
-            JLabel h = new JLabel(headers[c], align);
-            h.setFont(SERIF_BOLD.deriveFont(11.5f));
-            h.setOpaque(true);
-            h.setBackground(new Color(238, 242, 247));
-            h.setBorder(BorderFactory.createCompoundBorder(
+            gbc.weightx = cacTrongSo[c];
+            int canLe = c <= 1 || c == 5 ? SwingConstants.CENTER : c >= 4 ? SwingConstants.RIGHT : SwingConstants.LEFT;
+            JLabel lblInNhanSuPhieuLuongInThongTin5 = new JLabel(cacTieuDe[c], canLe);
+            lblInNhanSuPhieuLuongInThongTin5.setFont(CO_CHAN_DAM.deriveFont(11.5f));
+            lblInNhanSuPhieuLuongInThongTin5.setOpaque(true);
+            lblInNhanSuPhieuLuongInThongTin5.setBackground(new Color(238, 242, 247));
+            lblInNhanSuPhieuLuongInThongTin5.setBorder(BorderFactory.createCompoundBorder(
                     new LineBorder(new Color(160, 170, 180), 1),
                     new EmptyBorder(5, 5, 5, 5)));
-            tablePanel.add(h, gbc);
+            pnlInNhanSuPhieuLuongInBang2.add(lblInNhanSuPhieuLuongInThongTin5, gbc);
         }
 
-        BigDecimal sumBase = BigDecimal.ZERO;
-        BigDecimal sumAllow = BigDecimal.ZERO;
-        BigDecimal sumComm = BigDecimal.ZERO;
-        BigDecimal sumDed = BigDecimal.ZERO;
-        BigDecimal sumNet = BigDecimal.ZERO;
+        BigDecimal tongCoSo = BigDecimal.ZERO;
+        BigDecimal tongChoPhep = BigDecimal.ZERO;
+        BigDecimal tongThuLaoKham = BigDecimal.ZERO;
+        BigDecimal tongKhauTru = BigDecimal.ZERO;
+        BigDecimal tongThucLinh2 = BigDecimal.ZERO;
 
         for (int i = 0; i < rows.size(); i++) {
             PayrollRow r = rows.get(i);
-            sumBase = sumBase.add(r.baseSalary());
-            sumAllow = sumAllow.add(r.allowance());
-            sumComm = sumComm.add(r.examCommission());
-            sumDed = sumDed.add(r.deduction());
-            sumNet = sumNet.add(r.netSalary());
+            tongCoSo = tongCoSo.add(r.luongCoBan());
+            tongChoPhep = tongChoPhep.add(r.phuCap());
+            tongThuLaoKham = tongThuLaoKham.add(r.hoaHongKham());
+            tongKhauTru = tongKhauTru.add(r.khoanTru());
+            tongThucLinh2 = tongThucLinh2.add(r.luongThucLanh());
 
             String[] vals = {
-                    String.valueOf(i + 1), r.maNhanVien(), r.fullName(), r.positionName(),
-                    MONEY_FMT.format(r.baseSalary()), String.valueOf(r.factor()),
-                    MONEY_FMT.format(r.allowance()), MONEY_FMT.format(r.examCommission()),
-                    MONEY_FMT.format(r.deduction()), MONEY_FMT.format(r.netSalary())
+                    String.valueOf(i + 1), r.maNhanVien(), r.hoTen(), r.tenChucVu(),
+                    TIEN_DINH_DANG.format(r.luongCoBan()), String.valueOf(r.heSo()),
+                    TIEN_DINH_DANG.format(r.phuCap()), TIEN_DINH_DANG.format(r.hoaHongKham()),
+                    TIEN_DINH_DANG.format(r.khoanTru()), TIEN_DINH_DANG.format(r.luongThucLanh())
             };
             gbc.gridy = i + 1;
             for (int c = 0; c < vals.length; c++) {
                 gbc.gridx = c;
-                gbc.weightx = weights[c];
-                int align = c <= 1 || c == 5 ? SwingConstants.CENTER : c >= 4 ? SwingConstants.RIGHT : SwingConstants.LEFT;
-                JLabel cell = new JLabel(vals[c], align);
-                cell.setFont(c == 9 ? SERIF_BOLD.deriveFont(11.5f) : SERIF_BODY.deriveFont(11.5f));
-                cell.setBorder(BorderFactory.createCompoundBorder(
+                gbc.weightx = cacTrongSo[c];
+                int canLe = c <= 1 || c == 5 ? SwingConstants.CENTER : c >= 4 ? SwingConstants.RIGHT : SwingConstants.LEFT;
+                JLabel lblInNhanSuPhieuLuongInThongTin9 = new JLabel(vals[c], canLe);
+                lblInNhanSuPhieuLuongInThongTin9.setFont(c == 9 ? CO_CHAN_DAM.deriveFont(11.5f) : CO_CHAN_THAN.deriveFont(11.5f));
+                lblInNhanSuPhieuLuongInThongTin9.setBorder(BorderFactory.createCompoundBorder(
                         new LineBorder(new Color(185, 190, 198), 1),
                         new EmptyBorder(4, 5, 4, 5)));
-                tablePanel.add(cell, gbc);
+                pnlInNhanSuPhieuLuongInBang2.add(lblInNhanSuPhieuLuongInThongTin9, gbc);
             }
         }
 
         gbc.gridy = rows.size() + 1;
-        String[] totalVals = {
+        String[] tongCacGiaTri = {
                 "", "", "TỔNG CỘNG TOÀN KỲ", "",
-                MONEY_FMT.format(sumBase), "",
-                MONEY_FMT.format(sumAllow), MONEY_FMT.format(sumComm),
-                MONEY_FMT.format(sumDed), MONEY_FMT.format(sumNet) + " đ"
+                TIEN_DINH_DANG.format(tongCoSo), "",
+                TIEN_DINH_DANG.format(tongChoPhep), TIEN_DINH_DANG.format(tongThuLaoKham),
+                TIEN_DINH_DANG.format(tongKhauTru), TIEN_DINH_DANG.format(tongThucLinh2) + " đ"
         };
-        for (int c = 0; c < totalVals.length; c++) {
+        for (int c = 0; c < tongCacGiaTri.length; c++) {
             gbc.gridx = c;
-            gbc.weightx = weights[c];
-            int align = c <= 1 || c == 5 ? SwingConstants.CENTER : c >= 4 ? SwingConstants.RIGHT : SwingConstants.LEFT;
-            JLabel cell = new JLabel(totalVals[c], align);
-            cell.setFont(SERIF_BOLD.deriveFont(12f));
-            cell.setOpaque(true);
-            cell.setBackground(new Color(255, 248, 235));
-            if (c == 9) cell.setForeground(new Color(175, 20, 20));
-            cell.setBorder(BorderFactory.createCompoundBorder(
+            gbc.weightx = cacTrongSo[c];
+            int canLe = c <= 1 || c == 5 ? SwingConstants.CENTER : c >= 4 ? SwingConstants.RIGHT : SwingConstants.LEFT;
+            JLabel lblInNhanSuPhieuLuongInThongTin10 = new JLabel(tongCacGiaTri[c], canLe);
+            lblInNhanSuPhieuLuongInThongTin10.setFont(CO_CHAN_DAM.deriveFont(12f));
+            lblInNhanSuPhieuLuongInThongTin10.setOpaque(true);
+            lblInNhanSuPhieuLuongInThongTin10.setBackground(new Color(255, 248, 235));
+            if (c == 9) lblInNhanSuPhieuLuongInThongTin10.setForeground(new Color(175, 20, 20));
+            lblInNhanSuPhieuLuongInThongTin10.setBorder(BorderFactory.createCompoundBorder(
                     new LineBorder(new Color(160, 170, 180), 1),
                     new EmptyBorder(6, 5, 6, 5)));
-            tablePanel.add(cell, gbc);
+            pnlInNhanSuPhieuLuongInBang2.add(lblInNhanSuPhieuLuongInThongTin10, gbc);
         }
 
-        JPanel centerWrap = new JPanel(new BorderLayout());
-        centerWrap.setOpaque(false);
-        centerWrap.add(tablePanel, BorderLayout.NORTH);
-        sheet.add(centerWrap, BorderLayout.CENTER);
+        JPanel pnlInNhanSuPhieuLuongInGiuaBaoLai2 = new JPanel(new BorderLayout());
+        pnlInNhanSuPhieuLuongInGiuaBaoLai2.setOpaque(false);
+        pnlInNhanSuPhieuLuongInGiuaBaoLai2.add(pnlInNhanSuPhieuLuongInBang2, BorderLayout.NORTH);
+        pnlInNhanSuPhieuLuongInTrangTinh3.add(pnlInNhanSuPhieuLuongInGiuaBaoLai2, BorderLayout.CENTER);
 
-        LocalDate now = LocalDate.now();
-        JPanel footer = new JPanel(new BorderLayout(0, 8));
-        footer.setOpaque(false);
-        JLabel lDate = new JLabel("Ngày " + now.getDayOfMonth() + " tháng " + now.getMonthValue() + " năm " + now.getYear(), SwingConstants.RIGHT);
-        lDate.setFont(SERIF_BODY.deriveFont(Font.ITALIC));
-        footer.add(lDate, BorderLayout.NORTH);
+        LocalDate hienTai = LocalDate.now();
+        JPanel pnlInNhanSuPhieuLuongInChanTrang2 = new JPanel(new BorderLayout(0, 8));
+        pnlInNhanSuPhieuLuongInChanTrang2.setOpaque(false);
+        JLabel lblInNhanSuPhieuLuongInNgay = new JLabel("Ngày " + hienTai.getDayOfMonth() + " tháng " + hienTai.getMonthValue() + " năm " + hienTai.getYear(), SwingConstants.RIGHT);
+        lblInNhanSuPhieuLuongInNgay.setFont(CO_CHAN_THAN.deriveFont(Font.ITALIC));
+        pnlInNhanSuPhieuLuongInChanTrang2.add(lblInNhanSuPhieuLuongInNgay, BorderLayout.NORTH);
 
-        JPanel signs = new JPanel(new GridLayout(1, 3, 12, 0));
-        signs.setOpaque(false);
-        signs.add(signBox("NGƯỜI LẬP BIỂU", "(Ký, ghi rõ họ tên)"));
-        signs.add(signBox("KẾ TOÁN TRƯỞNG", "(Ký, ghi rõ họ tên)"));
-        signs.add(signBox("GIÁM ĐỐC BỆNH VIỆN", "(Ký, đóng dấu)"));
-        footer.add(signs, BorderLayout.CENTER);
-        sheet.add(footer, BorderLayout.SOUTH);
+        JPanel pnlInNhanSuPhieuLuongInDauHieu3 = new JPanel(new GridLayout(1, 3, 12, 0));
+        pnlInNhanSuPhieuLuongInDauHieu3.setOpaque(false);
+        pnlInNhanSuPhieuLuongInDauHieu3.add(signBox("NGƯỜI LẬP BIỂU", "(Ký, ghi rõ họ tên)"));
+        pnlInNhanSuPhieuLuongInDauHieu3.add(signBox("KẾ TOÁN TRƯỞNG", "(Ký, ghi rõ họ tên)"));
+        pnlInNhanSuPhieuLuongInDauHieu3.add(signBox("GIÁM ĐỐC BỆNH VIỆN", "(Ký, đóng dấu)"));
+        pnlInNhanSuPhieuLuongInChanTrang2.add(pnlInNhanSuPhieuLuongInDauHieu3, BorderLayout.CENTER);
+        pnlInNhanSuPhieuLuongInTrangTinh3.add(pnlInNhanSuPhieuLuongInChanTrang2, BorderLayout.SOUTH);
 
-        return sheet;
+        return pnlInNhanSuPhieuLuongInTrangTinh3;
     }
 }

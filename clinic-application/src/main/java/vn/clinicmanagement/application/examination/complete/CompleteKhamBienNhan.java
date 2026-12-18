@@ -4,5 +4,5 @@ import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 
 import java.time.LocalDateTime;
 
-public record CompleteKhamBienNhan(int visitId, TrangThaiLuotKham status, LocalDateTime completedAt) {
+public record CompleteKhamBienNhan(int idLuotKham, TrangThaiLuotKham trangThai, LocalDateTime thoiDiemHoanThanh) {
 }

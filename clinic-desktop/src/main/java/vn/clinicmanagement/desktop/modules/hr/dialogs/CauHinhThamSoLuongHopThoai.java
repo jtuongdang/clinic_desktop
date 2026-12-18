@@ -1,10 +1,12 @@
 package vn.clinicmanagement.desktop.modules.hr.dialogs;
 
-import vn.clinicmanagement.application.hr.NhanSuReadPort;
-import vn.clinicmanagement.application.hr.NhanSuHoSoPort.DepartmentOption;
-import vn.clinicmanagement.application.hr.NhanSuHoSoPort.RoleOption;
-import vn.clinicmanagement.application.payroll.CauHinhThamSoLuongDuLieu;
-import vn.clinicmanagement.application.payroll.CauHinhThamSoLuongHandler;
+import vn.clinicmanagement.desktop.modules.system.HeThongTieuDe;
+
+import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
+import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.DepartmentOption;
+import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.RoleOption;
+import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
+import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -22,276 +24,276 @@ import java.util.Objects;
 
 /** Hộp thoại quản lý bảng cấu hình tham số lương theo vai trò / khoa. */
 public final class CauHinhThamSoLuongHopThoai extends JDialog {
-    private static final NumberFormat MONEY_FMT = NumberFormat.getNumberInstance(Locale.US);
+    private static final NumberFormat TIEN_DINH_DANG = NumberFormat.getNumberInstance(Locale.US);
 
-    private final CauHinhThamSoLuongHandler handler;
-    private final NhanSuReadPort readPort;
+    private final CauHinhThamSoLuongHandler boXuLyThanhVien;
+    private final NhanSuReadPort congDoc;
 
-    private final DefaultTableModel model = new DefaultTableModel(new String[]{
+    private final DefaultTableModel moHinhThanhVien = new DefaultTableModel(new String[]{
             "ID", "Vai trò", "Khoa", "Đơn giá khám", "Công chuẩn", "Giờ chuẩn",
             "Hệ số OT", "Phụ cấp trực", "Chuyên cần", "BHXH (%)", "Hiệu lực"
     }, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
-    private final JTable table = new JTable(model);
+    private final JTable tblNhanSuCauHinhThamSo = new JTable(moHinhThanhVien);
 
-    private final JComboBox<ScopeChoice> cboRole = new JComboBox<>();
-    private final JComboBox<ScopeChoice> cboDept = new JComboBox<>();
-    private final JTextField txtVisitRate = new JTextField("30000", 10);
-    private final JTextField txtWorkDays = new JTextField("26", 6);
-    private final JTextField txtWorkHours = new JTextField("208", 6);
-    private final JTextField txtOtMultiplier = new JTextField("1.50", 6);
-    private final JTextField txtShiftAllowance = new JTextField("0", 10);
-    private final JTextField txtPerfectBonus = new JTextField("0", 10);
-    private final JTextField txtBhxhPercent = new JTextField("0", 6);
-    private final JCheckBox chkActive = new JCheckBox("Đang áp dụng", true);
-    private final JLabel lblStatus = new JLabel("Chọn một dòng để sửa hoặc bấm Thêm mới.");
+    private final JComboBox<ScopeChoice> cmpNhanSuCauHinhThamSoVaiTro = new JComboBox<>();
+    private final JComboBox<ScopeChoice> cmpNhanSuCauHinhThamSoKhoa = new JComboBox<>();
+    private final JTextField txtNhanSuCauHinhThamSoLuotKhamTyLe = new JTextField("30000", 10);
+    private final JTextField txtNhanSuCauHinhThamSoWorkDays = new JTextField("26", 6);
+    private final JTextField txtNhanSuCauHinhThamSoWorkHours = new JTextField("208", 6);
+    private final JTextField txtNhanSuCauHinhThamSoHeSoTangCa = new JTextField("1.50", 6);
+    private final JTextField txtNhanSuCauHinhThamSoCaTrucPhuCap = new JTextField("0", 10);
+    private final JTextField txtNhanSuCauHinhThamSoPerfectThuong = new JTextField("0", 10);
+    private final JTextField txtNhanSuCauHinhThamSoBhxhPhanTram = new JTextField("0", 6);
+    private final JCheckBox chkNhanSuCauHinhThamSoDangApDung = new JCheckBox("Đang áp dụng", true);
+    private final JLabel lblNhanSuCauHinhThamSoChonMotDongDeSua = new JLabel("Chọn một dòng để sửa hoặc bấm Thêm mới.");
 
-    private List<CauHinhThamSoLuongDuLieu> policies = List.of();
-    private int editingId;
+    private List<CauHinhThamSoLuongDTO> cacChinhSachThanhVien = List.of();
+    private int maDangSua;
 
     private record ScopeChoice(Integer id, String label) {
         @Override public String toString() { return label; }
     }
 
     public CauHinhThamSoLuongHopThoai(Window owner, CauHinhThamSoLuongHandler handler, NhanSuReadPort readPort) {
-        super(owner, "Cấu Hình Tham Số Lương (Vai Trò / Khoa / OT / BHXH)", ModalityType.APPLICATION_MODAL);
-        this.handler = Objects.requireNonNull(handler, "handler");
-        this.readPort = Objects.requireNonNull(readPort, "readPort");
+        super(owner, HeThongTieuDe.THAM_SO_LUONG, ModalityType.APPLICATION_MODAL);
+        this.boXuLyThanhVien = Objects.requireNonNull(handler, "handler");
+        this.congDoc = Objects.requireNonNull(readPort, "readPort");
         setSize(980, 560);
         setLocationRelativeTo(owner);
         buildUi();
-        loadInitialData();
+        taiNhanSuCauHinhLuongDuLieuBanDau();
     }
 
     // Dựng các thành phần hiển thị trên giao diện
     private void buildUi() {
-        JPanel root = new JPanel(new BorderLayout(0, 8));
-        root.setBorder(new EmptyBorder(10, 12, 10, 12));
-        root.setBackground(Color.WHITE);
+        JPanel pnlNhanSuCauHinhThamSoGoc = new JPanel(new BorderLayout(0, 8));
+        pnlNhanSuCauHinhThamSoGoc.setBorder(new EmptyBorder(10, 12, 10, 12));
+        pnlNhanSuCauHinhThamSoGoc.setBackground(Color.WHITE);
 
-        JLabel title = new JLabel("BẢNG CẤU HÌNH THAM SỐ LƯƠNG (ƯU TIÊN: VAI TRÒ + KHOA → VAI TRÒ → KHOA → MẶC ĐỊNH)");
-        title.setFont(UngDungPhongChu.BODY_BOLD);
-        title.setForeground(new Color(10, 86, 179));
-        root.add(title, BorderLayout.NORTH);
+        JLabel lblNhanSuCauHinhThamSoTieuDe = new JLabel("BẢNG CẤU HÌNH THAM SỐ LƯƠNG (ƯU TIÊN: VAI TRÒ + KHOA → VAI TRÒ → KHOA → MẶC ĐỊNH)");
+        lblNhanSuCauHinhThamSoTieuDe.setFont(UngDungPhongChu.THAN_DAM);
+        lblNhanSuCauHinhThamSoTieuDe.setForeground(new Color(10, 86, 179));
+        pnlNhanSuCauHinhThamSoGoc.add(lblNhanSuCauHinhThamSoTieuDe, BorderLayout.NORTH);
 
-        table.setRowHeight(24);
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getSelectionModel().addListSelectionListener(e -> {
+        tblNhanSuCauHinhThamSo.setRowHeight(24);
+        tblNhanSuCauHinhThamSo.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tblNhanSuCauHinhThamSo.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                int row = table.getSelectedRow();
-                if (row >= 0 && row < policies.size()) {
-                    populateForm(policies.get(row));
+                int dong = tblNhanSuCauHinhThamSo.getSelectedRow();
+                if (dong >= 0 && dong < cacChinhSachThanhVien.size()) {
+                    populateForm(cacChinhSachThanhVien.get(dong));
                 }
             }
         });
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setPreferredSize(new Dimension(940, 230));
-        root.add(scroll, BorderLayout.CENTER);
+        JScrollPane scrNhanSuCauHinhThamSoCuon = new JScrollPane(tblNhanSuCauHinhThamSo);
+        scrNhanSuCauHinhThamSoCuon.setPreferredSize(new Dimension(940, 230));
+        pnlNhanSuCauHinhThamSoGoc.add(scrNhanSuCauHinhThamSoCuon, BorderLayout.CENTER);
 
-        JPanel south = new JPanel(new BorderLayout(0, 8));
-        south.setOpaque(false);
-        south.add(buildFormPanel(), BorderLayout.CENTER);
-        south.add(buildActionBar(), BorderLayout.SOUTH);
-        root.add(south, BorderLayout.SOUTH);
+        JPanel pnlNhanSuCauHinhThamSoPhiaDuoi = new JPanel(new BorderLayout(0, 8));
+        pnlNhanSuCauHinhThamSoPhiaDuoi.setOpaque(false);
+        pnlNhanSuCauHinhThamSoPhiaDuoi.add(buildFormPanel(), BorderLayout.CENTER);
+        pnlNhanSuCauHinhThamSoPhiaDuoi.add(buildActionBar(), BorderLayout.SOUTH);
+        pnlNhanSuCauHinhThamSoGoc.add(pnlNhanSuCauHinhThamSoPhiaDuoi, BorderLayout.SOUTH);
 
-        setContentPane(root);
+        setContentPane(pnlNhanSuCauHinhThamSoGoc);
     }
 
     // Dựng biểu mẫu khung
     private JPanel buildFormPanel() {
-        JPanel p = new JPanel(new GridBagLayout());
-        p.setBackground(new Color(248, 250, 253));
-        p.setBorder(BorderFactory.createTitledBorder("Chi tiết quy tắc áp dụng"));
+        JPanel pnlNhanSuCauHinhThamSoKhung = new JPanel(new GridBagLayout());
+        pnlNhanSuCauHinhThamSoKhung.setBackground(new Color(248, 250, 253));
+        pnlNhanSuCauHinhThamSoKhung.setBorder(BorderFactory.createTitledBorder("Chi tiết quy tắc áp dụng"));
         GridBagConstraints g = new GridBagConstraints();
         g.insets = new Insets(4, 6, 4, 6);
         g.anchor = GridBagConstraints.WEST;
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        int row = 0;
-        addPair(p, g, 0, row, "Vai trò:", cboRole);
-        addPair(p, g, 2, row, "Khoa:", cboDept);
-        addPair(p, g, 4, row, "Đơn giá lượt khám (đ):", txtVisitRate);
+        int dong = 0;
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 0, dong, "Vai trò:", cmpNhanSuCauHinhThamSoVaiTro);
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 2, dong, "Khoa:", cmpNhanSuCauHinhThamSoKhoa);
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 4, dong, "Đơn giá lượt khám (đ):", txtNhanSuCauHinhThamSoLuotKhamTyLe);
 
-        row++;
-        addPair(p, g, 0, row, "Ngày công chuẩn:", txtWorkDays);
-        addPair(p, g, 2, row, "Giờ công chuẩn:", txtWorkHours);
-        addPair(p, g, 4, row, "Hệ số tăng ca (OT):", txtOtMultiplier);
+        dong++;
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 0, dong, "Ngày công chuẩn:", txtNhanSuCauHinhThamSoWorkDays);
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 2, dong, "Giờ công chuẩn:", txtNhanSuCauHinhThamSoWorkHours);
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 4, dong, "Hệ số tăng ca (OT):", txtNhanSuCauHinhThamSoHeSoTangCa);
 
-        row++;
-        addPair(p, g, 0, row, "Phụ cấp ca trực (đ):", txtShiftAllowance);
-        addPair(p, g, 2, row, "Thưởng chuyên cần (đ):", txtPerfectBonus);
+        dong++;
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 0, dong, "Phụ cấp ca trực (đ):", txtNhanSuCauHinhThamSoCaTrucPhuCap);
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 2, dong, "Thưởng chuyên cần (đ):", txtNhanSuCauHinhThamSoPerfectThuong);
 
-        JPanel bhxhBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        bhxhBox.setOpaque(false);
-        bhxhBox.add(txtBhxhPercent);
-        JButton btnStandardBhxh = new JButton("10.5%");
-        btnStandardBhxh.setToolTipText("Áp dụng mức BHXH/BHYT/BHTN chuẩn 10.5%");
-        btnStandardBhxh.addActionListener(e -> txtBhxhPercent.setText("10.5"));
-        bhxhBox.add(btnStandardBhxh);
-        addPair(p, g, 4, row, "Tỷ lệ BHXH (%):", bhxhBox);
+        JPanel pnlNhanSuCauHinhThamSoBhxhBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        pnlNhanSuCauHinhThamSoBhxhBox.setOpaque(false);
+        pnlNhanSuCauHinhThamSoBhxhBox.add(txtNhanSuCauHinhThamSoBhxhPhanTram);
+        JButton btnNhanSuCauHinhThamSo105 = new JButton("10.5%");
+        btnNhanSuCauHinhThamSo105.setToolTipText("Áp dụng mức BHXH/BHYT/BHTN chuẩn 10.5%");
+        btnNhanSuCauHinhThamSo105.addActionListener(e -> txtNhanSuCauHinhThamSoBhxhPhanTram.setText("10.5"));
+        pnlNhanSuCauHinhThamSoBhxhBox.add(btnNhanSuCauHinhThamSo105);
+        addPair(pnlNhanSuCauHinhThamSoKhung, g, 4, dong, "Tỷ lệ BHXH (%):", pnlNhanSuCauHinhThamSoBhxhBox);
 
-        row++;
-        g.gridx = 0; g.gridy = row; g.gridwidth = 6;
-        chkActive.setOpaque(false);
-        p.add(chkActive, g);
-        return p;
+        dong++;
+        g.gridx = 0; g.gridy = dong; g.gridwidth = 6;
+        chkNhanSuCauHinhThamSoDangApDung.setOpaque(false);
+        pnlNhanSuCauHinhThamSoKhung.add(chkNhanSuCauHinhThamSoDangApDung, g);
+        return pnlNhanSuCauHinhThamSoKhung;
     }
 
     // Thêm cặp thông tin
-    private static void addPair(JPanel panel, GridBagConstraints g, int col, int row, String label, Component comp) {
+    private static void addPair(JPanel pnlNhanSuCauHinhThamSoKhung3, GridBagConstraints g, int col, int row, String label, Component comp) {
         g.gridwidth = 1;
         g.weightx = 0;
         g.gridx = col;
         g.gridy = row;
-        JLabel lbl = new JLabel(label);
-        lbl.setFont(UngDungPhongChu.BODY);
-        panel.add(lbl, g);
+        JLabel lblNhanSuCauHinhThamSoThongTin = new JLabel(label);
+        lblNhanSuCauHinhThamSoThongTin.setFont(UngDungPhongChu.THAN);
+        pnlNhanSuCauHinhThamSoKhung3.add(lblNhanSuCauHinhThamSoThongTin, g);
         g.weightx = 1;
         g.gridx = col + 1;
-        panel.add(comp, g);
+        pnlNhanSuCauHinhThamSoKhung3.add(comp, g);
     }
 
     // Dựng thao tác thanh
     private JPanel buildActionBar() {
-        JPanel bar = new JPanel(new BorderLayout(8, 0));
-        bar.setOpaque(false);
-        lblStatus.setFont(UngDungPhongChu.SMALL);
-        lblStatus.setForeground(new Color(60, 75, 90));
-        bar.add(lblStatus, BorderLayout.CENTER);
+        JPanel pnlNhanSuCauHinhThamSoKhung2 = new JPanel(new BorderLayout(8, 0));
+        pnlNhanSuCauHinhThamSoKhung2.setOpaque(false);
+        lblNhanSuCauHinhThamSoChonMotDongDeSua.setFont(UngDungPhongChu.NHO);
+        lblNhanSuCauHinhThamSoChonMotDongDeSua.setForeground(new Color(60, 75, 90));
+        pnlNhanSuCauHinhThamSoKhung2.add(lblNhanSuCauHinhThamSoChonMotDongDeSua, BorderLayout.CENTER);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        buttons.setOpaque(false);
-        JButton btnNew = new JButton("Thêm mới");
-        btnNew.addActionListener(e -> resetForm());
-        JButton btnSave = new JButton("Lưu cấu hình");
-        btnSave.setFont(UngDungPhongChu.BODY_BOLD);
-        btnSave.addActionListener(e -> saveForm());
-        JButton btnDelete = new JButton("Xóa dòng");
-        btnDelete.addActionListener(e -> deleteSelected());
-        JButton btnClose = new JButton("Đóng");
-        btnClose.addActionListener(e -> dispose());
-        buttons.add(btnNew);
-        buttons.add(btnSave);
-        buttons.add(btnDelete);
-        buttons.add(btnClose);
-        bar.add(buttons, BorderLayout.EAST);
-        return bar;
+        JPanel pnlNhanSuCauHinhThamSoNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        pnlNhanSuCauHinhThamSoNut.setOpaque(false);
+        JButton btnNhanSuCauHinhThamSoThemMoi = new JButton("Thêm mới");
+        btnNhanSuCauHinhThamSoThemMoi.addActionListener(e -> resetForm());
+        JButton btnNhanSuCauHinhThamSoLuuCauHinh = new JButton("Lưu cấu hình");
+        btnNhanSuCauHinhThamSoLuuCauHinh.setFont(UngDungPhongChu.THAN_DAM);
+        btnNhanSuCauHinhThamSoLuuCauHinh.addActionListener(e -> luuNhanSuCauHinhLuongThamSo());
+        JButton btnNhanSuCauHinhThamSoXoaDong = new JButton("Xóa dòng");
+        btnNhanSuCauHinhThamSoXoaDong.addActionListener(e -> xoaNhanSuCauHinhLuongThamSoDaChon());
+        JButton btnNhanSuCauHinhThamSoDong = new JButton("Đóng");
+        btnNhanSuCauHinhThamSoDong.addActionListener(e -> dispose());
+        pnlNhanSuCauHinhThamSoNut.add(btnNhanSuCauHinhThamSoThemMoi);
+        pnlNhanSuCauHinhThamSoNut.add(btnNhanSuCauHinhThamSoLuuCauHinh);
+        pnlNhanSuCauHinhThamSoNut.add(btnNhanSuCauHinhThamSoXoaDong);
+        pnlNhanSuCauHinhThamSoNut.add(btnNhanSuCauHinhThamSoDong);
+        pnlNhanSuCauHinhThamSoKhung2.add(pnlNhanSuCauHinhThamSoNut, BorderLayout.EAST);
+        return pnlNhanSuCauHinhThamSoKhung2;
     }
 
     // Tải ban đầu dữ liệu
-    private void loadInitialData() {
+    private void taiNhanSuCauHinhLuongDuLieuBanDau() {
         var auth = KhamBenhPhienNguCanh.current();
-        int facilityId = auth != null ? auth.facilityId() : 1;
+        int maCoSo = auth != null ? auth.idCoSo() : 1;
         DocDuLieuNen.load(() -> new LoadedState(
-                readPort.listRoles(),
-                readPort.listDepartments(facilityId),
-                handler.listAll()
+                congDoc.layDanhSachVaiTro(),
+                congDoc.layDanhSachKhoaPhong(maCoSo),
+                boXuLyThanhVien.listAll()
         ), state -> {
-            cboRole.removeAllItems();
-            cboRole.addItem(new ScopeChoice(null, "Tất cả vai trò"));
+            cmpNhanSuCauHinhThamSoVaiTro.removeAllItems();
+            cmpNhanSuCauHinhThamSoVaiTro.addItem(new ScopeChoice(null, "Tất cả vai trò"));
             for (RoleOption r : state.roles()) {
-                cboRole.addItem(new ScopeChoice(r.id(), r.name()));
+                cmpNhanSuCauHinhThamSoVaiTro.addItem(new ScopeChoice(r.id(), r.ten()));
             }
-            cboDept.removeAllItems();
-            cboDept.addItem(new ScopeChoice(null, "Tất cả khoa"));
+            cmpNhanSuCauHinhThamSoKhoa.removeAllItems();
+            cmpNhanSuCauHinhThamSoKhoa.addItem(new ScopeChoice(null, "Tất cả khoa"));
             for (DepartmentOption d : state.departments()) {
-                cboDept.addItem(new ScopeChoice(d.id(), d.name()));
+                cmpNhanSuCauHinhThamSoKhoa.addItem(new ScopeChoice(d.id(), d.ten()));
             }
             renderPolicies(state.policies());
-        }, ex -> lblStatus.setText("Không tải được dữ liệu cấu hình lương."));
+        }, ex -> lblNhanSuCauHinhThamSoChonMotDongDeSua.setText("Không tải được dữ liệu cấu hình lương."));
     }
 
     // Tải lại policies
-    private void reloadPolicies() {
-        DocDuLieuNen.load(handler::listAll, this::renderPolicies,
-                ex -> lblStatus.setText("Không tải lại được danh sách cấu hình."));
+    private void taiLaiNhanSuCauHinhLuongThamSo() {
+        DocDuLieuNen.load(boXuLyThanhVien::listAll, this::renderPolicies,
+                ex -> lblNhanSuCauHinhThamSoChonMotDongDeSua.setText("Không tải lại được danh sách cấu hình."));
     }
 
     // Hiển thị policies
-    private void renderPolicies(List<CauHinhThamSoLuongDuLieu> rows) {
-        policies = rows == null ? List.of() : rows;
-        model.setRowCount(0);
-        for (var p : policies) {
-            BigDecimal pct = p.socialInsuranceRate().multiply(BigDecimal.valueOf(100)).stripTrailingZeros();
-            model.addRow(new Object[]{
-                    p.id(), p.roleName(), p.departmentName(),
-                    MONEY_FMT.format(p.examVisitRate()),
-                    p.standardWorkDays().stripTrailingZeros().toPlainString(),
-                    p.standardWorkHours().stripTrailingZeros().toPlainString(),
-                    p.overtimeMultiplier().stripTrailingZeros().toPlainString(),
-                    MONEY_FMT.format(p.onCallShiftAllowance()),
-                    MONEY_FMT.format(p.perfectAttendanceBonus()),
+    private void renderPolicies(List<CauHinhThamSoLuongDTO> rows) {
+        cacChinhSachThanhVien = rows == null ? List.of() : rows;
+        moHinhThanhVien.setRowCount(0);
+        for (var p : cacChinhSachThanhVien) {
+            BigDecimal pct = p.tyLeBaoHiemXaHoi().multiply(BigDecimal.valueOf(100)).stripTrailingZeros();
+            moHinhThanhVien.addRow(new Object[]{
+                    p.id(), p.tenVaiTro(), p.tenKhoa(),
+                    TIEN_DINH_DANG.format(p.tyLeKhamLuot()),
+                    p.soNgayCongChuan().stripTrailingZeros().toPlainString(),
+                    p.soGioCongChuan().stripTrailingZeros().toPlainString(),
+                    p.heSoTangCa().stripTrailingZeros().toPlainString(),
+                    TIEN_DINH_DANG.format(p.phuCapCaTruc()),
+                    TIEN_DINH_DANG.format(p.thuongChuyenCan()),
                     pct.toPlainString() + "%",
-                    p.active() ? "Đang dùng" : "Tạm dừng"
+                    p.dangHoatDong() ? "Đang dùng" : "Tạm dừng"
             });
         }
-        lblStatus.setText("Đã tải " + policies.size() + " dòng cấu hình tham số lương.");
+        lblNhanSuCauHinhThamSoChonMotDongDeSua.setText("Đã tải " + cacChinhSachThanhVien.size() + " dòng cấu hình tham số lương.");
     }
 
     // Đổ dữ liệu vào biểu mẫu
-    private void populateForm(CauHinhThamSoLuongDuLieu p) {
-        editingId = p.id();
-        selectChoice(cboRole, p.roleId());
-        selectChoice(cboDept, p.departmentId());
-        txtVisitRate.setText(p.examVisitRate().stripTrailingZeros().toPlainString());
-        txtWorkDays.setText(p.standardWorkDays().stripTrailingZeros().toPlainString());
-        txtWorkHours.setText(p.standardWorkHours().stripTrailingZeros().toPlainString());
-        txtOtMultiplier.setText(p.overtimeMultiplier().stripTrailingZeros().toPlainString());
-        txtShiftAllowance.setText(p.onCallShiftAllowance().stripTrailingZeros().toPlainString());
-        txtPerfectBonus.setText(p.perfectAttendanceBonus().stripTrailingZeros().toPlainString());
-        txtBhxhPercent.setText(p.socialInsuranceRate().multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString());
-        chkActive.setSelected(p.active());
+    private void populateForm(CauHinhThamSoLuongDTO p) {
+        maDangSua = p.id();
+        chonNhanSuCauHinhLuongGiaTri(cmpNhanSuCauHinhThamSoVaiTro, p.idVaiTro());
+        chonNhanSuCauHinhLuongGiaTri(cmpNhanSuCauHinhThamSoKhoa, p.idKhoa());
+        txtNhanSuCauHinhThamSoLuotKhamTyLe.setText(p.tyLeKhamLuot().stripTrailingZeros().toPlainString());
+        txtNhanSuCauHinhThamSoWorkDays.setText(p.soNgayCongChuan().stripTrailingZeros().toPlainString());
+        txtNhanSuCauHinhThamSoWorkHours.setText(p.soGioCongChuan().stripTrailingZeros().toPlainString());
+        txtNhanSuCauHinhThamSoHeSoTangCa.setText(p.heSoTangCa().stripTrailingZeros().toPlainString());
+        txtNhanSuCauHinhThamSoCaTrucPhuCap.setText(p.phuCapCaTruc().stripTrailingZeros().toPlainString());
+        txtNhanSuCauHinhThamSoPerfectThuong.setText(p.thuongChuyenCan().stripTrailingZeros().toPlainString());
+        txtNhanSuCauHinhThamSoBhxhPhanTram.setText(p.tyLeBaoHiemXaHoi().multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString());
+        chkNhanSuCauHinhThamSoDangApDung.setSelected(p.dangHoatDong());
     }
 
     // Đặt lại biểu mẫu về trạng thái ban đầu
     private void resetForm() {
-        editingId = 0;
-        table.clearSelection();
-        if (cboRole.getItemCount() > 0) cboRole.setSelectedIndex(0);
-        if (cboDept.getItemCount() > 0) cboDept.setSelectedIndex(0);
-        txtVisitRate.setText("30000");
-        txtWorkDays.setText("26");
-        txtWorkHours.setText("208");
-        txtOtMultiplier.setText("1.5");
-        txtShiftAllowance.setText("0");
-        txtPerfectBonus.setText("0");
-        txtBhxhPercent.setText("10.5");
-        chkActive.setSelected(true);
-        lblStatus.setText("Đang tạo dòng cấu hình mới.");
+        maDangSua = 0;
+        tblNhanSuCauHinhThamSo.clearSelection();
+        if (cmpNhanSuCauHinhThamSoVaiTro.getItemCount() > 0) cmpNhanSuCauHinhThamSoVaiTro.setSelectedIndex(0);
+        if (cmpNhanSuCauHinhThamSoKhoa.getItemCount() > 0) cmpNhanSuCauHinhThamSoKhoa.setSelectedIndex(0);
+        txtNhanSuCauHinhThamSoLuotKhamTyLe.setText("30000");
+        txtNhanSuCauHinhThamSoWorkDays.setText("26");
+        txtNhanSuCauHinhThamSoWorkHours.setText("208");
+        txtNhanSuCauHinhThamSoHeSoTangCa.setText("1.5");
+        txtNhanSuCauHinhThamSoCaTrucPhuCap.setText("0");
+        txtNhanSuCauHinhThamSoPerfectThuong.setText("0");
+        txtNhanSuCauHinhThamSoBhxhPhanTram.setText("10.5");
+        chkNhanSuCauHinhThamSoDangApDung.setSelected(true);
+        lblNhanSuCauHinhThamSoChonMotDongDeSua.setText("Đang tạo dòng cấu hình mới.");
     }
 
     // Lưu biểu mẫu
-    private void saveForm() {
-        var actor = KhamBenhPhienNguCanh.current();
+    private void luuNhanSuCauHinhLuongThamSo() {
+        var nguoiThucHien = KhamBenhPhienNguCanh.current();
         try {
-            var role = (ScopeChoice) cboRole.getSelectedItem();
-            var dept = (ScopeChoice) cboDept.getSelectedItem();
-            BigDecimal visitRate = parseNumber(txtVisitRate.getText());
-            BigDecimal workDays = parseNumber(txtWorkDays.getText());
-            BigDecimal workHours = parseNumber(txtWorkHours.getText());
-            BigDecimal otMul = parseNumber(txtOtMultiplier.getText());
-            BigDecimal shiftAllow = parseNumber(txtShiftAllowance.getText());
-            BigDecimal perfectBonus = parseNumber(txtPerfectBonus.getText());
-            BigDecimal bhxhRate = parseNumber(txtBhxhPercent.getText())
+            var vaiTro = (ScopeChoice) cmpNhanSuCauHinhThamSoVaiTro.getSelectedItem();
+            var dept = (ScopeChoice) cmpNhanSuCauHinhThamSoKhoa.getSelectedItem();
+            BigDecimal tyLeLuotKham = parseNumber(txtNhanSuCauHinhThamSoLuotKhamTyLe.getText());
+            BigDecimal soNgayLamViec = parseNumber(txtNhanSuCauHinhThamSoWorkDays.getText());
+            BigDecimal soGioLamViec = parseNumber(txtNhanSuCauHinhThamSoWorkHours.getText());
+            BigDecimal otMul = parseNumber(txtNhanSuCauHinhThamSoHeSoTangCa.getText());
+            BigDecimal caTrucChoPhep = parseNumber(txtNhanSuCauHinhThamSoCaTrucPhuCap.getText());
+            BigDecimal thuongChuyenCan = parseNumber(txtNhanSuCauHinhThamSoPerfectThuong.getText());
+            BigDecimal tyLeBhxh = parseNumber(txtNhanSuCauHinhThamSoBhxhPhanTram.getText())
                     .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
 
-            var payload = new CauHinhThamSoLuongDuLieu(
-                    editingId,
-                    role != null ? role.id() : null, role != null ? role.label() : "",
+            var payload = new CauHinhThamSoLuongDTO(
+                    maDangSua,
+                    vaiTro != null ? vaiTro.id() : null, vaiTro != null ? vaiTro.label() : "",
                     dept != null ? dept.id() : null, dept != null ? dept.label() : "",
-                    visitRate, workDays, workHours, otMul, shiftAllow, perfectBonus, bhxhRate,
-                    chkActive.isSelected());
+                    tyLeLuotKham, soNgayLamViec, soGioLamViec, otMul, caTrucChoPhep, thuongChuyenCan, tyLeBhxh,
+                    chkNhanSuCauHinhThamSoDangApDung.isSelected());
 
-            DocDuLieuNen.load(() -> handler.save(payload, actor), result -> {
+            DocDuLieuNen.load(() -> boXuLyThanhVien.save(payload, nguoiThucHien), result -> {
                 if (result.isFailure()) {
-                    JOptionPane.showMessageDialog(this, result.getError().orElseThrow().message(),
+                    JOptionPane.showMessageDialog(this, result.getError().orElseThrow().thongDiep(),
                             "Không thể lưu cấu hình", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
-                editingId = result.valueOrThrow();
-                lblStatus.setText("Đã lưu cấu hình tham số lương thành công.");
-                reloadPolicies();
+                maDangSua = result.valueOrThrow();
+                lblNhanSuCauHinhThamSoChonMotDongDeSua.setText("Đã lưu cấu hình tham số lương thành công.");
+                taiLaiNhanSuCauHinhLuongThamSo();
             }, ex -> JOptionPane.showMessageDialog(this, "Lỗi khi lưu cấu hình: " + ex.getMessage(),
                     "Lỗi hệ thống", JOptionPane.ERROR_MESSAGE));
         } catch (IllegalArgumentException ex) {
@@ -300,40 +302,40 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
     }
 
     // Xóa đang chọn
-    private void deleteSelected() {
-        int row = table.getSelectedRow();
-        if (row < 0 || row >= policies.size()) {
+    private void xoaNhanSuCauHinhLuongThamSoDaChon() {
+        int dong = tblNhanSuCauHinhThamSo.getSelectedRow();
+        if (dong < 0 || dong >= cacChinhSachThanhVien.size()) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn dòng cấu hình cần xóa.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        var target = policies.get(row);
-        int confirm = JOptionPane.showConfirmDialog(this,
-                "Xóa cấu hình lương cho [" + target.roleName() + " / " + target.departmentName() + "]?",
+        var dich = cacChinhSachThanhVien.get(dong);
+        int xacNhan = JOptionPane.showConfirmDialog(this,
+                "Xóa cấu hình lương cho [" + dich.tenVaiTro() + " / " + dich.tenKhoa() + "]?",
                 "Xác nhận xóa", JOptionPane.YES_NO_OPTION);
-        if (confirm != JOptionPane.YES_OPTION) return;
-        var actor = KhamBenhPhienNguCanh.current();
-        DocDuLieuNen.load(() -> handler.delete(target.id(), actor), result -> {
+        if (xacNhan != JOptionPane.YES_OPTION) return;
+        var nguoiThucHien = KhamBenhPhienNguCanh.current();
+        DocDuLieuNen.load(() -> boXuLyThanhVien.delete(dich.id(), nguoiThucHien), result -> {
             if (result.isFailure()) {
-                JOptionPane.showMessageDialog(this, result.getError().orElseThrow().message(),
+                JOptionPane.showMessageDialog(this, result.getError().orElseThrow().thongDiep(),
                         "Không thể xóa", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             resetForm();
-            reloadPolicies();
+            taiLaiNhanSuCauHinhLuongThamSo();
         }, ex -> JOptionPane.showMessageDialog(this, "Lỗi khi xóa cấu hình: " + ex.getMessage(),
                 "Lỗi hệ thống", JOptionPane.ERROR_MESSAGE));
     }
 
     // Chọn choice
-    private static void selectChoice(JComboBox<ScopeChoice> combo, Integer targetId) {
-        for (int i = 0; i < combo.getItemCount(); i++) {
-            ScopeChoice item = combo.getItemAt(i);
-            if (Objects.equals(item.id(), targetId)) {
-                combo.setSelectedIndex(i);
+    private static void chonNhanSuCauHinhLuongGiaTri(JComboBox<ScopeChoice> cmpNhanSuCauHinhThamSoDieuKhien, Integer targetId) {
+        for (int i = 0; i < cmpNhanSuCauHinhThamSoDieuKhien.getItemCount(); i++) {
+            ScopeChoice phanTu = cmpNhanSuCauHinhThamSoDieuKhien.getItemAt(i);
+            if (Objects.equals(phanTu.id(), targetId)) {
+                cmpNhanSuCauHinhThamSoDieuKhien.setSelectedIndex(i);
                 return;
             }
         }
-        if (combo.getItemCount() > 0) combo.setSelectedIndex(0);
+        if (cmpNhanSuCauHinhThamSoDieuKhien.getItemCount() > 0) cmpNhanSuCauHinhThamSoDieuKhien.setSelectedIndex(0);
     }
 
     // Phân tích số
@@ -348,5 +350,5 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
     }
 
     private record LoadedState(List<RoleOption> roles, List<DepartmentOption> departments,
-                               List<CauHinhThamSoLuongDuLieu> policies) {}
+                               List<CauHinhThamSoLuongDTO> policies) {}
 }

@@ -11,16 +11,16 @@ public final class DocDuLieuNen {
 
     // Tải dữ liệu giao diện
     public static <T> SwingWorker<T, Void> load(Callable<T> read, Consumer<T> loaded, Consumer<Throwable> failed) {
-        SwingWorker<T, Void> worker = new SwingWorker<>() {
+        SwingWorker<T, Void> tacVuNen = new SwingWorker<>() {
             @Override protected T doInBackground() throws Exception {
                 return read.call();
             }
 
             @Override protected void done() {
                 if (isCancelled()) return;
-                T result;
+                T ketQua;
                 try {
-                    result = get();
+                    ketQua = get();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     return;
@@ -28,10 +28,10 @@ public final class DocDuLieuNen {
                     failed.accept(ex.getCause());
                     return;
                 }
-                loaded.accept(result);
+                loaded.accept(ketQua);
             }
         };
-        worker.execute();
-        return worker;
+        tacVuNen.execute();
+        return tacVuNen;
     }
 }

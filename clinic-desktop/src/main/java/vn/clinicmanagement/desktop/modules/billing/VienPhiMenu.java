@@ -16,15 +16,15 @@ public final class VienPhiMenu extends JPopupMenu {
         LOC_KHOA_PHONG("Lọc Khoa Phòng"),
         HOA_DON_CON_NO("Danh Sách Hóa Đơn Còn Nợ");
 
-        private final String label;
+        private final String nhanThanhVien;
 
         MucMenu(String label) {
-            this.label = label;
+            this.nhanThanhVien = label;
         }
 
         // Tạo nhãn
         public String label() {
-            return label;
+            return nhanThanhVien;
         }
     }
 
@@ -48,34 +48,34 @@ public final class VienPhiMenu extends JPopupMenu {
 
     // Thêm mục
     private void addItem(MucMenu itemType, Icon icon, Consumer<MucMenu> callback) {
-        JMenuItem item = new JMenuItem(itemType.label(), icon);
-        item.setUI(new javax.swing.plaf.basic.BasicMenuItemUI() {
+        JMenuItem mniThuNganVienPhiPhanTu = new JMenuItem(itemType.label(), icon);
+        mniThuNganVienPhiPhanTu.setUI(new javax.swing.plaf.basic.BasicMenuItemUI() {
             {
                 selectionBackground = new Color(153, 209, 255);
                 selectionForeground = Color.BLACK;
             }
         });
-        item.setFont(CHU_MUC);
-        item.setForeground(Color.BLACK);
-        item.setBackground(Color.WHITE);
-        item.setOpaque(true);
-        item.setBorder(new EmptyBorder(0, icon != null ? 8 : 32, 0, 8));
-        item.setIconTextGap(8);
-        item.addActionListener(e -> {
+        mniThuNganVienPhiPhanTu.setFont(CHU_MUC);
+        mniThuNganVienPhiPhanTu.setForeground(Color.BLACK);
+        mniThuNganVienPhiPhanTu.setBackground(Color.WHITE);
+        mniThuNganVienPhiPhanTu.setOpaque(true);
+        mniThuNganVienPhiPhanTu.setBorder(new EmptyBorder(0, icon != null ? 8 : 32, 0, 8));
+        mniThuNganVienPhiPhanTu.setIconTextGap(8);
+        mniThuNganVienPhiPhanTu.addActionListener(e -> {
             if (callback != null) {
                 callback.accept(itemType);
             }
         });
-        sizeRow(item);
-        add(item);
+        sizeRow(mniThuNganVienPhiPhanTu);
+        add(mniThuNganVienPhiPhanTu);
     }
 
     // Tính kích thước dòng
-    private static void sizeRow(JComponent row) {
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-        row.setPreferredSize(new Dimension(CHIEU_RONG - 2, CHIEU_CAO_DONG));
-        row.setMinimumSize(new Dimension(CHIEU_RONG - 2, CHIEU_CAO_DONG));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, CHIEU_CAO_DONG));
+    private static void sizeRow(JComponent cmpThuNganVienPhiThanhPhan) {
+        cmpThuNganVienPhiThanhPhan.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cmpThuNganVienPhiThanhPhan.setPreferredSize(new Dimension(CHIEU_RONG - 2, CHIEU_CAO_DONG));
+        cmpThuNganVienPhiThanhPhan.setMinimumSize(new Dimension(CHIEU_RONG - 2, CHIEU_CAO_DONG));
+        cmpThuNganVienPhiThanhPhan.setMaximumSize(new Dimension(Integer.MAX_VALUE, CHIEU_CAO_DONG));
     }
 
     // Tạo gear biểu tượng

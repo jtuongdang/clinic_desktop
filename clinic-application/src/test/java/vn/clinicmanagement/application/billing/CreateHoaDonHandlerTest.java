@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.billing;
 
+import vn.clinicmanagement.application.billing.create.HoaDonMatHangDauVao;
+
 import vn.clinicmanagement.application.billing.create.CreateHoaDonBienNhan;
 import vn.clinicmanagement.application.billing.create.CreateHoaDonCommand;
 import vn.clinicmanagement.application.billing.create.CreateHoaDonHandler;
@@ -7,14 +9,14 @@ import vn.clinicmanagement.application.billing.create.CreateHoaDonHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
@@ -43,40 +45,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CreateHoaDonHandlerTest {
 
-    private InMemoryInvoiceRepo invoiceRepo;
-    private InMemoryVisitRepo visitRepo;
-    private RecordingAuditPort auditPort;
-    private CreateHoaDonHandler handler;
+    private InMemoryInvoiceRepo hoaDonKhoLuuTruThanhVien;
+    private InMemoryVisitRepo luotKhamKhoLuuTruThanhVien;
+    private RecordingAuditPort congKiemToanThanhVien;
+    private CreateHoaDonHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        invoiceRepo = new InMemoryInvoiceRepo();
-        visitRepo = new InMemoryVisitRepo();
-        auditPort = new RecordingAuditPort();
-        handler = new CreateHoaDonHandler(invoiceRepo, visitRepo, auditPort);
+        hoaDonKhoLuuTruThanhVien = new InMemoryInvoiceRepo();
+        luotKhamKhoLuuTruThanhVien = new InMemoryVisitRepo();
+        congKiemToanThanhVien = new RecordingAuditPort();
+        boXuLyThanhVien = new CreateHoaDonHandler(hoaDonKhoLuuTruThanhVien, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien);
     }
 
     @Test
     @DisplayName("Cashier creates invoice successfully with discount, advance, and BHYT")
     void cashierCreatesInvoiceSuccessfully() {
-        LuotKham visit = new LuotKham();
-        visit.setId(101);
-        visit.setTrangThai(TrangThaiLuotKham.HOAN_THANH);
-        visitRepo.save(visit);
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(101);
+        luotKham.setTrangThai(TrangThaiLuotKham.HOAN_THANH);
+        luotKhamKhoLuuTruThanhVien.save(luotKham);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 40, 5, "CASHIER", 1, 1, "WS-CASHIER-01", UUID.randomUUID());
 
-        List<HoaDonMatHangDauVao> items = List.of(
+        List<HoaDonMatHangDauVao> cacPhanTu = List.of(
                 new HoaDonMatHangDauVao("KHAM_BENH", 1, "Khám chuyên khoa", BigDecimal.ONE, new BigDecimal("150000")),
                 new HoaDonMatHangDauVao("DICH_VU_CLS", 2, "X-quang ngực thẳng", BigDecimal.ONE, new BigDecimal("120000")),
                 new HoaDonMatHangDauVao("THUOC", 10, "Augmentin 1g", new BigDecimal("14"), new BigDecimal("18000"))
         );
         // Total = 150,000 + 120,000 + 252,000 = 522,000
 
-        CreateHoaDonCommand command = new CreateHoaDonCommand(
+        CreateHoaDonCommand lenh = new CreateHoaDonCommand(
                 101, 2001, 1,
                 new BigDecimal("100000"), // BHYT
                 new BigDecimal("50000"),  // Tam ung
@@ -84,56 +86,56 @@ class CreateHoaDonHandlerTest {
                 BigDecimal.ZERO,
                 "Chính sách tri ân khách hàng",
                 "Hóa đơn ngoại trú",
-                items,
+                cacPhanTu,
                 auth,
-                actor
+                nguoiThucHien
         );
 
-        KetQua<CreateHoaDonBienNhan> result = handler.handle(command);
-        assertTrue(result.isSuccess());
+        KetQua<CreateHoaDonBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertTrue(ketQua.isSuccess());
 
-        CreateHoaDonBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(new BigDecimal("522000"), receipt.totalAmount());
-        assertEquals(new BigDecimal("100000"), receipt.insurancePaidAmount());
-        assertEquals(new BigDecimal("50000"), receipt.advanceAmount());
-        assertEquals(new BigDecimal("22000"), receipt.discountAmount());
+        CreateHoaDonBienNhan phieuThu2 = ketQua.getValue().orElseThrow();
+        assertEquals(new BigDecimal("522000"), phieuThu2.tongSoTien());
+        assertEquals(new BigDecimal("100000"), phieuThu2.soTienBaoHiemDaTra());
+        assertEquals(new BigDecimal("50000"), phieuThu2.soTienTamUng());
+        assertEquals(new BigDecimal("22000"), phieuThu2.soTienGiamGia());
         // Khoản bệnh nhân đồng chi trả = 522.000 - 100.000 - 50.000 - 22.000 = 350.000.
-        assertEquals(new BigDecimal("350000"), receipt.patientPaidAmount());
-        assertEquals(TrangThaiHoaDon.CHO_THANH_TOAN, receipt.status());
-        assertNotNull(receipt.invoiceNumber());
-        assertTrue(receipt.invoiceNumber().startsWith("HD"));
+        assertEquals(new BigDecimal("350000"), phieuThu2.soTienBenhNhanDaTra());
+        assertEquals(TrangThaiHoaDon.CHO_THANH_TOAN, phieuThu2.trangThai());
+        assertNotNull(phieuThu2.soHoaDon());
+        assertTrue(phieuThu2.soHoaDon().startsWith("HD"));
 
         // Kiểm tra trạng thái repository.
-        assertEquals(1, invoiceRepo.invoices.size());
-        HoaDon saved = invoiceRepo.invoices.get(receipt.invoiceId());
-        assertNotNull(saved);
-        assertEquals(3, saved.getChiTietHoaDons().size());
+        assertEquals(1, hoaDonKhoLuuTruThanhVien.cacHoaDonThanhVien.size());
+        HoaDon daLuu = hoaDonKhoLuuTruThanhVien.cacHoaDonThanhVien.get(phieuThu2.idHoaDon());
+        assertNotNull(daLuu);
+        assertEquals(3, daLuu.getChiTietHoaDons().size());
 
         // Kiểm tra nhật ký kiểm toán.
-        assertFalse(auditPort.systemEntries.isEmpty());
-        HeThongKiemToanNhapLieu audit = auditPort.systemEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.BILL_INVOICE_CREATED, audit.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.INVOICE, audit.resourceType());
-        assertEquals(KiemToanKetQua.SUCCESS, audit.outcome());
+        assertFalse(congKiemToanThanhVien.heThongCacBanGhi.isEmpty());
+        HeThongKiemToanNhapLieu kiemToan = congKiemToanThanhVien.heThongCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.BILL_INVOICE_CREATED, kiemToan.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.INVOICE, kiemToan.loaiTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, kiemToan.ketQua());
     }
 
     @Test
     @DisplayName("Admin creates invoice with 100% insurance resulting in DA_THANH_TOAN")
     void adminCreatesFullyCoveredInvoice() {
-        LuotKham visit = new LuotKham();
-        visit.setId(102);
-        visitRepo.save(visit);
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(102);
+        luotKhamKhoLuuTruThanhVien.save(luotKham);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 1, 1, "ADMIN", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 1, 1, "ADMIN", 1, 1, "WS-ADMIN", UUID.randomUUID());
 
-        List<HoaDonMatHangDauVao> items = List.of(
+        List<HoaDonMatHangDauVao> cacPhanTu = List.of(
                 new HoaDonMatHangDauVao("DICH_VU_CLS", 5, "Xét nghiệm máu", BigDecimal.ONE, new BigDecimal("100000"))
         );
 
-        CreateHoaDonCommand command = new CreateHoaDonCommand(
+        CreateHoaDonCommand lenh = new CreateHoaDonCommand(
                 102, 2002, 1,
                 new BigDecimal("100000"), // 100% BHYT
                 BigDecimal.ZERO,
@@ -141,16 +143,16 @@ class CreateHoaDonHandlerTest {
                 BigDecimal.ZERO,
                 "",
                 "Miễn phí BHYT",
-                items,
+                cacPhanTu,
                 auth,
-                actor
+                nguoiThucHien
         );
 
-        KetQua<CreateHoaDonBienNhan> result = handler.handle(command);
-        assertTrue(result.isSuccess());
-        CreateHoaDonBienNhan receipt = result.getValue().orElseThrow();
-        assertEquals(BigDecimal.ZERO, receipt.patientPaidAmount());
-        assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, receipt.status());
+        KetQua<CreateHoaDonBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertTrue(ketQua.isSuccess());
+        CreateHoaDonBienNhan phieuThu2 = ketQua.getValue().orElseThrow();
+        assertEquals(BigDecimal.ZERO, phieuThu2.soTienBenhNhanDaTra());
+        assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, phieuThu2.trangThai());
     }
 
     @Test
@@ -158,178 +160,178 @@ class CreateHoaDonHandlerTest {
     void unauthorizedRoleFailsClosed() {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
                 20, 2, "DOCTOR", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 20, 2, "DOCTOR", 1, 1, "WS-DOC", UUID.randomUUID());
 
-        CreateHoaDonCommand command = new CreateHoaDonCommand(
+        CreateHoaDonCommand lenh = new CreateHoaDonCommand(
                 103, 2003, 1, null, null, null, null, null, null,
                 List.of(new HoaDonMatHangDauVao("KHAM", 1, "Khám", BigDecimal.ONE, new BigDecimal("100000"))),
-                auth, actor
+                auth, nguoiThucHien
         );
 
-        KetQua<CreateHoaDonBienNhan> result = handler.handle(command);
-        assertTrue(result.isFailure());
-        assertEquals("AUTHORIZATION_DENIED", result.getErrorCode().orElse(""));
+        KetQua<CreateHoaDonBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTHORIZATION_DENIED", ketQua.getErrorCode().orElse(""));
 
-        assertFalse(auditPort.systemEntries.isEmpty());
-        HeThongKiemToanNhapLieu audit = auditPort.systemEntries.get(0);
-        assertEquals(KiemToanKetQua.DENIED, audit.outcome());
+        assertFalse(congKiemToanThanhVien.heThongCacBanGhi.isEmpty());
+        HeThongKiemToanNhapLieu kiemToan = congKiemToanThanhVien.heThongCacBanGhi.get(0);
+        assertEquals(KiemToanKetQua.DENIED, kiemToan.ketQua());
     }
 
     @Test
     @DisplayName("Non existing visit returns VISIT_NOT_FOUND")
     void nonExistingVisitFails() {
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
 
-        CreateHoaDonCommand command = new CreateHoaDonCommand(
+        CreateHoaDonCommand lenh = new CreateHoaDonCommand(
                 999, 2001, 1, null, null, null, null, null, null,
                 List.of(new HoaDonMatHangDauVao("KHAM", 1, "Khám", BigDecimal.ONE, new BigDecimal("100000"))),
-                auth, actor
+                auth, nguoiThucHien
         );
 
-        KetQua<CreateHoaDonBienNhan> result = handler.handle(command);
-        assertTrue(result.isFailure());
-        assertEquals("VISIT_NOT_FOUND", result.getErrorCode().orElse(""));
+        KetQua<CreateHoaDonBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertTrue(ketQua.isFailure());
+        assertEquals("VISIT_NOT_FOUND", ketQua.getErrorCode().orElse(""));
     }
 
     @Test
     @DisplayName("Duplicate invoice for active visit returns INVOICE_ALREADY_EXISTS")
     void duplicateInvoiceFails() {
-        LuotKham visit = new LuotKham();
-        visit.setId(104);
-        visitRepo.save(visit);
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(104);
+        luotKhamKhoLuuTruThanhVien.save(luotKham);
 
         HoaDon existing = new HoaDon();
         existing.setId(1);
         existing.setSoHoaDon("HD-EXISTING-01");
         existing.setMaLuotKham(104);
         existing.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
-        invoiceRepo.save(existing);
+        hoaDonKhoLuuTruThanhVien.save(existing);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
 
-        CreateHoaDonCommand command = new CreateHoaDonCommand(
+        CreateHoaDonCommand lenh = new CreateHoaDonCommand(
                 104, 2001, 1, null, null, null, null, null, null,
                 List.of(new HoaDonMatHangDauVao("KHAM", 1, "Khám", BigDecimal.ONE, new BigDecimal("100000"))),
-                auth, actor
+                auth, nguoiThucHien
         );
 
-        KetQua<CreateHoaDonBienNhan> result = handler.handle(command);
-        assertTrue(result.isFailure());
-        assertEquals("INVOICE_ALREADY_EXISTS", result.getErrorCode().orElse(""));
+        KetQua<CreateHoaDonBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
+        assertTrue(ketQua.isFailure());
+        assertEquals("INVOICE_ALREADY_EXISTS", ketQua.getErrorCode().orElse(""));
     }
 
     @Test
     @DisplayName("Validation fails when items list is empty or items have invalid price/qty")
     void invalidItemsFailValidation() {
-        LuotKham visit = new LuotKham();
-        visit.setId(105);
-        visitRepo.save(visit);
+        LuotKham luotKham = new LuotKham();
+        luotKham.setId(105);
+        luotKhamKhoLuuTruThanhVien.save(luotKham);
 
         PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
-        KiemToanTacNhanNguCanh actor = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
+        KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
 
-        CreateHoaDonCommand emptyItemsCmd = new CreateHoaDonCommand(
+        CreateHoaDonCommand rongCacPhanTuLenh = new CreateHoaDonCommand(
                 105, 2001, 1, null, null, null, null, null, null,
-                List.of(), auth, actor
+                List.of(), auth, nguoiThucHien
         );
-        KetQua<CreateHoaDonBienNhan> r1 = handler.handle(emptyItemsCmd);
+        KetQua<CreateHoaDonBienNhan> r1 = boXuLyThanhVien.handle(rongCacPhanTuLenh);
         assertTrue(r1.isFailure());
         assertEquals("EMPTY_ITEMS", r1.getErrorCode().orElse(""));
 
-        CreateHoaDonCommand zeroQtyCmd = new CreateHoaDonCommand(
+        CreateHoaDonCommand khongSoLuongLenh = new CreateHoaDonCommand(
                 105, 2001, 1, null, null, null, null, null, null,
                 List.of(new HoaDonMatHangDauVao("KHAM", 1, "Khám", BigDecimal.ZERO, new BigDecimal("100000"))),
-                auth, actor
+                auth, nguoiThucHien
         );
-        KetQua<CreateHoaDonBienNhan> r2 = handler.handle(zeroQtyCmd);
+        KetQua<CreateHoaDonBienNhan> r2 = boXuLyThanhVien.handle(khongSoLuongLenh);
         assertTrue(r2.isFailure());
         assertEquals("INVALID_QUANTITY", r2.getErrorCode().orElse(""));
 
-        CreateHoaDonCommand negativePriceCmd = new CreateHoaDonCommand(
+        CreateHoaDonCommand amGiaLenh = new CreateHoaDonCommand(
                 105, 2001, 1, null, null, null, null, null, null,
                 List.of(new HoaDonMatHangDauVao("KHAM", 1, "Khám", BigDecimal.ONE, new BigDecimal("-50000"))),
-                auth, actor
+                auth, nguoiThucHien
         );
-        KetQua<CreateHoaDonBienNhan> r3 = handler.handle(negativePriceCmd);
+        KetQua<CreateHoaDonBienNhan> r3 = boXuLyThanhVien.handle(amGiaLenh);
         assertTrue(r3.isFailure());
         assertEquals("INVALID_PRICE", r3.getErrorCode().orElse(""));
     }
 
     static class InMemoryInvoiceRepo implements IHoaDonRepository {
-        final Map<Integer, HoaDon> invoices = new HashMap<>();
-        final List<PhieuThu> receipts = new ArrayList<>();
-        final List<CongNoBenhNhan> debts = new ArrayList<>();
-        int idSeq = 1;
-        int receiptSeq = 1;
-        int debtSeq = 1;
+        final Map<Integer, HoaDon> cacHoaDonThanhVien = new HashMap<>();
+        final List<PhieuThu> cacPhieuThuThanhVien = new ArrayList<>();
+        final List<CongNoBenhNhan> cacKhoanNoThanhVien = new ArrayList<>();
+        int boDemMa = 1;
+        int phieuThuBoDem = 1;
+        int congNoBoDem = 1;
 
         @Override
         public Optional<HoaDon> getBySoHoaDon(String soHoaDon) {
-            return invoices.values().stream().filter(h -> h.getSoHoaDon().equals(soHoaDon)).findFirst();
+            return cacHoaDonThanhVien.values().stream().filter(h -> h.getSoHoaDon().equals(soHoaDon)).findFirst();
         }
 
         @Override
         public Optional<HoaDon> getByLuotKham(int maLuotKham) {
-            return invoices.values().stream().filter(h -> h.getMaLuotKham() == maLuotKham).findFirst();
+            return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaLuotKham() == maLuotKham).findFirst();
         }
 
         @Override
         public List<HoaDon> getByBenhNhan(int maBenhNhan) {
-            return invoices.values().stream().filter(h -> h.getMaBenhNhan() == maBenhNhan).toList();
+            return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaBenhNhan() == maBenhNhan).toList();
         }
 
         @Override
         public HoaDon save(HoaDon hoaDon) {
             if (hoaDon.getId() == null || hoaDon.getId() == 0) {
-                hoaDon.setId(idSeq++);
+                hoaDon.setId(boDemMa++);
             }
-            invoices.put(hoaDon.getId(), hoaDon);
+            cacHoaDonThanhVien.put(hoaDon.getId(), hoaDon);
             return hoaDon;
         }
 
         @Override
         public void savePhieuThu(PhieuThu phieuThu) {
             if (phieuThu.getId() == null || phieuThu.getId() == 0) {
-                phieuThu.setId(receiptSeq++);
+                phieuThu.setId(phieuThuBoDem++);
             }
-            receipts.add(phieuThu);
+            cacPhieuThuThanhVien.add(phieuThu);
         }
 
         @Override
         public List<PhieuThu> getPhieuThuByHoaDon(int maHoaDon) {
-            return receipts.stream().filter(r -> r.getMaHoaDon() == maHoaDon).toList();
+            return cacPhieuThuThanhVien.stream().filter(r -> r.getMaHoaDon() == maHoaDon).toList();
         }
 
         @Override
         public void saveCongNo(CongNoBenhNhan congNo) {
             if (congNo.getId() == null || congNo.getId() == 0) {
-                congNo.setId(debtSeq++);
+                congNo.setId(congNoBoDem++);
             }
-            debts.removeIf(d -> d.getId().equals(congNo.getId()));
-            debts.add(congNo);
+            cacKhoanNoThanhVien.removeIf(d -> d.getId().equals(congNo.getId()));
+            cacKhoanNoThanhVien.add(congNo);
         }
 
         @Override
         public Optional<CongNoBenhNhan> getCongNoByHoaDon(int maHoaDon) {
-            return debts.stream().filter(d -> d.getMaHoaDon() == maHoaDon).findFirst();
+            return cacKhoanNoThanhVien.stream().filter(d -> d.getMaHoaDon() == maHoaDon).findFirst();
         }
 
         @Override
         public List<CongNoBenhNhan> getCongNoByBenhNhan(int maBenhNhan) {
-            return debts.stream().filter(d -> d.getMaBenhNhan() == maBenhNhan).toList();
+            return cacKhoanNoThanhVien.stream().filter(d -> d.getMaBenhNhan() == maBenhNhan).toList();
         }
 
         @Override
         public Optional<HoaDon> getById(int id) {
-            return Optional.ofNullable(invoices.get(id));
+            return Optional.ofNullable(cacHoaDonThanhVien.get(id));
         }
 
         @Override
         public List<HoaDon> getAll() {
-            return new ArrayList<>(invoices.values());
+            return new ArrayList<>(cacHoaDonThanhVien.values());
         }
 
         @Override
@@ -349,7 +351,7 @@ class CreateHoaDonHandlerTest {
 
         @Override
         public int count(ITieuChuan<HoaDon> specification) {
-            return invoices.size();
+            return cacHoaDonThanhVien.size();
         }
 
         @Override
@@ -364,15 +366,15 @@ class CreateHoaDonHandlerTest {
 
         @Override
         public void delete(HoaDon entity) {
-            if (entity.getId() != null) invoices.remove(entity.getId());
+            if (entity.getId() != null) cacHoaDonThanhVien.remove(entity.getId());
         }
     }
 
     static class InMemoryVisitRepo implements ILuotKhamRepository {
-        final Map<Integer, LuotKham> visits = new HashMap<>();
+        final Map<Integer, LuotKham> cacLuotKhamThanhVien = new HashMap<>();
 
         public void save(LuotKham visit) {
-            visits.put(visit.getId(), visit);
+            cacLuotKhamThanhVien.put(visit.getId(), visit);
         }
 
         @Override
@@ -387,12 +389,12 @@ class CreateHoaDonHandlerTest {
 
         @Override
         public Optional<LuotKham> getById(int id) {
-            return Optional.ofNullable(visits.get(id));
+            return Optional.ofNullable(cacLuotKhamThanhVien.get(id));
         }
 
         @Override
         public List<LuotKham> getAll() {
-            return new ArrayList<>(visits.values());
+            return new ArrayList<>(cacLuotKhamThanhVien.values());
         }
 
         @Override
@@ -412,7 +414,7 @@ class CreateHoaDonHandlerTest {
 
         @Override
         public int count(ITieuChuan<LuotKham> specification) {
-            return visits.size();
+            return cacLuotKhamThanhVien.size();
         }
 
         @Override
@@ -427,32 +429,32 @@ class CreateHoaDonHandlerTest {
 
         @Override
         public void delete(LuotKham entity) {
-            visits.remove(entity.getId());
+            cacLuotKhamThanhVien.remove(entity.getId());
         }
     }
 
     static class RecordingAuditPort implements KiemToanWriteConnection {
-        final List<HeThongKiemToanNhapLieu> systemEntries = new ArrayList<>();
-        final List<YTeRecordKiemToanNhapLieu> emrEntries = new ArrayList<>();
+        final List<HeThongKiemToanNhapLieu> heThongCacBanGhi = new ArrayList<>();
+        final List<YTeRecordKiemToanNhapLieu> emrCacBanGhi = new ArrayList<>();
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-            systemEntries.add(entry);
+            heThongCacBanGhi.add(entry);
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            systemEntries.add(entry);
+            heThongCacBanGhi.add(entry);
         }
 
         @Override
         public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
-            emrEntries.add(entry);
+            emrCacBanGhi.add(entry);
         }
 
         @Override
         public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
-            emrEntries.add(entry);
+            emrCacBanGhi.add(entry);
         }
     }
 }

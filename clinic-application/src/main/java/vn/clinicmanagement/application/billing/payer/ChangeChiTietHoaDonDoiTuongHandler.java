@@ -1,17 +1,17 @@
 package vn.clinicmanagement.application.billing.payer;
 
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerNguCanhHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.billing.ClsVienPhiDongBo;
-import vn.clinicmanagement.application.billing.ThanhToanDichVuReadConnection;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.billing.sync.ClsVienPhiDongBo;
+import vn.clinicmanagement.application.billing.ports.ThanhToanDichVuReadConnection;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
@@ -34,13 +34,13 @@ import java.util.Set;
 public final class ChangeChiTietHoaDonDoiTuongHandler
         implements CommandHandler<ChangeChiTietHoaDonDoiTuongCommand, ChangeChiTietHoaDonDoiTuongBienNhan> {
 
-    private static final Set<String> ALLOWED_ROLES = Set.of("CASHIER", "ADMIN", "DOCTOR", "RECEPTIONIST");
-    private static final Set<String> SUPPORTED_PAYERS = Set.of("BHYT", "BHYT_DICH_VU", "THU_PHI", "MIEN_PHI");
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("CASHIER", "ADMIN", "DOCTOR", "RECEPTIONIST");
+    private static final Set<String> DUOC_HO_TRO_CAC_BEN_CHI_TRA = Set.of("BHYT", "BHYT_DICH_VU", "THU_PHI", "MIEN_PHI");
 
-    private final IHoaDonRepository invoiceRepository;
-    private final ThanhToanDichVuReadConnection serviceReadPort;
-    private final KiemToanWriteConnection auditWritePort;
-    private final TransactionBoundary transactions;
+    private final IHoaDonRepository hoaDonKhoLuuTruThanhVien2;
+    private final ThanhToanDichVuReadConnection dichVuCongDoc;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
 
     public ChangeChiTietHoaDonDoiTuongHandler(
             IHoaDonRepository invoiceRepository,
@@ -56,49 +56,49 @@ public final class ChangeChiTietHoaDonDoiTuongHandler
             KiemToanWriteConnection auditWritePort,
             TransactionBoundary transactions
     ) {
-        this.invoiceRepository = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
-        this.serviceReadPort = Objects.requireNonNull(serviceReadPort, "serviceReadPort");
-        this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
+        this.hoaDonKhoLuuTruThanhVien2 = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
+        this.dichVuCongDoc = Objects.requireNonNull(serviceReadPort, "serviceReadPort");
+        this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
     }
 
     @Override
     public KetQua<ChangeChiTietHoaDonDoiTuongBienNhan> handle(ChangeChiTietHoaDonDoiTuongCommand command) {
-        return transactions.inTransaction(() -> handleInTransaction(command));
+        return quanLyGiaoDichThanhVien.inTransaction(() -> handleInTransaction(command));
     }
 
     private KetQua<ChangeChiTietHoaDonDoiTuongBienNhan> handleInTransaction(ChangeChiTietHoaDonDoiTuongCommand command) {
         if (command == null) {
             return KetQua.failure("VALIDATION_ERROR", "Lệnh chuyển đối tượng thanh toán không được để trống.");
         }
-        PhanQuyenNguCanh auth = command.authorizationContext();
-        if (!HandlerQuyenHoTro.hasAnyRole(auth, ALLOWED_ROLES)) {
-            HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
-                    KiemToanHanhDongMa.BILL_DISCOUNT_APPLIED, KiemToanTaiNguyenLoai.INVOICE, command.invoiceId(),
+        PhanQuyenNguCanh auth = command.nguCanhPhanQuyen();
+        if (!HandlerQuyenHoTro.hasAnyRole(auth, DUOC_PHEP_CAC_VAI_TRO)) {
+            HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
+                    KiemToanHanhDongMa.BILL_DISCOUNT_APPLIED, KiemToanTaiNguyenLoai.INVOICE, command.idHoaDon(),
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền chuyển đối tượng thanh toán dịch vụ.");
         }
-        if (command.invoiceId() <= 0 || command.lineId() <= 0) {
+        if (command.idHoaDon() <= 0 || command.idDong() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Mã hóa đơn và mã dòng dịch vụ không hợp lệ.");
         }
-        String targetPayer = command.targetPayerType() == null
+        String dichBenChiTra = command.loaiBenTraDichDen() == null
                 ? ""
-                : command.targetPayerType().trim().toUpperCase(Locale.ROOT);
-        if ("DICH_VU".equals(targetPayer) || "VIEN_PHI".equals(targetPayer)) {
-            targetPayer = "THU_PHI";
+                : command.loaiBenTraDichDen().trim().toUpperCase(Locale.ROOT);
+        if ("DICH_VU".equals(dichBenChiTra) || "VIEN_PHI".equals(dichBenChiTra)) {
+            dichBenChiTra = "THU_PHI";
         }
-        if (!SUPPORTED_PAYERS.contains(targetPayer)) {
-            return KetQua.failure("VALIDATION_ERROR", "Đối tượng thanh toán không hợp lệ: " + command.targetPayerType());
+        if (!DUOC_HO_TRO_CAC_BEN_CHI_TRA.contains(dichBenChiTra)) {
+            return KetQua.failure("VALIDATION_ERROR", "Đối tượng thanh toán không hợp lệ: " + command.loaiBenTraDichDen());
         }
 
-        Optional<HoaDon> invoiceOpt = invoiceRepository.getById(command.invoiceId());
-        if (invoiceOpt.isEmpty()) {
-            return KetQua.failure("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn mã: " + command.invoiceId());
+        Optional<HoaDon> hoaDonTuyChon = hoaDonKhoLuuTruThanhVien2.getById(command.idHoaDon());
+        if (hoaDonTuyChon.isEmpty()) {
+            return KetQua.failure("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn mã: " + command.idHoaDon());
         }
-        HoaDon hoaDon = invoiceOpt.get();
-        if (hoaDon.getMaCoSo() != auth.facilityId()) {
-            HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
-                    KiemToanHanhDongMa.BILL_DISCOUNT_APPLIED, KiemToanTaiNguyenLoai.INVOICE, command.invoiceId(),
+        HoaDon hoaDon = hoaDonTuyChon.get();
+        if (hoaDon.getMaCoSo() != auth.idCoSo()) {
+            HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
+                    KiemToanHanhDongMa.BILL_DISCOUNT_APPLIED, KiemToanTaiNguyenLoai.INVOICE, command.idHoaDon(),
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Hóa đơn không thuộc cơ sở đang làm việc.");
         }
@@ -109,75 +109,75 @@ public final class ChangeChiTietHoaDonDoiTuongHandler
             return KetQua.failure("INVOICE_FINALIZED", "Hóa đơn đã phát hành điện tử, không thể chỉnh sửa đối tượng dịch vụ.");
         }
 
-        BigDecimal receiptTotal = invoiceRepository.getPhieuThuByHoaDon(hoaDon.getId()).stream()
+        BigDecimal tongPhieuThu = hoaDonKhoLuuTruThanhVien2.getPhieuThuByHoaDon(hoaDon.getId()).stream()
                 .map(PhieuThu::getSoTien).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal refundTotal = invoiceRepository.getPhieuHoanTraByHoaDon(hoaDon.getId()).stream()
+        BigDecimal tongHoanTra = hoaDonKhoLuuTruThanhVien2.getPhieuHoanTraByHoaDon(hoaDon.getId()).stream()
                 .map(PhieuHoanTra::getSoTien).reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (receiptTotal.subtract(refundTotal).compareTo(hoaDon.getDaThanhToan()) != 0) {
+        if (tongPhieuThu.subtract(tongHoanTra).compareTo(hoaDon.getDaThanhToan()) != 0) {
             return KetQua.failure("BILLING_BALANCE_MISMATCH", "Số đã thu chưa khớp lịch sử phiếu thu/hoàn trả. Vui lòng đối soát tại Thu ngân.");
         }
 
-        ChiTietHoaDon line = hoaDon.getChiTietHoaDons().stream()
-                .filter(item -> item != null && !item.isDeleted() && item.getId() != null && item.getId() == command.lineId())
+        ChiTietHoaDon dongChiTiet = hoaDon.getChiTietHoaDons().stream()
+                .filter(item -> item != null && !item.isDeleted() && item.getId() != null && item.getId() == command.idDong())
                 .findFirst()
                 .orElse(null);
-        if (line == null) {
+        if (dongChiTiet == null) {
             return KetQua.failure("LINE_NOT_FOUND", "Không tìm thấy dòng dịch vụ cần chuyển đối tượng.");
         }
 
-        Map<Integer, ThanhToanDichVuReadConnection.NguonDong> sources =
-                serviceReadPort.getByInvoice(hoaDon.getId(), hoaDon.getMaLuotKham(), auth.facilityId());
-        ThanhToanDichVuReadConnection.NguonDong source = sources != null ? sources.get(line.getId()) : null;
+        Map<Integer, ThanhToanDichVuReadConnection.NguonDong> cacNguon =
+                dichVuCongDoc.layHoaDonTheoMa(hoaDon.getId(), hoaDon.getMaLuotKham(), auth.idCoSo());
+        ThanhToanDichVuReadConnection.NguonDong nguon = cacNguon != null ? cacNguon.get(dongChiTiet.getId()) : null;
 
-        BigDecimal servicePrice = firstPositive(
-                source != null ? source.catalogServicePrice() : null,
-                command.fallbackServicePrice(),
-                line.getDonGia());
-        BigDecimal bhytPrice = firstPositive(
-                source != null ? source.catalogInsurancePrice() : null,
-                command.fallbackInsurancePrice(),
-                line.getGiaBHYT());
+        BigDecimal giaDichVu = firstPositive(
+                nguon != null ? nguon.giaDichVuDanhMuc() : null,
+                command.giaDichVuDuPhong(),
+                dongChiTiet.getDonGia());
+        BigDecimal giaBhyt = firstPositive(
+                nguon != null ? nguon.giaBaoHiemDanhMuc() : null,
+                command.giaBaoHiemDuPhong(),
+                dongChiTiet.getGiaBHYT());
 
-        int coverageRate = 0;
-        if ("BHYT".equals(targetPayer) || "BHYT_DICH_VU".equals(targetPayer)) {
-            if (bhytPrice.signum() <= 0) {
+        int tyLeMucHuong = 0;
+        if ("BHYT".equals(dichBenChiTra) || "BHYT_DICH_VU".equals(dichBenChiTra)) {
+            if (giaBhyt.signum() <= 0) {
                 return KetQua.failure("BHYT_PRICE_MISSING",
-                        "Dịch vụ/thuốc \"" + line.getMoTa() + "\" không có đơn giá BHYT trong danh mục.");
+                        "Dịch vụ/thuốc \"" + dongChiTiet.getMoTa() + "\" không có đơn giá BHYT trong danh mục.");
             }
-            LocalDate refDate = hoaDon.getNgayLap() != null ? hoaDon.getNgayLap().toLocalDate() : LocalDate.now();
-            Optional<ThanhToanDichVuReadConnection.ThongTinBaoHiemBenhNhan> cardOpt =
-                    serviceReadPort.getActiveInsuranceByPatient(hoaDon.getMaBenhNhan());
-            if (cardOpt.isPresent()) {
-                var card = cardOpt.get();
-                if (!card.isValidOn(refDate) || card.mucHuong() <= 0) {
+            LocalDate ngayThamChieu = hoaDon.getNgayLap() != null ? hoaDon.getNgayLap().toLocalDate() : LocalDate.now();
+            Optional<ThanhToanDichVuReadConnection.ThongTinBaoHiemBenhNhan> theTuyChon =
+                    dichVuCongDoc.layBaoHiemDangHoatDongCuaBenhNhan(hoaDon.getMaBenhNhan());
+            if (theTuyChon.isPresent()) {
+                var the = theTuyChon.get();
+                if (!the.coHieuLucVaoNgay(ngayThamChieu) || the.mucHuong() <= 0) {
                     return KetQua.failure("BHYT_CARD_EXPIRED",
                             "Thẻ BHYT của bệnh nhân đã hết hạn hoặc chưa đến ngày hiệu lực.");
                 }
-                coverageRate = card.mucHuong();
-            } else if (command.overrideCoverageRate() != null && command.overrideCoverageRate() > 0) {
-                coverageRate = command.overrideCoverageRate();
+                tyLeMucHuong = the.mucHuong();
+            } else if (command.tyLeMucHuongGhiDe() != null && command.tyLeMucHuongGhiDe() > 0) {
+                tyLeMucHuong = command.tyLeMucHuongGhiDe();
             } else {
                 return KetQua.failure("BHYT_CARD_MISSING",
                         "Bệnh nhân chưa có thông tin thẻ BHYT hợp lệ để chuyển sang đối tượng Bảo hiểm.");
             }
         }
 
-        String previousPayer = line.getDoiTuongThanhToan();
-        line.applyPayerRule(targetPayer, servicePrice, bhytPrice, coverageRate);
+        String truocBenChiTra = dongChiTiet.getDoiTuongThanhToan();
+        dongChiTiet.applyPayerRule(dichBenChiTra, giaDichVu, giaBhyt, tyLeMucHuong);
         hoaDon.recalculateAfterPayerChange();
-        hoaDon.markAsUpdated(auth.employeeId());
-        invoiceRepository.save(hoaDon);
-        ClsVienPhiDongBo.synchronizeDebt(invoiceRepository, hoaDon, auth.employeeId(), null);
+        hoaDon.markAsUpdated(auth.idNhanVien());
+        hoaDonKhoLuuTruThanhVien2.save(hoaDon);
+        ClsVienPhiDongBo.synchronizeDebt(hoaDonKhoLuuTruThanhVien2, hoaDon, auth.idNhanVien(), null);
 
-        HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
+        HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
                 KiemToanHanhDongMa.BILL_DISCOUNT_APPLIED, KiemToanTaiNguyenLoai.INVOICE, hoaDon.getId(),
                 KiemToanKetQua.SUCCESS, null);
 
         return KetQua.success(new ChangeChiTietHoaDonDoiTuongBienNhan(
                 hoaDon.getId(),
-                line.getId(),
-                previousPayer,
-                line.getDoiTuongThanhToan(),
+                dongChiTiet.getId(),
+                truocBenChiTra,
+                dongChiTiet.getDoiTuongThanhToan(),
                 hoaDon.getTongTien(),
                 hoaDon.getSoTienBaoHiemChiTra(),
                 hoaDon.getTotalServiceDiscountAmount(),

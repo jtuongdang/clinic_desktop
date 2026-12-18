@@ -8,10 +8,10 @@ import vn.clinicmanagement.infrastructure.persistence.patient.BenhNhanRepository
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.HoatDongPhienConnection;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuHandler;
 import vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuQuery;
@@ -55,10 +55,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BenhNhanTienSuSQLMayChuLuuTruTest {
-    private static final Pattern DATABASE_NAME_PATTERN = Pattern.compile("clinic_test_[A-Za-z0-9_]+");
-    private static final Pattern DATABASE_OPTION_PATTERN =
+    private static final Pattern TEN_CSDL_MAU = Pattern.compile("clinic_test_[A-Za-z0-9_]+");
+    private static final Pattern CSDL_TUY_CHON_MAU =
             Pattern.compile("(?i);\\s*(?:databaseName|database)\\s*=[^;]*");
-    private static final Pattern EMBEDDED_CREDENTIAL_PATTERN =
+    private static final Pattern NHUNG_THONG_TIN_XAC_THUC_MAU =
             Pattern.compile("(?i);\\s*(?:user|username|password)\\s*=");
 
     @Test
@@ -69,21 +69,21 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
                 "Set clinic.test.sqlserver=true or clinic.sqlserver.audit.enabled=true to opt in"
         );
 
-        String databaseName = resolveDatabaseName();
+        String tenCsdl = resolveDatabaseName();
         Assumptions.assumeTrue(
-                databaseName != null && DATABASE_NAME_PATTERN.matcher(databaseName).matches(),
+                tenCsdl != null && TEN_CSDL_MAU.matcher(tenCsdl).matches(),
                 "Set clinic.test.sqlserver.databaseName or clinic.sqlserver.test.database "
                         + "to an explicitly named clinic_test_* database"
         );
-        configureSyntheticDatabase(databaseName);
+        configureSyntheticDatabase(tenCsdl);
 
-        try (Connection connection = SqlConnection.getConnection()) {
-            if (!databaseName.equals(queryString(connection, "SELECT DB_NAME()"))) {
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            if (!tenCsdl.equals(queryString(ketNoi, "SELECT DB_NAME()"))) {
                 throw new AssertionError(
                         "The SQL Server connection did not select the exact configured clinic_test_* database"
                 );
             }
-            assertV10Ready(connection);
+            assertV10Ready(ketNoi);
         } catch (SQLException exception) {
             throw new AssertionError(
                     "SQL Server is unavailable. Configure an existing migrated clinic_test_* database "
@@ -92,93 +92,93 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
             );
         }
 
-        Fixture fixture = new Fixture();
-        String temporaryTrigger = "TR_PatientHistoryReject_" + UUID.randomUUID().toString().replace("-", "");
-        boolean triggerInstalled = false;
+        Fixture duLieuKiemThu = new Fixture();
+        String tamKichHoat = "TR_PatientHistoryReject_" + UUID.randomUUID().toString().replace("-", "");
+        boolean kichHoatDaCai = false;
         try {
-            createFixture(fixture);
-            Workflow workflow = createWorkflow(fixture);
+            createFixture(duLieuKiemThu);
+            Workflow workflow = createWorkflow(duLieuKiemThu);
 
-            UUID insertCorrelation = UUID.randomUUID();
-            KetQua<BenhNhanTienSuBienNhan> insertResult = workflow.saveHandler().handle(
-                    command(fixture, workflow, null, null, LoaiTienSu.DI_UNG,
-                            "Synthetic allergy history", insertCorrelation));
-            assertTrue(insertResult.isSuccess(), "The scoped V10-triggered history insert should succeed");
-            BenhNhanTienSuBienNhan receipt = insertResult.valueOrThrow();
-            fixture.historyIds.add(receipt.historyId());
-            assertTrue(receipt.historyId() > 0, "The JDBC adapter should return the generated identity");
-            assertEquals(0L, receipt.version(), "A newly inserted history row starts at version zero");
-            assertHistoryMetadata(fixture, workflow, receipt.historyId(), true);
-            assertSuccessfulAudit(insertCorrelation, "PATIENT_UPDATED", fixture, workflow);
+            UUID chenLienKet = UUID.randomUUID();
+            KetQua<BenhNhanTienSuBienNhan> ketQuaChen = workflow.saveHandler().handle(
+                    command(duLieuKiemThu, workflow, null, null, LoaiTienSu.DI_UNG,
+                            "Synthetic allergy history", chenLienKet));
+            assertTrue(ketQuaChen.isSuccess(), "The scoped V10-triggered history insert should succeed");
+            BenhNhanTienSuBienNhan phieuThu = ketQuaChen.valueOrThrow();
+            duLieuKiemThu.lichSuCacMa.add(phieuThu.idTienSu());
+            assertTrue(phieuThu.idTienSu() > 0, "The JDBC adapter should return the generated identity");
+            assertEquals(0L, phieuThu.phienBan(), "A newly inserted history row starts at version zero");
+            assertHistoryMetadata(duLieuKiemThu, workflow, phieuThu.idTienSu(), true);
+            assertSuccessfulAudit(chenLienKet, "PATIENT_UPDATED", duLieuKiemThu, workflow);
 
-            int chronicConditionId = insertHistory(
-                    fixture.patientId, fixture.facilityId, fixture.departmentId, "BENH_NEN",
+            int maManTinhDieuKien = insertHistory(
+                    duLieuKiemThu.maBenhNhanThanhVien2, duLieuKiemThu.maCoSoThanhVien, duLieuKiemThu.maKhoaThanhVien, "BENH_NEN",
                     "Synthetic chronic history", workflow.employeeId());
-            fixture.historyIds.add(chronicConditionId);
-            int surgeryId = insertHistory(
-                    fixture.patientId, fixture.facilityId, fixture.departmentId, "PHAU_THUAT",
+            duLieuKiemThu.lichSuCacMa.add(maManTinhDieuKien);
+            int maPhauThuat = insertHistory(
+                    duLieuKiemThu.maBenhNhanThanhVien2, duLieuKiemThu.maCoSoThanhVien, duLieuKiemThu.maKhoaThanhVien, "PHAU_THUAT",
                     "Synthetic surgery history", workflow.employeeId());
-            fixture.historyIds.add(surgeryId);
-            fixture.historyIds.add(insertHistory(
-                    fixture.patientId, fixture.facilityId, fixture.otherDepartmentId, "BENH_NEN",
+            duLieuKiemThu.lichSuCacMa.add(maPhauThuat);
+            duLieuKiemThu.lichSuCacMa.add(insertHistory(
+                    duLieuKiemThu.maBenhNhanThanhVien2, duLieuKiemThu.maCoSoThanhVien, duLieuKiemThu.khacMaKhoa, "BENH_NEN",
                     "Synthetic other-department history", workflow.employeeId()));
-            fixture.historyIds.add(insertHistory(
-                    fixture.patientId, fixture.otherFacilityId, fixture.otherFacilityDepartmentId, "DI_UNG",
+            duLieuKiemThu.lichSuCacMa.add(insertHistory(
+                    duLieuKiemThu.maBenhNhanThanhVien2, duLieuKiemThu.khacMaCoSo, duLieuKiemThu.khacCoSoMaKhoa, "DI_UNG",
                     "Synthetic other-facility history", workflow.employeeId()));
-            fixture.historyIds.add(insertHistory(
-                    fixture.otherPatientId, fixture.facilityId, fixture.departmentId, "DI_UNG",
+            duLieuKiemThu.lichSuCacMa.add(insertHistory(
+                    duLieuKiemThu.khacMaBenhNhan, duLieuKiemThu.maCoSoThanhVien, duLieuKiemThu.maKhoaThanhVien, "DI_UNG",
                     "Synthetic other-patient history", workflow.employeeId()));
-            fixture.historyIds.add(insertHistory(
-                    fixture.patientId, fixture.facilityId, fixture.departmentId, "TIEN_SU_GIA_DINH",
+            duLieuKiemThu.lichSuCacMa.add(insertHistory(
+                    duLieuKiemThu.maBenhNhanThanhVien2, duLieuKiemThu.maCoSoThanhVien, duLieuKiemThu.maKhoaThanhVien, "TIEN_SU_GIA_DINH",
                     "Synthetic unsupported-category history", workflow.employeeId()));
-            int deletedHistoryId = insertHistory(
-                    fixture.patientId, fixture.facilityId, fixture.departmentId, "DI_UNG",
+            int maDaXoaLichSu = insertHistory(
+                    duLieuKiemThu.maBenhNhanThanhVien2, duLieuKiemThu.maCoSoThanhVien, duLieuKiemThu.maKhoaThanhVien, "DI_UNG",
                     "Synthetic inactive history", workflow.employeeId());
-            fixture.historyIds.add(deletedHistoryId);
-            executeUpdate("UPDATE TienSuBenh SET isDeleted=1 WHERE id=?", deletedHistoryId);
+            duLieuKiemThu.lichSuCacMa.add(maDaXoaLichSu);
+            executeUpdate("UPDATE TienSuBenh SET isDeleted=1 WHERE id=?", maDaXoaLichSu);
 
-            UUID updateCorrelation = UUID.randomUUID();
-            KetQua<BenhNhanTienSuBienNhan> updateResult = workflow.saveHandler().handle(
-                    command(fixture, workflow, receipt.historyId(), receipt.version(), LoaiTienSu.DI_UNG,
-                            "Synthetic updated allergy history", updateCorrelation));
-            assertTrue(updateResult.isSuccess(), "The scoped history update should succeed");
-            assertEquals(1L, updateResult.valueOrThrow().version(), "The successful update increments version");
-            assertHistoryMetadata(fixture, workflow, receipt.historyId(), false);
-            assertSuccessfulAudit(updateCorrelation, "PATIENT_UPDATED", fixture, workflow);
+            UUID capNhatLienKet = UUID.randomUUID();
+            KetQua<BenhNhanTienSuBienNhan> ketQuaCapNhat = workflow.saveHandler().handle(
+                    command(duLieuKiemThu, workflow, phieuThu.idTienSu(), phieuThu.phienBan(), LoaiTienSu.DI_UNG,
+                            "Synthetic updated allergy history", capNhatLienKet));
+            assertTrue(ketQuaCapNhat.isSuccess(), "The scoped history update should succeed");
+            assertEquals(1L, ketQuaCapNhat.valueOrThrow().phienBan(), "The successful update increments version");
+            assertHistoryMetadata(duLieuKiemThu, workflow, phieuThu.idTienSu(), false);
+            assertSuccessfulAudit(capNhatLienKet, "PATIENT_UPDATED", duLieuKiemThu, workflow);
 
-            UUID readCorrelation = UUID.randomUUID();
-            KetQua<List<TienSuBenh>> readResult = workflow.getHandler().handle(new GetBenhNhanTienSuQuery(
-                    fixture.patientId, workflow.authorizationContext(),
-                    workflow.actor(readCorrelation)));
-            assertTrue(readResult.isSuccess(), "The approved exact-scope read should succeed");
-            List<TienSuBenh> histories = readResult.valueOrThrow();
+            UUID docLienKet = UUID.randomUUID();
+            KetQua<List<TienSuBenh>> ketQuaDoc = workflow.getHandler().handle(new GetBenhNhanTienSuQuery(
+                    duLieuKiemThu.maBenhNhanThanhVien2, workflow.authorizationContext(),
+                    workflow.actor(docLienKet)));
+            assertTrue(ketQuaDoc.isSuccess(), "The approved exact-scope read should succeed");
+            List<TienSuBenh> cacLichSu = ketQuaDoc.valueOrThrow();
             assertEquals(
-                    List.of(receipt.historyId(), chronicConditionId, surgeryId),
-                    histories.stream().map(TienSuBenh::getId).toList(),
+                    List.of(phieuThu.idTienSu(), maManTinhDieuKien, maPhauThuat),
+                    cacLichSu.stream().map(TienSuBenh::getId).toList(),
                     "The read must include only active approved categories for the exact patient and scope"
             );
-            assertTrue(histories.stream().allMatch(row ->
-                            row.hasExactOwnershipScope(fixture.facilityId, fixture.departmentId)),
+            assertTrue(cacLichSu.stream().allMatch(row ->
+                            row.hasExactOwnershipScope(duLieuKiemThu.maCoSoThanhVien, duLieuKiemThu.maKhoaThanhVien)),
                     "Every returned row must have the exact facility and department pair");
-            assertReadAudit(readCorrelation, fixture, workflow);
+            assertReadAudit(docLienKet, duLieuKiemThu, workflow);
 
-            UUID rejectedCorrelation = UUID.randomUUID();
-            installRejectingTrigger(temporaryTrigger, rejectedCorrelation);
-            triggerInstalled = true;
-            KetQua<BenhNhanTienSuBienNhan> rejectedUpdate = workflow.saveHandler().handle(
-                    command(fixture, workflow, receipt.historyId(), 1L, LoaiTienSu.DI_UNG,
-                            "Synthetic update rejected by audit trigger", rejectedCorrelation));
-            assertFalse(rejectedUpdate.isSuccess(), "A rejected audit insert must fail the write workflow");
-            assertHistoryUnchangedAfterRejectedAudit(receipt.historyId(), rejectedCorrelation);
+            UUID daTuChoiLienKet = UUID.randomUUID();
+            installRejectingTrigger(tamKichHoat, daTuChoiLienKet);
+            kichHoatDaCai = true;
+            KetQua<BenhNhanTienSuBienNhan> daTuChoiCapNhat = workflow.saveHandler().handle(
+                    command(duLieuKiemThu, workflow, phieuThu.idTienSu(), 1L, LoaiTienSu.DI_UNG,
+                            "Synthetic update rejected by audit trigger", daTuChoiLienKet));
+            assertFalse(daTuChoiCapNhat.isSuccess(), "A rejected audit insert must fail the write workflow");
+            assertHistoryUnchangedAfterRejectedAudit(phieuThu.idTienSu(), daTuChoiLienKet);
         } finally {
-            cleanup(fixture, temporaryTrigger, triggerInstalled);
+            cleanup(duLieuKiemThu, tamKichHoat, kichHoatDaCai);
         }
     }
 
     private static void createFixture(Fixture fixture) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection()) {
-            try (Statement statement = connection.createStatement();
-                 ResultSet result = statement.executeQuery(
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            try (Statement cauLenh = ketNoi.createStatement();
+                 ResultSet ketQua2 = cauLenh.executeQuery(
                          "SELECT TOP (1) f.id AS facilityId, k.id AS departmentId, "
                                  + "r.id AS roleId, e.id AS employeeId "
                                  + "FROM CoSo f JOIN Khoa k ON k.maCoSo=f.id "
@@ -186,61 +186,61 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
                                  + "WHERE f.isDeleted=0 AND f.hoatDong=1 AND k.isDeleted=0 "
                                  + "AND r.isDeleted=0 AND r.tenVaiTro=N'DOCTOR' "
                                  + "AND e.isDeleted=0 AND e.hoatDong=1 ORDER BY f.id, k.id, e.id")) {
-                if (!result.next()) {
+                if (!ketQua2.next()) {
                     throw new AssertionError(
                             "The migrated clinic_test_* database must contain an active facility, department, "
                                     + "DOCTOR role, and employee reference."
                     );
                 }
-                fixture.facilityId = result.getInt("facilityId");
-                fixture.departmentId = result.getInt("departmentId");
-                fixture.roleId = result.getInt("roleId");
-                fixture.employeeId = result.getInt("employeeId");
+                fixture.maCoSoThanhVien = ketQua2.getInt("facilityId");
+                fixture.maKhoaThanhVien = ketQua2.getInt("departmentId");
+                fixture.maVaiTroThanhVien = ketQua2.getInt("roleId");
+                fixture.maNhanVienThanhVien = ketQua2.getInt("employeeId");
             }
         }
 
-        String suffix = UUID.randomUUID().toString().replace("-", "");
-        fixture.otherDepartmentId = insertIdentity(
+        String hauTo = UUID.randomUUID().toString().replace("-", "");
+        fixture.khacMaKhoa = insertIdentity(
                 "INSERT INTO Khoa (maCoSo, tenKhoa) OUTPUT INSERTED.id VALUES (?, ?)",
-                fixture.facilityId, "Synthetic history department " + suffix);
-        fixture.otherFacilityId = insertIdentity(
+                fixture.maCoSoThanhVien, "Synthetic history department " + hauTo);
+        fixture.khacMaCoSo = insertIdentity(
                 "INSERT INTO CoSo (tenCoSo) OUTPUT INSERTED.id VALUES (?)",
-                "Synthetic history facility " + suffix);
-        fixture.otherFacilityDepartmentId = insertIdentity(
+                "Synthetic history facility " + hauTo);
+        fixture.khacCoSoMaKhoa = insertIdentity(
                 "INSERT INTO Khoa (maCoSo, tenKhoa) OUTPUT INSERTED.id VALUES (?, ?)",
-                fixture.otherFacilityId, "Synthetic other-facility department " + suffix);
-        fixture.patientId = insertPatient("HISTORY-" + suffix + "-A");
-        fixture.patientIds.add(fixture.patientId);
-        fixture.otherPatientId = insertPatient("HISTORY-" + suffix + "-B");
-        fixture.patientIds.add(fixture.otherPatientId);
-        fixture.visitIds.add(insertIdentity(
+                fixture.khacMaCoSo, "Synthetic other-facility department " + hauTo);
+        fixture.maBenhNhanThanhVien2 = insertPatient("HISTORY-" + hauTo + "-A");
+        fixture.benhNhanCacMa.add(fixture.maBenhNhanThanhVien2);
+        fixture.khacMaBenhNhan = insertPatient("HISTORY-" + hauTo + "-B");
+        fixture.benhNhanCacMa.add(fixture.khacMaBenhNhan);
+        fixture.luotKhamCacMaThanhVien.add(insertIdentity(
                 "INSERT INTO LuotKham (maBenhNhan, maCoSo, maKhoa) OUTPUT INSERTED.id VALUES (?, ?, ?)",
-                fixture.patientId, fixture.facilityId, fixture.departmentId));
+                fixture.maBenhNhanThanhVien2, fixture.maCoSoThanhVien, fixture.maKhoaThanhVien));
     }
 
     private static Workflow createWorkflow(Fixture fixture) {
-        JdbcGiaoDichQuanLy transactions = new JdbcGiaoDichQuanLy();
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        TienSuBenhRepository histories = new TienSuBenhRepository(connections);
-        IBenhNhanRepository patients = new BenhNhanRepository(connections);
-        JdbcKiemToanRepository audit = new JdbcKiemToanRepository(
-                connections, SqlConnection::getConnection);
-        UUID sessionId = UUID.randomUUID();
-        PhanQuyenNguCanh authorizationContext = new PhanQuyenNguCanh(
-                fixture.employeeId, fixture.roleId, "DOCTOR", fixture.facilityId,
-                fixture.departmentId, sessionId);
-        PhanQuyenDichVu authorization = new PhanQuyenDichVu(
-                requestedSession -> requestedSession.equals(sessionId)
+        JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        TienSuBenhRepository cacLichSu = new TienSuBenhRepository(nguonKetNoi);
+        IBenhNhanRepository cacBenhNhan = new BenhNhanRepository(nguonKetNoi);
+        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(
+                nguonKetNoi, SqlConnection::getConnection);
+        UUID maPhien = UUID.randomUUID();
+        PhanQuyenNguCanh phanQuyenNguCanh = new PhanQuyenNguCanh(
+                fixture.maNhanVienThanhVien, fixture.maVaiTroThanhVien, "DOCTOR", fixture.maCoSoThanhVien,
+                fixture.maKhoaThanhVien, maPhien);
+        PhanQuyenDichVu phanQuyen = new PhanQuyenDichVu(
+                requestedSession -> requestedSession.equals(maPhien)
                         ? Optional.of(new HoatDongPhienConnection.ActiveSession(
-                                sessionId, fixture.employeeId, fixture.roleId, "DOCTOR",
-                                fixture.facilityId, fixture.departmentId, true, true, true))
+                                maPhien, fixture.maNhanVienThanhVien, fixture.maVaiTroThanhVien, "DOCTOR",
+                                fixture.maCoSoThanhVien, fixture.maKhoaThanhVien, true, true, true))
                         : Optional.empty(),
                 syntheticEmployeeRepository(fixture),
                 syntheticPermissionRepository(fixture));
         return new Workflow(
-                fixture, authorizationContext,
-                new SaveBenhNhanTienSuHandler(histories, patients, authorization, transactions, audit),
-                new GetBenhNhanTienSuHandler(histories, authorization, audit));
+                fixture, phanQuyenNguCanh,
+                new SaveBenhNhanTienSuHandler(cacLichSu, cacBenhNhan, phanQuyen, quanLyGiaoDich, kiemToan),
+                new GetBenhNhanTienSuHandler(cacLichSu, phanQuyen, kiemToan));
     }
 
     private static INhanVienRepository syntheticEmployeeRepository(Fixture fixture) {
@@ -248,20 +248,20 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
                 INhanVienRepository.class.getClassLoader(),
                 new Class<?>[]{INhanVienRepository.class},
                 (proxy, method, arguments) -> switch (method.getName()) {
-                    case "getById" -> (int) arguments[0] == fixture.employeeId
-                            ? Optional.of(syntheticEmployee(fixture.employeeId)) : Optional.empty();
+                    case "getById" -> (int) arguments[0] == fixture.maNhanVienThanhVien
+                            ? Optional.of(syntheticEmployee(fixture.maNhanVienThanhVien)) : Optional.empty();
                     case "getAssignedRoles" -> {
                         requireSyntheticEmployee(fixture, arguments);
-                        VaiTro role = new VaiTro();
-                        role.setId(fixture.roleId);
-                        role.setTenVaiTro("DOCTOR");
-                        yield List.of(role);
+                        VaiTro vaiTro = new VaiTro();
+                        vaiTro.setId(fixture.maVaiTroThanhVien);
+                        vaiTro.setTenVaiTro("DOCTOR");
+                        yield List.of(vaiTro);
                     }
                     case "getAssignedWorkScopes" -> {
                         requireSyntheticEmployee(fixture, arguments);
                         yield List.of(new NhanVienWorkPhamVi(
-                                fixture.facilityId, "Synthetic test scope",
-                                fixture.departmentId, "Synthetic test department"));
+                                fixture.maCoSoThanhVien, "Synthetic test scope",
+                                fixture.maKhoaThanhVien, "Synthetic test department"));
                     }
                     case "toString" -> "SyntheticPatientHistoryAuthorizationEmployees";
                     default -> throw new UnsupportedOperationException(
@@ -273,15 +273,15 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
         return new IHeThongRepository() {
             @Override
             public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
-                if (roleId != fixture.roleId) return List.of();
-                MaTranPhanQuyen grant = new MaTranPhanQuyen();
-                grant.setId(1);
-                grant.setMaVaiTro(fixture.roleId);
-                grant.setPhanHe("PATIENT");
-                grant.setHanhDong(HanhDongQuyen.XEM);
-                grant.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
-                grant.setDuocPhep(true);
-                return List.of(grant);
+                if (roleId != fixture.maVaiTroThanhVien) return List.of();
+                MaTranPhanQuyen capQuyen = new MaTranPhanQuyen();
+                capQuyen.setId(1);
+                capQuyen.setMaVaiTro(fixture.maVaiTroThanhVien);
+                capQuyen.setPhanHe("PATIENT");
+                capQuyen.setHanhDong(HanhDongQuyen.XEM);
+                capQuyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+                capQuyen.setDuocPhep(true);
+                return List.of(capQuyen);
             }
 
             @Override
@@ -292,15 +292,15 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static NhanVien syntheticEmployee(int employeeId) {
-        NhanVien employee = new NhanVien();
-        employee.setId(employeeId);
-        employee.setHoatDong(true);
-        return employee;
+        NhanVien nhanVien = new NhanVien();
+        nhanVien.setId(employeeId);
+        nhanVien.setHoatDong(true);
+        return nhanVien;
     }
 
     private static void requireSyntheticEmployee(Fixture fixture, Object[] arguments) {
         if (arguments == null || arguments.length == 0
-                || (int) arguments[0] != fixture.employeeId) {
+                || (int) arguments[0] != fixture.maNhanVienThanhVien) {
             throw new IllegalStateException("Synthetic authorization employee was not selected.");
         }
     }
@@ -314,43 +314,43 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
             String narrative,
             UUID correlationId) {
         return new SaveBenhNhanTienSuCommand(
-                fixture.patientId, historyId, expectedVersion, category, narrative,
+                fixture.maBenhNhanThanhVien2, historyId, expectedVersion, category, narrative,
                 workflow.authorizationContext(), workflow.actor(correlationId));
     }
 
     private static void assertHistoryMetadata(
             Fixture fixture, Workflow workflow, int historyId, boolean inserted) throws SQLException {
-        String metadataColumn = inserted ? "createdAt" : "updatedAt";
+        String sieuDuLieuCot = inserted ? "createdAt" : "updatedAt";
         String sql = "SELECT version, createdAt, createdBy, updatedAt, updatedBy, maCoSo, maKhoa, moTa, "
-                + "CASE WHEN " + metadataColumn + " BETWEEN DATEADD(MINUTE, -2, SYSUTCDATETIME()) "
+                + "CASE WHEN " + sieuDuLieuCot + " BETWEEN DATEADD(MINUTE, -2, SYSUTCDATETIME()) "
                 + "AND DATEADD(MINUTE, 2, SYSUTCDATETIME()) THEN 1 ELSE 0 END AS metadataIsUtc, "
                 + "CASE WHEN updatedAt IS NOT NULL AND updatedBy=? THEN 1 ELSE 0 END AS updateActorMatches "
                 + "FROM TienSuBenh WHERE id=?";
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, workflow.employeeId());
-            statement.setInt(2, historyId);
-            try (ResultSet result = statement.executeQuery()) {
-                assertTrue(result.next(), "The synthetic history row should be persisted");
-                assertEquals(inserted ? 0L : 1L, result.getLong("version"));
-                assertEquals(fixture.employeeId, result.getInt(inserted ? "createdBy" : "updatedBy"));
-                assertEquals(fixture.facilityId, result.getInt("maCoSo"));
-                assertEquals(fixture.departmentId, result.getInt("maKhoa"));
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(sql)) {
+            cauLenh.setInt(1, workflow.employeeId());
+            cauLenh.setInt(2, historyId);
+            try (ResultSet ketQua2 = cauLenh.executeQuery()) {
+                assertTrue(ketQua2.next(), "The synthetic history row should be persisted");
+                assertEquals(inserted ? 0L : 1L, ketQua2.getLong("version"));
+                assertEquals(fixture.maNhanVienThanhVien, ketQua2.getInt(inserted ? "createdBy" : "updatedBy"));
+                assertEquals(fixture.maCoSoThanhVien, ketQua2.getInt("maCoSo"));
+                assertEquals(fixture.maKhoaThanhVien, ketQua2.getInt("maKhoa"));
                 assertEquals(
                         inserted ? "Synthetic allergy history" : "Synthetic updated allergy history",
-                        result.getString("moTa"));
-                Timestamp timestamp = result.getTimestamp(inserted ? "createdAt" : "updatedAt");
+                        ketQua2.getString("moTa"));
+                Timestamp timestamp = ketQua2.getTimestamp(inserted ? "createdAt" : "updatedAt");
                 assertNotNull(timestamp, "The history write should persist UTC metadata");
                 assertEquals(
-                        1, result.getInt("metadataIsUtc"),
+                        1, ketQua2.getInt("metadataIsUtc"),
                         "History metadata must be generated from SQL Server UTC time");
                 if (inserted) {
-                    assertNull(result.getObject("updatedBy"), "An inserted history row has no update actor");
+                    assertNull(ketQua2.getObject("updatedBy"), "An inserted history row has no update actor");
                     assertEquals(
-                            fixture.employeeId, result.getInt("createdBy"),
+                            fixture.maNhanVienThanhVien, ketQua2.getInt("createdBy"),
                             "Creation metadata should use the authenticated actor");
                 } else {
-                    assertEquals(1, result.getInt("updateActorMatches"),
+                    assertEquals(1, ketQua2.getInt("updateActorMatches"),
                             "An update should store its actor and UTC timestamp");
                 }
             }
@@ -359,51 +359,51 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
 
     private static void assertSuccessfulAudit(
             UUID correlationId, String action, Fixture fixture, Workflow workflow) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(
                      "SELECT hanhDong, loaiDoiTuong, maDoiTuong, maNhanVien, maVaiTroCode, maCoSo, "
                              + "maKhoa, ketQua, chiTiet FROM NhatKyHeThong WHERE correlationId=?")) {
-            statement.setString(1, correlationId.toString());
-            try (ResultSet result = statement.executeQuery()) {
-                assertTrue(result.next(), "The successful history mutation should be audited");
-                assertEquals(action, result.getString("hanhDong"));
-                assertEquals("PATIENT", result.getString("loaiDoiTuong"));
-                assertEquals(Integer.toString(fixture.patientId), result.getString("maDoiTuong"));
-                assertEquals(workflow.employeeId(), result.getInt("maNhanVien"));
-                assertEquals("DOCTOR", result.getString("maVaiTroCode"));
-                assertEquals(fixture.facilityId, result.getInt("maCoSo"));
-                assertEquals(fixture.departmentId, result.getInt("maKhoa"));
-                assertEquals("SUCCESS", result.getString("ketQua"));
-                assertNull(result.getString("chiTiet"), "Audit must not contain clinical narrative");
-                assertFalse(result.next(), "Each test correlation ID should identify one audit event");
+            cauLenh.setString(1, correlationId.toString());
+            try (ResultSet ketQua2 = cauLenh.executeQuery()) {
+                assertTrue(ketQua2.next(), "The successful history mutation should be audited");
+                assertEquals(action, ketQua2.getString("hanhDong"));
+                assertEquals("PATIENT", ketQua2.getString("loaiDoiTuong"));
+                assertEquals(Integer.toString(fixture.maBenhNhanThanhVien2), ketQua2.getString("maDoiTuong"));
+                assertEquals(workflow.employeeId(), ketQua2.getInt("maNhanVien"));
+                assertEquals("DOCTOR", ketQua2.getString("maVaiTroCode"));
+                assertEquals(fixture.maCoSoThanhVien, ketQua2.getInt("maCoSo"));
+                assertEquals(fixture.maKhoaThanhVien, ketQua2.getInt("maKhoa"));
+                assertEquals("SUCCESS", ketQua2.getString("ketQua"));
+                assertNull(ketQua2.getString("chiTiet"), "Audit must not contain clinical narrative");
+                assertFalse(ketQua2.next(), "Each test correlation ID should identify one audit event");
             }
         }
     }
 
     private static void assertReadAudit(UUID correlationId, Fixture fixture, Workflow workflow)
             throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(
                      "SELECT hanhDong, loaiDoiTuong, maDoiTuong, maNhanVien, maVaiTro, maVaiTroCode, "
                              + "maCoSo, maKhoa, ketQua, workstationId, occurredAtUtc, chiTiet "
                              + "FROM NhatKyHeThong WHERE correlationId=?")) {
-            statement.setString(1, correlationId.toString());
-            try (ResultSet result = statement.executeQuery()) {
-                assertTrue(result.next(), "A successful read must commit its audit before returning");
-                assertEquals("PATIENT_VIEW", result.getString("hanhDong"));
-                assertEquals("PATIENT", result.getString("loaiDoiTuong"));
-                assertEquals(Integer.toString(fixture.patientId), result.getString("maDoiTuong"));
-                assertEquals(workflow.employeeId(), result.getInt("maNhanVien"));
-                assertEquals(fixture.roleId, result.getInt("maVaiTro"));
-                assertEquals("DOCTOR", result.getString("maVaiTroCode"));
-                assertEquals(fixture.facilityId, result.getInt("maCoSo"));
-                assertEquals(fixture.departmentId, result.getInt("maKhoa"));
-                assertEquals("SUCCESS", result.getString("ketQua"));
-                assertEquals("synthetic-history-workstation", result.getString("workstationId"));
-                Timestamp occurredAt = result.getTimestamp("occurredAtUtc");
+            cauLenh.setString(1, correlationId.toString());
+            try (ResultSet ketQua2 = cauLenh.executeQuery()) {
+                assertTrue(ketQua2.next(), "A successful read must commit its audit before returning");
+                assertEquals("PATIENT_VIEW", ketQua2.getString("hanhDong"));
+                assertEquals("PATIENT", ketQua2.getString("loaiDoiTuong"));
+                assertEquals(Integer.toString(fixture.maBenhNhanThanhVien2), ketQua2.getString("maDoiTuong"));
+                assertEquals(workflow.employeeId(), ketQua2.getInt("maNhanVien"));
+                assertEquals(fixture.maVaiTroThanhVien, ketQua2.getInt("maVaiTro"));
+                assertEquals("DOCTOR", ketQua2.getString("maVaiTroCode"));
+                assertEquals(fixture.maCoSoThanhVien, ketQua2.getInt("maCoSo"));
+                assertEquals(fixture.maKhoaThanhVien, ketQua2.getInt("maKhoa"));
+                assertEquals("SUCCESS", ketQua2.getString("ketQua"));
+                assertEquals("synthetic-history-workstation", ketQua2.getString("workstationId"));
+                Timestamp occurredAt = ketQua2.getTimestamp("occurredAtUtc");
                 assertNotNull(occurredAt, "The read audit should have a UTC timestamp");
-                assertNull(result.getString("chiTiet"), "Read audit must not contain clinical narrative");
-                assertFalse(result.next(), "Each test correlation ID should identify one audit event");
+                assertNull(ketQua2.getString("chiTiet"), "Read audit must not contain clinical narrative");
+                assertFalse(ketQua2.next(), "Each test correlation ID should identify one audit event");
             }
         }
         assertEquals(
@@ -418,14 +418,14 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
 
     private static void assertHistoryUnchangedAfterRejectedAudit(
             int historyId, UUID rejectedCorrelation) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(
                      "SELECT moTa, version FROM TienSuBenh WHERE id=?")) {
-            statement.setInt(1, historyId);
-            try (ResultSet result = statement.executeQuery()) {
-                assertTrue(result.next(), "The previously committed row should remain");
-                assertEquals("Synthetic updated allergy history", result.getString("moTa"));
-                assertEquals(1L, result.getLong("version"));
+            cauLenh.setInt(1, historyId);
+            try (ResultSet ketQua2 = cauLenh.executeQuery()) {
+                assertTrue(ketQua2.next(), "The previously committed row should remain");
+                assertEquals("Synthetic updated allergy history", ketQua2.getString("moTa"));
+                assertEquals(1L, ketQua2.getLong("version"));
             }
         }
         assertEquals(
@@ -442,22 +442,22 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
                 + "INSERT INTO TienSuBenh (maBenhNhan, loaiTienSu, moTa, maCoSo, maKhoa, createdAt, createdBy) "
                 + "OUTPUT INSERTED.id INTO @GeneratedKeys (id) "
                 + "VALUES (?, ?, ?, ?, ?, SYSUTCDATETIME(), ?); SELECT id FROM @GeneratedKeys;";
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, patientId);
-            statement.setString(2, category);
-            statement.setString(3, narrative);
-            statement.setInt(4, facilityId);
-            statement.setInt(5, departmentId);
-            statement.setInt(6, createdBy);
-            boolean hasResult = statement.execute();
-            while (!hasResult && statement.getUpdateCount() != -1) {
-                hasResult = statement.getMoreResults();
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(sql)) {
+            cauLenh.setInt(1, patientId);
+            cauLenh.setString(2, category);
+            cauLenh.setString(3, narrative);
+            cauLenh.setInt(4, facilityId);
+            cauLenh.setInt(5, departmentId);
+            cauLenh.setInt(6, createdBy);
+            boolean coKetQua = cauLenh.execute();
+            while (!coKetQua && cauLenh.getUpdateCount() != -1) {
+                coKetQua = cauLenh.getMoreResults();
             }
-            if (!hasResult) throw new SQLException("Synthetic history insert returned no identity result.");
-            try (ResultSet keys = statement.getResultSet()) {
-                if (!keys.next()) throw new SQLException("Synthetic history insert returned no identity.");
-                return keys.getInt(1);
+            if (!coKetQua) throw new SQLException("Synthetic history insert returned no identity result.");
+            try (ResultSet cacKhoa = cauLenh.getResultSet()) {
+                if (!cacKhoa.next()) throw new SQLException("Synthetic history insert returned no identity.");
+                return cacKhoa.getInt(1);
             }
         }
     }
@@ -470,15 +470,15 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static int insertIdentity(String sql, Object... values) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            for (int index = 0; index < values.length; index++) {
-                if (values[index] instanceof Integer integer) statement.setInt(index + 1, integer);
-                else statement.setString(index + 1, values[index].toString());
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(sql)) {
+            for (int chiSo = 0; chiSo < values.length; chiSo++) {
+                if (values[chiSo] instanceof Integer soNguyen) cauLenh.setInt(chiSo + 1, soNguyen);
+                else cauLenh.setString(chiSo + 1, values[chiSo].toString());
             }
-            try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) throw new SQLException("Synthetic fixture insert returned no identity.");
-                return result.getInt(1);
+            try (ResultSet ketQua2 = cauLenh.executeQuery()) {
+                if (!ketQua2.next()) throw new SQLException("Synthetic fixture insert returned no identity.");
+                return ketQua2.getInt(1);
             }
         }
     }
@@ -487,51 +487,51 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
         String sql = "CREATE TRIGGER dbo.[" + triggerName + "] ON dbo.NhatKyHeThong AFTER INSERT AS "
                 + "BEGIN SET NOCOUNT ON; IF EXISTS (SELECT 1 FROM inserted WHERE correlationId=N'"
                 + correlationId + "') THROW 51020, 'Synthetic patient-history audit rejection.', 1; END";
-        try (Connection connection = SqlConnection.getConnection();
-             Statement statement = connection.createStatement()) {
-            if (queryCount(connection, "SELECT COUNT(*) FROM sys.triggers WHERE name=N'"
+        try (Connection ketNoi = SqlConnection.getConnection();
+             Statement cauLenh = ketNoi.createStatement()) {
+            if (queryCount(ketNoi, "SELECT COUNT(*) FROM sys.triggers WHERE name=N'"
                     + triggerName + "'") != 0) {
                 throw new AssertionError("The uniquely named patient-history trigger already exists.");
             }
-            statement.execute(sql);
+            cauLenh.execute(sql);
         }
     }
 
     private static void cleanup(Fixture fixture, String triggerName, boolean triggerInstalled) {
-        SQLException cleanupFailure = null;
+        SQLException loiDonDep = null;
         if (triggerInstalled) {
-            try (Connection connection = SqlConnection.getConnection();
-                 Statement statement = connection.createStatement()) {
-                statement.execute("DROP TRIGGER dbo.[" + triggerName + "]");
+            try (Connection ketNoi = SqlConnection.getConnection();
+                 Statement cauLenh = ketNoi.createStatement()) {
+                cauLenh.execute("DROP TRIGGER dbo.[" + triggerName + "]");
             } catch (SQLException exception) {
-                cleanupFailure = exception;
+                loiDonDep = exception;
             }
         }
 
-        try (Connection connection = SqlConnection.getConnection()) {
-            for (int historyId : fixture.historyIds) {
-                executeUpdate(connection, "DELETE FROM TienSuBenh WHERE id=?", historyId);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            for (int maLichSu : fixture.lichSuCacMa) {
+                executeUpdate(ketNoi, "DELETE FROM TienSuBenh WHERE id=?", maLichSu);
             }
-            for (int visitId : fixture.visitIds) {
-                executeUpdate(connection, "DELETE FROM LuotKham WHERE id=?", visitId);
+            for (int maLuotKham : fixture.luotKhamCacMaThanhVien) {
+                executeUpdate(ketNoi, "DELETE FROM LuotKham WHERE id=?", maLuotKham);
             }
-            for (int patientId : fixture.patientIds) {
-                executeUpdate(connection, "DELETE FROM BenhNhan WHERE id=?", patientId);
+            for (int maBenhNhan2 : fixture.benhNhanCacMa) {
+                executeUpdate(ketNoi, "DELETE FROM BenhNhan WHERE id=?", maBenhNhan2);
             }
-            if (fixture.otherFacilityDepartmentId > 0) {
-                executeUpdate(connection, "DELETE FROM Khoa WHERE id=?", fixture.otherFacilityDepartmentId);
+            if (fixture.khacCoSoMaKhoa > 0) {
+                executeUpdate(ketNoi, "DELETE FROM Khoa WHERE id=?", fixture.khacCoSoMaKhoa);
             }
-            if (fixture.otherDepartmentId > 0) {
-                executeUpdate(connection, "DELETE FROM Khoa WHERE id=?", fixture.otherDepartmentId);
+            if (fixture.khacMaKhoa > 0) {
+                executeUpdate(ketNoi, "DELETE FROM Khoa WHERE id=?", fixture.khacMaKhoa);
             }
-            if (fixture.otherFacilityId > 0) {
-                executeUpdate(connection, "DELETE FROM CoSo WHERE id=?", fixture.otherFacilityId);
+            if (fixture.khacMaCoSo > 0) {
+                executeUpdate(ketNoi, "DELETE FROM CoSo WHERE id=?", fixture.khacMaCoSo);
             }
         } catch (SQLException exception) {
-            if (cleanupFailure == null) cleanupFailure = exception;
-            else cleanupFailure.addSuppressed(exception);
+            if (loiDonDep == null) loiDonDep = exception;
+            else loiDonDep.addSuppressed(exception);
         }
-        if (cleanupFailure != null) {
+        if (loiDonDep != null) {
             throw new AssertionError(
                     "Could not remove the test's synthetic patient-history rows or temporary trigger; "
                             + "database details are suppressed.");
@@ -539,15 +539,15 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static void executeUpdate(String sql, int id) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection()) {
-            executeUpdate(connection, sql, id);
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            executeUpdate(ketNoi, sql, id);
         }
     }
 
     private static void executeUpdate(Connection connection, String sql, int id) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, id);
-            statement.executeUpdate();
+        try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+            cauLenh.setInt(1, id);
+            cauLenh.executeUpdate();
         }
     }
 
@@ -565,38 +565,38 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static void configureSyntheticDatabase(String databaseName) {
-        Properties properties = loadLocalProperties();
-        String baseUrl = requiredProperty(properties, "db.url").trim();
-        String username = requiredProperty(properties, "db.username").trim();
-        String password = requiredProperty(properties, "db." + "password");
-        if (!baseUrl.toLowerCase(Locale.ROOT).startsWith("jdbc:sqlserver:")
-                || EMBEDDED_CREDENTIAL_PATTERN.matcher(baseUrl).find()) {
+        Properties cacThuocTinh = loadLocalProperties();
+        String urlCoSo = requiredProperty(cacThuocTinh, "db.url").trim();
+        String tenNguoiDung = requiredProperty(cacThuocTinh, "db.username").trim();
+        String matKhau = requiredProperty(cacThuocTinh, "db." + "password");
+        if (!urlCoSo.toLowerCase(Locale.ROOT).startsWith("jdbc:sqlserver:")
+                || NHUNG_THONG_TIN_XAC_THUC_MAU.matcher(urlCoSo).find()) {
             throw new IllegalArgumentException(
                     "The ignored local db.properties must contain a SQL Server URL without embedded credentials.");
         }
-        String serverUrl = DATABASE_OPTION_PATTERN.matcher(baseUrl).replaceAll("").replaceFirst(";+$", "");
+        String urlMayChu = CSDL_TUY_CHON_MAU.matcher(urlCoSo).replaceAll("").replaceFirst(";+$", "");
         SqlConnection.setConnectionString("");
-        SqlConnection.configure(serverUrl + ";databaseName=" + databaseName, username, password);
+        SqlConnection.configure(urlMayChu + ";databaseName=" + databaseName, tenNguoiDung, matKhau);
     }
 
     private static Properties loadLocalProperties() {
-        Properties properties = new Properties();
-        try (InputStream classpathInput = BenhNhanTienSuSQLMayChuLuuTruTest.class.getClassLoader()
+        Properties cacThuocTinh = new Properties();
+        try (InputStream duongDanLopDauVao = BenhNhanTienSuSQLMayChuLuuTruTest.class.getClassLoader()
                 .getResourceAsStream("db.properties")) {
-            if (classpathInput != null) {
-                properties.load(classpathInput);
-                return properties;
+            if (duongDanLopDauVao != null) {
+                cacThuocTinh.load(duongDanLopDauVao);
+                return cacThuocTinh;
             }
         } catch (IOException exception) {
             throw new AssertionError("Could not load the ignored local SQL Server configuration.");
         }
-        for (Path candidate : List.of(
+        for (Path ungVien : List.of(
                 Path.of("src", "main", "resources", "db.properties"),
                 Path.of("clinic-infrastructure", "src", "main", "resources", "db.properties"))) {
-            if (!Files.isRegularFile(candidate)) continue;
-            try (InputStream fileInput = Files.newInputStream(candidate)) {
-                properties.load(fileInput);
-                return properties;
+            if (!Files.isRegularFile(ungVien)) continue;
+            try (InputStream tepDauVao = Files.newInputStream(ungVien)) {
+                cacThuocTinh.load(tepDauVao);
+                return cacThuocTinh;
             } catch (IOException exception) {
                 throw new AssertionError("Could not load the ignored local SQL Server configuration.");
             }
@@ -606,37 +606,37 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static String requiredProperty(Properties properties, String name) {
-        String value = properties.getProperty(name);
-        if (value == null || value.isBlank()) {
+        String giaTri = properties.getProperty(name);
+        if (giaTri == null || giaTri.isBlank()) {
             throw new AssertionError("The ignored local SQL Server configuration is incomplete.");
         }
-        return value;
+        return giaTri;
     }
 
     private static String resolveDatabaseName() {
-        for (String key : List.of(
+        for (String khoa : List.of(
                 "clinic.sqlserver.test.database",
                 "clinic.test.sqlserver.databaseName",
                 "clinic.sqlserver.audit.database")) {
-            String value = System.getProperty(key);
-            if (value != null && !value.isBlank()) return value.trim();
+            String giaTri = System.getProperty(khoa);
+            if (giaTri != null && !giaTri.isBlank()) return giaTri.trim();
         }
         return null;
     }
 
     private static String queryString(Connection connection, String sql) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery(sql)) {
-            if (!result.next()) throw new SQLException("Database identity query returned no result.");
-            return result.getString(1);
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQua2 = cauLenh.executeQuery(sql)) {
+            if (!ketQua2.next()) throw new SQLException("Database identity query returned no result.");
+            return ketQua2.getString(1);
         }
     }
 
     private static int queryInt(Connection connection, String sql) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery(sql)) {
-            if (!result.next()) throw new SQLException("SQL Server assertion query returned no result.");
-            return result.getInt(1);
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQua2 = cauLenh.executeQuery(sql)) {
+            if (!ketQua2.next()) throw new SQLException("SQL Server assertion query returned no result.");
+            return ketQua2.getInt(1);
         }
     }
 
@@ -645,29 +645,29 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
     }
 
     private static int queryCountByString(String sql, String value) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, value);
-            try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) throw new SQLException("Audit count query returned no result.");
-                return result.getInt(1);
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement cauLenh = ketNoi.prepareStatement(sql)) {
+            cauLenh.setString(1, value);
+            try (ResultSet ketQua2 = cauLenh.executeQuery()) {
+                if (!ketQua2.next()) throw new SQLException("Audit count query returned no result.");
+                return ketQua2.getInt(1);
             }
         }
     }
 
     private static final class Fixture {
-        private int facilityId;
-        private int departmentId;
-        private int roleId;
-        private int employeeId;
-        private int otherDepartmentId;
-        private int otherFacilityId;
-        private int otherFacilityDepartmentId;
-        private int patientId;
-        private int otherPatientId;
-        private final List<Integer> historyIds = new ArrayList<>();
-        private final List<Integer> patientIds = new ArrayList<>();
-        private final List<Integer> visitIds = new ArrayList<>();
+        private int maCoSoThanhVien;
+        private int maKhoaThanhVien;
+        private int maVaiTroThanhVien;
+        private int maNhanVienThanhVien;
+        private int khacMaKhoa;
+        private int khacMaCoSo;
+        private int khacCoSoMaKhoa;
+        private int maBenhNhanThanhVien2;
+        private int khacMaBenhNhan;
+        private final List<Integer> lichSuCacMa = new ArrayList<>();
+        private final List<Integer> benhNhanCacMa = new ArrayList<>();
+        private final List<Integer> luotKhamCacMaThanhVien = new ArrayList<>();
     }
 
     private record Workflow(
@@ -676,13 +676,13 @@ class BenhNhanTienSuSQLMayChuLuuTruTest {
             SaveBenhNhanTienSuHandler saveHandler,
             GetBenhNhanTienSuHandler getHandler) {
         int employeeId() {
-            return fixture.employeeId;
+            return fixture.maNhanVienThanhVien;
         }
 
         KiemToanTacNhanNguCanh actor(UUID correlationId) {
             return new KiemToanTacNhanNguCanh(
-                    fixture.employeeId, fixture.roleId, "DOCTOR", fixture.facilityId,
-                    fixture.departmentId, "synthetic-history-workstation", correlationId);
+                    fixture.maNhanVienThanhVien, fixture.maVaiTroThanhVien, "DOCTOR", fixture.maCoSoThanhVien,
+                    fixture.maKhoaThanhVien, "synthetic-history-workstation", correlationId);
         }
     }
 }

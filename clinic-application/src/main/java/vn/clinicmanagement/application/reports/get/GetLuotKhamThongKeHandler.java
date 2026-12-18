@@ -1,14 +1,14 @@
 package vn.clinicmanagement.application.reports.get;
 
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.QueryHandler;
-import vn.clinicmanagement.application.reports.ILuotKhamThongKeDuLieuNguon;
-import vn.clinicmanagement.application.reports.LuotKhamThongKeDuLieu;
-import vn.clinicmanagement.application.reports.LuotKhamThongKeMatHangDuLieu;
+import vn.clinicmanagement.application.reports.ports.ILuotKhamThongKeDuLieuNguon;
+import vn.clinicmanagement.application.reports.dto.LuotKhamThongKeDTO;
+import vn.clinicmanagement.application.reports.dto.LuotKhamThongKeMatHangDTO;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
@@ -26,16 +26,16 @@ import java.util.TreeMap;
  * Xử lý truy vấn thống kê lượt khám bệnh và phân bố khoa/phòng (RPT-01).
  * Thẩm quyền yêu cầu: ADMIN, DIRECTOR, DOCTOR.
  */
-public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKhamThongKeQuery, LuotKhamThongKeDuLieu> {
+public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKhamThongKeQuery, LuotKhamThongKeDTO> {
 
-    private static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "DIRECTOR", "DOCTOR");
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "DIRECTOR", "DOCTOR");
 
-    private final ILuotKhamThongKeDuLieuNguon dataSource;
-    private final KiemToanWriteConnection auditWritePort;
+    private final ILuotKhamThongKeDuLieuNguon duLieuNguon;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
 
     public GetLuotKhamThongKeHandler(ILuotKhamThongKeDuLieuNguon dataSource, KiemToanWriteConnection auditWritePort) {
-        this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
-        this.auditWritePort = auditWritePort;
+        this.duLieuNguon = Objects.requireNonNull(dataSource, "dataSource");
+        this.congGhiKiemToanThanhVien = auditWritePort;
     }
 
     public GetLuotKhamThongKeHandler(ILuotKhamThongKeDuLieuNguon dataSource) {
@@ -61,9 +61,9 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
     private static ILuotKhamThongKeDuLieuNguon fromRepository(ILuotKhamRepository visitRepository) {
         Objects.requireNonNull(visitRepository, "visitRepository");
         return (from, to, facId, deptId) -> {
-            List<LuotKham> all = visitRepository.getAll();
-            if (all == null) return List.of();
-            return all.stream()
+            List<LuotKham> tatCa = visitRepository.getAll();
+            if (tatCa == null) return List.of();
+            return tatCa.stream()
                     .filter(Objects::nonNull)
                     .filter(v -> !v.isDeleted())
                     .filter(v -> {
@@ -83,92 +83,92 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
     }
 
     @Override
-    public KetQua<LuotKhamThongKeDuLieu> handle(GetLuotKhamThongKeQuery query) {
+    public KetQua<LuotKhamThongKeDTO> handle(GetLuotKhamThongKeQuery query) {
         if (query == null) {
             return KetQua.failure("QUERY_INVALID", "Truy vấn thống kê lượt khám không được để trống.");
         }
 
-        if (!BaoCaoTruyVanHoTro.isRoleAllowed(query.getEffectiveRole(), ALLOWED_ROLES)) {
-            BaoCaoTruyVanHoTro.logAudit(auditWritePort, query.getAuditActorContext(),
+        if (!BaoCaoTruyVanHoTro.vaiTroDuocPhepThucHien(query.getEffectiveRole(), DUOC_PHEP_CAC_VAI_TRO)) {
+            BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                     KiemToanTaiNguyenLoai.VISIT, 1, KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHZ_DENIED",
                     "Chỉ Quản trị viên (ADMIN), Giám đốc (DIRECTOR) hoặc Bác sĩ (DOCTOR) mới có quyền xem thống kê lượt khám.");
         }
 
-        LocalDate fromDate = query.getFromDate() != null ? query.getFromDate() : LocalDate.now().withDayOfMonth(1);
-        LocalDate toDate = query.getToDate() != null ? query.getToDate() : LocalDate.now();
-        if (fromDate.isAfter(toDate)) {
+        LocalDate tuNgay = query.getFromDate() != null ? query.getFromDate() : LocalDate.now().withDayOfMonth(1);
+        LocalDate denNgay = query.getToDate() != null ? query.getToDate() : LocalDate.now();
+        if (tuNgay.isAfter(denNgay)) {
             return KetQua.failure("INVALID_DATE_RANGE", "Từ ngày không được lớn hơn đến ngày.");
         }
 
-        List<LuotKham> visits;
+        List<LuotKham> cacLuotKham;
         try {
-            visits = dataSource.getVisits(fromDate, toDate, query.getFacilityId(), query.getDepartmentId());
-            if (visits == null) visits = List.of();
+            cacLuotKham = duLieuNguon.layLuotKhamTheoKhoangNgay(tuNgay, denNgay, query.getFacilityId(), query.getDepartmentId());
+            if (cacLuotKham == null) cacLuotKham = List.of();
         } catch (Exception ex) {
             return KetQua.failure("DATA_FETCH_FAILED", "Không thể lấy dữ liệu lượt khám: " + ex.getMessage());
         }
 
-        StatsCounter overall = new StatsCounter();
-        Map<String, Long> statusBreakdown = new LinkedHashMap<>();
-        Map<String, Long> departmentBreakdown = new TreeMap<>();
+        StatsCounter tongThe = new StatsCounter();
+        Map<String, Long> trangThaiBangChiTiet = new LinkedHashMap<>();
+        Map<String, Long> khoaBangChiTiet = new TreeMap<>();
         Map<Integer, DeptStats> deptStats = new LinkedHashMap<>();
 
-        for (LuotKham v : visits) {
+        for (LuotKham v : cacLuotKham) {
             if (v == null) continue;
             TrangThaiLuotKham st = v.getTrangThai();
-            String stKey = st != null ? st.name() : "KHONG_XAC_DINH";
-            statusBreakdown.put(stKey, statusBreakdown.getOrDefault(stKey, 0L) + 1);
+            String khoaTrangThai = st != null ? st.name() : "KHONG_XAC_DINH";
+            trangThaiBangChiTiet.put(khoaTrangThai, trangThaiBangChiTiet.getOrDefault(khoaTrangThai, 0L) + 1);
 
             boolean isCompleted = isCompletedStatus(st);
-            boolean isWaiting = st == TrangThaiLuotKham.CHO_KHAM;
-            boolean isInProgress = st == TrangThaiLuotKham.DANG_KHAM || st == TrangThaiLuotKham.CHO_CLS;
+            boolean laDangCho = st == TrangThaiLuotKham.CHO_KHAM;
+            boolean laInTienDo = st == TrangThaiLuotKham.DANG_KHAM || st == TrangThaiLuotKham.CHO_CLS;
             boolean isCancelled = st == TrangThaiLuotKham.DA_HUY;
-            overall.add(isCompleted, isWaiting, isInProgress, isCancelled);
+            tongThe.add(isCompleted, laDangCho, laInTienDo, isCancelled);
 
             int deptId = v.getMaKhoa();
-            String deptName = (v.getKhoa() != null && v.getKhoa().getTenKhoa() != null && !v.getKhoa().getTenKhoa().isBlank())
+            String tenKhoa = (v.getKhoa() != null && v.getKhoa().getTenKhoa() != null && !v.getKhoa().getTenKhoa().isBlank())
                     ? v.getKhoa().getTenKhoa() : "Khoa " + (deptId > 0 ? deptId : "Chung");
-            departmentBreakdown.put(deptName, departmentBreakdown.getOrDefault(deptName, 0L) + 1);
+            khoaBangChiTiet.put(tenKhoa, khoaBangChiTiet.getOrDefault(tenKhoa, 0L) + 1);
 
-            DeptStats acc = deptStats.computeIfAbsent(deptId, k -> new DeptStats(deptId, deptName));
-            acc.counter.add(isCompleted, isWaiting, isInProgress, isCancelled);
+            DeptStats acc = deptStats.computeIfAbsent(deptId, k -> new DeptStats(deptId, tenKhoa));
+            acc.boDemThanhVien.add(isCompleted, laDangCho, laInTienDo, isCancelled);
 
-            Integer roomId = v.getMaPhongKham();
-            if (roomId != null && roomId > 0) {
-                String roomName = (v.getPhongKham() != null && v.getPhongKham().getTenPhong() != null)
-                        ? v.getPhongKham().getTenPhong() : "Phòng " + roomId;
-                acc.rooms.computeIfAbsent(roomId, k -> new RoomStats(roomId, roomName))
-                        .counter.add(isCompleted, isWaiting, isInProgress, isCancelled);
+            Integer maPhong = v.getMaPhongKham();
+            if (maPhong != null && maPhong > 0) {
+                String tenPhong = (v.getPhongKham() != null && v.getPhongKham().getTenPhong() != null)
+                        ? v.getPhongKham().getTenPhong() : "Phòng " + maPhong;
+                acc.cacPhongThanhVien.computeIfAbsent(maPhong, k -> new RoomStats(maPhong, tenPhong))
+                        .boDemThanhVien.add(isCompleted, laDangCho, laInTienDo, isCancelled);
             }
         }
 
-        long totalVisits = visits.size();
-        double completionRate = BaoCaoTruyVanHoTro.calcRate(overall.completed, totalVisits);
+        long tongCacLuotKham = cacLuotKham.size();
+        double tyLeHoanTat = BaoCaoTruyVanHoTro.calcRate(tongThe.daHoanTat, tongCacLuotKham);
 
-        List<LuotKhamThongKeMatHangDuLieu> items = new ArrayList<>();
+        List<LuotKhamThongKeMatHangDTO> cacPhanTu = new ArrayList<>();
         int stt = 1;
-        items.add(new LuotKhamThongKeMatHangDuLieu(stt++, 0, "Toàn viện / Tổng hợp tất cả khoa",
-                totalVisits, overall.completed, overall.waiting, overall.inProgress, overall.cancelled,
-                completionRate, "Tỷ lệ hoàn tất toàn viện"));
+        cacPhanTu.add(new LuotKhamThongKeMatHangDTO(stt++, 0, "Toàn viện / Tổng hợp tất cả khoa",
+                tongCacLuotKham, tongThe.daHoanTat, tongThe.dangChoThanhVien, tongThe.inTienDo, tongThe.daHuyThanhVien,
+                tyLeHoanTat, "Tỷ lệ hoàn tất toàn viện"));
 
         for (DeptStats acc : deptStats.values()) {
-            items.add(new LuotKhamThongKeMatHangDuLieu(stt++, acc.id, acc.name,
-                    acc.counter.total, acc.counter.completed, acc.counter.waiting, acc.counter.inProgress,
-                    acc.counter.cancelled, acc.counter.rate(), "Khoa chuyên môn"));
-            for (RoomStats roomAcc : acc.rooms.values()) {
-                items.add(new LuotKhamThongKeMatHangDuLieu(stt++, acc.id, acc.name, roomAcc.id, roomAcc.name,
-                        roomAcc.counter.total, roomAcc.counter.completed, roomAcc.counter.waiting,
-                        roomAcc.counter.inProgress, roomAcc.counter.cancelled, roomAcc.counter.rate(),
+            cacPhanTu.add(new LuotKhamThongKeMatHangDTO(stt++, acc.id, acc.tenThanhVien,
+                    acc.boDemThanhVien.tongThanhVien, acc.boDemThanhVien.daHoanTat, acc.boDemThanhVien.dangChoThanhVien, acc.boDemThanhVien.inTienDo,
+                    acc.boDemThanhVien.daHuyThanhVien, acc.boDemThanhVien.rate(), "Khoa chuyên môn"));
+            for (RoomStats tongHopTheoPhong : acc.cacPhongThanhVien.values()) {
+                cacPhanTu.add(new LuotKhamThongKeMatHangDTO(stt++, acc.id, acc.tenThanhVien, tongHopTheoPhong.id, tongHopTheoPhong.tenThanhVien,
+                        tongHopTheoPhong.boDemThanhVien.tongThanhVien, tongHopTheoPhong.boDemThanhVien.daHoanTat, tongHopTheoPhong.boDemThanhVien.dangChoThanhVien,
+                        tongHopTheoPhong.boDemThanhVien.inTienDo, tongHopTheoPhong.boDemThanhVien.daHuyThanhVien, tongHopTheoPhong.boDemThanhVien.rate(),
                         0L, null, "Buồng khám chuyên khoa"));
             }
         }
 
-        LuotKhamThongKeDuLieu dto = new LuotKhamThongKeDuLieu(
-                fromDate, toDate, totalVisits, overall.completed, overall.waiting, overall.inProgress,
-                overall.cancelled, completionRate, departmentBreakdown, statusBreakdown, items);
+        LuotKhamThongKeDTO dto = new LuotKhamThongKeDTO(
+                tuNgay, denNgay, tongCacLuotKham, tongThe.daHoanTat, tongThe.dangChoThanhVien, tongThe.inTienDo,
+                tongThe.daHuyThanhVien, tyLeHoanTat, khoaBangChiTiet, trangThaiBangChiTiet, cacPhanTu);
 
-        BaoCaoTruyVanHoTro.logAudit(auditWritePort, query.getAuditActorContext(),
+        BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                 KiemToanTaiNguyenLoai.VISIT, 1, KiemToanKetQua.SUCCESS, null);
         return KetQua.success(dto);
     }
@@ -178,33 +178,33 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
     }
 
     private static final class StatsCounter {
-        long total, completed, waiting, inProgress, cancelled;
+        long tongThanhVien, daHoanTat, dangChoThanhVien, inTienDo, daHuyThanhVien;
 
         void add(boolean isCompleted, boolean isWaiting, boolean isInProgress, boolean isCancelled) {
-            total++;
-            if (isCompleted) completed++;
-            else if (isWaiting) waiting++;
-            else if (isInProgress) inProgress++;
-            else if (isCancelled) cancelled++;
+            tongThanhVien++;
+            if (isCompleted) daHoanTat++;
+            else if (isWaiting) dangChoThanhVien++;
+            else if (isInProgress) inTienDo++;
+            else if (isCancelled) daHuyThanhVien++;
         }
 
-        double rate() { return BaoCaoTruyVanHoTro.calcRate(completed, total); }
+        double rate() { return BaoCaoTruyVanHoTro.calcRate(daHoanTat, tongThanhVien); }
     }
 
     private static final class DeptStats {
         final int id;
-        final String name;
-        final StatsCounter counter = new StatsCounter();
-        final Map<Integer, RoomStats> rooms = new LinkedHashMap<>();
+        final String tenThanhVien;
+        final StatsCounter boDemThanhVien = new StatsCounter();
+        final Map<Integer, RoomStats> cacPhongThanhVien = new LinkedHashMap<>();
 
-        DeptStats(int id, String name) { this.id = id; this.name = name; }
+        DeptStats(int id, String name) { this.id = id; this.tenThanhVien = name; }
     }
 
     private static final class RoomStats {
         final int id;
-        final String name;
-        final StatsCounter counter = new StatsCounter();
+        final String tenThanhVien;
+        final StatsCounter boDemThanhVien = new StatsCounter();
 
-        RoomStats(int id, String name) { this.id = id; this.name = name; }
+        RoomStats(int id, String name) { this.id = id; this.tenThanhVien = name; }
     }
 }

@@ -5,15 +5,15 @@ import vn.clinicmanagement.application.appointment.get.GetSapToiLichHenQuery;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.appointment.LichHen;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLichHen;
@@ -31,323 +31,323 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GetSapToiLichHenHandlerTest {
 
-    private static final int PATIENT_ID = 42;
-    private static final int EMPLOYEE_ID = 10;
-    private static final int ROLE_ID = 2;
-    private static final String ROLE_CODE = "RECEPTIONIST";
-    private static final int FACILITY_ID = 1;
-    private static final int DEPARTMENT_ID = 5;
-    private static final String WORKSTATION_ID = "WS-RECEPTION-01";
-    private static final UUID SESSION_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
-    private static final UUID CORRELATION_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final int MA_BENH_NHAN = 42;
+    private static final int MA_NHAN_VIEN = 10;
+    private static final int MA_VAI_TRO_THANH_VIEN = 2;
+    private static final String MA_VAI_TRO = "RECEPTIONIST";
+    private static final int MA_CO_SO = 1;
+    private static final int MA_KHOA = 5;
+    private static final String MA_MAY_TRAM = "WS-RECEPTION-01";
+    private static final UUID MA_PHIEN = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
-    private FakeLichHenRepository appointmentRepository;
-    private FakeAuditWritePort auditPort;
-    private GetSapToiLichHenHandler handler;
+    private FakeLichHenRepository lichHenKhoLuuTru;
+    private FakeAuditWritePort congKiemToanThanhVien;
+    private GetSapToiLichHenHandler boXuLyThanhVien;
 
     @BeforeEach
     void setUp() {
-        appointmentRepository = new FakeLichHenRepository();
-        auditPort = new FakeAuditWritePort();
-        handler = new GetSapToiLichHenHandler(appointmentRepository, auditPort);
+        lichHenKhoLuuTru = new FakeLichHenRepository();
+        congKiemToanThanhVien = new FakeAuditWritePort();
+        boXuLyThanhVien = new GetSapToiLichHenHandler(lichHenKhoLuuTru, congKiemToanThanhVien);
     }
 
     @Test
     void handleSuccessfulRetrievalAndMappingOfUpcomingAppointments() {
-        LocalDateTime start1 = LocalDateTime.of(2026, 11, 10, 9, 0);
-        LocalDateTime end1 = LocalDateTime.of(2026, 11, 10, 9, 30);
+        LocalDateTime batDau1 = LocalDateTime.of(2026, 11, 10, 9, 0);
+        LocalDateTime ketThuc1 = LocalDateTime.of(2026, 11, 10, 9, 30);
         LichHen appt1 = new LichHen();
         appt1.setId(101);
-        appt1.setMaBenhNhan(PATIENT_ID);
+        appt1.setMaBenhNhan(MA_BENH_NHAN);
         appt1.setMaBacSi(201);
-        appt1.setMaCoSo(FACILITY_ID);
-        appt1.setMaKhoa(DEPARTMENT_ID);
-        appt1.setThoiGianBatDau(start1);
-        appt1.setThoiGianKetThuc(end1);
+        appt1.setMaCoSo(MA_CO_SO);
+        appt1.setMaKhoa(MA_KHOA);
+        appt1.setThoiGianBatDau(batDau1);
+        appt1.setThoiGianKetThuc(ketThuc1);
         appt1.setTrangThai(TrangThaiLichHen.DA_XAC_NHAN);
         appt1.setLyDo("Tái khám tim mạch");
         appt1.setNguonDat("ONLINE");
 
-        LocalDateTime start2 = LocalDateTime.of(2026, 11, 15, 14, 0);
-        LocalDateTime end2 = LocalDateTime.of(2026, 11, 15, 14, 30);
+        LocalDateTime batDau2 = LocalDateTime.of(2026, 11, 15, 14, 0);
+        LocalDateTime ketThuc2 = LocalDateTime.of(2026, 11, 15, 14, 30);
         LichHen appt2 = new LichHen();
         appt2.setId(102);
-        appt2.setMaBenhNhan(PATIENT_ID);
+        appt2.setMaBenhNhan(MA_BENH_NHAN);
         appt2.setMaBacSi(202);
-        appt2.setMaCoSo(FACILITY_ID);
+        appt2.setMaCoSo(MA_CO_SO);
         appt2.setMaKhoa(null);
-        appt2.setThoiGianBatDau(start2);
-        appt2.setThoiGianKetThuc(end2);
+        appt2.setThoiGianBatDau(batDau2);
+        appt2.setThoiGianKetThuc(ketThuc2);
         appt2.setTrangThai(TrangThaiLichHen.CHO_XAC_NHAN);
         appt2.setLyDo("Khám sức khỏe tổng quát");
         appt2.setNguonDat("LE_TAN");
 
-        appointmentRepository.appointments = List.of(appt1, appt2);
+        lichHenKhoLuuTru.cacLichHenThanhVien = List.of(appt1, appt2);
 
-        GetSapToiLichHenQuery query = createValidQuery(PATIENT_ID, ROLE_CODE);
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        GetSapToiLichHenQuery truyVan = createValidQuery(MA_BENH_NHAN, MA_VAI_TRO);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isSuccess());
-        assertFalse(result.isFailure());
-        assertTrue(result.getValue().isPresent());
+        assertTrue(ketQua.isSuccess());
+        assertFalse(ketQua.isFailure());
+        assertTrue(ketQua.getValue().isPresent());
 
-        List<LichHenTongHopDuLieu> dtos = result.getValue().get();
-        assertEquals(2, dtos.size());
+        List<LichHenTongHopDTO> cacDto = ketQua.getValue().get();
+        assertEquals(2, cacDto.size());
 
-        LichHenTongHopDuLieu dto1 = dtos.get(0);
-        assertEquals(101, dto1.appointmentId());
-        assertEquals(201, dto1.doctorId());
-        assertEquals(FACILITY_ID, dto1.facilityId());
-        assertEquals(DEPARTMENT_ID, dto1.departmentId());
-        assertEquals(start1, dto1.startTime());
-        assertEquals(end1, dto1.endTime());
-        assertEquals("DA_XAC_NHAN", dto1.status());
-        assertEquals("Tái khám tim mạch", dto1.reason());
-        assertEquals("ONLINE", dto1.bookingSource());
+        LichHenTongHopDTO dto1 = cacDto.get(0);
+        assertEquals(101, dto1.idLichHen());
+        assertEquals(201, dto1.idBacSi());
+        assertEquals(MA_CO_SO, dto1.idCoSo());
+        assertEquals(MA_KHOA, dto1.idKhoa());
+        assertEquals(batDau1, dto1.gioBatDau());
+        assertEquals(ketThuc1, dto1.gioKetThuc());
+        assertEquals("DA_XAC_NHAN", dto1.trangThai());
+        assertEquals("Tái khám tim mạch", dto1.lyDo());
+        assertEquals("ONLINE", dto1.nguonDatLich());
 
-        LichHenTongHopDuLieu dto2 = dtos.get(1);
-        assertEquals(102, dto2.appointmentId());
-        assertEquals(202, dto2.doctorId());
-        assertEquals(FACILITY_ID, dto2.facilityId());
-        assertNull(dto2.departmentId());
-        assertEquals(start2, dto2.startTime());
-        assertEquals(end2, dto2.endTime());
-        assertEquals("CHO_XAC_NHAN", dto2.status());
-        assertEquals("Khám sức khỏe tổng quát", dto2.reason());
-        assertEquals("LE_TAN", dto2.bookingSource());
+        LichHenTongHopDTO dto2 = cacDto.get(1);
+        assertEquals(102, dto2.idLichHen());
+        assertEquals(202, dto2.idBacSi());
+        assertEquals(MA_CO_SO, dto2.idCoSo());
+        assertNull(dto2.idKhoa());
+        assertEquals(batDau2, dto2.gioBatDau());
+        assertEquals(ketThuc2, dto2.gioKetThuc());
+        assertEquals("CHO_XAC_NHAN", dto2.trangThai());
+        assertEquals("Khám sức khỏe tổng quát", dto2.lyDo());
+        assertEquals("LE_TAN", dto2.nguonDatLich());
 
-        assertEquals(1, appointmentRepository.callCount);
-        assertEquals(PATIENT_ID, appointmentRepository.capturedPatientId);
+        assertEquals(1, lichHenKhoLuuTru.soLuongLanGoi);
+        assertEquals(MA_BENH_NHAN, lichHenKhoLuuTru.daGiuMaBenhNhan);
 
-        assertEquals(1, auditPort.independentEntries.size());
-        HeThongKiemToanNhapLieu auditEntry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, auditEntry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.PATIENT, auditEntry.resourceType());
-        assertEquals(PATIENT_ID, auditEntry.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, auditEntry.outcome());
-        assertNull(auditEntry.reasonCode());
-        assertEquals(EMPLOYEE_ID, auditEntry.actorEmployeeId());
-        assertEquals(ROLE_ID, auditEntry.roleId());
-        assertEquals(ROLE_CODE, auditEntry.roleCode());
-        assertEquals(FACILITY_ID, auditEntry.facilityId());
-        assertEquals(DEPARTMENT_ID, auditEntry.departmentId());
-        assertEquals(WORKSTATION_ID, auditEntry.workstationId());
-        assertEquals(CORRELATION_ID, auditEntry.correlationId());
-        assertNotNull(auditEntry.occurredAtUtc());
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.PATIENT, kiemToanBanGhi.loaiTaiNguyen());
+        assertEquals(MA_BENH_NHAN, kiemToanBanGhi.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, kiemToanBanGhi.ketQua());
+        assertNull(kiemToanBanGhi.maLyDo());
+        assertEquals(MA_NHAN_VIEN, kiemToanBanGhi.idNhanVienTacDong());
+        assertEquals(MA_VAI_TRO_THANH_VIEN, kiemToanBanGhi.idVaiTro());
+        assertEquals(MA_VAI_TRO, kiemToanBanGhi.maVaiTro());
+        assertEquals(MA_CO_SO, kiemToanBanGhi.idCoSo());
+        assertEquals(MA_KHOA, kiemToanBanGhi.idKhoa());
+        assertEquals(MA_MAY_TRAM, kiemToanBanGhi.idMayTram());
+        assertEquals(MA_LIEN_KET, kiemToanBanGhi.maTuongQuan());
+        assertNotNull(kiemToanBanGhi.thoiDiemPhatSinhUTC());
     }
 
     @Test
     void handleRejectionWhenPatientIdIsZero() {
-        GetSapToiLichHenQuery query = createValidQuery(0, ROLE_CODE);
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        GetSapToiLichHenQuery truyVan = createValidQuery(0, MA_VAI_TRO);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertFalse(result.isSuccess());
-        assertTrue(result.getError().isPresent());
-        assertEquals("VALIDATION_ERROR", result.getError().get().code());
-        assertEquals("Mã bệnh nhân không hợp lệ.", result.getError().get().message());
+        assertTrue(ketQua.isFailure());
+        assertFalse(ketQua.isSuccess());
+        assertTrue(ketQua.getError().isPresent());
+        assertEquals("VALIDATION_ERROR", ketQua.getError().get().ma());
+        assertEquals("Mã bệnh nhân không hợp lệ.", ketQua.getError().get().thongDiep());
 
-        assertEquals(0, appointmentRepository.callCount);
-        assertTrue(auditPort.independentEntries.isEmpty());
+        assertEquals(0, lichHenKhoLuuTru.soLuongLanGoi);
+        assertTrue(congKiemToanThanhVien.docLapCacBanGhi.isEmpty());
     }
 
     @Test
     void handleRejectionWhenPatientIdIsNegative() {
-        GetSapToiLichHenQuery query = createValidQuery(-5, ROLE_CODE);
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        GetSapToiLichHenQuery truyVan = createValidQuery(-5, MA_VAI_TRO);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("VALIDATION_ERROR", result.getError().orElseThrow().code());
-        assertEquals("Mã bệnh nhân không hợp lệ.", result.getError().get().message());
+        assertTrue(ketQua.isFailure());
+        assertEquals("VALIDATION_ERROR", ketQua.getError().orElseThrow().ma());
+        assertEquals("Mã bệnh nhân không hợp lệ.", ketQua.getError().get().thongDiep());
 
-        assertEquals(0, appointmentRepository.callCount);
-        assertTrue(auditPort.independentEntries.isEmpty());
+        assertEquals(0, lichHenKhoLuuTru.soLuongLanGoi);
+        assertTrue(congKiemToanThanhVien.docLapCacBanGhi.isEmpty());
     }
 
     @Test
     void handleRejectionWhenQueryIsNull() {
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(null);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(null);
 
-        assertTrue(result.isFailure());
-        assertEquals("VALIDATION_ERROR", result.getError().orElseThrow().code());
-        assertEquals("Mã bệnh nhân không hợp lệ.", result.getError().get().message());
+        assertTrue(ketQua.isFailure());
+        assertEquals("VALIDATION_ERROR", ketQua.getError().orElseThrow().ma());
+        assertEquals("Mã bệnh nhân không hợp lệ.", ketQua.getError().get().thongDiep());
 
-        assertEquals(0, appointmentRepository.callCount);
-        assertTrue(auditPort.independentEntries.isEmpty());
+        assertEquals(0, lichHenKhoLuuTru.soLuongLanGoi);
+        assertTrue(congKiemToanThanhVien.docLapCacBanGhi.isEmpty());
     }
 
     @Test
     void handleDenialWhenCallerSessionContextIsNull() {
-        GetSapToiLichHenQuery query = new GetSapToiLichHenQuery(PATIENT_ID, null, null);
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        GetSapToiLichHenQuery truyVan = new GetSapToiLichHenQuery(MA_BENH_NHAN, null, null);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTH_ACCESS_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, appointmentRepository.callCount);
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTH_ACCESS_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, lichHenKhoLuuTru.soLuongLanGoi);
 
-        assertEquals(1, auditPort.independentEntries.size());
-        HeThongKiemToanNhapLieu auditEntry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, auditEntry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, auditEntry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, auditEntry.reasonCode());
-        assertNull(auditEntry.actorEmployeeId());
-        assertNull(auditEntry.roleId());
-        assertNull(auditEntry.roleCode());
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, kiemToanBanGhi.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, kiemToanBanGhi.maLyDo());
+        assertNull(kiemToanBanGhi.idNhanVienTacDong());
+        assertNull(kiemToanBanGhi.idVaiTro());
+        assertNull(kiemToanBanGhi.maVaiTro());
     }
 
     @Test
     void handleDenialWhenCallerHasUnauthorizedRole() {
-        GetSapToiLichHenQuery query = createValidQuery(PATIENT_ID, "PHARMACIST");
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        GetSapToiLichHenQuery truyVan = createValidQuery(MA_BENH_NHAN, "PHARMACIST");
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTH_ACCESS_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, appointmentRepository.callCount);
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTH_ACCESS_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, lichHenKhoLuuTru.soLuongLanGoi);
 
-        assertEquals(1, auditPort.independentEntries.size());
-        HeThongKiemToanNhapLieu auditEntry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, auditEntry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, auditEntry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, auditEntry.reasonCode());
-        assertEquals(EMPLOYEE_ID, auditEntry.actorEmployeeId());
-        assertEquals(ROLE_ID, auditEntry.roleId());
-        assertEquals("PHARMACIST", auditEntry.roleCode());
-        assertEquals(FACILITY_ID, auditEntry.facilityId());
-        assertEquals(DEPARTMENT_ID, auditEntry.departmentId());
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, kiemToanBanGhi.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, kiemToanBanGhi.maLyDo());
+        assertEquals(MA_NHAN_VIEN, kiemToanBanGhi.idNhanVienTacDong());
+        assertEquals(MA_VAI_TRO_THANH_VIEN, kiemToanBanGhi.idVaiTro());
+        assertEquals("PHARMACIST", kiemToanBanGhi.maVaiTro());
+        assertEquals(MA_CO_SO, kiemToanBanGhi.idCoSo());
+        assertEquals(MA_KHOA, kiemToanBanGhi.idKhoa());
     }
 
     @Test
     void handleDenialWhenCallerSessionContextIsInvalid() {
-        PhanQuyenNguCanh invalidContext = new PhanQuyenNguCanh(
-                -1, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-        GetSapToiLichHenQuery query = new GetSapToiLichHenQuery(PATIENT_ID, invalidContext, null);
+        PhanQuyenNguCanh khongHopLeNguCanh = new PhanQuyenNguCanh(
+                -1, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        GetSapToiLichHenQuery truyVan = new GetSapToiLichHenQuery(MA_BENH_NHAN, khongHopLeNguCanh, null);
 
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTH_ACCESS_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, appointmentRepository.callCount);
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTH_ACCESS_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, lichHenKhoLuuTru.soLuongLanGoi);
 
-        assertEquals(1, auditPort.independentEntries.size());
-        HeThongKiemToanNhapLieu auditEntry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, auditEntry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, auditEntry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, auditEntry.reasonCode());
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, kiemToanBanGhi.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, kiemToanBanGhi.maLyDo());
     }
 
     @Test
     void handleDenialWhenAuditActorDoesNotMatchSessionContext() {
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-        KiemToanTacNhanNguCanh mismatchedActor = new KiemToanTacNhanNguCanh(
-                999, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, WORKSTATION_ID, CORRELATION_ID);
-        GetSapToiLichHenQuery query = new GetSapToiLichHenQuery(PATIENT_ID, authContext, mismatchedActor);
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        KiemToanTacNhanNguCanh khongKhopNguoiThucHien = new KiemToanTacNhanNguCanh(
+                999, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
+        GetSapToiLichHenQuery truyVan = new GetSapToiLichHenQuery(MA_BENH_NHAN, xacThucNguCanh, khongKhopNguoiThucHien);
 
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTH_ACCESS_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, appointmentRepository.callCount);
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTH_ACCESS_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, lichHenKhoLuuTru.soLuongLanGoi);
 
-        assertEquals(1, auditPort.independentEntries.size());
-        HeThongKiemToanNhapLieu auditEntry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, auditEntry.actionCode());
-        assertEquals(KiemToanKetQua.DENIED, auditEntry.outcome());
-        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, auditEntry.reasonCode());
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, kiemToanBanGhi.ketQua());
+        assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, kiemToanBanGhi.maLyDo());
     }
 
     @Test
     void handleAuthorizedDoctorRoleSucceeds() {
-        appointmentRepository.appointments = List.of();
-        GetSapToiLichHenQuery query = createValidQuery(PATIENT_ID, "DOCTOR");
+        lichHenKhoLuuTru.cacLichHenThanhVien = List.of();
+        GetSapToiLichHenQuery truyVan = createValidQuery(MA_BENH_NHAN, "DOCTOR");
 
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, appointmentRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
-        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, auditPort.independentEntries.get(0).actionCode());
-        assertEquals("DOCTOR", auditPort.independentEntries.get(0).roleCode());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, lichHenKhoLuuTru.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, congKiemToanThanhVien.docLapCacBanGhi.get(0).maHanhDong());
+        assertEquals("DOCTOR", congKiemToanThanhVien.docLapCacBanGhi.get(0).maVaiTro());
     }
 
     @Test
     void handleAuthorizedAdminRoleSucceeds() {
-        appointmentRepository.appointments = List.of();
-        GetSapToiLichHenQuery query = createValidQuery(PATIENT_ID, "ADMIN");
+        lichHenKhoLuuTru.cacLichHenThanhVien = List.of();
+        GetSapToiLichHenQuery truyVan = createValidQuery(MA_BENH_NHAN, "ADMIN");
 
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, appointmentRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
-        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, auditPort.independentEntries.get(0).actionCode());
-        assertEquals("ADMIN", auditPort.independentEntries.get(0).roleCode());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, lichHenKhoLuuTru.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, congKiemToanThanhVien.docLapCacBanGhi.get(0).maHanhDong());
+        assertEquals("ADMIN", congKiemToanThanhVien.docLapCacBanGhi.get(0).maVaiTro());
     }
 
     @Test
     void handleRepositoryRuntimeExceptionReturnsFailureAndDoesNotEmitSuccessAudit() {
-        appointmentRepository.exceptionToThrow = new RuntimeException("DB query timed out");
-        GetSapToiLichHenQuery query = createValidQuery(PATIENT_ID, ROLE_CODE);
+        lichHenKhoLuuTru.loiCanNem = new RuntimeException("DB query timed out");
+        GetSapToiLichHenQuery truyVan = createValidQuery(MA_BENH_NHAN, MA_VAI_TRO);
 
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("GET_UPCOMING_APPOINTMENTS_FAILED", result.getError().orElseThrow().code());
-        assertEquals("Không thể tải danh sách lịch hẹn.", result.getError().get().message());
+        assertTrue(ketQua.isFailure());
+        assertEquals("GET_UPCOMING_APPOINTMENTS_FAILED", ketQua.getError().orElseThrow().ma());
+        assertEquals("Không thể tải danh sách lịch hẹn.", ketQua.getError().get().thongDiep());
 
-        assertEquals(1, appointmentRepository.callCount);
-        assertTrue(auditPort.independentEntries.isEmpty(), "No success audit must be emitted when repository fails");
+        assertEquals(1, lichHenKhoLuuTru.soLuongLanGoi);
+        assertTrue(congKiemToanThanhVien.docLapCacBanGhi.isEmpty(), "No success audit must be emitted when repository fails");
     }
 
     @Test
     void handleAuditFailureDuringDenialStillReturnsFailureSafely() {
-        auditPort.appendException = new RuntimeException("Audit sink unreachable");
-        GetSapToiLichHenQuery query = new GetSapToiLichHenQuery(PATIENT_ID, null, null);
+        congKiemToanThanhVien.loiKhiGhi = new RuntimeException("Audit sink unreachable");
+        GetSapToiLichHenQuery truyVan = new GetSapToiLichHenQuery(MA_BENH_NHAN, null, null);
 
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isFailure());
-        assertEquals("AUTH_ACCESS_DENIED", result.getError().orElseThrow().code());
+        assertTrue(ketQua.isFailure());
+        assertEquals("AUTH_ACCESS_DENIED", ketQua.getError().orElseThrow().ma());
     }
 
     @Test
     void handleQueryWithSessionContextOnlyWithoutAuditActorSucceeds() {
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, ROLE_CODE, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-        GetSapToiLichHenQuery query = new GetSapToiLichHenQuery(PATIENT_ID, authContext);
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        GetSapToiLichHenQuery truyVan = new GetSapToiLichHenQuery(MA_BENH_NHAN, xacThucNguCanh);
 
-        KetQua<List<LichHenTongHopDuLieu>> result = handler.handle(query);
+        KetQua<List<LichHenTongHopDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
-        assertTrue(result.isSuccess());
-        assertEquals(1, appointmentRepository.callCount);
-        assertEquals(1, auditPort.independentEntries.size());
-        HeThongKiemToanNhapLieu entry = auditPort.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, entry.actionCode());
-        assertEquals(SESSION_ID, entry.correlationId());
+        assertTrue(ketQua.isSuccess());
+        assertEquals(1, lichHenKhoLuuTru.soLuongLanGoi);
+        assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu banGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, banGhi.maHanhDong());
+        assertEquals(MA_PHIEN, banGhi.maTuongQuan());
     }
 
     private static GetSapToiLichHenQuery createValidQuery(int patientId, String roleCode) {
-        PhanQuyenNguCanh authContext = new PhanQuyenNguCanh(
-                EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
-        KiemToanTacNhanNguCanh actorContext = new KiemToanTacNhanNguCanh(
-                EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, WORKSTATION_ID, CORRELATION_ID);
-        return new GetSapToiLichHenQuery(patientId, authContext, actorContext);
+        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        KiemToanTacNhanNguCanh nguoiThucHienNguCanh = new KiemToanTacNhanNguCanh(
+                MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
+        return new GetSapToiLichHenQuery(patientId, xacThucNguCanh, nguoiThucHienNguCanh);
     }
 
     private static final class FakeLichHenRepository implements ILichHenRepository {
-        List<LichHen> appointments = new ArrayList<>();
-        RuntimeException exceptionToThrow;
-        int callCount;
-        int capturedPatientId = -1;
+        List<LichHen> cacLichHenThanhVien = new ArrayList<>();
+        RuntimeException loiCanNem;
+        int soLuongLanGoi;
+        int daGiuMaBenhNhan = -1;
 
         @Override
         public List<LichHen> getUpcomingAppointments(int patientId) {
-            callCount++;
-            capturedPatientId = patientId;
-            if (exceptionToThrow != null) {
-                throw exceptionToThrow;
+            soLuongLanGoi++;
+            daGiuMaBenhNhan = patientId;
+            if (loiCanNem != null) {
+                throw loiCanNem;
             }
-            return appointments;
+            return cacLichHenThanhVien;
         }
 
         @Override
@@ -367,30 +367,30 @@ class GetSapToiLichHenHandlerTest {
     }
 
     private static final class FakeAuditWritePort implements KiemToanWriteConnection {
-        final List<HeThongKiemToanNhapLieu> currentTransactionEntries = new ArrayList<>();
-        final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
-        RuntimeException appendException;
+        final List<HeThongKiemToanNhapLieu> hienTaiGiaoDichCacBanGhi = new ArrayList<>();
+        final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
+        RuntimeException loiKhiGhi;
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
-            if (appendException != null) throw appendException;
-            currentTransactionEntries.add(entry);
+            if (loiKhiGhi != null) throw loiKhiGhi;
+            hienTaiGiaoDichCacBanGhi.add(entry);
         }
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            if (appendException != null) throw appendException;
-            independentEntries.add(entry);
+            if (loiKhiGhi != null) throw loiKhiGhi;
+            docLapCacBanGhi.add(entry);
         }
 
         @Override
         public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
-            if (appendException != null) throw appendException;
+            if (loiKhiGhi != null) throw loiKhiGhi;
         }
 
         @Override
         public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
-            if (appendException != null) throw appendException;
+            if (loiKhiGhi != null) throw loiKhiGhi;
         }
     }
 }

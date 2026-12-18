@@ -1,15 +1,15 @@
 package vn.clinicmanagement.application.patienthistory.get;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenQuyetDinh;
-import vn.clinicmanagement.application.authorization.PhanQuyenYeuCau;
-import vn.clinicmanagement.application.authorization.PhanQuyenDichVu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.support.HandlerNguCanhHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
 import vn.clinicmanagement.application.common.QueryHandler;
@@ -27,62 +27,62 @@ import java.util.Objects;
  */
 public final class GetBenhNhanTienSuHandler
         implements QueryHandler<GetBenhNhanTienSuQuery, List<TienSuBenh>> {
-    private static final String FAILURE_MESSAGE = "Không thể tải tiền sử bệnh lúc này.";
-    private final ITienSuBenhRepository histories;
-    private final PhanQuyenDichVu authorization;
-    private final KiemToanWriteConnection audit;
+    private static final String THONG_BAO_LOI = "Không thể tải tiền sử bệnh lúc này.";
+    private final ITienSuBenhRepository cacLichSuThanhVien;
+    private final PhanQuyenDichVu phanQuyenThanhVien;
+    private final KiemToanWriteConnection kiemToanThanhVien;
 
     public GetBenhNhanTienSuHandler(
             ITienSuBenhRepository histories,
             PhanQuyenDichVu authorization,
             KiemToanWriteConnection audit) {
-        this.histories = histories;
-        this.authorization = authorization;
-        this.audit = audit;
+        this.cacLichSuThanhVien = histories;
+        this.phanQuyenThanhVien = authorization;
+        this.kiemToanThanhVien = audit;
     }
 
     @Override
     public KetQua<List<TienSuBenh>> handle(GetBenhNhanTienSuQuery query) {
-        if (query == null || query.patientId() <= 0) {
+        if (query == null || query.idBenhNhan() <= 0) {
             return KetQua.failure("PATIENT_ID_REQUIRED", "Mã người bệnh không hợp lệ.");
         }
 
-        PhanQuyenNguCanh context = query.authorizationContext();
-        KiemToanTacNhanNguCanh actor = query.auditActorContext();
-        if (histories == null || authorization == null || audit == null
-                || !isClinicalRole(context) || !sameActor(context, actor)) {
+        PhanQuyenNguCanh nguCanh = query.nguCanhPhanQuyen();
+        KiemToanTacNhanNguCanh nguoiThucHien = query.nguCanhTacNhanKiemToan();
+        if (cacLichSuThanhVien == null || phanQuyenThanhVien == null || kiemToanThanhVien == null
+                || !isClinicalRole(nguCanh) || !sameActor(nguCanh, nguoiThucHien)) {
             return denied();
         }
 
-        PhanQuyenQuyetDinh decision = authorization.evaluate(new PhanQuyenYeuCau(
-                context, "PATIENT", HanhDongQuyen.XEM, context.facilityId(), context.departmentId()));
-        if (decision == null || !decision.allowed()) return denied();
+        PhanQuyenQuyetDinh quyetDinh = phanQuyenThanhVien.evaluate(new PhanQuyenYeuCau(
+                nguCanh, "PATIENT", HanhDongQuyen.XEM, nguCanh.idCoSo(), nguCanh.idKhoa()));
+        if (quyetDinh == null || !quyetDinh.duocPhep()) return denied();
 
-        List<TienSuBenh> result;
+        List<TienSuBenh> ketQua;
         try {
-            List<TienSuBenh> found = histories.getHistoryByPatientAndScope(
-                    query.patientId(), context.facilityId(), context.departmentId());
-            if (found == null) throw new IllegalStateException("History repository returned no result list.");
-            result = List.copyOf(found);
+            List<TienSuBenh> timThay = cacLichSuThanhVien.getHistoryByPatientAndScope(
+                    query.idBenhNhan(), nguCanh.idCoSo(), nguCanh.idKhoa());
+            if (timThay == null) throw new IllegalStateException("History repository returned no result list.");
+            ketQua = List.copyOf(timThay);
         } catch (RuntimeException exception) {
             logFailure("PATIENT_HISTORY_QUERY_FAILED", query, exception);
-            return KetQua.failure("PATIENT_HISTORY_FAILED", FAILURE_MESSAGE);
+            return KetQua.failure("PATIENT_HISTORY_FAILED", THONG_BAO_LOI);
         }
 
         try {
-            audit.appendIndependently(new HeThongKiemToanNhapLieu(
-                    actor.employeeId(), actor.roleId(), actor.roleCode(), actor.facilityId(), actor.departmentId(),
-                    KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.PATIENT, query.patientId(),
-                    KiemToanKetQua.SUCCESS, null, Instant.now(), actor.workstationId(), actor.correlationId()));
+            kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+                    nguoiThucHien.idNhanVien(), nguoiThucHien.idVaiTro(), nguoiThucHien.maVaiTro(), nguoiThucHien.idCoSo(), nguoiThucHien.idKhoa(),
+                    KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.PATIENT, query.idBenhNhan(),
+                    KiemToanKetQua.SUCCESS, null, Instant.now(), nguoiThucHien.idMayTram(), nguoiThucHien.maTuongQuan()));
         } catch (RuntimeException exception) {
             logFailure("PATIENT_HISTORY_AUDIT_FAILED", query, exception);
-            return KetQua.failure("PATIENT_HISTORY_AUDIT_FAILED", FAILURE_MESSAGE);
+            return KetQua.failure("PATIENT_HISTORY_AUDIT_FAILED", THONG_BAO_LOI);
         }
-        return KetQua.success(result);
+        return KetQua.success(ketQua);
     }
 
     private static boolean isClinicalRole(PhanQuyenNguCanh context) {
-        return context != null && context.isValid() && ("DOCTOR".equals(context.roleCode()) || "ADMIN".equals(context.roleCode()));
+        return context != null && context.isValid() && ("DOCTOR".equals(context.maVaiTro()) || "ADMIN".equals(context.maVaiTro()));
     }
 
     private static boolean sameActor(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
@@ -95,6 +95,6 @@ public final class GetBenhNhanTienSuHandler
 
     private static void logFailure(String code, GetBenhNhanTienSuQuery query, RuntimeException exception) {
         vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
-                "PATIENT_HISTORY_READ", code, HandlerNguCanhHoTro.correlationId(query.auditActorContext()), exception);
+                "PATIENT_HISTORY_READ", code, HandlerNguCanhHoTro.correlationId(query.nguCanhTacNhanKiemToan()), exception);
     }
 }

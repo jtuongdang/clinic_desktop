@@ -11,7 +11,7 @@ public class KiemKe extends BaseEntity<Integer> implements IAggregateRoot {
     private LocalDateTime ngayKiemKe = LocalDateTime.now();
     private TrangThaiKiemKe trangThai = TrangThaiKiemKe.MOI_TAO;
     private String ghiChu;
-    private List<KiemKeDem> counts = new ArrayList<>();
+    private List<KiemKeDem> cacSoLuongThanhVien = new ArrayList<>();
 
     public KiemKe() {}
     public int getMaKho() { return maKho; }
@@ -22,8 +22,8 @@ public class KiemKe extends BaseEntity<Integer> implements IAggregateRoot {
     public void setTrangThai(TrangThaiKiemKe trangThai) { this.trangThai = trangThai; }
     public String getGhiChu() { return ghiChu; }
     public void setGhiChu(String ghiChu) { this.ghiChu = ghiChu; }
-    public List<KiemKeDem> getCounts() { return counts; }
-    public void setCounts(List<KiemKeDem> counts) { this.counts = counts; }
+    public List<KiemKeDem> getCounts() { return cacSoLuongThanhVien; }
+    public void setCounts(List<KiemKeDem> counts) { this.cacSoLuongThanhVien = counts; }
 
     public void approve() {
         if (this.trangThai != TrangThaiKiemKe.DA_NOP && this.trangThai != TrangThaiKiemKe.MOI_TAO) {

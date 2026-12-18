@@ -15,35 +15,35 @@ public final class DeXuatNhapBuTuTruc {
                                            Map<Integer, List<NhuCauBu>> demandByItem) {
         return requestedByItem.entrySet().stream().map(entry -> {
             BigDecimal remaining = entry.getValue();
-            List<ClaimNhuCau> claims = new ArrayList<>();
-            for (var demand : demandByItem.getOrDefault(entry.getKey(), List.of())) {
+            List<ClaimNhuCau> cacYeuCauChiTra = new ArrayList<>();
+            for (var nhuCau : demandByItem.getOrDefault(entry.getKey(), List.of())) {
                 if (remaining.signum() <= 0) break;
-                BigDecimal claim = remaining.min(demand.quantityAvailable());
-                if (claim.signum() > 0) {
-                    claims.add(new ClaimNhuCau(demand.id(), claim));
-                    remaining = remaining.subtract(claim);
+                BigDecimal yeuCauChiTra = remaining.min(nhuCau.soLuongKhaDung());
+                if (yeuCauChiTra.signum() > 0) {
+                    cacYeuCauChiTra.add(new ClaimNhuCau(nhuCau.id(), yeuCauChiTra));
+                    remaining = remaining.subtract(yeuCauChiTra);
                 }
             }
-            return new DongYeuCau(entry.getKey(), entry.getValue(), claims);
+            return new DongYeuCau(entry.getKey(), entry.getValue(), cacYeuCauChiTra);
         }).toList();
     }
 
     public static List<BigDecimal> suggest(Map<Integer, DinhMucTuTruc> parByItem,
                                            Map<Integer, BigDecimal> cabinetStockByItem, List<Lo> batches) {
-        Map<Integer, BigDecimal> remainingByItem = new HashMap<>();
-        for (var item : parByItem.values()) {
-            BigDecimal current = cabinetStockByItem.getOrDefault(item.itemId(), BigDecimal.ZERO);
-            BigDecimal need = item.target().subtract(current).max(BigDecimal.ZERO)
-                    .min(item.maximum().subtract(current).max(BigDecimal.ZERO));
-            if (need.signum() > 0) remainingByItem.put(item.itemId(), need);
+        Map<Integer, BigDecimal> conLaiTheoPhanTu = new HashMap<>();
+        for (var phanTu : parByItem.values()) {
+            BigDecimal hienTai = cabinetStockByItem.getOrDefault(phanTu.idMatHang(), BigDecimal.ZERO);
+            BigDecimal can = phanTu.mucTieu().subtract(hienTai).max(BigDecimal.ZERO)
+                    .min(phanTu.toiDa().subtract(hienTai).max(BigDecimal.ZERO));
+            if (can.signum() > 0) conLaiTheoPhanTu.put(phanTu.idMatHang(), can);
         }
-        List<BigDecimal> quantities = new ArrayList<>(batches.size());
-        for (Lo lot : batches) {
-            BigDecimal remaining = remainingByItem.getOrDefault(lot.itemId(), BigDecimal.ZERO);
-            BigDecimal suggestion = remaining.min(lot.quantity());
-            quantities.add(suggestion);
-            remainingByItem.put(lot.itemId(), remaining.subtract(suggestion));
+        List<BigDecimal> cacSoLuong = new ArrayList<>(batches.size());
+        for (Lo lo : batches) {
+            BigDecimal remaining = conLaiTheoPhanTu.getOrDefault(lo.idMatHang(), BigDecimal.ZERO);
+            BigDecimal goiY = remaining.min(lo.soLuong());
+            cacSoLuong.add(goiY);
+            conLaiTheoPhanTu.put(lo.idMatHang(), remaining.subtract(goiY));
         }
-        return quantities;
+        return cacSoLuong;
     }
 }

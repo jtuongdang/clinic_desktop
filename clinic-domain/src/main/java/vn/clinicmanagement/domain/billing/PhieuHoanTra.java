@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 public class PhieuHoanTra extends BaseEntity<Integer> {
-    private UUID requestId;
+    private UUID maYeuCau;
     private int maHoaDon;
     private BigDecimal soTien = BigDecimal.ZERO;
     private LocalDateTime ngayHoan = LocalDateTime.now();
@@ -19,8 +19,8 @@ public class PhieuHoanTra extends BaseEntity<Integer> {
 
     public PhieuHoanTra() {}
 
-    public UUID getRequestId() { return requestId; }
-    public void setRequestId(UUID requestId) { this.requestId = requestId; }
+    public UUID getRequestId() { return maYeuCau; }
+    public void setRequestId(UUID requestId) { this.maYeuCau = requestId; }
 
     public int getMaHoaDon() { return maHoaDon; }
     public void setMaHoaDon(int maHoaDon) { this.maHoaDon = maHoaDon; }

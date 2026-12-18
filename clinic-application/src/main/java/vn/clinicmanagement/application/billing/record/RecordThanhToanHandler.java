@@ -1,15 +1,15 @@
 package vn.clinicmanagement.application.billing.record;
 
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
 import vn.clinicmanagement.application.common.support.HandlerNguCanhHoTro;
 import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
@@ -34,11 +34,11 @@ import java.util.UUID;
 
 public final class RecordThanhToanHandler implements CommandHandler<RecordThanhToanCommand, RecordThanhToanBienNhan> {
 
-    private static final Set<String> ALLOWED_ROLES = Set.of("CASHIER", "ADMIN");
+    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("CASHIER", "ADMIN");
 
-    private final IHoaDonRepository invoiceRepository;
-    private final KiemToanWriteConnection auditWritePort;
-    private final TransactionBoundary transactions;
+    private final IHoaDonRepository hoaDonKhoLuuTruThanhVien2;
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final TransactionBoundary quanLyGiaoDichThanhVien;
 
     public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort) {
         this(invoiceRepository, auditWritePort, HandlerNguCanhHoTro.directTransaction());
@@ -46,14 +46,14 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
 
     public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort,
                                  TransactionBoundary transactions) {
-        this.invoiceRepository = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
-        this.auditWritePort = Objects.requireNonNull(auditWritePort, "auditWritePort");
-        this.transactions = Objects.requireNonNull(transactions, "transactions");
+        this.hoaDonKhoLuuTruThanhVien2 = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
+        this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
+        this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
     }
 
     @Override
     public KetQua<RecordThanhToanBienNhan> handle(RecordThanhToanCommand command) {
-        return transactions.inTransaction(() -> handleInTransaction(command));
+        return quanLyGiaoDichThanhVien.inTransaction(() -> handleInTransaction(command));
     }
 
     private KetQua<RecordThanhToanBienNhan> handleInTransaction(RecordThanhToanCommand command) {
@@ -62,51 +62,51 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
         }
 
         // 1. Phân quyền vai trò
-        PhanQuyenNguCanh auth = command.authorizationContext();
-        if (!HandlerQuyenHoTro.hasAnyRole(auth, ALLOWED_ROLES)) {
-            HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
-                    KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED, KiemToanTaiNguyenLoai.INVOICE, command.invoiceId(),
+        PhanQuyenNguCanh auth = command.nguCanhPhanQuyen();
+        if (!HandlerQuyenHoTro.hasAnyRole(auth, DUOC_PHEP_CAC_VAI_TRO)) {
+            HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
+                    KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED, KiemToanTaiNguyenLoai.INVOICE, command.idHoaDon(),
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền thu viện phí.");
         }
 
         // 2. Kiểm tra dữ liệu đầu vào
-        if (command.invoiceId() <= 0) {
+        if (command.idHoaDon() <= 0) {
             return KetQua.failure("INVALID_INVOICE", "Mã hóa đơn không hợp lệ.");
         }
-        if (command.amount() == null || command.amount().compareTo(BigDecimal.ZERO) <= 0) {
+        if (command.soTien() == null || command.soTien().compareTo(BigDecimal.ZERO) <= 0) {
             return KetQua.failure("INVALID_AMOUNT", "Số tiền thanh toán phải lớn hơn 0.");
         }
 
-        if (command.amount().stripTrailingZeros().scale() > 2 || command.requestId() == null) {
+        if (command.soTien().stripTrailingZeros().scale() > 2 || command.idYeuCau() == null) {
             return KetQua.failure("INVALID_AMOUNT", "Số tiền chỉ được có tối đa 2 chữ số thập phân và yêu cầu phải có mã giao dịch.");
         }
 
         // 3. Tìm hóa đơn
-        Optional<HoaDon> invoiceOpt = invoiceRepository.getById(command.invoiceId());
-        if (invoiceOpt.isEmpty()) {
-            return KetQua.failure("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn mã: " + command.invoiceId());
+        Optional<HoaDon> hoaDonTuyChon = hoaDonKhoLuuTruThanhVien2.getById(command.idHoaDon());
+        if (hoaDonTuyChon.isEmpty()) {
+            return KetQua.failure("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn mã: " + command.idHoaDon());
         }
 
-        HoaDon hoaDon = invoiceOpt.get();
+        HoaDon hoaDon = hoaDonTuyChon.get();
 
-        if (hoaDon.getMaCoSo() != auth.facilityId()) {
+        if (hoaDon.getMaCoSo() != auth.idCoSo()) {
             return KetQua.failure("AUTHORIZATION_DENIED", "Hóa đơn không thuộc cơ sở đang làm việc.");
         }
-        PhuongThucThanhToan method = command.paymentMethod() != null ? command.paymentMethod() : PhuongThucThanhToan.TIEN_MAT;
-        var recordedReceipts = invoiceRepository.getPhieuThuByHoaDon(command.invoiceId());
-        var prior = recordedReceipts.stream()
-                .filter(item -> command.requestId().equals(item.getRequestId())).findFirst();
-        if (prior.isPresent()) {
-            PhieuThu receipt = prior.get();
-            if (receipt.getSoTien().compareTo(command.amount()) != 0 || receipt.getPhuongThuc() != method
-                    || receipt.getNguoiThu() != auth.employeeId()) {
+        PhuongThucThanhToan phuongThuc = command.phuongThucThanhToan() != null ? command.phuongThucThanhToan() : PhuongThucThanhToan.TIEN_MAT;
+        var daGhiNhanCacPhieuThu = hoaDonKhoLuuTruThanhVien2.getPhieuThuByHoaDon(command.idHoaDon());
+        var truocDo = daGhiNhanCacPhieuThu.stream()
+                .filter(item -> command.idYeuCau().equals(item.getRequestId())).findFirst();
+        if (truocDo.isPresent()) {
+            PhieuThu phieuThu = truocDo.get();
+            if (phieuThu.getSoTien().compareTo(command.soTien()) != 0 || phieuThu.getPhuongThuc() != phuongThuc
+                    || phieuThu.getNguoiThu() != auth.idNhanVien()) {
                 return KetQua.failure("PAYMENT_REQUEST_CONFLICT", "Mã giao dịch đã được sử dụng cho một khoản thu khác.");
             }
             BigDecimal remaining = hoaDon.getSoTienBenhNhanChiTra().subtract(hoaDon.getDaThanhToan()).max(BigDecimal.ZERO);
-            return KetQua.success(new RecordThanhToanBienNhan(receipt.getId(), hoaDon.getId(), receipt.getSoTien(),
+            return KetQua.success(new RecordThanhToanBienNhan(phieuThu.getId(), hoaDon.getId(), phieuThu.getSoTien(),
                     hoaDon.getDaThanhToan(), remaining, hoaDon.getTrangThai(),
-                    remaining.signum() > 0 ? TrangThaiCongNo.DANG_NO : TrangThaiCongNo.DA_TAT_TOAN, receipt.getNgayThu()));
+                    remaining.signum() > 0 ? TrangThaiCongNo.DANG_NO : TrangThaiCongNo.DA_TAT_TOAN, phieuThu.getNgayThu()));
         }
 
         // 4. Kiểm tra trạng thái hóa đơn
@@ -117,56 +117,56 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
             return KetQua.failure("ALREADY_PAID", "Hóa đơn đã được thanh toán toàn bộ trước đó.");
         }
 
-        BigDecimal remainingBefore = hoaDon.getSoTienBenhNhanChiTra().subtract(hoaDon.getDaThanhToan());
-        if (command.amount().compareTo(remainingBefore) > 0) {
+        BigDecimal conLaiTruoc = hoaDon.getSoTienBenhNhanChiTra().subtract(hoaDon.getDaThanhToan());
+        if (command.soTien().compareTo(conLaiTruoc) > 0) {
             return KetQua.failure("OVERPAYMENT",
                     String.format("Số tiền thanh toán (%s) vượt quá số tiền còn nợ (%s).",
-                            command.amount().toPlainString(), remainingBefore.toPlainString()));
+                            command.soTien().toPlainString(), conLaiTruoc.toPlainString()));
         }
 
-        BigDecimal receiptTotal = recordedReceipts.stream().map(PhieuThu::getSoTien)
+        BigDecimal tongPhieuThu = daGhiNhanCacPhieuThu.stream().map(PhieuThu::getSoTien)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal refundTotal = invoiceRepository.getPhieuHoanTraByHoaDon(command.invoiceId()).stream()
+        BigDecimal tongHoanTra = hoaDonKhoLuuTruThanhVien2.getPhieuHoanTraByHoaDon(command.idHoaDon()).stream()
                 .map(vn.clinicmanagement.domain.billing.PhieuHoanTra::getSoTien)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (receiptTotal.subtract(refundTotal).compareTo(hoaDon.getDaThanhToan()) != 0) {
+        if (tongPhieuThu.subtract(tongHoanTra).compareTo(hoaDon.getDaThanhToan()) != 0) {
             return KetQua.failure("BILLING_BALANCE_MISMATCH", "Số đã thu chưa khớp lịch sử phiếu thu. Vui lòng đối soát trước khi thu tiếp.");
         }
-        String notes = command.notes() != null ? command.notes() : "";
+        String cacGhiChu = command.ghiChu() != null ? command.ghiChu() : "";
 
         // 5. Ghi nhận thanh toán vào domain aggregate
-        hoaDon.recordPayment(command.amount(), method, auth.employeeId(), notes);
+        hoaDon.recordPayment(command.soTien(), phuongThuc, auth.idNhanVien(), cacGhiChu);
 
         // Serialize all charge/payment writes through the invoice version before inserting cash records.
-        hoaDon.markAsUpdated(auth.employeeId());
-        invoiceRepository.save(hoaDon);
-        List<PhieuThu> receipts = hoaDon.getPhieuThus();
-        PhieuThu latestReceipt = receipts.get(receipts.size() - 1);
-        latestReceipt.setRequestId(command.requestId());
-        latestReceipt.setCreatedBy(auth.employeeId());
-        invoiceRepository.savePhieuThu(latestReceipt);
+        hoaDon.markAsUpdated(auth.idNhanVien());
+        hoaDonKhoLuuTruThanhVien2.save(hoaDon);
+        List<PhieuThu> cacPhieuThu = hoaDon.getPhieuThus();
+        PhieuThu moiNhatPhieuThu = cacPhieuThu.get(cacPhieuThu.size() - 1);
+        moiNhatPhieuThu.setRequestId(command.idYeuCau());
+        moiNhatPhieuThu.setCreatedBy(auth.idNhanVien());
+        hoaDonKhoLuuTruThanhVien2.savePhieuThu(moiNhatPhieuThu);
 
-        BigDecimal remainingAfter = hoaDon.getSoTienBenhNhanChiTra().subtract(hoaDon.getDaThanhToan()).max(BigDecimal.ZERO);
-        TrangThaiCongNo debtStatus = vn.clinicmanagement.application.billing.ClsVienPhiDongBo.synchronizeDebt(
-                invoiceRepository, hoaDon, auth.employeeId(), command.debtDueDate());
+        BigDecimal conLaiSau = hoaDon.getSoTienBenhNhanChiTra().subtract(hoaDon.getDaThanhToan()).max(BigDecimal.ZERO);
+        TrangThaiCongNo trangThaiCongNo = vn.clinicmanagement.application.billing.sync.ClsVienPhiDongBo.synchronizeDebt(
+                hoaDonKhoLuuTruThanhVien2, hoaDon, auth.idNhanVien(), command.ngayDenHanNo());
 
         // 7. Ghi nhật ký kiểm toán
-        HandlerKiemToanHoTro.appendByOutcome(auditWritePort, command.auditActorContext(),
-                KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED, KiemToanTaiNguyenLoai.INVOICE, command.invoiceId(),
+        HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
+                KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED, KiemToanTaiNguyenLoai.INVOICE, command.idHoaDon(),
                 KiemToanKetQua.SUCCESS, null);
 
-        int receiptId = latestReceipt != null && latestReceipt.getId() != null ? latestReceipt.getId() : 0;
-        RecordThanhToanBienNhan receipt = new RecordThanhToanBienNhan(
-                receiptId,
-                command.invoiceId(),
-                command.amount(),
+        int maPhieuThu = moiNhatPhieuThu != null && moiNhatPhieuThu.getId() != null ? moiNhatPhieuThu.getId() : 0;
+        RecordThanhToanBienNhan phieuThu = new RecordThanhToanBienNhan(
+                maPhieuThu,
+                command.idHoaDon(),
+                command.soTien(),
                 hoaDon.getDaThanhToan(),
-                remainingAfter,
+                conLaiSau,
                 hoaDon.getTrangThai(),
-                debtStatus,
-                latestReceipt != null ? latestReceipt.getNgayThu() : LocalDateTime.now()
+                trangThaiCongNo,
+                moiNhatPhieuThu != null ? moiNhatPhieuThu.getNgayThu() : LocalDateTime.now()
         );
 
-        return KetQua.success(receipt);
+        return KetQua.success(phieuThu);
     }
 }

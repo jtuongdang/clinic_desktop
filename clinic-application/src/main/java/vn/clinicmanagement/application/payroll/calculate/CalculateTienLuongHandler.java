@@ -1,11 +1,11 @@
 package vn.clinicmanagement.application.payroll.calculate;
 
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.payroll.TienLuongRepository;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.payroll.ports.TienLuongRepository;
 
 import vn.clinicmanagement.application.common.CommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
@@ -18,82 +18,89 @@ import java.util.Objects;
 public final class CalculateTienLuongHandler
         implements CommandHandler<CalculateTienLuongCommand, CalculateTienLuongBienNhan> {
 
-    private final TienLuongRepository payrollRepository;
-    private final KiemToanWriteConnection auditWritePort;
+    // Cong truy cap va luu du lieu bang luong.
+    private final TienLuongRepository bangLuongKhoLuuTru;
 
+    // Cong ghi nhat ky kiem toan sau khi luu bang luong.
+    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+
+    // Tao handler khong bat buoc ghi nhat ky kiem toan.
     public CalculateTienLuongHandler(TienLuongRepository payrollRepository) {
         this(payrollRepository, null);
     }
 
+    // Tao handler voi cong luu bang luong va cong kiem toan tuy chon.
     public CalculateTienLuongHandler(TienLuongRepository payrollRepository, KiemToanWriteConnection auditWritePort) {
-        this.payrollRepository = Objects.requireNonNull(payrollRepository, "payrollRepository");
-        this.auditWritePort = auditWritePort;
+        this.bangLuongKhoLuuTru = Objects.requireNonNull(payrollRepository, "payrollRepository");
+        this.congGhiKiemToanThanhVien = auditWritePort;
     }
 
+    // Kiem tra du lieu, tinh thuc linh, luu bang luong va ghi kiem toan neu co.
     @Override
     public KetQua<CalculateTienLuongBienNhan> handle(CalculateTienLuongCommand command) {
         if (command == null) {
             return KetQua.failure("VALIDATION_ERROR", "Lệnh tính lương không được để trống.");
         }
-        if (command.periodId() <= 0 || command.employeeId() <= 0) {
+        if (command.idKyLuong() <= 0 || command.idNhanVien() <= 0) {
             return KetQua.failure("INVALID_PAYROLL_ID", "Mã kỳ lương và mã nhân viên phải lớn hơn 0.");
         }
-        if (!isNonNegative(command.baseSalary())
-                || !isNonNegative(command.salaryCoefficient())
-                || !isNonNegative(command.totalAllowances())
-                || !isNonNegative(command.totalExaminationFees())
-                || !isNonNegative(command.totalDeductions())) {
+        if (!isNonNegative(command.luongCoBan())
+                || !isNonNegative(command.heSoLuong())
+                || !isNonNegative(command.tongPhuCap())
+                || !isNonNegative(command.tongPhiKham())
+                || !isNonNegative(command.tongKhoanTru())) {
             return KetQua.failure("INVALID_PAYROLL_AMOUNT", "Các thành phần lương phải được cung cấp và không âm.");
         }
 
-        KyLuong period = payrollRepository.findPeriodById(command.periodId()).orElse(null);
-        if (period == null) {
+        KyLuong ky2 = bangLuongKhoLuuTru.layKyLuongTheoMa(command.idKyLuong()).orElse(null);
+        if (ky2 == null) {
             return KetQua.failure("PAYROLL_PERIOD_NOT_FOUND", "Không tìm thấy kỳ lương.");
         }
-        if (period.isDaChot()) {
+        if (ky2.isDaChot()) {
             return KetQua.failure("PAYROLL_PERIOD_LOCKED", "Không thể tính lương cho kỳ đã chốt.");
         }
 
-        BigDecimal netSalary = command.baseSalary()
-                .multiply(command.salaryCoefficient())
-                .add(command.totalAllowances())
-                .add(command.totalExaminationFees())
-                .subtract(command.totalDeductions());
+        BigDecimal thucLinhLuong = command.luongCoBan()
+                .multiply(command.heSoLuong())
+                .add(command.tongPhuCap())
+                .add(command.tongPhiKham())
+                .subtract(command.tongKhoanTru());
 
-        BangLuong payroll = new BangLuong();
-        payroll.setMaKyLuong(command.periodId());
-        payroll.setMaNhanVien(command.employeeId());
-        payroll.setLuongCoBan(command.baseSalary());
-        payroll.setHeSoLuong(command.salaryCoefficient());
-        payroll.setTongPhuCap(command.totalAllowances());
-        payroll.setTongThuLaoKham(command.totalExaminationFees());
-        payroll.setTongKhauTru(command.totalDeductions());
-        payroll.setThucLinh(netSalary);
+        BangLuong bangLuong = new BangLuong();
+        bangLuong.setMaKyLuong(command.idKyLuong());
+        bangLuong.setMaNhanVien(command.idNhanVien());
+        bangLuong.setLuongCoBan(command.luongCoBan());
+        bangLuong.setHeSoLuong(command.heSoLuong());
+        bangLuong.setTongPhuCap(command.tongPhuCap());
+        bangLuong.setTongThuLaoKham(command.tongPhiKham());
+        bangLuong.setTongKhauTru(command.tongKhoanTru());
+        bangLuong.setThucLinh(thucLinhLuong);
 
-        BangLuong saved = payrollRepository.savePayroll(payroll);
-        if (saved == null) {
+        BangLuong daLuu = bangLuongKhoLuuTru.luuBangLuong(bangLuong);
+        if (daLuu == null) {
             return KetQua.failure("PAYROLL_SAVE_FAILED", "Không thể lưu bảng lương.");
         }
-        if (auditWritePort != null) {
-            HeThongKiemToanNhapLieu entry = new HeThongKiemToanNhapLieu(
-                    command.employeeId(), 1, "HR", 1, 1,
+        if (congGhiKiemToanThanhVien != null) {
+            HeThongKiemToanNhapLieu banGhi = new HeThongKiemToanNhapLieu(
+                    command.idNhanVien(), 1, "HR", 1, 1,
                     KiemToanHanhDongMa.USER_UPDATED, KiemToanTaiNguyenLoai.EMPLOYEE,
-                    saved.getId(), KiemToanKetQua.SUCCESS, null,
+                    daLuu.getId(), KiemToanKetQua.SUCCESS, null,
                     java.time.Instant.now(), "DESKTOP", java.util.UUID.randomUUID());
-            auditWritePort.appendIndependently(entry);
+            congGhiKiemToanThanhVien.ghiDocLap(banGhi);
         }
         return KetQua.success(new CalculateTienLuongBienNhan(
-                saved.getId() != null ? saved.getId() : 0,
-                saved.getMaKyLuong(),
-                saved.getMaNhanVien(),
-                saved.getLuongCoBan(),
-                saved.getHeSoLuong(),
-                saved.getTongPhuCap(),
-                saved.getTongThuLaoKham(),
-                saved.getTongKhauTru(),
-                saved.getThucLinh()));
+                daLuu.getId() != null ? daLuu.getId() : 0,
+                daLuu.getMaKyLuong(),
+                daLuu.getMaNhanVien(),
+                daLuu.getLuongCoBan(),
+                daLuu.getHeSoLuong(),
+                daLuu.getTongPhuCap(),
+                daLuu.getTongThuLaoKham(),
+                daLuu.getTongKhauTru(),
+                daLuu.getThucLinh()));
     }
 
+    // Kiem tra so tien co gia tri va khong nho hon khong.
     private boolean isNonNegative(BigDecimal amount) {
         return amount != null && amount.compareTo(BigDecimal.ZERO) >= 0;
     }

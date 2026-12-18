@@ -32,58 +32,58 @@ class TienTest {
 
     @Test
     void addsSubtractsAndMultipliesAmountsWhilePreservingCurrency() {
-        Tien first = new Tien(new BigDecimal("100.25"), "vNd");
-        Tien second = new Tien(new BigDecimal("20.10"), null);
+        Tien dauTien = new Tien(new BigDecimal("100.25"), "vNd");
+        Tien thuHai = new Tien(new BigDecimal("20.10"), null);
 
-        assertEquals(new Tien(new BigDecimal("120.35")), first.add(second));
-        assertEquals(new Tien(new BigDecimal("80.15")), first.subtract(second));
+        assertEquals(new Tien(new BigDecimal("120.35")), dauTien.add(thuHai));
+        assertEquals(new Tien(new BigDecimal("80.15")), dauTien.subtract(thuHai));
         assertEquals(new Tien(new BigDecimal("200.50")),
-                first.multiply(new BigDecimal("2")));
+                dauTien.multiply(new BigDecimal("2")));
         assertEquals(new Tien(new BigDecimal("0.33")),
                 new Tien(new BigDecimal("1.00")).multiply(new BigDecimal("0.33")));
     }
 
     @Test
     void arithmeticPreservesTwoDecimalPlacesAndHalfUpRounding() {
-        Tien rounded = new Tien(new BigDecimal("1.005"));
+        Tien daLamTron = new Tien(new BigDecimal("1.005"));
 
-        assertEquals(new BigDecimal("2.02"), rounded.add(rounded).getAmount());
-        assertEquals(new BigDecimal("0.00"), rounded.subtract(rounded).getAmount());
-        assertEquals(new BigDecimal("0.51"), rounded.multiply(new BigDecimal("0.5")).getAmount());
-        assertEquals(new BigDecimal("-0.51"), rounded.multiply(new BigDecimal("-0.5")).getAmount());
+        assertEquals(new BigDecimal("2.02"), daLamTron.add(daLamTron).getAmount());
+        assertEquals(new BigDecimal("0.00"), daLamTron.subtract(daLamTron).getAmount());
+        assertEquals(new BigDecimal("0.51"), daLamTron.multiply(new BigDecimal("0.5")).getAmount());
+        assertEquals(new BigDecimal("-0.51"), daLamTron.multiply(new BigDecimal("-0.5")).getAmount());
     }
 
     @Test
     void comparesAmountsInTheSameCurrency() {
-        Tien lower = Tien.of(10);
-        Tien higher = Tien.of(20);
+        Tien duoi = Tien.of(10);
+        Tien caoHon = Tien.of(20);
 
-        assertTrue(higher.isGreaterThan(lower));
-        assertTrue(lower.isLessThan(higher));
-        assertEquals(0, lower.compareTo(new Tien(new BigDecimal("10.00"))));
+        assertTrue(caoHon.isGreaterThan(duoi));
+        assertTrue(duoi.isLessThan(caoHon));
+        assertEquals(0, duoi.compareTo(new Tien(new BigDecimal("10.00"))));
         assertTrue(Tien.ZERO.isZeroOrNegative());
         assertTrue(Tien.of(-1).isZeroOrNegative());
-        assertFalse(higher.isZeroOrNegative());
+        assertFalse(caoHon.isZeroOrNegative());
     }
 
     @Test
     void canonicalizesVndCaseVariantsForComparisonEqualityAndHashing() {
         Tien expected = Tien.of(10);
 
-        for (String currency : new String[]{"VND", "VNd", "VnD", "Vnd", "vND", "vNd", "vnD", "vnd"}) {
-            Tien actual = new Tien(new BigDecimal("10.00"), currency);
+        for (String tienTe : new String[]{"VND", "VNd", "VnD", "Vnd", "vND", "vNd", "vnD", "vnd"}) {
+            Tien thucTe = new Tien(new BigDecimal("10.00"), tienTe);
 
-            assertEquals(Tien.CURRENCY_VND, actual.getCurrency());
-            assertEquals(0, actual.compareTo(expected));
-            assertEquals(expected, actual);
-            assertEquals(expected.hashCode(), actual.hashCode());
+            assertEquals(Tien.CURRENCY_VND, thucTe.getCurrency());
+            assertEquals(0, thucTe.compareTo(expected));
+            assertEquals(expected, thucTe);
+            assertEquals(expected.hashCode(), thucTe.hashCode());
         }
     }
 
     @Test
     void rejectsExplicitUnsupportedCurrencyCodesAtConstruction() {
-        for (String currency : new String[]{"USD", "usd", "EUR", "eur", "JPY", "XYZ", "", " ", " VND", "VND "}) {
-            assertThrows(IllegalArgumentException.class, () -> new Tien(BigDecimal.ONE, currency), currency);
+        for (String tienTe : new String[]{"USD", "usd", "EUR", "eur", "JPY", "XYZ", "", " ", " VND", "VND "}) {
+            assertThrows(IllegalArgumentException.class, () -> new Tien(BigDecimal.ONE, tienTe), tienTe);
         }
     }
 
@@ -103,13 +103,13 @@ class TienTest {
 
     @Test
     void equalValuesHaveEqualHashesAndDifferentValuesAreNotEqual() {
-        Tien first = new Tien(new BigDecimal("10.0"), "VND");
-        Tien equivalent = new Tien(new BigDecimal("10.00"), "VND");
+        Tien dauTien = new Tien(new BigDecimal("10.0"), "VND");
+        Tien tuongDuong = new Tien(new BigDecimal("10.00"), "VND");
 
-        assertEquals(first, equivalent);
-        assertEquals(first.hashCode(), equivalent.hashCode());
-        assertNotEquals(first, new Tien(new BigDecimal("10.01"), "VND"));
-        assertNotEquals(first, null);
-        assertNotEquals(first, "10.00 VND");
+        assertEquals(dauTien, tuongDuong);
+        assertEquals(dauTien.hashCode(), tuongDuong.hashCode());
+        assertNotEquals(dauTien, new Tien(new BigDecimal("10.01"), "VND"));
+        assertNotEquals(dauTien, null);
+        assertNotEquals(dauTien, "10.00 VND");
     }
 }

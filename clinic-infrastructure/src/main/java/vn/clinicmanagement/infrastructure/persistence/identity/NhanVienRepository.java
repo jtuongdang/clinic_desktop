@@ -1,6 +1,6 @@
 package vn.clinicmanagement.infrastructure.persistence.identity;
 
-import vn.clinicmanagement.application.auth.TaiKhoanDangNhapGioiHanTanSuatLuuTru;
+import vn.clinicmanagement.application.auth.ports.TaiKhoanDangNhapGioiHanTanSuatLuuTru;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
 import vn.clinicmanagement.domain.identity.VaiTro;
@@ -27,49 +27,49 @@ import java.util.Locale;
 
 /** Cài đặt repository nhân viên trên SQL Server. */
 public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDangNhapGioiHanTanSuatLuuTru {
-    private static final String SELECT_COLUMNS = "SELECT id, maNhanVien, ho, ten, soDienThoai, email, diaChi, "
+    private static final String CAC_COT_CHON = "SELECT id, maNhanVien, ho, ten, soDienThoai, email, diaChi, "
             + "gioiTinh, ngaySinh, maChucVu, username, passwordHash, hoatDong, dangNhapCuoi, "
             + "chungChiHanhNghe, ngayVaoLam, ngayNghiViec, lyDoNghiViec, luongCoBan, heSoLuong, phuCap, "
             + "version, createdAt, createdBy, updatedAt, updatedBy, isDeleted, deletedAt, deletedBy FROM NhanVien";
 
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     public NhanVienRepository(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     @Override
     public Optional<NhanVien> getById(int id) {
-        return queryOne(SELECT_COLUMNS + " WHERE id = ? AND isDeleted = 0", ps -> ps.setInt(1, id));
+        return queryOne(CAC_COT_CHON + " WHERE id = ? AND isDeleted = 0", ps -> ps.setInt(1, id));
     }
 
     @Override
     public Optional<NhanVien> getByUsername(String username) {
         if (username == null || username.isBlank()) return Optional.empty();
-        return queryOne(SELECT_COLUMNS + " WHERE LOWER(username) = LOWER(?) AND isDeleted = 0",
+        return queryOne(CAC_COT_CHON + " WHERE LOWER(username) = LOWER(?) AND isDeleted = 0",
                 ps -> ps.setString(1, username.trim()));
     }
 
     @Override
     public List<NhanVien> getAll() {
-        return queryMany(SELECT_COLUMNS + " WHERE isDeleted = 0 ORDER BY id", ps -> {});
+        return queryMany(CAC_COT_CHON + " WHERE isDeleted = 0 ORDER BY id", ps -> {});
     }
 
     @Override
     public PhanTrangKetQua<NhanVien> getPaged(int pageIndex, int pageSize, ITieuChuan<NhanVien> specification) {
-        int safePage = Math.max(1, pageIndex);
-        int safeSize = Math.max(1, Math.min(pageSize, 500));
+        int hopLeTuoiBenhNhan = Math.max(1, pageIndex);
+        int kichThuocHopLe = Math.max(1, Math.min(pageSize, 500));
         List<NhanVien> filtered = find(specification);
-        int from = Math.min((safePage - 1) * safeSize, filtered.size());
-        int to = Math.min(from + safeSize, filtered.size());
-        return new PhanTrangKetQua<>(filtered.subList(from, to), filtered.size(), safePage, safeSize);
+        int tu = Math.min((hopLeTuoiBenhNhan - 1) * kichThuocHopLe, filtered.size());
+        int to = Math.min(tu + kichThuocHopLe, filtered.size());
+        return new PhanTrangKetQua<>(filtered.subList(tu, to), filtered.size(), hopLeTuoiBenhNhan, kichThuocHopLe);
     }
 
     @Override
     public List<NhanVien> find(ITieuChuan<NhanVien> specification) {
-        List<NhanVien> employees = getAll();
-        return specification == null ? employees
-                : employees.stream().filter(specification.toPredicate()).toList();
+        List<NhanVien> cacNhanVien = getAll();
+        return specification == null ? cacNhanVien
+                : cacNhanVien.stream().filter(specification.toPredicate()).toList();
     }
 
     @Override
@@ -89,12 +89,12 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 + "ngayNghiViec, lyDoNghiViec, luongCoBan, heSoLuong, phuCap, createdBy) "
                 + "OUTPUT INSERTED.id VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         withConnection(connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                bindEmployee(ps, employee);
-                ps.setObject(21, employee.getCreatedBy(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) throw new IllegalStateException("Không nhận được ID nhân viên sau khi lưu.");
-                    employee.setId(rs.getInt(1));
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+                bindEmployee(lenhTruyVan, employee);
+                lenhTruyVan.setObject(21, employee.getCreatedBy(), Types.INTEGER);
+                try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new IllegalStateException("Không nhận được ID nhân viên sau khi lưu.");
+                    employee.setId(ketQuaTruyVan.getInt(1));
                 }
             }
             return null;
@@ -110,12 +110,12 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 + "phuCap=?, updatedAt=SYSDATETIME(), updatedBy=?, version=version+1 "
                 + "WHERE id=? AND version=? AND isDeleted=0";
         withConnection(connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                bindEmployee(ps, employee);
-                ps.setObject(21, employee.getUpdatedBy(), Types.INTEGER);
-                ps.setInt(22, employee.getId());
-                ps.setLong(23, employee.getVersion() == null ? 0L : employee.getVersion());
-                int changed = ps.executeUpdate();
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+                bindEmployee(lenhTruyVan, employee);
+                lenhTruyVan.setObject(21, employee.getUpdatedBy(), Types.INTEGER);
+                lenhTruyVan.setInt(22, employee.getId());
+                lenhTruyVan.setLong(23, employee.getVersion() == null ? 0L : employee.getVersion());
+                int changed = lenhTruyVan.executeUpdate();
                 if (changed == 0) throw new IllegalStateException("Nhân viên không tồn tại hoặc dữ liệu đã được cập nhật bởi người khác.");
                 employee.setVersion((employee.getVersion() == null ? 0L : employee.getVersion()) + 1);
                 employee.setUpdatedAt(LocalDateTime.now());
@@ -130,11 +130,11 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
         withConnection(connection -> {
             String sql = "UPDATE NhanVien SET isDeleted=1, deletedAt=SYSDATETIME(), deletedBy=?, "
                     + "version=version+1 WHERE id=? AND version=? AND isDeleted=0";
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setObject(1, employee.getDeletedBy(), Types.INTEGER);
-                ps.setInt(2, employee.getId());
-                ps.setLong(3, employee.getVersion() == null ? 0L : employee.getVersion());
-                int changed = ps.executeUpdate();
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(sql)) {
+                lenhTruyVan.setObject(1, employee.getDeletedBy(), Types.INTEGER);
+                lenhTruyVan.setInt(2, employee.getId());
+                lenhTruyVan.setLong(3, employee.getVersion() == null ? 0L : employee.getVersion());
+                int changed = lenhTruyVan.executeUpdate();
                 if (changed == 0) throw new IllegalStateException("Nhân viên không tồn tại hoặc dữ liệu đã được cập nhật bởi người khác.");
             }
             employee.setVersion((employee.getVersion() == null ? 0L : employee.getVersion()) + 1);
@@ -163,13 +163,13 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
         String sql = "SELECT vt.tenVaiTro FROM NhanVienVaiTro nvt "
                 + "INNER JOIN VaiTro vt ON vt.id=nvt.maVaiTro "
                 + "WHERE nvt.maNhanVien=? AND nvt.isDeleted=0 AND vt.isDeleted=0 ORDER BY vt.id";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, employeeId);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<String> roles = new ArrayList<>();
-                while (rs.next()) roles.add(rs.getString(1));
-                return roles;
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, employeeId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                List<String> cacVaiTro = new ArrayList<>();
+                while (ketQuaTruyVan.next()) cacVaiTro.add(ketQuaTruyVan.getString(1));
+                return cacVaiTro;
             }
         } catch (SQLException ex) {
             throw persistenceFailure(ex);
@@ -184,26 +184,26 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 + "INNER JOIN VaiTro vt ON vt.id=nvt.maVaiTro "
                 + "WHERE nv.id=? AND nv.hoatDong=1 AND nv.isDeleted=0 "
                 + "AND nvt.isDeleted=0 AND vt.isDeleted=0 ORDER BY vt.id";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, employeeId);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<VaiTro> roles = new ArrayList<>();
-                while (rs.next()) {
-                    VaiTro role = new VaiTro();
-                    role.setId(rs.getInt("id"));
-                    role.setTenVaiTro(rs.getString("tenVaiTro"));
-                    role.setVersion(rs.getLong("version"));
-                    role.setCreatedAt(localDateTime(rs, "createdAt"));
-                    role.setCreatedBy((Integer) rs.getObject("createdBy"));
-                    role.setUpdatedAt(localDateTime(rs, "updatedAt"));
-                    role.setUpdatedBy((Integer) rs.getObject("updatedBy"));
-                    role.setDeleted(rs.getBoolean("isDeleted"));
-                    role.setDeletedAt(localDateTime(rs, "deletedAt"));
-                    role.setDeletedBy((Integer) rs.getObject("deletedBy"));
-                    roles.add(role);
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, employeeId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                List<VaiTro> cacVaiTro = new ArrayList<>();
+                while (ketQuaTruyVan.next()) {
+                    VaiTro vaiTro = new VaiTro();
+                    vaiTro.setId(ketQuaTruyVan.getInt("id"));
+                    vaiTro.setTenVaiTro(ketQuaTruyVan.getString("tenVaiTro"));
+                    vaiTro.setVersion(ketQuaTruyVan.getLong("version"));
+                    vaiTro.setCreatedAt(localDateTime(ketQuaTruyVan, "createdAt"));
+                    vaiTro.setCreatedBy((Integer) ketQuaTruyVan.getObject("createdBy"));
+                    vaiTro.setUpdatedAt(localDateTime(ketQuaTruyVan, "updatedAt"));
+                    vaiTro.setUpdatedBy((Integer) ketQuaTruyVan.getObject("updatedBy"));
+                    vaiTro.setDeleted(ketQuaTruyVan.getBoolean("isDeleted"));
+                    vaiTro.setDeletedAt(localDateTime(ketQuaTruyVan, "deletedAt"));
+                    vaiTro.setDeletedBy((Integer) ketQuaTruyVan.getObject("deletedBy"));
+                    cacVaiTro.add(vaiTro);
                 }
-                return roles;
+                return cacVaiTro;
             }
         } catch (SQLException ex) {
             throw persistenceFailure(ex);
@@ -223,16 +223,16 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 + "AND pq.isDeleted=0 AND cs.hoatDong=1 AND cs.isDeleted=0 "
                 + "AND nk.isDeleted=0 AND k.hoatDong=1 AND k.isDeleted=0 "
                 + "ORDER BY maCoSo, maKhoa";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, employeeId);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<NhanVienWorkPhamVi> scopes = new ArrayList<>();
-                while (rs.next()) {
-                    scopes.add(new NhanVienWorkPhamVi(rs.getInt("maCoSo"), rs.getString("tenCoSo"),
-                            rs.getInt("maKhoa"), rs.getString("tenKhoa")));
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, employeeId);
+            try (ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                List<NhanVienWorkPhamVi> cacPhamVi = new ArrayList<>();
+                while (ketQuaTruyVan.next()) {
+                    cacPhamVi.add(new NhanVienWorkPhamVi(ketQuaTruyVan.getInt("maCoSo"), ketQuaTruyVan.getString("tenCoSo"),
+                            ketQuaTruyVan.getInt("maKhoa"), ketQuaTruyVan.getString("tenKhoa")));
                 }
-                return scopes;
+                return cacPhamVi;
             }
         } catch (SQLException ex) {
             throw persistenceFailure(ex);
@@ -243,38 +243,38 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
     public void recordSuccessfulLogin(int employeeId, LocalDateTime loginAt) {
         if (employeeId <= 0) throw new IllegalArgumentException("Mã nhân viên không hợp lệ.");
         if (loginAt == null) throw new IllegalArgumentException("Thời điểm đăng nhập không được để trống.");
-        if (!connections.isTransactionActive()) {
+        if (!nguonKetNoiThanhVien.isTransactionActive()) {
             throw new IllegalStateException("Cập nhật thời điểm đăng nhập yêu cầu giao dịch đang hoạt động.");
         }
         withConnection(connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(
+            try (PreparedStatement lenhTruyVan = connection.prepareStatement(
                     "UPDATE NhanVien SET dangNhapCuoi=? WHERE id=? AND hoatDong=1 AND isDeleted=0")) {
-                ps.setTimestamp(1, Timestamp.valueOf(loginAt));
-                ps.setInt(2, employeeId);
-                if (ps.executeUpdate() != 1) throw new IllegalStateException("Tài khoản không còn hoạt động.");
+                lenhTruyVan.setTimestamp(1, Timestamp.valueOf(loginAt));
+                lenhTruyVan.setInt(2, employeeId);
+                if (lenhTruyVan.executeUpdate() != 1) throw new IllegalStateException("Tài khoản không còn hoạt động.");
             }
             return null;
         });
     }
 
     @Override
-    public Optional<TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot> lockForUpdate(int employeeId) {
+    public Optional<TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot> khoaTaiKhoanDeCapNhat(int employeeId) {
         requireActiveTransaction();
         String sql = "SELECT SYSUTCDATETIME() AS databaseNow, loginFailureWindowStartedAt, "
                 + "loginFailureCount, loginLastFailureAt, loginDelaySeconds, loginNextAllowedAt "
                 + "FROM dbo.NhanVien WITH (UPDLOCK, HOLDLOCK) WHERE id=?";
-        try (JdbcConnectionProvider.Lease lease = connections.acquire();
-             PreparedStatement statement = lease.connection().prepareStatement(sql)) {
-            statement.setInt(1, employeeId);
-            try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) return Optional.empty();
+        try (JdbcConnectionProvider.Lease phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             PreparedStatement cauLenh = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            cauLenh.setInt(1, employeeId);
+            try (ResultSet ketQua = cauLenh.executeQuery()) {
+                if (!ketQua.next()) return Optional.empty();
                 return Optional.of(new TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot(
-                        localDateTime(result, "databaseNow"),
-                        localDateTime(result, "loginFailureWindowStartedAt"),
-                        result.getInt("loginFailureCount"),
-                        localDateTime(result, "loginLastFailureAt"),
-                        result.getInt("loginDelaySeconds"),
-                        localDateTime(result, "loginNextAllowedAt")));
+                        localDateTime(ketQua, "databaseNow"),
+                        localDateTime(ketQua, "loginFailureWindowStartedAt"),
+                        ketQua.getInt("loginFailureCount"),
+                        localDateTime(ketQua, "loginLastFailureAt"),
+                        ketQua.getInt("loginDelaySeconds"),
+                        localDateTime(ketQua, "loginNextAllowedAt")));
             }
         } catch (SQLException ex) {
             throw persistenceFailure(ex);
@@ -282,7 +282,7 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
     }
 
     @Override
-    public void recordFailure(
+    public void ghiNhanDangNhapThatBai(
             int employeeId, LocalDateTime windowStartedAt, int failureCount, int delaySeconds) {
         requireActiveTransaction();
         if (employeeId <= 0 || windowStartedAt == null || failureCount < 1
@@ -295,49 +295,49 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
                 + "ELSE DATEADD(SECOND, ?, SYSUTCDATETIME()) END "
                 + "WHERE id=? AND hoatDong=1 AND isDeleted=0";
         withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setObject(1, windowStartedAt);
-                statement.setInt(2, failureCount);
-                statement.setInt(3, delaySeconds);
-                statement.setInt(4, delaySeconds);
-                statement.setInt(5, delaySeconds);
-                statement.setInt(6, employeeId);
-                requireSingleThrottleUpdate(statement.executeUpdate());
+            try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+                cauLenh.setObject(1, windowStartedAt);
+                cauLenh.setInt(2, failureCount);
+                cauLenh.setInt(3, delaySeconds);
+                cauLenh.setInt(4, delaySeconds);
+                cauLenh.setInt(5, delaySeconds);
+                cauLenh.setInt(6, employeeId);
+                requireSingleThrottleUpdate(cauLenh.executeUpdate());
             }
             return null;
         });
     }
 
     @Override
-    public void reset(int employeeId) {
+    public void datLaiTrangThaiDangNhap(int employeeId) {
         requireActiveTransaction();
         if (employeeId <= 0) throw new IllegalArgumentException("Employee ID must be positive.");
         String sql = "UPDATE dbo.NhanVien SET loginFailureWindowStartedAt=NULL, loginFailureCount=0, "
                 + "loginLastFailureAt=NULL, loginDelaySeconds=0, loginNextAllowedAt=NULL "
                 + "WHERE id=? AND hoatDong=1 AND isDeleted=0";
         withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setInt(1, employeeId);
-                requireSingleThrottleUpdate(statement.executeUpdate());
+            try (PreparedStatement cauLenh = connection.prepareStatement(sql)) {
+                cauLenh.setInt(1, employeeId);
+                requireSingleThrottleUpdate(cauLenh.executeUpdate());
             }
             return null;
         });
     }
 
     private Optional<NhanVien> queryOne(String sql, SqlBinder binder) {
-        return JdbcTemplateHoTro.queryOne(connections, sql, binder::bind, NhanVienRepository::mapEmployee, "Lỗi truy cập dữ liệu nhân viên.");
+        return JdbcTemplateHoTro.queryOne(nguonKetNoiThanhVien, sql, binder::bind, NhanVienRepository::mapEmployee, "Lỗi truy cập dữ liệu nhân viên.");
     }
 
     private List<NhanVien> queryMany(String sql, SqlBinder binder) {
-        return JdbcTemplateHoTro.queryList(connections, sql, binder::bind, NhanVienRepository::mapEmployee, "Lỗi truy cập dữ liệu nhân viên.");
+        return JdbcTemplateHoTro.queryList(nguonKetNoiThanhVien, sql, binder::bind, NhanVienRepository::mapEmployee, "Lỗi truy cập dữ liệu nhân viên.");
     }
 
     private <T> T withConnection(SqlWork<T> work) {
-        return JdbcTemplateHoTro.withConnection(connections, work::execute, "Lỗi truy cập dữ liệu nhân viên.");
+        return JdbcTemplateHoTro.withConnection(nguonKetNoiThanhVien, work::execute, "Lỗi truy cập dữ liệu nhân viên.");
     }
 
     private void requireActiveTransaction() {
-        if (!connections.isTransactionActive()) {
+        if (!nguonKetNoiThanhVien.isTransactionActive()) {
             throw new IllegalStateException("Account login throttle changes require an active transaction.");
         }
     }
@@ -354,41 +354,41 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
     }
 
     private static NhanVien mapEmployee(ResultSet rs) throws SQLException {
-        NhanVien employee = new NhanVien();
-        employee.setId(rs.getInt("id"));
-        employee.setMaNhanVien(rs.getString("maNhanVien"));
-        employee.setHo(rs.getString("ho"));
-        employee.setTen(rs.getString("ten"));
-        employee.setSoDienThoai(rs.getString("soDienThoai"));
-        employee.setEmail(rs.getString("email"));
-        employee.setDiaChi(rs.getString("diaChi"));
-        String gender = rs.getString("gioiTinh");
-        if (gender != null) {
-            try { employee.setGioiTinh(GioiTinh.valueOf(gender.trim().toUpperCase(Locale.ROOT))); }
-            catch (IllegalArgumentException ignored) { employee.setGioiTinh(GioiTinh.O); }
+        NhanVien nhanVien = new NhanVien();
+        nhanVien.setId(rs.getInt("id"));
+        nhanVien.setMaNhanVien(rs.getString("maNhanVien"));
+        nhanVien.setHo(rs.getString("ho"));
+        nhanVien.setTen(rs.getString("ten"));
+        nhanVien.setSoDienThoai(rs.getString("soDienThoai"));
+        nhanVien.setEmail(rs.getString("email"));
+        nhanVien.setDiaChi(rs.getString("diaChi"));
+        String gioiTinh2 = rs.getString("gioiTinh");
+        if (gioiTinh2 != null) {
+            try { nhanVien.setGioiTinh(GioiTinh.valueOf(gioiTinh2.trim().toUpperCase(Locale.ROOT))); }
+            catch (IllegalArgumentException ignored) { nhanVien.setGioiTinh(GioiTinh.O); }
         }
-        employee.setNgaySinh(localDate(rs, "ngaySinh"));
-        employee.setMaChucVu((Integer) rs.getObject("maChucVu"));
-        employee.setUsername(rs.getString("username"));
-        employee.setPasswordHash(rs.getString("passwordHash"));
-        employee.setHoatDong(rs.getBoolean("hoatDong"));
-        employee.setDangNhapCuoi(localDateTime(rs, "dangNhapCuoi"));
-        employee.setChungChiHanhNghe(rs.getString("chungChiHanhNghe"));
-        employee.setNgayVaoLam(localDate(rs, "ngayVaoLam"));
-        employee.setNgayNghiViec(localDate(rs, "ngayNghiViec"));
-        employee.setLyDoNghiViec(rs.getString("lyDoNghiViec"));
-        employee.setLuongCoBan(zeroIfNull(rs.getBigDecimal("luongCoBan")));
-        employee.setHeSoLuong(zeroIfNull(rs.getBigDecimal("heSoLuong")));
-        employee.setPhuCap(zeroIfNull(rs.getBigDecimal("phuCap")));
-        employee.setVersion(rs.getLong("version"));
-        employee.setCreatedAt(localDateTime(rs, "createdAt"));
-        employee.setCreatedBy((Integer) rs.getObject("createdBy"));
-        employee.setUpdatedAt(localDateTime(rs, "updatedAt"));
-        employee.setUpdatedBy((Integer) rs.getObject("updatedBy"));
-        employee.setDeleted(rs.getBoolean("isDeleted"));
-        employee.setDeletedAt(localDateTime(rs, "deletedAt"));
-        employee.setDeletedBy((Integer) rs.getObject("deletedBy"));
-        return employee;
+        nhanVien.setNgaySinh(localDate(rs, "ngaySinh"));
+        nhanVien.setMaChucVu((Integer) rs.getObject("maChucVu"));
+        nhanVien.setUsername(rs.getString("username"));
+        nhanVien.setPasswordHash(rs.getString("passwordHash"));
+        nhanVien.setHoatDong(rs.getBoolean("hoatDong"));
+        nhanVien.setDangNhapCuoi(localDateTime(rs, "dangNhapCuoi"));
+        nhanVien.setChungChiHanhNghe(rs.getString("chungChiHanhNghe"));
+        nhanVien.setNgayVaoLam(localDate(rs, "ngayVaoLam"));
+        nhanVien.setNgayNghiViec(localDate(rs, "ngayNghiViec"));
+        nhanVien.setLyDoNghiViec(rs.getString("lyDoNghiViec"));
+        nhanVien.setLuongCoBan(zeroIfNull(rs.getBigDecimal("luongCoBan")));
+        nhanVien.setHeSoLuong(zeroIfNull(rs.getBigDecimal("heSoLuong")));
+        nhanVien.setPhuCap(zeroIfNull(rs.getBigDecimal("phuCap")));
+        nhanVien.setVersion(rs.getLong("version"));
+        nhanVien.setCreatedAt(localDateTime(rs, "createdAt"));
+        nhanVien.setCreatedBy((Integer) rs.getObject("createdBy"));
+        nhanVien.setUpdatedAt(localDateTime(rs, "updatedAt"));
+        nhanVien.setUpdatedBy((Integer) rs.getObject("updatedBy"));
+        nhanVien.setDeleted(rs.getBoolean("isDeleted"));
+        nhanVien.setDeletedAt(localDateTime(rs, "deletedAt"));
+        nhanVien.setDeletedBy((Integer) rs.getObject("deletedBy"));
+        return nhanVien;
     }
 
     private static void bindEmployee(PreparedStatement ps, NhanVien e) throws SQLException {
@@ -416,13 +416,13 @@ public final class NhanVienRepository implements INhanVienRepository, TaiKhoanDa
     }
 
     private static LocalDate localDate(ResultSet rs, String column) throws SQLException {
-        java.sql.Date value = rs.getDate(column);
-        return value == null ? null : value.toLocalDate();
+        java.sql.Date giaTri = rs.getDate(column);
+        return giaTri == null ? null : giaTri.toLocalDate();
     }
 
     private static LocalDateTime localDateTime(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column);
-        return value == null ? null : value.toLocalDateTime();
+        Timestamp giaTri = rs.getTimestamp(column);
+        return giaTri == null ? null : giaTri.toLocalDateTime();
     }
 
     private static void setDateTime(PreparedStatement ps, int index, LocalDateTime value) throws SQLException {

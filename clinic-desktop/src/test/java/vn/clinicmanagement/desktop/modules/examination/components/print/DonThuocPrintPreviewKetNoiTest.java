@@ -1,11 +1,11 @@
 package vn.clinicmanagement.desktop.modules.examination.components.print;
 
-import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionItem;
+import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.PrescriptionItem;
 
-import vn.clinicmanagement.application.reports.PhieuInLamSangDuLieu.PrescriptionData;
+import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.PrescriptionData;
 
 
-import vn.clinicmanagement.desktop.modules.print.examination.DonThuocPrintPreviewDesktop;
+import vn.clinicmanagement.desktop.modules.print.khambenh.donthuoc.DonThuocXemTruocKhung;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +19,7 @@ class DonThuocPrintPreviewKetNoiTest {
     @Test
     @DisplayName("Binds real dynamic prescription data cleanly")
     void bindsRealDataCleanly() {
-        PrescriptionData sample = new PrescriptionData(
+        PrescriptionData mau = new PrescriptionData(
                 "Nguyễn Văn An",
                 "BN-2026-9999",
                 "1985",
@@ -32,19 +32,19 @@ class DonThuocPrintPreviewKetNoiTest {
                 "BS. CK1 Lê Văn Bình"
         );
 
-        DonThuocPrintPreviewDesktop panel = new DonThuocPrintPreviewDesktop(sample);
-        assertNotNull(panel.getBoundData());
-        assertEquals("Nguyễn Văn An", panel.getBoundData().patientName());
-        assertEquals("BN-2026-9999", panel.getBoundData().patientCode());
-        assertEquals(1, panel.getBoundData().medicines().size());
-        assertEquals("Paracetamol 500mg", panel.getBoundData().medicines().get(0).name());
+        DonThuocXemTruocKhung bangDieuKhien = new DonThuocXemTruocKhung(mau);
+        assertNotNull(bangDieuKhien.getBoundData());
+        assertEquals("Nguyễn Văn An", bangDieuKhien.getBoundData().tenBenhNhan());
+        assertEquals("BN-2026-9999", bangDieuKhien.getBoundData().maBenhNhan());
+        assertEquals(1, bangDieuKhien.getBoundData().thuoc().size());
+        assertEquals("Paracetamol 500mg", bangDieuKhien.getBoundData().thuoc().get(0).ten());
     }
 
     @Test
     @DisplayName("Empty state renders cleanly without NPE")
     void emptyStateRendersSafely() {
-        DonThuocPrintPreviewDesktop panel = new DonThuocPrintPreviewDesktop();
-        assertNull(panel.getBoundData());
-        assertDoesNotThrow(() -> panel.bindData(null));
+        DonThuocXemTruocKhung bangDieuKhien = new DonThuocXemTruocKhung();
+        assertNull(bangDieuKhien.getBoundData());
+        assertDoesNotThrow(() -> bangDieuKhien.bindData(null));
     }
 }

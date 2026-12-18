@@ -42,13 +42,13 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
     private LocalDateTime thoiGianKetThucKham;
     private String lyDoKham = "";
     private Integer maPhongKham;
-    private boolean emrLocked = false;
-    private String emrSignature;
-    private LocalDateTime emrLockedAt;
-    private Integer emrLockedBy;
+    private boolean emrDaKhoa = false;
+    private String emrChuKy;
+    private LocalDateTime emrDaKhoaTai;
+    private Integer emrDaKhoaTheo;
 
     // Tiếp đón & Hàng đợi
-    private String soThuTuDisplay = "";
+    private String soThuTuHienThi = "";
     private LocalDateTime thoiGianTiepNhan = LocalDateTime.now();
     private DoiTuongKham doiTuongKham = DoiTuongKham.THU_PHI;
     private Integer maDichVuKham;             // Dịch vụ khám ban đầu được chọn
@@ -107,25 +107,25 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
 
     /** Hoàn tất (hoặc cập nhật khi chưa khóa EMR) lượt khám với thời điểm xử trí xác định. */
     public void completeExam(LocalDateTime completedAt) {
-        if (emrLocked) {
+        if (emrDaKhoa) {
             throw new EMRDaKhoaNgoaiLe(getId() != null ? getId() : 0);
         }
         if (this.trangThai != TrangThaiLuotKham.DANG_KHAM && this.trangThai != TrangThaiLuotKham.HOAN_THANH) {
             throw new IllegalStateException("Lượt khám không ở trạng thái đang khám.");
         }
-        LocalDateTime effectiveTime = completedAt != null ? completedAt : LocalDateTime.now();
-        validateDispositionTimestamp(effectiveTime);
-        boolean firstCompletion = this.trangThai != TrangThaiLuotKham.HOAN_THANH;
+        LocalDateTime thoiGianHieuLuc = completedAt != null ? completedAt : LocalDateTime.now();
+        validateDispositionTimestamp(thoiGianHieuLuc);
+        boolean dauTienHoanTat = this.trangThai != TrangThaiLuotKham.HOAN_THANH;
         this.trangThai = TrangThaiLuotKham.HOAN_THANH;
-        this.thoiGianKetThucKham = effectiveTime;
-        if (firstCompletion) {
+        this.thoiGianKetThucKham = thoiGianHieuLuc;
+        if (dauTienHoanTat) {
             registerDomainEvent(new LuotKhamDaHoanTatSuKien(getId() != null ? getId() : 0, maBenhNhan, maBacSi != null ? maBacSi : 0));
         }
     }
 
     /** Ghi nhận bệnh nhân bỏ khám: chuyển trạng thái lượt khám sang `DA_HUY` và gắn `HuongXuTri.BO_KHAM`. */
     public void cancelByDropOut(LocalDateTime droppedAt) {
-        if (emrLocked) {
+        if (emrDaKhoa) {
             throw new EMRDaKhoaNgoaiLe(getId() != null ? getId() : 0);
         }
         if (this.trangThai != TrangThaiLuotKham.CHO_KHAM
@@ -134,12 +134,12 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
                 && this.trangThai != TrangThaiLuotKham.HOAN_THANH) {
             throw new IllegalStateException("Không thể ghi nhận bỏ khám ở trạng thái hiện tại.");
         }
-        LocalDateTime effectiveTime = droppedAt != null ? droppedAt : LocalDateTime.now();
-        validateDispositionTimestamp(effectiveTime);
+        LocalDateTime thoiGianHieuLuc = droppedAt != null ? droppedAt : LocalDateTime.now();
+        validateDispositionTimestamp(thoiGianHieuLuc);
         this.trangThai = TrangThaiLuotKham.DA_HUY;
         this.huongXuTri = HuongXuTri.BO_KHAM;
         this.ngayHenTaiKham = null;
-        this.thoiGianKetThucKham = effectiveTime;
+        this.thoiGianKetThucKham = thoiGianHieuLuc;
     }
 
     private void validateDispositionTimestamp(LocalDateTime time) {
@@ -152,7 +152,7 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
     }
 
     public void lockEmr(String signature, int doctorId) {
-        if (emrLocked) {
+        if (emrDaKhoa) {
             throw new EMRDaKhoaNgoaiLe(getId() != null ? getId() : 0);
         }
         if (signature == null || signature.isBlank()) {
@@ -161,15 +161,15 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
         if (doctorId <= 0) {
             throw new IllegalArgumentException("Mã bác sĩ phải là số dương.");
         }
-        this.emrLocked = true;
-        this.emrSignature = signature;
-        this.emrLockedAt = LocalDateTime.now();
-        this.emrLockedBy = doctorId;
+        this.emrDaKhoa = true;
+        this.emrChuKy = signature;
+        this.emrDaKhoaTai = LocalDateTime.now();
+        this.emrDaKhoaTheo = doctorId;
         registerDomainEvent(new EMRDaKhoaSuKien(getId() != null ? getId() : 0, doctorId, signature));
     }
 
     public void reopenEmr(int approverId, String reason) {
-        if (!emrLocked) {
+        if (!emrDaKhoa) {
             throw new IllegalStateException("Hồ sơ bệnh án chưa bị khóa.");
         }
         if (this.trangThai != TrangThaiLuotKham.HOAN_THANH) {
@@ -181,10 +181,10 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Lý do mở khóa bệnh án không được để trống.");
         }
-        this.emrLocked = false;
-        this.emrSignature = null;
-        this.emrLockedAt = null;
-        this.emrLockedBy = null;
+        this.emrDaKhoa = false;
+        this.emrChuKy = null;
+        this.emrDaKhoaTai = null;
+        this.emrDaKhoaTheo = null;
         this.trangThai = TrangThaiLuotKham.DANG_KHAM;
         registerDomainEvent(new vn.clinicmanagement.domain.common.events.EMRDaMoLaiSuKien(
                 getId() != null ? getId() : 0, approverId, reason));
@@ -216,22 +216,22 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
     public void setLyDoKham(String lyDoKham) { this.lyDoKham = lyDoKham; }
     public Integer getMaPhongKham() { return maPhongKham; }
     public void setMaPhongKham(Integer maPhongKham) { this.maPhongKham = maPhongKham; }
-    public boolean isEmrLocked() { return emrLocked; }
-    public void setEmrLocked(boolean emrLocked) { this.emrLocked = emrLocked; }
-    public String getEmrSignature() { return emrSignature; }
-    public LocalDateTime getEmrLockedAt() { return emrLockedAt; }
-    public Integer getEmrLockedBy() { return emrLockedBy; }
+    public boolean isEmrLocked() { return emrDaKhoa; }
+    public void setEmrLocked(boolean emrLocked) { this.emrDaKhoa = emrLocked; }
+    public String getEmrSignature() { return emrChuKy; }
+    public LocalDateTime getEmrLockedAt() { return emrDaKhoaTai; }
+    public Integer getEmrLockedBy() { return emrDaKhoaTheo; }
 
     public void restoreEmrLock(boolean locked, String signature, LocalDateTime lockedAt, Integer lockedBy) {
-        this.emrLocked = locked;
-        this.emrSignature = signature;
-        this.emrLockedAt = lockedAt;
-        this.emrLockedBy = lockedBy;
+        this.emrDaKhoa = locked;
+        this.emrChuKy = signature;
+        this.emrDaKhoaTai = lockedAt;
+        this.emrDaKhoaTheo = lockedBy;
     }
 
 
-    public String getSoThuTuDisplay() { return soThuTuDisplay; }
-    public void setSoThuTuDisplay(String soThuTuDisplay) { this.soThuTuDisplay = soThuTuDisplay; }
+    public String getSoThuTuDisplay() { return soThuTuHienThi; }
+    public void setSoThuTuDisplay(String soThuTuDisplay) { this.soThuTuHienThi = soThuTuDisplay; }
     public LocalDateTime getThoiGianTiepNhan() { return thoiGianTiepNhan; }
     public void setThoiGianTiepNhan(LocalDateTime thoiGianTiepNhan) { this.thoiGianTiepNhan = thoiGianTiepNhan; }
     public DoiTuongKham getDoiTuongKham() { return doiTuongKham; }
@@ -298,23 +298,23 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
     }
 
     public void capNhatBenhAnLamSang(BenhAnLamSang benhAn) {
-        if (emrLocked) {
+        if (emrDaKhoa) {
             throw new EMRDaKhoaNgoaiLe(getId() != null ? getId() : 0);
         }
-        BenhAnLamSang safe = benhAn != null ? benhAn : BenhAnLamSang.EMPTY;
-        this.lyDoKham = safe.lyDoKham() != null ? safe.lyDoKham() : "";
-        this.quaTrinhBenhLy = safe.quaTrinhBenhLy() != null ? safe.quaTrinhBenhLy() : "";
-        this.tienSuBanThan = safe.tienSuBanThan() != null ? safe.tienSuBanThan() : "";
-        this.tienSuGiaDinh = safe.tienSuGiaDinh() != null ? safe.tienSuGiaDinh() : "";
-        this.khamToanThan = safe.khamToanThan() != null ? safe.khamToanThan() : "";
-        this.khamBoPhan = safe.khamBoPhan() != null ? safe.khamBoPhan() : "";
-        this.tomTatBenhAn = safe.tomTatBenhAn() != null ? safe.tomTatBenhAn() : "";
-        this.huongDieuTri = safe.huongDieuTri() != null ? safe.huongDieuTri() : "";
-        this.loiDanBacSi = safe.loiDanBacSi() != null ? safe.loiDanBacSi() : "";
+        BenhAnLamSang hopLe = benhAn != null ? benhAn : BenhAnLamSang.RONG;
+        this.lyDoKham = hopLe.lyDoKham() != null ? hopLe.lyDoKham() : "";
+        this.quaTrinhBenhLy = hopLe.quaTrinhBenhLy() != null ? hopLe.quaTrinhBenhLy() : "";
+        this.tienSuBanThan = hopLe.tienSuBanThan() != null ? hopLe.tienSuBanThan() : "";
+        this.tienSuGiaDinh = hopLe.tienSuGiaDinh() != null ? hopLe.tienSuGiaDinh() : "";
+        this.khamToanThan = hopLe.khamToanThan() != null ? hopLe.khamToanThan() : "";
+        this.khamBoPhan = hopLe.khamBoPhan() != null ? hopLe.khamBoPhan() : "";
+        this.tomTatBenhAn = hopLe.tomTatBenhAn() != null ? hopLe.tomTatBenhAn() : "";
+        this.huongDieuTri = hopLe.huongDieuTri() != null ? hopLe.huongDieuTri() : "";
+        this.loiDanBacSi = hopLe.loiDanBacSi() != null ? hopLe.loiDanBacSi() : "";
     }
 
     public TrangThaiKhoaEMR getTrangThaiKhoaEMR() {
-        return new TrangThaiKhoaEMR(emrLocked, emrLockedAt, emrLockedBy, emrSignature);
+        return new TrangThaiKhoaEMR(emrDaKhoa, emrDaKhoaTai, emrDaKhoaTheo, emrChuKy);
     }
 
     public List<HoaDon> getHoaDons() { return hoaDons; }

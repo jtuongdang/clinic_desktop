@@ -1,19 +1,21 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.inventory.dto.DaCapPhatMatHangPhanBoDTO;
+
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocBienNhan;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocCommand;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.KiemToanKetQua;
-import vn.clinicmanagement.application.audit.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
+import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.TransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.LoaiXuatKho;
@@ -46,15 +48,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DispenseDonThuocHandlerTest {
 
-    private static final int PRESCRIPTION_ID = 10;
-    private static final int PHARMACIST_ID = 20;
-    private static final int WAREHOUSE_ID = 30;
-    private static final int EMPLOYEE_ID = 20;
-    private static final int ROLE_ID = 5;
-    private static final int FACILITY_ID = 1;
-    private static final int DEPARTMENT_ID = 2;
-    private static final UUID SESSION_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
-    private static final UUID CORRELATION_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final int MA_DON_THUOC = 10;
+    private static final int MA_DUOC_SI = 20;
+    private static final int MA_KHO = 30;
+    private static final int MA_NHAN_VIEN = 20;
+    private static final int MA_VAI_TRO_THANH_VIEN = 5;
+    private static final int MA_CO_SO = 1;
+    private static final int MA_KHOA = 2;
+    private static final UUID MA_PHIEN = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     @Test
     void successfulDispensingByPharmacist() {
@@ -67,322 +69,322 @@ class DispenseDonThuocHandlerTest {
     }
 
     private void assertSuccessfulDispensing(String roleCode) {
-        Fixture fixture = new Fixture();
-        DonThuoc prescription = createApprovedPrescription(PRESCRIPTION_ID);
+        Fixture duLieuKiemThu = new Fixture();
+        DonThuoc donThuoc = createApprovedPrescription(MA_DON_THUOC);
 
-        ChiTietDonThuoc item1 = createPrescriptionItem(101, new BigDecimal("5"), BigDecimal.ZERO, new BigDecimal("10000"));
-        ChiTietDonThuoc item2 = createPrescriptionItem(102, new BigDecimal("2"), BigDecimal.ZERO, new BigDecimal("25000"));
-        prescription.getChiTietDonThuocs().add(item1);
-        prescription.getChiTietDonThuocs().add(item2);
-        fixture.prescription = prescription;
+        ChiTietDonThuoc phanTu1 = createPrescriptionItem(101, new BigDecimal("5"), BigDecimal.ZERO, new BigDecimal("10000"));
+        ChiTietDonThuoc phanTu2 = createPrescriptionItem(102, new BigDecimal("2"), BigDecimal.ZERO, new BigDecimal("25000"));
+        donThuoc.getChiTietDonThuocs().add(phanTu1);
+        donThuoc.getChiTietDonThuocs().add(phanTu2);
+        duLieuKiemThu.donThuocThanhVien = donThuoc;
 
-        LocalDate today = LocalDate.now();
-        TonKho batch1 = createTonKho(1, 101, "LOT-01", today.plusDays(10), new BigDecimal("3"), new BigDecimal("10000"));
-        TonKho batch2 = createTonKho(2, 101, "LOT-02", today.plusDays(20), new BigDecimal("10"), new BigDecimal("10000"));
-        fixture.batchesByItem.put(101, List.of(batch1, batch2));
+        LocalDate homNay = LocalDate.now();
+        TonKho lo1 = createTonKho(1, 101, "LOT-01", homNay.plusDays(10), new BigDecimal("3"), new BigDecimal("10000"));
+        TonKho lo2 = createTonKho(2, 101, "LOT-02", homNay.plusDays(20), new BigDecimal("10"), new BigDecimal("10000"));
+        duLieuKiemThu.cacLoTheoPhanTu.put(101, List.of(lo1, lo2));
 
-        TonKho batch3 = createTonKho(3, 102, "LOT-03", today.plusDays(15), new BigDecimal("5"), new BigDecimal("25000"));
-        fixture.batchesByItem.put(102, List.of(batch3));
+        TonKho lo3 = createTonKho(3, 102, "LOT-03", homNay.plusDays(15), new BigDecimal("5"), new BigDecimal("25000"));
+        duLieuKiemThu.cacLoTheoPhanTu.put(102, List.of(lo3));
 
-        DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, context(roleCode), actor(roleCode));
+        DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                MA_DON_THUOC, MA_DUOC_SI, MA_KHO, context(roleCode), actor(roleCode));
 
-        KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(command);
+        KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertTrue(result.isSuccess(), "Dispensing should succeed for " + roleCode);
-        DispenseDonThuocBienNhan receipt = result.valueOrThrow();
+        assertTrue(ketQua.isSuccess(), "Dispensing should succeed for " + roleCode);
+        DispenseDonThuocBienNhan phieuThu = ketQua.valueOrThrow();
 
-        assertEquals(PRESCRIPTION_ID, receipt.prescriptionId());
-        assertEquals(501, receipt.issueReceiptId());
-        assertEquals("PXK-" + PRESCRIPTION_ID, receipt.soPhieuXuat());
+        assertEquals(MA_DON_THUOC, phieuThu.idDonThuoc());
+        assertEquals(501, phieuThu.idPhieuXuat());
+        assertEquals("PXK-" + MA_DON_THUOC, phieuThu.soPhieuXuat());
         // 3 * 10000 + 2 * 10000 + 2 * 25000 = 100000
-        assertEquals(0, new BigDecimal("100000").compareTo(receipt.tongTien()));
-        assertEquals(3, receipt.allocations().size());
+        assertEquals(0, new BigDecimal("100000").compareTo(phieuThu.tongTien()));
+        assertEquals(3, phieuThu.cacPhanBo().size());
 
-        DaCapPhatMatHangPhanBoDuLieu alloc1 = receipt.allocations().get(0);
-        assertEquals(101, alloc1.itemId());
-        assertEquals(1, alloc1.tonKhoId());
+        DaCapPhatMatHangPhanBoDTO alloc1 = phieuThu.cacPhanBo().get(0);
+        assertEquals(101, alloc1.idMatHang());
+        assertEquals(1, alloc1.idTonKho());
         assertEquals("LOT-01", alloc1.soLo());
-        assertEquals(0, new BigDecimal("3").compareTo(alloc1.quantityDispensed()));
+        assertEquals(0, new BigDecimal("3").compareTo(alloc1.soLuongDaCapPhat()));
 
-        DaCapPhatMatHangPhanBoDuLieu alloc2 = receipt.allocations().get(1);
-        assertEquals(101, alloc2.itemId());
-        assertEquals(2, alloc2.tonKhoId());
+        DaCapPhatMatHangPhanBoDTO alloc2 = phieuThu.cacPhanBo().get(1);
+        assertEquals(101, alloc2.idMatHang());
+        assertEquals(2, alloc2.idTonKho());
         assertEquals("LOT-02", alloc2.soLo());
-        assertEquals(0, new BigDecimal("2").compareTo(alloc2.quantityDispensed()));
+        assertEquals(0, new BigDecimal("2").compareTo(alloc2.soLuongDaCapPhat()));
 
-        DaCapPhatMatHangPhanBoDuLieu alloc3 = receipt.allocations().get(2);
-        assertEquals(102, alloc3.itemId());
-        assertEquals(3, alloc3.tonKhoId());
+        DaCapPhatMatHangPhanBoDTO alloc3 = phieuThu.cacPhanBo().get(2);
+        assertEquals(102, alloc3.idMatHang());
+        assertEquals(3, alloc3.idTonKho());
         assertEquals("LOT-03", alloc3.soLo());
-        assertEquals(0, new BigDecimal("2").compareTo(alloc3.quantityDispensed()));
+        assertEquals(0, new BigDecimal("2").compareTo(alloc3.soLuongDaCapPhat()));
 
         // Stock deductions verified
-        assertEquals(0, BigDecimal.ZERO.compareTo(batch1.getSoLuongTon()));
-        assertEquals(0, new BigDecimal("8").compareTo(batch2.getSoLuongTon()));
-        assertEquals(0, new BigDecimal("3").compareTo(batch3.getSoLuongTon()));
-        assertEquals(3, fixture.savedTonKhos.size());
+        assertEquals(0, BigDecimal.ZERO.compareTo(lo1.getSoLuongTon()));
+        assertEquals(0, new BigDecimal("8").compareTo(lo2.getSoLuongTon()));
+        assertEquals(0, new BigDecimal("3").compareTo(lo3.getSoLuongTon()));
+        assertEquals(3, duLieuKiemThu.cacTonKhoDaLuu.size());
 
         // ChiTietDonThuoc.soLuongDaXuat updated
-        assertEquals(0, item1.getSoLuongKe().compareTo(item1.getSoLuongDaXuat()));
-        assertEquals(0, item2.getSoLuongKe().compareTo(item2.getSoLuongDaXuat()));
+        assertEquals(0, phanTu1.getSoLuongKe().compareTo(phanTu1.getSoLuongDaXuat()));
+        assertEquals(0, phanTu2.getSoLuongKe().compareTo(phanTu2.getSoLuongDaXuat()));
 
         // Đã tạo và lưu `PhieuXuatKho`.
-        assertNotNull(fixture.savedPhieuXuatKho);
-        assertEquals(WAREHOUSE_ID, fixture.savedPhieuXuatKho.getMaKhoXuat());
-        assertEquals(LoaiXuatKho.BAN_THUOC, fixture.savedPhieuXuatKho.getLoaiXuat());
-        assertEquals(Integer.valueOf(PRESCRIPTION_ID), fixture.savedPhieuXuatKho.getMaDonThuoc());
-        assertEquals(3, fixture.savedPhieuXuatKho.getChiTiets().size());
+        assertNotNull(duLieuKiemThu.daLuuPhieuXuatKho);
+        assertEquals(MA_KHO, duLieuKiemThu.daLuuPhieuXuatKho.getMaKhoXuat());
+        assertEquals(LoaiXuatKho.BAN_THUOC, duLieuKiemThu.daLuuPhieuXuatKho.getLoaiXuat());
+        assertEquals(Integer.valueOf(MA_DON_THUOC), duLieuKiemThu.daLuuPhieuXuatKho.getMaDonThuoc());
+        assertEquals(3, duLieuKiemThu.daLuuPhieuXuatKho.getChiTiets().size());
 
         // Đơn thuốc đã hoàn tất và được cập nhật.
-        assertEquals(TrangThaiDonThuoc.DA_XUAT_HET, prescription.getTrangThai());
-        assertEquals(Integer.valueOf(PHARMACIST_ID), prescription.getMaNguoiCapThuoc());
-        assertNotNull(prescription.getNgayCapThuoc());
-        assertEquals(prescription, fixture.updatedPrescription);
+        assertEquals(TrangThaiDonThuoc.DA_XUAT_HET, donThuoc.getTrangThai());
+        assertEquals(Integer.valueOf(MA_DUOC_SI), donThuoc.getMaNguoiCapThuoc());
+        assertNotNull(donThuoc.getNgayCapThuoc());
+        assertEquals(donThuoc, duLieuKiemThu.daCapNhatDonThuoc);
 
         // Đã ghi bản ghi kiểm toán.
-        assertEquals(1, fixture.audit.independentEntries.size());
-        HeThongKiemToanNhapLieu auditEntry = fixture.audit.independentEntries.get(0);
-        assertEquals(KiemToanHanhDongMa.RX_DISPENSED, auditEntry.actionCode());
-        assertEquals(KiemToanTaiNguyenLoai.PRESCRIPTION, auditEntry.resourceType());
-        assertEquals(PRESCRIPTION_ID, auditEntry.resourceId());
-        assertEquals(KiemToanKetQua.SUCCESS, auditEntry.outcome());
-        assertNull(auditEntry.reasonCode());
-        assertEquals(CORRELATION_ID, auditEntry.correlationId());
-        assertEquals(1, fixture.transactions.calls);
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.size());
+        HeThongKiemToanNhapLieu kiemToanBanGhi = duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.get(0);
+        assertEquals(KiemToanHanhDongMa.RX_DISPENSED, kiemToanBanGhi.maHanhDong());
+        assertEquals(KiemToanTaiNguyenLoai.PRESCRIPTION, kiemToanBanGhi.loaiTaiNguyen());
+        assertEquals(MA_DON_THUOC, kiemToanBanGhi.idTaiNguyen());
+        assertEquals(KiemToanKetQua.SUCCESS, kiemToanBanGhi.ketQua());
+        assertNull(kiemToanBanGhi.maLyDo());
+        assertEquals(MA_LIEN_KET, kiemToanBanGhi.maTuongQuan());
+        assertEquals(1, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
     }
 
     @Test
     void insufficientStockFailsWithInsufficientStock() {
-        Fixture fixture = new Fixture();
-        DonThuoc prescription = createApprovedPrescription(PRESCRIPTION_ID);
-        ChiTietDonThuoc item = createPrescriptionItem(101, new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("10000"));
-        prescription.getChiTietDonThuocs().add(item);
-        fixture.prescription = prescription;
+        Fixture duLieuKiemThu = new Fixture();
+        DonThuoc donThuoc = createApprovedPrescription(MA_DON_THUOC);
+        ChiTietDonThuoc phanTu = createPrescriptionItem(101, new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("10000"));
+        donThuoc.getChiTietDonThuocs().add(phanTu);
+        duLieuKiemThu.donThuocThanhVien = donThuoc;
 
-        TonKho batch = createTonKho(1, 101, "LOT-01", LocalDate.now().plusDays(10), new BigDecimal("4"), new BigDecimal("10000"));
-        fixture.batchesByItem.put(101, List.of(batch));
+        TonKho lo = createTonKho(1, 101, "LOT-01", LocalDate.now().plusDays(10), new BigDecimal("4"), new BigDecimal("10000"));
+        duLieuKiemThu.cacLoTheoPhanTu.put(101, List.of(lo));
 
-        DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST"));
+        DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                MA_DON_THUOC, MA_DUOC_SI, MA_KHO, context("PHARMACIST"), actor("PHARMACIST"));
 
-        KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(command);
+        KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertFalse(result.isSuccess());
-        assertEquals("INSUFFICIENT_STOCK", result.getError().orElseThrow().code());
-        assertEquals("Không đủ tồn kho.", result.getError().orElseThrow().message());
+        assertFalse(ketQua.isSuccess());
+        assertEquals("INSUFFICIENT_STOCK", ketQua.getError().orElseThrow().ma());
+        assertEquals("Không đủ tồn kho.", ketQua.getError().orElseThrow().thongDiep());
 
         // Bất biến: đơn thuốc chưa được chuyển sang `DA_XUAT_HET`.
-        assertEquals(TrangThaiDonThuoc.DA_DUYET, prescription.getTrangThai());
-        assertNull(fixture.updatedPrescription);
-        assertNull(fixture.savedPhieuXuatKho);
-        assertTrue(fixture.audit.independentEntries.isEmpty());
+        assertEquals(TrangThaiDonThuoc.DA_DUYET, donThuoc.getTrangThai());
+        assertNull(duLieuKiemThu.daCapNhatDonThuoc);
+        assertNull(duLieuKiemThu.daLuuPhieuXuatKho);
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
     }
 
     @Test
     void prescriptionNotFoundReturnsNotFound() {
-        Fixture fixture = new Fixture();
-        fixture.prescription = null;
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.donThuocThanhVien = null;
 
-        DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST"));
+        DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                MA_DON_THUOC, MA_DUOC_SI, MA_KHO, context("PHARMACIST"), actor("PHARMACIST"));
 
-        KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(command);
+        KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertFalse(result.isSuccess());
-        assertEquals("NOT_FOUND", result.getError().orElseThrow().code());
-        assertEquals("Không tìm thấy đơn thuốc.", result.getError().orElseThrow().message());
-        assertEquals(0, fixture.transactions.calls);
-        assertTrue(fixture.audit.independentEntries.isEmpty());
+        assertFalse(ketQua.isSuccess());
+        assertEquals("NOT_FOUND", ketQua.getError().orElseThrow().ma());
+        assertEquals("Không tìm thấy đơn thuốc.", ketQua.getError().orElseThrow().thongDiep());
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
     }
 
     @Test
     void prescriptionNotInDaDuyetStateReturnsInvalidState() {
-        TrangThaiDonThuoc[] nonApprovedStates = {
+        TrangThaiDonThuoc[] khongDaDuyetCacTrangThai = {
                 TrangThaiDonThuoc.TAM,
                 TrangThaiDonThuoc.HUY,
                 TrangThaiDonThuoc.DA_XUAT_HET
         };
 
-        for (TrangThaiDonThuoc state : nonApprovedStates) {
-            Fixture fixture = new Fixture();
-            DonThuoc prescription = new DonThuoc();
-            prescription.setId(PRESCRIPTION_ID);
-            prescription.setTrangThai(state);
-            fixture.prescription = prescription;
+        for (TrangThaiDonThuoc trangThai : khongDaDuyetCacTrangThai) {
+            Fixture duLieuKiemThu = new Fixture();
+            DonThuoc donThuoc = new DonThuoc();
+            donThuoc.setId(MA_DON_THUOC);
+            donThuoc.setTrangThai(trangThai);
+            duLieuKiemThu.donThuocThanhVien = donThuoc;
 
-            DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                    PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST"));
+            DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                    MA_DON_THUOC, MA_DUOC_SI, MA_KHO, context("PHARMACIST"), actor("PHARMACIST"));
 
-            KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(command);
+            KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-            assertFalse(result.isSuccess(), "State " + state + " must fail");
-            assertEquals("INVALID_STATE", result.getError().orElseThrow().code());
-            assertEquals("Chỉ có thể cấp phát đơn thuốc đã được duyệt.", result.getError().orElseThrow().message());
-            assertEquals(0, fixture.transactions.calls);
-            assertTrue(fixture.audit.independentEntries.isEmpty());
+            assertFalse(ketQua.isSuccess(), "State " + trangThai + " must fail");
+            assertEquals("INVALID_STATE", ketQua.getError().orElseThrow().ma());
+            assertEquals("Chỉ có thể cấp phát đơn thuốc đã được duyệt.", ketQua.getError().orElseThrow().thongDiep());
+            assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+            assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
         }
     }
 
     @Test
     void warehouseNotFoundReturnsNotFound() {
-        Fixture fixture = new Fixture();
-        fixture.warehouse = null;
-        fixture.prescription = createApprovedPrescription(PRESCRIPTION_ID);
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.khoThanhVien2 = null;
+        duLieuKiemThu.donThuocThanhVien = createApprovedPrescription(MA_DON_THUOC);
 
-        DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST"));
+        DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                MA_DON_THUOC, MA_DUOC_SI, MA_KHO, context("PHARMACIST"), actor("PHARMACIST"));
 
-        KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(command);
+        KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertFalse(result.isSuccess());
-        assertEquals("NOT_FOUND", result.getError().orElseThrow().code());
-        assertEquals("Không tìm thấy kho dược.", result.getError().orElseThrow().message());
-        assertEquals(0, fixture.transactions.calls);
-        assertTrue(fixture.audit.independentEntries.isEmpty());
+        assertFalse(ketQua.isSuccess());
+        assertEquals("NOT_FOUND", ketQua.getError().orElseThrow().ma());
+        assertEquals("Không tìm thấy kho dược.", ketQua.getError().orElseThrow().thongDiep());
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
     }
 
     @Test
     void rejectsInvalidCommandInputsWithValidationError() {
-        Fixture fixture = new Fixture();
+        Fixture duLieuKiemThu = new Fixture();
 
-        DispenseDonThuocCommand[] invalidCommands = {
+        DispenseDonThuocCommand[] khongHopLeCacLenh = {
                 null,
-                new DispenseDonThuocCommand(0, PHARMACIST_ID, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST")),
-                new DispenseDonThuocCommand(-1, PHARMACIST_ID, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST")),
-                new DispenseDonThuocCommand(PRESCRIPTION_ID, 0, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST")),
-                new DispenseDonThuocCommand(PRESCRIPTION_ID, -1, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST")),
-                new DispenseDonThuocCommand(PRESCRIPTION_ID, PHARMACIST_ID, 0, context("PHARMACIST"), actor("PHARMACIST")),
-                new DispenseDonThuocCommand(PRESCRIPTION_ID, PHARMACIST_ID, -1, context("PHARMACIST"), actor("PHARMACIST"))
+                new DispenseDonThuocCommand(0, MA_DUOC_SI, MA_KHO, context("PHARMACIST"), actor("PHARMACIST")),
+                new DispenseDonThuocCommand(-1, MA_DUOC_SI, MA_KHO, context("PHARMACIST"), actor("PHARMACIST")),
+                new DispenseDonThuocCommand(MA_DON_THUOC, 0, MA_KHO, context("PHARMACIST"), actor("PHARMACIST")),
+                new DispenseDonThuocCommand(MA_DON_THUOC, -1, MA_KHO, context("PHARMACIST"), actor("PHARMACIST")),
+                new DispenseDonThuocCommand(MA_DON_THUOC, MA_DUOC_SI, 0, context("PHARMACIST"), actor("PHARMACIST")),
+                new DispenseDonThuocCommand(MA_DON_THUOC, MA_DUOC_SI, -1, context("PHARMACIST"), actor("PHARMACIST"))
         };
 
-        for (DispenseDonThuocCommand cmd : invalidCommands) {
-            KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(cmd);
-            assertFalse(result.isSuccess());
-            assertEquals("VALIDATION_ERROR", result.getError().orElseThrow().code());
-            assertEquals("Thông tin cấp phát thuốc không hợp lệ.", result.getError().orElseThrow().message());
+        for (DispenseDonThuocCommand cmd : khongHopLeCacLenh) {
+            KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(cmd);
+            assertFalse(ketQua.isSuccess());
+            assertEquals("VALIDATION_ERROR", ketQua.getError().orElseThrow().ma());
+            assertEquals("Thông tin cấp phát thuốc không hợp lệ.", ketQua.getError().orElseThrow().thongDiep());
         }
-        assertEquals(0, fixture.transactions.calls);
-        assertTrue(fixture.audit.independentEntries.isEmpty());
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
     }
 
     @Test
     void unauthorizedDenialForDoctorAndReceptionistLogsAudit() {
-        String[] unauthorizedRoles = {"DOCTOR", "RECEPTIONIST"};
+        String[] khongCoQuyenCacVaiTro = {"DOCTOR", "RECEPTIONIST"};
 
-        for (String role : unauthorizedRoles) {
-            Fixture fixture = new Fixture();
-            fixture.prescription = createApprovedPrescription(PRESCRIPTION_ID);
+        for (String vaiTro : khongCoQuyenCacVaiTro) {
+            Fixture duLieuKiemThu = new Fixture();
+            duLieuKiemThu.donThuocThanhVien = createApprovedPrescription(MA_DON_THUOC);
 
-            DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                    PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, context(role), actor(role));
+            DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                    MA_DON_THUOC, MA_DUOC_SI, MA_KHO, context(vaiTro), actor(vaiTro));
 
-            KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(command);
+            KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-            assertFalse(result.isSuccess());
-            assertEquals("AUTH_ACCESS_DENIED", result.getError().orElseThrow().code());
-            assertEquals("Không có quyền cấp phát đơn thuốc trong phiên hiện tại.", result.getError().orElseThrow().message());
-            assertEquals(0, fixture.transactions.calls);
+            assertFalse(ketQua.isSuccess());
+            assertEquals("AUTH_ACCESS_DENIED", ketQua.getError().orElseThrow().ma());
+            assertEquals("Không có quyền cấp phát đơn thuốc trong phiên hiện tại.", ketQua.getError().orElseThrow().thongDiep());
+            assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
 
-            assertEquals(1, fixture.audit.independentEntries.size());
-            HeThongKiemToanNhapLieu auditEntry = fixture.audit.independentEntries.get(0);
-            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, auditEntry.actionCode());
-            assertNull(auditEntry.resourceType());
-            assertNull(auditEntry.resourceId());
-            assertEquals(KiemToanKetQua.DENIED, auditEntry.outcome());
-            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, auditEntry.reasonCode());
+            assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.size());
+            HeThongKiemToanNhapLieu kiemToanBanGhi = duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.get(0);
+            assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, kiemToanBanGhi.maHanhDong());
+            assertNull(kiemToanBanGhi.loaiTaiNguyen());
+            assertNull(kiemToanBanGhi.idTaiNguyen());
+            assertEquals(KiemToanKetQua.DENIED, kiemToanBanGhi.ketQua());
+            assertEquals(KiemToanLyDoMa.AUTH_FORBIDDEN, kiemToanBanGhi.maLyDo());
         }
     }
 
     @Test
     void unauthenticatedOrInvalidContextDeniesAccess() {
-        Fixture fixture = new Fixture();
-        fixture.prescription = createApprovedPrescription(PRESCRIPTION_ID);
+        Fixture duLieuKiemThu = new Fixture();
+        duLieuKiemThu.donThuocThanhVien = createApprovedPrescription(MA_DON_THUOC);
 
-        DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, null, null);
+        DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                MA_DON_THUOC, MA_DUOC_SI, MA_KHO, null, null);
 
-        KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(command);
+        KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertFalse(result.isSuccess());
-        assertEquals("AUTH_ACCESS_DENIED", result.getError().orElseThrow().code());
-        assertEquals(0, fixture.transactions.calls);
-        assertEquals(1, fixture.audit.independentEntries.size());
-        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, fixture.audit.independentEntries.get(0).actionCode());
-        assertEquals(KiemToanKetQua.DENIED, fixture.audit.independentEntries.get(0).outcome());
+        assertFalse(ketQua.isSuccess());
+        assertEquals("AUTH_ACCESS_DENIED", ketQua.getError().orElseThrow().ma());
+        assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertEquals(1, duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.size());
+        assertEquals(KiemToanHanhDongMa.AUTH_ACCESS_DENIED, duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.get(0).maHanhDong());
+        assertEquals(KiemToanKetQua.DENIED, duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.get(0).ketQua());
     }
 
     @Test
     void skipsItemsWithZeroOrNegativeNeededQuantity() {
-        Fixture fixture = new Fixture();
-        DonThuoc prescription = createApprovedPrescription(PRESCRIPTION_ID);
+        Fixture duLieuKiemThu = new Fixture();
+        DonThuoc donThuoc = createApprovedPrescription(MA_DON_THUOC);
 
         // Mặt hàng có `neededQty = 0` (đã cấp phát đủ).
-        ChiTietDonThuoc fullyDispensed = createPrescriptionItem(101, new BigDecimal("5"), new BigDecimal("5"), new BigDecimal("10000"));
+        ChiTietDonThuoc daCapPhatDu = createPrescriptionItem(101, new BigDecimal("5"), new BigDecimal("5"), new BigDecimal("10000"));
         // Mặt hàng có `neededQty = 2`.
-        ChiTietDonThuoc activeItem = createPrescriptionItem(102, new BigDecimal("2"), BigDecimal.ZERO, new BigDecimal("20000"));
-        prescription.getChiTietDonThuocs().add(fullyDispensed);
-        prescription.getChiTietDonThuocs().add(activeItem);
-        fixture.prescription = prescription;
+        ChiTietDonThuoc hoatDongPhanTu = createPrescriptionItem(102, new BigDecimal("2"), BigDecimal.ZERO, new BigDecimal("20000"));
+        donThuoc.getChiTietDonThuocs().add(daCapPhatDu);
+        donThuoc.getChiTietDonThuocs().add(hoatDongPhanTu);
+        duLieuKiemThu.donThuocThanhVien = donThuoc;
 
-        TonKho batch = createTonKho(1, 102, "LOT-02", LocalDate.now().plusDays(10), new BigDecimal("10"), new BigDecimal("20000"));
-        fixture.batchesByItem.put(102, List.of(batch));
+        TonKho lo = createTonKho(1, 102, "LOT-02", LocalDate.now().plusDays(10), new BigDecimal("10"), new BigDecimal("20000"));
+        duLieuKiemThu.cacLoTheoPhanTu.put(102, List.of(lo));
 
-        DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, context("PHARMACIST"), actor("PHARMACIST"));
+        DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                MA_DON_THUOC, MA_DUOC_SI, MA_KHO, context("PHARMACIST"), actor("PHARMACIST"));
 
-        KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(command);
+        KetQua<DispenseDonThuocBienNhan> ketQua = duLieuKiemThu.handler().handle(lenh);
 
-        assertTrue(result.isSuccess());
-        DispenseDonThuocBienNhan receipt = result.valueOrThrow();
-        assertEquals(1, receipt.allocations().size());
-        assertEquals(102, receipt.allocations().get(0).itemId());
-        assertEquals(0, new BigDecimal("40000").compareTo(receipt.tongTien()));
+        assertTrue(ketQua.isSuccess());
+        DispenseDonThuocBienNhan phieuThu = ketQua.valueOrThrow();
+        assertEquals(1, phieuThu.cacPhanBo().size());
+        assertEquals(102, phieuThu.cacPhanBo().get(0).idMatHang());
+        assertEquals(0, new BigDecimal("40000").compareTo(phieuThu.tongTien()));
     }
 
     @Test
     void convenienceConstructorCreatesAuditActorContext() {
-        PhanQuyenNguCanh ctx = context("PHARMACIST");
-        DispenseDonThuocCommand command = new DispenseDonThuocCommand(
-                PRESCRIPTION_ID, PHARMACIST_ID, WAREHOUSE_ID, ctx);
+        PhanQuyenNguCanh nguCanh = context("PHARMACIST");
+        DispenseDonThuocCommand lenh = new DispenseDonThuocCommand(
+                MA_DON_THUOC, MA_DUOC_SI, MA_KHO, nguCanh);
 
-        assertNotNull(command.auditActorContext());
-        assertEquals(EMPLOYEE_ID, command.auditActorContext().employeeId());
-        assertEquals(ROLE_ID, command.auditActorContext().roleId());
-        assertEquals("PHARMACIST", command.auditActorContext().roleCode());
-        assertEquals(FACILITY_ID, command.auditActorContext().facilityId());
-        assertEquals(DEPARTMENT_ID, command.auditActorContext().departmentId());
-        assertNotNull(command.auditActorContext().correlationId());
+        assertNotNull(lenh.nguCanhTacNhanKiemToan());
+        assertEquals(MA_NHAN_VIEN, lenh.nguCanhTacNhanKiemToan().idNhanVien());
+        assertEquals(MA_VAI_TRO_THANH_VIEN, lenh.nguCanhTacNhanKiemToan().idVaiTro());
+        assertEquals("PHARMACIST", lenh.nguCanhTacNhanKiemToan().maVaiTro());
+        assertEquals(MA_CO_SO, lenh.nguCanhTacNhanKiemToan().idCoSo());
+        assertEquals(MA_KHOA, lenh.nguCanhTacNhanKiemToan().idKhoa());
+        assertNotNull(lenh.nguCanhTacNhanKiemToan().maTuongQuan());
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, SESSION_ID);
+        return new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
-        return new KiemToanTacNhanNguCanh(EMPLOYEE_ID, ROLE_ID, roleCode, FACILITY_ID, DEPARTMENT_ID, "station-dispense", CORRELATION_ID);
+        return new KiemToanTacNhanNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, "station-dispense", MA_LIEN_KET);
     }
 
     private static DonThuoc createApprovedPrescription(int id) {
-        DonThuoc prescription = new DonThuoc();
-        prescription.setId(id);
-        prescription.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
-        return prescription;
+        DonThuoc donThuoc = new DonThuoc();
+        donThuoc.setId(id);
+        donThuoc.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
+        return donThuoc;
     }
 
     private static ChiTietDonThuoc createPrescriptionItem(int itemId, BigDecimal soLuongKe, BigDecimal soLuongDaXuat, BigDecimal donGia) {
-        ChiTietDonThuoc item = new ChiTietDonThuoc();
-        item.setMaItem(itemId);
-        item.setSoLuongKe(soLuongKe);
-        item.setSoLuongDaXuat(soLuongDaXuat);
-        item.setDonGiaKe(donGia);
-        return item;
+        ChiTietDonThuoc phanTu = new ChiTietDonThuoc();
+        phanTu.setMaItem(itemId);
+        phanTu.setSoLuongKe(soLuongKe);
+        phanTu.setSoLuongDaXuat(soLuongDaXuat);
+        phanTu.setDonGiaKe(donGia);
+        return phanTu;
     }
 
     private static TonKho createTonKho(int id, int itemId, String soLo, LocalDate hanSuDung, BigDecimal soLuongTon, BigDecimal giaBan) {
         TonKho tk = new TonKho();
         tk.setId(id);
-        tk.setMaKho(WAREHOUSE_ID);
+        tk.setMaKho(MA_KHO);
         tk.setMaItem(itemId);
         tk.setSoLo(soLo);
         tk.setHanSuDung(hanSuDung);
@@ -392,38 +394,38 @@ class DispenseDonThuocHandlerTest {
     }
 
     private static final class Fixture {
-        final TransactionFixture transactions = new TransactionFixture();
-        final AuditFixture audit = new AuditFixture();
-        final FEFOPhanBoDichVu fefoService = new FEFOPhanBoDichVu();
+        final TransactionFixture quanLyGiaoDichThanhVien = new TransactionFixture();
+        final AuditFixture kiemToanThanhVien = new AuditFixture();
+        final FEFOPhanBoDichVu fefoDichVuThanhVien = new FEFOPhanBoDichVu();
 
-        DonThuoc prescription;
-        DonThuoc updatedPrescription;
-        Kho warehouse = new Kho();
-        final Map<Integer, List<TonKho>> batchesByItem = new HashMap<>();
-        final List<TonKho> savedTonKhos = new ArrayList<>();
-        PhieuXuatKho savedPhieuXuatKho;
+        DonThuoc donThuocThanhVien;
+        DonThuoc daCapNhatDonThuoc;
+        Kho khoThanhVien2 = new Kho();
+        final Map<Integer, List<TonKho>> cacLoTheoPhanTu = new HashMap<>();
+        final List<TonKho> cacTonKhoDaLuu = new ArrayList<>();
+        PhieuXuatKho daLuuPhieuXuatKho;
 
-        final IDonThuocRepository prescriptionRepo = (IDonThuocRepository) Proxy.newProxyInstance(
+        final IDonThuocRepository donThuocKhoLuuTruThanhVien2 = (IDonThuocRepository) Proxy.newProxyInstance(
                 IDonThuocRepository.class.getClassLoader(),
                 new Class<?>[]{IDonThuocRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getById" -> Optional.ofNullable(prescription);
+                    case "getById" -> Optional.ofNullable(donThuocThanhVien);
                     case "update" -> {
-                        updatedPrescription = (DonThuoc) args[0];
+                        daCapNhatDonThuoc = (DonThuoc) args[0];
                         yield null;
                     }
                     default -> null;
                 });
 
-        final IKhoRepository inventoryRepo = (IKhoRepository) Proxy.newProxyInstance(
+        final IKhoRepository tonKhoKhoLuuTruThanhVien2 = (IKhoRepository) Proxy.newProxyInstance(
                 IKhoRepository.class.getClassLoader(),
                 new Class<?>[]{IKhoRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getKhoById" -> Optional.ofNullable(warehouse);
-                    case "getAvailableBatches" -> batchesByItem.getOrDefault((Integer) args[1], List.of());
+                    case "getKhoById" -> Optional.ofNullable(khoThanhVien2);
+                    case "getAvailableBatches" -> cacLoTheoPhanTu.getOrDefault((Integer) args[1], List.of());
                     case "saveTonKho" -> {
                         TonKho tk = (TonKho) args[0];
-                        savedTonKhos.add(tk);
+                        cacTonKhoDaLuu.add(tk);
                         yield tk;
                     }
                     case "savePhieuXuatKho" -> {
@@ -431,29 +433,29 @@ class DispenseDonThuocHandlerTest {
                         if (pxk.getId() == null) {
                             pxk.setId(501);
                         }
-                        savedPhieuXuatKho = pxk;
+                        daLuuPhieuXuatKho = pxk;
                         yield pxk;
                     }
                     default -> null;
                 });
 
         DispenseDonThuocHandler handler() {
-            return new DispenseDonThuocHandler(prescriptionRepo, inventoryRepo, fefoService, transactions, audit);
+            return new DispenseDonThuocHandler(donThuocKhoLuuTruThanhVien2, tonKhoKhoLuuTruThanhVien2, fefoDichVuThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
         }
     }
 
     private static final class TransactionFixture implements TransactionBoundary {
-        int calls;
+        int cacLanGoiThanhVien;
 
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-            calls++;
+            cacLanGoiThanhVien++;
             return operation.get();
         }
     }
 
     private static final class AuditFixture implements KiemToanWriteConnection {
-        final List<HeThongKiemToanNhapLieu> independentEntries = new ArrayList<>();
+        final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
 
         @Override
         public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
@@ -462,7 +464,7 @@ class DispenseDonThuocHandlerTest {
 
         @Override
         public void appendIndependently(HeThongKiemToanNhapLieu entry) {
-            independentEntries.add(entry);
+            docLapCacBanGhi.add(entry);
         }
 
         @Override

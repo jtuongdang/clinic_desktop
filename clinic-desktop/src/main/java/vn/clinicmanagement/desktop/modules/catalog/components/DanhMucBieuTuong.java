@@ -12,7 +12,7 @@ public final class DanhMucBieuTuong {
 
     // Tạo ribbon nút bấm
     public static JButton createRibbonButton(String title, Icon icon, int width) {
-        JButton button = new JButton(title, icon) {
+        JButton btnDanhMucBieuTuongThaoTac = new JButton(title, icon) {
             // Vẽ giao diện thành phần
             @Override
             protected void paintComponent(Graphics g) {
@@ -27,15 +27,15 @@ public final class DanhMucBieuTuong {
                 super.paintComponent(g);
             }
         };
-        button.setFont(UngDungPhongChu.TU_TRUC);
-        button.setHorizontalTextPosition(SwingConstants.CENTER);
-        button.setVerticalTextPosition(SwingConstants.BOTTOM);
-        button.setPreferredSize(new Dimension(width, 60));
-        button.setFocusPainted(false);
-        button.setContentAreaFilled(false);
-        button.setBorder(new EmptyBorder(3, 4, 3, 4));
-        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return button;
+        btnDanhMucBieuTuongThaoTac.setFont(UngDungPhongChu.TU_TRUC);
+        btnDanhMucBieuTuongThaoTac.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnDanhMucBieuTuongThaoTac.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnDanhMucBieuTuongThaoTac.setPreferredSize(new Dimension(width, 60));
+        btnDanhMucBieuTuongThaoTac.setFocusPainted(false);
+        btnDanhMucBieuTuongThaoTac.setContentAreaFilled(false);
+        btnDanhMucBieuTuongThaoTac.setBorder(new EmptyBorder(3, 4, 3, 4));
+        btnDanhMucBieuTuongThaoTac.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btnDanhMucBieuTuongThaoTac;
     }
 
     // Tạo sửa biểu tượng

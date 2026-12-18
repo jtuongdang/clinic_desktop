@@ -22,23 +22,23 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TienSuBenhRepositoryTest {
-    private static final int PATIENT_ID = 52;
-    private static final int FACILITY_ID = 3;
-    private static final int DEPARTMENT_ID = 8;
+    private static final int MA_BENH_NHAN = 52;
+    private static final int MA_CO_SO = 3;
+    private static final int MA_KHOA = 8;
 
     @Test
     void queryFiltersByExactPairApprovedCategoriesAndActiveNonNullScope() {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of(historyRow()));
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
-        KetQua<List<TienSuBenh>> result = persistence.transactions.inTransaction(() ->
-                KetQua.success(persistence.repository.getHistoryByPatientAndScope(
-                        PATIENT_ID, FACILITY_ID, DEPARTMENT_ID)));
+        KetQua<List<TienSuBenh>> ketQua = luuTru.transactions.inTransaction(() ->
+                KetQua.success(luuTru.repository.getHistoryByPatientAndScope(
+                        MA_BENH_NHAN, MA_CO_SO, MA_KHOA)));
 
-        assertTrue(result.isSuccess());
-        assertEquals(Map.of(1, PATIENT_ID, 2, FACILITY_ID, 3, DEPARTMENT_ID),
-                jdbc.statements.get(0).bindings);
-        String sql = jdbc.statements.get(0).sql;
+        assertTrue(ketQua.isSuccess());
+        assertEquals(Map.of(1, MA_BENH_NHAN, 2, MA_CO_SO, 3, MA_KHOA),
+                jdbc.cacCauLenh.get(0).cacLienKetThanhVien);
+        String sql = jdbc.cacCauLenh.get(0).sql;
         assertTrue(sql.contains("maBenhNhan=? AND maCoSo=? AND maKhoa=?"));
         assertTrue(sql.contains("maCoSo IS NOT NULL AND maKhoa IS NOT NULL"));
         assertTrue(sql.contains("isDeleted=0"));
@@ -50,137 +50,137 @@ class TienSuBenhRepositoryTest {
     @Test
     void mapsApprovedHistoryAndScopeMetadataWithoutLosingClinicalDescription() {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of(historyRow()));
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
-        List<TienSuBenh> result = persistence.transactions.inTransaction(() ->
-                KetQua.success(persistence.repository.getHistoryByPatientAndScope(
-                        PATIENT_ID, FACILITY_ID, DEPARTMENT_ID))).valueOrThrow();
+        List<TienSuBenh> ketQua = luuTru.transactions.inTransaction(() ->
+                KetQua.success(luuTru.repository.getHistoryByPatientAndScope(
+                        MA_BENH_NHAN, MA_CO_SO, MA_KHOA))).valueOrThrow();
 
-        assertEquals(1, result.size());
-        TienSuBenh history = result.get(0);
-        assertEquals(91, history.getId());
-        assertEquals(PATIENT_ID, history.getMaBenhNhan());
-        assertEquals(LoaiTienSu.DI_UNG, history.getLoaiTienSu());
-        assertEquals("synthetic allergy narrative", history.getMoTa());
-        assertEquals(FACILITY_ID, history.getMaCoSo());
-        assertEquals(DEPARTMENT_ID, history.getMaKhoa());
-        assertEquals(2L, history.getVersion());
-        assertEquals(LocalDateTime.of(2026, 11, 6, 1, 2, 3), history.getCreatedAt());
-        assertEquals(EMPLOYEE_ID, history.getCreatedBy());
-        assertFalse(history.isDeleted());
+        assertEquals(1, ketQua.size());
+        TienSuBenh lichSu = ketQua.get(0);
+        assertEquals(91, lichSu.getId());
+        assertEquals(MA_BENH_NHAN, lichSu.getMaBenhNhan());
+        assertEquals(LoaiTienSu.DI_UNG, lichSu.getLoaiTienSu());
+        assertEquals("synthetic allergy narrative", lichSu.getMoTa());
+        assertEquals(MA_CO_SO, lichSu.getMaCoSo());
+        assertEquals(MA_KHOA, lichSu.getMaKhoa());
+        assertEquals(2L, lichSu.getVersion());
+        assertEquals(LocalDateTime.of(2026, 11, 6, 1, 2, 3), lichSu.getCreatedAt());
+        assertEquals(MA_NHAN_VIEN, lichSu.getCreatedBy());
+        assertFalse(lichSu.isDeleted());
     }
 
     @Test
     void emptyDatabaseResultReturnsAnEmptyList() {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of());
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
-        List<TienSuBenh> result = persistence.transactions.inTransaction(() ->
-                KetQua.success(persistence.repository.getHistoryByPatientAndScope(
-                        PATIENT_ID, FACILITY_ID, DEPARTMENT_ID))).valueOrThrow();
+        List<TienSuBenh> ketQua = luuTru.transactions.inTransaction(() ->
+                KetQua.success(luuTru.repository.getHistoryByPatientAndScope(
+                        MA_BENH_NHAN, MA_CO_SO, MA_KHOA))).valueOrThrow();
 
-        assertTrue(result.isEmpty());
-        assertEquals(1, jdbc.statements.size());
+        assertTrue(ketQua.isEmpty());
+        assertEquals(1, jdbc.cacCauLenh.size());
     }
 
     @Test
     void invalidIdentifiersAreRejectedBeforeOpeningJdbcConnection() {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of());
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
 
         assertThrows(IllegalArgumentException.class,
-                () -> persistence.repository.getHistoryByPatientAndScope(0, FACILITY_ID, DEPARTMENT_ID));
-        assertTrue(jdbc.statements.isEmpty());
+                () -> luuTru.repository.getHistoryByPatientAndScope(0, MA_CO_SO, MA_KHOA));
+        assertTrue(jdbc.cacCauLenh.isEmpty());
     }
 
     @Test
     void activeUpdateLookupIncludesHistoryPatientExactPairAndActiveFilters() {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of(historyRow()));
-        Persistence persistence = persistence(jdbc);
-        persistence.transactions.inTransaction(() -> KetQua.success(persistence.repository
-                .getActiveByIdPatientAndScope(91, PATIENT_ID, FACILITY_ID, DEPARTMENT_ID)));
-        RecordedStatement statement = jdbc.statements.get(0);
-        assertEquals(Map.of(1, 91, 2, PATIENT_ID, 3, FACILITY_ID, 4, DEPARTMENT_ID), statement.bindings);
-        assertTrue(statement.sql.contains("WHERE id=? AND maBenhNhan=? AND maCoSo=? AND maKhoa=?"));
-        assertTrue(statement.sql.contains("isDeleted=0"));
-        assertTrue(statement.sql.contains("maCoSo IS NOT NULL AND maKhoa IS NOT NULL"));
+        Persistence luuTru = persistence(jdbc);
+        luuTru.transactions.inTransaction(() -> KetQua.success(luuTru.repository
+                .getActiveByIdPatientAndScope(91, MA_BENH_NHAN, MA_CO_SO, MA_KHOA)));
+        RecordedStatement cauLenh = jdbc.cacCauLenh.get(0);
+        assertEquals(Map.of(1, 91, 2, MA_BENH_NHAN, 3, MA_CO_SO, 4, MA_KHOA), cauLenh.cacLienKetThanhVien);
+        assertTrue(cauLenh.sql.contains("WHERE id=? AND maBenhNhan=? AND maCoSo=? AND maKhoa=?"));
+        assertTrue(cauLenh.sql.contains("isDeleted=0"));
+        assertTrue(cauLenh.sql.contains("maCoSo IS NOT NULL AND maKhoa IS NOT NULL"));
     }
 
     @Test
     void insertAndUpdateUseTrustedOwnershipAndOptimisticActiveScopePredicates() {
         SyntheticJdbc jdbc = new SyntheticJdbc(List.of());
-        Persistence persistence = persistence(jdbc);
+        Persistence luuTru = persistence(jdbc);
         TienSuBenh created = new TienSuBenh();
-        created.setMaBenhNhan(PATIENT_ID);
+        created.setMaBenhNhan(MA_BENH_NHAN);
         created.setLoaiTienSu(LoaiTienSu.DI_UNG);
         created.setMoTa("synthetic allergy narrative");
-        created.setOwnershipScope(FACILITY_ID, DEPARTMENT_ID);
-        created.setCreatedBy(EMPLOYEE_ID);
-        assertTrue(persistence.transactions.inTransaction(() ->
-                KetQua.success(persistence.repository.add(created))).isSuccess());
-        RecordedStatement insert = jdbc.statements.get(0);
-        assertTrue(insert.sql.contains("maCoSo, maKhoa, createdAt, createdBy"));
-        assertTrue(insert.sql.contains("SYSUTCDATETIME()"));
-        assertTrue(insert.sql.contains("OUTPUT INSERTED.id INTO @GeneratedKeys"));
-        assertEquals(FACILITY_ID, insert.bindings.get(4));
-        assertEquals(DEPARTMENT_ID, insert.bindings.get(5));
+        created.setOwnershipScope(MA_CO_SO, MA_KHOA);
+        created.setCreatedBy(MA_NHAN_VIEN);
+        assertTrue(luuTru.transactions.inTransaction(() ->
+                KetQua.success(luuTru.repository.add(created))).isSuccess());
+        RecordedStatement chen = jdbc.cacCauLenh.get(0);
+        assertTrue(chen.sql.contains("maCoSo, maKhoa, createdAt, createdBy"));
+        assertTrue(chen.sql.contains("SYSUTCDATETIME()"));
+        assertTrue(chen.sql.contains("OUTPUT INSERTED.id INTO @GeneratedKeys"));
+        assertEquals(MA_CO_SO, chen.cacLienKetThanhVien.get(4));
+        assertEquals(MA_KHOA, chen.cacLienKetThanhVien.get(5));
 
         TienSuBenh changed = new TienSuBenh();
         changed.setId(91);
-        changed.setMaBenhNhan(PATIENT_ID);
+        changed.setMaBenhNhan(MA_BENH_NHAN);
         changed.setLoaiTienSu(LoaiTienSu.BENH_NEN);
         changed.setMoTa("synthetic updated narrative");
-        changed.setOwnershipScope(FACILITY_ID, DEPARTMENT_ID);
-        changed.setUpdatedBy(EMPLOYEE_ID);
-        assertTrue(persistence.transactions.inTransaction(() ->
-                KetQua.success(persistence.repository.update(changed, 2L))).valueOrThrow());
-        RecordedStatement update = jdbc.statements.get(1);
-        assertTrue(update.sql.contains("WHERE id=? AND maBenhNhan=? AND maCoSo=? AND maKhoa=?"));
-        assertTrue(update.sql.contains("maCoSo IS NOT NULL AND maKhoa IS NOT NULL AND isDeleted=0 AND version=?"));
-        assertEquals(91, update.bindings.get(4));
-        assertEquals(PATIENT_ID, update.bindings.get(5));
-        assertEquals(FACILITY_ID, update.bindings.get(6));
-        assertEquals(DEPARTMENT_ID, update.bindings.get(7));
-        assertEquals(2L, update.bindings.get(8));
+        changed.setOwnershipScope(MA_CO_SO, MA_KHOA);
+        changed.setUpdatedBy(MA_NHAN_VIEN);
+        assertTrue(luuTru.transactions.inTransaction(() ->
+                KetQua.success(luuTru.repository.update(changed, 2L))).valueOrThrow());
+        RecordedStatement capNhat = jdbc.cacCauLenh.get(1);
+        assertTrue(capNhat.sql.contains("WHERE id=? AND maBenhNhan=? AND maCoSo=? AND maKhoa=?"));
+        assertTrue(capNhat.sql.contains("maCoSo IS NOT NULL AND maKhoa IS NOT NULL AND isDeleted=0 AND version=?"));
+        assertEquals(91, capNhat.cacLienKetThanhVien.get(4));
+        assertEquals(MA_BENH_NHAN, capNhat.cacLienKetThanhVien.get(5));
+        assertEquals(MA_CO_SO, capNhat.cacLienKetThanhVien.get(6));
+        assertEquals(MA_KHOA, capNhat.cacLienKetThanhVien.get(7));
+        assertEquals(2L, capNhat.cacLienKetThanhVien.get(8));
     }
 
     private static Map<String, Object> historyRow() {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", 91);
-        row.put("maBenhNhan", PATIENT_ID);
-        row.put("loaiTienSu", "DI_UNG");
-        row.put("moTa", "synthetic allergy narrative");
-        row.put("maCoSo", FACILITY_ID);
-        row.put("maKhoa", DEPARTMENT_ID);
-        row.put("version", 2L);
-        row.put("createdAt", Timestamp.valueOf(LocalDateTime.of(2026, 11, 6, 1, 2, 3)));
-        row.put("createdBy", EMPLOYEE_ID);
-        row.put("updatedAt", null);
-        row.put("updatedBy", null);
-        row.put("isDeleted", false);
-        row.put("deletedAt", null);
-        row.put("deletedBy", null);
-        return row;
+        Map<String, Object> dong = new LinkedHashMap<>();
+        dong.put("id", 91);
+        dong.put("maBenhNhan", MA_BENH_NHAN);
+        dong.put("loaiTienSu", "DI_UNG");
+        dong.put("moTa", "synthetic allergy narrative");
+        dong.put("maCoSo", MA_CO_SO);
+        dong.put("maKhoa", MA_KHOA);
+        dong.put("version", 2L);
+        dong.put("createdAt", Timestamp.valueOf(LocalDateTime.of(2026, 11, 6, 1, 2, 3)));
+        dong.put("createdBy", MA_NHAN_VIEN);
+        dong.put("updatedAt", null);
+        dong.put("updatedBy", null);
+        dong.put("isDeleted", false);
+        dong.put("deletedAt", null);
+        dong.put("deletedBy", null);
+        return dong;
     }
 
-    private static final int EMPLOYEE_ID = 17;
+    private static final int MA_NHAN_VIEN = 17;
 
     private static Persistence persistence(SyntheticJdbc jdbc) {
-        JdbcGiaoDichQuanLy transactions = transactionManager(jdbc.connection);
-        JdbcConnectionProvider connections = new JdbcConnectionProvider(transactions);
-        return new Persistence(transactions, new TienSuBenhRepository(connections));
+        JdbcGiaoDichQuanLy quanLyGiaoDich = transactionManager(jdbc.ketNoiThanhVien);
+        JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
+        return new Persistence(quanLyGiaoDich, new TienSuBenhRepository(nguonKetNoi));
     }
 
     private static JdbcGiaoDichQuanLy transactionManager(Connection connection) {
         try {
-            Class<?> supplierType = Class.forName(
+            Class<?> loaiNhaCungCap = Class.forName(
                     "vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy$ConnectionSupplier");
-            Object supplier = Proxy.newProxyInstance(supplierType.getClassLoader(), new Class<?>[]{supplierType},
+            Object nhaCungCap = Proxy.newProxyInstance(loaiNhaCungCap.getClassLoader(), new Class<?>[]{loaiNhaCungCap},
                     (proxy, method, args) -> connection);
-            Constructor<JdbcGiaoDichQuanLy> constructor = JdbcGiaoDichQuanLy.class
-                    .getDeclaredConstructor(supplierType);
-            constructor.setAccessible(true);
-            return constructor.newInstance(supplier);
+            Constructor<JdbcGiaoDichQuanLy> hamKhoiTao = JdbcGiaoDichQuanLy.class
+                    .getDeclaredConstructor(loaiNhaCungCap);
+            hamKhoiTao.setAccessible(true);
+            return hamKhoiTao.newInstance(nhaCungCap);
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError("Could not configure synthetic JDBC transaction.", exception);
         }
@@ -191,13 +191,13 @@ class TienSuBenhRepositoryTest {
             TienSuBenhRepository repository) {}
 
     private static final class SyntheticJdbc {
-        final Connection connection;
-        final List<RecordedStatement> statements = new ArrayList<>();
-        private final List<Map<String, Object>> rows;
+        final Connection ketNoiThanhVien;
+        final List<RecordedStatement> cacCauLenh = new ArrayList<>();
+        private final List<Map<String, Object>> cacDongThanhVien;
 
         SyntheticJdbc(List<Map<String, Object>> rows) {
-            this.rows = rows;
-            connection = (Connection) Proxy.newProxyInstance(
+            this.cacDongThanhVien = rows;
+            ketNoiThanhVien = (Connection) Proxy.newProxyInstance(
                     Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setAutoCommit", "commit", "rollback", "close" -> null;
@@ -211,29 +211,29 @@ class TienSuBenhRepositoryTest {
         }
 
         private PreparedStatement prepareStatement(String sql) {
-            RecordedStatement statement = new RecordedStatement(sql, rows);
-            statements.add(statement);
-            return statement.preparedStatement;
+            RecordedStatement cauLenh = new RecordedStatement(sql, cacDongThanhVien);
+            cacCauLenh.add(cauLenh);
+            return cauLenh.lenhTruyVanThanhVien;
         }
     }
 
     private static final class RecordedStatement {
         final String sql;
-        final Map<Integer, Object> bindings = new LinkedHashMap<>();
-        final PreparedStatement preparedStatement;
-        private final List<Map<String, Object>> rows;
+        final Map<Integer, Object> cacLienKetThanhVien = new LinkedHashMap<>();
+        final PreparedStatement lenhTruyVanThanhVien;
+        private final List<Map<String, Object>> cacDongThanhVien;
 
         RecordedStatement(String sql, List<Map<String, Object>> rows) {
             this.sql = sql;
-            this.rows = rows;
-            preparedStatement = (PreparedStatement) Proxy.newProxyInstance(
+            this.cacDongThanhVien = rows;
+            lenhTruyVanThanhVien = (PreparedStatement) Proxy.newProxyInstance(
                     PreparedStatement.class.getClassLoader(), new Class<?>[]{PreparedStatement.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "setInt" -> {
-                            bindings.put((Integer) args[0], args[1]);
+                            cacLienKetThanhVien.put((Integer) args[0], args[1]);
                             yield null;
                         }
-                        case "setString", "setLong" -> { bindings.put((Integer) args[0], args[1]); yield null; }
+                        case "setString", "setLong" -> { cacLienKetThanhVien.put((Integer) args[0], args[1]); yield null; }
                         case "executeQuery" -> resultSet();
                         case "execute" -> true;
                         case "executeUpdate" -> 1;
@@ -249,17 +249,17 @@ class TienSuBenhRepositoryTest {
         }
 
         private ResultSet resultSet() {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(
                     ResultSet.class.getClassLoader(), new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> ++cursor[0] < rows.size();
-                        case "getInt" -> ((Number) currentRow(cursor).get(args[0])).intValue();
-                        case "getLong" -> ((Number) currentRow(cursor).get(args[0])).longValue();
-                        case "getBoolean" -> (Boolean) currentRow(cursor).get(args[0]);
-                        case "getString" -> (String) currentRow(cursor).get(args[0]);
-                        case "getObject" -> currentRow(cursor).get(args[0]);
-                        case "getTimestamp" -> (Timestamp) currentRow(cursor).get(args[0]);
+                        case "next" -> ++conTro[0] < cacDongThanhVien.size();
+                        case "getInt" -> ((Number) currentRow(conTro).get(args[0])).intValue();
+                        case "getLong" -> ((Number) currentRow(conTro).get(args[0])).longValue();
+                        case "getBoolean" -> (Boolean) currentRow(conTro).get(args[0]);
+                        case "getString" -> (String) currentRow(conTro).get(args[0]);
+                        case "getObject" -> currentRow(conTro).get(args[0]);
+                        case "getTimestamp" -> (Timestamp) currentRow(conTro).get(args[0]);
                         case "close" -> null;
                         case "toString" -> "SyntheticPatientHistoryResultSet";
                         case "hashCode" -> System.identityHashCode(proxy);
@@ -269,10 +269,10 @@ class TienSuBenhRepositoryTest {
         }
 
         private ResultSet generatedKeyResultSet() {
-            int[] cursor = {-1};
+            int[] conTro = {-1};
             return (ResultSet) Proxy.newProxyInstance(ResultSet.class.getClassLoader(), new Class<?>[]{ResultSet.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "next" -> ++cursor[0] == 0;
+                        case "next" -> ++conTro[0] == 0;
                         case "getInt" -> 101;
                         case "close" -> null;
                         default -> throw new UnsupportedOperationException(method.getName());
@@ -280,10 +280,10 @@ class TienSuBenhRepositoryTest {
         }
 
         private Map<String, Object> currentRow(int[] cursor) {
-            if (cursor[0] < 0 || cursor[0] >= rows.size()) {
+            if (cursor[0] < 0 || cursor[0] >= cacDongThanhVien.size()) {
                 throw new IllegalStateException("ResultSet cursor is not on a row.");
             }
-            return rows.get(cursor[0]);
+            return cacDongThanhVien.get(cursor[0]);
         }
     }
 }

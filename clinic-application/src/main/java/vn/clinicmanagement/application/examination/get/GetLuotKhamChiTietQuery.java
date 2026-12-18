@@ -1,15 +1,15 @@
 package vn.clinicmanagement.application.examination.get;
 
-import vn.clinicmanagement.application.examination.LuotKhamChiTietDuLieu;
+import vn.clinicmanagement.application.examination.dto.LuotKhamChiTietDTO;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Query;
 
 public record GetLuotKhamChiTietQuery(
-        int visitId,
-        PhanQuyenNguCanh sessionContext,
-        KiemToanTacNhanNguCanh auditActorContext) implements Query<LuotKhamChiTietDuLieu> {
+        int idLuotKham,
+        PhanQuyenNguCanh nguCanhPhien,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Query<LuotKhamChiTietDTO> {
 
     public GetLuotKhamChiTietQuery(int visitId, PhanQuyenNguCanh sessionContext) {
         this(visitId, sessionContext, null);

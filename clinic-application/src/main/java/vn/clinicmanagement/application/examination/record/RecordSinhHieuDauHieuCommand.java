@@ -1,14 +1,14 @@
 package vn.clinicmanagement.application.examination.record;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 
 import java.math.BigDecimal;
 import java.util.UUID;
 
 public record RecordSinhHieuDauHieuCommand(
-        int visitId,
+        int idLuotKham,
         Integer mach,
         BigDecimal nhietDo,
         Integer huyetApTamThu,
@@ -17,8 +17,8 @@ public record RecordSinhHieuDauHieuCommand(
         BigDecimal canNang,
         BigDecimal chieuCao,
         BigDecimal spo2,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext) implements Command<RecordSinhHieuDauHieuBienNhan> {
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<RecordSinhHieuDauHieuBienNhan> {
 
     public RecordSinhHieuDauHieuCommand(
             int visitId,
@@ -41,8 +41,8 @@ public record RecordSinhHieuDauHieuCommand(
 
     private static KiemToanTacNhanNguCanh auditActor(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
-                ? new KiemToanTacNhanNguCanh(context.employeeId(), context.roleId(), context.roleCode(),
-                        context.facilityId(), context.departmentId(), null, UUID.randomUUID())
+                ? new KiemToanTacNhanNguCanh(context.idNhanVien(), context.idVaiTro(), context.maVaiTro(),
+                        context.idCoSo(), context.idKhoa(), null, UUID.randomUUID())
                 : null;
     }
 }

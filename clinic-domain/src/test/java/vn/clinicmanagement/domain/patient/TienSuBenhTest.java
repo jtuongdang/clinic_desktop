@@ -11,45 +11,45 @@ class TienSuBenhTest {
 
     @Test
     void defaultsToUnscopedForLegacyHydration() {
-        TienSuBenh history = new TienSuBenh();
+        TienSuBenh lichSu = new TienSuBenh();
 
-        assertNull(history.getMaCoSo());
-        assertNull(history.getMaKhoa());
-        assertFalse(history.hasExactOwnershipScope(1, 1));
+        assertNull(lichSu.getMaCoSo());
+        assertNull(lichSu.getMaKhoa());
+        assertFalse(lichSu.hasExactOwnershipScope(1, 1));
     }
 
     @Test
     void assignsAndMatchesOnlyTheExactPositivePair() {
-        TienSuBenh history = new TienSuBenh();
+        TienSuBenh lichSu = new TienSuBenh();
 
-        history.setOwnershipScope(7, 12);
+        lichSu.setOwnershipScope(7, 12);
 
-        assertTrue(history.hasExactOwnershipScope(7, 12));
-        assertFalse(history.hasExactOwnershipScope(7, 13));
-        assertFalse(history.hasExactOwnershipScope(8, 12));
-        assertFalse(history.hasExactOwnershipScope(0, 12));
+        assertTrue(lichSu.hasExactOwnershipScope(7, 12));
+        assertFalse(lichSu.hasExactOwnershipScope(7, 13));
+        assertFalse(lichSu.hasExactOwnershipScope(8, 12));
+        assertFalse(lichSu.hasExactOwnershipScope(0, 12));
     }
 
     @Test
     void rejectsPartialAndNonPositiveOwnershipPairsWithoutChangingExistingScope() {
-        TienSuBenh history = new TienSuBenh();
-        history.setOwnershipScope(7, 12);
+        TienSuBenh lichSu = new TienSuBenh();
+        lichSu.setOwnershipScope(7, 12);
 
-        assertThrows(IllegalArgumentException.class, () -> history.setOwnershipScope(7, null));
-        assertThrows(IllegalArgumentException.class, () -> history.setOwnershipScope(null, 12));
-        assertThrows(IllegalArgumentException.class, () -> history.setOwnershipScope(0, 12));
-        assertThrows(IllegalArgumentException.class, () -> history.setOwnershipScope(7, -1));
-        assertTrue(history.hasExactOwnershipScope(7, 12));
+        assertThrows(IllegalArgumentException.class, () -> lichSu.setOwnershipScope(7, null));
+        assertThrows(IllegalArgumentException.class, () -> lichSu.setOwnershipScope(null, 12));
+        assertThrows(IllegalArgumentException.class, () -> lichSu.setOwnershipScope(0, 12));
+        assertThrows(IllegalArgumentException.class, () -> lichSu.setOwnershipScope(7, -1));
+        assertTrue(lichSu.hasExactOwnershipScope(7, 12));
     }
 
     @Test
     void acceptsNullPairForLegacyHydrationButNotAsAnExactScope() {
-        TienSuBenh history = new TienSuBenh();
+        TienSuBenh lichSu = new TienSuBenh();
 
-        history.setOwnershipScope(null, null);
+        lichSu.setOwnershipScope(null, null);
 
-        assertNull(history.getMaCoSo());
-        assertNull(history.getMaKhoa());
-        assertFalse(history.hasExactOwnershipScope(7, 12));
+        assertNull(lichSu.getMaCoSo());
+        assertNull(lichSu.getMaKhoa());
+        assertFalse(lichSu.hasExactOwnershipScope(7, 12));
     }
 }

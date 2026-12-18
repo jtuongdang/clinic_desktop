@@ -30,10 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MoiCoSoDuLieuDiCuSQLMayChuTest {
 
-    private static final Pattern DATABASE_NAME_PATTERN = Pattern.compile("clinic_test_[A-Za-z0-9_]+");
-    private static final Pattern DATABASE_OPTION_PATTERN =
+    private static final Pattern TEN_CSDL_MAU = Pattern.compile("clinic_test_[A-Za-z0-9_]+");
+    private static final Pattern CSDL_TUY_CHON_MAU =
             Pattern.compile("(?i);\\s*(?:databaseName|database)\\s*=[^;]*");
-    private static final Pattern EMBEDDED_CREDENTIAL_PATTERN =
+    private static final Pattern NHUNG_THONG_TIN_XAC_THUC_MAU =
             Pattern.compile("(?i);\\s*(?:user|password)\\s*=");
 
     @Test
@@ -43,31 +43,31 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                 "Set clinic.sqlserver.migration.enabled=true to opt in"
         );
 
-        String databaseName = System.getProperty("clinic.sqlserver.test.database");
-        if (databaseName == null || !DATABASE_NAME_PATTERN.matcher(databaseName).matches()) {
+        String tenCsdl = System.getProperty("clinic.sqlserver.test.database");
+        if (tenCsdl == null || !TEN_CSDL_MAU.matcher(tenCsdl).matches()) {
             throw new IllegalArgumentException(
                     "clinic.sqlserver.test.database must match clinic_test_[A-Za-z0-9_]+"
             );
         }
 
-        Properties properties = loadLocalProperties();
-        String baseUrl = requiredProperty(properties, "db.url").trim();
-        String username = requiredProperty(properties, "db.username").trim();
-        String credentialValue = requiredProperty(properties, "db." + "password");
-        String selectedUrl = selectDatabase(baseUrl, databaseName);
+        Properties cacThuocTinh = loadLocalProperties();
+        String urlCoSo = requiredProperty(cacThuocTinh, "db.url").trim();
+        String tenNguoiDung = requiredProperty(cacThuocTinh, "db.username").trim();
+        String giaTriThongTinXacThuc = requiredProperty(cacThuocTinh, "db." + "password");
+        String urlDaChon = selectDatabase(urlCoSo, tenCsdl);
 
         SqlConnection.setConnectionString("");
-        SqlConnection.configure(selectedUrl, username, credentialValue);
+        SqlConnection.configure(urlDaChon, tenNguoiDung, giaTriThongTinXacThuc);
 
-        try (Connection connection = SqlConnection.getConnection()) {
+        try (Connection ketNoi = SqlConnection.getConnection()) {
             assertEquals(
-                    databaseName,
-                    queryString(connection, "SELECT DB_NAME()"),
+                    tenCsdl,
+                    queryString(ketNoi, "SELECT DB_NAME()"),
                     "The SQL Server connection must select only the explicitly named test database"
             );
             assertEquals(
                     0,
-                    queryInt(connection, "SELECT COUNT(*) FROM sys.objects WHERE is_ms_shipped = 0"),
+                    queryInt(ketNoi, "SELECT COUNT(*) FROM sys.objects WHERE is_ms_shipped = 0"),
                     "Refusing to run migrations because the selected database already has user objects"
             );
         } catch (SQLException exception) {
@@ -80,8 +80,8 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
         assertV8SeedSnapshot();
         assertLegacyDuplicatePreflightAndRetry();
 
-        try (Connection connection = SqlConnection.getConnection()) {
-            List<String> expectedPrefix = List.of(
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            List<String> mongDoiTienTo = List.of(
                             "V1__Initial_Clinic_Schema.sql",
                             "V2__Seed_Initial_Data.sql",
                             "V3__Repair_Demo_Account_Passwords.sql",
@@ -96,27 +96,27 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                             "V12__Add_Reception_Price_Snapshot.sql",
                             "V13__Repair_Nonpositive_Reception_Ids.sql"
                     );
-            List<String> installed = queryMigrationRecords(connection);
-            assertTrue(installed.size() >= expectedPrefix.size(), "Missing historical migrations");
-            assertEquals(expectedPrefix, installed.subList(0, expectedPrefix.size()),
+            List<String> installed = queryMigrationRecords(ketNoi);
+            assertTrue(installed.size() >= mongDoiTienTo.size(), "Missing historical migrations");
+            assertEquals(mongDoiTienTo, installed.subList(0, mongDoiTienTo.size()),
                     "All V1-V13 migrations must be recorded in version order");
             assertTrue(installed.contains("V39__Grant_Scoped_Doctor_EMR_Print.sql"),
                     "Retry must continue through the current migrations");
 
             assertEquals(1, queryInt(
-                    connection,
+                    ketNoi,
                     "SELECT COUNT(*) FROM sys.tables WHERE name = 'CoSo'"
             ), "V1 must create the representative CoSo table");
             assertEquals(1, queryInt(
-                    connection,
+                    ketNoi,
                     "SELECT COUNT(*) FROM sys.indexes WHERE object_id = OBJECT_ID('BenhNhanCoSo') " +
                             "AND name = 'UX_BenhNhanCoSo_Active_Patient_Facility' AND is_unique = 1 AND has_filter = 1"
             ), "V9 must enforce unique active patient-facility links");
-            assertV9ActivePatientFacilityUniqueness(connection);
-            assertV10ScopeSchema(connection);
-            assertV11LoginThrottleSchema(connection);
+            assertV9ActivePatientFacilityUniqueness(ketNoi);
+            assertV10ScopeSchema(ketNoi);
+            assertV11LoginThrottleSchema(ketNoi);
             assertEquals(1, queryInt(
-                    connection,
+                    ketNoi,
                     "SELECT COUNT(*) FROM sys.tables t "
                             + "JOIN sys.columns c ON c.object_id = t.object_id "
                             + "JOIN sys.indexes i ON i.object_id = t.object_id "
@@ -129,7 +129,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
 
             assertEquals(
                     2,
-                    queryInt(connection,
+                    queryInt(ketNoi,
                             "SELECT COUNT(*) FROM sys.default_constraints dc "
                                     + "JOIN sys.columns c ON c.object_id = dc.parent_object_id "
                                     + "AND c.column_id = dc.parent_column_id "
@@ -140,7 +140,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             );
             assertEquals(
                     1,
-                    queryInt(connection,
+                    queryInt(ketNoi,
                             "SELECT COUNT(*) FROM sys.check_constraints "
                                     + "WHERE parent_object_id = OBJECT_ID('dbo.MaTranPhanQuyen') "
                                     + "AND name = 'CK_MaTranPhanQuyen_ActiveAllowScope' "
@@ -149,7 +149,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             );
             assertEquals(
                     1,
-                    queryInt(connection,
+                    queryInt(ketNoi,
                             "SELECT COUNT(*) FROM sys.indexes "
                                     + "WHERE object_id = OBJECT_ID('dbo.MaTranPhanQuyen') "
                                     + "AND name = 'UX_MaTranPhanQuyen_Active_Role_Module_Action' "
@@ -160,7 +160,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             assertEquals(
                     1,
                     queryInt(
-                            connection,
+                            ketNoi,
                             "SELECT COUNT(*) FROM ThamSoHeThong "
                                     + "WHERE maThamSo = 'SESSION_IDLE_TIMEOUT_MINUTES'"
                     ),
@@ -169,7 +169,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             assertEquals(
                     "15",
                     queryString(
-                            connection,
+                            ketNoi,
                             "SELECT giaTri FROM ThamSoHeThong "
                                     + "WHERE maThamSo = 'SESSION_IDLE_TIMEOUT_MINUTES'"
                     ),
@@ -178,7 +178,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             assertEquals(
                     1,
                     queryInt(
-                            connection,
+                            ketNoi,
                             "SELECT COUNT(*) FROM ThamSoHeThong "
                                     + "WHERE maThamSo = 'SESSION_ABSOLUTE_TIMEOUT_HOURS'"
                     ),
@@ -187,7 +187,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             assertEquals(
                     "12",
                     queryString(
-                            connection,
+                            ketNoi,
                             "SELECT giaTri FROM ThamSoHeThong "
                                     + "WHERE maThamSo = 'SESSION_ABSOLUTE_TIMEOUT_HOURS'"
                     ),
@@ -196,7 +196,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             assertEquals(
                     22,
                     queryInt(
-                            connection,
+                            ketNoi,
                             "SELECT COUNT(*) FROM sys.columns c "
                                     + "JOIN sys.tables t ON t.object_id = c.object_id "
                                     + "WHERE t.name IN ('NhatKyHeThong', 'NhatKyHoSoBenhAn') "
@@ -209,7 +209,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             assertEquals(
                     2,
                     queryInt(
-                            connection,
+                            ketNoi,
                             "SELECT COUNT(*) FROM sys.triggers tr "
                                     + "JOIN sys.tables t ON t.object_id = tr.parent_id "
                                     + "WHERE t.name IN ('NhatKyHeThong', 'NhatKyHoSoBenhAn') "
@@ -221,7 +221,7 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
             assertEquals(
                     4,
                     queryInt(
-                            connection,
+                            ketNoi,
                             "SELECT COUNT(*) FROM sys.trigger_events e "
                                     + "JOIN sys.triggers tr ON tr.object_id = e.object_id "
                                     + "WHERE tr.name IN ('TR_NhatKyHeThong_AppendOnly', "
@@ -231,9 +231,9 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                     "Each append-only trigger must reject both UPDATE and DELETE"
             );
 
-            assertTrue(queryActiveGrants(connection).containsAll(DaDuyetQuyenCapQuyenDiCuTest.approvedGrants()),
+            assertTrue(queryActiveGrants(ketNoi).containsAll(DaDuyetQuyenCapQuyenDiCuTest.approvedGrants()),
                     "Later migrations must retain the grants seeded by V8");
-            assertAppendOnlyTriggersRejectPayloadChangesAndDeletion(connection);
+            assertAppendOnlyTriggersRejectPayloadChangesAndDeletion(ketNoi);
         } catch (SQLException exception) {
             throw new AssertionError(
                     "Could not verify the SQL Server migration results; connection details were suppressed"
@@ -242,47 +242,47 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
     }
 
     private static void assertV8SeedSnapshot() throws Exception {
-        try (Connection connection = SqlConnection.getConnection()) {
-            assertMinimumSeedCount(connection, "CoSo", 1);
-            assertMinimumSeedCount(connection, "Khoa", 5);
-            assertMinimumSeedCount(connection, "PhongKham", 8);
-            assertMinimumSeedCount(connection, "VaiTro", 6);
-            assertMinimumSeedCount(connection, "ChucVu", 5);
-            assertMinimumSeedCount(connection, "ICD", 7);
-            assertMinimumSeedCount(connection, "DanhMucDichVu", 6);
-            assertMinimumSeedCount(connection, "Kho", 3);
-            assertMinimumSeedCount(connection, "Item", 3);
-            assertMinimumSeedCount(connection, "TonKho", 3);
-            assertSeedCount(connection, "MaTranPhanQuyen", 57);
-            assertMinimumSeedCount(connection, "ThamSoHeThong", 6);
-            Set<DaDuyetQuyenCapQuyenDiCuTest.GrantKey> grantsBeforeReplay =
-                    queryActiveGrants(connection);
-            assertEquals(DaDuyetQuyenCapQuyenDiCuTest.approvedGrants(), grantsBeforeReplay,
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            assertMinimumSeedCount(ketNoi, "CoSo", 1);
+            assertMinimumSeedCount(ketNoi, "Khoa", 5);
+            assertMinimumSeedCount(ketNoi, "PhongKham", 8);
+            assertMinimumSeedCount(ketNoi, "VaiTro", 6);
+            assertMinimumSeedCount(ketNoi, "ChucVu", 5);
+            assertMinimumSeedCount(ketNoi, "ICD", 7);
+            assertMinimumSeedCount(ketNoi, "DanhMucDichVu", 6);
+            assertMinimumSeedCount(ketNoi, "Kho", 3);
+            assertMinimumSeedCount(ketNoi, "Item", 3);
+            assertMinimumSeedCount(ketNoi, "TonKho", 3);
+            assertSeedCount(ketNoi, "MaTranPhanQuyen", 57);
+            assertMinimumSeedCount(ketNoi, "ThamSoHeThong", 6);
+            Set<DaDuyetQuyenCapQuyenDiCuTest.GrantKey> cacQuyenCapTruocPhatLai =
+                    queryActiveGrants(ketNoi);
+            assertEquals(DaDuyetQuyenCapQuyenDiCuTest.approvedGrants(), cacQuyenCapTruocPhatLai,
                     "V8 must persist exactly the approved grant allowlist");
-            assertEquals(0, queryInt(connection,
+            assertEquals(0, queryInt(ketNoi,
                     "SELECT COUNT(*) FROM MaTranPhanQuyen WHERE isDeleted = 0 AND duocPhep = 1 "
                             + "AND (phamViDuLieu IS NULL OR phamViDuLieu <> 'KHOA_PHONG')"),
                     "Every seeded ALLOW must be scoped to KHOA_PHONG");
-            assertEquals(0, queryInt(connection,
+            assertEquals(0, queryInt(ketNoi,
                     "SELECT COUNT(*) FROM MaTranPhanQuyen WHERE isDeleted = 0 "
                             + "AND ((phanHe = 'AUDIT' AND hanhDong = 'AUDIT_READ') "
                             + "OR (phanHe = 'CLS' AND hanhDong = 'DUYET') "
                             + "OR (phanHe = 'PRESCRIPTION' AND hanhDong = 'DUYET'))"),
                     "AUDIT_READ and unresolved approval actions must remain default-deny");
-            assertEquals(0, queryInt(connection,
+            assertEquals(0, queryInt(ketNoi,
                     "SELECT COUNT(*) FROM MaTranPhanQuyen WHERE isDeleted = 0 "
                             + "AND hanhDong IN ('CHO_KHAM', 'TAM', 'DA_DUYET')"),
                     "Workflow statuses must not be seeded as authorization actions");
 
-            CoSoDuLieuDiCuChay.executeSqlScript(connection,
+            CoSoDuLieuDiCuChay.executeSqlScript(ketNoi,
                     readMigrationScript("migrations/V8__Seed_Approved_Permission_Grants.sql"));
-            assertEquals(grantsBeforeReplay, queryActiveGrants(connection),
+            assertEquals(cacQuyenCapTruocPhatLai, queryActiveGrants(ketNoi),
                     "Replaying V8 must leave existing permission rows unchanged");
         }
     }
 
     private static void runMigrationsThroughV8() {
-        List<String> migrationNames = List.of(
+        List<String> diCuCacTen = List.of(
                 "V1__Initial_Clinic_Schema.sql",
                 "V2__Seed_Initial_Data.sql",
                 "V3__Repair_Demo_Account_Passwords.sql",
@@ -293,22 +293,22 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                 "V8__Seed_Approved_Permission_Grants.sql"
         );
 
-        try (Connection connection = SqlConnection.getConnection();
-             Statement statement = connection.createStatement()) {
-            connection.setAutoCommit(false);
-            statement.execute("CREATE TABLE __schema_migrations ("
+        try (Connection ketNoi = SqlConnection.getConnection();
+             Statement cauLenh = ketNoi.createStatement()) {
+            ketNoi.setAutoCommit(false);
+            cauLenh.execute("CREATE TABLE __schema_migrations ("
                     + "id INT IDENTITY(1,1) PRIMARY KEY, "
                     + "script_name NVARCHAR(255) NOT NULL UNIQUE, "
                     + "installed_on DATETIME2 NOT NULL DEFAULT GETDATE(), "
                     + "execution_time_ms BIGINT NOT NULL, "
                     + "success BIT NOT NULL DEFAULT 1)");
-            connection.commit();
+            ketNoi.commit();
 
-            for (String migrationName : migrationNames) {
+            for (String tenDiCu : diCuCacTen) {
                 CoSoDuLieuDiCuChay.executeMigration(
-                        connection,
-                        migrationName,
-                        readMigrationScript("migrations/" + migrationName),
+                        ketNoi,
+                        tenDiCu,
+                        readMigrationScript("migrations/" + tenDiCu),
                         0L
                 );
             }
@@ -318,40 +318,40 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
     }
 
     private static void assertLegacyDuplicatePreflightAndRetry() throws SQLException {
-        String syntheticSuffix = UUID.randomUUID().toString();
-        int facilityId = -1;
-        int patientId = -1;
-        int firstLinkId = -1;
-        int secondLinkId = -1;
-        int legacyHistoryId = -1;
+        String tongHopHauTo = UUID.randomUUID().toString();
+        int maCoSo2 = -1;
+        int maBenhNhan2 = -1;
+        int maDauTienLienKet = -1;
+        int maThuHaiLienKet = -1;
+        int maCuLichSu = -1;
         try {
-            try (Connection connection = SqlConnection.getConnection()) {
-                try (PreparedStatement statement = connection.prepareStatement(
+            try (Connection ketNoi = SqlConnection.getConnection()) {
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "INSERT INTO CoSo (tenCoSo) OUTPUT INSERTED.id VALUES (?)")) {
-                    statement.setString(1, "Synthetic PAT-V9 preflight " + syntheticSuffix);
-                    try (ResultSet resultSet = statement.executeQuery()) {
-                        if (!resultSet.next()) {
+                    cauLenh.setString(1, "Synthetic PAT-V9 preflight " + tongHopHauTo);
+                    try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                        if (!ketQuaTruyVan.next()) {
                             throw new SQLException("Synthetic facility insert returned no identity.");
                         }
-                        facilityId = resultSet.getInt(1);
+                        maCoSo2 = ketQuaTruyVan.getInt(1);
                     }
                 }
-                try (PreparedStatement statement = connection.prepareStatement(
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "INSERT INTO BenhNhan (ho, ten, ngaySinh) OUTPUT INSERTED.id "
                                 + "VALUES (?, ?, '2000-01-01')")) {
-                    statement.setString(1, "Synthetic");
-                    statement.setString(2, "PATV9" + syntheticSuffix.replace("-", ""));
-                    try (ResultSet resultSet = statement.executeQuery()) {
-                        if (!resultSet.next()) {
+                    cauLenh.setString(1, "Synthetic");
+                    cauLenh.setString(2, "PATV9" + tongHopHauTo.replace("-", ""));
+                    try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                        if (!ketQuaTruyVan.next()) {
                             throw new SQLException("Synthetic patient insert returned no identity.");
                         }
-                        patientId = resultSet.getInt(1);
+                        maBenhNhan2 = ketQuaTruyVan.getInt(1);
                     }
                 }
 
-                firstLinkId = insertPatientFacilityLink(connection, patientId, facilityId);
-                secondLinkId = insertPatientFacilityLink(connection, patientId, facilityId);
-                assertEquals(2, countSyntheticActiveLinks(connection, firstLinkId, secondLinkId),
+                maDauTienLienKet = insertPatientFacilityLink(ketNoi, maBenhNhan2, maCoSo2);
+                maThuHaiLienKet = insertPatientFacilityLink(ketNoi, maBenhNhan2, maCoSo2);
+                assertEquals(2, countSyntheticActiveLinks(ketNoi, maDauTienLienKet, maThuHaiLienKet),
                         "The generated legacy fixture must contain two active duplicate links before V9");
                 assertEquals(List.of(
                                 "V1__Initial_Clinic_Schema.sql",
@@ -362,62 +362,62 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
                                 "V6__Enhance_Audit_Tables_Append_Only.sql",
                                 "V7__Harden_Permission_Matrix_Defaults.sql",
                                 "V8__Seed_Approved_Permission_Grants.sql"),
-                        queryMigrationRecords(connection), "Only V1-V8 must be successful before the V9 attempt");
+                        queryMigrationRecords(ketNoi), "Only V1-V8 must be successful before the V9 attempt");
             }
 
             assertFalse(runMigrationsWithoutConsoleOutput(),
                     "The real migration runner must fail V9 when active legacy duplicates exist");
-            try (Connection connection = SqlConnection.getConnection()) {
-                assertEquals(0, queryInt(connection,
+            try (Connection ketNoi = SqlConnection.getConnection()) {
+                assertEquals(0, queryInt(ketNoi,
                                 "SELECT COUNT(*) FROM __schema_migrations "
                                         + "WHERE script_name = 'V9__Enforce_Active_Patient_Facility_Uniqueness.sql' "
                                         + "AND success = 1"),
                         "A failed V9 attempt must not create a successful tracking record");
-                assertEquals(0, queryInt(connection,
+                assertEquals(0, queryInt(ketNoi,
                                 "SELECT COUNT(*) FROM sys.indexes WHERE object_id = OBJECT_ID('BenhNhanCoSo') "
                                         + "AND name = 'UX_BenhNhanCoSo_Active_Patient_Facility'"),
                         "A failed V9 attempt must leave no filtered unique index behind");
-                assertEquals(2, countSyntheticActiveLinks(connection, firstLinkId, secondLinkId),
+                assertEquals(2, countSyntheticActiveLinks(ketNoi, maDauTienLienKet, maThuHaiLienKet),
                         "A failed V9 preflight must preserve both generated duplicate rows");
             }
 
-            try (Connection connection = SqlConnection.getConnection();
-                 PreparedStatement statement = connection.prepareStatement(
+            try (Connection ketNoi = SqlConnection.getConnection();
+                 PreparedStatement cauLenh = ketNoi.prepareStatement(
                          "UPDATE BenhNhanCoSo SET isDeleted = 1 WHERE id = ? AND isDeleted = 0")) {
-                statement.setInt(1, secondLinkId);
-                assertEquals(1, statement.executeUpdate(),
+                cauLenh.setInt(1, maThuHaiLienKet);
+                assertEquals(1, cauLenh.executeUpdate(),
                         "Only the second generated duplicate link should be soft-deleted for retry");
             }
-            try (Connection connection = SqlConnection.getConnection();
-                 PreparedStatement statement = connection.prepareStatement(
+            try (Connection ketNoi = SqlConnection.getConnection();
+                 PreparedStatement cauLenh = ketNoi.prepareStatement(
                          "INSERT INTO TienSuBenh (maBenhNhan, loaiTienSu, moTa) "
                                  + "OUTPUT INSERTED.id VALUES (?, 'BENH_NEN', 'Synthetic legacy history')")) {
-                statement.setInt(1, patientId);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    if (!resultSet.next()) throw new SQLException("Synthetic legacy history insert returned no identity.");
-                    legacyHistoryId = resultSet.getInt(1);
+                cauLenh.setInt(1, maBenhNhan2);
+                try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic legacy history insert returned no identity.");
+                    maCuLichSu = ketQuaTruyVan.getInt(1);
                 }
             }
             assertTrue(runMigrationsWithoutConsoleOutput(),
                     "The real migration runner must apply V9-V11 after the synthetic duplicate is resolved");
-            try (Connection connection = SqlConnection.getConnection()) {
-                assertEquals(0, queryInt(connection,
-                                "SELECT COUNT(*) FROM TienSuBenh WHERE id = " + legacyHistoryId
+            try (Connection ketNoi = SqlConnection.getConnection()) {
+                assertEquals(0, queryInt(ketNoi,
+                                "SELECT COUNT(*) FROM TienSuBenh WHERE id = " + maCuLichSu
                                         + " AND (maCoSo IS NOT NULL OR maKhoa IS NOT NULL)"),
                         "V10 must leave legacy history ownership NULL rather than infer a scope");
-                assertV10RejectsMismatchedFacilityDepartment(connection, patientId, facilityId);
-                assertV11PreservesPopulatedEmployeeRows(connection);
+                assertV10RejectsMismatchedFacilityDepartment(ketNoi, maBenhNhan2, maCoSo2);
+                assertV11PreservesPopulatedEmployeeRows(ketNoi);
             }
         } finally {
-            if (legacyHistoryId > 0) {
-                try (Connection connection = SqlConnection.getConnection();
-                     PreparedStatement statement = connection.prepareStatement(
+            if (maCuLichSu > 0) {
+                try (Connection ketNoi = SqlConnection.getConnection();
+                     PreparedStatement cauLenh = ketNoi.prepareStatement(
                              "DELETE FROM TienSuBenh WHERE id = ?")) {
-                    statement.setInt(1, legacyHistoryId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, maCuLichSu);
+                    cauLenh.executeUpdate();
                 }
             }
-            cleanupSyntheticPatientFacilityFixture(patientId, facilityId, firstLinkId, secondLinkId);
+            cleanupSyntheticPatientFacilityFixture(maBenhNhan2, maCoSo2, maDauTienLienKet, maThuHaiLienKet);
         }
     }
 
@@ -469,81 +469,81 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
 
     private static void assertV10RejectsMismatchedFacilityDepartment(
             Connection connection, int patientId, int firstFacilityId) throws SQLException {
-        int secondFacilityId = -1;
-        int secondDepartmentId = -1;
-        int scopedHistoryId = -1;
+        int thuHaiMaCoSo = -1;
+        int thuHaiMaKhoa = -1;
+        int maTheoPhamViLichSu = -1;
         try {
-            try (PreparedStatement statement = connection.prepareStatement(
+            try (PreparedStatement cauLenh = connection.prepareStatement(
                     "INSERT INTO CoSo (tenCoSo) OUTPUT INSERTED.id VALUES ('Synthetic PAT-V10 pair fixture')")) {
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    if (!resultSet.next()) throw new SQLException("Synthetic facility insert returned no identity.");
-                    secondFacilityId = resultSet.getInt(1);
+                try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic facility insert returned no identity.");
+                    thuHaiMaCoSo = ketQuaTruyVan.getInt(1);
                 }
             }
-            try (PreparedStatement statement = connection.prepareStatement(
+            try (PreparedStatement cauLenh = connection.prepareStatement(
                     "INSERT INTO Khoa (maCoSo, tenKhoa) OUTPUT INSERTED.id VALUES (?, 'Synthetic PAT-V10 department')")) {
-                statement.setInt(1, secondFacilityId);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    if (!resultSet.next()) throw new SQLException("Synthetic department insert returned no identity.");
-                    secondDepartmentId = resultSet.getInt(1);
+                cauLenh.setInt(1, thuHaiMaCoSo);
+                try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic department insert returned no identity.");
+                    thuHaiMaKhoa = ketQuaTruyVan.getInt(1);
                 }
             }
-            SQLException missingScope = assertThrows(SQLException.class, () -> {
-                try (PreparedStatement statement = connection.prepareStatement(
+            SQLException phamViConThieu = assertThrows(SQLException.class, () -> {
+                try (PreparedStatement cauLenh = connection.prepareStatement(
                         "INSERT INTO TienSuBenh (maBenhNhan, loaiTienSu, moTa) "
                                 + "VALUES (?, 'BENH_NEN', 'Synthetic new history without scope')")) {
-                    statement.setInt(1, patientId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, patientId);
+                    cauLenh.executeUpdate();
                 }
             }, "V10 must reject new history rows without an ownership pair");
-            assertEquals(51010, missingScope.getErrorCode(),
+            assertEquals(51010, phamViConThieu.getErrorCode(),
                     "Missing scope must fail specifically at the V10 insert guard");
 
-            try (PreparedStatement statement = connection.prepareStatement(
+            try (PreparedStatement cauLenh = connection.prepareStatement(
                     "DECLARE @newHistory TABLE (id INT); "
                             + "INSERT INTO TienSuBenh (maBenhNhan, loaiTienSu, moTa, maCoSo, maKhoa) "
                             + "OUTPUT INSERTED.id INTO @newHistory(id) "
                             + "VALUES (?, 'BENH_NEN', 'Synthetic scoped history', ?, ?); "
                             + "SELECT id FROM @newHistory")) {
-                statement.setInt(1, patientId);
-                statement.setInt(2, secondFacilityId);
-                statement.setInt(3, secondDepartmentId);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    if (!resultSet.next()) throw new SQLException("Synthetic scoped history insert returned no identity.");
-                    scopedHistoryId = resultSet.getInt(1);
+                cauLenh.setInt(1, patientId);
+                cauLenh.setInt(2, thuHaiMaCoSo);
+                cauLenh.setInt(3, thuHaiMaKhoa);
+                try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic scoped history insert returned no identity.");
+                    maTheoPhamViLichSu = ketQuaTruyVan.getInt(1);
                 }
             }
 
-            int mismatchingDepartmentId = secondDepartmentId;
-            SQLException mismatch = assertThrows(SQLException.class, () -> {
-                try (PreparedStatement statement = connection.prepareStatement(
+            int maKhoaKhongKhop = thuHaiMaKhoa;
+            SQLException loiKhongKhopKhoa = assertThrows(SQLException.class, () -> {
+                try (PreparedStatement cauLenh = connection.prepareStatement(
                         "INSERT INTO TienSuBenh (maBenhNhan, loaiTienSu, moTa, maCoSo, maKhoa) "
                                 + "VALUES (?, 'BENH_NEN', 'Synthetic mismatched scope', ?, ?)")) {
-                    statement.setInt(1, patientId);
-                    statement.setInt(2, firstFacilityId);
-                    statement.setInt(3, mismatchingDepartmentId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, patientId);
+                    cauLenh.setInt(2, firstFacilityId);
+                    cauLenh.setInt(3, maKhoaKhongKhop);
+                    cauLenh.executeUpdate();
                 }
             }, "V10 must reject a department owned by a different facility");
-            assertTrue(mismatch.getErrorCode() == 547 || mismatch.getErrorCode() == 23000,
+            assertTrue(loiKhongKhopKhoa.getErrorCode() == 547 || loiKhongKhopKhoa.getErrorCode() == 23000,
                     "The mismatch must fail as a SQL Server integrity violation");
         } finally {
-            if (scopedHistoryId > 0) {
-                try (PreparedStatement statement = connection.prepareStatement("DELETE FROM TienSuBenh WHERE id = ?")) {
-                    statement.setInt(1, scopedHistoryId);
-                    statement.executeUpdate();
+            if (maTheoPhamViLichSu > 0) {
+                try (PreparedStatement cauLenh = connection.prepareStatement("DELETE FROM TienSuBenh WHERE id = ?")) {
+                    cauLenh.setInt(1, maTheoPhamViLichSu);
+                    cauLenh.executeUpdate();
                 }
             }
-            if (secondDepartmentId > 0) {
-                try (PreparedStatement statement = connection.prepareStatement("DELETE FROM Khoa WHERE id = ?")) {
-                    statement.setInt(1, secondDepartmentId);
-                    statement.executeUpdate();
+            if (thuHaiMaKhoa > 0) {
+                try (PreparedStatement cauLenh = connection.prepareStatement("DELETE FROM Khoa WHERE id = ?")) {
+                    cauLenh.setInt(1, thuHaiMaKhoa);
+                    cauLenh.executeUpdate();
                 }
             }
-            if (secondFacilityId > 0) {
-                try (PreparedStatement statement = connection.prepareStatement("DELETE FROM CoSo WHERE id = ?")) {
-                    statement.setInt(1, secondFacilityId);
-                    statement.executeUpdate();
+            if (thuHaiMaCoSo > 0) {
+                try (PreparedStatement cauLenh = connection.prepareStatement("DELETE FROM CoSo WHERE id = ?")) {
+                    cauLenh.setInt(1, thuHaiMaCoSo);
+                    cauLenh.executeUpdate();
                 }
             }
         }
@@ -551,120 +551,120 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
 
     private static int countSyntheticActiveLinks(Connection connection, int firstLinkId, int secondLinkId)
             throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
+        try (PreparedStatement cauLenh = connection.prepareStatement(
                 "SELECT COUNT(*) FROM BenhNhanCoSo WHERE id IN (?, ?) AND isDeleted = 0")) {
-            statement.setInt(1, firstLinkId);
-            statement.setInt(2, secondLinkId);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (!resultSet.next()) throw new SQLException("Synthetic duplicate count returned no result.");
-                return resultSet.getInt(1);
+            cauLenh.setInt(1, firstLinkId);
+            cauLenh.setInt(2, secondLinkId);
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic duplicate count returned no result.");
+                return ketQuaTruyVan.getInt(1);
             }
         }
     }
 
     private static void cleanupSyntheticPatientFacilityFixture(
             int patientId, int facilityId, int firstLinkId, int secondLinkId) throws SQLException {
-        try (Connection connection = SqlConnection.getConnection()) {
-            try (PreparedStatement statement = connection.prepareStatement(
+        try (Connection ketNoi = SqlConnection.getConnection()) {
+            try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                     "DELETE FROM BenhNhanCoSo WHERE id IN (?, ?)")) {
-                if (firstLinkId > 0) statement.setInt(1, firstLinkId);
-                else statement.setNull(1, java.sql.Types.INTEGER);
-                if (secondLinkId > 0) statement.setInt(2, secondLinkId);
-                else statement.setNull(2, java.sql.Types.INTEGER);
-                statement.executeUpdate();
+                if (firstLinkId > 0) cauLenh.setInt(1, firstLinkId);
+                else cauLenh.setNull(1, java.sql.Types.INTEGER);
+                if (secondLinkId > 0) cauLenh.setInt(2, secondLinkId);
+                else cauLenh.setNull(2, java.sql.Types.INTEGER);
+                cauLenh.executeUpdate();
             }
             if (patientId > 0) {
-                try (PreparedStatement statement = connection.prepareStatement(
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "DELETE FROM BenhNhan WHERE id = ?")) {
-                    statement.setInt(1, patientId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, patientId);
+                    cauLenh.executeUpdate();
                 }
             }
             if (facilityId > 0) {
-                try (PreparedStatement statement = connection.prepareStatement(
+                try (PreparedStatement cauLenh = ketNoi.prepareStatement(
                         "DELETE FROM CoSo WHERE id = ?")) {
-                    statement.setInt(1, facilityId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, facilityId);
+                    cauLenh.executeUpdate();
                 }
             }
         }
     }
 
     private static void assertV9ActivePatientFacilityUniqueness(Connection connection) throws SQLException {
-        String syntheticSuffix = UUID.randomUUID().toString();
-        int facilityId = -1;
-        int patientId = -1;
+        String tongHopHauTo = UUID.randomUUID().toString();
+        int maCoSo2 = -1;
+        int maBenhNhan2 = -1;
         try {
-            try (PreparedStatement statement = connection.prepareStatement(
+            try (PreparedStatement cauLenh = connection.prepareStatement(
                     "INSERT INTO CoSo (tenCoSo) OUTPUT INSERTED.id VALUES (?)")) {
-                statement.setString(1, "Synthetic PAT-02 " + syntheticSuffix);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    if (!resultSet.next()) throw new SQLException("Synthetic facility insert returned no identity.");
-                    facilityId = resultSet.getInt(1);
+                cauLenh.setString(1, "Synthetic PAT-02 " + tongHopHauTo);
+                try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic facility insert returned no identity.");
+                    maCoSo2 = ketQuaTruyVan.getInt(1);
                 }
             }
 
-            try (PreparedStatement statement = connection.prepareStatement(
+            try (PreparedStatement cauLenh = connection.prepareStatement(
                     "INSERT INTO BenhNhan (ho, ten, ngaySinh) OUTPUT INSERTED.id VALUES (?, ?, '2000-01-01')")) {
-                statement.setString(1, "Synthetic");
-                statement.setString(2, "PAT02" + syntheticSuffix.replace("-", ""));
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    if (!resultSet.next()) throw new SQLException("Synthetic patient insert returned no identity.");
-                    patientId = resultSet.getInt(1);
+                cauLenh.setString(1, "Synthetic");
+                cauLenh.setString(2, "PAT02" + tongHopHauTo.replace("-", ""));
+                try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                    if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic patient insert returned no identity.");
+                    maBenhNhan2 = ketQuaTruyVan.getInt(1);
                 }
             }
 
-            int syntheticPatientId = patientId;
-            int syntheticFacilityId = facilityId;
-            int firstLinkId = insertPatientFacilityLink(connection, syntheticPatientId, syntheticFacilityId);
-            SQLException duplicateFailure = assertThrows(SQLException.class,
-                    () -> insertPatientFacilityLink(connection, syntheticPatientId, syntheticFacilityId),
+            int tongHopMaBenhNhan = maBenhNhan2;
+            int tongHopMaCoSo = maCoSo2;
+            int maDauTienLienKet = insertPatientFacilityLink(connection, tongHopMaBenhNhan, tongHopMaCoSo);
+            SQLException trungThatBai = assertThrows(SQLException.class,
+                    () -> insertPatientFacilityLink(connection, tongHopMaBenhNhan, tongHopMaCoSo),
                     "V9 must reject a second active link for the same patient-facility pair");
-            assertEquals(2601, duplicateFailure.getErrorCode(),
+            assertEquals(2601, trungThatBai.getErrorCode(),
                     "The duplicate must fail with SQL Server's unique-index violation code");
             assertEquals(1, queryInt(connection,
-                    "SELECT COUNT(*) FROM BenhNhanCoSo WHERE maBenhNhan = " + patientId
-                            + " AND maCoSo = " + facilityId + " AND isDeleted = 0"),
+                    "SELECT COUNT(*) FROM BenhNhanCoSo WHERE maBenhNhan = " + maBenhNhan2
+                            + " AND maCoSo = " + maCoSo2 + " AND isDeleted = 0"),
                     "The rejected duplicate must not create another active link");
 
-            try (PreparedStatement statement = connection.prepareStatement(
+            try (PreparedStatement cauLenh = connection.prepareStatement(
                     "UPDATE BenhNhanCoSo SET isDeleted = 1 WHERE id = ? AND isDeleted = 0")) {
-                statement.setInt(1, firstLinkId);
-                assertEquals(1, statement.executeUpdate(), "The synthetic link must be soft-deleted");
+                cauLenh.setInt(1, maDauTienLienKet);
+                assertEquals(1, cauLenh.executeUpdate(), "The synthetic link must be soft-deleted");
             }
 
-            int replacementLinkId = insertPatientFacilityLink(connection, syntheticPatientId, syntheticFacilityId);
-            assertTrue(replacementLinkId != firstLinkId,
+            int maGiaTriThayTheLienKet = insertPatientFacilityLink(connection, tongHopMaBenhNhan, tongHopMaCoSo);
+            assertTrue(maGiaTriThayTheLienKet != maDauTienLienKet,
                     "A new active link must be inserted after the prior link is soft-deleted");
             assertEquals(1, queryInt(connection,
-                    "SELECT COUNT(*) FROM BenhNhanCoSo WHERE maBenhNhan = " + patientId
-                            + " AND maCoSo = " + facilityId + " AND isDeleted = 0"),
+                    "SELECT COUNT(*) FROM BenhNhanCoSo WHERE maBenhNhan = " + maBenhNhan2
+                            + " AND maCoSo = " + maCoSo2 + " AND isDeleted = 0"),
                     "A soft-deleted link must not block one replacement active link");
             assertEquals(2, queryInt(connection,
-                    "SELECT COUNT(*) FROM BenhNhanCoSo WHERE maBenhNhan = " + patientId
-                            + " AND maCoSo = " + facilityId),
+                    "SELECT COUNT(*) FROM BenhNhanCoSo WHERE maBenhNhan = " + maBenhNhan2
+                            + " AND maCoSo = " + maCoSo2),
                     "The soft-deleted link and its active replacement must both remain recorded");
         } finally {
-            if (patientId > 0 && facilityId > 0) {
-                try (PreparedStatement statement = connection.prepareStatement(
+            if (maBenhNhan2 > 0 && maCoSo2 > 0) {
+                try (PreparedStatement cauLenh = connection.prepareStatement(
                         "DELETE FROM BenhNhanCoSo WHERE maBenhNhan = ? AND maCoSo = ?")) {
-                    statement.setInt(1, patientId);
-                    statement.setInt(2, facilityId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, maBenhNhan2);
+                    cauLenh.setInt(2, maCoSo2);
+                    cauLenh.executeUpdate();
                 }
             }
-            if (patientId > 0) {
-                try (PreparedStatement statement = connection.prepareStatement(
+            if (maBenhNhan2 > 0) {
+                try (PreparedStatement cauLenh = connection.prepareStatement(
                         "DELETE FROM BenhNhan WHERE id = ?")) {
-                    statement.setInt(1, patientId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, maBenhNhan2);
+                    cauLenh.executeUpdate();
                 }
             }
-            if (facilityId > 0) {
-                try (PreparedStatement statement = connection.prepareStatement(
+            if (maCoSo2 > 0) {
+                try (PreparedStatement cauLenh = connection.prepareStatement(
                         "DELETE FROM CoSo WHERE id = ?")) {
-                    statement.setInt(1, facilityId);
-                    statement.executeUpdate();
+                    cauLenh.setInt(1, maCoSo2);
+                    cauLenh.executeUpdate();
                 }
             }
         }
@@ -672,48 +672,48 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
 
     private static int insertPatientFacilityLink(Connection connection, int patientId, int facilityId)
             throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
+        try (PreparedStatement cauLenh = connection.prepareStatement(
                 "INSERT INTO BenhNhanCoSo (maBenhNhan, maCoSo) OUTPUT INSERTED.id VALUES (?, ?)")) {
-            statement.setInt(1, patientId);
-            statement.setInt(2, facilityId);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (!resultSet.next()) throw new SQLException("Synthetic patient-facility insert returned no identity.");
-                return resultSet.getInt(1);
+            cauLenh.setInt(1, patientId);
+            cauLenh.setInt(2, facilityId);
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery()) {
+                if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic patient-facility insert returned no identity.");
+                return ketQuaTruyVan.getInt(1);
             }
         }
     }
 
     private static void assertAppendOnlyTriggersRejectPayloadChangesAndDeletion(Connection connection)
             throws SQLException {
-        int auditId;
-        try (Statement statement = connection.createStatement()) {
-            try (ResultSet resultSet = statement.executeQuery(
+        int maKiemToan;
+        try (Statement cauLenh = connection.createStatement()) {
+            try (ResultSet ketQuaTruyVan = cauLenh.executeQuery(
                     "INSERT INTO NhatKyHeThong (maNhanVien, hanhDong, chiTiet) "
                             + "OUTPUT INSERTED.id VALUES (NULL, 'SYNTHETIC_APPEND_ONLY_TEST', 'synthetic payload')")) {
-                if (!resultSet.next()) throw new SQLException("Synthetic audit insert returned no identity.");
-                auditId = resultSet.getInt(1);
+                if (!ketQuaTruyVan.next()) throw new SQLException("Synthetic audit insert returned no identity.");
+                maKiemToan = ketQuaTruyVan.getInt(1);
             }
         }
 
-        try (Statement statement = connection.createStatement()) {
-            assertThrows(SQLException.class, () -> statement.executeUpdate(
-                    "UPDATE NhatKyHeThong SET chiTiet = 'tampered synthetic payload' WHERE id = " + auditId));
-            assertThrows(SQLException.class, () -> statement.executeUpdate(
-                    "DELETE FROM NhatKyHeThong WHERE id = " + auditId));
+        try (Statement cauLenh = connection.createStatement()) {
+            assertThrows(SQLException.class, () -> cauLenh.executeUpdate(
+                    "UPDATE NhatKyHeThong SET chiTiet = 'tampered synthetic payload' WHERE id = " + maKiemToan));
+            assertThrows(SQLException.class, () -> cauLenh.executeUpdate(
+                    "DELETE FROM NhatKyHeThong WHERE id = " + maKiemToan));
         }
 
         assertEquals(1, queryInt(connection,
-                "SELECT COUNT(*) FROM NhatKyHeThong WHERE id = " + auditId
+                "SELECT COUNT(*) FROM NhatKyHeThong WHERE id = " + maKiemToan
                         + " AND chiTiet = 'synthetic payload'"),
                 "Append-only trigger must preserve synthetic payload and row after rejected mutations");
     }
 
     private static Properties loadLocalProperties() {
-        Path configPath = Path.of("src", "main", "resources", "db.properties");
-        Properties properties = new Properties();
-        try (var input = Files.newInputStream(configPath)) {
-            properties.load(input);
-            return properties;
+        Path duongDanCauHinh = Path.of("src", "main", "resources", "db.properties");
+        Properties cacThuocTinh = new Properties();
+        try (var dauVao = Files.newInputStream(duongDanCauHinh)) {
+            cacThuocTinh.load(dauVao);
+            return cacThuocTinh;
         } catch (IOException exception) {
             throw new AssertionError(
                     "Could not load the ignored local SQL Server configuration after opt-in"
@@ -722,83 +722,83 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
     }
 
     private static String requiredProperty(Properties properties, String name) {
-        String value = properties.getProperty(name);
-        if (value == null || value.isBlank()) {
+        String giaTri2 = properties.getProperty(name);
+        if (giaTri2 == null || giaTri2.isBlank()) {
             throw new IllegalStateException("The ignored local SQL Server configuration is incomplete");
         }
-        return value;
+        return giaTri2;
     }
 
     private static String selectDatabase(String baseUrl, String databaseName) {
         if (!baseUrl.startsWith("jdbc:sqlserver:")
-                || EMBEDDED_CREDENTIAL_PATTERN.matcher(baseUrl).find()) {
+                || NHUNG_THONG_TIN_XAC_THUC_MAU.matcher(baseUrl).find()) {
             throw new IllegalArgumentException(
                     "db.url must be a SQL Server URL without embedded credentials"
             );
         }
-        String serverUrl = DATABASE_OPTION_PATTERN.matcher(baseUrl).replaceAll("")
+        String urlMayChu = CSDL_TUY_CHON_MAU.matcher(baseUrl).replaceAll("")
                 .replaceFirst(";+$", "");
-        return serverUrl + ";databaseName=" + databaseName;
+        return urlMayChu + ";databaseName=" + databaseName;
     }
 
     private static boolean runMigrationsWithoutConsoleOutput() {
-        PrintStream originalOut = System.out;
-        PrintStream originalErr = System.err;
-        try (PrintStream suppressed = new PrintStream(OutputStream.nullOutputStream(), true, StandardCharsets.UTF_8)) {
-            System.setOut(suppressed);
-            System.setErr(suppressed);
+        PrintStream dauRaGoc = System.out;
+        PrintStream banGocLoi = System.err;
+        try (PrintStream biBoQua = new PrintStream(OutputStream.nullOutputStream(), true, StandardCharsets.UTF_8)) {
+            System.setOut(biBoQua);
+            System.setErr(biBoQua);
             try {
                 return CoSoDuLieuDiCuChay.runMigrations();
             } finally {
-                System.setOut(originalOut);
-                System.setErr(originalErr);
+                System.setOut(dauRaGoc);
+                System.setErr(banGocLoi);
             }
         }
     }
 
     private static List<String> queryMigrationRecords(Connection connection) throws SQLException {
-        List<String> scriptNames = new ArrayList<>();
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(
+        List<String> kichBanCacTen = new ArrayList<>();
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery(
                      "SELECT script_name FROM __schema_migrations WHERE success = 1 "
                              + "ORDER BY TRY_CONVERT(int, SUBSTRING(script_name, 2, CHARINDEX('__', script_name) - 2))"
              )) {
-            while (resultSet.next()) {
-                scriptNames.add(resultSet.getString(1));
+            while (ketQuaTruyVan.next()) {
+                kichBanCacTen.add(ketQuaTruyVan.getString(1));
             }
         }
-        return scriptNames;
+        return kichBanCacTen;
     }
 
     private static Set<DaDuyetQuyenCapQuyenDiCuTest.GrantKey> queryActiveGrants(Connection connection)
             throws SQLException {
-        Set<DaDuyetQuyenCapQuyenDiCuTest.GrantKey> grants = new HashSet<>();
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(
+        Set<DaDuyetQuyenCapQuyenDiCuTest.GrantKey> cacQuyenCap = new HashSet<>();
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery(
                      "SELECT role.tenVaiTro, permission.phanHe, permission.hanhDong, "
                              + "permission.phamViDuLieu, permission.duocPhep "
                              + "FROM MaTranPhanQuyen permission "
                              + "JOIN VaiTro role ON role.id = permission.maVaiTro "
                              + "WHERE permission.isDeleted = 0")) {
-            while (resultSet.next()) {
+            while (ketQuaTruyVan.next()) {
                 assertEquals(PhamViDuLieu.KHOA_PHONG,
-                        PhamViDuLieu.valueOf(resultSet.getString("phamViDuLieu")));
-                assertTrue(resultSet.getBoolean("duocPhep"),
+                        PhamViDuLieu.valueOf(ketQuaTruyVan.getString("phamViDuLieu")));
+                assertTrue(ketQuaTruyVan.getBoolean("duocPhep"),
                         "Fresh database allowlist should contain only approved ALLOW rows");
-                grants.add(new DaDuyetQuyenCapQuyenDiCuTest.GrantKey(
-                        resultSet.getString("tenVaiTro"),
-                        resultSet.getString("phanHe"),
-                        resultSet.getString("hanhDong")));
+                cacQuyenCap.add(new DaDuyetQuyenCapQuyenDiCuTest.GrantKey(
+                        ketQuaTruyVan.getString("tenVaiTro"),
+                        ketQuaTruyVan.getString("phanHe"),
+                        ketQuaTruyVan.getString("hanhDong")));
             }
         }
-        return grants;
+        return cacQuyenCap;
     }
 
     private static String readMigrationScript(String resourcePath) throws IOException {
-        try (var input = MoiCoSoDuLieuDiCuSQLMayChuTest.class.getClassLoader()
+        try (var dauVao = MoiCoSoDuLieuDiCuSQLMayChuTest.class.getClassLoader()
                 .getResourceAsStream(resourcePath)) {
-            if (input == null) throw new AssertionError("Missing migration script: " + resourcePath);
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            if (dauVao == null) throw new AssertionError("Missing migration script: " + resourcePath);
+            return new String(dauVao.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 
@@ -818,22 +818,22 @@ class MoiCoSoDuLieuDiCuSQLMayChuTest {
     }
 
     private static int queryInt(Connection connection, String sql) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(sql)) {
-            if (!resultSet.next()) {
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery(sql)) {
+            if (!ketQuaTruyVan.next()) {
                 throw new SQLException("Count query returned no result");
             }
-            return resultSet.getInt(1);
+            return ketQuaTruyVan.getInt(1);
         }
     }
 
     private static String queryString(Connection connection, String sql) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(sql)) {
-            if (!resultSet.next()) {
+        try (Statement cauLenh = connection.createStatement();
+             ResultSet ketQuaTruyVan = cauLenh.executeQuery(sql)) {
+            if (!ketQuaTruyVan.next()) {
                 throw new SQLException("Database selection query returned no result");
             }
-            return resultSet.getString(1);
+            return ketQuaTruyVan.getString(1);
         }
     }
 }

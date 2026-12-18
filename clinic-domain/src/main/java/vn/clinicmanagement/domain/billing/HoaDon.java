@@ -54,36 +54,36 @@ public class HoaDon extends BaseEntity<Integer> implements IAggregateRoot {
         if (trangThai == TrangThaiHoaDon.DA_HUY) {
             throw new IllegalStateException("Hóa đơn đã hủy không được cập nhật chi phí.");
         }
-        BigDecimal total = BigDecimal.ZERO;
-        BigDecimal lineBhyt = BigDecimal.ZERO;
-        BigDecimal lineDiscount = BigDecimal.ZERO;
-        boolean hasLinePayerSplit = false;
-        for (ChiTietHoaDon line : chiTietHoaDons) {
-            if (line == null || line.isDeleted()) continue;
-            BigDecimal lt = line.getThanhTien();
-            total = total.add(lt);
-            lineBhyt = lineBhyt.add(line.getSoTienBHYT());
-            lineDiscount = lineDiscount.add(line.getSoTienMienGiam());
-            if (line.getSoTienBHYT().signum() > 0 || line.getSoTienMienGiam().signum() > 0
-                    || "BHYT".equalsIgnoreCase(line.getDoiTuongThanhToan())
-                    || "BHYT_DICH_VU".equalsIgnoreCase(line.getDoiTuongThanhToan())
-                    || "MIEN_PHI".equalsIgnoreCase(line.getDoiTuongThanhToan())) {
-                hasLinePayerSplit = true;
+        BigDecimal tong = BigDecimal.ZERO;
+        BigDecimal dongChiTietBhyt = BigDecimal.ZERO;
+        BigDecimal dongChiTietGiamGia = BigDecimal.ZERO;
+        boolean coDongChiTietBenChiTraTach = false;
+        for (ChiTietHoaDon dongChiTiet : chiTietHoaDons) {
+            if (dongChiTiet == null || dongChiTiet.isDeleted()) continue;
+            BigDecimal lt = dongChiTiet.getThanhTien();
+            tong = tong.add(lt);
+            dongChiTietBhyt = dongChiTietBhyt.add(dongChiTiet.getSoTienBHYT());
+            dongChiTietGiamGia = dongChiTietGiamGia.add(dongChiTiet.getSoTienMienGiam());
+            if (dongChiTiet.getSoTienBHYT().signum() > 0 || dongChiTiet.getSoTienMienGiam().signum() > 0
+                    || "BHYT".equalsIgnoreCase(dongChiTiet.getDoiTuongThanhToan())
+                    || "BHYT_DICH_VU".equalsIgnoreCase(dongChiTiet.getDoiTuongThanhToan())
+                    || "MIEN_PHI".equalsIgnoreCase(dongChiTiet.getDoiTuongThanhToan())) {
+                coDongChiTietBenChiTraTach = true;
             }
-            line.setSoTienBenhNhan(lt.subtract(line.getSoTienBHYT()).subtract(line.getSoTienMienGiam()).max(BigDecimal.ZERO));
+            dongChiTiet.setSoTienBenhNhan(lt.subtract(dongChiTiet.getSoTienBHYT()).subtract(dongChiTiet.getSoTienMienGiam()).max(BigDecimal.ZERO));
         }
-        if (hasLinePayerSplit) {
-            soTienBaoHiemChiTra = lineBhyt;
+        if (coDongChiTietBenChiTraTach) {
+            soTienBaoHiemChiTra = dongChiTietBhyt;
         }
-        BigDecimal copay = total.subtract(soTienBaoHiemChiTra)
-                .subtract(lineDiscount)
+        BigDecimal copay = tong.subtract(soTienBaoHiemChiTra)
+                .subtract(dongChiTietGiamGia)
                 .subtract(soTienTamUng)
                 .subtract(soTienGiamGia)
                 .max(BigDecimal.ZERO);
         if (copay.compareTo(daThanhToan) < 0) {
             throw new IllegalStateException("Chi phí mới thấp hơn số đã thu. Vui lòng liên hệ thu ngân để hoàn tiền.");
         }
-        tongTien = total;
+        tongTien = tong;
         soTienBenhNhanChiTra = copay;
         trangThai = copay.compareTo(daThanhToan) <= 0 ? TrangThaiHoaDon.DA_THANH_TOAN
                 : daThanhToan.signum() == 0 ? TrangThaiHoaDon.CHO_THANH_TOAN
@@ -99,21 +99,21 @@ public class HoaDon extends BaseEntity<Integer> implements IAggregateRoot {
         if (trangThai == TrangThaiHoaDon.DA_HUY) {
             throw new IllegalStateException("Hóa đơn đã hủy không được cập nhật chi phí.");
         }
-        BigDecimal total = BigDecimal.ZERO;
-        BigDecimal lineBhyt = BigDecimal.ZERO;
-        BigDecimal lineDiscount = BigDecimal.ZERO;
-        for (ChiTietHoaDon line : chiTietHoaDons) {
-            if (line == null || line.isDeleted()) continue;
-            BigDecimal lt = line.getThanhTien();
-            total = total.add(lt);
-            lineBhyt = lineBhyt.add(line.getSoTienBHYT());
-            lineDiscount = lineDiscount.add(line.getSoTienMienGiam());
-            line.setSoTienBenhNhan(lt.subtract(line.getSoTienBHYT()).subtract(line.getSoTienMienGiam()).max(BigDecimal.ZERO));
+        BigDecimal tong = BigDecimal.ZERO;
+        BigDecimal dongChiTietBhyt = BigDecimal.ZERO;
+        BigDecimal dongChiTietGiamGia = BigDecimal.ZERO;
+        for (ChiTietHoaDon dongChiTiet : chiTietHoaDons) {
+            if (dongChiTiet == null || dongChiTiet.isDeleted()) continue;
+            BigDecimal lt = dongChiTiet.getThanhTien();
+            tong = tong.add(lt);
+            dongChiTietBhyt = dongChiTietBhyt.add(dongChiTiet.getSoTienBHYT());
+            dongChiTietGiamGia = dongChiTietGiamGia.add(dongChiTiet.getSoTienMienGiam());
+            dongChiTiet.setSoTienBenhNhan(lt.subtract(dongChiTiet.getSoTienBHYT()).subtract(dongChiTiet.getSoTienMienGiam()).max(BigDecimal.ZERO));
         }
-        tongTien = total;
-        soTienBaoHiemChiTra = lineBhyt;
-        BigDecimal copay = total.subtract(soTienBaoHiemChiTra)
-                .subtract(lineDiscount)
+        tongTien = tong;
+        soTienBaoHiemChiTra = dongChiTietBhyt;
+        BigDecimal copay = tong.subtract(soTienBaoHiemChiTra)
+                .subtract(dongChiTietGiamGia)
                 .subtract(soTienTamUng)
                 .subtract(soTienGiamGia)
                 .max(BigDecimal.ZERO);
@@ -160,11 +160,11 @@ public class HoaDon extends BaseEntity<Integer> implements IAggregateRoot {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Số tiền hoàn trả phải lớn hơn 0.");
         }
-        BigDecimal pending = getPendingRefundAmount();
-        if (amount.compareTo(pending) > 0) {
+        BigDecimal dangCho = getPendingRefundAmount();
+        if (amount.compareTo(dangCho) > 0) {
             throw new IllegalArgumentException(
                     String.format("Số tiền hoàn trả (%s) vượt quá số tiền cần hoàn (%s).",
-                            amount.toPlainString(), pending.toPlainString()));
+                            amount.toPlainString(), dangCho.toPlainString()));
         }
         this.daThanhToan = this.daThanhToan.subtract(amount);
         this.soTienHoanTra = (this.soTienHoanTra != null ? this.soTienHoanTra : BigDecimal.ZERO).add(amount);
@@ -275,9 +275,9 @@ public class HoaDon extends BaseEntity<Integer> implements IAggregateRoot {
     }
 
     public void capNhatThongTinHddt(ThongTinHoaDonDienTu hddt) {
-        ThongTinHoaDonDienTu safe = hddt != null ? hddt : ThongTinHoaDonDienTu.EMPTY;
-        this.soHoaDonDienTu = safe.soHoaDonDienTu() != null ? safe.soHoaDonDienTu() : "";
-        this.maTraCuuHddt = safe.maTraCuuHddt() != null ? safe.maTraCuuHddt() : "";
+        ThongTinHoaDonDienTu hopLe = hddt != null ? hddt : ThongTinHoaDonDienTu.RONG;
+        this.soHoaDonDienTu = hopLe.soHoaDonDienTu() != null ? hopLe.soHoaDonDienTu() : "";
+        this.maTraCuuHddt = hopLe.maTraCuuHddt() != null ? hopLe.maTraCuuHddt() : "";
     }
 
     public Tien getTongTienVO() {

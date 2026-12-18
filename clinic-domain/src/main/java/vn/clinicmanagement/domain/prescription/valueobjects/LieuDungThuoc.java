@@ -15,7 +15,7 @@ public record LieuDungThuoc(
         BigDecimal toi,
         String huongDan
 ) implements Serializable {
-    public static final LieuDungThuoc EMPTY = new LieuDungThuoc(
+    public static final LieuDungThuoc RONG = new LieuDungThuoc(
             "Uống", "", "", null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, "");
 
     public boolean hasChiDanLieu() {

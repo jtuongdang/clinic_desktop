@@ -11,20 +11,20 @@ public enum LoaiGiaoDichKho {
     NHAP_TRA_BENH_NHAN(8, "Bệnh nhân hoàn trả"),
     XUAT_CAP_PHAT_KHOA_PHONG(9, "Cấp phát khoa phòng");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     LoaiGiaoDichKho(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static LoaiGiaoDichKho fromValue(int value) {
-        for (LoaiGiaoDichKho item : values()) {
-            if (item.value == value) return item;
+        for (LoaiGiaoDichKho phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown LoaiGiaoDichKho value: " + value);
     }

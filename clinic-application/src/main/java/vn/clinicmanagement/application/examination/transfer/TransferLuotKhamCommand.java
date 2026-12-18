@@ -1,30 +1,30 @@
 package vn.clinicmanagement.application.examination.transfer;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 import vn.clinicmanagement.domain.examination.TransferLyDoMa;
 
 import java.util.UUID;
 
 public record TransferLuotKhamCommand(
-        int visitId,
-        int destinationRoomId,
-        TransferLyDoMa reasonCode,
-        String transferNote,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext) implements Command<TransferLuotKhamBienNhan> {
+        int idLuotKham,
+        int idPhongDichDen,
+        TransferLyDoMa maLyDo,
+        String ghiChuChuyen,
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<TransferLuotKhamBienNhan> {
 
     public TransferLuotKhamCommand(int visitId, int destinationRoomId, TransferLyDoMa reasonCode,
                                 String transferNote, PhanQuyenNguCanh authorizationContext) {
         this(visitId, destinationRoomId, reasonCode, transferNote, authorizationContext,
                 authorizationContext != null && authorizationContext.isValid()
                         ? new KiemToanTacNhanNguCanh(
-                                authorizationContext.employeeId(),
-                                authorizationContext.roleId(),
-                                authorizationContext.roleCode(),
-                                authorizationContext.facilityId(),
-                                authorizationContext.departmentId(),
+                                authorizationContext.idNhanVien(),
+                                authorizationContext.idVaiTro(),
+                                authorizationContext.maVaiTro(),
+                                authorizationContext.idCoSo(),
+                                authorizationContext.idKhoa(),
                                 null,
                                 UUID.randomUUID())
                         : null);
@@ -36,10 +36,10 @@ public record TransferLuotKhamCommand(
     }
 
     public PhanQuyenNguCanh context() {
-        return authorizationContext;
+        return nguCanhPhanQuyen;
     }
 
     public String note() {
-        return transferNote;
+        return ghiChuChuyen;
     }
 }

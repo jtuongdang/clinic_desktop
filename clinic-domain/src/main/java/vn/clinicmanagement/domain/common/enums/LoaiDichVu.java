@@ -6,20 +6,20 @@ public enum LoaiDichVu {
     CHAN_DOAN_HINH_ANH(3, "Chẩn đoán hình ảnh"),
     DICH_VU_KY_THUAT(4, "Dịch vụ kỹ thuật");
 
-    private final int value;
-    private final String description;
+    private final int giaTriThanhVien;
+    private final String moTaThanhVien;
 
     LoaiDichVu(int value, String description) {
-        this.value = value;
-        this.description = description;
+        this.giaTriThanhVien = value;
+        this.moTaThanhVien = description;
     }
 
-    public int getValue() { return value; }
-    public String getDescription() { return description; }
+    public int getValue() { return giaTriThanhVien; }
+    public String getDescription() { return moTaThanhVien; }
 
     public static LoaiDichVu fromValue(int value) {
-        for (LoaiDichVu item : values()) {
-            if (item.value == value) return item;
+        for (LoaiDichVu phanTu : values()) {
+            if (phanTu.giaTriThanhVien == value) return phanTu;
         }
         throw new IllegalArgumentException("Unknown LoaiDichVu value: " + value);
     }

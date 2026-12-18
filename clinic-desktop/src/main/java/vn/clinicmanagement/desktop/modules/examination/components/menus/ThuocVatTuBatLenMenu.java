@@ -44,76 +44,76 @@ public class ThuocVatTuBatLenMenu extends JPopupMenu {
 
     // Thêm mục phần đầu
     private void addSectionHeader(String title) {
-        JLabel lblHeader = new JLabel(title);
-        lblHeader.setFont(UngDungPhongChu.SMALL_BOLD);
-        lblHeader.setForeground(new Color(35, 45, 60));
-        lblHeader.setHorizontalAlignment(SwingConstants.LEFT);
-        lblHeader.setOpaque(true);
-        lblHeader.setBackground(new Color(236, 241, 248)); // Nền xám xanh nhạt phân nhóm chuẩn EHC
-        lblHeader.setBorder(new EmptyBorder(3, 12, 3, 10));
-        lblHeader.setPreferredSize(new Dimension(230, 22));
-        lblHeader.setMaximumSize(new Dimension(Short.MAX_VALUE, 22));
-        lblHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel lblKhamBenhThuocVatTuBatTieuDe = new JLabel(title);
+        lblKhamBenhThuocVatTuBatTieuDe.setFont(UngDungPhongChu.NHO_DAM);
+        lblKhamBenhThuocVatTuBatTieuDe.setForeground(new Color(35, 45, 60));
+        lblKhamBenhThuocVatTuBatTieuDe.setHorizontalAlignment(SwingConstants.LEFT);
+        lblKhamBenhThuocVatTuBatTieuDe.setOpaque(true);
+        lblKhamBenhThuocVatTuBatTieuDe.setBackground(new Color(236, 241, 248)); // Nền xám xanh nhạt phân nhóm chuẩn EHC
+        lblKhamBenhThuocVatTuBatTieuDe.setBorder(new EmptyBorder(3, 12, 3, 10));
+        lblKhamBenhThuocVatTuBatTieuDe.setPreferredSize(new Dimension(230, 22));
+        lblKhamBenhThuocVatTuBatTieuDe.setMaximumSize(new Dimension(Short.MAX_VALUE, 22));
+        lblKhamBenhThuocVatTuBatTieuDe.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        add(lblHeader);
+        add(lblKhamBenhThuocVatTuBatTieuDe);
     }
 
     // Thêm menu mục với phím tắt
     private void addMenuItemWithShortcut(String title, String shortcut, Consumer<String> onSelectAction) {
-        JMenuItem mi = new JMenuItem();
-        mi.setLayout(new BorderLayout());
-        mi.setBackground(Color.WHITE);
-        mi.setPreferredSize(new Dimension(230, 23));
-        mi.setMaximumSize(new Dimension(Short.MAX_VALUE, 23));
-        mi.setBorder(new EmptyBorder(2, 18, 2, 12));
-        mi.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        mi.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JMenuItem mniKhamBenhThuocVatTuBatMucTrinhDon = new JMenuItem();
+        mniKhamBenhThuocVatTuBatMucTrinhDon.setLayout(new BorderLayout());
+        mniKhamBenhThuocVatTuBatMucTrinhDon.setBackground(Color.WHITE);
+        mniKhamBenhThuocVatTuBatMucTrinhDon.setPreferredSize(new Dimension(230, 23));
+        mniKhamBenhThuocVatTuBatMucTrinhDon.setMaximumSize(new Dimension(Short.MAX_VALUE, 23));
+        mniKhamBenhThuocVatTuBatMucTrinhDon.setBorder(new EmptyBorder(2, 18, 2, 12));
+        mniKhamBenhThuocVatTuBatMucTrinhDon.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        mniKhamBenhThuocVatTuBatMucTrinhDon.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblTitle = new JLabel(title);
-        lblTitle.setFont(UngDungPhongChu.BODY);
-        lblTitle.setForeground(new Color(20, 25, 30));
+        JLabel lblKhamBenhThuocVatTuBatTieuDe2 = new JLabel(title);
+        lblKhamBenhThuocVatTuBatTieuDe2.setFont(UngDungPhongChu.THAN);
+        lblKhamBenhThuocVatTuBatTieuDe2.setForeground(new Color(20, 25, 30));
 
-        mi.add(lblTitle, BorderLayout.WEST);
+        mniKhamBenhThuocVatTuBatMucTrinhDon.add(lblKhamBenhThuocVatTuBatTieuDe2, BorderLayout.WEST);
 
         if (shortcut != null && !shortcut.isEmpty()) {
-            JLabel lblShortcut = new JLabel(shortcut);
-            lblShortcut.setFont(UngDungPhongChu.SMALL);
-            lblShortcut.setForeground(new Color(40, 40, 40));
-            mi.add(lblShortcut, BorderLayout.EAST);
+            JLabel lblKhamBenhThuocVatTuBatShortcut = new JLabel(shortcut);
+            lblKhamBenhThuocVatTuBatShortcut.setFont(UngDungPhongChu.NHO);
+            lblKhamBenhThuocVatTuBatShortcut.setForeground(new Color(40, 40, 40));
+            mniKhamBenhThuocVatTuBatMucTrinhDon.add(lblKhamBenhThuocVatTuBatShortcut, BorderLayout.EAST);
         }
 
-        mi.addMouseListener(new MouseAdapter() {
+        mniKhamBenhThuocVatTuBatMucTrinhDon.addMouseListener(new MouseAdapter() {
             // Xử lý khi chuột đi vào vùng giao diện
             @Override
             public void mouseEntered(MouseEvent e) {
-                mi.setBackground(new Color(220, 235, 250)); // Nền xanh nhạt khi rê chuột
+                mniKhamBenhThuocVatTuBatMucTrinhDon.setBackground(new Color(220, 235, 250)); // Nền xanh nhạt khi rê chuột
             }
 
             // Xử lý khi chuột rời khỏi vùng giao diện
             @Override
             public void mouseExited(MouseEvent e) {
-                mi.setBackground(Color.WHITE);
+                mniKhamBenhThuocVatTuBatMucTrinhDon.setBackground(Color.WHITE);
             }
         });
 
-        mi.addActionListener(e -> {
+        mniKhamBenhThuocVatTuBatMucTrinhDon.addActionListener(e -> {
             if (onSelectAction != null) {
                 onSelectAction.accept(title);
             }
         });
 
-        add(mi);
+        add(mniKhamBenhThuocVatTuBatMucTrinhDon);
     }
 
     // Thêm separator
     @Override
     public void addSeparator() {
-        JSeparator sep = new JSeparator(SwingConstants.HORIZONTAL);
-        sep.setForeground(new Color(210, 218, 228));
-        sep.setBackground(Color.WHITE);
-        sep.setPreferredSize(new Dimension(230, 2));
-        sep.setMaximumSize(new Dimension(Short.MAX_VALUE, 2));
-        sep.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add(sep);
+        JSeparator sepKhamBenhThuocVatTuBatSep = new JSeparator(SwingConstants.HORIZONTAL);
+        sepKhamBenhThuocVatTuBatSep.setForeground(new Color(210, 218, 228));
+        sepKhamBenhThuocVatTuBatSep.setBackground(Color.WHITE);
+        sepKhamBenhThuocVatTuBatSep.setPreferredSize(new Dimension(230, 2));
+        sepKhamBenhThuocVatTuBatSep.setMaximumSize(new Dimension(Short.MAX_VALUE, 2));
+        sepKhamBenhThuocVatTuBatSep.setAlignmentX(Component.LEFT_ALIGNMENT);
+        add(sepKhamBenhThuocVatTuBatSep);
     }
 }

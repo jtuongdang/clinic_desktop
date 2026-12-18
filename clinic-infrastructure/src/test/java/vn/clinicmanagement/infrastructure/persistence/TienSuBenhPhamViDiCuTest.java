@@ -12,37 +12,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TienSuBenhPhamViDiCuTest {
 
-    private static final String SCRIPT_PATH = "migrations/V10__Add_TienSuBenh_Facility_Department_Scope.sql";
+    private static final String DUONG_DAN_KICH_BAN = "migrations/V10__Add_TienSuBenh_Facility_Department_Scope.sql";
 
     @Test
     void addsNullablePairConstraintsAndQueryIndexWithoutBackfillingLegacyRows() throws IOException {
-        String script = readScript();
-        String upper = script.toUpperCase();
+        String kichBan = readScript();
+        String tren = kichBan.toUpperCase();
 
-        assertTrue(upper.contains("ADD MACOSO INT NULL"));
-        assertTrue(upper.contains("ADD MAKHOA INT NULL"));
-        assertTrue(upper.contains("CK_TIENSUBENH_FACILITY_DEPARTMENT_PAIR"));
+        assertTrue(tren.contains("ADD MACOSO INT NULL"));
+        assertTrue(tren.contains("ADD MAKHOA INT NULL"));
+        assertTrue(tren.contains("CK_TIENSUBENH_FACILITY_DEPARTMENT_PAIR"));
         assertTrue(Pattern.compile("(?is)CHECK\\s*\\(\\s*\\(MACOSO IS NULL AND MAKHOA IS NULL\\)"
                 + "\\s*OR\\s*\\(MACOSO IS NOT NULL AND MAKHOA IS NOT NULL\\)\\s*\\)")
-                .matcher(upper).find());
-        assertTrue(upper.contains("FOREIGN KEY (MAKHOA, MACOSO) REFERENCES DBO.KHOA(ID, MACOSO)"));
-        assertTrue(upper.contains("IX_TIENSUBENH_FACILITY_DEPARTMENT_PATIENT"));
-        assertTrue(upper.contains("TR_TIENSUBENH_REQUIRE_SCOPE_ON_INSERT"));
-        assertTrue(upper.contains("AFTER INSERT"));
-        assertTrue(upper.contains("THROW 51010"));
-        assertFalse(Pattern.compile("(?im)^\\s*UPDATE\\s+(?:DBO\\.)?TIENSUBENH\\b").matcher(script).find(),
+                .matcher(tren).find());
+        assertTrue(tren.contains("FOREIGN KEY (MAKHOA, MACOSO) REFERENCES DBO.KHOA(ID, MACOSO)"));
+        assertTrue(tren.contains("IX_TIENSUBENH_FACILITY_DEPARTMENT_PATIENT"));
+        assertTrue(tren.contains("TR_TIENSUBENH_REQUIRE_SCOPE_ON_INSERT"));
+        assertTrue(tren.contains("AFTER INSERT"));
+        assertTrue(tren.contains("THROW 51010"));
+        assertFalse(Pattern.compile("(?im)^\\s*UPDATE\\s+(?:DBO\\.)?TIENSUBENH\\b").matcher(kichBan).find(),
                 "V10 must preserve legacy rows without inferred scope");
         assertFalse(Pattern.compile("(?im)^\\s*INSERT\\s+INTO\\s+(?:DBO\\.)?TIENSUBENH\\b")
-                .matcher(script).find());
-        assertTrue(upper.contains("COL_LENGTH('DBO.TIENSUBENH', 'MACOSO') IS NULL"));
-        assertTrue(upper.contains("COL_LENGTH('DBO.TIENSUBENH', 'MAKHOA') IS NULL"));
+                .matcher(kichBan).find());
+        assertTrue(tren.contains("COL_LENGTH('DBO.TIENSUBENH', 'MACOSO') IS NULL"));
+        assertTrue(tren.contains("COL_LENGTH('DBO.TIENSUBENH', 'MAKHOA') IS NULL"));
     }
 
     private static String readScript() throws IOException {
-        try (InputStream input = TienSuBenhPhamViDiCuTest.class.getClassLoader()
-                .getResourceAsStream(SCRIPT_PATH)) {
-            if (input == null) throw new AssertionError("Missing migration script: " + SCRIPT_PATH);
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        try (InputStream dauVao = TienSuBenhPhamViDiCuTest.class.getClassLoader()
+                .getResourceAsStream(DUONG_DAN_KICH_BAN)) {
+            if (dauVao == null) throw new AssertionError("Missing migration script: " + DUONG_DAN_KICH_BAN);
+            return new String(dauVao.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 }

@@ -1,15 +1,15 @@
 package vn.clinicmanagement.application.inventory.approve;
 
-import vn.clinicmanagement.application.inventory.KiemKeDieuChinhDongDuLieu;
+import vn.clinicmanagement.application.inventory.dto.KiemKeDieuChinhDongDTO;
 
 import java.util.List;
 
 public record ApproveKiemKeBienNhan(
-        int stocktakeId,
-        int totalBatchesAdjusted,
-        List<KiemKeDieuChinhDongDuLieu> adjustments) {
+        int idKiemKe,
+        int tongSoLoDaDieuChinh,
+        List<KiemKeDieuChinhDongDTO> dieuChinh) {
 
     public ApproveKiemKeBienNhan {
-        adjustments = adjustments == null ? List.of() : List.copyOf(adjustments);
+        dieuChinh = dieuChinh == null ? List.of() : List.copyOf(dieuChinh);
     }
 }

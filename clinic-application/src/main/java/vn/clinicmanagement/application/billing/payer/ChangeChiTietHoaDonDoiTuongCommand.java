@@ -1,20 +1,20 @@
 package vn.clinicmanagement.application.billing.payer;
 
-import vn.clinicmanagement.application.audit.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.Command;
 
 import java.math.BigDecimal;
 
 public record ChangeChiTietHoaDonDoiTuongCommand(
-        int invoiceId,
-        int lineId,
-        String targetPayerType,
-        BigDecimal fallbackServicePrice,
-        BigDecimal fallbackInsurancePrice,
-        Integer overrideCoverageRate,
-        PhanQuyenNguCanh authorizationContext,
-        KiemToanTacNhanNguCanh auditActorContext
+        int idHoaDon,
+        int idDong,
+        String loaiBenTraDichDen,
+        BigDecimal giaDichVuDuPhong,
+        BigDecimal giaBaoHiemDuPhong,
+        Integer tyLeMucHuongGhiDe,
+        PhanQuyenNguCanh nguCanhPhanQuyen,
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
 ) implements Command<ChangeChiTietHoaDonDoiTuongBienNhan> {
     public ChangeChiTietHoaDonDoiTuongCommand(
             int invoiceId,

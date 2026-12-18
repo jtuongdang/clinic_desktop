@@ -1,12 +1,15 @@
 package vn.clinicmanagement.infrastructure.persistence.reception;
 
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 
 import org.junit.jupiter.api.*;
-import vn.clinicmanagement.application.reception.*;
-import vn.clinicmanagement.application.authorization.*;
-import vn.clinicmanagement.application.audit.*;
 import vn.clinicmanagement.domain.repositories.*;
 import vn.clinicmanagement.domain.identity.*;
 import vn.clinicmanagement.domain.system.MaTranPhanQuyen;
@@ -25,46 +28,46 @@ import static org.junit.jupiter.api.Assertions.*;
 class DangKyCapNhatBaoHiemSQLTest {
     @Test void capNhatHoSoVaTheBhytGhiAuditVaDangKyThanhCong() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean("clinic.registration.sql"));
-        try(Connection connection=SqlConnection.getConnection()) {
-            connection.setAutoCommit(false);
-            var transactions=new JdbcGiaoDichQuanLy();
-            Field currentField=JdbcGiaoDichQuanLy.class.getDeclaredField("currentConnection");currentField.setAccessible(true);
-            @SuppressWarnings("unchecked") ThreadLocal<Connection> current=(ThreadLocal<Connection>)currentField.get(transactions);
-            current.set(connection);
+        try(Connection ketNoi=SqlConnection.getConnection()) {
+            ketNoi.setAutoCommit(false);
+            var quanLyGiaoDich=new JdbcGiaoDichQuanLy();
+            Field truongHienTai=JdbcGiaoDichQuanLy.class.getDeclaredField("hienTaiKetNoi");truongHienTai.setAccessible(true);
+            @SuppressWarnings("unchecked") ThreadLocal<Connection> hienTai=(ThreadLocal<Connection>)truongHienTai.get(quanLyGiaoDich);
+            hienTai.set(ketNoi);
             try {
-                int patientId,facility,department,room,employeeId,roleId,serviceId;
-                try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT TOP 1 l.maBenhNhan,l.maCoSo,l.maKhoa,l.maPhongKham FROM LuotKham l JOIN BenhNhan p ON p.id=l.maBenhNhan AND p.isDeleted=0 JOIN BaoHiem b ON b.maBenhNhan=p.id AND b.isDeleted=0 JOIN PhongKham r ON r.id=l.maPhongKham AND r.hoatDong=1 AND r.isDeleted=0 WHERE l.isDeleted=0 ORDER BY p.id,l.id DESC")) {
-                    assertTrue(r.next(),"Cần có hồ sơ và thẻ BHYT để kiểm tra nhánh cập nhật");patientId=r.getInt(1);facility=r.getInt(2);department=r.getInt(3);room=r.getInt(4);
+                int maBenhNhan2,coSo,khoa,phong,maNhanVien,maVaiTro,maDichVu;
+                try(Statement s=ketNoi.createStatement();ResultSet r=s.executeQuery("SELECT TOP 1 l.maBenhNhan,l.maCoSo,l.maKhoa,l.maPhongKham FROM LuotKham l JOIN BenhNhan p ON p.id=l.maBenhNhan AND p.isDeleted=0 JOIN BaoHiem b ON b.maBenhNhan=p.id AND b.isDeleted=0 JOIN PhongKham r ON r.id=l.maPhongKham AND r.hoatDong=1 AND r.isDeleted=0 WHERE l.isDeleted=0 ORDER BY p.id,l.id DESC")) {
+                    assertTrue(r.next(),"Cần có hồ sơ và thẻ BHYT để kiểm tra nhánh cập nhật");maBenhNhan2=r.getInt(1);coSo=r.getInt(2);khoa=r.getInt(3);phong=r.getInt(4);
                 }
-                employeeId=scalar(connection,"SELECT TOP 1 id FROM NhanVien WHERE hoatDong=1 AND isDeleted=0 ORDER BY id");
-                roleId=scalar(connection,"SELECT TOP 1 id FROM VaiTro WHERE tenVaiTro='RECEPTIONIST' AND isDeleted=0");
-                serviceId=scalar(connection,"SELECT TOP 1 id FROM DanhMucDichVu WHERE loaiDichVu IN ('KHAM','KHAM_BENH') AND hoatDong=1 AND isDeleted=0 ORDER BY id");
-                UUID session=UUID.randomUUID(),correlation=UUID.randomUUID();
-                var context=new PhanQuyenNguCanh(employeeId,roleId,"RECEPTIONIST",facility,department,session);
-                var actor=new KiemToanTacNhanNguCanh(employeeId,roleId,"RECEPTIONIST",facility,department,"SQL-REG-REPAIR",correlation);
-                var employee=new NhanVien();employee.setId(employeeId);var role=new VaiTro();role.setId(roleId);role.setTenVaiTro("RECEPTIONIST");
-                var employees=(INhanVienRepository)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{INhanVienRepository.class},(p,m,a)->switch(m.getName()){
-                    case "getById"->Optional.of(employee);case "getAssignedRoles"->List.of(role);case "getAssignedWorkScopes"->List.of(new NhanVienWorkPhamVi(facility,"TEST",department,"TEST"));default->throw new UnsupportedOperationException(m.getName());});
-                IHeThongRepository system=new IHeThongRepository(){
-                    public List<MaTranPhanQuyen> getMatrixByRoleId(int id){return List.of(grant(roleId,"PATIENT",HanhDongQuyen.SUA),grant(roleId,"RECEPTION",HanhDongQuyen.TAO));}
+                maNhanVien=scalar(ketNoi,"SELECT TOP 1 id FROM NhanVien WHERE hoatDong=1 AND isDeleted=0 ORDER BY id");
+                maVaiTro=scalar(ketNoi,"SELECT TOP 1 id FROM VaiTro WHERE tenVaiTro='RECEPTIONIST' AND isDeleted=0");
+                maDichVu=scalar(ketNoi,"SELECT TOP 1 id FROM DanhMucDichVu WHERE loaiDichVu IN ('KHAM','KHAM_BENH') AND hoatDong=1 AND isDeleted=0 ORDER BY id");
+                UUID phien=UUID.randomUUID(),lienKet=UUID.randomUUID();
+                var nguCanh=new PhanQuyenNguCanh(maNhanVien,maVaiTro,"RECEPTIONIST",coSo,khoa,phien);
+                var nguoiThucHien=new KiemToanTacNhanNguCanh(maNhanVien,maVaiTro,"RECEPTIONIST",coSo,khoa,"SQL-REG-REPAIR",lienKet);
+                var nhanVien=new NhanVien();nhanVien.setId(maNhanVien);var vaiTro=new VaiTro();vaiTro.setId(maVaiTro);vaiTro.setTenVaiTro("RECEPTIONIST");
+                var cacNhanVien=(INhanVienRepository)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{INhanVienRepository.class},(p,m,a)->switch(m.getName()){
+                    case "getById"->Optional.of(nhanVien);case "getAssignedRoles"->List.of(vaiTro);case "getAssignedWorkScopes"->List.of(new NhanVienWorkPhamVi(coSo,"TEST",khoa,"TEST"));default->throw new UnsupportedOperationException(m.getName());});
+                IHeThongRepository heThong=new IHeThongRepository(){
+                    public List<MaTranPhanQuyen> getMatrixByRoleId(int id){return List.of(grant(maVaiTro,"PATIENT",HanhDongQuyen.SUA),grant(maVaiTro,"RECEPTION",HanhDongQuyen.TAO));}
                     public Optional<String> getSystemParameterValue(String key){return Optional.empty();}
                 };
-                var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienConnection.ActiveSession(session,employeeId,roleId,"RECEPTIONIST",facility,department,true,true,true)),employees,system);
-                var connections=new JdbcConnectionProvider(transactions);
-                var patients=new BenhNhanRepository(connections);var cards=new BaoHiemRepository(connections);
-                var patient=patients.getByIdInScope(patientId,facility,department).orElseThrow();
-                var card=cards.getLatestByPatientId(patientId).orElseThrow();assertTrue(card.getId()>0);
-                var audit=new JdbcKiemToanRepository(connections,SqlConnection::getConnection);
-                var handler=new RegisterBenhNhanHandler(patients,new BenhNhanCoSoRepository(connections),cards,
-                        new PhongKhamRepository(connections),new TiepDonHangDoiRepository(connections),transactions,audit,auth,new ChiDinhDichVuRepository(connections));
-                var result=handler.handle(new RegisterBenhNhanCommand(patient,card,room,serviceId,"Khám bệnh","SQL rollback verification",DoiTuongKham.THU_PHI,false,employeeId,context,actor));
-                assertTrue(result.isSuccess(),()->result.getError().map(e->e.code()).orElse("No result"));
-                int visit=result.valueOrThrow().visitId();assertTrue(visit>0);
-                assertTrue(new PhieuDangKyKhamRepository(connections).getByVisit(visit,facility,department).orElseThrow().hasConfirmedPrice());
-                try(var ps=connection.prepareStatement("SELECT COUNT(*) FROM NhatKyHeThong WHERE correlationId=? AND hanhDong IN ('PATIENT_UPDATED','INSURANCE_UPDATED','VISIT_REGISTERED')")){
-                    ps.setObject(1,correlation);try(ResultSet r=ps.executeQuery()){r.next();assertEquals(3,r.getInt(1));}
+                var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienConnection.ActiveSession(phien,maNhanVien,maVaiTro,"RECEPTIONIST",coSo,khoa,true,true,true)),cacNhanVien,heThong);
+                var nguonKetNoi=new JdbcConnectionProvider(quanLyGiaoDich);
+                var cacBenhNhan=new BenhNhanRepository(nguonKetNoi);var cacThe=new BaoHiemRepository(nguonKetNoi);
+                var benhNhan=cacBenhNhan.getByIdInScope(maBenhNhan2,coSo,khoa).orElseThrow();
+                var the=cacThe.getLatestByPatientId(maBenhNhan2).orElseThrow();assertTrue(the.getId()>0);
+                var kiemToan=new JdbcKiemToanRepository(nguonKetNoi,SqlConnection::getConnection);
+                var boXuLy=new RegisterBenhNhanHandler(cacBenhNhan,new BenhNhanCoSoRepository(nguonKetNoi),cacThe,
+                        new PhongKhamRepository(nguonKetNoi),new TiepDonHangDoiRepository(nguonKetNoi),quanLyGiaoDich,kiemToan,auth,new ChiDinhDichVuRepository(nguonKetNoi));
+                var ketQua=boXuLy.handle(new RegisterBenhNhanCommand(benhNhan,the,phong,maDichVu,"Khám bệnh","SQL rollback verification",DoiTuongKham.THU_PHI,false,maNhanVien,nguCanh,nguoiThucHien));
+                assertTrue(ketQua.isSuccess(),()->ketQua.getError().map(e->e.ma()).orElse("No result"));
+                int luotKham=ketQua.valueOrThrow().idLuotKham();assertTrue(luotKham>0);
+                assertTrue(new PhieuDangKyKhamRepository(nguonKetNoi).getByVisit(luotKham,coSo,khoa).orElseThrow().hasConfirmedPrice());
+                try(var lenhTruyVan=ketNoi.prepareStatement("SELECT COUNT(*) FROM NhatKyHeThong WHERE correlationId=? AND hanhDong IN ('PATIENT_UPDATED','INSURANCE_UPDATED','VISIT_REGISTERED')")){
+                    lenhTruyVan.setObject(1,lienKet);try(ResultSet r=lenhTruyVan.executeQuery()){r.next();assertEquals(3,r.getInt(1));}
                 }
-            } finally {connection.rollback();current.remove();}
+            } finally {ketNoi.rollback();hienTai.remove();}
         }
     }
     private static int scalar(Connection c,String sql)throws SQLException{try(Statement s=c.createStatement();ResultSet r=s.executeQuery(sql)){if(!r.next())throw new SQLException("Thiếu danh mục kiểm thử");return r.getInt(1);}}

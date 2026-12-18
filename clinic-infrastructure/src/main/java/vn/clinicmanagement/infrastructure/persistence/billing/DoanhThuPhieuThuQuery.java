@@ -1,7 +1,7 @@
 package vn.clinicmanagement.infrastructure.persistence.billing;
 
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.ReceiptReportRow;
-import vn.clinicmanagement.application.billing.QuanLyDoanhThuReadPort.RevenueVisitRow;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.ReceiptReportRow;
+import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.RevenueVisitRow;
 import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
 import vn.clinicmanagement.infrastructure.persistence.support.JdbcTemplateHoTro;
 import vn.clinicmanagement.infrastructure.persistence.support.ResultSetDocHoTro;
@@ -15,14 +15,14 @@ import java.util.List;
 
 /** Truy vấn lượt khám doanh thu và báo cáo phiếu thu. */
 final class DoanhThuPhieuThuQuery {
-    private final JdbcConnectionProvider connections;
+    private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     DoanhThuPhieuThuQuery(JdbcConnectionProvider connections) {
-        this.connections = connections;
+        this.nguonKetNoiThanhVien = connections;
     }
 
     List<RevenueVisitRow> listVisits(int facilityId, boolean filterByDischarge, LocalDateTime from, LocalDateTime to) {
-        String dateCol = filterByDischarge ? "COALESCE(l.thoiGianKetThucKham, l.thoiGianTiepNhan)" : "l.thoiGianTiepNhan";
+        String ngayCot = filterByDischarge ? "COALESCE(l.thoiGianKetThucKham, l.thoiGianTiepNhan)" : "l.thoiGianTiepNhan";
         String sql = "SELECT l.id, l.thoiGianTiepNhan, l.thoiGianKetThucKham, p.maBenhNhanFormat, "
                 + "p.ho + N' ' + p.ten AS patientName, p.ngaySinh, ISNULL(p.gioiTinh, N''), "
                 + "ISNULL(k.tenKhoa, N''), ISNULL(r.tenPhong, N''), "
@@ -34,31 +34,31 @@ final class DoanhThuPhieuThuQuery {
                 + "LEFT JOIN dbo.PhongKham r ON r.id = l.maPhongKham "
                 + "OUTER APPLY (SELECT SUM(h.tongTien) tongTien, SUM(h.daThanhToan) daThanhToan "
                 + "             FROM dbo.HoaDon h WHERE h.maLuotKham = l.id AND h.isDeleted = 0 AND h.trangThai <> 'DA_HUY' AND h.maCoSo = l.maCoSo AND h.maBenhNhan = l.maBenhNhan) inv "
-                + "WHERE l.isDeleted = 0 AND l.maCoSo = ? AND " + dateCol + " >= ? AND " + dateCol + " <= ? "
+                + "WHERE l.isDeleted = 0 AND l.maCoSo = ? AND " + ngayCot + " >= ? AND " + ngayCot + " <= ? "
                 + "ORDER BY l.thoiGianTiepNhan DESC, l.id DESC";
-        List<RevenueVisitRow> rows = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
-            ps.setTimestamp(2, Timestamp.valueOf(from));
-            ps.setTimestamp(3, Timestamp.valueOf(to));
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    var admit = rs.getTimestamp(2);
-                    var disch = rs.getTimestamp(3);
-                    var dob = rs.getDate(6);
-                    rows.add(new RevenueVisitRow(
-                            rs.getInt(1),
-                            admit == null ? null : admit.toLocalDateTime(),
+        List<RevenueVisitRow> cacDong = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
+            lenhTruyVan.setTimestamp(2, Timestamp.valueOf(from));
+            lenhTruyVan.setTimestamp(3, Timestamp.valueOf(to));
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    var nhapVien = ketQuaTruyVan.getTimestamp(2);
+                    var disch = ketQuaTruyVan.getTimestamp(3);
+                    var ngaySinh2 = ketQuaTruyVan.getDate(6);
+                    cacDong.add(new RevenueVisitRow(
+                            ketQuaTruyVan.getInt(1),
+                            nhapVien == null ? null : nhapVien.toLocalDateTime(),
                             disch == null ? null : disch.toLocalDateTime(),
-                            rs.getString(4), rs.getString(5),
-                            dob == null ? null : dob.toLocalDate(),
-                            rs.getString(7), rs.getString(8), rs.getString(9),
-                            rs.getString(10), rs.getString(11), rs.getString(12),
-                            nz(rs.getBigDecimal(13)), nz(rs.getBigDecimal(14))));
+                            ketQuaTruyVan.getString(4), ketQuaTruyVan.getString(5),
+                            ngaySinh2 == null ? null : ngaySinh2.toLocalDate(),
+                            ketQuaTruyVan.getString(7), ketQuaTruyVan.getString(8), ketQuaTruyVan.getString(9),
+                            ketQuaTruyVan.getString(10), ketQuaTruyVan.getString(11), ketQuaTruyVan.getString(12),
+                            nz(ketQuaTruyVan.getBigDecimal(13)), nz(ketQuaTruyVan.getBigDecimal(14))));
                 }
             }
-            return List.copyOf(rows);
+            return List.copyOf(cacDong);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được dữ liệu Quản Lý Doanh Thu: " + ex.getMessage(), ex);
         }
@@ -66,8 +66,8 @@ final class DoanhThuPhieuThuQuery {
 
     List<ReceiptReportRow> listReceiptReport(int facilityId, boolean filterByDate, int timeModeIndex,
                                              LocalDateTime from, LocalDateTime to, int sortModeIndex) {
-        String dateColumn = timeModeIndex == 2 ? "h.ngayLap" : "pt.ngayThu";
-        String orderBy = sortModeIndex == 1 ? "pt.phuongThuc, pt.ngayThu DESC"
+        String ngayCot2 = timeModeIndex == 2 ? "h.ngayLap" : "pt.ngayThu";
+        String chiDinhTheo = sortModeIndex == 1 ? "pt.phuongThuc, pt.ngayThu DESC"
                 : sortModeIndex == 2 ? "h.soHoaDon, pt.ngayThu DESC"
                 : "thuNgan, pt.ngayThu DESC, pt.id DESC";
 
@@ -110,47 +110,47 @@ final class DoanhThuPhieuThuQuery {
                 + "FROM dbo.ChiTietHoaDon ct2 WHERE ct2.maHoaDon = h.id AND ct2.isDeleted = 0 "
                 + "ORDER BY ct2.id FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 2, N'') AS moTaDichVu) svcMeta "
                 + "WHERE h.maCoSo = ? AND pt.isDeleted = 0 AND h.isDeleted = 0 "
-                + (filterByDate ? "AND " + dateColumn + " >= ? AND " + dateColumn + " <= ? " : "")
-                + "ORDER BY " + orderBy;
+                + (filterByDate ? "AND " + ngayCot2 + " >= ? AND " + ngayCot2 + " <= ? " : "")
+                + "ORDER BY " + chiDinhTheo;
 
-        List<ReceiptReportRow> rows = new ArrayList<>();
-        try (var lease = connections.acquire();
-             var ps = lease.connection().prepareStatement(sql)) {
-            ps.setInt(1, facilityId);
+        List<ReceiptReportRow> cacDong = new ArrayList<>();
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
+             var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
+            lenhTruyVan.setInt(1, facilityId);
             if (filterByDate) {
-                ps.setTimestamp(2, Timestamp.valueOf(from));
-                ps.setTimestamp(3, Timestamp.valueOf(to));
+                lenhTruyVan.setTimestamp(2, Timestamp.valueOf(from));
+                lenhTruyVan.setTimestamp(3, Timestamp.valueOf(to));
             }
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Timestamp ts = rs.getTimestamp("ngayThu");
-                    Timestamp visitTs = rs.getTimestamp("thoiGianTiepNhan");
-                    var dob = rs.getDate("ngaySinh");
-                    rows.add(new ReceiptReportRow(
-                            rs.getInt("id"), rs.getInt("maVienPhi"), rs.getString("soHoaDon"),
+            try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
+                while (ketQuaTruyVan.next()) {
+                    Timestamp ts = ketQuaTruyVan.getTimestamp("ngayThu");
+                    Timestamp thoiDiemKham = ketQuaTruyVan.getTimestamp("thoiGianTiepNhan");
+                    var ngaySinh2 = ketQuaTruyVan.getDate("ngaySinh");
+                    cacDong.add(new ReceiptReportRow(
+                            ketQuaTruyVan.getInt("id"), ketQuaTruyVan.getInt("maVienPhi"), ketQuaTruyVan.getString("soHoaDon"),
                             ts == null ? null : ts.toLocalDateTime(),
-                            visitTs == null ? null : visitTs.toLocalDateTime(),
-                            rs.getString("bn"), dob == null ? null : dob.toLocalDate(),
-                            rs.getString("gioiTinh"), rs.getString("diaChi"), rs.getString("thuNgan"),
-                            rs.getString("hinhThuc"), rs.getString("doiTuong"), rs.getString("hinhThucDieuTri"),
-                            rs.getString("loaiDangKyKham"), rs.getString("tenKhoa"), rs.getString("tenPhong"),
-                            rs.getInt("bhytCount"), rs.getInt("serviceCount"), rs.getInt("feeCount"), rs.getInt("lineCount"),
-                            nz(rs.getBigDecimal("soTien")), nz(rs.getBigDecimal("totalSoTienHoanTra")),
-                            nz(rs.getBigDecimal("totalSoTienTamUng")), nz(rs.getBigDecimal("soTienHoanTra")),
-                            nz(rs.getBigDecimal("soTienTamUng")), nz(rs.getBigDecimal("soTienGiamGia")),
-                            rs.getString("lyDoGiamGia"), rs.getString("ghiChu"), rs.getString("moTaDichVu"),
-                            rs.getString("soThu"), rs.getBoolean("laSoTruc"), rs.getString("loaiPhieu"),
-                            rs.getBoolean("daChotSo"), rs.getString("trangThai")));
+                            thoiDiemKham == null ? null : thoiDiemKham.toLocalDateTime(),
+                            ketQuaTruyVan.getString("bn"), ngaySinh2 == null ? null : ngaySinh2.toLocalDate(),
+                            ketQuaTruyVan.getString("gioiTinh"), ketQuaTruyVan.getString("diaChi"), ketQuaTruyVan.getString("thuNgan"),
+                            ketQuaTruyVan.getString("hinhThuc"), ketQuaTruyVan.getString("doiTuong"), ketQuaTruyVan.getString("hinhThucDieuTri"),
+                            ketQuaTruyVan.getString("loaiDangKyKham"), ketQuaTruyVan.getString("tenKhoa"), ketQuaTruyVan.getString("tenPhong"),
+                            ketQuaTruyVan.getInt("bhytCount"), ketQuaTruyVan.getInt("serviceCount"), ketQuaTruyVan.getInt("feeCount"), ketQuaTruyVan.getInt("lineCount"),
+                            nz(ketQuaTruyVan.getBigDecimal("soTien")), nz(ketQuaTruyVan.getBigDecimal("totalSoTienHoanTra")),
+                            nz(ketQuaTruyVan.getBigDecimal("totalSoTienTamUng")), nz(ketQuaTruyVan.getBigDecimal("soTienHoanTra")),
+                            nz(ketQuaTruyVan.getBigDecimal("soTienTamUng")), nz(ketQuaTruyVan.getBigDecimal("soTienGiamGia")),
+                            ketQuaTruyVan.getString("lyDoGiamGia"), ketQuaTruyVan.getString("ghiChu"), ketQuaTruyVan.getString("moTaDichVu"),
+                            ketQuaTruyVan.getString("soThu"), ketQuaTruyVan.getBoolean("laSoTruc"), ketQuaTruyVan.getString("loaiPhieu"),
+                            ketQuaTruyVan.getBoolean("daChotSo"), ketQuaTruyVan.getString("trangThai")));
                 }
             }
-            return List.copyOf(rows);
+            return List.copyOf(cacDong);
         } catch (SQLException ex) {
             throw new IllegalStateException("Không tải được dữ liệu báo cáo phiếu thu: " + ex.getMessage(), ex);
         }
     }
 
     List<String> listReceiptFilterValues(int facilityId, String filterKey) {
-        String valueSql = switch (filterKey) {
+        String sqlGiaTri = switch (filterKey) {
             case "account", "detailAccount" -> "SELECT DISTINCT ISNULL(l.doiTuongKham, N'THU_PHI') value ";
             case "payment", "detailPayment" -> "SELECT DISTINCT ISNULL(pt.phuongThuc, N'TIEN_MAT') value ";
             case "cashier" -> "SELECT DISTINCT ISNULL(nv.ho + N' ' + nv.ten, N'Thu ngân') value ";
@@ -160,12 +160,12 @@ final class DoanhThuPhieuThuQuery {
             case "book" -> "SELECT DISTINCT ISNULL(pt.soThu, N'') value ";
             default -> null;
         };
-        if (valueSql == null) return List.of();
-        String joins = "FROM dbo.PhieuThu pt JOIN dbo.HoaDon h ON h.id=pt.maHoaDon "
+        if (sqlGiaTri == null) return List.of();
+        String cacPhepKet = "FROM dbo.PhieuThu pt JOIN dbo.HoaDon h ON h.id=pt.maHoaDon "
                 + "JOIN dbo.LuotKham l ON l.id=h.maLuotKham LEFT JOIN dbo.NhanVien nv ON nv.id=pt.nguoiThu "
                 + "LEFT JOIN dbo.Khoa k ON k.id=l.maKhoa LEFT JOIN dbo.PhongKham r ON r.id=l.maPhongKham ";
-        String sql = valueSql + joins + "WHERE h.maCoSo=? AND pt.isDeleted=0 AND h.isDeleted=0 ORDER BY value";
-        return List.copyOf(JdbcTemplateHoTro.queryList(connections, sql, ps -> ps.setInt(1, facilityId),
+        String sql = sqlGiaTri + cacPhepKet + "WHERE h.maCoSo=? AND pt.isDeleted=0 AND h.isDeleted=0 ORDER BY value";
+        return List.copyOf(JdbcTemplateHoTro.queryList(nguonKetNoiThanhVien, sql, ps -> ps.setInt(1, facilityId),
                 rs -> ResultSetDocHoTro.text(rs, "value"), "Không tải được danh sách lọc.")
                 .stream().filter(v -> !v.isEmpty()).toList());
     }
