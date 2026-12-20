@@ -36,6 +36,12 @@ public final class DieuHuongQuyenHandler {
             return KetQua.failure("NAVIGATION_ROLE_INVALID", "Không thể xác định vai trò điều hướng.");
         }
 
+        // ADMIN được mở mọi phân hệ đã duyệt trên thanh điều hướng.
+        // Quyền thao tác và phạm vi dữ liệu vẫn được kiểm tra trong từng chức năng.
+        if ("ADMIN".equals(DaDuyetVaiTroMa.normalize(roleCode))) {
+            return KetQua.success(DA_DUYET_PHAN_HE_CAC_MA);
+        }
+
         final List<MaTranPhanQuyen> cacQuyen;
         try {
             cacQuyen = heThongKhoLuuTruThanhVien.getMaTranQuyenTheoVaiTro(roleId);
