@@ -13,14 +13,14 @@ import java.util.Optional;
  * Cổng giao tiếp kho dữ liệu cho dịch vụ kỹ thuật và cận lâm sàng (CLS)
  */
 public interface IChiDinhDichVuRepository extends IRepository<ChiDinhDichVu> {
-    void save(ChiDinhDichVu chiDinh);
-    List<ChiDinhDichVu> getByLuotKham(int maLuotKham);
-    List<ChiTietKetQuaXetNghiem> getKetQuaByChiDinh(int maChiDinh);
+    void saveChiDinh(ChiDinhDichVu chiDinh);
+    List<ChiDinhDichVu> getChiDinhTheoLuotKham(int maLuotKham);
+    List<ChiTietKetQuaXetNghiem> getKetQuaTheoChiDinh(int maChiDinh);
     void saveKetQua(ChiTietKetQuaXetNghiem ketQua);
-    Optional<DanhMucDichVu> getDichVuById(int maDichVu);
-    List<DanhMucDichVu> searchDichVu(String keyword, LoaiDichVu loaiDichVu);
+    Optional<DanhMucDichVu> findDichVuTheoId(int maDichVu);
+    List<DanhMucDichVu> findDichVu(String keyword, LoaiDichVu loaiDichVu);
 
-    default ThietLapThucHienDichVu getExecutionSettings(int orderId) {
+    default ThietLapThucHienDichVu getCauHinhThucHienDichVu(int orderId) {
         return ThietLapThucHienDichVu.MAC_DINH;
     }
 }

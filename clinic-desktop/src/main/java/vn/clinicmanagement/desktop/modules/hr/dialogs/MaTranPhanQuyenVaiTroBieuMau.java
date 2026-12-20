@@ -1,219 +1,413 @@
 package vn.clinicmanagement.desktop.modules.hr.dialogs;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
-import vn.clinicmanagement.application.hr.ports.NhanSuPhanQuyenPort.PermissionRow;
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.RoleOption;
-import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.*;
 import java.util.List;
-import java.util.Map;
+import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.*;
+import vn.clinicmanagement.application.hr.handler.QuyenVaiTroNhanSuHandler;
+import vn.clinicmanagement.application.hr.handler.PhanCongNhanVienHandler;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.RoleOption;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuPhanQuyenRepository.PermissionRow;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuPhanQuyenRepository.MatrixChange;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuPhanQuyenRepository.PendingPermission;
+import vn.clinicmanagement.domain.common.enums.*;
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop;
+import vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 
-/**
- * Hộp thoại cấu hình ma trận phân quyền chi tiết theo vai trò (dbo.MaTranPhanQuyen).
- */
+/** Quản trị ma trận vai trò và phân công nhân viên. */
 public class MaTranPhanQuyenVaiTroBieuMau extends JPanel {
-    public static final String TIEU_DE = "Ma Trận Phân Quyền Vai Trò";
-    private static final String[] CAC_PHAN_HE = {
-            "TIEP_DON", "KHAM_BENH", "THU_NGAN", "NHA_THUOC",
-            "XET_NGHIEM", "CDHA", "NHAN_SU", "BAO_CAO", "HE_THONG"
+    public static final String TIEU_DE = "Quản lý phân quyền và phân công";
+    private final INhanSuRepository data;
+    private final int actor;
+    private final JComboBox<RoleOption> roles = new JComboBox<>();
+    private final JTextField search = new JTextField(22);
+    private final JComboBox<String> filter = new JComboBox<>(new String[]{"Tất cả", "Được cấp", "Chưa cấp", "Cần chốt"});
+    private final JLabel status = new JLabel("Đang tải vai trò…");
+    private final JButton save = new JButton("Lưu ma trận");
+    private final JButton reset = new JButton("Hủy thay đổi");
+    private final PhanCongNhanVienBieuMau assignmentPanel;
+    private final MatrixModel model = new MatrixModel();
+    private final JTable table = new JTable(model) {
+        @Override public String getToolTipText(java.awt.event.MouseEvent event) {
+            int row = rowAtPoint(event.getPoint());
+            if (row >= 0) {
+                PendingPermission pending = model.rows.get(convertRowIndexToModel(row)).pending;
+                if (pending != null) return pending.note();
+            }
+            return super.getToolTipText(event);
+        }
+
+        @Override public TableCellEditor getCellEditor(int row, int column) {
+            if (convertColumnIndexToModel(column) == 3) {
+                Row item = model.rows.get(convertRowIndexToModel(row));
+                JComboBox<PhamViDuLieu> choices = new JComboBox<>(item.scopes.toArray(PhamViDuLieu[]::new));
+                choices.setRenderer(scopeRenderer());
+                return new DefaultCellEditor(choices);
+            }
+            return super.getCellEditor(row, column);
+        }
     };
-    private static final String[] CAC_HANH_DONG = {"XEM", "THEM", "SUA", "XOA", "DUYET", "IN_XUAT"};
-    private static final String[] CAC_PHAM_VI = {"TOAN_HE_THONG", "CO_SO", "KHOA", "CA_NHAN"};
+    private final TableRowSorter<MatrixModel> sorter = new TableRowSorter<>(model);
+    private RoleOption loaded;
+    private boolean changing;
+    private boolean busy;
+    private int affected;
 
-    private final NhanSuReadPort congDoc;
-    private final int maNguoiThucHienThanhVien;
-    private final JComboBox<RoleOption> cmpNhanSuMaTranPhanQuyenVaiTro = new JComboBox<>();
-    private final DefaultTableModel moHinhThanhVien = new DefaultTableModel(
-            new String[]{"Phân Hệ", "Hành Động", "Phạm Vi Dữ Liệu", "Được Phép"}, 0) {
-        // Trả về kiểu dữ liệu của cột trong bảng
-        @Override
-        public Class<?> getColumnClass(int col) {
-            return col == 3 ? Boolean.class : String.class;
-        }
-
-        // Kiểm tra ô trong bảng có cho phép sửa không
-        @Override
-        public boolean isCellEditable(int row, int col) {
-            return col == 2 || col == 3;
-        }
-    };
-    private final JTable tblNhanSuMaTranPhanQuyen = new JTable(moHinhThanhVien);
-    private final JLabel lblNhanSuMaTranPhanQuyenChonVaiTroDeXem = new JLabel("Chọn vai trò để xem hoặc cập nhật quyền.");
-    private final JButton btnNhanSuMaTranPhanQuyenLuuPhanQuyen = new JButton("Lưu Phân Quyền");
-
-    public MaTranPhanQuyenVaiTroBieuMau(NhanSuReadPort readPort, int actorId) {
-        this.congDoc = readPort;
-        this.maNguoiThucHienThanhVien = actorId;
-        setLayout(new BorderLayout(0, 8));
-        setBackground(new Color(249, 249, 249));
-        setBorder(new EmptyBorder(10, 12, 10, 12));
-
-        JPanel pnlNhanSuMaTranPhanQuyenTren = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        pnlNhanSuMaTranPhanQuyenTren.setOpaque(false);
-        JLabel lblNhanSuMaTranPhanQuyenVaiTro = new JLabel("Vai trò:");
-        lblNhanSuMaTranPhanQuyenVaiTro.setFont(UngDungPhongChu.THAN_DAM);
-        cmpNhanSuMaTranPhanQuyenVaiTro.setPreferredSize(new Dimension(240, 26));
-        cmpNhanSuMaTranPhanQuyenVaiTro.addActionListener(e -> taiNhanSuMaTranPhanQuyenVaiTroDaChon());
-
-        JButton btnNhanSuMaTranPhanQuyenChonTatCa = new JButton("Chọn tất cả");
-        btnNhanSuMaTranPhanQuyenChonTatCa.addActionListener(e -> chonNhanSuMaTranPhanQuyenToanBo(true));
-        JButton btnNhanSuMaTranPhanQuyenBoChonTatCa = new JButton("Bỏ chọn tất cả");
-        btnNhanSuMaTranPhanQuyenBoChonTatCa.addActionListener(e -> chonNhanSuMaTranPhanQuyenToanBo(false));
-
-        pnlNhanSuMaTranPhanQuyenTren.add(lblNhanSuMaTranPhanQuyenVaiTro);
-        pnlNhanSuMaTranPhanQuyenTren.add(cmpNhanSuMaTranPhanQuyenVaiTro);
-        pnlNhanSuMaTranPhanQuyenTren.add(btnNhanSuMaTranPhanQuyenChonTatCa);
-        pnlNhanSuMaTranPhanQuyenTren.add(btnNhanSuMaTranPhanQuyenBoChonTatCa);
-        add(pnlNhanSuMaTranPhanQuyenTren, BorderLayout.NORTH);
-
-        tblNhanSuMaTranPhanQuyen.setRowHeight(24);
-        tblNhanSuMaTranPhanQuyen.setFont(UngDungPhongChu.THAN);
-        tblNhanSuMaTranPhanQuyen.getTableHeader().setFont(UngDungPhongChu.THAN_DAM);
-        tblNhanSuMaTranPhanQuyen.getColumnModel().getColumn(2).setCellEditor(new DefaultCellEditor(new JComboBox<>(CAC_PHAM_VI)));
-        add(new JScrollPane(tblNhanSuMaTranPhanQuyen), BorderLayout.CENTER);
-
-        JPanel pnlNhanSuMaTranPhanQuyenChanTrang = new JPanel(new BorderLayout());
-        pnlNhanSuMaTranPhanQuyenChanTrang.setOpaque(false);
-        lblNhanSuMaTranPhanQuyenChonVaiTroDeXem.setFont(UngDungPhongChu.THAN);
-        btnNhanSuMaTranPhanQuyenLuuPhanQuyen.setFont(UngDungPhongChu.THAN_DAM);
-        btnNhanSuMaTranPhanQuyenLuuPhanQuyen.setForeground(new Color(18, 92, 166));
-        btnNhanSuMaTranPhanQuyenLuuPhanQuyen.addActionListener(e -> luuNhanSuMaTranPhanQuyen());
-        pnlNhanSuMaTranPhanQuyenChanTrang.add(lblNhanSuMaTranPhanQuyenChonVaiTroDeXem, BorderLayout.WEST);
-        pnlNhanSuMaTranPhanQuyenChanTrang.add(btnNhanSuMaTranPhanQuyenLuuPhanQuyen, BorderLayout.EAST);
-        add(pnlNhanSuMaTranPhanQuyenChanTrang, BorderLayout.SOUTH);
-
-        taiNhanSuMaTranPhanQuyenDanhSachVaiTro();
+    public MaTranPhanQuyenVaiTroBieuMau(INhanSuRepository data, int actor) {
+        this(data, actor, 0);
     }
 
-    // Tải roles
-    private void taiNhanSuMaTranPhanQuyenDanhSachVaiTro() {
-        new SwingWorker<List<RoleOption>, Void>() {
-            // Chạy tác vụ tải dữ liệu ở luồng nền
-            @Override
-            protected List<RoleOption> doInBackground() {
-                return congDoc.layDanhSachVaiTro();
-            }
+    private MaTranPhanQuyenVaiTroBieuMau(INhanSuRepository data, int actor, int employeeId) {
+        super(new BorderLayout(0, 8));
+        this.data = data;
+        this.actor = actor;
+        setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("Ma trận vai trò", matrixPanel());
+        assignmentPanel = new PhanCongNhanVienBieuMau(data, employeeId);
+        // Nếu có employeeId, mở thẳng tab phân công nhân viên
+        tabs.addTab("Phân công nhân viên", assignmentPanel);
+        tabs.addTab("Tra cứu quyền", new TraCuuQuyenBieuMau(data));
+        tabs.addTab("Lịch sử", new LichSuPhanQuyenBieuMau(data));
+        if (employeeId > 0) tabs.setSelectedComponent(assignmentPanel);
+        add(tabs, BorderLayout.CENTER);
+        loadRoles();
+    }
 
-            // Cập nhật giao diện sau khi luồng nền hoàn tất
-            @Override
-            protected void done() {
+    private JPanel matrixPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 4, 4, 4));
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        top.add(new JLabel("Vai trò"));
+        roles.setPreferredSize(new Dimension(220, 28));
+        roles.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                    boolean selected, boolean focus) {
+                Object label = value instanceof RoleOption r ? PhanQuyenNhanSuGiaoDien.role(r.ma(), r.ten()) : value;
+                return super.getListCellRendererComponent(list, label, index, selected, focus);
+            }
+        });
+        roles.addActionListener(e -> selectRole());
+        top.add(roles);
+        top.add(new JLabel("Tìm chức năng"));
+        top.add(search);
+        top.add(filter);
+        panel.add(top, BorderLayout.NORTH);
+        table.setRowHeight(27);
+        table.setFillsViewportHeight(true);
+        table.setAutoCreateRowSorter(false);
+        table.setRowSorter(sorter);
+        table.getColumnModel().getColumn(2).setMaxWidth(110);
+        table.getColumnModel().getColumn(4).setMaxWidth(135);
+        table.getColumnModel().getColumn(5).setMaxWidth(100);
+        table.setToolTipText("Với dòng cần chốt, đánh dấu Chốt rồi chọn có cấp quyền hay không.");
+        table.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override protected void setValue(Object value) {
+                setText(value instanceof PhamViDuLieu s ? s.getDescription() : String.valueOf(value));
+            }
+        });
+        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        JPanel bottom = new JPanel(new BorderLayout(8, 4));
+        bottom.add(status, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        buttons.add(reset);
+        buttons.add(save);
+        bottom.add(buttons, BorderLayout.EAST);
+        save.setEnabled(false);
+        reset.setEnabled(false);
+        save.addActionListener(e -> save());
+        reset.addActionListener(e -> { if (loaded != null) load(loaded); });
+        model.addTableModelListener(e -> updateButtons());
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            private void change() { filterRows(); }
+            public void insertUpdate(DocumentEvent e) { change(); }
+            public void removeUpdate(DocumentEvent e) { change(); }
+            public void changedUpdate(DocumentEvent e) { change(); }
+        });
+        filter.addActionListener(e -> filterRows());
+        panel.add(bottom, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    private void filterRows() {
+        String q = search.getText().trim().toLowerCase(Locale.ROOT);
+        int state = filter.getSelectedIndex();
+        sorter.setRowFilter(new RowFilter<MatrixModel, Integer>() {
+            @Override public boolean include(Entry<? extends MatrixModel, ? extends Integer> entry) {
+                Row r = model.rows.get(entry.getIdentifier());
+                boolean matchesState = switch (state) {
+                    case 1 -> r.granted;
+                    case 2 -> !r.granted && r.pending == null;
+                    case 3 -> r.pending != null;
+                    default -> true;
+                };
+                return matchesState
+                        && (r.moduleLabel + " " + r.action.getDescription() + " " + r.module + " " + r.action.ma())
+                        .toLowerCase(Locale.ROOT).contains(q);
+            }
+        });
+    }
+
+    private void loadRoles() {
+        busy = true;
+        PhanQuyenNhanSuGiaoDien.background(this, () -> PhanQuyenDesktop.gan(new PhanCongNhanVienHandler(data)).roles(),
+                list -> {
+                    changing = true;
+                    try { for (RoleOption r : list) roles.addItem(r); }
+                    finally { changing = false; }
+                }, () -> {
+                    busy = false;
+                    if (roles.getSelectedItem() instanceof RoleOption r) load(r);
+                    else status.setText("Không có vai trò để hiển thị.");
+                });
+    }
+
+    private void selectRole() {
+        if (changing || busy || !(roles.getSelectedItem() instanceof RoleOption next) || next.equals(loaded)) return;
+        if (table.isEditing()) table.getCellEditor().stopCellEditing();
+        if (model.dirty() && JOptionPane.showConfirmDialog(this, "Bỏ các thay đổi chưa lưu của vai trò hiện tại?",
+                "Chuyển vai trò", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            changing = true;
+            try { roles.setSelectedItem(loaded); } finally { changing = false; }
+            return;
+        }
+        load(next);
+    }
+
+    private record Loaded(List<PermissionRow> rows, Set<String> catalog, List<PendingPermission> pending, int affected) {}
+    private void load(RoleOption role) {
+        busy = true;
+        roles.setEnabled(false);
+        table.setEnabled(false);
+        updateButtons();
+        status.setText("Đang tải ma trận…");
+        List<RoleOption> allRoles = new ArrayList<>();
+        for (int i = 0; i < roles.getItemCount(); i++) allRoles.add(roles.getItemAt(i));
+        PhanQuyenNhanSuGiaoDien.background(this, () -> {
+            var handler = PhanQuyenDesktop.gan(new QuyenVaiTroNhanSuHandler(data));
+            List<PermissionRow> selected = handler.getDanhSachQuyenVaiTro(role.id());
+            Set<String> catalog = new HashSet<>();
+            for (RoleOption option : allRoles) {
+                List<PermissionRow> rows = option.id() == role.id() ? selected : handler.getDanhSachQuyenVaiTro(option.id());
+                for (PermissionRow row : rows) catalog.add(MaPhanHeQuyen.chuanHoa(row.phanHe())
+                        + "::" + HanhDongQuyen.tuMa(row.hanhDong()).ma());
+            }
+            var pending = handler.getChoChot(role.id());
+            pending.forEach(item -> catalog.add(item.key()));
+            return new Loaded(selected, catalog, pending, handler.countNhanVienTheoVaiTro(role.id()));
+        }, result -> {
+            model.replace(result.rows(), result.catalog(), result.pending());
+            loaded = role;
+            affected = result.affected();
+            status.setText("Vai trò dùng chung · " + affected + " nhân viên được gán trên hệ thống");
+        }, () -> {
+            busy = false;
+            roles.setEnabled(true);
+            table.setEnabled(true);
+            if (loaded != role && loaded != null) {
+                changing = true;
+                try { roles.setSelectedItem(loaded); } finally { changing = false; }
+            }
+            updateButtons();
+        });
+    }
+
+    private void updateButtons() {
+        boolean dirty = !busy && loaded != null && model.dirty();
+        save.setEnabled(dirty);
+        reset.setEnabled(dirty);
+    }
+
+    private void save() {
+        if (busy || loaded == null) return;
+        if (table.isEditing() && !table.getCellEditor().stopCellEditing()) return;
+        RoleOption role = loaded;
+        List<MatrixChange> changes = model.changes(role.id());
+        List<String> resolved = model.pendingDecisions();
+        if (changes.isEmpty()) return;
+        String summary = changes.size() + " quyền thay đổi"
+                + (resolved.isEmpty() ? "" : ", gồm " + resolved.size() + " quyết định chốt")
+                + ". Vai trò dùng chung, có thể ảnh hưởng "
+                + affected + " nhân viên trên toàn hệ thống.\nBạn có muốn lưu?";
+        if (JOptionPane.showConfirmDialog(this, summary, "Xác nhận thay đổi", JOptionPane.YES_NO_OPTION)
+                != JOptionPane.YES_OPTION) return;
+        String reason = PhanQuyenNhanSuGiaoDien.reason(this);
+        if (reason == null) return;
+        busy = true;
+        roles.setEnabled(false);
+        table.setEnabled(false);
+        updateButtons();
+        boolean[] saved = {false};
+        PhanQuyenNhanSuGiaoDien.background(this, () -> {
+            PhanQuyenDesktop.gan(new QuyenVaiTroNhanSuHandler(data))
+                    .saveMaTranCoLichSu(role.id(), changes, resolved, reason, actor);
+            NhatKyKiemToanDesktop.logAction(KiemToanHanhDongMa.PERMISSION_MATRIX_UPDATED,
+                    KiemToanTaiNguyenLoai.PERMISSION_MATRIX, role.id());
+            return true;
+        }, ok -> { saved[0] = true; load(role); }, () -> {
+            if (!saved[0]) {
+                busy = false;
+                roles.setEnabled(true);
+                table.setEnabled(true);
+            }
+            updateButtons();
+        });
+    }
+
+    private static ListCellRenderer<? super PhamViDuLieu> scopeRenderer() {
+        return new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                    boolean selected, boolean focus) {
+                return super.getListCellRendererComponent(list,
+                        value instanceof PhamViDuLieu s ? s.getDescription() : value, index, selected, focus);
+            }
+        };
+    }
+
+    private static final class Row {
+        final String module, moduleLabel;
+        final HanhDongQuyen action;
+        final List<PhamViDuLieu> scopes;
+        final PermissionRow original;
+        final PendingPermission pending;
+        final PhamViDuLieu initialScope;
+        boolean granted;
+        boolean resolved;
+        PhamViDuLieu scope;
+        Row(String module, HanhDongQuyen action, PermissionRow original, List<PhamViDuLieu> scopes,
+                PendingPermission pending) {
+            this.module = module;
+            this.moduleLabel = PhanQuyenNhanSuGiaoDien.module(module);
+            this.action = action;
+            this.original = original;
+            this.pending = pending;
+            this.scopes = scopes;
+            PhamViDuLieu existing = null;
+            if (original != null) {
+                try { existing = PhamViDuLieu.valueOf(original.phamViDuLieu()); }
+                catch (RuntimeException ignored) {}
+            }
+            initialScope = scopes.contains(existing) ? existing : scopes.get(0);
+            scope = initialScope;
+            granted = original != null && original.duocPhep();
+        }
+        boolean dirty() { return resolved || granted != (original != null && original.duocPhep()) || scope != initialScope; }
+    }
+
+    static final class MatrixModel extends AbstractTableModel {
+        final List<Row> rows = new ArrayList<>();
+        final String[] headers = {"Phân hệ", "Hành động", "Được phép", "Phạm vi dữ liệu", "Trạng thái", "Chốt"};
+        void replace(List<PermissionRow> saved, Set<String> catalog) {
+            replace(saved, catalog, List.of());
+        }
+        void replace(List<PermissionRow> saved, Set<String> catalog, List<PendingPermission> pending) {
+            Map<String, PermissionRow> existing = new HashMap<>();
+            Map<String, PendingPermission> pendingByKey = new HashMap<>();
+            pending.forEach(item -> pendingByKey.put(item.key(), item));
+            for (PermissionRow p : saved) {
                 try {
-                    cmpNhanSuMaTranPhanQuyenVaiTro.removeAllItems();
-                    for (RoleOption r : get()) {
-                        cmpNhanSuMaTranPhanQuyenVaiTro.addItem(r);
-                    }
-                    if (cmpNhanSuMaTranPhanQuyenVaiTro.getItemCount() > 0) {
-                        cmpNhanSuMaTranPhanQuyenVaiTro.setSelectedIndex(0);
-                    }
-                } catch (Exception ex) {
-                    lblNhanSuMaTranPhanQuyenChonVaiTroDeXem.setText("Lỗi tải vai trò: " + ex.getMessage());
+                    String module = MaPhanHeQuyen.chuanHoa(p.phanHe());
+                    String action = HanhDongQuyen.tuMa(p.hanhDong()).ma();
+                    if (existing.put(module + "::" + action, p) != null)
+                        throw new IllegalStateException("Ma trận có quyền trùng. Cần kiểm tra dữ liệu.");
+                } catch (IllegalArgumentException ex) {
+                    throw new IllegalStateException("Ma trận có mã quyền chưa được hỗ trợ.", ex);
                 }
             }
-        }.execute();
-    }
-
-    // Tải đang chọn vai trò
-    private void taiNhanSuMaTranPhanQuyenVaiTroDaChon() {
-        if (!(cmpNhanSuMaTranPhanQuyenVaiTro.getSelectedItem() instanceof RoleOption vaiTro)) return;
-        new SwingWorker<List<PermissionRow>, Void>() {
-            // Chạy tác vụ tải dữ liệu ở luồng nền
-            @Override
-            protected List<PermissionRow> doInBackground() {
-                return congDoc.layDanhSachQuyenVaiTro(vaiTro.id());
-            }
-
-            // Cập nhật giao diện sau khi luồng nền hoàn tất
-            @Override
-            protected void done() {
-                try {
-                    Map<String, PermissionRow> existing = new HashMap<>();
-                    for (PermissionRow p : get()) {
-                        existing.put(p.phanHe() + "::" + p.hanhDong(), p);
+            rows.clear();
+            for (MaPhanHeQuyen m : MaPhanHeQuyen.values()) {
+                for (HanhDongQuyen a : HanhDongQuyen.values()) {
+                    if (!a.apDungCho(m.ma()) || !catalog.contains(m.ma() + "::" + a.ma())) continue;
+                    List<PhamViDuLieu> scopes = new ArrayList<>();
+                    for (PhamViDuLieu s : List.of(PhamViDuLieu.KHOA_PHONG, PhamViDuLieu.CO_SO,
+                            PhamViDuLieu.PHAN_CONG, PhamViDuLieu.CA_NHAN, PhamViDuLieu.KHO_DUOC_GIAO)) {
+                        if (a.hoTroPhamVi(m.ma(), s)) scopes.add(s);
                     }
-                    moHinhThanhVien.setRowCount(0);
-                    boolean laQuanTriVien = "ADMIN".equalsIgnoreCase(vaiTro.ma()) || "ADMIN".equalsIgnoreCase(vaiTro.ten());
-                    for (String phanHe2 : CAC_PHAN_HE) {
-                        for (String hanhDong2 : CAC_HANH_DONG) {
-                            PermissionRow p = existing.get(phanHe2 + "::" + hanhDong2);
-                            String phamVi = p != null ? p.phamViDuLieu() : "TOAN_HE_THONG";
-                            boolean allowed = p != null ? p.duocPhep() : laQuanTriVien;
-                            moHinhThanhVien.addRow(new Object[]{phanHe2, hanhDong2, phamVi, allowed});
-                        }
-                    }
-                    lblNhanSuMaTranPhanQuyenChonVaiTroDeXem.setText("Đang hiển thị " + moHinhThanhVien.getRowCount() + " quyền của vai trò " + vaiTro.ten());
-                } catch (Exception ex) {
-                    lblNhanSuMaTranPhanQuyenChonVaiTroDeXem.setText("Lỗi tải ma trận quyền: " + ex.getMessage());
+                    String key = m.ma() + "::" + a.ma();
+                    if (!scopes.isEmpty()) rows.add(new Row(m.ma(), a, existing.get(key), scopes, pendingByKey.get(key)));
                 }
             }
-        }.execute();
-    }
-
-    // Gán tất cả checked
-    private void chonNhanSuMaTranPhanQuyenToanBo(boolean checked) {
-        for (int r = 0; r < moHinhThanhVien.getRowCount(); r++) {
-            moHinhThanhVien.setValueAt(checked, r, 3);
+            fireTableDataChanged();
         }
-    }
-
-    // Lưu permissions
-    private void luuNhanSuMaTranPhanQuyen() {
-        if (!(cmpNhanSuMaTranPhanQuyenVaiTro.getSelectedItem() instanceof RoleOption vaiTro)) return;
-        if (tblNhanSuMaTranPhanQuyen.isEditing()) {
-            tblNhanSuMaTranPhanQuyen.getCellEditor().stopCellEditing();
+        boolean dirty() { return rows.stream().anyMatch(Row::dirty); }
+        List<MatrixChange> changes(int roleId) {
+            return rows.stream().filter(Row::dirty).map(r -> new MatrixChange(r.original, new PermissionRow(r.original == null ? 0 : r.original.id(),
+                    roleId, r.original == null ? r.module : r.original.phanHe(),
+                    r.original == null ? r.action.ma() : r.original.hanhDong(), r.scope.name(), r.granted))).toList();
         }
-        List<PermissionRow> cacDong = new ArrayList<>();
-        for (int r = 0; r < moHinhThanhVien.getRowCount(); r++) {
-            cacDong.add(new PermissionRow(
-                    0,
-                    vaiTro.id(),
-                    String.valueOf(moHinhThanhVien.getValueAt(r, 0)),
-                    String.valueOf(moHinhThanhVien.getValueAt(r, 1)),
-                    String.valueOf(moHinhThanhVien.getValueAt(r, 2)),
-                    Boolean.TRUE.equals(moHinhThanhVien.getValueAt(r, 3))
-            ));
+        public int getRowCount() { return rows.size(); }
+        List<String> pendingDecisions() {
+            return rows.stream().filter(r -> r.resolved).map(r -> r.pending.key()).toList();
         }
-        btnNhanSuMaTranPhanQuyenLuuPhanQuyen.setEnabled(false);
-        lblNhanSuMaTranPhanQuyenChonVaiTroDeXem.setText("Đang lưu ma trận phân quyền...");
-        new SwingWorker<Void, Void>() {
-            // Chạy tác vụ tải dữ liệu ở luồng nền
-            @Override
-            protected Void doInBackground() {
-                congDoc.luuDanhSachQuyenVaiTro(vaiTro.id(), cacDong, maNguoiThucHienThanhVien);
-                vn.clinicmanagement.desktop.core.session.KiemToanHoTro.logAction(
-                        vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.PERMISSION_MATRIX_UPDATED,
-                        vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.PERMISSION_MATRIX,
-                        vaiTro.id());
-                return null;
-            }
-
-            // Cập nhật giao diện sau khi luồng nền hoàn tất
-            @Override
-            protected void done() {
-                btnNhanSuMaTranPhanQuyenLuuPhanQuyen.setEnabled(true);
-                try {
-                    get();
-                    lblNhanSuMaTranPhanQuyenChonVaiTroDeXem.setText("Đã lưu phân quyền cho vai trò " + vaiTro.ten() + ".");
-                } catch (Exception ex) {
-                    lblNhanSuMaTranPhanQuyenChonVaiTroDeXem.setText("Lỗi lưu phân quyền: " + ex.getMessage());
+        public int getColumnCount() { return headers.length; }
+        public String getColumnName(int c) { return headers[c]; }
+        public Class<?> getColumnClass(int c) {
+            return c == 2 || c == 5 ? Boolean.class : c == 3 ? PhamViDuLieu.class : String.class;
+        }
+        public Object getValueAt(int r, int c) {
+            Row x = rows.get(r);
+            return switch (c) {
+                case 0 -> x.moduleLabel;
+                case 1 -> x.action.getDescription();
+                case 2 -> x.granted;
+                case 3 -> x.scope;
+                case 4 -> x.pending != null && !x.resolved ? "Cần chốt" : x.granted ? "Được cấp" : "Chưa cấp";
+                default -> x.pending == null ? null : x.resolved;
+            };
+        }
+        public boolean isCellEditable(int r, int c) {
+            Row row = rows.get(r);
+            if (c == 5) return row.pending != null;
+            if (row.pending != null && !row.resolved) return false;
+            return c == 2 || (c == 3 && row.scopes.size() > 1);
+        }
+        public void setValueAt(Object value, int r, int c) {
+            if (!isCellEditable(r, c)) return;
+            Row x = rows.get(r);
+            if (c == 2 && value instanceof Boolean b) x.granted = b;
+            if (c == 3 && value instanceof PhamViDuLieu s && x.scopes.contains(s)) x.scope = s;
+            if (c == 5 && value instanceof Boolean b) {
+                x.resolved = b;
+                if (!b) {
+                    x.granted = x.original != null && x.original.duocPhep();
+                    x.scope = x.initialScope;
                 }
             }
-        }.execute();
+            fireTableRowsUpdated(r, r);
+        }
     }
 
-    // Hiển thị hộp thoại
-    public static void moNhanSuMaTranPhanQuyenHopThoai(Component parent, NhanSuReadPort readPort, int actorId) {
-        Window chuSoHuu = parent != null ? SwingUtilities.getWindowAncestor(parent) : null;
-        JDialog hopThoai = new JDialog(chuSoHuu, TIEU_DE, Dialog.ModalityType.APPLICATION_MODAL);
-        hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        hopThoai.setContentPane(new MaTranPhanQuyenVaiTroBieuMau(readPort, actorId));
-        hopThoai.setSize(760, 540);
-        hopThoai.setLocationRelativeTo(chuSoHuu);
-        hopThoai.setVisible(true);
+    public static void openNhanSuMaTranPhanQuyenHopThoai(Component parent, INhanSuRepository data, int actor) {
+        openNhanSuMaTranPhanQuyenHopThoai(parent, data, actor, 0);
+    }
+
+    public static void openNhanSuMaTranPhanQuyenHopThoai(Component parent, INhanSuRepository data, int actor, int employeeId) {
+        Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = new JDialog(owner, TIEU_DE, Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        var panel = new MaTranPhanQuyenVaiTroBieuMau(data, actor, employeeId);
+        dialog.setContentPane(panel);
+        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosing(java.awt.event.WindowEvent event) {
+                if (panel.busy || panel.assignmentPanel.isBusy()) {
+                    JOptionPane.showMessageDialog(dialog, "Vui lòng chờ thao tác hoàn tất.");
+                    return;
+                }
+                if (panel.table.isEditing()) panel.table.getCellEditor().stopCellEditing();
+                if ((panel.model.dirty() || panel.assignmentPanel.hasChanges())
+                        && JOptionPane.showConfirmDialog(dialog, "Bỏ thay đổi chưa lưu?", "Đóng cửa sổ",
+                        JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                dialog.dispose();
+            }
+        });
+        dialog.setSize(1080, 700);
+        dialog.setLocationRelativeTo(owner);
+        dialog.setVisible(true);
     }
 }

@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.doctor;
 
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
@@ -8,17 +8,17 @@ import vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuHandl
 import vn.clinicmanagement.application.reception.get.GetBacSiHangDoiHandler;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler;
-import vn.clinicmanagement.infrastructure.persistence.reports.PhieuInLamSangRepository;
+import vn.clinicmanagement.infrastructure.persistence.baocao.PhieuInLamSangRepository;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.patient.TienSuBenhRepository;
-import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonHangDoiRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.benhnhan.TienSuBenhRepository;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.hangdoi.TiepDonHangDoiRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -30,11 +30,11 @@ import java.util.Objects;
 public final class BacSiCompositionRoot {
     private BacSiCompositionRoot() {}
 
-    private static final KiemToanWriteConnection DU_PHONG_KIEM_TOAN = new KiemToanWriteConnection() {
-        @Override public void ghiTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
-        @Override public void ghiDocLap(HeThongKiemToanNhapLieu entry) {}
-        @Override public void ghiBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void ghiBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
+    private static final IKiemToanWriteRepository DU_PHONG_KIEM_TOAN = new IKiemToanWriteRepository() {
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     };
 
     // Khởi tạo cấu hình mặc định cho màn hình
@@ -52,7 +52,7 @@ public final class BacSiCompositionRoot {
         Objects.requireNonNull(sessionLifecycle, "sessionLifecycle");
         JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
         JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
-        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(
+        KiemToanWriteRepository kiemToan = new KiemToanWriteRepository(
                 nguonKetNoi, SqlConnection::getConnection);
         PhanQuyenDichVu phanQuyen = new PhanQuyenDichVu(
                 sessionLifecycle,
@@ -63,7 +63,7 @@ public final class BacSiCompositionRoot {
                         new TiepDonHangDoiRepository(nguonKetNoi), phanQuyen, kiemToan),
                 new GetBenhNhanTienSuHandler(
                         new TienSuBenhRepository(nguonKetNoi), phanQuyen, kiemToan),
-                new DocBenhAnDienTuHandler(PhieuInLamSangRepository::loadScopedMedicalRecord, phanQuyen, kiemToan));
+                new DocBenhAnDienTuHandler(PhieuInLamSangRepository::getBenhAnTrongPhamVi, phanQuyen, kiemToan));
     }
 
     public record Services(

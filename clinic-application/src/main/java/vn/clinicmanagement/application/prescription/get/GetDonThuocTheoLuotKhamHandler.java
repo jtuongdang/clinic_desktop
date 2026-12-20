@@ -1,5 +1,8 @@
 package vn.clinicmanagement.application.prescription.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.prescription.DonThuocDTO;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDTO;
 
@@ -8,11 +11,11 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -31,18 +34,25 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class GetDonThuocTheoLuotKhamHandler
-        implements QueryHandler<GetDonThuocTheoLuotKhamQuery, List<DonThuocDTO>> {
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("DOCTOR", "RECEPTIONIST", "ADMIN");
+public final class GetDonThuocTheoLuotKhamHandler extends BoXuLyCoPhanQuyen
+        implements IQueryHandler<GetDonThuocTheoLuotKhamQuery, List<DonThuocDTO>> {
 
     private final IDonThuocRepository donThuocKhoLuuTruThanhVien;
+    private final vn.clinicmanagement.domain.repositories.IKhoRepository kho;
     private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
     public GetDonThuocTheoLuotKhamHandler(
             IDonThuocRepository prescriptionRepository,
             ILuotKhamRepository visitRepository,
-            KiemToanWriteConnection audit) {
+            IKiemToanWriteRepository audit) {
+        this(prescriptionRepository, visitRepository, audit, null);
+    }
+
+    public GetDonThuocTheoLuotKhamHandler(IDonThuocRepository prescriptionRepository,
+            ILuotKhamRepository visitRepository, IKiemToanWriteRepository audit,
+            vn.clinicmanagement.domain.repositories.IKhoRepository inventoryRepository) {
+        this.kho = inventoryRepository;
         this.donThuocKhoLuuTruThanhVien = Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
         this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
         this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
@@ -60,28 +70,37 @@ public final class GetDonThuocTheoLuotKhamHandler
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền xem đơn thuốc trong phiên hiện tại.");
         }
 
-        Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(query.idLuotKham());
+        Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.findTheoId(query.idLuotKham());
         if (ketQuaLuotKham.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
         }
 
-        List<DonThuocDTO> cacDonThuoc = donThuocKhoLuuTruThanhVien.getByLuotKhamId(query.idLuotKham()).stream()
+        boolean xemTheoKho = phamViDuLieu(nguCanh, "DON_THUOC", HanhDongQuyen.XEM)
+                .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.PHAN_CONG::equals).isPresent()
+                && "PHARMACIST".equals(nguCanh.maVaiTro());
+        if (!(xemTheoKho ? KiemTraQuyen.isVisitInScope(nguCanh, ketQuaLuotKham.get(), true)
+                : isVisitInScope(nguCanh, ketQuaLuotKham.get(), "DON_THUOC", HanhDongQuyen.XEM))) {
+            emitDeniedAudit(nguCanh, query.nguCanhTacNhanKiemToan());
+            return KetQua.failure("AUTH_ACCESS_DENIED", "Lượt khám ngoài phạm vi xem đơn thuốc.");
+        }
+        List<DonThuocDTO> cacDonThuoc = donThuocKhoLuuTruThanhVien.getDanhSachDonThuocTheoLuotKham(query.idLuotKham()).stream()
+                .filter(rx -> !rx.isDeleted() && rx.getMaCoSo() == nguCanh.idCoSo())
+                .filter(rx -> !xemTheoKho || (kho != null && rx.getMaKhoXuat() != null
+                        && kho.isKhoDuocGiao(rx.getMaKhoXuat(), nguCanh.idCoSo(), nguCanh.idKhoa(), nguCanh.idNhanVien())))
                 .map(this::toDto)
                 .toList();
         emitSuccessAudit(nguCanh, query.nguCanhTacNhanKiemToan(), query.idLuotKham());
         return KetQua.success(cacDonThuoc);
     }
 
-    private boolean isAuthorized(PhanQuyenNguCanh context) {
-        return HandlerQuyenHoTro.hasAnyRole(context, DUOC_PHEP_CAC_VAI_TRO);
-    }
+    private boolean isAuthorized(PhanQuyenNguCanh context) { return phamViDuLieu(context, "DON_THUOC", HanhDongQuyen.XEM).isPresent(); }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        HandlerKiemToanHoTro.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        GhiNhatKyKiemToan.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int visitId) {
-        HandlerKiemToanHoTro.appendIndependent(kiemToanThanhVien, context, actor,
+        GhiNhatKyKiemToan.appendIndependent(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.EMR_VIEW, KiemToanTaiNguyenLoai.PRESCRIPTION, visitId,
                 KiemToanKetQua.SUCCESS, null);
     }

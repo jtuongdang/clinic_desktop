@@ -2,10 +2,11 @@ package vn.clinicmanagement.desktop.modules.cabinet.dialogs;
 import vn.clinicmanagement.desktop.modules.cabinet.components.TuTrucThanhCongCu;
 import vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuManHinh;
 
-import vn.clinicmanagement.application.cabinet.TuTrucConnection;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.GiaoDichTon;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.Kho;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.Lo;
+import vn.clinicmanagement.application.cabinet.handler.TuTrucVatTuHandler;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.GiaoDichTon;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.Kho;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.Lo;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
@@ -82,7 +83,7 @@ public final class TuTrucLichSuNhapXuatHopThoai extends JDialog {
     final JTable tblTuTrucLichSuNhapXuat;
     private final JLabel lblTuTrucLichSuNhapXuatTongHop = new JLabel();
 
-    private final TuTrucConnection duLieuThanhVien;
+    private final ITuTrucRepository duLieuThanhVien;
     private final Lo dichPhanTuThanhVien;
     private final List<LichSuDong> cacDongTatCaThanhVien = new ArrayList<>();
     private List<LichSuDong> daHienThi = List.of();
@@ -94,7 +95,7 @@ public final class TuTrucLichSuNhapXuatHopThoai extends JDialog {
         this(owner, null, item, cabinetList, selectedCabinet);
     }
 
-    public TuTrucLichSuNhapXuatHopThoai(Window owner, TuTrucConnection data, Lo item, List<Kho> cabinetList, Kho selectedCabinet) {
+    public TuTrucLichSuNhapXuatHopThoai(Window owner, ITuTrucRepository data, Lo item, List<Kho> cabinetList, Kho selectedCabinet) {
         super(owner, buildTitle(item), ModalityType.MODELESS);
         this.duLieuThanhVien = data;
         this.dichPhanTuThanhVien = item;
@@ -176,11 +177,11 @@ public final class TuTrucLichSuNhapXuatHopThoai extends JDialog {
         });
 
         locTuTrucVatTuLichSuNhapXuat();
-        taiTuTrucVatTuLichSuNhapXuat();
+        loadTuTrucVatTuLichSuNhapXuat();
     }
 
     // Tải lịch sử
-    private void taiTuTrucVatTuLichSuNhapXuat() {
+    private void loadTuTrucVatTuLichSuNhapXuat() {
         if (duLieuThanhVien == null) return;
         var nguCanh = KhamBenhPhienNguCanh.current();
         Kho tuTruc = (Kho) cmpTuTrucLichSuNhapXuatTuTruc.getSelectedItem();
@@ -189,7 +190,7 @@ public final class TuTrucLichSuNhapXuatHopThoai extends JDialog {
         LocalDate tu = spinnerDate(spnTuTrucLichSuNhapXuatTuNgay);
         LocalDate den = spinnerDate(spnTuTrucLichSuNhapXuatNgayDen);
         TuTrucVatTuManHinh.async(
-                () -> duLieuThanhVien.layBaoCaoXuatNhapTonTheoKy(nguCanh, tuTruc.id(), tu.atStartOfDay(), den.atTime(23, 59, 59)),
+                () -> new TuTrucVatTuHandler(duLieuThanhVien).getBaoCaoXuatNhapTonTheoKy(nguCanh, tuTruc.id(), tu.atStartOfDay(), den.atTime(23, 59, 59)),
                 report -> {
                     if (theHe != taiTheHe || !isDisplayable()) return;
                     cacDongTatCaThanhVien.clear();
@@ -253,7 +254,7 @@ public final class TuTrucLichSuNhapXuatHopThoai extends JDialog {
         mniTuTrucLichSuNhapXuatLamMoi.addActionListener(e -> locTuTrucVatTuLichSuNhapXuat());
         JMenuItem mniTuTrucLichSuNhapXuatXuatCSV = new JMenuItem("Xuất CSV");
         mniTuTrucLichSuNhapXuatXuatCSV.setFont(UngDungPhongChu.THAN);
-        mniTuTrucLichSuNhapXuatXuatCSV.addActionListener(e -> xuatTuTrucVatTuLichSuNhapXuatCsv());
+        mniTuTrucLichSuNhapXuatXuatCSV.addActionListener(e -> issueTuTrucVatTuLichSuNhapXuatCsv());
         JMenuItem mniTuTrucLichSuNhapXuatDong = new JMenuItem("Đóng");
         mniTuTrucLichSuNhapXuatDong.setFont(UngDungPhongChu.THAN);
         mniTuTrucLichSuNhapXuatDong.addActionListener(e -> dispose());
@@ -290,14 +291,14 @@ public final class TuTrucLichSuNhapXuatHopThoai extends JDialog {
         JMenuItem mniTuTrucLichSuNhapXuatTrongLichSuNhapXuat = new JMenuItem("In lịch sử nhập xuất");
         mniTuTrucLichSuNhapXuatTrongLichSuNhapXuat.setFont(UngDungPhongChu.THAN);
         mniTuTrucLichSuNhapXuatTrongLichSuNhapXuat.addActionListener(e -> {
-            try { vn.clinicmanagement.desktop.modules.print.inventory.tutruc.InBangTuTruc.inBangTuTruc(tblTuTrucLichSuNhapXuat); }
+            try { vn.clinicmanagement.desktop.modules.print.inventory.tutruc.InBangTuTruc.printBangTuTruc(tblTuTrucLichSuNhapXuat); }
             catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "Không in được danh sách.", "In", JOptionPane.WARNING_MESSAGE);
             }
         });
         JMenuItem mniTuTrucLichSuNhapXuatXuatDanhSachCSV = new JMenuItem("Xuất danh sách CSV");
         mniTuTrucLichSuNhapXuatXuatDanhSachCSV.setFont(UngDungPhongChu.THAN);
-        mniTuTrucLichSuNhapXuatXuatDanhSachCSV.addActionListener(e -> xuatTuTrucVatTuLichSuNhapXuatCsv());
+        mniTuTrucLichSuNhapXuatXuatDanhSachCSV.addActionListener(e -> issueTuTrucVatTuLichSuNhapXuatCsv());
         pumTuTrucLichSuNhapXuatBaoCao.add(mniTuTrucLichSuNhapXuatTrongLichSuNhapXuat);
         pumTuTrucLichSuNhapXuatBaoCao.add(mniTuTrucLichSuNhapXuatXuatDanhSachCSV);
         btnTuTrucLichSuNhapXuatBaoCao.addActionListener(e -> pumTuTrucLichSuNhapXuatBaoCao.show(btnTuTrucLichSuNhapXuatBaoCao, 0, btnTuTrucLichSuNhapXuatBaoCao.getHeight()));
@@ -552,7 +553,7 @@ public final class TuTrucLichSuNhapXuatHopThoai extends JDialog {
     }
 
     // Xuất file CSV
-    private void xuatTuTrucVatTuLichSuNhapXuatCsv() {
+    private void issueTuTrucVatTuLichSuNhapXuatCsv() {
         JFileChooser fchTuTrucLichSuNhapXuatBoChon = new JFileChooser();
         fchTuTrucLichSuNhapXuatBoChon.setSelectedFile(new File("lich-su-nhap-xuat.csv"));
         if (fchTuTrucLichSuNhapXuatBoChon.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;

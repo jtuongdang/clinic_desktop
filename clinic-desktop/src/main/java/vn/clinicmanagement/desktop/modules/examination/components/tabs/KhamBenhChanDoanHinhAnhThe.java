@@ -117,11 +117,11 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
                 : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), "printSpecialtyOrder");
         getActionMap().put("printSpecialtyOrder", new AbstractAction() {
-            @Override public void actionPerformed(java.awt.event.ActionEvent e) { inKhamBenhChanDoanHinhAnhChiDinhDaChon(); }
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { printKhamBenhChanDoanHinhAnhChiDinhDaChon(); }
         });
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_P, che), "printSpecialtyOrderCtrl");
         getActionMap().put("printSpecialtyOrderCtrl", new AbstractAction() {
-            @Override public void actionPerformed(java.awt.event.ActionEvent e) { inKhamBenhChanDoanHinhAnhChiDinhDaChon(); }
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { printKhamBenhChanDoanHinhAnhChiDinhDaChon(); }
         });
 
         renderEmptyState();
@@ -238,7 +238,7 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
         btnKhamBenhChanDoanHinhAnhInPhieu.setFocusPainted(false);
         btnKhamBenhChanDoanHinhAnhInPhieu.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnKhamBenhChanDoanHinhAnhInPhieu.setBorder(new CompoundBorder(new LineBorder(new Color(185, 195, 210), 1), new EmptyBorder(4, 10, 4, 10)));
-        btnKhamBenhChanDoanHinhAnhInPhieu.addActionListener(e -> inKhamBenhChanDoanHinhAnhChiDinhDaChon());
+        btnKhamBenhChanDoanHinhAnhInPhieu.addActionListener(e -> printKhamBenhChanDoanHinhAnhChiDinhDaChon());
 
         btnKhamBenhChanDoanHinhAnhHuyPhieu = new JButton("Hủy Chỉ Phiếu");
         btnKhamBenhChanDoanHinhAnhHuyPhieu.setFont(UngDungPhongChu.NHO_DAM);
@@ -248,7 +248,7 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
         btnKhamBenhChanDoanHinhAnhHuyPhieu.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnKhamBenhChanDoanHinhAnhHuyPhieu.setBorder(new CompoundBorder(new LineBorder(new Color(210, 175, 175), 1), new EmptyBorder(4, 10, 4, 10)));
         lichSuBoBaoVe.protect(btnKhamBenhChanDoanHinhAnhHuyPhieu);
-        btnKhamBenhChanDoanHinhAnhHuyPhieu.addActionListener(e -> huyKhamBenhChanDoanHinhAnhChiDinhDaChon());
+        btnKhamBenhChanDoanHinhAnhHuyPhieu.addActionListener(e -> cancelKhamBenhChanDoanHinhAnhChiDinhDaChon());
 
         if (chanDoanHinhAnh) {
             btnKhamBenhChanDoanHinhAnhTaoPhieu = new JButton("Chỉ định CĐHA");
@@ -295,7 +295,7 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
     }
 
     // Tải các dịch vụ cho lượt khám
-    public void taiKhamBenhChanDoanHinhAnhTheoLuotKham(int visitId) {
+    public void loadKhamBenhChanDoanHinhAnhTheoLuotKham(int visitId) {
         if (taiTacVuNen != null) taiTacVuNen.cancel(true);
         taiTacVuNen = null;
         hienTaiMaLuotKham = visitId;
@@ -472,7 +472,7 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
     }
 
     // Xử lý in chỉ định
-    private void inKhamBenhChanDoanHinhAnhChiDinhDaChon() {
+    private void printKhamBenhChanDoanHinhAnhChiDinhDaChon() {
         if (daTaiCho == null || !daTaiCho.equals(KhamBenhPhienNguCanh.current())
                 || daHienThiCacChiDinh.isEmpty() || GraphicsEnvironment.isHeadless()) return;
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
@@ -482,7 +482,7 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
     }
 
     // Xử lý hủy chỉ định
-    private void huyKhamBenhChanDoanHinhAnhChiDinhDaChon() {
+    private void cancelKhamBenhChanDoanHinhAnhChiDinhDaChon() {
         if (lichSuBoBaoVe.isReadOnly()) return;
         if (cacDichVuThanhVien == null || cacDichVuThanhVien.cancelServiceOrder() == null) return;
         PhanQuyenNguCanh auth = KhamBenhPhienNguCanh.current();
@@ -519,7 +519,7 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
                 try {
                     KetQua<?> res = get();
                     if (res != null && res.isSuccess()) {
-                        taiKhamBenhChanDoanHinhAnhTheoLuotKham(hienTaiMaLuotKham);
+                        loadKhamBenhChanDoanHinhAnhTheoLuotKham(hienTaiMaLuotKham);
                         if (batCacChiDinhDaDoiHamGoiLai != null) batCacChiDinhDaDoiHamGoiLai.run();
                     } else {
                         String msg = res == null ? "Không thể hủy chỉ định."

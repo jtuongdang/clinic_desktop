@@ -1,12 +1,15 @@
 package vn.clinicmanagement.application.reports.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.QueryHandler;
-import vn.clinicmanagement.application.reports.ports.ILuotKhamThongKeDuLieuNguon;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
+import vn.clinicmanagement.application.reports.interfaces.IThongKeBaoCaoLuotKhamRepository;
 import vn.clinicmanagement.application.reports.dto.LuotKhamThongKeDTO;
 import vn.clinicmanagement.application.reports.dto.LuotKhamThongKeMatHangDTO;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -26,23 +29,22 @@ import java.util.TreeMap;
  * Xử lý truy vấn thống kê lượt khám bệnh và phân bố khoa/phòng (RPT-01).
  * Thẩm quyền yêu cầu: ADMIN, DIRECTOR, DOCTOR.
  */
-public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKhamThongKeQuery, LuotKhamThongKeDTO> {
+public final class GetLuotKhamThongKeHandler extends BoXuLyCoPhanQuyen implements IQueryHandler<GetLuotKhamThongKeQuery, LuotKhamThongKeDTO> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "DIRECTOR", "DOCTOR");
 
-    private final ILuotKhamThongKeDuLieuNguon duLieuNguon;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IThongKeBaoCaoLuotKhamRepository duLieuNguon;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
 
-    public GetLuotKhamThongKeHandler(ILuotKhamThongKeDuLieuNguon dataSource, KiemToanWriteConnection auditWritePort) {
+    public GetLuotKhamThongKeHandler(IThongKeBaoCaoLuotKhamRepository dataSource, IKiemToanWriteRepository auditWritePort) {
         this.duLieuNguon = Objects.requireNonNull(dataSource, "dataSource");
         this.congGhiKiemToanThanhVien = auditWritePort;
     }
 
-    public GetLuotKhamThongKeHandler(ILuotKhamThongKeDuLieuNguon dataSource) {
+    public GetLuotKhamThongKeHandler(IThongKeBaoCaoLuotKhamRepository dataSource) {
         this(dataSource, null);
     }
 
-    public GetLuotKhamThongKeHandler(ILuotKhamRepository visitRepository, KiemToanWriteConnection auditWritePort) {
+    public GetLuotKhamThongKeHandler(ILuotKhamRepository visitRepository, IKiemToanWriteRepository auditWritePort) {
         this(fromRepository(visitRepository), auditWritePort);
     }
 
@@ -50,18 +52,18 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
         this(fromRepository(visitRepository), null);
     }
 
-    public GetLuotKhamThongKeHandler(ILuotKhamRepository visitRepository, ILuotKhamThongKeDuLieuNguon dataSource) {
+    public GetLuotKhamThongKeHandler(ILuotKhamRepository visitRepository, IThongKeBaoCaoLuotKhamRepository dataSource) {
         this(dataSource != null ? dataSource : fromRepository(visitRepository), null);
     }
 
-    public GetLuotKhamThongKeHandler(ILuotKhamRepository visitRepository, ILuotKhamThongKeDuLieuNguon dataSource, KiemToanWriteConnection auditWritePort) {
+    public GetLuotKhamThongKeHandler(ILuotKhamRepository visitRepository, IThongKeBaoCaoLuotKhamRepository dataSource, IKiemToanWriteRepository auditWritePort) {
         this(dataSource != null ? dataSource : fromRepository(visitRepository), auditWritePort);
     }
 
-    private static ILuotKhamThongKeDuLieuNguon fromRepository(ILuotKhamRepository visitRepository) {
+    private static IThongKeBaoCaoLuotKhamRepository fromRepository(ILuotKhamRepository visitRepository) {
         Objects.requireNonNull(visitRepository, "visitRepository");
         return (from, to, facId, deptId) -> {
-            List<LuotKham> tatCa = visitRepository.getAll();
+            List<LuotKham> tatCa = visitRepository.getTatCa();
             if (tatCa == null) return List.of();
             return tatCa.stream()
                     .filter(Objects::nonNull)
@@ -88,8 +90,10 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
             return KetQua.failure("QUERY_INVALID", "Truy vấn thống kê lượt khám không được để trống.");
         }
 
-        if (!BaoCaoTruyVanHoTro.vaiTroDuocPhepThucHien(query.getEffectiveRole(), DUOC_PHEP_CAC_VAI_TRO)) {
-            BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
+        var auth = query.getAuthorizationContext();
+        var scope = phamViDuLieu(auth, "BAO_CAO", HanhDongQuyen.XEM_BAO_CAO_LUOT_KHAM);
+        if (scope.isEmpty() || !TinhToanVaKiemToanBaoCao.khopCoSo(query.getFacilityId(), auth)) {
+            TinhToanVaKiemToanBaoCao.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                     KiemToanTaiNguyenLoai.VISIT, 1, KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHZ_DENIED",
                     "Chỉ Quản trị viên (ADMIN), Giám đốc (DIRECTOR) hoặc Bác sĩ (DOCTOR) mới có quyền xem thống kê lượt khám.");
@@ -103,8 +107,10 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
 
         List<LuotKham> cacLuotKham;
         try {
-            cacLuotKham = duLieuNguon.layLuotKhamTheoKhoangNgay(tuNgay, denNgay, query.getFacilityId(), query.getDepartmentId());
-            if (cacLuotKham == null) cacLuotKham = List.of();
+            Integer khoa = TinhToanVaKiemToanBaoCao.khoaBaoCao(scope.orElseThrow(), auth, query.getDepartmentId());
+            var rows = duLieuNguon.getLuotKhamTheoKhoangNgay(tuNgay, denNgay, auth.idCoSo(), khoa);
+            cacLuotKham = rows == null ? List.of() : rows.stream().filter(Objects::nonNull)
+                    .filter(v -> v.getMaCoSo() == auth.idCoSo() && (khoa == null || v.getMaKhoa() == khoa)).toList();
         } catch (Exception ex) {
             return KetQua.failure("DATA_FETCH_FAILED", "Không thể lấy dữ liệu lượt khám: " + ex.getMessage());
         }
@@ -144,7 +150,7 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
         }
 
         long tongCacLuotKham = cacLuotKham.size();
-        double tyLeHoanTat = BaoCaoTruyVanHoTro.calcRate(tongThe.daHoanTat, tongCacLuotKham);
+        double tyLeHoanTat = TinhToanVaKiemToanBaoCao.calcRate(tongThe.daHoanTat, tongCacLuotKham);
 
         List<LuotKhamThongKeMatHangDTO> cacPhanTu = new ArrayList<>();
         int stt = 1;
@@ -168,7 +174,7 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
                 tuNgay, denNgay, tongCacLuotKham, tongThe.daHoanTat, tongThe.dangChoThanhVien, tongThe.inTienDo,
                 tongThe.daHuyThanhVien, tyLeHoanTat, khoaBangChiTiet, trangThaiBangChiTiet, cacPhanTu);
 
-        BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
+        TinhToanVaKiemToanBaoCao.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                 KiemToanTaiNguyenLoai.VISIT, 1, KiemToanKetQua.SUCCESS, null);
         return KetQua.success(dto);
     }
@@ -188,7 +194,7 @@ public final class GetLuotKhamThongKeHandler implements QueryHandler<GetLuotKham
             else if (isCancelled) daHuyThanhVien++;
         }
 
-        double rate() { return BaoCaoTruyVanHoTro.calcRate(daHoanTat, tongThanhVien); }
+        double rate() { return TinhToanVaKiemToanBaoCao.calcRate(daHoanTat, tongThanhVien); }
     }
 
     private static final class DeptStats {

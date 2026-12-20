@@ -2,12 +2,12 @@ package vn.clinicmanagement.desktop.modules.pharmacy;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.BaoCaoKetQua;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintData;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintRow;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.BaoCaoKetQua;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.LoaiBaoCao;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.XuatNhapTonOptions;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.XuatNhapTonPrintData;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.XuatNhapTonPrintRow;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
 import vn.clinicmanagement.desktop.modules.pharmacy.baocao.BaoCaoKhoThuocKhung;
@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class NhaThuocBaoCaoMenuTest {
     static {
         System.setProperty("java.awt.headless", "true");
@@ -32,43 +33,58 @@ class NhaThuocBaoCaoMenuTest {
     }
 
     @Test
-    void menuMatchesReferenceAndDispatchesAllThirteenReports() {
-        var daChon = new AtomicReference<LoaiBaoCao>();
-        var trinhDon = new NhaThuocBaoCaoMenu(daChon::set);
-
-        // 2 group headers ("Phiếu", "Báo Cáo") + 13 report items = 15 components
-        assertEquals(15, trinhDon.getComponentCount());
-        assertEquals("Phiếu", ((JLabel) trinhDon.getComponent(0)).getText());
-        assertEquals("Báo Cáo", ((JLabel) trinhDon.getComponent(1)).getText());
-
-        String[] mongDoiCacTieuDe = {
-                "Báo Cáo Xuất Nhập Tồn",
-                "Báo Cáo Doanh Thu Nhà Thuốc",
-                "Báo Cáo Lợi Nhuận Nhà Thuốc",
-                "Phiếu Hoàn Trả Thuốc",
-                "Báo Cáo Nhập Trả Lẻ",
-                "Báo Cáo Phiếu Nhập Nhà Cung Cấp",
-                "Báo Cáo Thuốc Nhập Nhà Cung Cấp",
-                "Báo Cáo Kiểm Nhập Thuốc Vật Tư (Ncc)",
-                "Biên Bản Kiểm Nhập Thuốc Từ Nhà Cung Cấp",
-                "Báo Cáo Xuất Thuốc Theo Phiếu",
-                "Báo Cáo Mua Hàng Nhập Kho",
-                "Báo Cáo Xuất Bán Hàng",
-                "Báo Cáo Thu Hồi Khả Dụng"
-        };
-
-        for (int i = 0; i < mongDoiCacTieuDe.length; i++) {
-            var phanTu = (JMenuItem) trinhDon.getComponent(i + 2);
-            assertEquals(mongDoiCacTieuDe[i], phanTu.getText());
-            phanTu.doClick();
-            assertEquals(LoaiBaoCao.values()[i], daChon.get());
+    void menuShowsSevenReportGroupsAndDispatchesEachGroup() {
+        var selected = new AtomicReference<LoaiBaoCao>();
+        var menu = new NhaThuocBaoCaoMenu(selected::set);
+        assertEquals(8, menu.getComponentCount());
+        assertEquals("Báo Cáo", ((JLabel)menu.getComponent(0)).getText());
+        var groups = LoaiBaoCao.cacNhomChinh();
+        for (int i=0;i<groups.size();i++) {
+            var item=(JMenuItem)menu.getComponent(i+1);
+            assertEquals(groups.get(i).title(),item.getText());
+            item.doClick();
+            assertEquals(groups.get(i),selected.get());
         }
+    }
+
+    @Test
+    void allReportGroupsShareTheOptionsFormWithRelevantControls() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (var group : LoaiBaoCao.cacNhomChinh()) {
+                var result=new AtomicReference<XuatNhapTonOptions>();
+                var form=new TuyChonBaoCaoXuatNhapTonThuocBieuMau(null,
+                        java.time.LocalDate.of(2026,12,1).atStartOfDay(), java.time.LocalDate.of(2026,12,19).atTime(23,59),
+                        group,(from,to,options)->result.set(options));
+                assertEquals(group==LoaiBaoCao.XUAT_NHAP_TON,form.getCboPrintMode().isEnabled());
+                form.getRadWarehouse().setSelected(true);
+                form.getBtnOk().doClick();
+                assertNotNull(result.get());
+                assertEquals("WAREHOUSE",result.get().nhomTheo());
+            }
+        });
+    }
+
+    @Test
+    void selectedWarehousesCannotExpandReportPermissions() {
+        PhienThuNganKiemThu.login("PHARMACIST");
+        var calls=new java.util.concurrent.atomic.AtomicInteger();
+        INhaThuocBaoCaoRepository repo=(type,facility,warehouse,from,to)->{
+            calls.incrementAndGet();
+            return new BaoCaoKetQua(type.title(),List.of("Montant"),List.of(),"");
+        };
+        var handler=vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(
+                new vn.clinicmanagement.application.inventory.handler.BaoCaoNhaThuocHandler(repo));
+        var from=java.time.LocalDate.of(2026,12,1).atStartOfDay();
+        var forbidden=new XuatNhapTonOptions("NONE","",false,false,false,"ALL",false,null,List.of(1,2),"","","");
+        assertThrows(SecurityException.class,()->handler.getDuLieuInBaoCaoNhaThuoc(LoaiBaoCao.PHIEU_NHAP_NCC,1,null,from,from.plusDays(1),forbidden));
+        assertEquals(0,calls.get());
+        assertThrows(SecurityException.class,()->handler.getBaoCaoNhaThuoc(LoaiBaoCao.DOANH_THU_NHA_THUOC,1,1,from,from.plusDays(1)));
     }
 
     @Test
     void pharmacyScreenLoadsReportViaPort() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
-        NhaThuocBaoCaoReadPort congGiaLap = (type, facilityId, warehouseId, from, to) -> {
+        INhaThuocBaoCaoRepository congGiaLap = (type, facilityId, warehouseId, from, to) -> {
             assertEquals(1, facilityId);
             return new BaoCaoKetQua(
                     type.title(),
@@ -106,14 +122,14 @@ class NhaThuocBaoCaoMenuTest {
     void xuatNhapTonOptionsDialogDispatchesSelectedOptionsToPort() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
         var tuyChonDaGiu = new AtomicReference<XuatNhapTonOptions>();
-        NhaThuocBaoCaoReadPort congGiaLap = new NhaThuocBaoCaoReadPort() {
+        INhaThuocBaoCaoRepository congGiaLap = new INhaThuocBaoCaoRepository() {
             @Override
-            public BaoCaoKetQua getReport(LoaiBaoCao type, int facilityId, Integer warehouseId, java.time.LocalDateTime from, java.time.LocalDateTime to) {
+            public BaoCaoKetQua getBaoCaoNhaThuoc(LoaiBaoCao type, int facilityId, Integer warehouseId, java.time.LocalDateTime from, java.time.LocalDateTime to) {
                 return new BaoCaoKetQua(type.title(), List.of("A"), List.of(), "");
             }
 
             @Override
-            public XuatNhapTonPrintData getXuatNhapTonPrintData(int facilityId, Integer warehouseId, java.time.LocalDateTime from, java.time.LocalDateTime to, XuatNhapTonOptions options) {
+            public XuatNhapTonPrintData getDuLieuInBaoCaoXuatNhapTon(int facilityId, Integer warehouseId, java.time.LocalDateTime from, java.time.LocalDateTime to, XuatNhapTonOptions options) {
                 tuyChonDaGiu.set(options);
                 return new XuatNhapTonPrintData(
                         "Nhà thuốc test",
@@ -136,7 +152,7 @@ class NhaThuocBaoCaoMenuTest {
         var daTaiInDuLieu = new AtomicReference<XuatNhapTonPrintData>();
         SwingUtilities.invokeAndWait(() -> {
             TuyChonBaoCaoXuatNhapTonThuocBieuMau bangDieuKhienCacTuyChon = manHinh[0].createXuatNhapTonOptionsPanel((from, to, options) ->
-                    daTaiInDuLieu.set(congGiaLap.getXuatNhapTonPrintData(1, null, from, to, options)));
+                    daTaiInDuLieu.set(congGiaLap.getDuLieuInBaoCaoXuatNhapTon(1, null, from, to, options)));
             bangDieuKhienCacTuyChon.getRadWarehouse().setSelected(true);
             bangDieuKhienCacTuyChon.getChkIncludeLocked().setSelected(true);
             bangDieuKhienCacTuyChon.getCboPrintMode().setSelectedIndex(2); // STOCK_GT_ZERO

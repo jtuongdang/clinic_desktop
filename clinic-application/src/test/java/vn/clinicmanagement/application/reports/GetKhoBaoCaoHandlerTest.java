@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.reports;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.reports.dto.KhoBaoCaoDTO;
 import vn.clinicmanagement.application.reports.dto.KhoBaoCaoMatHangDTO;
 
@@ -34,7 +36,7 @@ class GetKhoBaoCaoHandlerTest {
     void setUp() {
         khoLuuTruKho = new BaoCaoTestHoTro.InMemoryKhoRepository();
         congKiemToanThanhVien = new BaoCaoTestHoTro.RecordingAuditWritePort();
-        boXuLyThanhVien = new GetKhoBaoCaoHandler(khoLuuTruKho, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetKhoBaoCaoHandler(khoLuuTruKho, congKiemToanThanhVien));
     }
 
     @Test
@@ -43,7 +45,7 @@ class GetKhoBaoCaoHandlerTest {
         String[] daCapQuyenCacVaiTro = {"ADMIN", "DIRECTOR", "PHARMACIST", "admin", "director", "pharmacist"};
 
         for (String vaiTro : daCapQuyenCacVaiTro) {
-            GetKhoBaoCaoQuery truyVan = new GetKhoBaoCaoQuery(vaiTro, 1);
+            GetKhoBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKhoBaoCaoQuery(vaiTro, 1));
             KetQua<KhoBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
             assertTrue(ketQua.isSuccess(), "Vai trò " + vaiTro + " phải được phép truy vấn báo cáo kho");
@@ -57,7 +59,7 @@ class GetKhoBaoCaoHandlerTest {
         String[] khongCoQuyenCacVaiTro = {"DOCTOR", "ACCOUNTANT", "RECEPTIONIST", "CASHIER", "LAB_TECH", "GUEST", "", null};
 
         for (String vaiTro : khongCoQuyenCacVaiTro) {
-            GetKhoBaoCaoQuery truyVan = new GetKhoBaoCaoQuery(vaiTro, 1);
+            GetKhoBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKhoBaoCaoQuery(vaiTro, 1));
             KetQua<KhoBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
             assertTrue(ketQua.isFailure(), "Vai trò " + vaiTro + " phải bị từ chối");
@@ -77,7 +79,7 @@ class GetKhoBaoCaoHandlerTest {
         thuocParacetamol.setTenItem("Paracetamol 500mg");
         thuocParacetamol.setDonViCoBan("Viên");
         thuocParacetamol.setTonToiThieu(new BigDecimal("100")); // Mức tồn tối thiểu 100
-        khoLuuTruKho.saveItem(thuocParacetamol);
+        khoLuuTruKho.saveMatHang(thuocParacetamol);
 
         // Lô 1: Đã hết hạn (hạn dùng hôm qua), 50 viên x giá nhập 1,000 / giá bán 1,500
         TonKho tk1 = new TonKho();
@@ -108,7 +110,7 @@ class GetKhoBaoCaoHandlerTest {
         amox.setTenItem("Amoxicillin 500mg");
         amox.setDonViCoBan("Viên");
         amox.setTonToiThieu(new BigDecimal("50"));
-        khoLuuTruKho.saveItem(amox);
+        khoLuuTruKho.saveMatHang(amox);
 
         TonKho tk3 = new TonKho();
         tk3.setMaKho(1);
@@ -120,7 +122,7 @@ class GetKhoBaoCaoHandlerTest {
         tk3.setGiaBan(new BigDecimal("3000"));
         khoLuuTruKho.saveTonKho(tk3);
 
-        GetKhoBaoCaoQuery truyVan = new GetKhoBaoCaoQuery("PHARMACIST", 1, 180);
+        GetKhoBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKhoBaoCaoQuery("PHARMACIST", 1, 180));
         KetQua<KhoBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
         assertTrue(ketQua.isSuccess());
@@ -164,7 +166,7 @@ class GetKhoBaoCaoHandlerTest {
     @Test
     @DisplayName("Xử lý an toàn khi kho trống không có dữ liệu")
     void shouldHandleEmptyWarehouseGracefully() {
-        GetKhoBaoCaoQuery truyVan = new GetKhoBaoCaoQuery("PHARMACIST", 999);
+        GetKhoBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKhoBaoCaoQuery("PHARMACIST", 999));
         KetQua<KhoBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
         assertTrue(ketQua.isSuccess());
@@ -181,10 +183,10 @@ class GetKhoBaoCaoHandlerTest {
     @DisplayName("Ghi nhật ký kiểm toán CATALOG_VIEW khi truy vấn thành công")
     void shouldRecordAuditLogOnSuccess() {
         UUID maPhien = UUID.randomUUID();
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(30, 3, "PHARMACIST", 1, 1, maPhien);
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(30, 3, "PHARMACIST", 1, 1, maPhien);
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(30, 3, "PHARMACIST", 1, 1, "WS-PHARM-01", UUID.randomUUID());
 
-        GetKhoBaoCaoQuery truyVan = new GetKhoBaoCaoQuery(auth, nguoiThucHien, 1);
+        GetKhoBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKhoBaoCaoQuery(auth, nguoiThucHien, 1));
         KetQua<KhoBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
         assertTrue(ketQua.isSuccess());

@@ -1,7 +1,8 @@
 package vn.clinicmanagement.desktop.modules.reports.catalog;
 
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 import vn.clinicmanagement.application.reports.print.BaoCaoMau;
-import vn.clinicmanagement.infrastructure.persistence.reports.BaoCaoDanhMucRepository;
+import vn.clinicmanagement.infrastructure.persistence.baocao.BaoCaoDanhMucRepository;
 
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
@@ -23,16 +24,16 @@ public final class BaoCaoDanhMucLuuTru {
 
     // Tải dữ liệu giao diện
     public List<BaoCaoMau> load() throws IOException {
-        return khoLuuTruThanhVien.load();
+        return UngDungHandlerFactory.createBaoCaoDanhMucHandler(khoLuuTruThanhVien).getDanhMucBaoCao();
     }
 
     // Lưu dữ liệu giao diện
     public void save(List<BaoCaoMau> entries) throws IOException {
-        khoLuuTruThanhVien.save(entries);
+        UngDungHandlerFactory.createBaoCaoDanhMucHandler(khoLuuTruThanhVien).saveDanhMucBaoCao(entries);
     }
 
     // Xử lý defaults
     public static List<BaoCaoMau> defaults() throws IOException {
-        return BaoCaoDanhMucRepository.defaults();
+        return UngDungHandlerFactory.createBaoCaoDanhMucHandler(new BaoCaoDanhMucRepository(null, false)).getDanhMucBaoCaoMacDinh();
     }
 }

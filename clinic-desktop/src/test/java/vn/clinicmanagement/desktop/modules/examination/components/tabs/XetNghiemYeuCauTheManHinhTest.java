@@ -73,7 +73,7 @@ class XetNghiemYeuCauTheManHinhTest {
                     )
             );
 
-            List<DichVuYeuCauDTO> filtered = KhamBenhXetNghiemThe.filterLabOrders(pha);
+            List<DichVuYeuCauDTO> filtered = KhamBenhXetNghiemThe.locKhamBenhXetNghiemTheoTuKhoa(pha);
             assertEquals(1, filtered.size());
             bangDieuKhien.applyLoadedOrdersForTest(filtered);
 

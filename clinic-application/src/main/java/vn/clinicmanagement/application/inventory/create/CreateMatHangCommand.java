@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.inventory.create;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 
 import java.math.BigDecimal;
@@ -25,7 +25,7 @@ public record CreateMatHangCommand(
         String hangSanXuat,
         String soDangKy,
         PhanQuyenNguCanh nguCanhPhanQuyen,
-        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<CreateMatHangBienNhan> {
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements ICommand<CreateMatHangBienNhan> {
 
     public CreateMatHangCommand(
             String maItem,
@@ -46,10 +46,10 @@ public record CreateMatHangCommand(
             PhanQuyenNguCanh authorizationContext) {
         this(maItem, tenItem, loaiItem, hoatChat, hamLuong, donViCoBan, quyCachDongGoi,
                 giaNhapMacDinh, giaBanMacDinh, tonToiThieu, tonToiDa, dangBaoChe, nuocSanXuat,
-                hangSanXuat, soDangKy, authorizationContext, taoTacNhanKiemToan(authorizationContext));
+                hangSanXuat, soDangKy, authorizationContext, createTacNhanKiemToan(authorizationContext));
     }
 
-    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh createTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(context.idNhanVien(), context.idVaiTro(), context.maVaiTro(),
                         context.idCoSo(), context.idKhoa(), null, UUID.randomUUID())

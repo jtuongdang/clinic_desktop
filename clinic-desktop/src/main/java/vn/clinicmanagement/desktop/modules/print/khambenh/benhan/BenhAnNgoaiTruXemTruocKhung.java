@@ -1,8 +1,8 @@
 package vn.clinicmanagement.desktop.modules.print.khambenh.benhan;
 
-import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler.RecordData;
+import vn.clinicmanagement.application.reports.interfaces.IDocBenhAnDienTu.RecordData;
 import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.MedicalRecordData;
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
 
 
@@ -64,7 +64,7 @@ public class BenhAnNgoaiTruXemTruocKhung extends JPanel {
         // Vùng xem trước trang giấy in A4 Bệnh án ngoại trú
         var pnlInKhamBenhBenhAnNgoaiTruGiayNganXep = new JPanel();
         pnlInKhamBenhBenhAnNgoaiTruGiayNganXep.setLayout(new BoxLayout(pnlInKhamBenhBenhAnNgoaiTruGiayNganXep, BoxLayout.Y_AXIS));
-        pnlInKhamBenhBenhAnNgoaiTruGiayNganXep.setBackground(PhieuInKhungHoTro.XEM_TRUOC_MAU_NEN);
+        pnlInKhamBenhBenhAnNgoaiTruGiayNganXep.setBackground(PhieuInUi.XEM_TRUOC_MAU_NEN);
         pnlInKhamBenhBenhAnNgoaiTruGiayNganXep.setBorder(new EmptyBorder(12, 16, 12, 16));
         cacTrangThanhVien = hasRecordData() ? BenhAnNgoaiTruTrangIn.pages(
                 new RecordData(duLieuThanhVien, "", false, true, ThongTinCoSoIn.current().upperFacilityName())) : List.of();
@@ -113,11 +113,11 @@ public class BenhAnNgoaiTruXemTruocKhung extends JPanel {
                 JOptionPane.showMessageDialog(this, "Chưa có dữ liệu bệnh án để in.", "In Tài Liệu", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
-            vn.clinicmanagement.desktop.core.session.KiemToanHoTro.logAction(
+            vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop.logAction(
                     vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.EMR_PRINT,
                     vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.VISIT,
                     null);
-            PhieuInKhungHoTro.printPages(this, cacTrangThanhVien, "BenhAnNgoaiTru", this::isShowing);
+            PhieuInUi.printPages(this, cacTrangThanhVien, "BenhAnNgoaiTru", this::isShowing);
         });
 
         pnlInKhamBenhBenhAnNgoaiTruTrai.add(btnInKhamBenhBenhAnNgoaiTruInTaiLieu);
@@ -203,8 +203,8 @@ public class BenhAnNgoaiTruXemTruocKhung extends JPanel {
                 return;
             }
             String ma = (duLieuThanhVien != null && duLieuThanhVien.maBenhNhan() != null && !duLieuThanhVien.maBenhNhan().isBlank()) ? duLieuThanhVien.maBenhNhan() : "BenhAnNgoaiTru";
-            if (PhieuInKhungHoTro.exportPagesAsPdf(this, cacTrangThanhVien, "BenhAnNgoaiTru_" + ma + ".pdf")) {
-                vn.clinicmanagement.desktop.core.session.KiemToanHoTro.logAction(
+            if (PhieuInUi.exportPagesAsPdf(this, cacTrangThanhVien, "BenhAnNgoaiTru_" + ma + ".pdf")) {
+                vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop.logAction(
                         vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.EMR_EXPORT_PDF,
                         vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.VISIT,
                         null);

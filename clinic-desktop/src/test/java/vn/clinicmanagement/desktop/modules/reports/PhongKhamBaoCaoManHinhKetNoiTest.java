@@ -1,5 +1,9 @@
 package vn.clinicmanagement.desktop.modules.reports;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
+import vn.clinicmanagement.application.reports.interfaces.IThongKeBaoCaoKhoRepository;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.reports.get.GetKhoBaoCaoHandler;
@@ -21,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("ClinicReportPanel Wiring Tests")
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class PhongKhamBaoCaoManHinhKetNoiTest {
     @org.junit.jupiter.api.BeforeEach void login(){vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("ADMIN");}
     @org.junit.jupiter.api.AfterEach void logout(){vn.clinicmanagement.desktop.core.session.NguoiDungPhien.getInstance().clearSession();}
@@ -55,6 +60,7 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
     @DisplayName("ClinicReportPanel loads visit statistics dynamically into table")
     void panelLoadsVisitStatisticsDynamically() throws Exception {
         LuotKham lk = new LuotKham();
+        lk.setMaCoSo(1);
         lk.setId(1);
         lk.setMaBenhNhan(101);
         lk.setMaCoSo(1);
@@ -63,13 +69,13 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
         lk.setThoiGianTiepNhan(LocalDateTime.of(2026, 10, 15, 9, 0));
         lk.setTrangThai(TrangThaiLuotKham.HOAN_THANH);
 
-        GetLuotKhamThongKeHandler boXuLyLuotKham = new GetLuotKhamThongKeHandler((f, t, fa, d) -> List.of(lk));
-        GetDoanhThuBaoCaoHandler boXuLyDoanhThu = new GetDoanhThuBaoCaoHandler((f, t, fa, d) -> List.of());
-        GetKhoBaoCaoHandler boXuLyTonKho = new GetKhoBaoCaoHandler(new vn.clinicmanagement.application.reports.ports.IKhoBaoCaoDuLieuNguon() {
-            @Override public List<vn.clinicmanagement.domain.inventory.TonKho> getBatches(Integer warehouseId) { return List.of(); }
-            @Override public vn.clinicmanagement.domain.inventory.MatHang getItemById(int itemId) { return null; }
-            @Override public List<vn.clinicmanagement.domain.inventory.MatHang> getAllItems() { return List.of(); }
-        });
+        GetLuotKhamThongKeHandler boXuLyLuotKham = PhanQuyenDesktopFixture.gan(new GetLuotKhamThongKeHandler((f, t, fa, d) -> List.of(lk)));
+        GetDoanhThuBaoCaoHandler boXuLyDoanhThu = PhanQuyenDesktopFixture.gan(new GetDoanhThuBaoCaoHandler((f, t, fa, d) -> List.of()));
+        GetKhoBaoCaoHandler boXuLyTonKho = PhanQuyenDesktopFixture.gan(new GetKhoBaoCaoHandler(new IThongKeBaoCaoKhoRepository() {
+            @Override public List<vn.clinicmanagement.domain.inventory.TonKho> getLoTonKhoBaoCao(Integer warehouseId) { return List.of(); }
+            @Override public vn.clinicmanagement.domain.inventory.MatHang getMatHangTheoMa(int itemId) { return null; }
+            @Override public List<vn.clinicmanagement.domain.inventory.MatHang> getDanhSachMatHangBaoCao() { return List.of(); }
+        }));
 
         BaoCaoCompositionRoot.Services cacDichVu = BaoCaoCompositionRoot.create(boXuLyLuotKham, boXuLyDoanhThu, boXuLyTonKho);
 
@@ -83,7 +89,7 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
 
         CountDownLatch chotDongBo = new CountDownLatch(1);
         SwingUtilities.invokeLater(() -> {
-            bangDieuKhienBoChua[0].executeReportQuery();
+            bangDieuKhienBoChua[0].loadBaoCaoThongKeTheoDieuKien();
             Timer boDemGio = new Timer(300, e -> chotDongBo.countDown());
             boDemGio.setRepeats(false);
             boDemGio.start();
@@ -99,6 +105,7 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
     @DisplayName("ClinicReportPanel loads revenue statistics dynamically into table")
     void panelLoadsRevenueStatisticsDynamically() throws Exception {
         HoaDon hd = new HoaDon();
+        hd.setMaCoSo(1);
         hd.setId(1);
         hd.setMaLuotKham(1);
         hd.setMaCoSo(1);
@@ -109,13 +116,13 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
         hd.setTrangThai(TrangThaiHoaDon.DA_THANH_TOAN);
         hd.setNgayLap(LocalDateTime.of(2026, 10, 15, 10, 0));
 
-        GetLuotKhamThongKeHandler boXuLyLuotKham = new GetLuotKhamThongKeHandler((f, t, fa, d) -> List.of());
-        GetDoanhThuBaoCaoHandler boXuLyDoanhThu = new GetDoanhThuBaoCaoHandler((f, t, fa, d) -> List.of(hd));
-        GetKhoBaoCaoHandler boXuLyTonKho = new GetKhoBaoCaoHandler(new vn.clinicmanagement.application.reports.ports.IKhoBaoCaoDuLieuNguon() {
-            @Override public List<vn.clinicmanagement.domain.inventory.TonKho> getBatches(Integer warehouseId) { return List.of(); }
-            @Override public vn.clinicmanagement.domain.inventory.MatHang getItemById(int itemId) { return null; }
-            @Override public List<vn.clinicmanagement.domain.inventory.MatHang> getAllItems() { return List.of(); }
-        });
+        GetLuotKhamThongKeHandler boXuLyLuotKham = PhanQuyenDesktopFixture.gan(new GetLuotKhamThongKeHandler((f, t, fa, d) -> List.of()));
+        GetDoanhThuBaoCaoHandler boXuLyDoanhThu = PhanQuyenDesktopFixture.gan(new GetDoanhThuBaoCaoHandler((f, t, fa, d) -> List.of(hd)));
+        GetKhoBaoCaoHandler boXuLyTonKho = PhanQuyenDesktopFixture.gan(new GetKhoBaoCaoHandler(new IThongKeBaoCaoKhoRepository() {
+            @Override public List<vn.clinicmanagement.domain.inventory.TonKho> getLoTonKhoBaoCao(Integer warehouseId) { return List.of(); }
+            @Override public vn.clinicmanagement.domain.inventory.MatHang getMatHangTheoMa(int itemId) { return null; }
+            @Override public List<vn.clinicmanagement.domain.inventory.MatHang> getDanhSachMatHangBaoCao() { return List.of(); }
+        }));
 
         BaoCaoCompositionRoot.Services cacDichVu = BaoCaoCompositionRoot.create(boXuLyLuotKham, boXuLyDoanhThu, boXuLyTonKho);
 
@@ -129,7 +136,7 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
 
         CountDownLatch chotDongBo = new CountDownLatch(1);
         SwingUtilities.invokeLater(() -> {
-            bangDieuKhienBoChua[0].executeReportQuery();
+            bangDieuKhienBoChua[0].loadBaoCaoThongKeTheoDieuKien();
             Timer boDemGio = new Timer(300, e -> chotDongBo.countDown());
             boDemGio.setRepeats(false);
             boDemGio.start();
@@ -153,7 +160,7 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
                 moHinh.addRow(new Object[]{"1", "Ca khám B", "Lượt", "10", "15", "+50.0%", "Ghi chú B"});
                 moHinh.addRow(new Object[]{"2", "Ca khám A", "Lượt", "5", "5", "0%", "Ghi chú A"});
                 moHinh.addRow(new Object[]{"3", "Doanh thu", "VNĐ", "0", "0", "0%", ""});
-                bangDieuKhien.getReportUi().tuKhoaThanhVien.setText("Ca khám");
+                bangDieuKhien.getReportUi().txtBaoCaoThongKeTuKhoa.setText("Ca khám");
                 bangDieuKhien.getReportTable().getRowSorter().toggleSortOrder(1);
                 assertDoesNotThrow(() -> bangDieuKhien.exportReportToCsv(tep.toFile()));
             });
@@ -177,7 +184,7 @@ class PhongKhamBaoCaoManHinhKetNoiTest {
 
         assertDoesNotThrow(() -> bangDieuKhien.getBtnExport().doClick());
         assertDoesNotThrow(() -> bangDieuKhien.getBtnPrint().doClick());
-        assertDoesNotThrow(bangDieuKhien::exportReport);
-        assertDoesNotThrow(bangDieuKhien::printReport);
+        assertDoesNotThrow(bangDieuKhien::issueBaoCaoThongKeRaTep);
+        assertDoesNotThrow(bangDieuKhien::printBaoCaoThongKe);
     }
 }

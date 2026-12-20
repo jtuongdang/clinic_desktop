@@ -1,15 +1,18 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
+import vn.clinicmanagement.application.hr.handler.BangLuongNhanSuHandler;
+import vn.clinicmanagement.application.hr.handler.QuyenVaiTroNhanSuHandler;
+import vn.clinicmanagement.application.hr.handler.LichLamViecChamCongHandler;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
 import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
 import vn.clinicmanagement.application.payroll.period.GhiKyLuongHandler;
 import vn.clinicmanagement.application.payroll.dto.KyLuongChotKiemTra;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import vn.clinicmanagement.application.hr.ports.NhanSuLichChamCongPort.AttendanceRow;
-import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.*;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLichChamCongRepository.AttendanceRow;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLuongRepository.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.hr.dialogs.CauHinhThamSoLuongHopThoai;
@@ -28,14 +31,14 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.*;
+import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.*;
 
 /**
  * Panel quản lý 2 cấp cho Tiền Lương: Danh sách Kỳ Lương -> Chi tiết Bảng Lương từng nhân viên,
  * xem chấm công trong kỳ, điều chỉnh dòng lương và in phiếu lương cá nhân / toàn kỳ.
  */
 public final class KyLuongVaBangLuongKhung extends JPanel {
-    private final NhanSuReadPort congDoc;
+    private final INhanSuRepository congDoc;
     private final GhiKyLuongHandler bangLuongThanhVien;
     private final CauHinhThamSoLuongHandler bangLuongChinhSach;
     private final JComboBox<PayrollPeriodOption> cmpNhanSuKyLuongBangLuongKy3;
@@ -47,7 +50,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     private final DefaultTableModel moHinhThanhToanKy = readOnlyModel(new String[]{
             "STT", "Tên kỳ lương", "Tháng/Năm", "Từ ngày", "Đến ngày", "Số nhân viên", "Tổng quỹ lương", "Trạng thái"});
     private final DefaultTableModel moHinhThanhToan = readOnlyModel(new String[]{
-            "STT", "Mã NV", "Nhân viên", "Chức vụ", "Lương cơ bản", "Hệ số", "Phụ cấp", "Thù lao khám", "Khấu trừ", "Thực lĩnh"});
+            "STT", "Mã NV", "Nhân viên", "Chức vụ", "Lương cơ bản", "Hệ số", "Lương theo công", "Phụ cấp", "Thù lao khám", "Khấu trừ", "Thực lĩnh"});
     private final JTable tblNhanSuKyLuongBangLuongBangLuongKy = createStyledTable(moHinhThanhToanKy);
     private final JTable tblNhanSuKyLuongBangLuongBangLuong = createStyledTable(moHinhThanhToan);
     private final CardLayout bangLuongCacThe = new CardLayout();
@@ -70,7 +73,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     private String tuKhoaCuoi = "";
 
     public KyLuongVaBangLuongKhung(
-            NhanSuReadPort readPort,
+            INhanSuRepository readPort,
             GhiKyLuongHandler payroll,
             JComboBox<PayrollPeriodOption> cmpNhanSuKyLuongBangLuongKy2,
             Consumer<String> onStatus,
@@ -81,7 +84,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     public KyLuongVaBangLuongKhung(
-            NhanSuReadPort readPort,
+            INhanSuRepository readPort,
             GhiKyLuongHandler payroll,
             CauHinhThamSoLuongHandler payrollPolicy,
             JComboBox<PayrollPeriodOption> cmpNhanSuKyLuongBangLuongKy,
@@ -105,7 +108,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
             int chiSo = tblNhanSuKyLuongBangLuongBangLuongKy.getSelectedRow();
             if (chiSo < 0) return;
             int moHinh = tblNhanSuKyLuongBangLuongBangLuongKy.convertRowIndexToModel(chiSo);
-            if (moHinh >= 0 && moHinh < daHienThiBangLuongCacKy.size()) chonNhanSuKyLuong(daHienThiBangLuongCacKy.get(moHinh).id());
+            if (moHinh >= 0 && moHinh < daHienThiBangLuongCacKy.size()) selectNhanSuKyLuong(daHienThiBangLuongCacKy.get(moHinh).id());
         });
         tblNhanSuKyLuongBangLuongBangLuong.getSelectionModel().addListSelectionListener(e -> updateDetailActions());
     }
@@ -131,7 +134,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    moNhanSuKyLuongChiTietKyDangChon();
+                    openNhanSuKyLuongChiTietKyDangChon();
                 }
             }
         });
@@ -159,7 +162,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         pnlNhanSuKyLuongBangLuongChiTietPhai.setOpaque(false);
         btnNhanSuKyLuongBangLuongXemChiTietChamCong.setFont(UngDungPhongChu.THAN_DAM);
         btnNhanSuKyLuongBangLuongXemChiTietChamCong.setFocusPainted(false);
-        btnNhanSuKyLuongBangLuongXemChiTietChamCong.addActionListener(e -> moNhanSuKyLuongChamCongNhanVien());
+        btnNhanSuKyLuongBangLuongXemChiTietChamCong.addActionListener(e -> openNhanSuKyLuongChamCongNhanVien());
         JButton btnNhanSuKyLuongBangLuongMaTranChamCong = new JButton("Ma Trận Chấm Công");
         btnNhanSuKyLuongBangLuongMaTranChamCong.setFont(UngDungPhongChu.THAN);
         btnNhanSuKyLuongBangLuongMaTranChamCong.setFocusPainted(false);
@@ -172,7 +175,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         btnNhanSuKyLuongBangLuongTrong.setFont(UngDungPhongChu.THAN_DAM);
         btnNhanSuKyLuongBangLuongTrong.setForeground(new Color(18, 92, 166));
         btnNhanSuKyLuongBangLuongTrong.setFocusPainted(false);
-        btnNhanSuKyLuongBangLuongTrong.addActionListener(e -> moNhanSuKyLuongHopThoaiInBangLuong());
+        btnNhanSuKyLuongBangLuongTrong.addActionListener(e -> openNhanSuKyLuongHopThoaiInBangLuong());
         pnlNhanSuKyLuongBangLuongChiTietPhai.add(btnNhanSuKyLuongBangLuongXemChiTietChamCong);
         pnlNhanSuKyLuongBangLuongChiTietPhai.add(btnNhanSuKyLuongBangLuongMaTranChamCong);
         btnNhanSuKyLuongBangLuongTrong.setVisible(!isPersonalMode());
@@ -185,8 +188,8 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    if (isPersonalMode()) moNhanSuKyLuongPhieuLuongCaNhan();
-                    else moNhanSuKyLuongDieuChinhDongLuong();
+                    if (isPersonalMode()) openNhanSuKyLuongPhieuLuongCaNhan();
+                    else openNhanSuKyLuongDieuChinhDongLuong();
                 }
             }
         });
@@ -212,7 +215,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         dangXemChiTietLuong = false;
         tblNhanSuKyLuongBangLuongBangLuong.clearSelection();
         bangLuongCacThe.show(this, "PERIODS");
-        if (tieuDeBatMuc != null) tieuDeBatMuc.accept(NhanSuBangHoTro.ViewSection.PAYROLL.nhanThanhVien.toUpperCase(Locale.ROOT));
+        if (tieuDeBatMuc != null) tieuDeBatMuc.accept(NhanSuTableUi.ViewSection.PAYROLL.nhanThanhVien.toUpperCase(Locale.ROOT));
         if (!canShowPayroll()) {
             clearPayrollData();
             showPayrollMessage("Chỉ quản trị viên có phiên hợp lệ được xem kỳ lương.", false);
@@ -220,10 +223,10 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         }
         if (!ownsLoadedPayroll()) {
             clearPayrollData();
-            taiNhanSuKyLuongDanhSachKyLuong(kw);
+            loadNhanSuKyLuongDanhSachKyLuong(kw);
         }
         renderPayrollPeriods(kw);
-        if (isPersonalMode() && resolveTargetPeriod() != null) moNhanSuKyLuongChiTietKyDangChon();
+        if (isPersonalMode() && resolveTargetPeriod() != null) openNhanSuKyLuongChiTietKyDangChon();
     }
 
     // Lọc danh sách theo điều kiện đang chọn
@@ -234,7 +237,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Mở đang chọn bảng lương kỳ chi tiết
-    public void moNhanSuKyLuongChiTietKyDangChon() {
+    public void openNhanSuKyLuongChiTietKyDangChon() {
         PayrollPeriodOption ky = resolveTargetPeriod();
         if (ky == null) {
             showPayrollMessage("Vui lòng chọn một kỳ lương.", true);
@@ -247,7 +250,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         if (tieuDeBatMuc != null) tieuDeBatMuc.accept("CHI TIẾT BẢNG LƯƠNG - " + tongHop.ten().toUpperCase(Locale.ROOT));
         bangLuongCacThe.show(this, "DETAIL");
         updateDetailActions();
-        taiNhanSuKyLuongDongLuong(tuKhoaCuoi);
+        loadNhanSuKyLuongDongLuong(tuKhoaCuoi);
     }
 
     // Cập nhật chi tiết phần đầu
@@ -257,12 +260,12 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Tải bảng lương periods
-    public void taiNhanSuKyLuongDanhSachKyLuong(String kw) {
-        taiNhanSuKyLuongDanhSachKyLuong(kw, null);
+    public void loadNhanSuKyLuongDanhSachKyLuong(String kw) {
+        loadNhanSuKyLuongDanhSachKyLuong(kw, null);
     }
 
     // Tải bảng lương periods
-    private void taiNhanSuKyLuongDanhSachKyLuong(String kw, Integer preferredPeriod) {
+    private void loadNhanSuKyLuongDanhSachKyLuong(String kw, Integer preferredPeriod) {
         this.tuKhoaCuoi = kw;
         if (!canShowPayroll()) {
             clearPayrollData();
@@ -272,7 +275,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         int yeuCau = ++bangLuongCacKyYeuCau;
         new SwingWorker<List<PayrollPeriodSummary>, Void>() {
             @Override protected List<PayrollPeriodSummary> doInBackground() {
-                return canReadPayroll(nguoiThucHien) ? congDoc.layTongHopCacKyLuong() : List.of();
+                return canReadPayroll(nguoiThucHien) ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BangLuongNhanSuHandler(congDoc)).getTongHopCacKyLuong() : List.of();
             }
 
             @Override protected void done() {
@@ -321,7 +324,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Tải bảng lương các dòng
-    public void taiNhanSuKyLuongDongLuong(String kw) {
+    public void loadNhanSuKyLuongDongLuong(String kw) {
         this.tuKhoaCuoi = kw;
         if (tuyChonDangTaiKy) return;
         if (!canShowPayroll() || !ownsLoadedPayroll()) {
@@ -340,7 +343,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         tatCaBangLuongCacKy.stream().filter(s -> s.id() == ky.id()).findFirst().ifPresent(this::updateDetailHeader);
         new SwingWorker<List<PayrollRow>, Void>() {
             @Override protected List<PayrollRow> doInBackground() {
-                return canReadPayroll(nguoiThucHien) ? congDoc.layBangLuongTheoKy(ky.id()) : List.of();
+                return canReadPayroll(nguoiThucHien) ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BangLuongNhanSuHandler(congDoc)).getBangLuongTheoKy(ky.id()) : List.of();
             }
             @Override protected void done() {
                 if (yeuCau != bangLuongCacDongChiTietYeuCau) return;
@@ -361,7 +364,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
 
     // Kiểm tra có được phép hiện bảng lương
     public boolean canShowPayroll() {
-        return bangLuongThanhVien == null || GhiKyLuongHandler.isAdministrator(KhamBenhPhienNguCanh.current());
+        return bangLuongThanhVien == null || bangLuongThanhVien.canAccess(KhamBenhPhienNguCanh.current());
     }
 
     // Xử lý owns loaded bảng lương
@@ -371,6 +374,10 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
 
     // Kiểm tra có được phép read bảng lương
     private boolean canReadPayroll(PhanQuyenNguCanh actor) {
+        if (congDoc instanceof vn.clinicmanagement.application.hr.interfaces.INhanSuCaNhanRepository) {
+            return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.coQuyenTheoPhamVi(actor, "NHAN_SU",
+                    vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM_DU_LIEU_CA_NHAN);
+        }
         return bangLuongThanhVien == null || bangLuongThanhVien.canAccess(actor);
     }
 
@@ -445,7 +452,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
             filtered.add(r);
             moHinhThanhToan.addRow(new Object[]{
                     stt++, r.maNhanVien(), r.hoTen(), r.tenChucVu(),
-                    TIEN_DINH_DANG.format(r.luongCoBan()), r.heSo(),
+                    TIEN_DINH_DANG.format(r.luongCoBan()), r.heSo(), TIEN_DINH_DANG.format(r.luongTheoCong()),
                     TIEN_DINH_DANG.format(r.phuCap()), TIEN_DINH_DANG.format(r.hoaHongKham()),
                     TIEN_DINH_DANG.format(r.khoanTru()), TIEN_DINH_DANG.format(r.luongThucLanh())
             });
@@ -455,7 +462,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Tính toán bảng lương
-    public void tinhNhanSuKyLuongDangChon(int month, int year) {
+    public void calculateNhanSuKyLuongDangChon(int month, int year) {
         var nguoiThucHien = payrollActor("SUA");
         if (nguoiThucHien == null || dangGhiBangLuong) return;
         PayrollPeriodOption ky = resolveTargetPeriod();
@@ -466,12 +473,12 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         if (!GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(this,
                 "Tính lại bảng lương tháng " + month + "/" + year + "?",
                 "Xác nhận", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
-        luuNhanSuKyLuongBangLuong(nguoiThucHien, () -> bangLuongThanhVien.calculate(month, year, nguoiThucHien),
+        saveNhanSuKyLuongBangLuong(nguoiThucHien, () -> bangLuongThanhVien.calculate(month, year, nguoiThucHien),
                 "Đã tính lương tháng " + month + "/" + year + ".", null);
     }
 
     // Khóa bảng lương
-    public void chotNhanSuKyLuongDangChon() {
+    public void closeNhanSuKyLuongDangChon() {
         doiNhanSuKyLuongTrangThaiKy(true);
     }
 
@@ -497,7 +504,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         String hanhDong = "Mở khóa kỳ lương ";
         if (!GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(this, hanhDong + ky.ten() + "?",
                 "Xác nhận", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
-        luuNhanSuKyLuongBangLuong(nguoiThucHien, () -> bangLuongThanhVien.setClosed(ky.id(), closed, nguoiThucHien),
+        saveNhanSuKyLuongBangLuong(nguoiThucHien, () -> bangLuongThanhVien.setClosed(ky.id(), closed, nguoiThucHien),
                 closed ? "Đã chốt kỳ lương " + ky.ten() : "Đã mở khóa kỳ lương " + ky.ten(), ky.id());
     }
 
@@ -515,7 +522,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
                     var ketQua = get();
                     if (ketQua.isFailure()) {
                         showPayrollMessage(ketQua.getError().orElseThrow().thongDiep(), true);
-                        taiNhanSuKyLuongDanhSachKyLuong(tuKhoaCuoi, period.id());
+                        loadNhanSuKyLuongDanhSachKyLuong(tuKhoaCuoi, period.id());
                         return;
                     }
                     var kiemTra = ketQua.valueOrThrow();
@@ -541,7 +548,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
                             }
                             JOptionPane.showMessageDialog(KyLuongVaBangLuongKhung.this, pnlNhanSuKyLuongBangLuongNoiDung, "Không thể chốt kỳ lương", JOptionPane.WARNING_MESSAGE);
                         }
-                        taiNhanSuKyLuongDanhSachKyLuong(tuKhoaCuoi, period.id());
+                        loadNhanSuKyLuongDanhSachKyLuong(tuKhoaCuoi, period.id());
                         return;
                     }
                     boolean daXacNhan = GraphicsEnvironment.isHeadless() || JOptionPane.showOptionDialog(
@@ -554,7 +561,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
                         return;
                     }
                     if (!isCurrentPeriod(actor, period.id()) || !mayWrite("DUYET")) return;
-                    luuNhanSuKyLuongBangLuong(actor, () -> bangLuongThanhVien.closeConfirmed(period.id(), kiemTra.maXacNhan(), actor),
+                    saveNhanSuKyLuongBangLuong(actor, () -> bangLuongThanhVien.closeConfirmed(period.id(), kiemTra.maXacNhan(), actor),
                             "Đã chốt kỳ lương " + kiemTra.ten(), period.id());
                 } catch (Exception ex) {
                     showPayrollMessage("Không thể kiểm tra dữ liệu để chốt kỳ lương. Kiểm tra kết nối CSDL rồi thử lại.", true);
@@ -578,7 +585,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Mở adjust bảng lương dòng hộp thoại
-    public void moNhanSuKyLuongDieuChinhDongLuong() {
+    public void openNhanSuKyLuongDieuChinhDongLuong() {
         var nguoiThucHien = payrollActor("SUA");
         if (nguoiThucHien == null || dangGhiBangLuong || GraphicsEnvironment.isHeadless() || !dangXemChiTietLuong) return;
         PayrollPeriodOption ky = resolveTargetPeriod();
@@ -604,6 +611,8 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         JPanel pnlNhanSuKyLuongBangLuongBieuMau2 = new JPanel(new GridLayout(0, 2, 8, 6));
         pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel("Nhân viên")); pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel(dong.maNhanVien() + " - " + dong.hoTen()));
         pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel("Lương cơ bản × hệ số")); pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel(TIEN_DINH_DANG.format(dong.luongCoBan()) + " × " + dong.heSo()));
+        pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel("Lương theo công kỳ này"));
+        pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel(TIEN_DINH_DANG.format(dong.luongTheoCong()) + "đ"));
         pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel("Phụ cấp ghi tay (đ)")); pnlNhanSuKyLuongBangLuongBieuMau2.add(txtNhanSuKyLuongBangLuongChoPhep);
         pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel("Thù lao khám ghi tay (đ)")); pnlNhanSuKyLuongBangLuongBieuMau2.add(txtNhanSuKyLuongBangLuongComm);
         pnlNhanSuKyLuongBangLuongBieuMau2.add(new JLabel("Khấu trừ (đ)")); pnlNhanSuKyLuongBangLuongBieuMau2.add(txtNhanSuKyLuongBangLuongDed);
@@ -616,7 +625,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
             BigDecimal phuCap = parseAmount(txtNhanSuKyLuongBangLuongChoPhep);
             BigDecimal hoaHong = parseAmount(txtNhanSuKyLuongBangLuongComm);
             BigDecimal khauTru = parseAmount(txtNhanSuKyLuongBangLuongDed);
-            luuNhanSuKyLuongBangLuong(nguoiThucHien, () -> bangLuongThanhVien.adjust(dong.id(), phuCap, hoaHong, khauTru, nguoiThucHien),
+            saveNhanSuKyLuongBangLuong(nguoiThucHien, () -> bangLuongThanhVien.adjust(dong.id(), phuCap, hoaHong, khauTru, nguoiThucHien),
                     "Đã cập nhật dòng lương của " + dong.hoTen(), ky.id());
         } catch (NumberFormatException ex) {
             showPayrollMessage("Số tiền không hợp lệ.", true);
@@ -644,7 +653,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Gửi bảng lương
-    private void luuNhanSuKyLuongBangLuong(PhanQuyenNguCanh actor, Supplier<KetQua<Integer>> action,
+    private void saveNhanSuKyLuongBangLuong(PhanQuyenNguCanh actor, Supplier<KetQua<Integer>> action,
                                String success, Integer selectedPeriod) {
         if (dangGhiBangLuong) return;
         dangGhiBangLuong = true;
@@ -659,10 +668,10 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
                         showPayrollMessage(ketQua.getError().orElseThrow().thongDiep(), true);
                         String ma = ketQua.getErrorCode().orElse("");
                         if (selectedPeriod != null && (ma.startsWith("PAYROLL_CLOSE_") || ma.equals("PAYROLL_EMPLOYEES_MISSING")
-                                || ma.equals("PAYROLL_PERIOD_STATE_UNCHANGED"))) taiNhanSuKyLuongDanhSachKyLuong(tuKhoaCuoi, selectedPeriod);
+                                || ma.equals("PAYROLL_PERIOD_STATE_UNCHANGED"))) loadNhanSuKyLuongDanhSachKyLuong(tuKhoaCuoi, selectedPeriod);
                         return;
                     }
-                    taiNhanSuKyLuongDanhSachKyLuong(tuKhoaCuoi, selectedPeriod == null ? ketQua.valueOrThrow() : selectedPeriod);
+                    loadNhanSuKyLuongDanhSachKyLuong(tuKhoaCuoi, selectedPeriod == null ? ketQua.valueOrThrow() : selectedPeriod);
                     showPayrollMessage(success, false);
                 } catch (Exception ex) {
                     showPayrollMessage("Không thể hoàn tất thao tác kỳ lương.", true);
@@ -680,7 +689,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Hiển thị bảng lương nhân viên chấm công hộp thoại
-    public void moNhanSuKyLuongChamCongNhanVien() {
+    public void openNhanSuKyLuongChamCongNhanVien() {
         if (GraphicsEnvironment.isHeadless() || selectedPayrollRow() == null) return;
         var auth = KhamBenhPhienNguCanh.current();
         PayrollPeriodOption ky = resolveTargetPeriod();
@@ -719,7 +728,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
 
         new SwingWorker<List<AttendanceRow>, Void>() {
             @Override protected List<AttendanceRow> doInBackground() {
-                return canReadPayroll(auth) ? congDoc.layBangChamCongTheoThang(auth.idCoSo(), ky.thang(), ky.nam()) : null;
+                return canReadPayroll(auth) ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).getBangChamCongTheoThang(auth.idCoSo(), ky.thang(), ky.nam()) : null;
             }
             @Override protected void done() {
                 if (!hopThoai.isDisplayable()) return;
@@ -767,7 +776,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Hiển thị kỳ bảng lương in hộp thoại
-    public void moNhanSuKyLuongHopThoaiInBangLuong() {
+    public void openNhanSuKyLuongHopThoaiInBangLuong() {
         if (GraphicsEnvironment.isHeadless() || !ownsLoadedPayroll() || isPersonalMode()) return;
         var nguoiThucHien = KhamBenhPhienNguCanh.current();
         PayrollPeriodOption ky = resolveTargetPeriod();
@@ -777,7 +786,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         }
         new SwingWorker<List<PayrollRow>, Void>() {
             @Override protected List<PayrollRow> doInBackground() {
-                return canReadPayroll(nguoiThucHien) ? congDoc.layBangLuongTheoKy(ky.id()) : List.of();
+                return canReadPayroll(nguoiThucHien) ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BangLuongNhanSuHandler(congDoc)).getBangLuongTheoKy(ky.id()) : List.of();
             }
             @Override protected void done() {
                 if (!isCurrentPeriod(nguoiThucHien, ky.id())) return;
@@ -787,7 +796,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
                         JOptionPane.showMessageDialog(KyLuongVaBangLuongKhung.this, "Kỳ lương này chưa có dữ liệu nhân viên.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
                         return;
                     }
-                    PhieuLuongInHopThoai.moHopThoaiInBangLuongCaKy(
+                    PhieuLuongInHopThoai.openHopThoaiInBangLuongCaKy(
                             SwingUtilities.getWindowAncestor(KyLuongVaBangLuongKhung.this),
                             printPeriodName(ky),
                             cacDong);
@@ -799,7 +808,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Hiển thị payslip hộp thoại
-    public void moNhanSuKyLuongPhieuLuongCaNhan() {
+    public void openNhanSuKyLuongPhieuLuongCaNhan() {
         if (GraphicsEnvironment.isHeadless()) return;
         PayrollRow r = selectedPayrollRow();
         PayrollPeriodOption ky = resolveTargetPeriod();
@@ -815,7 +824,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
                 int soNgay = 0;
                 BigDecimal soGio = BigDecimal.ZERO;
                 if (auth != null && ky != null) {
-                    for (AttendanceRow a : congDoc.layBangChamCongTheoThang(auth.idCoSo(), ky.thang(), ky.nam())) {
+                    for (AttendanceRow a : vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).getBangChamCongTheoThang(auth.idCoSo(), ky.thang(), ky.nam())) {
                         if (r.maNhanVien().equals(a.maNhanVien())) {
                             soNgay++;
                             if (a.soGioLam() != null) soGio = soGio.add(a.soGioLam());
@@ -829,7 +838,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
                 try {
                     BigDecimal[] ketQua = get();
                     if (ketQua == null) return;
-                    PhieuLuongInHopThoai.moHopThoaiInPhieuLuongNhanVien(SwingUtilities.getWindowAncestor(KyLuongVaBangLuongKhung.this),
+                    PhieuLuongInHopThoai.openHopThoaiInPhieuLuongNhanVien(SwingUtilities.getWindowAncestor(KyLuongVaBangLuongKhung.this),
                             r, tenKy, ketQua[0].intValue(), ketQua[1]);
                 } catch (Exception ex) {
                     showPayrollMessage("Không thể tải dữ liệu cho phiếu lương.", true);
@@ -839,7 +848,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
     }
 
     // Mở bảng lương chính sách hộp thoại
-    public void moNhanSuKyLuongCauHinhThamSo() {
+    public void openNhanSuKyLuongCauHinhThamSo() {
         if (bangLuongChinhSach == null) {
             showPayrollMessage("Cấu hình tham số lương chưa được kết nối trong phiên hiện tại.", true);
             return;
@@ -853,7 +862,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         return cmpNhanSuKyLuongBangLuongKy3.getSelectedItem() instanceof PayrollPeriodOption p ? p : null;
     }
 
-    private void chonNhanSuKyLuong(int id) {
+    private void selectNhanSuKyLuong(int id) {
         for (int i = 0; i < cmpNhanSuKyLuongBangLuongKy3.getItemCount(); i++) {
             if (cmpNhanSuKyLuongBangLuongKy3.getItemAt(i).id() == id) {
                 if (cmpNhanSuKyLuongBangLuongKy3.getSelectedIndex() != i) cmpNhanSuKyLuongBangLuongKy3.setSelectedIndex(i);
@@ -871,7 +880,7 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
             tatCaBangLuongCacKy.stream().filter(p -> p.id() == ky.id()).findFirst().ifPresent(this::updateDetailHeader);
             if (dangXemChiTietLuong && tieuDeBatMuc != null) tieuDeBatMuc.accept("CHI TIẾT BẢNG LƯƠNG - " + ky.ten().toUpperCase(Locale.ROOT));
         }
-        taiNhanSuKyLuongDongLuong(tuKhoaCuoi);
+        loadNhanSuKyLuongDongLuong(tuKhoaCuoi);
     }
 
     private boolean isCurrentPeriod(PhanQuyenNguCanh actor, int periodId) {
@@ -891,13 +900,13 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
 
     private boolean isPersonalMode() {
         var nguoiThucHien = KhamBenhPhienNguCanh.current();
-        return nguoiThucHien != null && !GhiKyLuongHandler.isAdministrator(nguoiThucHien);
+        return nguoiThucHien != null && !vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(nguoiThucHien, "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM_LUONG);
     }
 
     private boolean mayWrite(String action) {
         var nguoiThucHien = KhamBenhPhienNguCanh.current();
-        return bangLuongThanhVien != null && GhiKyLuongHandler.isAdministrator(nguoiThucHien)
-                && congDoc.coQuyenTrenChucNang(nguoiThucHien.maVaiTro(), "NHAN_SU", action);
+        return !isPersonalMode() && bangLuongThanhVien != null
+                && ("DUYET".equals(action) ? bangLuongThanhVien.canClose(nguoiThucHien) : bangLuongThanhVien.canManage(nguoiThucHien));
     }
 
     private String printPeriodName(PayrollPeriodOption period) {
@@ -935,30 +944,30 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         PayrollRow nhanVien = selectedPayrollRow();
         if (isPersonalMode()) {
             addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, dangXemChiTietLuong ? "Xem / In Phiếu Lương Của Tôi" : "Xem Phiếu Lương Của Tôi", () -> {
-                if (dangXemChiTietLuong) moNhanSuKyLuongPhieuLuongCaNhan();
-                else moNhanSuKyLuongChiTietKyDangChon();
+                if (dangXemChiTietLuong) openNhanSuKyLuongPhieuLuongCaNhan();
+                else openNhanSuKyLuongChiTietKyDangChon();
             });
             pumNhanSuKyLuongBangLuongTrinhDon2.getComponent(0).setEnabled(ky != null && (!dangXemChiTietLuong || nhanVien != null));
             return pumNhanSuKyLuongBangLuongTrinhDon2;
         }
-        if (!dangXemChiTietLuong && mayWrite("SUA")) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Tạo Kỳ Lương Mới", this::moNhanSuTaoKyLuongMoi);
+        if (!dangXemChiTietLuong && mayWrite("SUA")) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Tạo Kỳ Lương Mới", this::openNhanSuTaoKyLuongMoi);
         if (ky == null || dangGhiBangLuong || !ownsLoadedPayroll()) return pumNhanSuKyLuongBangLuongTrinhDon2;
-        if (!dangXemChiTietLuong) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Xem Chi Tiết Kỳ Đang Chọn", this::moNhanSuKyLuongChiTietKyDangChon);
-        if (dangXemChiTietLuong && !ky.daChot() && mayWrite("SUA")) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Tính Lại Kỳ Đang Chọn", this::tinhLaiNhanSuKyLuongDangChon);
+        if (!dangXemChiTietLuong) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Xem Chi Tiết Kỳ Đang Chọn", this::openNhanSuKyLuongChiTietKyDangChon);
+        if (dangXemChiTietLuong && !ky.daChot() && mayWrite("SUA")) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Tính Lại Kỳ Đang Chọn", this::recalculateNhanSuKyLuongDangChon);
         if (nhanVien != null) {
-            addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Xem Chấm Công Nhân Viên Đang Chọn", this::moNhanSuKyLuongChamCongNhanVien);
-            if (!ky.daChot() && mayWrite("SUA")) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Điều Chỉnh Lương Nhân Viên Đang Chọn", this::moNhanSuKyLuongDieuChinhDongLuong);
-            if (mayReadPrint()) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Xem / In " + PhieuLuongInHopThoai.TEN_PHIEU_LUONG, this::moNhanSuKyLuongPhieuLuongCaNhan);
+            addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Xem Chấm Công Nhân Viên Đang Chọn", this::openNhanSuKyLuongChamCongNhanVien);
+            if (!ky.daChot() && mayWrite("SUA")) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Điều Chỉnh Lương Nhân Viên Đang Chọn", this::openNhanSuKyLuongDieuChinhDongLuong);
+            if (mayReadPrint()) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "Xem / In " + PhieuLuongInHopThoai.TEN_PHIEU_LUONG, this::openNhanSuKyLuongPhieuLuongCaNhan);
         }
-        if (mayReadPrint()) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "In " + PhieuLuongInHopThoai.TEN_BANG_LUONG, this::moNhanSuKyLuongHopThoaiInBangLuong);
+        if (mayReadPrint()) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, "In " + PhieuLuongInHopThoai.TEN_BANG_LUONG, this::openNhanSuKyLuongHopThoaiInBangLuong);
         if (mayWrite("DUYET")) addMenuItem(pumNhanSuKyLuongBangLuongTrinhDon2, ky.daChot() ? "Mở Khóa Kỳ Đang Chọn" : "Chốt Kỳ Đang Chọn",
-                ky.daChot() ? this::reopenPayroll : this::chotNhanSuKyLuongDangChon);
+                ky.daChot() ? this::reopenPayroll : this::closeNhanSuKyLuongDangChon);
         return pumNhanSuKyLuongBangLuongTrinhDon2;
     }
 
     private boolean mayReadPrint() {
         var nguoiThucHien = KhamBenhPhienNguCanh.current();
-        return nguoiThucHien != null && congDoc.coQuyenTrenChucNang(nguoiThucHien.maVaiTro(), "NHAN_SU", "IN_XUAT");
+        return nguoiThucHien != null && vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new QuyenVaiTroNhanSuHandler(congDoc)).hasQuyenTrenChucNang(nguoiThucHien.maVaiTro(), "NHAN_SU", "IN");
     }
 
     private void updateDetailActions() {
@@ -966,13 +975,13 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         btnNhanSuKyLuongBangLuongTrong.setVisible(!isPersonalMode() && resolveTargetPeriod() != null && mayReadPrint());
     }
 
-    public void tinhLaiNhanSuKyLuongDangChon() {
+    public void recalculateNhanSuKyLuongDangChon() {
         PayrollPeriodOption ky = resolveTargetPeriod();
         if (!dangXemChiTietLuong || ky == null || ky.daChot() || !mayWrite("SUA")) return;
-        tinhNhanSuKyLuongDangChon(ky.thang(), ky.nam());
+        calculateNhanSuKyLuongDangChon(ky.thang(), ky.nam());
     }
 
-    public void moNhanSuTaoKyLuongMoi() {
+    public void openNhanSuTaoKyLuongMoi() {
         if (dangXemChiTietLuong || !mayWrite("SUA") || dangGhiBangLuong || GraphicsEnvironment.isHeadless()) return;
         var spnNhanSuKyLuongBangLuongThang = new JSpinner(new SpinnerNumberModel(java.time.LocalDate.now().getMonthValue(), 1, 12, 1));
         var spnNhanSuKyLuongBangLuongNam = new JSpinner(new SpinnerNumberModel(java.time.LocalDate.now().getYear(), 1, 9998, 1));
@@ -983,6 +992,6 @@ public final class KyLuongVaBangLuongKhung extends JPanel {
         var nguoiThucHien = payrollActor("SUA");
         if (nguoiThucHien == null) return;
         int m = (Integer) spnNhanSuKyLuongBangLuongThang.getValue(), y = (Integer) spnNhanSuKyLuongBangLuongNam.getValue();
-        luuNhanSuKyLuongBangLuong(nguoiThucHien, () -> bangLuongThanhVien.create(m, y, nguoiThucHien), "Đã tạo kỳ lương " + m + "/" + y + ".", null);
+        saveNhanSuKyLuongBangLuong(nguoiThucHien, () -> bangLuongThanhVien.create(m, y, nguoiThucHien), "Đã tạo kỳ lương " + m + "/" + y + ".", null);
     }
 }

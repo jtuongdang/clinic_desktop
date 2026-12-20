@@ -209,9 +209,9 @@ public class PhieuChuyenPhongKhamInHopThoai extends JDialog {
         JPanel pnlInKhamBenhPhieuChuyenPhongKhamGiayPhieu = createPaperSlip(ten, ma, dichPhong);
         btnInKhamBenhPhieuChuyenPhongKhamIn.addActionListener(e -> {
             if (onPrint != null) onPrint.run();
-            else vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.printComponent(pnlInKhamBenhPhieuChuyenPhongKhamNoiDung2, pnlInKhamBenhPhieuChuyenPhongKhamGiayPhieu, "PhieuKhamBenh_" + ma);
+            else vn.clinicmanagement.desktop.core.print.PhieuInUi.printComponent(pnlInKhamBenhPhieuChuyenPhongKhamNoiDung2, pnlInKhamBenhPhieuChuyenPhongKhamGiayPhieu, "PhieuKhamBenh_" + ma);
         });
-        btnInKhamBenhPhieuChuyenPhongKhamPDF.addActionListener(e -> vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.exportComponentAsPdf(
+        btnInKhamBenhPhieuChuyenPhongKhamPDF.addActionListener(e -> vn.clinicmanagement.desktop.core.print.PhieuInUi.exportComponentAsPdf(
                 pnlInKhamBenhPhieuChuyenPhongKhamNoiDung2, pnlInKhamBenhPhieuChuyenPhongKhamGiayPhieu, "DT_001_A6_PhieuKhamBenh_" + ma + ".pdf"));
         pnlInKhamBenhPhieuChuyenPhongKhamGiuaGiay.add(pnlInKhamBenhPhieuChuyenPhongKhamGiayPhieu);
         pnlInKhamBenhPhieuChuyenPhongKhamNoiDung2.add(pnlInKhamBenhPhieuChuyenPhongKhamGiuaGiay, BorderLayout.CENTER);

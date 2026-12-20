@@ -1,21 +1,26 @@
 package vn.clinicmanagement.desktop.core.session;
 
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanSuQueryRepository;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.tienluong.GhiKyLuongRepository;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 
 import vn.clinicmanagement.application.payroll.period.GhiKyLuongHandler;
 
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.*;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLuongRepository.*;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.infrastructure.persistence.*;
-import vn.clinicmanagement.infrastructure.persistence.identity.*;
-import vn.clinicmanagement.infrastructure.persistence.system.*;
 
 import java.io.*;
 import java.math.BigDecimal;
@@ -50,26 +55,26 @@ public final class VerifyPayrollClosingLive20261217 {
         var nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
         var cacNhanVien = new NhanVienRepository(nguonKetNoi);
         var doc = new NhanSuQueryRepository(nguonKetNoi);
-        var thucKiemToan = new JdbcKiemToanRepository(nguonKetNoi, SqlConnection::getConnection);
-        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
-            public void appendInCurrentTransaction(HeThongKiemToanNhapLieu e) {
-                thucKiemToan.appendInCurrentTransaction(e); kiemToanCacSuKien.add(e);
+        var thucKiemToan = new KiemToanRepository(nguonKetNoi, SqlConnection::getConnection);
+        IKiemToanRepository kiemToan = new IKiemToanRepository() {
+            public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu e) {
+                thucKiemToan.recordTrongGiaoDichHienTai(e); kiemToanCacSuKien.add(e);
             }
-            public void appendIndependently(HeThongKiemToanNhapLieu e) { throw new AssertionError("Independent writes forbidden in rollback test"); }
-            public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu e) { throw new AssertionError("Unexpected medical write"); }
-            public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu e) { throw new AssertionError("Independent writes forbidden"); }
+            public void recordDocLap(HeThongKiemToanNhapLieu e) { throw new AssertionError("Independent writes forbidden in rollback test"); }
+            public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu e) { throw new AssertionError("Unexpected medical write"); }
+            public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu e) { throw new AssertionError("Independent writes forbidden"); }
         };
         var phanQuyen = new PhanQuyenDichVu(KhamBenhPhienNguCanh::findActiveSession, cacNhanVien, new HeThongRepository(nguonKetNoi));
-        var bangLuong = new GhiKyLuongHandler(new GhiKyLuongJdbcRepository(nguonKetNoi), phanQuyen, kiemToan, quanLyGiaoDich);
+        var bangLuong = new GhiKyLuongHandler(new GhiKyLuongRepository(nguonKetNoi), phanQuyen, kiemToan, quanLyGiaoDich);
         AtomicReference<Throwable> thatBai = new AtomicReference<>();
         var ketQua = quanLyGiaoDich.inTransaction(() -> {
             try (var phienMuonKetNoi = nguonKetNoi.acquire()) {
                 Connection c = phienMuonKetNoi.connection();
                 try (var thoiGianCho = c.createStatement()) { thoiGianCho.execute("SET LOCK_TIMEOUT 5000"); }
                 int nhanVien = number(c, "SELECT TOP 1 nv.id FROM dbo.NhanVien nv JOIN dbo.NhanVienVaiTro nr ON nr.maNhanVien=nv.id AND nr.isDeleted=0 JOIN dbo.VaiTro r ON r.id=nr.maVaiTro AND r.isDeleted=0 WHERE nv.hoatDong=1 AND nv.isDeleted=0 AND nv.username='admin' AND r.tenVaiTro='ADMIN'");
-                var nguoi = cacNhanVien.getById(nhanVien).orElseThrow();
-                var vaiTro = cacNhanVien.getAssignedRoles(nhanVien).stream().filter(r -> "ADMIN".equals(r.getTenVaiTro())).findFirst().orElseThrow();
-                var phamVi = cacNhanVien.getAssignedWorkScopes(nhanVien).get(0);
+                var nguoi = cacNhanVien.findTheoId(nhanVien).orElseThrow();
+                var vaiTro = cacNhanVien.getVaiTroDaPhanCong(nhanVien).stream().filter(r -> "ADMIN".equals(r.getTenVaiTro())).findFirst().orElseThrow();
+                var phamVi = cacNhanVien.getPhamViLamViecDaPhanCong(nhanVien).get(0);
                 Instant hienTai = Instant.now();
                 var phien = NguoiDungPhien.getInstance();
                 // This isolated JVM session does not sign in, alter passwords or write session records.
@@ -81,46 +86,46 @@ public final class VerifyPayrollClosingLive20261217 {
                 require(bangLuong.canAccess(nguoiThucHien), "Real employee/role/facility/department assignment rejected");
                 pass("Quyền ADMIN: kiểm tra vai trò và phân công thật trong CSDL");
 
-                var cacTongHop = doc.listPayrollPeriodSummaries();
-                var mo = cacTongHop.stream().filter(p -> !p.closed()).max(Comparator.comparingInt(p -> p.year()*12+p.month())).orElseThrow();
+                var cacTongHop = doc.getTongHopCacKyLuong();
+                var mo = cacTongHop.stream().filter(p -> !p.daChot()).max(Comparator.comparingInt(p -> p.nam()*12+p.thang())).orElseThrow();
                 var banDau = bangLuong.inspectClosing(mo.id(),nguoiThucHien).valueOrThrow();
-                equal(banDau.totalNetSalary(),doc.listPayroll(mo.id()).stream().map(r->r.netSalary()).reduce(BigDecimal.ZERO,BigDecimal::add),"Preview total mismatch");
-                require(banDau.employeeCount()==mo.employeeCount(),"Preview count mismatch");
-                cacGhiChuThanhVien.add("Kỳ "+mo.month()+"/"+mo.year()+": hiện có "+banDau.employeeCount()+" dòng, "+banDau.activeEmployeeCount()+" nhân viên hoạt động, còn thiếu "+banDau.missingEmployees().size()+" người.");
-                require(!banDau.missingEmployees().isEmpty(),"Expected the actual incomplete payroll shown in the screenshot");
-                require(banDau.missingEmployees().stream().allMatch(e->e.code()!=null&&e.fullName()!=null),"Missing employee list has no names/codes");
+                equal(banDau.tongLuongThucLanh(),doc.getBangLuongTheoKy(mo.id()).stream().map(r->r.luongThucLanh()).reduce(BigDecimal.ZERO,BigDecimal::add),"Preview total mismatch");
+                require(banDau.soNhanVien()==mo.soNhanVien(),"Preview count mismatch");
+                cacGhiChuThanhVien.add("Kỳ "+mo.thang()+"/"+mo.nam()+": hiện có "+banDau.soNhanVien()+" dòng, "+banDau.soNhanVienDangHoatDong()+" nhân viên hoạt động, còn thiếu "+banDau.nhanVienConThieu().size()+" người.");
+                require(!banDau.nhanVienConThieu().isEmpty(),"Expected the actual incomplete payroll shown in the screenshot");
+                require(banDau.nhanVienConThieu().stream().allMatch(e->e.ma()!=null&&e.hoTen()!=null),"Missing employee list has no names/codes");
                 pass("Đọc mới số nhân viên, tổng thực lĩnh và danh sách nhân viên thiếu từ CSDL thật");
                 var banDauGiaTriBam=fingerprint(c);
-                reject("PAYROLL_EMPLOYEES_MISSING",bangLuong.closeConfirmed(mo.id(),banDau.confirmationToken(),nguoiThucHien));
+                reject("PAYROLL_EMPLOYEES_MISSING",bangLuong.closeConfirmed(mo.id(),banDau.maXacNhan(),nguoiThucHien));
                 require(banDauGiaTriBam.equals(fingerprint(c)),"Rejected close changed business data");
                 require(kiemToanCacSuKien.isEmpty(),"Rejected close wrote success audit");
                 pass("Kỳ đang thiếu người bị chặn tại CSDL, trạng thái và bảng lương không đổi");
                 reject("PAYROLL_CLOSE_CONFIRMATION_REQUIRED",bangLuong.setClosed(mo.id(),true,nguoiThucHien));
                 pass("Đường chốt cũ không thể bỏ qua kiểm tra và xác nhận");
-                var khongPhaiQuanTriVien = new PhanQuyenNguCanh(nguoiThucHien.employeeId(),nguoiThucHien.roleId(),"DOCTOR",nguoiThucHien.facilityId(),nguoiThucHien.departmentId(),nguoiThucHien.sessionId());
+                var khongPhaiQuanTriVien = new PhanQuyenNguCanh(nguoiThucHien.idNhanVien(),nguoiThucHien.idVaiTro(),"DOCTOR",nguoiThucHien.idCoSo(),nguoiThucHien.idKhoa(),nguoiThucHien.idPhien());
                 reject("AUTHORIZATION_DENIED",bangLuong.inspectClosing(mo.id(),khongPhaiQuanTriVien));
-                reject("AUTHORIZATION_DENIED",bangLuong.closeConfirmed(mo.id(),banDau.confirmationToken(),khongPhaiQuanTriVien));
+                reject("AUTHORIZATION_DENIED",bangLuong.closeConfirmed(mo.id(),banDau.maXacNhan(),khongPhaiQuanTriVien));
                 pass("Kiểm tra trước chốt và xác nhận chốt đều từ chối vai trò không có quyền");
 
-                require(success(bangLuong.calculate(mo.month(),mo.year(),nguoiThucHien))==mo.id(),"Wrong recalculated period");
+                require(success(bangLuong.calculate(mo.thang(),mo.nam(),nguoiThucHien))==mo.id(),"Wrong recalculated period");
                 var hoanTat=bangLuong.inspectClosing(mo.id(),nguoiThucHien).valueOrThrow();
-                require(hoanTat.canClose()&&hoanTat.employeeCount()==hoanTat.activeEmployeeCount(),"Recalculated payroll not complete");
-                equal(hoanTat.totalNetSalary(),doc.listPayroll(mo.id()).stream().map(r->r.netSalary()).reduce(BigDecimal.ZERO,BigDecimal::add),"Complete preview total mismatch");
-                cacGhiChuThanhVien.add("Sau tính lại trong giao dịch thử: "+hoanTat.employeeCount()+" dòng, không còn nhân viên thiếu; tổng tiền khớp từng dòng thực lĩnh.");
+                require(hoanTat.canClose()&&hoanTat.soNhanVien()==hoanTat.soNhanVienDangHoatDong(),"Recalculated payroll not complete");
+                equal(hoanTat.tongLuongThucLanh(),doc.getBangLuongTheoKy(mo.id()).stream().map(r->r.luongThucLanh()).reduce(BigDecimal.ZERO,BigDecimal::add),"Complete preview total mismatch");
+                cacGhiChuThanhVien.add("Sau tính lại trong giao dịch thử: "+hoanTat.soNhanVien()+" dòng, không còn nhân viên thiếu; tổng tiền khớp từng dòng thực lĩnh.");
                 pass("Sau tính lại đủ người, dữ liệu xác nhận hiện đúng số người và tổng tiền thật");
                 var homNay=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
-                require(hoanTat.closesEarly(homNay)==homNay.isBefore(mo.toDate()),"Early closing date rule mismatch");
-                cacGhiChuThanhVien.add("Ngày kiểm tra: "+homNay+", ngày kết thúc kỳ: "+mo.toDate()+", cần cảnh báo chốt sớm: "+hoanTat.closesEarly(homNay)+".");
+                require(hoanTat.closesEarly(homNay)==homNay.isBefore(mo.ngayKetThuc()),"Early closing date rule mismatch");
+                cacGhiChuThanhVien.add("Ngày kiểm tra: "+homNay+", ngày kết thúc kỳ: "+mo.ngayKetThuc()+", cần cảnh báo chốt sớm: "+hoanTat.closesEarly(homNay)+".");
                 pass("Cảnh báo chốt sớm được xác định theo ngày kết thúc thật và ngày tại Việt Nam");
-                reject("PAYROLL_CLOSE_CHANGED",bangLuong.closeConfirmed(mo.id(),banDau.confirmationToken(),nguoiThucHien));
+                reject("PAYROLL_CLOSE_CHANGED",bangLuong.closeConfirmed(mo.id(),banDau.maXacNhan(),nguoiThucHien));
                 pass("Xác nhận cũ bị từ chối sau khi số người/tổng tiền được tính lại");
-                var dich=doc.listPayroll(mo.id()).get(0);
-                success(bangLuong.adjust(dich.id(),dich.allowance(),dich.examCommission(),dich.deduction().add(new BigDecimal("123456")),nguoiThucHien));
-                reject("PAYROLL_CLOSE_CHANGED",bangLuong.closeConfirmed(mo.id(),hoanTat.confirmationToken(),nguoiThucHien));
+                var dich=doc.getBangLuongTheoKy(mo.id()).get(0);
+                success(bangLuong.adjust(dich.id(),dich.phuCap(),dich.hoaHongKham(),dich.khoanTru().add(new BigDecimal("123456")),nguoiThucHien));
+                reject("PAYROLL_CLOSE_CHANGED",bangLuong.closeConfirmed(mo.id(),hoanTat.maXacNhan(),nguoiThucHien));
                 pass("Điều chỉnh dòng lương sau khi hiện xác nhận buộc kiểm tra và xác nhận lại");
                 var truocXoa=bangLuong.inspectClosing(mo.id(),nguoiThucHien).valueOrThrow();
                 try(var lenhTruyVan=c.prepareStatement("UPDATE dbo.BangLuong SET isDeleted=1 WHERE id=?")){lenhTruyVan.setInt(1,dich.id());require(lenhTruyVan.executeUpdate()==1,"Cannot create rollback missing-line case");}
-                reject("PAYROLL_EMPLOYEES_MISSING",bangLuong.closeConfirmed(mo.id(),truocXoa.confirmationToken(),nguoiThucHien));
+                reject("PAYROLL_EMPLOYEES_MISSING",bangLuong.closeConfirmed(mo.id(),truocXoa.maXacNhan(),nguoiThucHien));
                 try(var lenhTruyVan=c.prepareStatement("UPDATE dbo.BangLuong SET isDeleted=0 WHERE id=?")){lenhTruyVan.setInt(1,dich.id());require(lenhTruyVan.executeUpdate()==1,"Cannot restore rollback missing-line case");}
                 pass("Dòng lương bị xóa sau bước kiểm tra được phát hiện lại ngay tại thao tác chốt");
 
@@ -131,26 +136,26 @@ public final class VerifyPayrollClosingLive20261217 {
                         lanKiemTra.setAutoCommit(false);
                         try(var thoiGianCho=lanKiemTra.createStatement()){thoiGianCho.execute("SET LOCK_TIMEOUT 500");}
                         try(var lenhTruyVan=lanKiemTra.prepareStatement("UPDATE dbo.NhanVien SET hoatDong=hoatDong WHERE id=?")){
-                            lenhTruyVan.setInt(1,nguoiThucHien.employeeId());lenhTruyVan.executeUpdate();lanKiemTra.rollback();return false;
+                            lenhTruyVan.setInt(1,nguoiThucHien.idNhanVien());lenhTruyVan.executeUpdate();lanKiemTra.rollback();return false;
                         }catch(SQLException ex){lanKiemTra.rollback();if(ex.getErrorCode()==1222)return true;throw ex;}
                     }catch(SQLException ex){throw new IllegalStateException(ex);}
                 });
                 require(dongThoi.get(5,java.util.concurrent.TimeUnit.SECONDS),"Roster lock did not prevent concurrent employee update");
                 pass("Kết nối đồng thời không sửa được danh sách nhân viên khi kiểm tra cuối đang giữ khóa");
-                require(success(bangLuong.closeConfirmed(mo.id(),cuoiXemTruoc.confirmationToken(),nguoiThucHien))==mo.id(),"Confirmed wrong period");
-                require(doc.listPayrollPeriods().stream().anyMatch(p->p.id()==mo.id()&&p.closed()),"Confirmed state not saved");
-                reject("PAYROLL_PERIOD_LOCKED",bangLuong.calculate(mo.month(),mo.year(),nguoiThucHien));
+                require(success(bangLuong.closeConfirmed(mo.id(),cuoiXemTruoc.maXacNhan(),nguoiThucHien))==mo.id(),"Confirmed wrong period");
+                require(doc.getDanhSachKyLuong().stream().anyMatch(p->p.id()==mo.id()&&p.daChot()),"Confirmed state not saved");
+                reject("PAYROLL_PERIOD_LOCKED",bangLuong.calculate(mo.thang(),mo.nam(),nguoiThucHien));
                 reject("PAYROLL_PERIOD_LOCKED",bangLuong.adjust(dich.id(),null,null,BigDecimal.ZERO,nguoiThucHien));
                 pass("Xác nhận mới chốt đúng kỳ đủ người; kỳ đã chốt chặn tính lại và sửa lương");
-                reject("PAYROLL_PERIOD_STATE_UNCHANGED",bangLuong.closeConfirmed(mo.id(),cuoiXemTruoc.confirmationToken(),nguoiThucHien));
+                reject("PAYROLL_PERIOD_STATE_UNCHANGED",bangLuong.closeConfirmed(mo.id(),cuoiXemTruoc.maXacNhan(),nguoiThucHien));
                 success(bangLuong.setClosed(mo.id(),false,nguoiThucHien));
-                reject("PAYROLL_CLOSE_CHANGED",bangLuong.closeConfirmed(mo.id(),cuoiXemTruoc.confirmationToken(),nguoiThucHien));
+                reject("PAYROLL_CLOSE_CHANGED",bangLuong.closeConfirmed(mo.id(),cuoiXemTruoc.maXacNhan(),nguoiThucHien));
                 pass("Mở khóa hoạt động; xác nhận trước lần chốt/mở khóa không dùng lại được");
 
                 require(!kiemToanCacSuKien.isEmpty(),"No audit events written");
                 for(var e:kiemToanCacSuKien) {
-                    require(e.actorEmployeeId()==nguoiThucHien.employeeId()&&e.roleId()==nguoiThucHien.roleId(),"Audit actor mismatch");
-                    require(number(c,"SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE correlationId=?",e.correlationId().toString())==1,"Audit event not persisted in transaction");
+                    require(e.idNhanVienTacDong()==nguoiThucHien.idNhanVien()&&e.idVaiTro()==nguoiThucHien.idVaiTro(),"Audit actor mismatch");
+                    require(number(c,"SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE correlationId=?",e.maTuongQuan().toString())==1,"Audit event not persisted in transaction");
                 }
                 pass("Nhật ký chốt chỉ xuất hiện khi xác nhận thành công; tính/điều chỉnh/mở khóa ghi cùng giao dịch");
                 return KetQua.failure("LIVE_TEST_ROLLBACK","Mandatory rollback after live acceptance checks");
@@ -163,7 +168,7 @@ public final class VerifyPayrollClosingLive20261217 {
         try(var c=SqlConnection.getConnection()) {
             require(truoc.equals(fingerprint(c)),"Payroll/staff/attendance/policy data differs after rollback");
             if(kiemThuKy>0)require(number(c,"SELECT COUNT(*) FROM dbo.KyLuong WHERE id=?",kiemThuKy)==0,"Test period was committed");
-            for(var e:kiemToanCacSuKien)require(number(c,"SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE correlationId=?",e.correlationId().toString())==0,"Test audit event was committed");
+            for(var e:kiemToanCacSuKien)require(number(c,"SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE correlationId=?",e.maTuongQuan().toString())==0,"Test audit event was committed");
         }
         pass("Kết nối mới xác nhận rollback: dữ liệu kỳ lương, dòng lương, nhân sự, chấm công và cấu hình giữ nguyên; không lưu kỳ hay nhật ký thử");
         var cacDongChiTiet=new ArrayList<String>();
@@ -182,7 +187,7 @@ public final class VerifyPayrollClosingLive20261217 {
         System.out.println("PASS "+cacKiemTraThanhVien.size()+" checks; realDatabase=clinicDb; rollbackVerified=true; auditEventsVerified="+kiemToanCacSuKien.size());
         System.out.println("Report: "+dauRa.resolve("result.md").toAbsolutePath());
     }
-    private static int success(KetQua<Integer> r){require(r.isSuccess(),"Unexpected result: "+r.getError().map(e->e.code()+": "+e.message()).orElse("unknown"));return r.valueOrThrow();}
+    private static int success(KetQua<Integer> r){require(r.isSuccess(),"Unexpected result: "+r.getError().map(e->e.ma()+": "+e.thongDiep()).orElse("unknown"));return r.valueOrThrow();}
     private static void reject(String code,KetQua<?> r){require(r.isFailure()&&code.equals(r.getErrorCode().orElse("")),"Expected "+code+", got "+r.getErrorCode().orElse("success"));}
     private static void equal(BigDecimal a,BigDecimal b,String message){require(a.compareTo(b)==0,message);}
     private static int number(Connection c,String sql,Object... args)throws SQLException{try(var p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setObject(i+1,args[i]);try(var r=p.executeQuery()){require(r.next(),"No scalar result");return r.getInt(1);}}}

@@ -72,7 +72,7 @@ public class BenhNhan extends BaseEntity<Integer> implements IAggregateRoot {
 
     public HoTen getHoTenVO() { return new HoTen(ho, ten); }
 
-    public void capNhatHoTen(HoTen hoTen) {
+    public void updateHoTen(HoTen hoTen) {
         HoTen hopLe = hoTen != null ? hoTen : HoTen.RONG;
         this.ho = hopLe.ho() != null ? hopLe.ho() : "";
         this.ten = hopLe.ten() != null ? hopLe.ten() : "";
@@ -80,7 +80,7 @@ public class BenhNhan extends BaseEntity<Integer> implements IAggregateRoot {
 
     public DiaChi getDiaChiVO() { return new DiaChi(soNhaThonPho, maXa, diaChi); }
 
-    public void capNhatDiaChi(DiaChi diaChiVO) {
+    public void updateDiaChi(DiaChi diaChiVO) {
         DiaChi hopLe = diaChiVO != null ? diaChiVO : DiaChi.RONG;
         this.soNhaThonPho = hopLe.soNhaThonPho() != null ? hopLe.soNhaThonPho() : "";
         this.maXa = hopLe.maXa();
@@ -89,7 +89,7 @@ public class BenhNhan extends BaseEntity<Integer> implements IAggregateRoot {
 
     public GiayToCccd getGiayToCccd() { return new GiayToCccd(soCCCD, ngayCapCCCD, noiCapCCCD); }
 
-    public void capNhatCccd(GiayToCccd cccd) {
+    public void updateCccd(GiayToCccd cccd) {
         GiayToCccd hopLe = cccd != null ? cccd : GiayToCccd.RONG;
         this.soCCCD = hopLe.soCccd();
         this.ngayCapCCCD = hopLe.ngayCap();
@@ -98,7 +98,7 @@ public class BenhNhan extends BaseEntity<Integer> implements IAggregateRoot {
 
     public LienHeKhanCap getLienHeKhanCap() { return new LienHeKhanCap(nguoiLienHeTen, nguoiLienHeDienThoai); }
 
-    public void capNhatLienHeKhanCap(LienHeKhanCap lienHe) {
+    public void updateLienHeKhanCap(LienHeKhanCap lienHe) {
         LienHeKhanCap hopLe = lienHe != null ? lienHe : LienHeKhanCap.RONG;
         this.nguoiLienHeTen = hopLe.ten();
         this.nguoiLienHeDienThoai = hopLe.dienThoai();

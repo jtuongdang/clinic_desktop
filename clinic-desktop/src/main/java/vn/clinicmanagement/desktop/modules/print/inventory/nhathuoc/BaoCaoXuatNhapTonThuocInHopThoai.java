@@ -1,11 +1,12 @@
 package vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc;
 
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 
 
 
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintData;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintRow;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.XuatNhapTonPrintData;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.BaoCaoKetQua;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.XuatNhapTonPrintRow;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 
@@ -21,15 +22,11 @@ import java.awt.print.Paper;
 import java.awt.print.Printable;
 import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
-import java.io.File;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -50,17 +47,30 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
     };
 
     private final XuatNhapTonPrintData inDuLieuThanhVien;
+    private final String tenBaoCao;
+    private final List<JPanel> cacTrangIn;
     private final LocalDateTime tuThanhVien;
     private final LocalDateTime denThanhVien;
     private final DefaultTableModel moHinhDuLieu;
     private final JTable tblInKhoBaoCaoXuatNhapDuLieu;
     private final JPanel pnlInKhoBaoCaoXuatNhapInTrangTinh;
     private final JLabel lblInKhoBaoCaoXuatNhap100 = new JLabel("100%");
+    private JScrollPane khungXemTruoc;
     private final JComboBox<String> cmpInKhoBaoCaoXuatNhapHuongGiayHop = new JComboBox<>(new String[]{"Chiều ngang", "Chiều dọc"});
 
     public BaoCaoXuatNhapTonThuocInHopThoai(Window owner, XuatNhapTonPrintData printData, LocalDateTime from, LocalDateTime to) {
-        super(owner, buildTitle(), ModalityType.APPLICATION_MODAL);
-        this.inDuLieuThanhVien = Objects.requireNonNull(printData, "printData");
+        this(owner, Objects.requireNonNull(printData), null, from, to);
+    }
+
+    public BaoCaoXuatNhapTonThuocInHopThoai(Window owner, BaoCaoKetQua printData, LocalDateTime from, LocalDateTime to) {
+        this(owner, null, Objects.requireNonNull(printData), from, to);
+    }
+
+    private BaoCaoXuatNhapTonThuocInHopThoai(Window owner, XuatNhapTonPrintData printData,
+                                           BaoCaoKetQua baoCao, LocalDateTime from, LocalDateTime to) {
+        super(owner, buildTitle(baoCao == null ? TIEU_DE : baoCao.tieuDe()), ModalityType.APPLICATION_MODAL);
+        this.inDuLieuThanhVien = printData;
+        this.tenBaoCao = baoCao == null ? TIEU_DE : baoCao.tieuDe();
         this.tuThanhVien = Objects.requireNonNull(from, "from");
         this.denThanhVien = Objects.requireNonNull(to, "to");
 
@@ -69,16 +79,17 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
         setLayout(new BorderLayout());
         getContentPane().setBackground(Color.WHITE);
 
-        this.moHinhDuLieu = buildDataModel(printData.cacDong());
+        this.moHinhDuLieu = baoCao == null ? buildDataModel(printData.cacDong()) : BaoCaoKhoThuocTrangIn.moHinh(baoCao);
         this.tblInKhoBaoCaoXuatNhapDuLieu = new JTable(moHinhDuLieu);
         this.tblInKhoBaoCaoXuatNhapDuLieu.setFont(UngDungPhongChu.THAN);
         this.tblInKhoBaoCaoXuatNhapDuLieu.setRowHeight(22);
         this.tblInKhoBaoCaoXuatNhapDuLieu.setAutoCreateRowSorter(true);
-        this.pnlInKhoBaoCaoXuatNhapInTrangTinh = buildPrintSheet();
+        this.cacTrangIn = baoCao == null ? buildXuatNhapTonPages() : BaoCaoKhoThuocTrangIn.cacTrang(baoCao, from, to);
+        this.pnlInKhoBaoCaoXuatNhapInTrangTinh = cacTrangIn.get(0);
 
         getRootPane().registerKeyboardAction(e -> dispose(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
-        getRootPane().registerKeyboardAction(e -> inBaoCaoXuatNhapTonThuoc(),
+        getRootPane().registerKeyboardAction(e -> printBaoCaoXuatNhapTonThuoc(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_P, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
 
@@ -88,10 +99,10 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
     }
 
     // Dựng tiêu đề
-    private static String buildTitle() {
+    private static String buildTitle(String title) {
         String nguoiDung = NguoiDungPhien.getInstance().getFullName();
         if (nguoiDung == null || nguoiDung.isBlank()) nguoiDung = "JTuongTech";
-        return "In — " + TIEU_DE + " — Người đăng nhập: " + nguoiDung;
+        return "In — " + title + " — Người đăng nhập: " + nguoiDung;
     }
 
     // Dựng dữ liệu mô hình dữ liệu
@@ -130,7 +141,7 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
         btnInKhoBaoCaoXuatNhapIn.setBackground(new Color(248, 250, 252));
         btnInKhoBaoCaoXuatNhapIn.setBorder(new LineBorder(new Color(145, 165, 195)));
         btnInKhoBaoCaoXuatNhapIn.setFocusPainted(false);
-        btnInKhoBaoCaoXuatNhapIn.addActionListener(e -> inBaoCaoXuatNhapTonThuoc());
+        btnInKhoBaoCaoXuatNhapIn.addActionListener(e -> printBaoCaoXuatNhapTonThuoc());
         pnlInKhoBaoCaoXuatNhapTren.add(btnInKhoBaoCaoXuatNhapIn, BorderLayout.WEST);
 
         JPanel pnlInKhoBaoCaoXuatNhapBanSao = new JPanel();
@@ -160,7 +171,7 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
         JLabel lblInKhoBaoCaoXuatNhapCauHinhMayIn = linkLabel("Cấu hình máy in");
         lblInKhoBaoCaoXuatNhapCauHinhMayIn.setAlignmentX(RIGHT_ALIGNMENT);
         lblInKhoBaoCaoXuatNhapCauHinhMayIn.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) { inBaoCaoXuatNhapTonThuoc(); }
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) { printBaoCaoXuatNhapTonThuoc(); }
         });
         pnlInKhoBaoCaoXuatNhapBen.add(lblInKhoBaoCaoXuatNhapCauHinhMayIn);
         pnlInKhoBaoCaoXuatNhapBen.add(Box.createVerticalStrut(10));
@@ -193,8 +204,8 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
         pnlInKhoBaoCaoXuatNhapDongXuat.setOpaque(false);
         pnlInKhoBaoCaoXuatNhapDongXuat.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
         JButton btnInKhoBaoCaoXuatNhapPDF = exportTileButton("Pdf", new Color(46, 125, 50));
-        btnInKhoBaoCaoXuatNhapPDF.addActionListener(e -> PhieuInKhungHoTro.exportPagesAsPdf(this, List.of(pnlInKhoBaoCaoXuatNhapInTrangTinh),
-                "BaoCaoXuatNhapTonThuoc", cmpInKhoBaoCaoXuatNhapHuongGiayHop.getSelectedIndex() == 0, khoGiayPdf.getSelectedIndex()));
+        btnInKhoBaoCaoXuatNhapPDF.addActionListener(e -> PhieuInUi.exportPagesAsPdf(this, cacTrangIn,
+                tenBaoCao, cmpInKhoBaoCaoXuatNhapHuongGiayHop.getSelectedIndex() == 0, khoGiayPdf.getSelectedIndex()));
         pnlInKhoBaoCaoXuatNhapDongXuat.add(btnInKhoBaoCaoXuatNhapPDF);
         pnlInKhoBaoCaoXuatNhapBen.add(pnlInKhoBaoCaoXuatNhapDongXuat);
         pnlInKhoBaoCaoXuatNhapBen.add(Box.createVerticalGlue());
@@ -212,198 +223,23 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.anchor = GridBagConstraints.NORTH;
         gbc.weighty = 1.0;
-        pnlInKhoBaoCaoXuatNhapInMauNen.add(pnlInKhoBaoCaoXuatNhapInTrangTinh, gbc);
+        int index=0;
+        for (var page : cacTrangIn) {
+            gbc.gridy=index++; gbc.insets=new Insets(0,0,14,0);
+            pnlInKhoBaoCaoXuatNhapInMauNen.add(page,gbc);
+        }
 
         JScrollPane scrInKhoBaoCaoXuatNhapInKhungCuon = new JScrollPane(pnlInKhoBaoCaoXuatNhapInMauNen);
         scrInKhoBaoCaoXuatNhapInKhungCuon.getVerticalScrollBar().setUnitIncrement(18);
+        khungXemTruoc = scrInKhoBaoCaoXuatNhapInKhungCuon;
         tabInKhoBaoCaoXuatNhapThe.addTab("Bản In", scrInKhoBaoCaoXuatNhapInKhungCuon);
         tabInKhoBaoCaoXuatNhapThe.addTab("Dữ Liệu", new JScrollPane(tblInKhoBaoCaoXuatNhapDuLieu));
         return tabInKhoBaoCaoXuatNhapThe;
     }
 
     // Dựng in sheet
-    private JPanel buildPrintSheet() {
-        JPanel pnlInKhoBaoCaoXuatNhapTrangTinh = new JPanel(new BorderLayout(0, 8));
-        pnlInKhoBaoCaoXuatNhapTrangTinh.setBackground(Color.WHITE);
-        pnlInKhoBaoCaoXuatNhapTrangTinh.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(new Color(70, 70, 70)),
-                new EmptyBorder(26, 26, 28, 26)));
-        pnlInKhoBaoCaoXuatNhapTrangTinh.setPreferredSize(new Dimension(1060, 720));
-
-        JPanel pnlInKhoBaoCaoXuatNhapTieuDe = new JPanel();
-        pnlInKhoBaoCaoXuatNhapTieuDe.setLayout(new BoxLayout(pnlInKhoBaoCaoXuatNhapTieuDe, BoxLayout.Y_AXIS));
-        pnlInKhoBaoCaoXuatNhapTieuDe.setOpaque(false);
-        JLabel lblInKhoBaoCaoXuatNhapTieuDe2 = new JLabel("BÁO CÁO XUẤT NHẬP TỒN THUỐC - " + inDuLieuThanhVien.tenKho(), SwingConstants.CENTER);
-        lblInKhoBaoCaoXuatNhapTieuDe2.setFont(new Font("Times New Roman", Font.BOLD, 16));
-        lblInKhoBaoCaoXuatNhapTieuDe2.setAlignmentX(CENTER_ALIGNMENT);
-        JLabel lblInKhoBaoCaoXuatNhapTu = new JLabel("Từ " + tuThanhVien.format(DINH_DANG_NGAY_GIO) + " đến " + denThanhVien.minusMinutes(1).format(DINH_DANG_NGAY_GIO), SwingConstants.CENTER);
-        lblInKhoBaoCaoXuatNhapTu.setFont(new Font("Times New Roman", Font.BOLD, 12));
-        lblInKhoBaoCaoXuatNhapTu.setAlignmentX(CENTER_ALIGNMENT);
-        pnlInKhoBaoCaoXuatNhapTieuDe.add(lblInKhoBaoCaoXuatNhapTieuDe2);
-        pnlInKhoBaoCaoXuatNhapTieuDe.add(Box.createVerticalStrut(3));
-        pnlInKhoBaoCaoXuatNhapTieuDe.add(lblInKhoBaoCaoXuatNhapTu);
-        pnlInKhoBaoCaoXuatNhapTieuDe.add(Box.createVerticalStrut(10));
-        pnlInKhoBaoCaoXuatNhapTrangTinh.add(pnlInKhoBaoCaoXuatNhapTieuDe, BorderLayout.NORTH);
-
-        // Grouped HTML-like custom table using GridBagLayout for exact 2-row header matching reference
-        JPanel pnlInKhoBaoCaoXuatNhapThan = new JPanel(new GridBagLayout());
-        pnlInKhoBaoCaoXuatNhapThan.setOpaque(false);
-        GridBagConstraints g = new GridBagConstraints();
-        g.fill = GridBagConstraints.BOTH;
-        g.weightx = 0.0;
-
-        Font tieuDeKieuChu = new Font("Times New Roman", Font.BOLD, 11);
-        Font oKieuChu = new Font("Times New Roman", Font.PLAIN, 11);
-        Font damOKieuChu = new Font("Times New Roman", Font.BOLD, 11);
-        Color nhomMauNen = new Color(238, 241, 247);
-        Color tongMauNen = new Color(235, 243, 223);
-        Color dongChiTiet = new Color(110, 110, 110);
-
-        String[] duyNhatCacTieuDe = {"STT", "Tên thuốc", "Hàm lượng", "Hoạt chất", "Đơn vị tính", "Hạn sử dụng"};
-        for (int c = 0; c < duyNhatCacTieuDe.length; c++) {
-            g.gridx = c; g.gridy = 0; g.gridwidth = 1; g.gridheight = 2;
-            g.weightx = (c == 1) ? 1.0 : 0.0;
-            pnlInKhoBaoCaoXuatNhapThan.add(headerCell(duyNhatCacTieuDe[c], tieuDeKieuChu, dongChiTiet), g);
-        }
-        String[] nhomCacTieuDe = {"Giá", "Tồn đầu kỳ", "Nhập", "Xuất", "Tồn"};
-        String[][] phuCacTieuDe = {
-                {"Giá nhập", "Giá xuất"},
-                {"Số lượng", "Thành tiền"},
-                {"Số lượng", "Thành tiền"},
-                {"Số lượng", "Thành tiền"},
-                {"Số lượng", "Thành tiền"}
-        };
-        g.weightx = 0.0;
-        for (int i = 0; i < nhomCacTieuDe.length; i++) {
-            int col = 6 + i * 2;
-            g.gridx = col; g.gridy = 0; g.gridwidth = 2; g.gridheight = 1;
-            pnlInKhoBaoCaoXuatNhapThan.add(headerCell(nhomCacTieuDe[i], tieuDeKieuChu, dongChiTiet), g);
-            g.gridy = 1; g.gridwidth = 1;
-            g.gridx = col;
-            pnlInKhoBaoCaoXuatNhapThan.add(headerCell(phuCacTieuDe[i][0], tieuDeKieuChu, dongChiTiet), g);
-            g.gridx = col + 1;
-            pnlInKhoBaoCaoXuatNhapThan.add(headerCell(phuCacTieuDe[i][1], tieuDeKieuChu, dongChiTiet), g);
-        }
-
-        Map<String, List<XuatNhapTonPrintRow>> nhomTheo = new LinkedHashMap<>();
-        for (XuatNhapTonPrintRow r : inDuLieuThanhVien.cacDong()) {
-            nhomTheo.computeIfAbsent(r.tenNhom(), k -> new ArrayList<>()).add(r);
-        }
-
-        int dongChiSo = 2;
-        BigDecimal toanBoMoSoTien = BigDecimal.ZERO;
-        BigDecimal toanBoNhapSoTien = BigDecimal.ZERO;
-        BigDecimal toanBoHetHanSoTien = BigDecimal.ZERO;
-        BigDecimal toanBoDongSoTien = BigDecimal.ZERO;
-
-        for (var banGhi : nhomTheo.entrySet()) {
-            List<XuatNhapTonPrintRow> danhSach = banGhi.getValue();
-            BigDecimal tongTienTonDauKy = danhSach.stream().map(XuatNhapTonPrintRow::giaTriTonDauKy).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal tongTienNhapKho = danhSach.stream().map(XuatNhapTonPrintRow::giaTriNhap).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal gExp = danhSach.stream().map(XuatNhapTonPrintRow::giaTriXuat).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal tongTienTonCuoiKy = danhSach.stream().map(XuatNhapTonPrintRow::giaTriTonCuoiKy).reduce(BigDecimal.ZERO, BigDecimal::add);
-            toanBoMoSoTien = toanBoMoSoTien.add(tongTienTonDauKy);
-            toanBoNhapSoTien = toanBoNhapSoTien.add(tongTienNhapKho);
-            toanBoHetHanSoTien = toanBoHetHanSoTien.add(gExp);
-            toanBoDongSoTien = toanBoDongSoTien.add(tongTienTonCuoiKy);
-
-            // Group summary row
-            addSummaryRow(pnlInKhoBaoCaoXuatNhapThan, g, dongChiSo++, banGhi.getKey(), tongTienTonDauKy, tongTienNhapKho, gExp, tongTienTonCuoiKy, nhomMauNen, damOKieuChu, dongChiTiet);
-
-            int stt = 1;
-            for (XuatNhapTonPrintRow r : danhSach) {
-                addDataRow(pnlInKhoBaoCaoXuatNhapThan, g, dongChiSo++, stt++, r, oKieuChu, dongChiTiet);
-            }
-        }
-
-        addSummaryRow(pnlInKhoBaoCaoXuatNhapThan, g, dongChiSo++, "Tổng cộng:", toanBoMoSoTien, toanBoNhapSoTien, toanBoHetHanSoTien, toanBoDongSoTien, tongMauNen, damOKieuChu, dongChiTiet);
-
-        JPanel pnlInKhoBaoCaoXuatNhapGiuaBaoLai = new JPanel(new BorderLayout(0, 10));
-        pnlInKhoBaoCaoXuatNhapGiuaBaoLai.setOpaque(false);
-        pnlInKhoBaoCaoXuatNhapGiuaBaoLai.add(pnlInKhoBaoCaoXuatNhapThan, BorderLayout.NORTH);
-
-        BigDecimal tongLoiNhuan = toanBoHetHanSoTien.add(toanBoDongSoTien).subtract(toanBoNhapSoTien).subtract(toanBoMoSoTien);
-        JPanel pnlInKhoBaoCaoXuatNhapDongLoiNhuan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 18, 4));
-        pnlInKhoBaoCaoXuatNhapDongLoiNhuan.setOpaque(false);
-        JLabel lblInKhoBaoCaoXuatNhapTongLai = new JLabel("Tổng lãi:");
-        lblInKhoBaoCaoXuatNhapTongLai.setFont(damOKieuChu);
-        JLabel lblInKhoBaoCaoXuatNhapLoiNhuanGiaTri = new JLabel(fmt(tongLoiNhuan));
-        lblInKhoBaoCaoXuatNhapLoiNhuanGiaTri.setFont(damOKieuChu);
-        pnlInKhoBaoCaoXuatNhapDongLoiNhuan.add(lblInKhoBaoCaoXuatNhapTongLai);
-        pnlInKhoBaoCaoXuatNhapDongLoiNhuan.add(lblInKhoBaoCaoXuatNhapLoiNhuanGiaTri);
-        pnlInKhoBaoCaoXuatNhapGiuaBaoLai.add(pnlInKhoBaoCaoXuatNhapDongLoiNhuan, BorderLayout.CENTER);
-
-        pnlInKhoBaoCaoXuatNhapTrangTinh.add(pnlInKhoBaoCaoXuatNhapGiuaBaoLai, BorderLayout.CENTER);
-        pnlInKhoBaoCaoXuatNhapTrangTinh.add(vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.createReportSignaturePanel(
-                "Thủ kho / Người lập", "Trưởng khoa Dược", "Thủ trưởng đơn vị"), BorderLayout.SOUTH);
-        return pnlInKhoBaoCaoXuatNhapTrangTinh;
-    }
-
-    // Thêm tóm tắt dòng
-    private static void addSummaryRow(
-            JPanel pnlInKhoBaoCaoXuatNhapCoThe, GridBagConstraints g, int rowIdx, String label,
-            BigDecimal openAmt, BigDecimal impAmt, BigDecimal expAmt, BigDecimal closeAmt,
-            Color bg, Font font, Color line) {
-        g.gridy = rowIdx;
-        g.gridheight = 1;
-        g.gridx = 0; g.gridwidth = 6; g.weightx = 1.0;
-        pnlInKhoBaoCaoXuatNhapCoThe.add(dataCell(label, SwingConstants.LEFT, font, bg, line), g);
-        g.gridwidth = 1; g.weightx = 0.0;
-        for (int c = 6; c <= 15; c++) {
-            String vanBan = switch (c) {
-                case 9 -> dashIfZero(openAmt);
-                case 11 -> dashIfZero(impAmt);
-                case 13 -> dashIfZero(expAmt);
-                case 15 -> dashIfZero(closeAmt);
-                default -> "";
-            };
-            g.gridx = c;
-            pnlInKhoBaoCaoXuatNhapCoThe.add(dataCell(vanBan, SwingConstants.RIGHT, font, bg, line), g);
-        }
-    }
-
-    // Thêm dữ liệu dòng
-    private static void addDataRow(
-            JPanel pnlInKhoBaoCaoXuatNhapCoThe2, GridBagConstraints g, int rowIdx, int stt,
-            XuatNhapTonPrintRow r, Font font, Color line) {
-        g.gridy = rowIdx;
-        g.gridheight = 1;
-        g.gridwidth = 1;
-        Object[] vals = {
-                String.valueOf(stt), r.tenMatHang(), r.hamLuong(), r.hoatChat(), r.donVi(), r.ngayHetHan(),
-                dashIfZero(r.giaNhap()), dashIfZero(r.giaXuat()),
-                fmt(r.soLuongTonDauKy()), dashIfZero(r.giaTriTonDauKy()),
-                dashIfZero(r.soLuongNhap()), dashIfZero(r.giaTriNhap()),
-                dashIfZero(r.soLuongXuat()), dashIfZero(r.giaTriXuat()),
-                fmt(r.soLuongTonCuoiKy()), dashIfZero(r.giaTriTonCuoiKy())
-        };
-        for (int c = 0; c < vals.length; c++) {
-            g.gridx = c;
-            g.weightx = (c == 1) ? 1.0 : 0.0;
-            int canLe = (c == 0 || c == 4 || c == 5) ? SwingConstants.CENTER
-                    : (c >= 6 ? SwingConstants.RIGHT : SwingConstants.LEFT);
-            pnlInKhoBaoCaoXuatNhapCoThe2.add(dataCell(Objects.toString(vals[c], ""), canLe, font, Color.WHITE, line), g);
-        }
-    }
-
-    // Tạo tiêu đề ô
-    private static JLabel headerCell(String text, Font font, Color line) {
-        JLabel lblInKhoBaoCaoXuatNhapThongTin = new JLabel(text, SwingConstants.CENTER);
-        lblInKhoBaoCaoXuatNhapThongTin.setFont(font);
-        lblInKhoBaoCaoXuatNhapThongTin.setOpaque(true);
-        lblInKhoBaoCaoXuatNhapThongTin.setBackground(new Color(244, 246, 249));
-        lblInKhoBaoCaoXuatNhapThongTin.setBorder(BorderFactory.createCompoundBorder(new LineBorder(line), new EmptyBorder(3, 5, 3, 5)));
-        return lblInKhoBaoCaoXuatNhapThongTin;
-    }
-
-    // Xử lý dữ liệu ô
-    private static JLabel dataCell(String text, int align, Font font, Color bg, Color line) {
-        JLabel lblInKhoBaoCaoXuatNhapThongTin3 = new JLabel(text, align);
-        lblInKhoBaoCaoXuatNhapThongTin3.setFont(font);
-        lblInKhoBaoCaoXuatNhapThongTin3.setOpaque(true);
-        lblInKhoBaoCaoXuatNhapThongTin3.setBackground(bg);
-        lblInKhoBaoCaoXuatNhapThongTin3.setBorder(BorderFactory.createCompoundBorder(new LineBorder(line), new EmptyBorder(2, 5, 2, 5)));
-        return lblInKhoBaoCaoXuatNhapThongTin3;
+    private List<JPanel> buildXuatNhapTonPages() {
+        return BaoCaoKhoThuocTrangIn.cacTrang(BaoCaoKhoThuocTrangIn.xuatNhapTon(inDuLieuThanhVien),tuThanhVien,denThanhVien);
     }
 
     // Dựng trạng thái thanh
@@ -417,10 +253,18 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
         JPanel pnlInKhoBaoCaoXuatNhapBoPhanTrang = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         pnlInKhoBaoCaoXuatNhapBoPhanTrang.setOpaque(false);
         pnlInKhoBaoCaoXuatNhapBoPhanTrang.add(new JLabel("◀"));
-        JSpinner spnInKhoBaoCaoXuatNhapTuoiBenhNhan = new JSpinner(new SpinnerNumberModel(1, 1, 1, 1));
+        JSpinner spnInKhoBaoCaoXuatNhapTuoiBenhNhan = new JSpinner(new SpinnerNumberModel(1, 1, cacTrangIn.size(), 1));
         spnInKhoBaoCaoXuatNhapTuoiBenhNhan.setPreferredSize(new Dimension(42, 22));
+        spnInKhoBaoCaoXuatNhapTuoiBenhNhan.addChangeListener(event -> {
+            int index=(Integer)spnInKhoBaoCaoXuatNhapTuoiBenhNhan.getValue()-1;
+            if(khungXemTruoc!=null) {
+                var page=cacTrangIn.get(index);
+                var point=SwingUtilities.convertPoint(page,0,0,khungXemTruoc.getViewport().getView());
+                khungXemTruoc.getVerticalScrollBar().setValue(point.y);
+            }
+        });
         pnlInKhoBaoCaoXuatNhapBoPhanTrang.add(spnInKhoBaoCaoXuatNhapTuoiBenhNhan);
-        pnlInKhoBaoCaoXuatNhapBoPhanTrang.add(new JLabel("/1"));
+        pnlInKhoBaoCaoXuatNhapBoPhanTrang.add(new JLabel("/"+cacTrangIn.size()));
         pnlInKhoBaoCaoXuatNhapBoPhanTrang.add(new JLabel("▶"));
         pnlInKhoBaoCaoXuatNhapKhung.add(pnlInKhoBaoCaoXuatNhapBoPhanTrang, BorderLayout.CENTER);
 
@@ -437,7 +281,7 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
     }
 
     // In sheet
-    private void inBaoCaoXuatNhapTonThuoc() {
+    private void printBaoCaoXuatNhapTonThuoc() {
         if (GraphicsEnvironment.isHeadless()) return;
         PrinterJob congViec = PrinterJob.getPrinterJob();
         PageFormat pf = congViec.defaultPage();
@@ -446,14 +290,15 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
         giay.setImageableArea(20, 20, giay.getWidth() - 40, giay.getHeight() - 40);
         pf.setPaper(giay);
         congViec.setPrintable((graphics, pageFormat, pageIndex) -> {
-            if (pageIndex > 0) return Printable.NO_SUCH_PAGE;
+            if (pageIndex >= cacTrangIn.size()) return Printable.NO_SUCH_PAGE;
+            JPanel page = cacTrangIn.get(pageIndex);
             Graphics2D g2 = (Graphics2D) graphics;
             g2.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
             double tyLe = Math.min(
-                    pageFormat.getImageableWidth() / pnlInKhoBaoCaoXuatNhapInTrangTinh.getWidth(),
-                    pageFormat.getImageableHeight() / pnlInKhoBaoCaoXuatNhapInTrangTinh.getHeight());
+                    pageFormat.getImageableWidth() / page.getWidth(),
+                    pageFormat.getImageableHeight() / page.getHeight());
             g2.scale(tyLe, tyLe);
-            pnlInKhoBaoCaoXuatNhapInTrangTinh.printAll(g2);
+            page.printAll(g2);
             return Printable.PAGE_EXISTS;
         }, pf);
         if (congViec.printDialog()) {

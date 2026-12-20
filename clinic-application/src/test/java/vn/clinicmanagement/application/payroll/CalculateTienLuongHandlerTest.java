@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.payroll;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.payroll.calculate.CalculateTienLuongBienNhan;
 import vn.clinicmanagement.application.payroll.calculate.CalculateTienLuongCommand;
 import vn.clinicmanagement.application.payroll.calculate.CalculateTienLuongHandler;
@@ -21,19 +23,19 @@ class CalculateTienLuongHandlerTest {
     @BeforeEach
     void setUp() {
         khoLuuTruThanhVien = new TienLuongHandlerTestHoTro.InMemoryPayrollRepository();
-        boXuLyThanhVien = new CalculateTienLuongHandler(khoLuuTruThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new CalculateTienLuongHandler(khoLuuTruThanhVien));
         khoLuuTruThanhVien.cacKyThanhVien.put(8, TienLuongHandlerTestHoTro.period(8, 10, 2026, false));
     }
 
     @Test
     void calculatesAndStoresNetSalary() {
-        CalculateTienLuongCommand lenh = new CalculateTienLuongCommand(
+        CalculateTienLuongCommand lenh = PhanQuyenTestFixture.coPhien(new CalculateTienLuongCommand(
                 8, 41,
                 new BigDecimal("1000000"),
                 new BigDecimal("1.5"),
                 new BigDecimal("200000"),
                 new BigDecimal("50000"),
-                new BigDecimal("100000"));
+                new BigDecimal("100000")));
 
         KetQua<CalculateTienLuongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
@@ -49,9 +51,9 @@ class CalculateTienLuongHandlerTest {
     void rejectsCalculationWhenPeriodIsLocked() {
         khoLuuTruThanhVien.cacKyThanhVien.put(8, TienLuongHandlerTestHoTro.period(8, 10, 2026, true));
 
-        KetQua<CalculateTienLuongBienNhan> ketQua = boXuLyThanhVien.handle(new CalculateTienLuongCommand(
+        KetQua<CalculateTienLuongBienNhan> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(new CalculateTienLuongCommand(
                 8, 41, BigDecimal.ONE, BigDecimal.ONE,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)));
 
         assertTrue(ketQua.isFailure());
         assertEquals("PAYROLL_PERIOD_LOCKED", ketQua.getErrorCode().orElseThrow());
@@ -60,11 +62,11 @@ class CalculateTienLuongHandlerTest {
 
     @Test
     void rejectsMissingOrNegativeAmounts() {
-        KetQua<CalculateTienLuongBienNhan> conThieu = boXuLyThanhVien.handle(new CalculateTienLuongCommand(
-                8, 41, null, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
-        KetQua<CalculateTienLuongBienNhan> am = boXuLyThanhVien.handle(new CalculateTienLuongCommand(
+        KetQua<CalculateTienLuongBienNhan> conThieu = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(new CalculateTienLuongCommand(
+                8, 41, null, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)));
+        KetQua<CalculateTienLuongBienNhan> am = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(new CalculateTienLuongCommand(
                 8, 41, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO,
-                BigDecimal.ZERO, new BigDecimal("-1")));
+                BigDecimal.ZERO, new BigDecimal("-1"))));
 
         assertFalse(conThieu.isSuccess());
         assertEquals("INVALID_PAYROLL_AMOUNT", conThieu.getErrorCode().orElseThrow());

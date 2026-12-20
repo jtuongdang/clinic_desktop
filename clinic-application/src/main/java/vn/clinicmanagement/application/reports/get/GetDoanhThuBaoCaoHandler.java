@@ -1,13 +1,16 @@
 package vn.clinicmanagement.application.reports.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoDTO;
 import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoMatHangDTO;
-import vn.clinicmanagement.application.reports.ports.IDoanhThuBaoCaoDuLieuNguon;
+import vn.clinicmanagement.application.reports.interfaces.IThongKeBaoCaoDoanhThuRepository;
 import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuThu;
@@ -27,23 +30,22 @@ import java.util.Set;
  * Xử lý truy vấn báo cáo doanh thu tài chính phòng khám (RPT-01).
  * Thẩm quyền yêu cầu: ADMIN, DIRECTOR, ACCOUNTANT.
  */
-public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuBaoCaoQuery, DoanhThuBaoCaoDTO> {
+public final class GetDoanhThuBaoCaoHandler extends BoXuLyCoPhanQuyen implements IQueryHandler<GetDoanhThuBaoCaoQuery, DoanhThuBaoCaoDTO> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "DIRECTOR", "ACCOUNTANT");
 
-    private final IDoanhThuBaoCaoDuLieuNguon duLieuNguon;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IThongKeBaoCaoDoanhThuRepository duLieuNguon;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
 
-    public GetDoanhThuBaoCaoHandler(IDoanhThuBaoCaoDuLieuNguon dataSource, KiemToanWriteConnection auditWritePort) {
+    public GetDoanhThuBaoCaoHandler(IThongKeBaoCaoDoanhThuRepository dataSource, IKiemToanWriteRepository auditWritePort) {
         this.duLieuNguon = Objects.requireNonNull(dataSource, "dataSource");
         this.congGhiKiemToanThanhVien = auditWritePort;
     }
 
-    public GetDoanhThuBaoCaoHandler(IDoanhThuBaoCaoDuLieuNguon dataSource) {
+    public GetDoanhThuBaoCaoHandler(IThongKeBaoCaoDoanhThuRepository dataSource) {
         this(dataSource, null);
     }
 
-    public GetDoanhThuBaoCaoHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort) {
+    public GetDoanhThuBaoCaoHandler(IHoaDonRepository invoiceRepository, IKiemToanWriteRepository auditWritePort) {
         this(fromRepository(invoiceRepository), auditWritePort);
     }
 
@@ -51,18 +53,18 @@ public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuB
         this(fromRepository(invoiceRepository), null);
     }
 
-    public GetDoanhThuBaoCaoHandler(IHoaDonRepository invoiceRepository, IDoanhThuBaoCaoDuLieuNguon dataSource) {
+    public GetDoanhThuBaoCaoHandler(IHoaDonRepository invoiceRepository, IThongKeBaoCaoDoanhThuRepository dataSource) {
         this(dataSource != null ? dataSource : fromRepository(invoiceRepository), null);
     }
 
-    public GetDoanhThuBaoCaoHandler(IHoaDonRepository invoiceRepository, IDoanhThuBaoCaoDuLieuNguon dataSource, KiemToanWriteConnection auditWritePort) {
+    public GetDoanhThuBaoCaoHandler(IHoaDonRepository invoiceRepository, IThongKeBaoCaoDoanhThuRepository dataSource, IKiemToanWriteRepository auditWritePort) {
         this(dataSource != null ? dataSource : fromRepository(invoiceRepository), auditWritePort);
     }
 
-    private static IDoanhThuBaoCaoDuLieuNguon fromRepository(IHoaDonRepository invoiceRepository) {
+    private static IThongKeBaoCaoDoanhThuRepository fromRepository(IHoaDonRepository invoiceRepository) {
         Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         return (from, to, facId, deptId) -> {
-            List<HoaDon> tatCa = invoiceRepository.getAll();
+            List<HoaDon> tatCa = invoiceRepository.getTatCa();
             if (tatCa == null) return List.of();
             return tatCa.stream()
                     .filter(Objects::nonNull)
@@ -84,8 +86,10 @@ public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuB
             return KetQua.failure("QUERY_INVALID", "Truy vấn báo cáo doanh thu không được để trống.");
         }
 
-        if (!BaoCaoTruyVanHoTro.vaiTroDuocPhepThucHien(query.getEffectiveRole(), DUOC_PHEP_CAC_VAI_TRO)) {
-            BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
+        var auth = query.getAuthorizationContext();
+        var scope = phamViDuLieu(auth, "BAO_CAO", HanhDongQuyen.XEM_BAO_CAO_DOANH_THU);
+        if (scope.isEmpty() || !TinhToanVaKiemToanBaoCao.khopCoSo(query.getFacilityId(), auth)) {
+            TinhToanVaKiemToanBaoCao.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                     null, null, KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHZ_DENIED",
                     "Chỉ Quản trị viên (ADMIN), Giám đốc (DIRECTOR) hoặc Kế toán (ACCOUNTANT) mới có quyền xem báo cáo doanh thu.");
@@ -99,8 +103,10 @@ public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuB
 
         List<HoaDon> cacHoaDon;
         try {
-            cacHoaDon = duLieuNguon.layHoaDonTheoKhoangNgay(tuNgay, denNgay, query.getFacilityId(), query.getDepartmentId());
-            if (cacHoaDon == null) cacHoaDon = List.of();
+            Integer khoa = TinhToanVaKiemToanBaoCao.khoaBaoCao(scope.orElseThrow(), auth, query.getDepartmentId());
+            var rows = duLieuNguon.getHoaDonTheoKhoangNgay(tuNgay, denNgay, auth.idCoSo(), khoa);
+            cacHoaDon = rows == null ? List.of() : rows.stream().filter(Objects::nonNull)
+                    .filter(h -> h.getMaCoSo() == auth.idCoSo()).toList();
         } catch (Exception ex) {
             return KetQua.failure("DATA_FETCH_FAILED", "Không thể lấy dữ liệu hóa đơn: " + ex.getMessage());
         }
@@ -181,17 +187,17 @@ public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuB
         List<DoanhThuBaoCaoMatHangDTO> cacPhanTu = new ArrayList<>();
         cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(1, "Doanh thu dịch vụ khám bệnh", "VNĐ", soLuongTuVan,
                 tuVanDoanhThu, BigDecimal.ZERO, null, BigDecimal.ZERO, tuVanDoanhThu,
-                BaoCaoTruyVanHoTro.calcPercent(tuVanDoanhThu, tongDoanhThu), "Công khám ban đầu & chuyên khoa"));
+                TinhToanVaKiemToanBaoCao.calcPercent(tuVanDoanhThu, tongDoanhThu), "Công khám ban đầu & chuyên khoa"));
         cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(2, "Doanh thu cận lâm sàng & kỹ thuật", "VNĐ", soLuongCanLamSang,
                 canLamSangDoanhThu, BigDecimal.ZERO, null, BigDecimal.ZERO, canLamSangDoanhThu,
-                BaoCaoTruyVanHoTro.calcPercent(canLamSangDoanhThu, tongDoanhThu), "Xét nghiệm, CĐHA, TDCN"));
+                TinhToanVaKiemToanBaoCao.calcPercent(canLamSangDoanhThu, tongDoanhThu), "Xét nghiệm, CĐHA, TDCN"));
         cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(3, "Doanh thu thuốc & vật tư y tế", "VNĐ", soLuongThuoc,
                 thuocDoanhThu, BigDecimal.ZERO, null, BigDecimal.ZERO, thuocDoanhThu,
-                BaoCaoTruyVanHoTro.calcPercent(thuocDoanhThu, tongDoanhThu), "Dược phẩm bán lẻ & cấp phát ngoại trú"));
+                TinhToanVaKiemToanBaoCao.calcPercent(thuocDoanhThu, tongDoanhThu), "Dược phẩm bán lẻ & cấp phát ngoại trú"));
         if (khacDoanhThu.compareTo(BigDecimal.ZERO) > 0) {
             cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(4, "Doanh thu dịch vụ khác", "VNĐ", soLuongKhac,
                     khacDoanhThu, BigDecimal.ZERO, null, BigDecimal.ZERO, khacDoanhThu,
-                    BaoCaoTruyVanHoTro.calcPercent(khacDoanhThu, tongDoanhThu), "Dịch vụ phát sinh ngoài"));
+                    TinhToanVaKiemToanBaoCao.calcPercent(khacDoanhThu, tongDoanhThu), "Dịch vụ phát sinh ngoài"));
         }
         cacPhanTu.add(new DoanhThuBaoCaoMatHangDTO(cacPhanTu.size() + 1, "Tổng doanh thu viện phí", "VNĐ", tongCacHoaDon,
                 tongDoanhThu, BigDecimal.ZERO, null, tongBaoHiem, tongBenhNhan, 100.0, "Đã gồm BHYT chi trả và bệnh nhân chi trả"));
@@ -201,7 +207,7 @@ public final class GetDoanhThuBaoCaoHandler implements QueryHandler<GetDoanhThuB
                 khacDoanhThu, tongBaoHiem, tongBenhNhan, tongTienMat, tongChuyen, tongGiamGia, tongTamUng,
                 tongCacHoaDon, daTraCacHoaDon, cacPhanTu);
 
-        BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
+        TinhToanVaKiemToanBaoCao.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                 null, null, KiemToanKetQua.SUCCESS, null);
         return KetQua.success(dto);
     }

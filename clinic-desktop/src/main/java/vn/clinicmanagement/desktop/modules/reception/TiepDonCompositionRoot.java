@@ -2,29 +2,29 @@ package vn.clinicmanagement.desktop.modules.reception;
 
 import vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamHandler;
 
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 import vn.clinicmanagement.application.reception.search.SearchBenhNhanHandler;
-import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiRepository;
 import vn.clinicmanagement.desktop.modules.billing.VienPhiCompositionRoot;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
-import vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository;
-import vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepository;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.facility.PhongKhamRepository;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.patient.BaoHiemRepository;
-import vn.clinicmanagement.infrastructure.persistence.patient.BenhNhanCoSoRepository;
-import vn.clinicmanagement.infrastructure.persistence.patient.BenhNhanRepository;
-import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonHangDoiRepository;
-import vn.clinicmanagement.infrastructure.persistence.service.ChiDinhDichVuRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.hoadon.HoaDonRepository;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.LuotKhamRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.coso.PhongKhamRepository;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.benhnhan.BaoHiemRepository;
+import vn.clinicmanagement.infrastructure.persistence.benhnhan.BenhNhanCoSoRepository;
+import vn.clinicmanagement.infrastructure.persistence.benhnhan.BenhNhanRepository;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.hangdoi.TiepDonHangDoiRepository;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.chidinh.ChiDinhDichVuRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
 import vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository;
 
 import java.util.Objects;
@@ -37,7 +37,7 @@ public final class TiepDonCompositionRoot {
 
     private final JdbcGiaoDichQuanLy giaoDichBoQuanLy;
     private final JdbcConnectionProvider ketNoiNhaCungCapThanhVien2;
-    private final JdbcKiemToanRepository kiemToanKhoLuuTruThanhVien;
+    private final KiemToanWriteRepository kiemToanKhoLuuTruThanhVien;
     private final PhanQuyenDichVu phanQuyenDichVuThanhVien;
 
     private final RegisterBenhNhanHandler boXuLyDangKyBenhNhan;
@@ -45,21 +45,21 @@ public final class TiepDonCompositionRoot {
     private final GetTiepDonHangDoiHandler layTiepDonHangDoiBoXuLy;
     private final GetHoatDongTiepDonPhongHandler layHoatDongTiepDonCacPhongBoXuLy;
     private final IChiDinhDichVuRepository dichVuKhoLuuTruThanhVien;
-    private final TiepDonHangDoiConnection hangDoiKhoLuuTruThanhVien;
+    private final ITiepDonHangDoiRepository hangDoiKhoLuuTruThanhVien;
     private final IHoaDonRepository hoaDonKhoLuuTruThanhVien2;
     private final VienPhiCompositionRoot.Services vienPhiCacDichVu;
 
     /** Lắp ráp truy vấn phiếu với cùng quyền và bộ ghi kiểm toán của tiếp đón. */
     public vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamHandler getPrintSlipHandler() {
         return new vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamHandler(
-                new vn.clinicmanagement.infrastructure.persistence.reception.PhieuDangKyKhamRepository(ketNoiNhaCungCapThanhVien2),
+                new vn.clinicmanagement.infrastructure.persistence.tiepdon.PhieuDangKyKhamRepository(ketNoiNhaCungCapThanhVien2),
                 phanQuyenDichVuThanhVien, kiemToanKhoLuuTruThanhVien);
     }
 
     public TiepDonCompositionRoot(
             JdbcGiaoDichQuanLy transactionManager,
             JdbcConnectionProvider connectionProvider,
-            JdbcKiemToanRepository auditRepository,
+            KiemToanWriteRepository auditRepository,
             PhanQuyenDichVu authorizationService) {
         this(transactionManager, connectionProvider, auditRepository, authorizationService, null);
     }
@@ -67,7 +67,7 @@ public final class TiepDonCompositionRoot {
     public TiepDonCompositionRoot(
             JdbcGiaoDichQuanLy transactionManager,
             JdbcConnectionProvider connectionProvider,
-            JdbcKiemToanRepository auditRepository,
+            KiemToanWriteRepository auditRepository,
             PhanQuyenDichVu authorizationService,
             IChiDinhDichVuRepository serviceRepository) {
         this.giaoDichBoQuanLy = Objects.requireNonNull(transactionManager, "transactionManager");
@@ -87,7 +87,7 @@ public final class TiepDonCompositionRoot {
         this.hoaDonKhoLuuTruThanhVien2 = new HoaDonRepository(connectionProvider);
         this.vienPhiCacDichVu = VienPhiCompositionRoot.create(hoaDonKhoLuuTruThanhVien2,
                 new LuotKhamRepository(connectionProvider), auditRepository, transactionManager)
-                .withScreenRead(new vn.clinicmanagement.infrastructure.persistence.billing.VienPhiManHinhRepository(connectionProvider));
+                .withScreenRead(new vn.clinicmanagement.infrastructure.persistence.vienphi.thanhtoan.ThongTinVienPhiTheoLuotKhamRepository(connectionProvider));
 
         this.boXuLyDangKyBenhNhan = new RegisterBenhNhanHandler(
                 benhNhanKhoLuuTru, benhNhanCoSoKhoLuuTru, baoHiemKhoLuuTru, phongKhoLuuTru, hangDoiKhoLuuTru,
@@ -104,12 +104,12 @@ public final class TiepDonCompositionRoot {
         this(createBundleWithAuthz(authorizationService));
     }
 
-    public TiepDonCompositionRoot(HoatDongPhienConnection sessionPort) {
+    public TiepDonCompositionRoot(ITraCuuPhienHoatDong sessionPort) {
         this(createBundleWithSession(sessionPort));
     }
 
     public TiepDonCompositionRoot() {
-        this((HoatDongPhienConnection) null);
+        this((ITraCuuPhienHoatDong) null);
     }
 
     private TiepDonCompositionRoot(Bundle bundle) {
@@ -117,33 +117,33 @@ public final class TiepDonCompositionRoot {
     }
 
     private record Bundle(JdbcGiaoDichQuanLy tx, JdbcConnectionProvider conn,
-                          JdbcKiemToanRepository audit, PhanQuyenDichVu authz) {}
+                          KiemToanWriteRepository audit, PhanQuyenDichVu authz) {}
 
     // Tạo bundle với authz
     private static Bundle createBundleWithAuthz(PhanQuyenDichVu authorizationService) {
         JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
         JdbcConnectionProvider ketNoi = new JdbcConnectionProvider(giaoDich);
-        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(ketNoi, SqlConnection::getConnection);
+        KiemToanWriteRepository kiemToan = new KiemToanWriteRepository(ketNoi, SqlConnection::getConnection);
         return new Bundle(giaoDich, ketNoi, kiemToan,
                 authorizationService != null ? authorizationService : createDefaultAuthz(null, ketNoi));
     }
 
     // Tạo bundle với phiên làm việc
-    private static Bundle createBundleWithSession(HoatDongPhienConnection sessionPort) {
+    private static Bundle createBundleWithSession(ITraCuuPhienHoatDong sessionPort) {
         JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
         JdbcConnectionProvider ketNoi = new JdbcConnectionProvider(giaoDich);
-        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(ketNoi, SqlConnection::getConnection);
+        KiemToanWriteRepository kiemToan = new KiemToanWriteRepository(ketNoi, SqlConnection::getConnection);
         PhanQuyenDichVu authz = createDefaultAuthz(sessionPort, ketNoi);
         return new Bundle(giaoDich, ketNoi, kiemToan, authz);
     }
 
     // Tạo mặc định authz
     private static PhanQuyenDichVu createDefaultAuthz(
-            HoatDongPhienConnection sessionPort,
+            ITraCuuPhienHoatDong sessionPort,
             JdbcConnectionProvider conn) {
         NhanVienRepository cacNhanVien = new NhanVienRepository(conn);
         HeThongRepository heThong = new HeThongRepository(conn);
-        HoatDongPhienConnection cong = sessionPort != null ? sessionPort : (sessionId -> Optional.empty());
+        ITraCuuPhienHoatDong cong = sessionPort != null ? sessionPort : (sessionId -> Optional.empty());
         return new PhanQuyenDichVu(cong, cacNhanVien, heThong);
     }
 
@@ -151,7 +151,7 @@ public final class TiepDonCompositionRoot {
     public static TiepDonCompositionRoot create(
             JdbcGiaoDichQuanLy transactionManager,
             JdbcConnectionProvider connectionProvider,
-            JdbcKiemToanRepository auditRepository,
+            KiemToanWriteRepository auditRepository,
             PhanQuyenDichVu authorizationService) {
         return new TiepDonCompositionRoot(transactionManager, connectionProvider, auditRepository, authorizationService);
     }
@@ -212,7 +212,7 @@ public final class TiepDonCompositionRoot {
     }
 
     // Lấy hàng chờ khám kho dữ liệu
-    public TiepDonHangDoiConnection getQueueRepository() {
+    public ITiepDonHangDoiRepository getQueueRepository() {
         return hangDoiKhoLuuTruThanhVien;
     }
 
@@ -222,7 +222,7 @@ public final class TiepDonCompositionRoot {
     }
 
     /** Kho lượt khám trong ngày dùng để đưa hóa đơn mới vào danh sách thu ngân. */
-    public TiepDonHangDoiConnection getBillingQueueRepository() {
+    public ITiepDonHangDoiRepository getBillingQueueRepository() {
         return hangDoiKhoLuuTruThanhVien;
     }
 
@@ -247,12 +247,12 @@ public final class TiepDonCompositionRoot {
     }
 
     // Lấy kiểm toán kho dữ liệu
-    public JdbcKiemToanRepository getAuditRepository() {
+    public KiemToanWriteRepository getAuditRepository() {
         return kiemToanKhoLuuTruThanhVien;
     }
 
     // Xử lý kiểm toán kho dữ liệu
-    public JdbcKiemToanRepository auditRepository() {
+    public KiemToanWriteRepository auditRepository() {
         return kiemToanKhoLuuTruThanhVien;
     }
 

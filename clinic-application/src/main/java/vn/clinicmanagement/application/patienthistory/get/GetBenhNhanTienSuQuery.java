@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.patienthistory.get;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Query;
+import vn.clinicmanagement.application.common.interfaces.IQuery;
 import vn.clinicmanagement.domain.patient.TienSuBenh;
 
 import java.util.List;
@@ -13,5 +13,5 @@ import java.util.List;
 public record GetBenhNhanTienSuQuery(
         int idBenhNhan,
         PhanQuyenNguCanh nguCanhPhanQuyen,
-        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Query<List<TienSuBenh>> {
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements IQuery<List<TienSuBenh>> {
 }

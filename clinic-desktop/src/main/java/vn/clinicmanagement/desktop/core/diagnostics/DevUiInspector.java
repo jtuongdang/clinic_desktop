@@ -540,7 +540,7 @@ public final class DevUiInspector {
         pnlCongCuPhatTrienGiaoDienKiemTraGoc.add(pnlCongCuPhatTrienGiaoDienKiemTraThongTin, BorderLayout.NORTH);
 
         StringBuilder cacChiTiet = new StringBuilder();
-        cacChiTiet.append("=== VỊ TRÍ CHÍNH XÁC TRONG CODE (DÁN VÀO CMD+P / SHIFT+SHIFT ĐỂ NHẢY TỚI NGAY) ===\n");
+        cacChiTiet.append("VỊ TRÍ CHÍNH XÁC TRONG CODE (DÁN VÀO CMD+P / SHIFT+SHIFT ĐỂ NHẢY TỚI NGAY)\n");
         if (result.sourceMatches().isEmpty()) {
             cacChiTiet.append("  (Không tìm thấy file mã nguồn cục bộ để đọc số dòng — hãy mở file trên và Cmd+F chữ nút)\n");
         } else {
@@ -551,7 +551,7 @@ public final class DevUiInspector {
             }
         }
 
-        cacChiTiet.append("\n=== CÁC FILE MÀN HÌNH DỰ ÁN (TỪ GẦN NHẤT → NGOÀI CÙNG) ===\n");
+        cacChiTiet.append("\nCÁC FILE MÀN HÌNH DỰ ÁN (TỪ GẦN NHẤT → NGOÀI CÙNG)\n");
         if (result.appAncestors().isEmpty()) {
             cacChiTiet.append("  (Không thuộc package vn.clinicmanagement.*)\n");
         } else {
@@ -597,6 +597,9 @@ public final class DevUiInspector {
         JButton btnCongCuPhatTrienGiaoDienKiemTraDong = new JButton("Đóng");
         btnCongCuPhatTrienGiaoDienKiemTraDong.addActionListener(e -> hopThoai.dispose());
 
+        JButton xemCayXuLy = new JButton("Xem cây xử lý đến DB");
+        xemCayXuLy.addActionListener(e -> SourceFlowInspector.show(hopThoai, result));
+        pnlCongCuPhatTrienGiaoDienKiemTraHanhDong.add(xemCayXuLy);
         pnlCongCuPhatTrienGiaoDienKiemTraHanhDong.add(btnCongCuPhatTrienGiaoDienKiemTraSaoChepTepDong);
         pnlCongCuPhatTrienGiaoDienKiemTraHanhDong.add(btnCongCuPhatTrienGiaoDienKiemTraSaoChepDuongDan);
         pnlCongCuPhatTrienGiaoDienKiemTraHanhDong.add(btnCongCuPhatTrienGiaoDienKiemTraSaoChepChuNutNhan);
@@ -642,7 +645,7 @@ public final class DevUiInspector {
 
     // Ghi nhật ký đến bảng điều khiển
     private static void logToConsole(InspectionResult result) {
-        System.out.println("========== [Dev UI Inspector] ==========");
+        System.out.println("[Dev UI Inspector]");
         System.out.println("File: " + result.fileAndLine());
         if (!result.fieldName().isEmpty()) {
             System.out.println("Field: " + result.fieldName());
@@ -656,7 +659,7 @@ public final class DevUiInspector {
         } else if (!result.sourceRelativePath().isEmpty()) {
             System.out.println("Path: " + result.sourceRelativePath());
         }
-        System.out.println("========================================");
+        System.out.println("");
     }
 
     /**

@@ -45,11 +45,11 @@ class ChanDoanHinhAnhKetQuaMauTest {
         assertTrue(ChanDoanHinhAnhKetQuaMau.ketLuanMau(1).contains("Bất thường nhẹ"));
         assertTrue(ChanDoanHinhAnhKetQuaMau.ketLuanMau(2).contains("Bất thường nặng"));
         assertTrue(ChanDoanHinhAnhKetQuaMau.loiTruocKhiLuu(2,
-                ChanDoanHinhAnhKetQuaMau.moTaMau("Chụp X-Quang ngực thẳng", 2),
+                ChanDoanHinhAnhKetQuaMau.openTaMau("Chụp X-Quang ngực thẳng", 2),
                 ChanDoanHinhAnhKetQuaMau.ketLuanMau(2), List.of()).isPresent());
         assertTrue(ChanDoanHinhAnhKetQuaMau.loiTruocKhiLuu(2, "Đã nhập mô tả", "Đã nhập kết luận", List.of("Phát hiện thực tế")).isEmpty());
         assertTrue(ChanDoanHinhAnhKetQuaMau.loiTruocKhiLuu(0,
-                ChanDoanHinhAnhKetQuaMau.moTaMau("Chụp X-Quang ngực thẳng", 0),
+                ChanDoanHinhAnhKetQuaMau.openTaMau("Chụp X-Quang ngực thẳng", 0),
                 ChanDoanHinhAnhKetQuaMau.ketLuanMau(0), List.of()).isPresent());
     }
 

@@ -79,7 +79,7 @@ public class MatHang extends BaseEntity<Integer> implements IAggregateRoot {
         return new GiaMatHang(giaNhapMacDinh, giaBanMacDinh);
     }
 
-    public void capNhatGiaMacDinh(GiaMatHang gia) {
+    public void updateGiaMacDinh(GiaMatHang gia) {
         GiaMatHang hopLe = gia != null ? gia : GiaMatHang.KHONG;
         this.giaNhapMacDinh = hopLe.giaNhap();
         this.giaBanMacDinh = hopLe.giaBan();
@@ -89,7 +89,7 @@ public class MatHang extends BaseEntity<Integer> implements IAggregateRoot {
         return new NguongTonKho(tonToiThieu, tonToiDa);
     }
 
-    public void capNhatNguongTonKho(NguongTonKho nguong) {
+    public void updateNguongTonKho(NguongTonKho nguong) {
         if (nguong == null) return;
         this.tonToiThieu = nguong.tonToiThieu();
         this.tonToiDa = nguong.tonToiDa();
@@ -99,7 +99,7 @@ public class MatHang extends BaseEntity<Integer> implements IAggregateRoot {
         return new ThongTinDuocLy(hoatChat, hamLuong, dangBaoChe, quyCachDongGoi, soDangKy, hangSanXuat, nuocSanXuat);
     }
 
-    public void capNhatThongTinDuocLy(ThongTinDuocLy info) {
+    public void updateThongTinDuocLy(ThongTinDuocLy info) {
         ThongTinDuocLy hopLe = info != null ? info : ThongTinDuocLy.RONG;
         this.hoatChat = hopLe.hoatChat();
         this.hamLuong = hopLe.hamLuong();

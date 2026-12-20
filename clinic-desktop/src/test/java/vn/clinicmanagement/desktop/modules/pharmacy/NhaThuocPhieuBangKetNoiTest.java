@@ -3,6 +3,7 @@ package vn.clinicmanagement.desktop.modules.pharmacy;
 import vn.clinicmanagement.desktop.modules.pharmacy.phieu.ChiTietPhieuKhoThuocKhung;
 
 import vn.clinicmanagement.desktop.modules.pharmacy.phieu.DanhSachPhieuKhoThuocKhung;
+import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocPhuThanhCongCu;
 
 import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.CayDanhMucKhoThuoc.CategoryFilter;
 
@@ -23,6 +24,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("PharmacyTicketTable & Integration Wiring Tests (HD-INTEG-02)")
 class NhaThuocPhieuBangKetNoiTest {
+
+    @Test
+    @DisplayName("Pharmacy ticket search defaults to the last 30 calendar days")
+    void ticketSearchDefaultsToRecentHistory() {
+        var toolbar = new NhaThuocPhuThanhCongCu();
+        var formatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+
+        assertEquals("00:00 " + java.time.LocalDate.now().minusDays(29).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                toolbar.getTxtFromDate().getText());
+        assertEquals("23:59 " + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                toolbar.getTxtToDate().getText());
+        assertDoesNotThrow(() -> java.time.LocalDateTime.parse(toolbar.getTxtFromDate().getText(), formatter));
+    }
 
     @Test
     @DisplayName("PharmacyTicketTablePanel initializes cleanly with default and injected services")
@@ -52,22 +66,22 @@ class NhaThuocPhieuBangKetNoiTest {
         dt.setMaLuotKham(100);
         dt.setMaBacSi(1);
         dt.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
-        cacDichVuTuyChinh.prescriptionRepository().add(dt);
+        cacDichVuTuyChinh.prescriptionRepository().them(dt);
 
         DanhSachPhieuKhoThuocKhung bangDieuKhien = new DanhSachPhieuKhoThuocKhung(cacDichVuTuyChinh);
         CayDanhMucKhoThuoc bangDieuKhienCay = new CayDanhMucKhoThuoc();
         bangDieuKhien.setCategoryTreePanel(bangDieuKhienCay);
 
-        assertDoesNotThrow(() -> bangDieuKhien.loadData());
+        assertDoesNotThrow(() -> bangDieuKhien.loadNhaThuocDanhSachPhieu());
 
         // Kiểm tra chức năng lọc.
-        assertDoesNotThrow(() -> bangDieuKhien.applyFilter(new CategoryFilter(null, CategoryFilter.NHAP_KHO)));
+        assertDoesNotThrow(() -> bangDieuKhien.locNhaThuocDanhSachPhieuTheoBoLoc(new CategoryFilter(null, CategoryFilter.NHAP_KHO)));
         assertEquals(CategoryFilter.NHAP_KHO, bangDieuKhien.getCurrentFilter().ticketType());
 
-        assertDoesNotThrow(() -> bangDieuKhien.applyFilter(new CategoryFilter(null, CategoryFilter.DON_THUOC)));
+        assertDoesNotThrow(() -> bangDieuKhien.locNhaThuocDanhSachPhieuTheoBoLoc(new CategoryFilter(null, CategoryFilter.DON_THUOC)));
         assertEquals(CategoryFilter.DON_THUOC, bangDieuKhien.getCurrentFilter().ticketType());
 
-        assertDoesNotThrow(() -> bangDieuKhien.applyFilter(new CategoryFilter(null, CategoryFilter.TAT_CA_THANH_VIEN)));
+        assertDoesNotThrow(() -> bangDieuKhien.locNhaThuocDanhSachPhieuTheoBoLoc(new CategoryFilter(null, CategoryFilter.TAT_CA_THANH_VIEN)));
         assertEquals(CategoryFilter.TAT_CA_THANH_VIEN, bangDieuKhien.getCurrentFilter().ticketType());
     }
 

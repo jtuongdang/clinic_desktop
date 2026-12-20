@@ -3,7 +3,7 @@ package vn.clinicmanagement.application.auth.complete;
 import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.util.UUID;
 
@@ -15,7 +15,7 @@ public record CompleteDangNhapPhienCommand(
         DaXacThucNguoiDung.RoleChoice vaiTroDuocChon,
         DaXacThucNguoiDung.WorkScopeChoice phamViLamViecDuocChon,
         String idMayTram,
-        UUID maTuongQuan) implements Command<DaHoanTatDangNhapPhien> {
+        UUID maTuongQuan) implements ICommand<DaHoanTatDangNhapPhien> {
 
     public CompleteDangNhapPhienCommand(
             DaXacThucNguoiDung authenticatedUser,

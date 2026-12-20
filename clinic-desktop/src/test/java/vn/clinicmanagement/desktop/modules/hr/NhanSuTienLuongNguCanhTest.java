@@ -1,15 +1,19 @@
 package vn.clinicmanagement.desktop.modules.hr;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
+
 import vn.clinicmanagement.application.payroll.dto.KyLuongChotKiemTra;
 import vn.clinicmanagement.application.payroll.period.GhiKyLuongHandler;
-import vn.clinicmanagement.application.payroll.ports.GhiKyLuongRepository;
+import vn.clinicmanagement.application.payroll.interfaces.IQuanLyKyLuongRepository;
 
 import org.junit.jupiter.api.*;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.*;
-import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
-import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.*;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLuongRepository.*;
 import vn.clinicmanagement.desktop.core.session.*;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.hr.components.KyLuongVaBangLuongKhung;
@@ -26,6 +30,7 @@ import java.util.concurrent.atomic.*;
 import java.util.function.BooleanSupplier;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class NhanSuTienLuongNguCanhTest {
     private final Map<Integer,Boolean> daDongThanhVien=new ConcurrentHashMap<>();
     private final AtomicReference<YearMonth> daTinhThanhVien=new AtomicReference<>();
@@ -34,16 +39,16 @@ class NhanSuTienLuongNguCanhTest {
     private final AtomicBoolean choPhepGhi=new AtomicBoolean(true);
     private JComboBox<PayrollPeriodOption> hopChon;
     private KyLuongVaBangLuongKhung bangDieuKhienThanhVien;
-    private NhanSuReadPort docThanhVien;
+    private INhanSuRepository docThanhVien;
     private volatile CountDownLatch khoiCu, cuDaNhap, dongDaNhap, giaiPhongDong;
     private final AtomicBoolean conThieuCacNhanVien = new AtomicBoolean();
 
     @BeforeEach void setUp() throws Exception {
         PhienThuNganKiemThu.login("ADMIN");daDongThanhVien.put(12,false);daDongThanhVien.put(10,false);
-        docThanhVien=proxy(NhanSuReadPort.class,(name,args)-> switch(name) {
-            case "hasPermission" -> "IN_XUAT".equals(args[2]) || choPhepGhi.get();
-            case "listPayrollPeriodSummaries" -> List.of(summary(12),summary(10));
-            case "listPayroll" -> {
+        docThanhVien=proxy(INhanSuRepository.class,(name,args)-> switch(name) {
+            case "hasQuyenTrenChucNang" -> "IN".equals(args[2]) || choPhepGhi.get();
+            case "getTongHopCacKyLuong" -> List.of(summary(12),summary(10));
+            case "getBangLuongTheoKy" -> {
                 int id=(int)args[0];
                 if(id==10 && khoiCu!=null){cuDaNhap.countDown();khoiCu.await(3,TimeUnit.SECONDS);}
                 yield List.of(row(id));
@@ -53,28 +58,27 @@ class NhanSuTienLuongNguCanhTest {
         NhanVien nhanVien=new NhanVien();nhanVien.setId(1);
         VaiTro vaiTro=new VaiTro();vaiTro.setId(1);vaiTro.setTenVaiTro("ADMIN");
         INhanVienRepository cacNhanVien=proxy(INhanVienRepository.class,(name,args)->switch(name){
-            case "getById" -> Optional.of(nhanVien);
-            case "getAssignedRoles" -> List.of(vaiTro);
-            case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(1,"Cơ sở",1,"Khoa"));
+            case "findTheoId" -> Optional.of(nhanVien);
+            case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+            case "getPhamViLamViecDaPhanCong" -> List.of(new NhanVienWorkPhamVi(1,"Cơ sở",1,"Khoa"));
             default -> throw new UnsupportedOperationException(name);
         });
-        var phanQuyen=new PhanQuyenDichVu(KhamBenhPhienNguCanh::findActiveSession,cacNhanVien,
-                proxy(IHeThongRepository.class,(name,args)->List.of()));
-        GhiKyLuongRepository khoLuuTru=new GhiKyLuongRepository(){
-            public KetQua<Integer> create(YearMonth month,int actor){return KetQua.failure("PAYROLL_PERIOD_EXISTS","Đã tồn tại");}
-            public KetQua<Integer> calculate(YearMonth month,int actor){daTinhThanhVien.set(month);return KetQua.success(month.getMonthValue());}
-            public KetQua<KyLuongChotKiemTra> inspectClosing(int id){
+        var phanQuyen=PhanQuyenDesktopFixture.dichVu();
+        IQuanLyKyLuongRepository khoLuuTru=new IQuanLyKyLuongRepository(){
+            public KetQua<Integer> createKyLuong(YearMonth month,int actor){return KetQua.failure("PAYROLL_PERIOD_EXISTS","Đã tồn tại");}
+            public KetQua<Integer> calculateKyLuong(YearMonth month,int actor){daTinhThanhVien.set(month);return KetQua.success(month.getMonthValue());}
+            public KetQua<KyLuongChotKiemTra> checkDieuKienChotLuong(int id){
                 if(dongDaNhap!=null){dongDaNhap.countDown();try{giaiPhongDong.await(3,TimeUnit.SECONDS);}catch(InterruptedException ex){throw new RuntimeException(ex);}}
                 return KetQua.success(new KyLuongChotKiemTra(id,"Kỳ "+id,LocalDate.of(2026,id,1),LocalDate.of(2026,id,1).withDayOfMonth(28),1,conThieuCacNhanVien.get()?2:1,
                     conThieuCacNhanVien.get()?List.of(new KyLuongChotKiemTra.MissingEmployee(2,"NV2","Nhân viên thiếu")):List.of(),BigDecimal.TEN,"token:"+id));
             }
-            public KetQua<Integer> closeConfirmed(int id,String token,int actor){assertEquals("token:"+id,token);return setClosed(id,true,actor);}
-            public KetQua<Integer> setClosed(int id,boolean value,int actor){daDoiKy.set(id);daDongThanhVien.put(id,value);return KetQua.success(id);}
-            public KetQua<Integer> adjust(int id,BigDecimal a,BigDecimal c,BigDecimal d,int actor){return KetQua.success(id);}
+            public KetQua<Integer> closeKyLuongDaXacNhan(int id,String token,int actor){assertEquals("token:"+id,token);return updateTrangThaiKhoaKyLuong(id,true,actor);}
+            public KetQua<Integer> updateTrangThaiKhoaKyLuong(int id,boolean value,int actor){daDoiKy.set(id);daDongThanhVien.put(id,value);return KetQua.success(id);}
+            public KetQua<Integer> adjustDongLuong(int id,BigDecimal a,BigDecimal c,BigDecimal d,int actor){return KetQua.success(id);}
         };
-        var boXuLy=new GhiKyLuongHandler(khoLuuTru,phanQuyen,proxy(KiemToanWriteConnection.class,(name,args)->null),
-                new TransactionBoundary(){public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> op){return op.get();}});
-        SwingUtilities.invokeAndWait(()->{hopChon=new JComboBox<>();bangDieuKhienThanhVien=new KyLuongVaBangLuongKhung(docThanhVien,boXuLy,hopChon,trangThaiThanhVien2::set,null,null,null);bangDieuKhienThanhVien.loadPayrollPeriods("");});
+        var boXuLy=new GhiKyLuongHandler(khoLuuTru,phanQuyen,proxy(IKiemToanWriteRepository.class,(name,args)->null),
+                new ITransactionBoundary(){public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> op){return op.get();}});
+        SwingUtilities.invokeAndWait(()->{hopChon=new JComboBox<>();bangDieuKhienThanhVien=new KyLuongVaBangLuongKhung(docThanhVien,boXuLy,hopChon,trangThaiThanhVien2::set,null,null,null);bangDieuKhienThanhVien.loadNhanSuKyLuongDanhSachKyLuong("");});
         ready(()->bangDieuKhienThanhVien.getTblPayrollPeriods().getRowCount()==2 && bangDieuKhienThanhVien.getTblPayroll().getRowCount()==1);
     }
     @AfterEach void logout(){if(khoiCu!=null)khoiCu.countDown();if(giaiPhongDong!=null)giaiPhongDong.countDown();NguoiDungPhien.getInstance().clearSession();}
@@ -93,33 +97,33 @@ class NhanSuTienLuongNguCanhTest {
         });
     }
     @Test void recalculationUsesSelectedPeriodAndRejectsAnUnrelatedMonth()throws Exception{
-        chooseOctober();SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::openSelectedPayrollPeriodDetail);
+        chooseOctober();SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::openNhanSuKyLuongChiTietKyDangChon);
         ready(()->bangDieuKhienThanhVien.getTblPayroll().getRowCount()==1);
-        SwingUtilities.invokeAndWait(()->{bangDieuKhienThanhVien.calculatePayroll(12,2026);assertNull(daTinhThanhVien.get());bangDieuKhienThanhVien.recalculateSelectedPeriod();});
+        SwingUtilities.invokeAndWait(()->{bangDieuKhienThanhVien.calculateNhanSuKyLuongDangChon(12,2026);assertNull(daTinhThanhVien.get());bangDieuKhienThanhVien.recalculateNhanSuKyLuongDangChon();});
         ready(()->YearMonth.of(2026,10).equals(daTinhThanhVien.get()));
     }
     @Test void returningToOverviewOrChangingPeriodCannotReuseHiddenEmployeeSelection()throws Exception{
-        chooseOctober();SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::openSelectedPayrollPeriodDetail);ready(()->bangDieuKhienThanhVien.getTblPayroll().getRowCount()==1);
-        SwingUtilities.invokeAndWait(()->{bangDieuKhienThanhVien.getTblPayroll().setRowSelectionInterval(0,0);assertNotNull(bangDieuKhienThanhVien.selectedPayrollRow());bangDieuKhienThanhVien.showPayrollPeriodsOverview("");assertNull(bangDieuKhienThanhVien.selectedPayrollRow());assertFalse(menu().contains("Xem / In Phiếu Lương Cá Nhân"));hopChon.setSelectedIndex(0);assertNull(bangDieuKhienThanhVien.selectedPayrollRow());});
+        chooseOctober();SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::openNhanSuKyLuongChiTietKyDangChon);ready(()->bangDieuKhienThanhVien.getTblPayroll().getRowCount()==1);
+        SwingUtilities.invokeAndWait(()->{bangDieuKhienThanhVien.getTblPayroll().setRowSelectionInterval(0,0);assertNotNull(bangDieuKhienThanhVien.selectedPayrollRow());bangDieuKhienThanhVien.hienThiNhanSuTongQuanKyLuong("");assertNull(bangDieuKhienThanhVien.selectedPayrollRow());assertFalse(menu().contains("Xem / In Phiếu Lương Cá Nhân"));hopChon.setSelectedIndex(0);assertNull(bangDieuKhienThanhVien.selectedPayrollRow());});
     }
     @Test void closingUsesSameSelectedPeriodAndShowsOnlyReopenAfterRefresh()throws Exception{
-        chooseOctober();SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::lockPayroll);ready(()->daDoiKy.get()==10 && bangDieuKhienThanhVien.resolveTargetPeriod().daChot());
+        chooseOctober();SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::closeNhanSuKyLuongDangChon);ready(()->daDoiKy.get()==10 && bangDieuKhienThanhVien.resolveTargetPeriod().daChot());
         SwingUtilities.invokeAndWait(()->{assertTrue(menu().contains("Mở Khóa Kỳ Đang Chọn"));assertFalse(menu().contains("Chốt Kỳ Đang Chọn"));});
     }
     @Test void missingEmployeesBlockClosingAndExplainNextAction()throws Exception{
-        conThieuCacNhanVien.set(true);SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::lockPayroll);
+        conThieuCacNhanVien.set(true);SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::closeNhanSuKyLuongDangChon);
         ready(()->trangThaiThanhVien2.get()!=null && trangThaiThanhVien2.get().contains("nhân viên chưa có dòng lương"));
         assertEquals(0,daDoiKy.get());assertTrue(trangThaiThanhVien2.get().contains("tính lại"));
     }
     @Test void changingPeriodWhileCheckingCannotCloseOldOrNewPeriod()throws Exception{
         chooseOctober();dongDaNhap=new CountDownLatch(1);giaiPhongDong=new CountDownLatch(1);
-        SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::lockPayroll);assertTrue(dongDaNhap.await(2,TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::closeNhanSuKyLuongDangChon);assertTrue(dongDaNhap.await(2,TimeUnit.SECONDS));
         SwingUtilities.invokeAndWait(()->hopChon.setSelectedIndex(0));giaiPhongDong.countDown();
         ready(()->bangDieuKhienThanhVien.buildPayrollMenu(true).getComponentCount()>0);
         assertEquals(0,daDoiKy.get());
     }
     @Test void menuHidesWritesWithoutPermissionAndWhenOutsidePayroll()throws Exception{
-        SwingUtilities.invokeAndWait(()->{choPhepGhi.set(false);assertFalse(menu().contains("Tạo Kỳ Lương Mới"));assertFalse(menu().contains("Chốt Kỳ Đang Chọn"));assertTrue(menu().contains("In Bảng Lương Toàn Kỳ"));assertEquals(0,bangDieuKhienThanhVien.buildPayrollMenu(false).getComponentCount());});
+        SwingUtilities.invokeAndWait(()->{choPhepGhi.set(false);PhanQuyenDesktopFixture.datQuyen("ADMIN","NHAN_SU",vn.clinicmanagement.domain.common.enums.HanhDongQuyen.QUAN_LY_LUONG,false);PhanQuyenDesktopFixture.datQuyen("ADMIN","NHAN_SU",vn.clinicmanagement.domain.common.enums.HanhDongQuyen.CHOT_KY_LUONG,false);assertFalse(menu().contains("Tạo Kỳ Lương Mới"));assertFalse(menu().contains("Chốt Kỳ Đang Chọn"));assertTrue(menu().contains("In Bảng Lương Toàn Kỳ"));assertEquals(0,bangDieuKhienThanhVien.buildPayrollMenu(false).getComponentCount());});
     }
     @Test void oldPeriodResponseCannotReplaceNewSelection()throws Exception{
         cuDaNhap=new CountDownLatch(1);khoiCu=new CountDownLatch(1);

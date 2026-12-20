@@ -10,10 +10,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class GetNhanVienHandlerTest extends NhanSuHandlerTestHoTro {
     @Test
     void returnsOnlyEmployeesMatchingRequestedStatus() {
-        cacNhanVienThanhVien.add(employee(1, "NV-1", "active", true));
-        cacNhanVienThanhVien.add(employee(2, "NV-2", "inactive", false));
-        cacNhanVienThanhVien.add(employee(3, "NV-3", "deleted", true));
-        cacNhanVienThanhVien.getById(3).orElseThrow().setDeleted(true);
+        cacNhanVienThanhVien.them(employee(1, "NV-1", "active", true));
+        cacNhanVienThanhVien.them(employee(2, "NV-2", "inactive", false));
+        cacNhanVienThanhVien.them(employee(3, "NV-3", "deleted", true));
+        cacNhanVienThanhVien.findTheoId(3).orElseThrow().setDeleted(true);
 
         var ketQua = new GetNhanVienHandler(cacNhanVienThanhVien).handle(new GetNhanVienQuery(false));
 
@@ -24,8 +24,8 @@ class GetNhanVienHandlerTest extends NhanSuHandlerTestHoTro {
 
     @Test
     void nullStatusReturnsAllNonDeletedEmployees() {
-        cacNhanVienThanhVien.add(employee(1, "NV-1", "active", true));
-        cacNhanVienThanhVien.add(employee(2, "NV-2", "inactive", false));
+        cacNhanVienThanhVien.them(employee(1, "NV-1", "active", true));
+        cacNhanVienThanhVien.them(employee(2, "NV-2", "inactive", false));
 
         var ketQua = new GetNhanVienHandler(cacNhanVienThanhVien).handle(new GetNhanVienQuery(null));
 

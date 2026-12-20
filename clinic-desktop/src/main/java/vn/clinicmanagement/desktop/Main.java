@@ -4,7 +4,7 @@ import vn.clinicmanagement.desktop.modules.auth.DangNhapBieuMau;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.diagnostics.DevUiInspector;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuDiCuChay;
+import vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay;
 
 import javax.swing.*;
 import java.lang.reflect.InvocationTargetException;

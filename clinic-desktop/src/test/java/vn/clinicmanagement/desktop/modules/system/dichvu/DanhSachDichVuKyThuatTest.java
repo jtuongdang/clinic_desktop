@@ -16,6 +16,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class DanhSachDichVuKyThuatTest {
     @TempDir Path thuMucThanhVien;
     @Test void systemOpensServiceScreenByItemNameAfterFiltering()throws Exception {
@@ -25,7 +26,7 @@ class DanhSachDichVuKyThuatTest {
             cha.getSearchField().setText("Dịch Vụ Kỹ Thuật");assertEquals(1,cha.getTable().getRowCount());
             cha.getTable().setRowSelectionInterval(0,0);
             cha.getTable().getActionMap().get("openManagementItem").actionPerformed(new ActionEvent(cha,0,"open"));
-            assertEquals(1,cacLanGoi.get());assertFalse(cha.openManagementItem("Mục Không Tồn Tại"));
+            assertEquals(1,cacLanGoi.get());assertFalse(cha.openHeThongMucQuanLy("Mục Không Tồn Tại"));
         });
     }
     @Test void keepsReferenceProportionsAndSevenReadableHeaders()throws Exception {
@@ -34,13 +35,13 @@ class DanhSachDichVuKyThuatTest {
             var ui=bangDieuKhien.getCatalogUi();
             for(int[]kichThuoc:new int[][]{{1586,960},{1366,720},{1440,824}}){
                 bangDieuKhien.setSize(kichThuoc[0],kichThuoc[1]);layout(bangDieuKhien);double tyLe=kichThuoc[0]/1586.0;
-                assertEquals(312*tyLe,ui.tachThanhVien.getDividerLocation(),2);assertEquals(80*tyLe,ui.thanhCongCuThanhVien.getHeight(),2);
-                assertEquals(7,ui.bangThanhVien.getColumnCount());assertEquals("Giá Viện Phí",ui.bangThanhVien.getColumnName(5));
-                assertTrue(ui.luuThanhVien.getX()+ui.luuThanhVien.getWidth()<=ui.thanhCongCuThanhVien.getWidth());assertTrue(ui.tuKhoaThanhVien.getWidth()>700);
+                assertEquals(312*tyLe,ui.splHeThongDichVuDanhMucTach.getDividerLocation(),2);assertEquals(80*tyLe,ui.pnlHeThongDichVuDanhMucCongCu.getHeight(),2);
+                assertEquals(7,ui.tblHeThongDichVuDanhMuc.getColumnCount());assertEquals("Giá Viện Phí",ui.tblHeThongDichVuDanhMuc.getColumnName(5));
+                assertTrue(ui.btnHeThongDichVuDanhMucLuuThuTu.getX()+ui.btnHeThongDichVuDanhMucLuuThuTu.getWidth()<=ui.pnlHeThongDichVuDanhMucCongCu.getWidth());assertTrue(ui.txtHeThongDichVuDanhMucTuKhoa.getWidth()>700);
                 for(int c=0;c<7;c++){
-                    var boVe=ui.bangThanhVien.getTableHeader().getDefaultRenderer();
-                    var nhan=(JLabel)boVe.getTableCellRendererComponent(ui.bangThanhVien,ui.bangThanhVien.getColumnName(c),false,false,0,c);
-                    assertTrue(nhan.getFontMetrics(nhan.getFont()).stringWidth(nhan.getText())<=ui.bangThanhVien.getColumnModel().getColumn(c).getWidth()-6,"Header clipped: "+nhan.getText());
+                    var boVe=ui.tblHeThongDichVuDanhMuc.getTableHeader().getDefaultRenderer();
+                    var nhan=(JLabel)boVe.getTableCellRendererComponent(ui.tblHeThongDichVuDanhMuc,ui.tblHeThongDichVuDanhMuc.getColumnName(c),false,false,0,c);
+                    assertTrue(nhan.getFontMetrics(nhan.getFont()).stringWidth(nhan.getText())<=ui.tblHeThongDichVuDanhMuc.getColumnModel().getColumn(c).getWidth()-6,"Header clipped: "+nhan.getText());
                 }
             }
         });
@@ -73,7 +74,7 @@ class DanhSachDichVuKyThuatTest {
             bangDieuKhien.getCatalogModel().addTableModelListener(e->{if(bangDieuKhien.getCatalogModel().entries().size()==1)daTai.countDown();else if(lanGoi.get()>1)cleared.countDown();});bangDieuKhien.refreshData();
         });
         assertTrue(daTai.await(4,TimeUnit.SECONDS));
-        SwingUtilities.invokeAndWait(()->{assertTrue(bangDieuKhien.getCatalogUi().cayThanhVien.getModel().getRoot().toString().contains("(1)"));bangDieuKhien.refreshData();});
+        SwingUtilities.invokeAndWait(()->{assertTrue(bangDieuKhien.getCatalogUi().treHeThongDichVuDanhMuc.getModel().getRoot().toString().contains("(1)"));bangDieuKhien.refreshData();});
         assertTrue(cleared.await(4,TimeUnit.SECONDS));SwingUtilities.invokeAndWait(()->assertEquals(0,bangDieuKhien.getCatalogModel().entries().size()));
     }
     private static DichVuHang item(int id,String code,String group,String name){return new DichVuHang(id,code,"23.1494",name,"Lần",new BigDecimal("21500"),new BigDecimal("21200"),new BigDecimal("25000"),"Xét nghiệm",group);}

@@ -6,7 +6,7 @@ import java.io.Serializable;
 public record ThongTinHoaDonDienTu(String soHoaDonDienTu, String maTraCuuHddt) implements Serializable {
     public static final ThongTinHoaDonDienTu RONG = new ThongTinHoaDonDienTu(null, null);
 
-    public boolean daPhatHanh() {
+    public boolean isDaPhatHanh() {
         return soHoaDonDienTu != null && !soHoaDonDienTu.isBlank();
     }
 }

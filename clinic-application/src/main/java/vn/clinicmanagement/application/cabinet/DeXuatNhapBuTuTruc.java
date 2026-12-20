@@ -1,6 +1,6 @@
 package vn.clinicmanagement.application.cabinet;
 
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.*;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.*;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

@@ -6,17 +6,17 @@ import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.LoaiTienSu;
 import vn.clinicmanagement.domain.patient.BenhNhan;
@@ -31,17 +31,17 @@ import java.util.Optional;
 /**
  * Luồng tạo/cập nhật có ghi kiểm toán, giới hạn đúng phạm vi phiên và các nhóm tiền sử bệnh đã được phê duyệt.
  */
-public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhNhanTienSuCommand, BenhNhanTienSuBienNhan> {
+public final class SaveBenhNhanTienSuHandler implements ICommandHandler<SaveBenhNhanTienSuCommand, BenhNhanTienSuBienNhan> {
     private static final String THONG_BAO_LOI = "Không thể lưu tiền sử bệnh lúc này.";
     private final ITienSuBenhRepository cacLichSuThanhVien;
     private final IBenhNhanRepository cacBenhNhanThanhVien;
     private final PhanQuyenDichVu phanQuyenThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
     public SaveBenhNhanTienSuHandler(ITienSuBenhRepository histories, IBenhNhanRepository patients,
-                                     PhanQuyenDichVu authorization, TransactionBoundary transactions,
-                                     KiemToanWriteConnection audit) {
+                                     PhanQuyenDichVu authorization, ITransactionBoundary transactions,
+                                     IKiemToanWriteRepository audit) {
         this.cacLichSuThanhVien = histories;
         this.cacBenhNhanThanhVien = patients;
         this.phanQuyenThanhVien = authorization;
@@ -55,37 +55,43 @@ public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhN
         if (khongHopLe != null) return khongHopLe;
         PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
         KiemToanTacNhanNguCanh nguoiThucHien = command.nguCanhTacNhanKiemToan();
+        boolean tao = command.idTienSu() == null;
+        HanhDongQuyen hanhDong = tao ? HanhDongQuyen.TAO : HanhDongQuyen.SUA;
         if (cacLichSuThanhVien == null || cacBenhNhanThanhVien == null || phanQuyenThanhVien == null || quanLyGiaoDichThanhVien == null || kiemToanThanhVien == null
                 || !isClinicalRole(nguCanh) || !sameActor(nguCanh, nguoiThucHien)) return denied();
         try {
-            PhanQuyenQuyetDinh quyetDinh = phanQuyenThanhVien.evaluate(new PhanQuyenYeuCau(
-                    nguCanh, "PATIENT", HanhDongQuyen.XEM, nguCanh.idCoSo(), nguCanh.idKhoa()));
-            if (quyetDinh == null || !quyetDinh.duocPhep()) return denied();
+            if (phanQuyenThanhVien.getPhamViDuLieu(nguCanh, "TIEN_SU_BENH", hanhDong).isEmpty()) return denied();
         } catch (RuntimeException ignored) {
             return denied();
         }
 
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
             try {
-                Optional<BenhNhan> benhNhan = cacBenhNhanThanhVien.getByIdInScope(
-                        command.idBenhNhan(), nguCanh.idCoSo(), nguCanh.idKhoa());
+                boolean toanCoSo = phanQuyenThanhVien.getPhamViDuLieu(nguCanh, "TIEN_SU_BENH", hanhDong)
+                        .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isPresent();
+                if (phanQuyenThanhVien.getPhamViDuLieu(nguCanh, "TIEN_SU_BENH", hanhDong)
+                        .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.PHAN_CONG::equals).isPresent()
+                        && !cacBenhNhanThanhVien.isBenhNhanCuaBacSi(command.idBenhNhan(), nguCanh.idCoSo(), nguCanh.idNhanVien())) return denied();
+                Optional<BenhNhan> benhNhan = toanCoSo
+                        ? cacBenhNhanThanhVien.findTheoIdTrongCoSo(command.idBenhNhan(), nguCanh.idCoSo())
+                        : cacBenhNhanThanhVien.findTheoIdTrongPhamVi(command.idBenhNhan(), nguCanh.idCoSo(), nguCanh.idKhoa());
                 if (benhNhan == null || benhNhan.isEmpty() || benhNhan.get().isDeleted()
                         || benhNhan.get().getId() == null || benhNhan.get().getId() != command.idBenhNhan()) return denied();
                 TienSuBenh lichSu;
-                boolean tao = command.idTienSu() == null;
                 if (tao) {
                     lichSu = new TienSuBenh();
                     lichSu.setMaBenhNhan(command.idBenhNhan());
                     lichSu.setCreatedBy(nguCanh.idNhanVien());
                     lichSu.setOwnershipScope(nguCanh.idCoSo(), nguCanh.idKhoa());
                 } else {
-                    Optional<TienSuBenh> existing = cacLichSuThanhVien.getActiveByIdPatientAndScope(
-                            command.idTienSu(), command.idBenhNhan(), nguCanh.idCoSo(), nguCanh.idKhoa());
+                    Optional<TienSuBenh> existing = cacLichSuThanhVien.findTienSuHieuLucTheoIdTrongPhamVi(
+                            command.idTienSu(), command.idBenhNhan(), nguCanh.idCoSo(), toanCoSo ? 0 : nguCanh.idKhoa());
                     if (existing == null || existing.isEmpty()) return denied();
                     lichSu = existing.get();
                     if (!Objects.equals(lichSu.getId(), command.idTienSu())
                             || lichSu.getMaBenhNhan() != command.idBenhNhan() || lichSu.isDeleted()
-                            || !lichSu.hasExactOwnershipScope(nguCanh.idCoSo(), nguCanh.idKhoa())
+                            || !(toanCoSo ? Objects.equals(lichSu.getMaCoSo(), nguCanh.idCoSo())
+                                    : lichSu.hasExactOwnershipScope(nguCanh.idCoSo(), nguCanh.idKhoa()))
                             || lichSu.getVersion() == null || !lichSu.getVersion().equals(command.phienBanDuKien())) {
                         return denied();
                     }
@@ -93,11 +99,11 @@ public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhN
                 }
                 lichSu.setLoaiTienSu(command.phanLoai());
                 lichSu.setMoTa(command.moTa().trim());
-                if (tao) cacLichSuThanhVien.add(lichSu);
-                else if (!cacLichSuThanhVien.update(lichSu, command.phienBanDuKien())) {
+                if (tao) cacLichSuThanhVien.them(lichSu);
+                else if (!cacLichSuThanhVien.capNhat(lichSu, command.phienBanDuKien())) {
                     return KetQua.failure("PATIENT_HISTORY_CONFLICT", "Tiền sử đã thay đổi hoặc không còn khả dụng.");
                 }
-                HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, nguoiThucHien,
+                GhiNhatKyKiemToan.appendSuccess(kiemToanThanhVien, nguoiThucHien,
                         KiemToanHanhDongMa.PATIENT_UPDATED, KiemToanTaiNguyenLoai.PATIENT, command.idBenhNhan());
                 return KetQua.success(new BenhNhanTienSuBienNhan(command.idBenhNhan(), lichSu.getId(),
                         lichSu.getVersion() == null ? 0L : lichSu.getVersion()));
@@ -130,11 +136,11 @@ public final class SaveBenhNhanTienSuHandler implements CommandHandler<SaveBenhN
     }
 
     private static boolean isClinicalRole(PhanQuyenNguCanh context) {
-        return context != null && context.isValid() && ("DOCTOR".equals(context.maVaiTro()) || "ADMIN".equals(context.maVaiTro()));
+        return context != null && context.isValid();
     }
 
     private static boolean sameActor(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.isSameActor(context, actor);
+        return KiemTraQuyen.isSameActor(context, actor);
     }
 
     private static KetQua<BenhNhanTienSuBienNhan> denied() {

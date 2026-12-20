@@ -142,6 +142,6 @@ public final class UngDungPhongChu {
             }
         }
         UIManager.put("defaultFont", new FontUIResource(THAN));
-        BoGoTiengVietHoTro.installGlobally();
+        BoXuLyNhapTiengViet.installGlobally();
     }
 }

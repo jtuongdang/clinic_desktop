@@ -2,10 +2,14 @@ package vn.clinicmanagement.desktop.modules.paraclinical;
 import vn.clinicmanagement.desktop.modules.paraclinical.support.XetNghiemDuLieuNguon;
 import vn.clinicmanagement.desktop.modules.paraclinical.dialogs.KetQuaCanLamSangHopThoai;
 
-import vn.clinicmanagement.infrastructure.persistence.service.XetNghiemRepository;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.xetnghiem.XetNghiemRepository;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.application.cls.dto.PhieuXetNghiem;
+import vn.clinicmanagement.application.cls.handler.XetNghiemHandler;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
 import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.ClinicalOrderData;
 import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.OrderItem;
 import vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.PhieuChiDinhCanLamSangInHopThoai;
@@ -57,7 +61,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     private static final Color VIEN_XAM = new Color(170, 170, 170);
 
     private final CanLamSangCompositionRoot.Services cacDichVuThanhVien;
-    private final XetNghiemRepository cacBenhPham;
+    private final XetNghiemHandler boXuLyXetNghiem;
     private final List<PhieuXetNghiem> tatCaCacChiDinhThanhVien = new ArrayList<>();
     private final List<PhieuXetNghiem> cacChiDinhDaLoc = new ArrayList<>();
     private LocalDate tuNgayThanhVien = LocalDate.now(NGHIEP_VU_MUI_GIO);
@@ -65,7 +69,8 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     private String daChonPhongBoLoc = null;
     private String nhanhTuKhoa = "";
     private PhieuXetNghiem daChonChiDinh;
-    private boolean dangTaiThanhVien;
+    private SwingWorker<List<PhieuXetNghiem>, Void> tacVuTaiPhieu;
+    private long lanTaiPhieu;
 
     // Toolbar controls
     private JComboBox<String> cmpCanLamSangLayMauBenhPhamNgayLoai;
@@ -126,9 +131,14 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     }
 
     private LayMauBenhPhamManHinh(CanLamSangCompositionRoot.Services services, XetNghiemRepository specimens) {
+        this(services, vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(
+                UngDungHandlerFactory.createXetNghiemHandler(Objects.requireNonNull(specimens))));
+    }
+
+    LayMauBenhPhamManHinh(CanLamSangCompositionRoot.Services services, XetNghiemHandler handler) {
         super("specimen", TIEU_DE, "");
         this.cacDichVuThanhVien = services != null ? services : CanLamSangCompositionRoot.createDefault();
-        this.cacBenhPham = Objects.requireNonNull(specimens);
+        this.boXuLyXetNghiem = Objects.requireNonNull(handler);
         buildUI();
         bindShortcuts();
     }
@@ -198,14 +208,14 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         JMenuItem mniCanLamSangLayMauBenhPhamXem7NgayGanNgay = new JMenuItem("Xem 7 ngày gần đây");
         mniCanLamSangLayMauBenhPhamXem7NgayGanNgay.addActionListener(e -> datLayMauBenhPhamKhoangNgay(LocalDate.now(NGHIEP_VU_MUI_GIO).minusDays(6), LocalDate.now(NGHIEP_VU_MUI_GIO)));
         JMenuItem mniCanLamSangLayMauBenhPhamInPhieuChiDinh3 = new JMenuItem("In Phiếu Chỉ Định (F3)");
-        mniCanLamSangLayMauBenhPhamInPhieuChiDinh3.addActionListener(e -> inLayMauBenhPhamPhieuChiDinh());
+        mniCanLamSangLayMauBenhPhamInPhieuChiDinh3.addActionListener(e -> printLayMauBenhPhamPhieuChiDinh());
         pumCanLamSangLayMauBenhPhamTrinhDon.add(mniCanLamSangLayMauBenhPhamLamMoiDanhSach); pumCanLamSangLayMauBenhPhamTrinhDon.add(mniCanLamSangLayMauBenhPhamXemPhieuHomNay); pumCanLamSangLayMauBenhPhamTrinhDon.add(mniCanLamSangLayMauBenhPhamXem7NgayGanNgay); pumCanLamSangLayMauBenhPhamTrinhDon.addSeparator(); pumCanLamSangLayMauBenhPhamTrinhDon.add(mniCanLamSangLayMauBenhPhamInPhieuChiDinh3);
         btnCanLamSangLayMauBenhPhamTrinhDon.addActionListener(e -> pumCanLamSangLayMauBenhPhamTrinhDon.show(btnCanLamSangLayMauBenhPhamTrinhDon, 0, btnCanLamSangLayMauBenhPhamTrinhDon.getHeight()));
         btnCanLamSangLayMauBenhPhamTrinhDon.setBounds(4, 3, 48, 52);
         pnlCanLamSangLayMauBenhPhamKhung.add(btnCanLamSangLayMauBenhPhamTrinhDon);
 
         JButton btnCanLamSangLayMauBenhPhamIn = iconTopBtn(PRINT, "In");
-        btnCanLamSangLayMauBenhPhamIn.addActionListener(e -> inLayMauBenhPhamPhieuChiDinh());
+        btnCanLamSangLayMauBenhPhamIn.addActionListener(e -> printLayMauBenhPhamPhieuChiDinh());
         btnCanLamSangLayMauBenhPhamIn.setBounds(54, 3, 44, 52);
         pnlCanLamSangLayMauBenhPhamKhung.add(btnCanLamSangLayMauBenhPhamIn);
 
@@ -257,7 +267,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
 
         JButton btnCanLamSangLayMauBenhPhamManHinh = iconTopBtn(LIST, "Màn Hình");
         btnCanLamSangLayMauBenhPhamManHinh.addActionListener(e -> {
-            if (daChonChiDinh != null) moLayMauBenhPhamNhapKetQuaDongDaChon();
+            if (daChonChiDinh != null) openLayMauBenhPhamNhapKetQuaDongDaChon();
             else JOptionPane.showMessageDialog(this, "Vui lòng chọn một phiếu xét nghiệm.");
         });
         btnCanLamSangLayMauBenhPhamManHinh.setBounds(528, 3, 62, 52);
@@ -310,7 +320,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         lblCanLamSangLayMauBenhPhamNgayKhoang.setForeground(new Color(90, 83, 54));
         lblCanLamSangLayMauBenhPhamNgayKhoang.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         lblCanLamSangLayMauBenhPhamNgayKhoang.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) { moLayMauBenhPhamChonKhoangNgay(pnlCanLamSangLayMauBenhPhamNgayCatBo); }
+            @Override public void mouseClicked(MouseEvent e) { openLayMauBenhPhamChonKhoangNgay(pnlCanLamSangLayMauBenhPhamNgayCatBo); }
         });
         JLabel lblCanLamSangLayMauBenhPhamTimKiem = new JLabel(new LayMauBieuTuong(SEARCH, 16));
         lblCanLamSangLayMauBenhPhamTimKiem.setBorder(new EmptyBorder(0, 6, 0, 6));
@@ -325,9 +335,9 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         txtCanLamSangLayMauBenhPhamNhanhTimKiem = new JTextField(); txtCanLamSangLayMauBenhPhamNhanhTimKiem.setFont(UngDungPhongChu.NHO);
         txtCanLamSangLayMauBenhPhamNhanhTimKiem.putClientProperty("JTextField.placeholderText", "Barcode, tên BN, mã BN...");
         txtCanLamSangLayMauBenhPhamNhanhTimKiem.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { timLayMauBenhPhamTheoTuKhoa(); }
-            @Override public void removeUpdate(DocumentEvent e) { timLayMauBenhPhamTheoTuKhoa(); }
-            @Override public void changedUpdate(DocumentEvent e) { timLayMauBenhPhamTheoTuKhoa(); }
+            @Override public void insertUpdate(DocumentEvent e) { findLayMauBenhPhamTheoTuKhoa(); }
+            @Override public void removeUpdate(DocumentEvent e) { findLayMauBenhPhamTheoTuKhoa(); }
+            @Override public void changedUpdate(DocumentEvent e) { findLayMauBenhPhamTheoTuKhoa(); }
         });
         JButton btnCanLamSangLayMauBenhPhamXoa = new JButton("×");
         btnCanLamSangLayMauBenhPhamXoa.setFont(UngDungPhongChu.NHO);
@@ -354,7 +364,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
                 new EmptyBorder(2, 8, 2, 8)));
         btnCanLamSangLayMauBenhPhamBoLocTuyChon.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btnCanLamSangLayMauBenhPhamBoLocTuyChon.setToolTipText("Lọc hàng đợi CLS theo trạng thái phiếu và đối tượng");
-        btnCanLamSangLayMauBenhPhamBoLocTuyChon.addActionListener(e -> moLayMauBenhPhamTuyChonLocXetNghiem(btnCanLamSangLayMauBenhPhamBoLocTuyChon));
+        btnCanLamSangLayMauBenhPhamBoLocTuyChon.addActionListener(e -> openLayMauBenhPhamTuyChonLocXetNghiem(btnCanLamSangLayMauBenhPhamBoLocTuyChon));
 
         lblCanLamSangLayMauBenhPhamHangDoiBoLocTieuDe = new JLabel("Tất cả phiếu (0)", SwingConstants.CENTER);
         lblCanLamSangLayMauBenhPhamHangDoiBoLocTieuDe.setFont(UngDungPhongChu.NHO_DAM);
@@ -395,7 +405,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         tblCanLamSangLayMauBenhPhamHangDoi.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 int dong = tblCanLamSangLayMauBenhPhamHangDoi.getSelectedRow();
-                chonLayMauBenhPhamChiDinh(dong >= 0 && dong < cacChiDinhDaLoc.size() ? cacChiDinhDaLoc.get(dong) : null);
+                selectLayMauBenhPhamChiDinh(dong >= 0 && dong < cacChiDinhDaLoc.size() ? cacChiDinhDaLoc.get(dong) : null);
             }
         });
         JScrollPane scrCanLamSangLayMauBenhPhamCuon2 = new JScrollPane(tblCanLamSangLayMauBenhPhamHangDoi); scrCanLamSangLayMauBenhPhamHangDoiKhungCuon = scrCanLamSangLayMauBenhPhamCuon2;
@@ -412,7 +422,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         lblCanLamSangLayMauBenhPhamPhongBoLoc.setForeground(Color.RED); lblCanLamSangLayMauBenhPhamPhongBoLoc.setBorder(new EmptyBorder(0, 6, 0, 0));
         lblCanLamSangLayMauBenhPhamPhongBoLoc.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         lblCanLamSangLayMauBenhPhamPhongBoLoc.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) { moLayMauBenhPhamLocTheoPhong(pnlCanLamSangLayMauBenhPhamChanTrangHangDoi); }
+            @Override public void mouseClicked(MouseEvent e) { openLayMauBenhPhamLocTheoPhong(pnlCanLamSangLayMauBenhPhamChanTrangHangDoi); }
         });
         pnlCanLamSangLayMauBenhPhamChanTrangHangDoi.add(lblCanLamSangLayMauBenhPhamPhongBoLoc); pnlCanLamSangLayMauBenhPhamNoiDung2.add(pnlCanLamSangLayMauBenhPhamChanTrangHangDoi, BorderLayout.SOUTH);
         updateDateRangeLabel(); return pnlCanLamSangLayMauBenhPhamNoiDung2;
@@ -526,7 +536,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         btnCanLamSangLayMauBenhPhamInPhieu.setFont(UngDungPhongChu.NHO); btnCanLamSangLayMauBenhPhamInPhieu.setContentAreaFilled(false);
         btnCanLamSangLayMauBenhPhamInPhieu.setPreferredSize(new Dimension(132, 36));
         btnCanLamSangLayMauBenhPhamInPhieu.setBorder(new EmptyBorder(0, 0, 0, 0)); btnCanLamSangLayMauBenhPhamInPhieu.setEnabled(false);
-        btnCanLamSangLayMauBenhPhamInPhieu.addActionListener(e -> inLayMauBenhPhamPhieuChiDinh());
+        btnCanLamSangLayMauBenhPhamInPhieu.addActionListener(e -> printLayMauBenhPhamPhieuChiDinh());
         pnlCanLamSangLayMauBenhPhamHanhDong.add(btnCanLamSangLayMauBenhPhamThuHoacKetQua);
         pnlCanLamSangLayMauBenhPhamHanhDong.add(btnCanLamSangLayMauBenhPhamInPhieu);
         pnlCanLamSangLayMauBenhPhamChanTrang.add(pnlCanLamSangLayMauBenhPhamHanhDong, BorderLayout.EAST);
@@ -537,7 +547,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     private void bindShortcuts() {
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("F3"), "printOrder");
         getActionMap().put("printOrder", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent e) { inLayMauBenhPhamPhieuChiDinh(); }
+            @Override public void actionPerformed(ActionEvent e) { printLayMauBenhPhamPhieuChiDinh(); }
         });
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("F5"), "refreshLab");
         getActionMap().put("refreshLab", new AbstractAction() {
@@ -551,43 +561,60 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         refreshData();
     }
 
-    // Làm mới dữ liệu hiển thị trên giao diện
+    @Override
+    public void onHide() {
+        lanTaiPhieu++;
+        if (tacVuTaiPhieu != null) tacVuTaiPhieu.cancel(true);
+        tacVuTaiPhieu = null;
+    }
+
+    // Moi lan tai chi nhan ket qua cua bo loc va phien hien tai.
     @Override
     public void refreshData() {
-        if (dangTaiThanhVien) return;
+        long lanTai = ++lanTaiPhieu;
+        if (tacVuTaiPhieu != null) tacVuTaiPhieu.cancel(true);
+        tacVuTaiPhieu = null;
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null || !auth.isValid()) {
             tatCaCacChiDinhThanhVien.clear();
             locLayMauBenhPhamTheoBoLoc();
             return;
         }
-        dangTaiThanhVien = true;
         LocalDate batDau = tuNgayThanhVien;
         LocalDate ketThuc = denNgayThanhVien;
         int ngayLoaiChiSo = cmpCanLamSangLayMauBenhPhamNgayLoai != null ? cmpCanLamSangLayMauBenhPhamNgayLoai.getSelectedIndex() : 0;
         Integer maUuTien = daChonChiDinh != null ? daChonChiDinh.idChiDinh() : null;
         lblCanLamSangLayMauBenhPhamDuoiTrangThai.setText("Đang tải danh sách phiếu xét nghiệm...");
+        lblCanLamSangLayMauBenhPhamHangDoiBoLocTieuDe.setText("Đang tải phiếu…");
 
-        new SwingWorker<List<PhieuXetNghiem>, Void>() {
+        tacVuTaiPhieu = new SwingWorker<>() {
             @Override protected List<PhieuXetNghiem> doInBackground() {
-                return cacBenhPham.load(auth, batDau, ketThuc, ngayLoaiChiSo);
+                return boXuLyXetNghiem.getDanhSachPhieuXetNghiem(auth, batDau, ketThuc, ngayLoaiChiSo);
             }
 
             @Override protected void done() {
-                dangTaiThanhVien = false;
+                if (lanTai != lanTaiPhieu || isCancelled()) return;
                 try {
+                    var cacPhieu = get();
                     tatCaCacChiDinhThanhVien.clear();
-                    if (!auth.equals(KhamBenhPhienNguCanh.current())) {
-                        locLayMauBenhPhamTheoBoLoc();
-                        return;
-                    }
-                    tatCaCacChiDinhThanhVien.addAll(get());
+                    if (auth.equals(KhamBenhPhienNguCanh.current())) tatCaCacChiDinhThanhVien.addAll(cacPhieu);
                     locLayMauBenhPhamTheoBoLoc(maUuTien);
-                } catch (Exception ex) {
-                    lblCanLamSangLayMauBenhPhamDuoiTrangThai.setText("Không tải được danh sách xét nghiệm: " + ex.getMessage());
+                } catch (CancellationException ex) {
+                    // Lan tai da duoc thay the.
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    tatCaCacChiDinhThanhVien.clear();
+                    locLayMauBenhPhamTheoBoLoc();
+                    lblCanLamSangLayMauBenhPhamHangDoiBoLocTieuDe.setText("Không thể tải phiếu");
+                    var lyDo = ex.getCause() != null ? ex.getCause() : ex;
+                    lblCanLamSangLayMauBenhPhamDuoiTrangThai.setText("Không tải được danh sách xét nghiệm: " + lyDo.getMessage());
+                } finally {
+                    if (tacVuTaiPhieu == this) tacVuTaiPhieu = null;
                 }
             }
-        }.execute();
+        };
+        tacVuTaiPhieu.execute();
     }
 
     // Lọc danh sách theo các điều kiện đang chọn
@@ -662,12 +689,12 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         } else if (!cacChiDinhDaLoc.isEmpty()) {
             tblCanLamSangLayMauBenhPhamHangDoi.setRowSelectionInterval(0, 0);
         } else {
-            chonLayMauBenhPhamChiDinh(null);
+            selectLayMauBenhPhamChiDinh(null);
         }
     }
 
     // Chọn chỉ định
-    private void chonLayMauBenhPhamChiDinh(PhieuXetNghiem item) {
+    private void selectLayMauBenhPhamChiDinh(PhieuXetNghiem item) {
         this.daChonChiDinh = item;
         if (item == null) {
             lblCanLamSangLayMauBenhPhamBenhNhanDong1.setText(" ");
@@ -788,7 +815,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
         lblCanLamSangLayMauBenhPhamDuoiTrangThai.setText("Đang ghi nhận lấy mẫu...");
         new SwingWorker<Boolean, Void>() {
             @Override protected Boolean doInBackground() throws Exception {
-                return cacBenhPham.markSampleCollected(
+                return boXuLyXetNghiem.markDaLayMau(
                         item.idLuotKham(), item.maVach(), item.idChiDinh(), auth);
             }
 
@@ -814,25 +841,25 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     }
 
     // Mở đang chọn dòng kết quả hộp thoại
-    private void moLayMauBenhPhamNhapKetQuaDongDaChon() {
+    private void openLayMauBenhPhamNhapKetQuaDongDaChon() {
         if (daChonChiDinh == null) return;
         int dong = tblCanLamSangLayMauBenhPhamChiTiet != null ? tblCanLamSangLayMauBenhPhamChiTiet.getSelectedRow() : -1;
         if (daChonChiDinh.xetNghiem() != null && dong >= 0 && dong < daChonChiDinh.xetNghiem().size()) {
             var dongChiTiet = daChonChiDinh.xetNghiem().get(dong);
-            moLayMauBenhPhamNhapKetQua(dongChiTiet.idChiDinh(), daChonChiDinh.tenBenhNhan(), dongChiTiet.tenDichVu());
+            openLayMauBenhPhamNhapKetQua(dongChiTiet.idChiDinh(), daChonChiDinh.tenBenhNhan(), dongChiTiet.tenDichVu());
             return;
         }
-        moLayMauBenhPhamNhapKetQua(daChonChiDinh);
+        openLayMauBenhPhamNhapKetQua(daChonChiDinh);
     }
 
     // Mở kết quả entry hộp thoại
-    private void moLayMauBenhPhamNhapKetQua(PhieuXetNghiem item) {
+    private void openLayMauBenhPhamNhapKetQua(PhieuXetNghiem item) {
         if (item == null) return;
-        moLayMauBenhPhamNhapKetQua(item.idChiDinh(), item.tenBenhNhan(), item.tenDichVu());
+        openLayMauBenhPhamNhapKetQua(item.idChiDinh(), item.tenBenhNhan(), item.tenDichVu());
     }
 
     // Mở kết quả entry hộp thoại
-    private void moLayMauBenhPhamNhapKetQua(int orderId, String patientName, String serviceName) {
+    private void openLayMauBenhPhamNhapKetQua(int orderId, String patientName, String serviceName) {
         if (GraphicsEnvironment.isHeadless()) return;
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
         var hopThoai = new KetQuaCanLamSangHopThoai(
@@ -846,7 +873,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     }
 
     // In chỉ định phiếu
-    private void inLayMauBenhPhamPhieuChiDinh() {
+    private void printLayMauBenhPhamPhieuChiDinh() {
         if (GraphicsEnvironment.isHeadless() || daChonChiDinh == null) return;
         PhieuXetNghiem o = daChonChiDinh;
         int nam = o.ngaySinh() != null ? o.ngaySinh().getYear() : 0;
@@ -895,7 +922,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     }
 
     // Hiển thị ngày khoảng thời gian menu
-    private void moLayMauBenhPhamChonKhoangNgay(Component invoker) {
+    private void openLayMauBenhPhamChonKhoangNgay(Component invoker) {
         JPopupMenu pumCanLamSangLayMauBenhPhamTrinhDon4 = new JPopupMenu();
         LocalDate homNay = LocalDate.now(NGHIEP_VU_MUI_GIO);
         JMenuItem mniCanLamSangLayMauBenhPhamHomNay = new JMenuItem("Hôm nay (" + homNay.format(NGAY_NGAN) + ")");
@@ -953,7 +980,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     }
 
     // Hiển thị popup Tùy Chọn lọc hàng đợi CLS giống Khám Bệnh & Thu Ngân
-    private void moLayMauBenhPhamTuyChonLocXetNghiem(Component invoker) {
+    private void openLayMauBenhPhamTuyChonLocXetNghiem(Component invoker) {
         JPopupMenu pumCanLamSangLayMauBenhPhamTrinhDon3 = new JPopupMenu();
         int hienTaiTrangThaiChiSo = cmpCanLamSangLayMauBenhPhamTrangThaiBoLoc != null ? cmpCanLamSangLayMauBenhPhamTrangThaiBoLoc.getSelectedIndex() : 0;
 
@@ -1021,7 +1048,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     }
 
     // Hiển thị phòng khám bộ lọc menu
-    private void moLayMauBenhPhamLocTheoPhong(Component invoker) {
+    private void openLayMauBenhPhamLocTheoPhong(Component invoker) {
         JPopupMenu pumCanLamSangLayMauBenhPhamTrinhDon2 = new JPopupMenu();
         JMenuItem mniCanLamSangLayMauBenhPhamTatCaPhongLayMau = new JMenuItem("(Tất cả phòng lấy mẫu bệnh phẩm)");
         mniCanLamSangLayMauBenhPhamTatCaPhongLayMau.addActionListener(e -> {
@@ -1057,7 +1084,7 @@ public final class LayMauBenhPhamManHinh extends CoSoManHinhDesktop {
     }
 
     // Xử lý sự kiện nhanh tìm kiếm thay đổi
-    private void timLayMauBenhPhamTheoTuKhoa() {
+    private void findLayMauBenhPhamTheoTuKhoa() {
         nhanhTuKhoa = txtCanLamSangLayMauBenhPhamNhanhTimKiem.getText() == null ? "" : txtCanLamSangLayMauBenhPhamNhanhTimKiem.getText().trim().toLowerCase(Locale.ROOT);
         locLayMauBenhPhamTheoBoLoc();
     }

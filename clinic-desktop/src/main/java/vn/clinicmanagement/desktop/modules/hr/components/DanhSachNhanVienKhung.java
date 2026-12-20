@@ -1,15 +1,14 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.EmployeeDetail;
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.EmployeeRow;
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.RoleOption;
-import vn.clinicmanagement.application.hr.assign.AssignNhanVienVaiTroCommand;
+import vn.clinicmanagement.application.hr.handler.HoSoNhanSuHandler;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.EmployeeDetail;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.EmployeeRow;
 import vn.clinicmanagement.application.hr.update.UpdateNhanVienTrangThaiCommand;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.hr.dialogs.HoSoNhanVienBieuMau;
 import vn.clinicmanagement.desktop.modules.hr.dialogs.MaTranPhanQuyenVaiTroBieuMau;
 import vn.clinicmanagement.desktop.modules.hr.NhanSuCompositionRoot;
-import vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.ViewSection;
+import vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.ViewSection;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -22,7 +21,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.*;
+import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.*;
 
 /**
  * Panel quản lý danh sách hồ sơ nhân viên, phân quyền và thao tác tài khoản.
@@ -61,8 +60,8 @@ public final class DanhSachNhanVienKhung extends JPanel {
 
         JPopupMenu pumNhanSuDanhSachNhanVien = new JPopupMenu();
         addMenuItem(pumNhanSuDanhSachNhanVien, HoSoNhanVienBieuMau.TIEU_DE_CAP_NHAT, this::editSelectedEmployee);
-        addMenuItem(pumNhanSuDanhSachNhanVien, "Phân Vai Trò", this::moNhanSuPhanCongVaiTroNhanVien);
-        addMenuItem(pumNhanSuDanhSachNhanVien, "Đặt Lại Mật Khẩu", this::moNhanSuDatLaiMatKhauNhanVien);
+        addMenuItem(pumNhanSuDanhSachNhanVien, "Phân Vai Trò", this::openNhanSuPhanCongVaiTroNhanVien);
+        addMenuItem(pumNhanSuDanhSachNhanVien, "Đặt Lại Mật Khẩu", this::openNhanSuDatLaiMatKhauNhanVien);
         addMenuItem(pumNhanSuDanhSachNhanVien, "Xếp Lịch Làm Việc", () -> {
             if (onScheduleNeeded != null) onScheduleNeeded.run();
         });
@@ -83,7 +82,7 @@ public final class DanhSachNhanVienKhung extends JPanel {
                     if (dongHienThi >= 0) {
                         int dongMoHinh = tblNhanSuDanhSachNhanVien.convertRowIndexToModel(dongHienThi);
                         if (dongMoHinh >= 0 && dongMoHinh < daHienThiCacNhanVien.size()) {
-                            moNhanSuSuaHoSoNhanVien(daHienThiCacNhanVien.get(dongMoHinh).id());
+                            openNhanSuSuaHoSoNhanVien(daHienThiCacNhanVien.get(dongMoHinh).id());
                         }
                     }
                 }
@@ -92,11 +91,11 @@ public final class DanhSachNhanVienKhung extends JPanel {
 
         cmpNhanSuDanhSachNhanVienXemTruoc = new HoSoNhanVienXemNhanhKhung(
                 this::editSelectedEmployee,
-                this::moNhanSuDatLaiMatKhauNhanVien,
+                this::openNhanSuDatLaiMatKhauNhanVien,
                 this::toggleSelectedEmployeeStatus);
 
         tblNhanSuDanhSachNhanVien.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) taiNhanSuHoSoNhanVienDangChon();
+            if (!e.getValueIsAdjusting()) loadNhanSuHoSoNhanVienDangChon();
         });
 
         JSplitPane splNhanSuDanhSachNhanVienTach = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, scrollOf(tblNhanSuDanhSachNhanVien), cmpNhanSuDanhSachNhanVienXemTruoc);
@@ -108,7 +107,7 @@ public final class DanhSachNhanVienKhung extends JPanel {
     }
 
     // Tải xem trước cho đang chọn
-    private void taiNhanSuHoSoNhanVienDangChon() {
+    private void loadNhanSuHoSoNhanVienDangChon() {
         int dongHienThi = tblNhanSuDanhSachNhanVien.getSelectedRow();
         if (dongHienThi < 0) {
             cmpNhanSuDanhSachNhanVienXemTruoc.showEmpty();
@@ -124,7 +123,7 @@ public final class DanhSachNhanVienKhung extends JPanel {
         cmpNhanSuDanhSachNhanVienXemTruoc.showLoading(dong);
         new SwingWorker<EmployeeDetail, Void>() {
             @Override protected EmployeeDetail doInBackground() {
-                return cacDichVuThanhVien.readPort().layChiTietHoSoNhanVien(dong.id());
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HoSoNhanSuHandler(cacDichVuThanhVien.readPort())).getChiTietHoSoNhanVien(dong.id());
             }
 
             @Override protected void done() {
@@ -155,11 +154,11 @@ public final class DanhSachNhanVienKhung extends JPanel {
     }
 
     // Tải employees
-    public void taiNhanSuDanhSachNhanVien(ViewSection activeSection, String kw, String selectedDept) {
+    public void loadNhanSuDanhSachNhanVien(ViewSection activeSection, String kw, String selectedDept) {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
         new SwingWorker<List<EmployeeRow>, Void>() {
-            @Override protected List<EmployeeRow> doInBackground() { return cacDichVuThanhVien.readPort().layDanhSachNhanVien(auth.idCoSo()); }
+            @Override protected List<EmployeeRow> doInBackground() { return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HoSoNhanSuHandler(cacDichVuThanhVien.readPort())).getDanhSachNhanVien(auth.idCoSo()); }
             @Override protected void done() {
                 try {
                     tatCaCacNhanVienThanhVien = get();
@@ -208,18 +207,18 @@ public final class DanhSachNhanVienKhung extends JPanel {
             int dichDongHienThi = tblNhanSuDanhSachNhanVien.convertRowIndexToView(dichDongMoHinh);
             if (dichDongHienThi < 0) dichDongHienThi = 0;
             tblNhanSuDanhSachNhanVien.setRowSelectionInterval(dichDongHienThi, dichDongHienThi);
-            taiNhanSuHoSoNhanVienDangChon();
+            loadNhanSuHoSoNhanVienDangChon();
         } else {
             cmpNhanSuDanhSachNhanVienXemTruoc.showEmpty();
         }
     }
 
     // Mở tạo nhân viên hộp thoại
-    public void moNhanSuTaoHoSoNhanVien(Runnable afterSave) {
+    public void openNhanSuTaoHoSoNhanVien(Runnable afterSave) {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
-        HoSoNhanVienBieuMau.moNhanSuTaoHoSoNhanVienHopThoai(
+        HoSoNhanVienBieuMau.openNhanSuTaoHoSoNhanVienHopThoai(
                 this,
                 cacDichVuThanhVien.readPort(),
                 auth.idCoSo(),
@@ -238,15 +237,15 @@ public final class DanhSachNhanVienKhung extends JPanel {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn một nhân viên trong bảng.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        moNhanSuSuaHoSoNhanVien(id);
+        openNhanSuSuaHoSoNhanVien(id);
     }
 
     // Mở sửa nhân viên hộp thoại
-    public void moNhanSuSuaHoSoNhanVien(int employeeId) {
+    public void openNhanSuSuaHoSoNhanVien(int employeeId) {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
-        HoSoNhanVienBieuMau.moNhanSuHoSoNhanVienHopThoai(
+        HoSoNhanVienBieuMau.openNhanSuHoSoNhanVienHopThoai(
                 this,
                 cacDichVuThanhVien.readPort(),
                 employeeId,
@@ -269,7 +268,7 @@ public final class DanhSachNhanVienKhung extends JPanel {
     }
 
     // Mở assign roles hộp thoại
-    public void moNhanSuPhanCongVaiTroNhanVien() {
+    public void openNhanSuPhanCongVaiTroNhanVien() {
         if (GraphicsEnvironment.isHeadless()) return;
         int dongHienThi = tblNhanSuDanhSachNhanVien.getSelectedRow();
         var auth = KhamBenhPhienNguCanh.current();
@@ -279,37 +278,16 @@ public final class DanhSachNhanVienKhung extends JPanel {
         }
         int dong = tblNhanSuDanhSachNhanVien.convertRowIndexToModel(dongHienThi);
         if (dong < 0 || dong >= daHienThiCacNhanVien.size()) return;
-        EmployeeRow emp = daHienThiCacNhanVien.get(dong);
-        List<RoleOption> cacVaiTro = cacDichVuThanhVien.readPort().layDanhSachVaiTro();
-        List<JCheckBox> cacKiemTra = new ArrayList<>();
-        JPanel pnlNhanSuDanhSachNhanVienKhung2 = new JPanel(new GridLayout(0, 1, 4, 4));
-        pnlNhanSuDanhSachNhanVienKhung2.add(new JLabel("Chọn vai trò cho: " + emp.hoTen()));
-        for (RoleOption r : cacVaiTro) {
-            JCheckBox chkNhanSuDanhSachNhanVienLuaChon2 = new JCheckBox(r.toString(), emp.cacVaiTro().contains(r.ten()));
-            chkNhanSuDanhSachNhanVienLuaChon2.putClientProperty("roleId", r.id());
-            cacKiemTra.add(chkNhanSuDanhSachNhanVienLuaChon2);
-            pnlNhanSuDanhSachNhanVienKhung2.add(chkNhanSuDanhSachNhanVienLuaChon2);
-        }
-        if (JOptionPane.showConfirmDialog(this, pnlNhanSuDanhSachNhanVienKhung2, "Phân Vai Trò Nhân Viên", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
-        List<Integer> vaiTroCacMa = new ArrayList<>();
-        for (JCheckBox chkNhanSuDanhSachNhanVienLuaChon : cacKiemTra) if (chkNhanSuDanhSachNhanVienLuaChon.isSelected()) vaiTroCacMa.add((Integer) chkNhanSuDanhSachNhanVienLuaChon.getClientProperty("roleId"));
-        new SwingWorker<String, Void>() {
-            @Override protected String doInBackground() {
-                var res = cacDichVuThanhVien.assignRoles().handle(new AssignNhanVienVaiTroCommand(auth.idNhanVien(), emp.id(), vaiTroCacMa));
-                return res.isSuccess() ? null : res.getError().map(err -> err.thongDiep()).orElse("Không thể phân vai trò.");
-            }
-            @Override protected void done() {
-                try {
-                    String err = get();
-                    if (err != null) JOptionPane.showMessageDialog(DanhSachNhanVienKhung.this, err, "Lỗi", JOptionPane.ERROR_MESSAGE);
-                    else if (batCacNhanVienDaTaiLai != null) batCacNhanVienDaTaiLai.run();
-                } catch (Exception ignored) {}
-            }
-        }.execute();
+        if (!vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(auth, "HE_THONG",
+                vn.clinicmanagement.domain.common.enums.HanhDongQuyen.QUAN_LY_PHAN_QUYEN)) return;
+        int employeeId = daHienThiCacNhanVien.get(dong).id();
+        MaTranPhanQuyenVaiTroBieuMau.openNhanSuMaTranPhanQuyenHopThoai(
+                this, cacDichVuThanhVien.readPort(), auth.idNhanVien(), employeeId);
+        if (batCacNhanVienDaTaiLai != null) batCacNhanVienDaTaiLai.run();
     }
 
     // Mở đặt lại password hộp thoại
-    public void moNhanSuDatLaiMatKhauNhanVien() {
+    public void openNhanSuDatLaiMatKhauNhanVien() {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
         int dongHienThi = tblNhanSuDanhSachNhanVien.getSelectedRow();
@@ -328,7 +306,7 @@ public final class DanhSachNhanVienKhung extends JPanel {
         char[] pw = pwdNhanSuDanhSachNhanVienPf.getPassword();
         new SwingWorker<String, Void>() {
             @Override protected String doInBackground() {
-                try { cacDichVuThanhVien.readPort().datLaiMatKhauNhanVien(emp.id(), pw, auth.idNhanVien()); return null; }
+                try { vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HoSoNhanSuHandler(cacDichVuThanhVien.readPort())).resetMatKhauNhanVien(emp.id(), pw, auth.idNhanVien()); return null; }
                 catch (Exception ex) { return ex.getMessage(); }
             }
             @Override protected void done() {
@@ -343,11 +321,12 @@ public final class DanhSachNhanVienKhung extends JPanel {
     }
 
     // Mở phân quyền matrix hộp thoại
-    public void moNhanSuMaTranPhanQuyenNhanVien() {
+    public void openNhanSuMaTranPhanQuyenNhanVien() {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
-        if (auth == null) return;
-        MaTranPhanQuyenVaiTroBieuMau.moNhanSuMaTranPhanQuyenHopThoai(this, cacDichVuThanhVien.readPort(), auth.idNhanVien());
+        if (!vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(auth, "HE_THONG",
+                vn.clinicmanagement.domain.common.enums.HanhDongQuyen.QUAN_LY_PHAN_QUYEN)) return;
+        MaTranPhanQuyenVaiTroBieuMau.openNhanSuMaTranPhanQuyenHopThoai(this, cacDichVuThanhVien.readPort(), auth.idNhanVien());
     }
 
     // Bật tắt đang chọn nhân viên trạng thái

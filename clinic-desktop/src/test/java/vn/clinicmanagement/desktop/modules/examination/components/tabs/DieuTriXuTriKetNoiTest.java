@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 @DisplayName("TreatmentResolution & MedicalRecord Wiring Tests (Task 1.4 & 1.5 - HD-INTEG-01)")
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class DieuTriXuTriKetNoiTest {
 
     @Test
@@ -42,7 +43,7 @@ class DieuTriXuTriKetNoiTest {
         assertNotNull(theXuTriDieuTri, "TreatmentResolutionTabPanel in ExaminationPanel must not be null");
         assertSame(cacDichVu, theXuTriDieuTri.getServices(), "TreatmentResolutionTabPanel must receive examination services");
 
-        assertDoesNotThrow(() -> bangDieuKhienKham.selectPatientByIndex(0));
+        assertDoesNotThrow(() -> bangDieuKhienKham.selectKhamBenhBenhNhanTheoViTri(0));
         assertNotNull(theXuTriDieuTri.getTxtChanDoanXacDinh());
     }
 

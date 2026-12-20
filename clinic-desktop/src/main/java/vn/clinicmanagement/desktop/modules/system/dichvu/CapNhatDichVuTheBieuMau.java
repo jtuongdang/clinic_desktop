@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.system.dichvu;
 
 import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhGiaoDien;
-import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhHoTro;
+import vn.clinicmanagement.desktop.modules.system.dichvu.DieuKhienTruongCauHinhDichVu;
 
 
 import java.awt.BorderLayout;
@@ -99,8 +99,8 @@ final class CapNhatDichVuTheBieuMau extends JPanel {
 
     // Gán cho phép sửa
     void setEditable(boolean editable) {
-        vanBanCacDauVao.forEach(txtHeThongCapNhatDichVuNhapLieu -> DichVuCauHinhHoTro.setEditable(txtHeThongCapNhatDichVuNhapLieu,txtHeThongCapNhatDichVuNhapLieu.getName().substring(txtHeThongCapNhatDichVuNhapLieu.getName().lastIndexOf('.')+1),editable));
-        tuyChonThanhVien.forEach(chkHeThongCapNhatDichVuTuyChon -> DichVuCauHinhHoTro.setEditable(chkHeThongCapNhatDichVuTuyChon,chkHeThongCapNhatDichVuTuyChon.getName().substring(chkHeThongCapNhatDichVuTuyChon.getName().lastIndexOf('.')+1),editable));
+        vanBanCacDauVao.forEach(txtHeThongCapNhatDichVuNhapLieu -> DieuKhienTruongCauHinhDichVu.setEditable(txtHeThongCapNhatDichVuNhapLieu,txtHeThongCapNhatDichVuNhapLieu.getName().substring(txtHeThongCapNhatDichVuNhapLieu.getName().lastIndexOf('.')+1),editable));
+        tuyChonThanhVien.forEach(chkHeThongCapNhatDichVuTuyChon -> DieuKhienTruongCauHinhDichVu.setEditable(chkHeThongCapNhatDichVuTuyChon,chkHeThongCapNhatDichVuTuyChon.getName().substring(chkHeThongCapNhatDichVuTuyChon.getName().lastIndexOf('.')+1),editable));
     }
 
     // Tạo mục

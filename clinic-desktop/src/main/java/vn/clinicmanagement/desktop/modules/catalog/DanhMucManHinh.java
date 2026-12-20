@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.catalog;
 
-import vn.clinicmanagement.application.catalog.ports.DanhMucConnection;
+import vn.clinicmanagement.application.catalog.interfaces.IDanhMucRepository;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.components.CoKieuBang;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -79,13 +79,13 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
         this(services, useDatabase ? DanhMucCompositionRoot.createDefaultCatalogPort() : null, useDatabase);
     }
 
-    public DanhMucManHinh(DanhMucCompositionRoot.Services services, DanhMucConnection catalogPort, boolean useDatabase) {
+    public DanhMucManHinh(DanhMucCompositionRoot.Services services, IDanhMucRepository catalogPort, boolean useDatabase) {
         super("catalog", TIEU_DE, "📑");
         Objects.requireNonNull(services, "services");
         this.suDungCsdl = useDatabase && !GraphicsEnvironment.isHeadless() && catalogPort != null;
         this.duLieuDichVu = DanhMucCompositionRoot.createDataService(services, catalogPort);
         initUI();
-        chonDanhMucQuanLyNhom(0);
+        selectDanhMucQuanLyNhom(0);
     }
 
     // Gán use database
@@ -100,13 +100,10 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
     // Kiểm tra xem có phải suppress dialogs
     public boolean isSuppressDialogs() { return anHopThoai; }
 
-    // Kiểm tra quyền thêm/sửa/khóa danh mục (chỉ Quản trị viên mới được chỉnh sửa)
+    // Kiểm tra quyền thao tác danh mục theo phiên hiện tại.
     private boolean canManageCatalog() {
-        NguoiDungPhien phien = NguoiDungPhien.getInstance();
-        if (!phien.isLoggedOn()) {
-            return true;
-        }
-        return "ADMIN".equalsIgnoreCase(phien.getRoleCode());
+        return duLieuDichVu.coQuyen(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.TAO)
+                || duLieuDichVu.coQuyen(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.SUA);
     }
 
     // Kiểm tra xem có phải hộp thoại allowed
@@ -151,10 +148,10 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
         btnDanhMucChinhIn = DanhMucBieuTuong.createRibbonButton("In Danh Mục", DanhMucBieuTuong.createPrintIcon(), 96);
 
         btnDanhMucChinhLamMoi.addActionListener(e -> refreshData());
-        btnDanhMucChinhThem.addActionListener(e -> themDanhMucQuanLyMoi());
+        btnDanhMucChinhThem.addActionListener(e -> addDanhMucQuanLyMoi());
         btnDanhMucChinhSua.addActionListener(e -> suaDanhMucQuanLyDangChon());
-        btnDanhMucChinhKhoa.addActionListener(e -> khoaDanhMucQuanLyDangChon());
-        btnDanhMucChinhIn.addActionListener(e -> inDanhMucQuanLyBangDangChon());
+        btnDanhMucChinhKhoa.addActionListener(e -> lockDanhMucQuanLyDangChon());
+        btnDanhMucChinhIn.addActionListener(e -> printDanhMucQuanLyBangDangChon());
 
         boolean editable = canManageCatalog();
         btnDanhMucChinhThem.setVisible(editable);
@@ -173,12 +170,12 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
         pnlDanhMucChinhCongCu.add(pnlDanhMucChinhCongCuTrai, BorderLayout.WEST);
         add(pnlDanhMucChinhCongCu, BorderLayout.NORTH);
 
-        cmpDanhMucChinhCay = new DanhMucCayPanel(DANH_MUC_CAC_TEN, this::chonDanhMucQuanLyNhom);
+        cmpDanhMucChinhCay = new DanhMucCayPanel(DANH_MUC_CAC_TEN, this::selectDanhMucQuanLyNhom);
         cmpDanhMucChinhDanhMuc = new JComboBox<>(DANH_MUC_CAC_TEN);
         cmpDanhMucChinhDanhMuc.addActionListener(e -> {
             if (dangChuyenDanhMuc) return;
             int daChon = cmpDanhMucChinhDanhMuc.getSelectedIndex();
-            if (daChon >= 0 && daChon != chiSoHienTaiDanhMuc) chonDanhMucQuanLyNhom(daChon);
+            if (daChon >= 0 && daChon != chiSoHienTaiDanhMuc) selectDanhMucQuanLyNhom(daChon);
         });
 
         JPanel pnlDanhMucChinhPhai = new JPanel(new BorderLayout());
@@ -271,10 +268,10 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
         JMenuItem mniDanhMucChinhTrongDanhMuc = new JMenuItem("In Danh Mục");
         JMenuItem mniDanhMucChinhLamMoi = new JMenuItem("Làm Mới");
 
-        mniDanhMucChinhThemMoi.addActionListener(e -> themDanhMucQuanLyMoi());
+        mniDanhMucChinhThemMoi.addActionListener(e -> addDanhMucQuanLyMoi());
         mniDanhMucChinhSua.addActionListener(e -> suaDanhMucQuanLyDangChon());
-        mniDanhMucChinhKhoaMoKhoa.addActionListener(e -> khoaDanhMucQuanLyDangChon());
-        mniDanhMucChinhTrongDanhMuc.addActionListener(e -> inDanhMucQuanLyBangDangChon());
+        mniDanhMucChinhKhoaMoKhoa.addActionListener(e -> lockDanhMucQuanLyDangChon());
+        mniDanhMucChinhTrongDanhMuc.addActionListener(e -> printDanhMucQuanLyBangDangChon());
         mniDanhMucChinhLamMoi.addActionListener(e -> refreshData());
 
         boolean editable = canManageCatalog();
@@ -312,7 +309,7 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
     }
 
     // Xử lý sự kiện in được bấm
-    private void inDanhMucQuanLyBangDangChon() {
+    private void printDanhMucQuanLyBangDangChon() {
         if (!isModalDialogAllowed()) return;
         List<Object[]> cacDong = new ArrayList<>();
         int cols = moHinhBang.getColumnCount();
@@ -327,11 +324,11 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
 
     // Kích hoạt tìm kiếm
     private void triggerSearch() {
-        taiDanhMucQuanLyDuLieu(txtDanhMucChinhTimKiem != null ? txtDanhMucChinhTimKiem.getText().trim() : "");
+        loadDanhMucQuanLyDuLieu(txtDanhMucChinhTimKiem != null ? txtDanhMucChinhTimKiem.getText().trim() : "");
     }
 
     // Chọn nhóm danh mục
-    public void chonDanhMucQuanLyNhom(int index) {
+    public void selectDanhMucQuanLyNhom(int index) {
         if (index < 0 || index >= DANH_MUC_CAC_TEN.length || dangChuyenDanhMuc) return;
         dangChuyenDanhMuc = true;
         try {
@@ -350,7 +347,7 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
                 });
             }
             if (txtDanhMucChinhTimKiem != null) txtDanhMucChinhTimKiem.setText("");
-            taiDanhMucQuanLyDuLieu("");
+            loadDanhMucQuanLyDuLieu("");
         } finally {
             dangChuyenDanhMuc = false;
         }
@@ -363,7 +360,7 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
     }
 
     // Tải dữ liệu bất đồng bộ
-    public void taiDanhMucQuanLyDuLieu(String keyword) {
+    public void loadDanhMucQuanLyDuLieu(String keyword) {
         final long mocThoiGian = khungHienThiPhienMocThoiGian.incrementAndGet();
         tacVuDangChay.incrementAndGet();
         final int danhMuc = this.chiSoHienTaiDanhMuc;
@@ -373,7 +370,7 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
 
         if (!isDatabaseAllowed()) {
             try {
-                applyRows(duLieuDichVu.layDongDanhMucTheoLoai(danhMuc, keyword, false), danhMuc);
+                applyRows(duLieuDichVu.getDongDanhMucTheoLoai(danhMuc, keyword, false), danhMuc);
             } finally {
                 tacVuDangChay.decrementAndGet();
             }
@@ -381,7 +378,7 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
         }
 
         new SwingWorker<List<Object[]>, Void>() {
-            @Override protected List<Object[]> doInBackground() { return duLieuDichVu.layDongDanhMucTheoLoai(danhMuc, keyword, true); }
+            @Override protected List<Object[]> doInBackground() { return duLieuDichVu.getDongDanhMucTheoLoai(danhMuc, keyword, true); }
             @Override protected void done() {
                 tacVuDangChay.decrementAndGet();
                 if (mocThoiGian != khungHienThiPhienMocThoiGian.get()) return;
@@ -407,7 +404,7 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
     // Thêm mới hồ sơ
     public boolean addNewRecord(String... params) {
         if (!canManageCatalog()) return false;
-        boolean ok = duLieuDichVu.themBanGhiDanhMuc(chiSoHienTaiDanhMuc, suDungCsdl, params);
+        boolean ok = duLieuDichVu.addBanGhiDanhMuc(chiSoHienTaiDanhMuc, suDungCsdl, params);
         if (ok) refreshData();
         return ok;
     }
@@ -418,13 +415,13 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
         int dongDangChon = cmpDanhMucChinhDieuKhien.getSelectedRow();
         if (dongDangChon < 0) return false;
         String ma = String.valueOf(moHinhBang.getValueAt(dongDangChon, 0));
-        duLieuDichVu.capNhatTrangThaiBanGhiDanhMuc(chiSoHienTaiDanhMuc, ma, active, suDungCsdl);
+        if (!duLieuDichVu.updateTrangThaiBanGhiDanhMuc(chiSoHienTaiDanhMuc, ma, active, suDungCsdl)) return false;
         refreshData();
         return true;
     }
 
     // Xử lý sự kiện thêm mới được bấm
-    private void themDanhMucQuanLyMoi() {
+    private void addDanhMucQuanLyMoi() {
         if (!canManageCatalog() || !isModalDialogAllowed()) return;
         switch (chiSoHienTaiDanhMuc) {
             case 0 -> {
@@ -480,7 +477,7 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
     }
 
     // Xử lý sự kiện khóa được bấm
-    private void khoaDanhMucQuanLyDangChon() {
+    private void lockDanhMucQuanLyDangChon() {
         if (!canManageCatalog() || !isModalDialogAllowed()) return;
         int dong = cmpDanhMucChinhDieuKhien.getSelectedRow();
         if (dong < 0) {
@@ -515,8 +512,8 @@ public class DanhMucManHinh extends CoSoManHinhDesktop {
     public int getInFlightWorkersCount() { return tacVuDangChay.get(); }
 
     // Tìm kiếm
-    public void timDanhMucQuanLyTheoTuKhoa(String text) {
+    public void findDanhMucQuanLyTheoTuKhoa(String text) {
         if (txtDanhMucChinhTimKiem != null) txtDanhMucChinhTimKiem.setText(text);
-        taiDanhMucQuanLyDuLieu(text);
+        loadDanhMucQuanLyDuLieu(text);
     }
 }

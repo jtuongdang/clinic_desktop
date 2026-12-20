@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.util.List;
 import java.util.UUID;
@@ -19,7 +19,7 @@ public record PrescribeThuocCommand(
         boolean ghiDeCanhBaoDiUng,
         List<DonThuocMatHangDauVao> cacMatHang,
         PhanQuyenNguCanh nguCanhPhanQuyen,
-        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<PrescribeThuocBienNhan> {
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements ICommand<PrescribeThuocBienNhan> {
 
     public PrescribeThuocCommand(
             int visitId,
@@ -32,10 +32,10 @@ public record PrescribeThuocCommand(
             List<DonThuocMatHangDauVao> items,
             PhanQuyenNguCanh authorizationContext) {
         this(visitId, doctorId, facilityId, warehouseId, ghiChu, loiDanDonThuoc, overrideAllergyWarning, items,
-                authorizationContext, taoTacNhanKiemToan(authorizationContext));
+                authorizationContext, createTacNhanKiemToan(authorizationContext));
     }
 
-    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh createTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(
                         context.idNhanVien(),

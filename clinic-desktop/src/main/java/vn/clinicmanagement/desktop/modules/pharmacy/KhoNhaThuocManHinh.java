@@ -1,5 +1,10 @@
 package vn.clinicmanagement.desktop.modules.pharmacy;
 
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
+
+import vn.clinicmanagement.application.inventory.handler.BaoCaoNhaThuocHandler;
+import vn.clinicmanagement.application.inventory.handler.DanhSachNhaThuocHandler;
 import vn.clinicmanagement.desktop.modules.pharmacy.baocao.BaoCaoKhoThuocKhung;
 import vn.clinicmanagement.desktop.modules.pharmacy.baocao.TuyChonBaoCaoXuatNhapTonThuocBieuMau;
 import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.DanhSachThuocTrongKhoKhung;
@@ -33,8 +38,8 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
     private final NhaThuocPhuThanhCongCu cmpNhaThuocKhoNhaThuocPhuCongCu;
     private final CayDanhMucKhoThuoc cmpNhaThuocKhoNhaThuocCay;
     private final DanhSachPhieuKhoThuocKhung cmpNhaThuocKhoNhaThuocBang;
-    private final vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection danhSachDoc;
-    private final vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort baoCaoDoc;
+    private final INhaThuocDanhSachRepository danhSachDoc;
+    private final INhaThuocBaoCaoRepository baoCaoDoc;
     private JSplitPane splNhaThuocKhoNhaThuoc;
 
     public KhoNhaThuocManHinh() {
@@ -44,18 +49,18 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
     public KhoNhaThuocManHinh(NhaThuocCompositionRoot.Services services) {
         this(services,
                 GraphicsEnvironment.isHeadless()||System.getProperty("surefire.test.class.path")!=null?null:
-                    new vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocDanhSachRepository(new vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider(new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy())),
+                    new vn.clinicmanagement.infrastructure.persistence.kho.nhathuoc.NhaThuocDanhSachRepository(new vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider(new vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy())),
                 GraphicsEnvironment.isHeadless()||System.getProperty("surefire.test.class.path")!=null?null:
-                    new vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocBaoCaoRepository(new vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider(new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy())));
+                    new vn.clinicmanagement.infrastructure.persistence.kho.baocao.NhaThuocBaoCaoRepository(new vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider(new vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy())));
     }
 
-    public KhoNhaThuocManHinh(NhaThuocCompositionRoot.Services services, vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection read) {
+    public KhoNhaThuocManHinh(NhaThuocCompositionRoot.Services services, INhaThuocDanhSachRepository read) {
         this(services, read, null);
     }
 
     public KhoNhaThuocManHinh(NhaThuocCompositionRoot.Services services,
-                                   vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection read,
-                                   vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort reportRead) {
+                                   INhaThuocDanhSachRepository read,
+                                   INhaThuocBaoCaoRepository reportRead) {
         super("pharmacy", TIEU_DE, "💊");
         danhSachDoc=read;
         this.baoCaoDoc = reportRead;
@@ -81,27 +86,27 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
         cmpNhaThuocKhoNhaThuocPhuCongCu.setOnSearchListener(code->{
             try{var khoang=dateRange();
                 Object sel=cmpNhaThuocKhoNhaThuocPhuCongCu.getCboSearchMode().getSelectedItem();
-                var cheDo="Ngày tạo".equals(sel)?vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.NgayLoc.NGAY_TAO
-                        :"Ngày nhập xuất".equals(sel)?vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.NgayLoc.NGAY_NHAP_XUAT
-                        :vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.NgayLoc.TONG_HOP;
-                cmpNhaThuocKhoNhaThuocBang.datNhaThuocDanhSachPhieuKhoangNgay(khoang[0],khoang[1]);cmpNhaThuocKhoNhaThuocBang.datNhaThuocDanhSachPhieuCheDoLocNgay(cheDo);cmpNhaThuocKhoNhaThuocBang.locNhaThuocDanhSachPhieuTheoMaPhieu(code);cmpNhaThuocKhoNhaThuocBang.taiNhaThuocDanhSachPhieu();}
+                var cheDo="Ngày tạo".equals(sel)?INhaThuocDanhSachRepository.NgayLoc.NGAY_TAO
+                        :"Ngày nhập xuất".equals(sel)?INhaThuocDanhSachRepository.NgayLoc.NGAY_NHAP_XUAT
+                        :INhaThuocDanhSachRepository.NgayLoc.TONG_HOP;
+                cmpNhaThuocKhoNhaThuocBang.datNhaThuocDanhSachPhieuKhoangNgay(khoang[0],khoang[1]);cmpNhaThuocKhoNhaThuocBang.datNhaThuocDanhSachPhieuCheDoLocNgay(cheDo);cmpNhaThuocKhoNhaThuocBang.locNhaThuocDanhSachPhieuTheoMaPhieu(code);cmpNhaThuocKhoNhaThuocBang.loadNhaThuocDanhSachPhieu();}
             catch(IllegalArgumentException ex){if(isShowing())JOptionPane.showMessageDialog(this,ex.getMessage(),"Kiểm tra ngày",JOptionPane.WARNING_MESSAGE);}
         });
-        cmpNhaThuocKhoNhaThuocPhuCongCu.setOnListSelected(this::moNhaThuocDanhSachTheoLoai);
-        cmpNhaThuocKhoNhaThuocPhuCongCu.setOnSupplyListSelected(this::moNhaThuocDanhMucVatTu);
+        cmpNhaThuocKhoNhaThuocPhuCongCu.setOnListSelected(this::openNhaThuocDanhSachTheoLoai);
+        cmpNhaThuocKhoNhaThuocPhuCongCu.setOnSupplyListSelected(this::openNhaThuocDanhMucVatTu);
         cmpNhaThuocKhoNhaThuocPhuCongCu.setOnCreateTicketListener(type -> {
             if (type == null) return;
             switch (type) {
-                case NHAP_NCC -> moNhaThuocNhapHangNhaCungCap();
-                case XUAT_LE -> moNhaThuocXuatLe();
+                case NHAP_NCC -> openNhaThuocNhapHangNhaCungCap();
+                case XUAT_LE -> openNhaThuocXuatLe();
             }
         });
         cmpNhaThuocKhoNhaThuocPhuCongCu.getBtnList().addActionListener(e -> {
             cmpNhaThuocKhoNhaThuocBang.locNhaThuocDanhSachPhieuTheoMaPhieu("");
-            cmpNhaThuocKhoNhaThuocBang.taiNhaThuocDanhSachPhieu();
+            cmpNhaThuocKhoNhaThuocBang.loadNhaThuocDanhSachPhieu();
         });
-        cmpNhaThuocKhoNhaThuocPhuCongCu.setOnReportSelected(this::moNhaThuocBaoCao);
-        cmpNhaThuocKhoNhaThuocPhuCongCu.getBtnExport().addActionListener(e -> xuatNhaThuocDanhSachPhieu());
+        cmpNhaThuocKhoNhaThuocPhuCongCu.setOnReportSelected(this::openNhaThuocBaoCao);
+        cmpNhaThuocKhoNhaThuocPhuCongCu.getBtnExport().addActionListener(e -> issueNhaThuocDanhSachPhieu());
 
         splNhaThuocKhoNhaThuoc = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, cmpNhaThuocKhoNhaThuocCay, cmpNhaThuocKhoNhaThuocBang);
         splNhaThuocKhoNhaThuoc.setDividerLocation(215);
@@ -122,38 +127,38 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
         }catch(java.time.DateTimeException|IllegalArgumentException ex){throw new IllegalArgumentException("Ngày phải có dạng HH:mm dd/MM/yyyy và từ ngày không được sau đến ngày.");}
     }
     // Tạo danh sách khung
-    public JPanel createListPanel(vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach type){
-        if(type==vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach.THUOC_TRONG_KHO)
+    public JPanel createListPanel(INhaThuocDanhSachRepository.DanhSach type){
+        if(type==INhaThuocDanhSachRepository.DanhSach.THUOC_TRONG_KHO)
             return new vn.clinicmanagement.desktop.modules.pharmacy.thuoc.DanhSachThuocTrongKhoKhung(danhSachDoc,cacDichVuThanhVien,cmpNhaThuocKhoNhaThuocCay.getWarehouseId());
         JPanel pnlNhaThuocKhoNhaThuocNoiDung2=new JPanel(new BorderLayout(0,6));pnlNhaThuocKhoNhaThuocNoiDung2.setPreferredSize(new Dimension(1100,600));
-        JLabel lblNhaThuocKhoNhaThuocDeNghiBoSungTheo=new JLabel(type==vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach.DU_TRU_THUOC?"Đề nghị bổ sung theo tồn tối thiểu; tồn khả dụng không gồm lô hết hạn. Chưa tạo đơn đặt hàng.":"Đang tải dữ liệu...");pnlNhaThuocKhoNhaThuocNoiDung2.add(lblNhaThuocKhoNhaThuocDeNghiBoSungTheo,BorderLayout.NORTH);
+        JLabel lblNhaThuocKhoNhaThuocDeNghiBoSungTheo=new JLabel(type==INhaThuocDanhSachRepository.DanhSach.DU_TRU_THUOC?"Đề nghị bổ sung theo tồn tối thiểu; tồn khả dụng không gồm lô hết hạn. Chưa tạo đơn đặt hàng.":"Đang tải dữ liệu...");pnlNhaThuocKhoNhaThuocNoiDung2.add(lblNhaThuocKhoNhaThuocDeNghiBoSungTheo,BorderLayout.NORTH);
         var moHinh=new javax.swing.table.DefaultTableModel(){public boolean isCellEditable(int row,int column){return false;}};
         JTable tblNhaThuocKhoNhaThuocBang=new JTable(moHinh);tblNhaThuocKhoNhaThuocBang.setAutoCreateRowSorter(true);pnlNhaThuocKhoNhaThuocNoiDung2.add(new JScrollPane(tblNhaThuocKhoNhaThuocBang),BorderLayout.CENTER);
         var auth=vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
         if(danhSachDoc==null||auth==null||!java.util.Set.of("ADMIN","PHARMACIST","WAREHOUSE_MANAGER").contains(auth.maVaiTro())){lblNhaThuocKhoNhaThuocDeNghiBoSungTheo.setText("Cần phiên đăng nhập có quyền kho để tải dữ liệu.");return pnlNhaThuocKhoNhaThuocNoiDung2;}
         var khoang=dateRange();Integer kho2=cmpNhaThuocKhoNhaThuocCay.getWarehouseId();
-        new SwingWorker<vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.Bang,Void>(){
+        new SwingWorker<INhaThuocDanhSachRepository.Bang,Void>(){
             // Chạy tác vụ tải dữ liệu ở luồng nền
-            protected vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.Bang doInBackground(){return danhSachDoc.layDanhSachGiaoDichThuocVatTu(type,auth.idCoSo(),kho2,khoang[0],khoang[1]);}
+            protected INhaThuocDanhSachRepository.Bang doInBackground(){return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(danhSachDoc)).getDanhSachGiaoDichThuocVatTu(type,auth.idCoSo(),kho2,khoang[0],khoang[1]);}
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             protected void done(){
                 var hienTai=vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();if(hienTai==null||!hienTai.idPhien().equals(auth.idPhien())){lblNhaThuocKhoNhaThuocDeNghiBoSungTheo.setText("Phiên làm việc đã thay đổi.");return;}
-                try{var duLieu=get();moHinh.setColumnIdentifiers(duLieu.cacCot().toArray());for(var dong:duLieu.cacDong())moHinh.addRow(dong.toArray());if(type!=vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach.DU_TRU_THUOC)lblNhaThuocKhoNhaThuocDeNghiBoSungTheo.setText("Số dòng: "+duLieu.cacDong().size());}
+                try{var duLieu=get();moHinh.setColumnIdentifiers(duLieu.cacCot().toArray());for(var dong:duLieu.cacDong())moHinh.addRow(dong.toArray());if(type!=INhaThuocDanhSachRepository.DanhSach.DU_TRU_THUOC)lblNhaThuocKhoNhaThuocDeNghiBoSungTheo.setText("Số dòng: "+duLieu.cacDong().size());}
                 catch(Exception ex){lblNhaThuocKhoNhaThuocDeNghiBoSungTheo.setText("Không thể tải dữ liệu từ CSDL. Vui lòng mở lại danh sách.");}
             }
         }.execute();return pnlNhaThuocKhoNhaThuocNoiDung2;
     }
     // Mở danh sách
-    private void moNhaThuocDanhSachTheoLoai(vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach type){
+    private void openNhaThuocDanhSachTheoLoai(INhaThuocDanhSachRepository.DanhSach type){
         JPanel pnlNhaThuocKhoNhaThuocNoiDung4;try{pnlNhaThuocKhoNhaThuocNoiDung4=createListPanel(type);}catch(IllegalArgumentException ex){if(isShowing())JOptionPane.showMessageDialog(this,ex.getMessage());return;}
         if(GraphicsEnvironment.isHeadless())return;
         String tieuDe=switch(type){case THUOC_TRONG_KHO->"Danh Sách Thuốc Trong Kho";case PHIEU_XUAT_LE->"Danh Sách Phiếu Xuất Lẻ";case DU_TRU_THUOC->"Dự Trù Thuốc";};
-        JDialog hopThoai=new JDialog(SwingUtilities.getWindowAncestor(this),type==vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach.THUOC_TRONG_KHO?"Danh Sách Thuốc Trong Kho":tieuDe,Dialog.ModalityType.MODELESS);
+        JDialog hopThoai=new JDialog(SwingUtilities.getWindowAncestor(this),type==INhaThuocDanhSachRepository.DanhSach.THUOC_TRONG_KHO?"Danh Sách Thuốc Trong Kho":tieuDe,Dialog.ModalityType.MODELESS);
         hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);hopThoai.setContentPane(pnlNhaThuocKhoNhaThuocNoiDung4);hopThoai.pack();
         Rectangle vung=getGraphicsConfiguration()==null?GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds():getGraphicsConfiguration().getBounds();
         Insets le=getGraphicsConfiguration()==null?new Insets(0,0,0,0):Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
         int maxW=vung.width-le.left-le.right,maxH=vung.height-le.top-le.bottom;
-        if(type==vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach.THUOC_TRONG_KHO){
+        if(type==INhaThuocDanhSachRepository.DanhSach.THUOC_TRONG_KHO){
             hopThoai.setBounds(vung.x+le.left,vung.y+le.top,maxW,maxH);
         }else{
             hopThoai.setSize(Math.min(hopThoai.getWidth(),maxW),Math.min(hopThoai.getHeight(),maxH));
@@ -164,7 +169,7 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
 
     // Tạo báo cáo khung
     public vn.clinicmanagement.desktop.modules.pharmacy.baocao.BaoCaoKhoThuocKhung createReportPanel(
-            vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao type) {
+            INhaThuocBaoCaoRepository.LoaiBaoCao type) {
         var khoang = dateRange();
         return new vn.clinicmanagement.desktop.modules.pharmacy.baocao.BaoCaoKhoThuocKhung(
                 baoCaoDoc, type, cmpNhaThuocKhoNhaThuocCay.getWarehouseId(), khoang[0], khoang[1]);
@@ -178,88 +183,67 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
                 baoCaoDoc, khoang[0], khoang[1].minusMinutes(1), onConfirm);
     }
 
-    // Mở báo cáo
-    private void moNhaThuocBaoCao(vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao type) {
-        if (type == vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao.XUAT_NHAP_TON) {
-            moNhaThuocTuyChonBaoCaoXuatNhapTon();
-            return;
-        }
-        JPanel pnlNhaThuocKhoNhaThuocNoiDung;
-        try {
-            pnlNhaThuocKhoNhaThuocNoiDung = createReportPanel(type);
-        } catch (IllegalArgumentException ex) {
-            if (isShowing()) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Kiểm tra ngày", JOptionPane.WARNING_MESSAGE);
-            }
-            return;
-        }
-        moNhaThuocHopThoaiBaoCao("Báo cáo — " + type.title(), pnlNhaThuocKhoNhaThuocNoiDung);
+    public vn.clinicmanagement.desktop.modules.pharmacy.baocao.TuyChonBaoCaoXuatNhapTonThuocBieuMau createReportOptionsPanel(
+            INhaThuocBaoCaoRepository.LoaiBaoCao loai,
+            vn.clinicmanagement.desktop.modules.pharmacy.baocao.TuyChonBaoCaoXuatNhapTonThuocBieuMau.ConfirmListener onConfirm) {
+        var khoang = dateRange();
+        return new vn.clinicmanagement.desktop.modules.pharmacy.baocao.TuyChonBaoCaoXuatNhapTonThuocBieuMau(
+                baoCaoDoc, khoang[0], khoang[1].minusMinutes(1), loai.nhomChinh(), onConfirm);
     }
 
-    // Mở xuat nhap ton các tùy chọn
-    private void moNhaThuocTuyChonBaoCaoXuatNhapTon() {
-        vn.clinicmanagement.desktop.modules.pharmacy.baocao.TuyChonBaoCaoXuatNhapTonThuocBieuMau cmpNhaThuocKhoNhaThuocTuyChon;
+    // Các nhóm báo cáo cùng dùng một biểu mẫu tùy chọn và khung xem trước bản in.
+    private void openNhaThuocBaoCao(INhaThuocBaoCaoRepository.LoaiBaoCao type) {
+        var loai = type.nhomChinh();
+        vn.clinicmanagement.desktop.modules.pharmacy.baocao.TuyChonBaoCaoXuatNhapTonThuocBieuMau bieuMau;
         try {
-            cmpNhaThuocKhoNhaThuocTuyChon = createXuatNhapTonOptionsPanel(this::taiVaInNhaThuocBaoCaoXuatNhapTon);
+            bieuMau = createReportOptionsPanel(loai,(from,to,options) -> loadVaInNhaThuocBaoCao(loai,from,to,options));
         } catch (IllegalArgumentException ex) {
-            if (isShowing()) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Kiểm tra ngày", JOptionPane.WARNING_MESSAGE);
-            }
+            if (isShowing()) JOptionPane.showMessageDialog(this,ex.getMessage(),"Kiểm tra ngày",JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (GraphicsEnvironment.isHeadless()) return;
-        JDialog hopThoai = new JDialog(SwingUtilities.getWindowAncestor(this), "Tùy chọn — Báo cáo xuất nhập tồn thuốc", Dialog.ModalityType.MODELESS);
+        var hopThoai = new JDialog(SwingUtilities.getWindowAncestor(this),"Tùy chọn — "+loai.title(),Dialog.ModalityType.MODELESS);
         hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        cmpNhaThuocKhoNhaThuocTuyChon.setCloseAction(hopThoai::dispose);
-        hopThoai.setContentPane(cmpNhaThuocKhoNhaThuocTuyChon);
-        hopThoai.pack();
-        hopThoai.setLocationRelativeTo(this);
-        hopThoai.setVisible(true);
+        bieuMau.setCloseAction(hopThoai::dispose);
+        hopThoai.setContentPane(bieuMau);
+        hopThoai.pack();hopThoai.setLocationRelativeTo(this);hopThoai.setVisible(true);
     }
 
-    // Tải và hiện xuat nhap ton in
-    private void taiVaInNhaThuocBaoCaoXuatNhapTon(
-            java.time.LocalDateTime from,
-            java.time.LocalDateTime to,
-            vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonOptions options) {
+    private void loadVaInNhaThuocBaoCao(INhaThuocBaoCaoRepository.LoaiBaoCao loai,
+            java.time.LocalDateTime from, java.time.LocalDateTime to, INhaThuocBaoCaoRepository.XuatNhapTonOptions options) {
         var auth = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
-        if (baoCaoDoc == null || auth == null) {
-            if (isShowing()) {
-                JOptionPane.showMessageDialog(this, "Cần phiên đăng nhập và kết nối CSDL để in báo cáo.", "Thông báo", JOptionPane.WARNING_MESSAGE);
+        if (baoCaoDoc == null || auth == null) return;
+        Integer kho = cmpNhaThuocKhoNhaThuocCay.getWarehouseId();
+        new SwingWorker<Object,Void>() {
+            @Override protected Object doInBackground() {
+                var handler = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(baoCaoDoc));
+                return loai == INhaThuocBaoCaoRepository.LoaiBaoCao.XUAT_NHAP_TON
+                        ? handler.getDuLieuInBaoCaoXuatNhapTon(auth.idCoSo(),kho,from,to,options)
+                        : handler.getDuLieuInBaoCaoNhaThuoc(loai,auth.idCoSo(),kho,from,to,options);
             }
-            return;
-        }
-        Integer whId = cmpNhaThuocKhoNhaThuocCay.getWarehouseId();
-        new SwingWorker<vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintData, Void>() {
-            // Chạy tác vụ tải dữ liệu ở luồng nền
-            @Override
-            protected vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonPrintData doInBackground() {
-                return baoCaoDoc.layDuLieuInBaoCaoXuatNhapTon(auth.idCoSo(), whId, from, to, options);
-            }
-
-            // Cập nhật giao diện sau khi luồng nền hoàn tất
-            @Override
-            protected void done() {
+            @Override protected void done() {
+                var hienTai = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
+                if (hienTai == null || !hienTai.idPhien().equals(auth.idPhien())) return;
                 try {
-                    var duLieu = get();
-                    if (!GraphicsEnvironment.isHeadless()) {
-                        var hopThoaiIn = new vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.BaoCaoXuatNhapTonThuocInHopThoai(
-                                SwingUtilities.getWindowAncestor(KhoNhaThuocManHinh.this), duLieu, from, to);
-                        hopThoaiIn.setVisible(true);
-                    }
+                    Object data = get();
+                    if (GraphicsEnvironment.isHeadless()) return;
+                    var owner=SwingUtilities.getWindowAncestor(KhoNhaThuocManHinh.this);
+                    var in = data instanceof INhaThuocBaoCaoRepository.XuatNhapTonPrintData xnt
+                            ? new vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.BaoCaoXuatNhapTonThuocInHopThoai(owner,xnt,from,to)
+                            : new vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.BaoCaoXuatNhapTonThuocInHopThoai(owner,
+                                    (INhaThuocBaoCaoRepository.BaoCaoKetQua)data,from,to);
+                    in.setVisible(true);
                 } catch (Exception ex) {
-                    if (isShowing()) {
-                        JOptionPane.showMessageDialog(KhoNhaThuocManHinh.this,
-                                "Không thể tải dữ liệu báo cáo từ CSDL: " + ex.getMessage(),
-                                "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
-                    }
+                    if (isShowing()) JOptionPane.showMessageDialog(KhoNhaThuocManHinh.this,
+                            "Không thể tải báo cáo. "+(ex.getCause()==null?ex.getMessage():ex.getCause().getMessage()),
+                            "Báo cáo kho thuốc",JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();
     }
 
     // Hiển thị báo cáo hộp thoại
-    private void moNhaThuocHopThoaiBaoCao(String title, JPanel pnlNhaThuocKhoNhaThuocNoiDung3) {
+    private void openNhaThuocHopThoaiBaoCao(String title, JPanel pnlNhaThuocKhoNhaThuocNoiDung3) {
         if (GraphicsEnvironment.isHeadless()) return;
         JDialog hopThoai = new JDialog(SwingUtilities.getWindowAncestor(this), title, Dialog.ModalityType.MODELESS);
         hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -279,7 +263,7 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
     }
 
     // Xuất các phiếu
-    private void xuatNhaThuocDanhSachPhieu(){
+    private void issueNhaThuocDanhSachPhieu(){
         if(GraphicsEnvironment.isHeadless())return;
         JFileChooser fchNhaThuocKhoNhaThuocBoChon=new JFileChooser();fchNhaThuocKhoNhaThuocBoChon.setSelectedFile(new java.io.File("phieu-kho.csv"));
         if(fchNhaThuocKhoNhaThuocBoChon.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
@@ -290,7 +274,7 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
     }
 
     // Mở xuất lẻ issue
-    private void moNhaThuocXuatLe() {
+    private void openNhaThuocXuatLe() {
         if (GraphicsEnvironment.isHeadless()) return;
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
         String tieuDe = "JTuongTech - Xuất Thuốc Cho Khách Mua Lẻ   —   " + NguoiDungPhien.getInstance().getFullName();
@@ -314,14 +298,14 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
     }
 
     // Mở vật tư directory
-    private void moNhaThuocDanhMucVatTu() {
+    private void openNhaThuocDanhMucVatTu() {
         if (GraphicsEnvironment.isHeadless()) return;
         new vn.clinicmanagement.desktop.modules.system.dialogs.HeThongDanhSachVatTuHopThoai(
                 SwingUtilities.getWindowAncestor(this)).setVisible(true);
     }
 
     /** Mở cửa sổ nhập kho từ menu Tạo Phiếu. */
-    private void moNhaThuocNhapHangNhaCungCap() {
+    private void openNhaThuocNhapHangNhaCungCap() {
         if (GraphicsEnvironment.isHeadless()) return;
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
         String tieuDeHopThoai = "Nhập Từ Nhà Cung Cấp";
@@ -329,11 +313,11 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
                 cacDichVuThanhVien.supplierReceipt(), cmpNhaThuocKhoNhaThuocCay.getWarehouseId(), this::refreshData, "NHẬP TỪ NHÀ CUNG CẤP");
         cmpNhaThuocKhoNhaThuocBieuMau2.setOnSupplierMenuListener(action -> {
             if ("Danh Sách Thuốc".equals(action)) {
-                moNhaThuocDanhSachTheoLoai(vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach.THUOC_TRONG_KHO);
+                openNhaThuocDanhSachTheoLoai(INhaThuocDanhSachRepository.DanhSach.THUOC_TRONG_KHO);
             } else if ("Danh Sách Vật Tư".equals(action)) {
-                moNhaThuocDanhMucVatTu();
+                openNhaThuocDanhMucVatTu();
             } else if ("Danh Sách Nhà Cung Cấp".equals(action)) {
-                cmpNhaThuocKhoNhaThuocBieuMau2.moNhaThuocNhapHangDanhMucNhaCungCap();
+                cmpNhaThuocKhoNhaThuocBieuMau2.openNhaThuocNhapHangDanhMucNhaCungCap();
             }
         });
         JDialog hopThoai = new JDialog(chuSoHuu, tieuDeHopThoai, Dialog.ModalityType.MODELESS);
@@ -391,7 +375,7 @@ public class KhoNhaThuocManHinh extends CoSoManHinhDesktop {
     @Override
     public void refreshData() {
         if (cmpNhaThuocKhoNhaThuocBang != null) {
-            cmpNhaThuocKhoNhaThuocBang.taiNhaThuocDanhSachPhieu();
+            cmpNhaThuocKhoNhaThuocBang.loadNhaThuocDanhSachPhieu();
         }
     }
 }

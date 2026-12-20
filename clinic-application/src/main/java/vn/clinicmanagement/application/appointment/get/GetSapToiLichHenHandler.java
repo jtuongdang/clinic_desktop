@@ -1,5 +1,8 @@
 package vn.clinicmanagement.application.appointment.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.appointment.LichHenTongHopDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
@@ -7,12 +10,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.appointment.LichHen;
 import vn.clinicmanagement.domain.repositories.ILichHenRepository;
@@ -28,17 +31,16 @@ import java.util.UUID;
 /**
  * Xử lý `GetUpcomingAppointmentsQuery`: kiểm tra quyền và dữ liệu bệnh nhân, ánh xạ sang `AppointmentSummaryDto`, sau đó ghi nhật ký kiểm toán.
  */
-public final class GetSapToiLichHenHandler
-        implements QueryHandler<GetSapToiLichHenQuery, List<LichHenTongHopDTO>> {
+public final class GetSapToiLichHenHandler extends BoXuLyCoPhanQuyen
+        implements IQueryHandler<GetSapToiLichHenQuery, List<LichHenTongHopDTO>> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("RECEPTIONIST", "DOCTOR", "ADMIN");
 
     private final ILichHenRepository lichHenKhoLuuTru;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
 
     public GetSapToiLichHenHandler(
             ILichHenRepository appointmentRepository,
-            KiemToanWriteConnection auditWritePort) {
+            IKiemToanWriteRepository auditWritePort) {
         this.lichHenKhoLuuTru = Objects.requireNonNull(appointmentRepository, "appointmentRepository");
         this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }
@@ -53,15 +55,24 @@ public final class GetSapToiLichHenHandler
                 ? query.nguCanhPhien()
                 : query.authorizationContext();
 
-        if (!isAuthorized(nguCanh, query.nguCanhTacNhanKiemToan())) {
+        var phamVi = phamViDuLieu(nguCanh, "LICH_HEN", HanhDongQuyen.XEM);
+        if (phamVi.isEmpty() || !isAuthorized(nguCanh, query.nguCanhTacNhanKiemToan())) {
             emitDeniedAudit(nguCanh, query.nguCanhTacNhanKiemToan());
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền xem danh sách lịch hẹn.");
         }
 
         try {
-            List<LichHen> cacLichHen = lichHenKhoLuuTru.getUpcomingAppointments(query.idBenhNhan());
+            List<LichHen> cacLichHen = lichHenKhoLuuTru.getLichHenSapToi(query.idBenhNhan());
             List<LichHenTongHopDTO> cacDto = (cacLichHen != null ? cacLichHen : List.<LichHen>of())
                     .stream()
+                    .filter(Objects::nonNull)
+                    .filter(lichHen -> lichHen.getMaCoSo() == nguCanh.idCoSo())
+                    .filter(lichHen -> switch (phamVi.get()) {
+                        case CO_SO -> true;
+                        case KHOA_PHONG -> Objects.equals(lichHen.getMaKhoa(), nguCanh.idKhoa());
+                        case PHAN_CONG -> lichHen.getMaBacSi() == nguCanh.idNhanVien();
+                        default -> false;
+                    })
                     .map(this::toSummaryDto)
                     .toList();
 
@@ -82,9 +93,6 @@ public final class GetSapToiLichHenHandler
             return false;
         }
         String vaiTroDaChuanHoa = normalizeRoleCode(context.maVaiTro());
-        if (vaiTroDaChuanHoa == null || !DUOC_PHEP_CAC_VAI_TRO.contains(vaiTroDaChuanHoa)) {
-            return false;
-        }
         if (actor != null) {
             if (actor.idNhanVien() != context.idNhanVien()
                     || actor.idVaiTro() != context.idVaiTro()
@@ -153,7 +161,7 @@ public final class GetSapToiLichHenHandler
                     maMayTram,
                     maLienKet
             );
-            congGhiKiemToanThanhVien.ghiDocLap(banGhi);
+            congGhiKiemToanThanhVien.recordDocLap(banGhi);
         } catch (RuntimeException ignored) { 
             // Nếu ghi kiểm toán thất bại, trả về kết quả an toàn.
         }
@@ -161,7 +169,7 @@ public final class GetSapToiLichHenHandler
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int patientId) {
         if (congGhiKiemToanThanhVien == null || context == null) return;
-        HandlerKiemToanHoTro.appendIndependent(congGhiKiemToanThanhVien, context, actor,
+        GhiNhatKyKiemToan.appendIndependent(congGhiKiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.PATIENT, patientId,
                 KiemToanKetQua.SUCCESS, null);
     }

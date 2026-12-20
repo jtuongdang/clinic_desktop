@@ -15,7 +15,7 @@ public record DichVuCauHinh(int id, long phienBan, Map<String,String> cacGiaTri)
             throw new IllegalArgumentException("Số không hợp lệ. Dùng dấu phẩy phân cách hàng nghìn, dấu chấm cho phần thập phân.");
         return new BigDecimal(dauVao.replace(",",""));
     }
-    public void kiemTraCauHinhDichVu(){
+    public void checkCauHinhDichVu(){
         if(id<=0||phienBan<0||value("code").isBlank()||value("name").isBlank())throw new IllegalArgumentException("Mã và tên dịch vụ không được để trống.");
         if(value("code").length()>50||value("name").length()>255||value("group").length()>100||value("note").length()>500)
             throw new IllegalArgumentException("Mã tối đa 50, tên 255, loại dịch vụ 100 và ghi chú 500 ký tự.");
@@ -35,12 +35,12 @@ public record DichVuCauHinh(int id, long phienBan, Map<String,String> cacGiaTri)
         }
         if(number(value("insurancePrice"))==null||number(value("servicePrice"))==null)
             throw new IllegalArgumentException("Nhập giá BHYT và giá dịch vụ; có thể nhập 0.");
-        kiemTraCauHinhXetNghiem();
-        if(!value("consumedMaterialsDefinition").isBlank())VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(value("consumedMaterialsDefinition")).kiemTraCauHinhVatTuHaoPhi();
+        checkCauHinhXetNghiem();
+        if(!value("consumedMaterialsDefinition").isBlank())VatTuHaoPhiCauHinh.readCauHinhVatTuHaoPhi(value("consumedMaterialsDefinition")).checkCauHinhVatTuHaoPhi();
         if(cacGiaTri.size()>150||cacGiaTri.entrySet().stream().anyMatch(e->e.getValue().length()>(e.getKey().equals("consumedMaterialsDefinition")?256000:16000)))throw new IllegalArgumentException("Dữ liệu cấu hình quá dài.");
     }
 
-    private void kiemTraCauHinhXetNghiem() {
+    private void checkCauHinhXetNghiem() {
         if (value("labSpecimenType").length() > 150)
             throw new IllegalArgumentException("Loại bệnh phẩm tối đa 150 ký tự.");
         for (String khoa2 : Set.of("labPrintDecimals", "labPrintIndent")) {

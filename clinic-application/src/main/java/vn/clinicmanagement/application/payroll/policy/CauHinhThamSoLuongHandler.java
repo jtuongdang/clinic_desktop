@@ -2,16 +2,16 @@ package vn.clinicmanagement.application.payroll.policy;
 
 import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
 import vn.clinicmanagement.application.payroll.period.GhiKyLuongHandler;
-import vn.clinicmanagement.application.payroll.ports.CauHinhThamSoLuongRepository;
+import vn.clinicmanagement.application.payroll.interfaces.ICauHinhThamSoLuongRepository;
 
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 
 import java.math.BigDecimal;
@@ -22,23 +22,24 @@ import java.util.UUID;
 
 /** Quản lý bảng cấu hình tham số lương theo vai trò/khoa (chỉ ADMIN được ghi). */
 public final class CauHinhThamSoLuongHandler {
-    private final CauHinhThamSoLuongRepository khoLuuTruThanhVien;
+    private final ICauHinhThamSoLuongRepository khoLuuTruThanhVien;
     private final PhanQuyenDichVu phanQuyenThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
 
-    public CauHinhThamSoLuongHandler(CauHinhThamSoLuongRepository repository,
+    public CauHinhThamSoLuongHandler(ICauHinhThamSoLuongRepository repository,
                                      PhanQuyenDichVu authorization,
-                                     KiemToanWriteConnection audit,
-                                     TransactionBoundary transactions) {
+                                     IKiemToanWriteRepository audit,
+                                     ITransactionBoundary transactions) {
         this.khoLuuTruThanhVien = Objects.requireNonNull(repository, "repository");
         this.phanQuyenThanhVien = Objects.requireNonNull(authorization, "authorization");
         this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
     }
 
-    public List<CauHinhThamSoLuongDTO> listAll() {
-        return khoLuuTruThanhVien.layDanhSachThamSoLuong();
+    public List<CauHinhThamSoLuongDTO> listAll(PhanQuyenNguCanh actor) {
+        if (!canManage(actor)) throw new SecurityException("Không có quyền xem cấu hình lương.");
+        return khoLuuTruThanhVien.getDanhSachThamSoLuong();
     }
 
     public KetQua<Integer> save(CauHinhThamSoLuongDTO policy, PhanQuyenNguCanh actor) {
@@ -56,9 +57,9 @@ public final class CauHinhThamSoLuongHandler {
             if (!canManage(actor)) {
                 return KetQua.failure("AUTHORIZATION_DENIED", "Phiên quản trị không còn hợp lệ.");
             }
-            var ketQua = khoLuuTruThanhVien.luuThamSoLuong(policy, actor.idNhanVien());
+            var ketQua = khoLuuTruThanhVien.saveThamSoLuong(policy, actor.idNhanVien());
             if (ketQua.isSuccess()) {
-                kiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
+                kiemToanThanhVien.recordTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
                         actor.idNhanVien(), actor.idVaiTro(), actor.maVaiTro(), actor.idCoSo(), actor.idKhoa(),
                         KiemToanHanhDongMa.USER_UPDATED, KiemToanTaiNguyenLoai.PAYROLL_PERIOD,
                         ketQua.valueOrThrow(), KiemToanKetQua.SUCCESS, null,
@@ -79,9 +80,9 @@ public final class CauHinhThamSoLuongHandler {
             if (!canManage(actor)) {
                 return KetQua.failure("AUTHORIZATION_DENIED", "Phiên quản trị không còn hợp lệ.");
             }
-            var ketQua = khoLuuTruThanhVien.xoaThamSoLuong(id, actor.idNhanVien());
+            var ketQua = khoLuuTruThanhVien.deleteThamSoLuong(id, actor.idNhanVien());
             if (ketQua.isSuccess()) {
-                kiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
+                kiemToanThanhVien.recordTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
                         actor.idNhanVien(), actor.idVaiTro(), actor.maVaiTro(), actor.idCoSo(), actor.idKhoa(),
                         KiemToanHanhDongMa.USER_UPDATED, KiemToanTaiNguyenLoai.PAYROLL_PERIOD,
                         ketQua.valueOrThrow(), KiemToanKetQua.SUCCESS, null,
@@ -92,7 +93,8 @@ public final class CauHinhThamSoLuongHandler {
     }
 
     public boolean canManage(PhanQuyenNguCanh actor) {
-        return GhiKyLuongHandler.isAdministrator(actor) && phanQuyenThanhVien.evaluateActiveAssignment(actor).duocPhep();
+        return vn.clinicmanagement.application.authorization.KiemTraQuyen.isAuthorized(phanQuyenThanhVien, actor,
+                "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.CAU_HINH_LUONG);
     }
 
     private static String validate(CauHinhThamSoLuongDTO p) {

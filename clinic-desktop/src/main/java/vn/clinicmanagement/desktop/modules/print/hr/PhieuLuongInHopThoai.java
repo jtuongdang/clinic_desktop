@@ -2,8 +2,8 @@ package vn.clinicmanagement.desktop.modules.print.hr;
 
 import vn.clinicmanagement.desktop.modules.hr.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
-import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollRow;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLuongRepository.PayrollRow;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -69,14 +69,14 @@ public final class PhieuLuongInHopThoai extends JDialog {
         this.pnlInNhanSuPhieuLuongInGiay = new JPanel(new BorderLayout());
         setSize(w, h);
         setMinimumSize(new Dimension(780, 580));
-        PhieuInKhungHoTro.maximizeToScreen(this, owner);
+        PhieuInUi.maximizeToScreen(this, owner);
         setLayout(new BorderLayout());
 
-        add(PhieuInKhungHoTro.createPreviewToolbar(hintText, printBtnText, this::inPhieuLuongNhanVien, this::xuatPdfPhieuLuongNhanVien, this::dispose), BorderLayout.NORTH);
+        add(PhieuInUi.createPreviewToolbar(hintText, printBtnText, this::printPhieuLuongNhanVien, this::issuePdfPhieuLuongNhanVien, this::dispose), BorderLayout.NORTH);
     }
 
-    private void xuatPdfPhieuLuongNhanVien() {
-        PhieuInKhungHoTro.exportPagesAsPdf(this, List.of(pnlInNhanSuPhieuLuongInGiay),
+    private void issuePdfPhieuLuongNhanVien() {
+        PhieuInUi.exportPagesAsPdf(this, List.of(pnlInNhanSuPhieuLuongInGiay),
                 tenTepPdf.replaceAll("[\\\\/:*?\"<>|]", "_"), true, false);
     }
 
@@ -85,7 +85,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
         pnlInNhanSuPhieuLuongInGiay.removeAll();
         pnlInNhanSuPhieuLuongInGiay.setOpaque(false);
         pnlInNhanSuPhieuLuongInGiay.add(pnlInNhanSuPhieuLuongInSheet, BorderLayout.CENTER);
-        add(PhieuInKhungHoTro.wrapPaperViewport(pnlInNhanSuPhieuLuongInGiay), BorderLayout.CENTER);
+        add(PhieuInUi.wrapPaperViewport(pnlInNhanSuPhieuLuongInGiay), BorderLayout.CENTER);
     }
 
     // Dựng paper sheet
@@ -170,22 +170,22 @@ public final class PhieuLuongInHopThoai extends JDialog {
         pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Mã nhân viên: ", r.maNhanVien()));
         pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Họ và tên: ", r.hoTen()));
         pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Chức vụ: ", r.tenChucVu().isBlank() ? "Nhân viên" : r.tenChucVu()));
-        pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Ngày công trong kỳ: ", attDays + " ngày (" + attHours + " giờ)"));
+        pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Chấm công ghi nhận: ", attDays + " ca (" + attHours + " giờ vào/ra)"));
         pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Hệ số lương: ", String.valueOf(r.heSo())));
         pnlInNhanSuPhieuLuongInThongTinLuoi.add(infoLine("Ngày lập phiếu: ", LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
         pnlInNhanSuPhieuLuongInTren.add(pnlInNhanSuPhieuLuongInThongTinLuoi, BorderLayout.SOUTH);
         pnlInNhanSuPhieuLuongInTrangTinh.add(pnlInNhanSuPhieuLuongInTren, BorderLayout.NORTH);
 
         // 2. Center Table of Earnings & Deductions
-        BigDecimal coSoPhan = r.luongCoBan().multiply(r.heSo());
+        BigDecimal coSoPhan = r.luongTheoCong();
         BigDecimal tongTruocGiam = coSoPhan.add(r.phuCap()).add(r.hoaHongKham());
 
         String[][] cacDong = {
-                {"1", "Lương theo hệ số (" + TIEN_DINH_DANG.format(r.luongCoBan()) + " x " + r.heSo() + ")", "Thu nhập chính", TIEN_DINH_DANG.format(coSoPhan)},
-                {"2", "Phụ cấp chức vụ / chuyên môn / ăn trưa", "Phụ cấp cố định", TIEN_DINH_DANG.format(r.phuCap())},
+                {"1", "Lương theo công thực tế", "Mức tháng: " + TIEN_DINH_DANG.format(r.luongCoBan()) + " × " + r.heSo(), TIEN_DINH_DANG.format(coSoPhan)},
+                {"2", "Phụ cấp theo công / làm thêm / trực", "Tự động hoặc ghi tay", TIEN_DINH_DANG.format(r.phuCap())},
                 {"3", "Thù lao khám bệnh & hoa hồng chuyên môn", "Theo lượt thực hiện", TIEN_DINH_DANG.format(r.hoaHongKham())},
                 {"", "TỔNG THU NHẬP (A)", "", TIEN_DINH_DANG.format(tongTruocGiam)},
-                {"4", "Khấu trừ đi muộn / về sớm / khác", "Khoản trừ trong kỳ", "-" + TIEN_DINH_DANG.format(r.khoanTru())},
+                {"4", "Bảo hiểm / khấu trừ khác", "Không trừ thiếu công hai lần", "-" + TIEN_DINH_DANG.format(r.khoanTru())},
                 {"", "THỰC LĨNH CHUYỂN KHOẢN / TIỀN MẶT (B)", "", TIEN_DINH_DANG.format(r.luongThucLanh()) + " đ"}
         };
 
@@ -287,22 +287,22 @@ public final class PhieuLuongInHopThoai extends JDialog {
     }
 
     // In paper
-    private void inPhieuLuongNhanVien() {
-        PhieuInKhungHoTro.printComponent(this, pnlInNhanSuPhieuLuongInGiay, tenTacVuIn);
+    private void printPhieuLuongNhanVien() {
+        PhieuInUi.printComponent(this, pnlInNhanSuPhieuLuongInGiay, tenTacVuIn);
     }
 
     // Hiển thị hộp thoại
-    public static void moHopThoaiInPhieuLuongNhanVien(Window owner, PayrollRow row, String periodName, int attDays, BigDecimal attHours) {
+    public static void openHopThoaiInPhieuLuongNhanVien(Window owner, PayrollRow row, String periodName, int attDays, BigDecimal attHours) {
         new PhieuLuongInHopThoai(owner, row, periodName, attDays, attHours).setVisible(true);
     }
 
     // Hiển thị kỳ tóm tắt hộp thoại
-    public static void moHopThoaiInBangLuongCaKy(Window owner, String periodName, List<PayrollRow> rows) {
+    public static void openHopThoaiInBangLuongCaKy(Window owner, String periodName, List<PayrollRow> rows) {
         new PhieuLuongInHopThoai(owner, periodName, rows).setVisible(true);
     }
 
     // Hiển thị bảng in hộp thoại
-    public static void moHopThoaiInBangLuongTheoBang(Window owner, String title, String subtitle, JTable tblInNhanSuPhieuLuongInNguonBang2) {
+    public static void openHopThoaiInBangLuongTheoBang(Window owner, String title, String subtitle, JTable tblInNhanSuPhieuLuongInNguonBang2) {
         new PhieuLuongInHopThoai(owner, title, subtitle, tblInNhanSuPhieuLuongInNguonBang2).setVisible(true);
     }
 
@@ -509,8 +509,8 @@ public final class PhieuLuongInHopThoai extends JDialog {
         gbc.fill = GridBagConstraints.BOTH;
         gbc.gridy = 0;
 
-        String[] cacTieuDe = {"STT", "Mã NV", "Họ và tên", "Chức vụ", "Lương CB", "Hệ số", "Phụ cấp", "Thù lao", "Khấu trừ", "Thực lĩnh"};
-        double[] cacTrongSo = {0.04, 0.08, 0.17, 0.15, 0.11, 0.06, 0.09, 0.09, 0.09, 0.12};
+        String[] cacTieuDe = {"STT", "Mã NV", "Họ và tên", "Chức vụ", "Lương CB", "Hệ số", "Lương công", "Phụ cấp", "Thù lao", "Khấu trừ", "Thực lĩnh"};
+        double[] cacTrongSo = {0.035, 0.075, 0.15, 0.12, 0.095, 0.05, 0.105, 0.09, 0.09, 0.085, 0.105};
         for (int c = 0; c < cacTieuDe.length; c++) {
             gbc.gridx = c;
             gbc.weightx = cacTrongSo[c];
@@ -526,6 +526,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
         }
 
         BigDecimal tongCoSo = BigDecimal.ZERO;
+        BigDecimal tongTheoCong = BigDecimal.ZERO;
         BigDecimal tongChoPhep = BigDecimal.ZERO;
         BigDecimal tongThuLaoKham = BigDecimal.ZERO;
         BigDecimal tongKhauTru = BigDecimal.ZERO;
@@ -534,6 +535,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
         for (int i = 0; i < rows.size(); i++) {
             PayrollRow r = rows.get(i);
             tongCoSo = tongCoSo.add(r.luongCoBan());
+            tongTheoCong = tongTheoCong.add(r.luongTheoCong());
             tongChoPhep = tongChoPhep.add(r.phuCap());
             tongThuLaoKham = tongThuLaoKham.add(r.hoaHongKham());
             tongKhauTru = tongKhauTru.add(r.khoanTru());
@@ -541,7 +543,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
 
             String[] vals = {
                     String.valueOf(i + 1), r.maNhanVien(), r.hoTen(), r.tenChucVu(),
-                    TIEN_DINH_DANG.format(r.luongCoBan()), String.valueOf(r.heSo()),
+                    TIEN_DINH_DANG.format(r.luongCoBan()), String.valueOf(r.heSo()), TIEN_DINH_DANG.format(r.luongTheoCong()),
                     TIEN_DINH_DANG.format(r.phuCap()), TIEN_DINH_DANG.format(r.hoaHongKham()),
                     TIEN_DINH_DANG.format(r.khoanTru()), TIEN_DINH_DANG.format(r.luongThucLanh())
             };
@@ -551,7 +553,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 gbc.weightx = cacTrongSo[c];
                 int canLe = c <= 1 || c == 5 ? SwingConstants.CENTER : c >= 4 ? SwingConstants.RIGHT : SwingConstants.LEFT;
                 JLabel lblInNhanSuPhieuLuongInThongTin9 = new JLabel(vals[c], canLe);
-                lblInNhanSuPhieuLuongInThongTin9.setFont(c == 9 ? CO_CHAN_DAM.deriveFont(11.5f) : CO_CHAN_THAN.deriveFont(11.5f));
+                lblInNhanSuPhieuLuongInThongTin9.setFont(c == 10 ? CO_CHAN_DAM.deriveFont(11.5f) : CO_CHAN_THAN.deriveFont(11.5f));
                 lblInNhanSuPhieuLuongInThongTin9.setBorder(BorderFactory.createCompoundBorder(
                         new LineBorder(new Color(185, 190, 198), 1),
                         new EmptyBorder(4, 5, 4, 5)));
@@ -562,7 +564,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
         gbc.gridy = rows.size() + 1;
         String[] tongCacGiaTri = {
                 "", "", "TỔNG CỘNG TOÀN KỲ", "",
-                TIEN_DINH_DANG.format(tongCoSo), "",
+                TIEN_DINH_DANG.format(tongCoSo), "", TIEN_DINH_DANG.format(tongTheoCong),
                 TIEN_DINH_DANG.format(tongChoPhep), TIEN_DINH_DANG.format(tongThuLaoKham),
                 TIEN_DINH_DANG.format(tongKhauTru), TIEN_DINH_DANG.format(tongThucLinh2) + " đ"
         };
@@ -574,7 +576,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
             lblInNhanSuPhieuLuongInThongTin10.setFont(CO_CHAN_DAM.deriveFont(12f));
             lblInNhanSuPhieuLuongInThongTin10.setOpaque(true);
             lblInNhanSuPhieuLuongInThongTin10.setBackground(new Color(255, 248, 235));
-            if (c == 9) lblInNhanSuPhieuLuongInThongTin10.setForeground(new Color(175, 20, 20));
+            if (c == 10) lblInNhanSuPhieuLuongInThongTin10.setForeground(new Color(175, 20, 20));
             lblInNhanSuPhieuLuongInThongTin10.setBorder(BorderFactory.createCompoundBorder(
                     new LineBorder(new Color(160, 170, 180), 1),
                     new EmptyBorder(6, 5, 6, 5)));

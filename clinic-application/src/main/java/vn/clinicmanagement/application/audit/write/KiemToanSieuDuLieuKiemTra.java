@@ -20,7 +20,7 @@ final class KiemToanSieuDuLieuKiemTra {
     }
 
     // Kiem tra cac truong va rang buoc cua sieu du lieu kiem toan.
-    static void kiemTraSieuDuLieuKiemToan(
+    static void checkSieuDuLieuKiemToan(
             Integer actorEmployeeId,
             Integer roleId,
             String roleCode,
@@ -33,10 +33,10 @@ final class KiemToanSieuDuLieuKiemTra {
             Instant occurredAtUtc,
             String workstationId,
             UUID correlationId) {
-        yeuCauSoDuongNeuCo(actorEmployeeId, "actorEmployeeId");
-        yeuCauSoDuongNeuCo(roleId, "roleId");
-        yeuCauSoDuongNeuCo(facilityId, "facilityId");
-        yeuCauSoDuongNeuCo(departmentId, "departmentId");
+        requestSoDuongNeuCo(actorEmployeeId, "actorEmployeeId");
+        requestSoDuongNeuCo(roleId, "roleId");
+        requestSoDuongNeuCo(facilityId, "facilityId");
+        requestSoDuongNeuCo(departmentId, "departmentId");
         if ((roleId == null) != (roleCode == null)) {
             throw new IllegalArgumentException("Role ID and role code must both be present or both be absent.");
         }
@@ -47,7 +47,7 @@ final class KiemToanSieuDuLieuKiemTra {
         if ((resourceType == null) != (resourceId == null)) {
             throw new IllegalArgumentException("Resource type and resource ID must both be present or absent.");
         }
-        yeuCauSoDuongNeuCo(resourceId, "resourceId");
+        requestSoDuongNeuCo(resourceId, "resourceId");
         if (outcome == null) throw new IllegalArgumentException("outcome is required.");
         if (occurredAtUtc == null) throw new IllegalArgumentException("occurredAtUtc is required.");
         if (workstationId != null && !MA_MAY_TRAM.matcher(workstationId).matches()) {
@@ -57,7 +57,7 @@ final class KiemToanSieuDuLieuKiemTra {
     }
 
     // Dam bao gia tri neu co phai la so duong.
-    private static void yeuCauSoDuongNeuCo(Integer value, String fieldName) {
+    private static void requestSoDuongNeuCo(Integer value, String fieldName) {
         if (value != null && value <= 0) {
             throw new IllegalArgumentException(fieldName + " must be positive when present.");
         }

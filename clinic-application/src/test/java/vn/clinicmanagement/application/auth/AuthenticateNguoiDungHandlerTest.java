@@ -1,8 +1,8 @@
 package vn.clinicmanagement.application.auth;
 
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
-import vn.clinicmanagement.application.auth.ports.TaiKhoanDangNhapGioiHanTanSuatLuuTru;
-import vn.clinicmanagement.application.auth.security.MatKhauBoBam;
+import vn.clinicmanagement.application.auth.interfaces.INhanVienGioiHanDangNhapRepository;
+import vn.clinicmanagement.application.auth.interfaces.IXacMinhMatKhau;
 
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungCommand;
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungHandler;
@@ -12,11 +12,11 @@ import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
 import vn.clinicmanagement.domain.identity.VaiTro;
@@ -96,7 +96,7 @@ class AuthenticateNguoiDungHandlerTest {
         Fixture duLieuKiemThu = new Fixture();
         duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien = state(BAT_DAU, BAT_DAU, 5, BAT_DAU, 30, BAT_DAU.plusSeconds(30));
         duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien = BAT_DAU.plusSeconds(29);
-        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot truoc = duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien;
+        INhanVienGioiHanDangNhapRepository.Snapshot truoc = duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien;
 
         KetQua<DaXacThucNguoiDung> ketQua = duLieuKiemThu.handle("correct");
 
@@ -119,7 +119,7 @@ class AuthenticateNguoiDungHandlerTest {
         for (int doTre : List.of(60, 120, 240, 480, 900, 900)) {
             LocalDateTime thoiDiemDuDieuKien = duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien.thoiDiemDuocPhepTiepTheo();
             duLieuKiemThu.gioiHanTanSuat.hienTaiThanhVien = thoiDiemDuDieuKien.minusSeconds(1);
-            TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot truoc = duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien;
+            INhanVienGioiHanDangNhapRepository.Snapshot truoc = duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien;
             int boXacMinhCacLanGoiTruocCho = duLieuKiemThu.boXacMinhCacLanGoi.get();
             assertInvalid(duLieuKiemThu.handle("correct"));
             assertEquals(truoc, duLieuKiemThu.gioiHanTanSuat.trangThaiThanhVien);
@@ -192,7 +192,7 @@ class AuthenticateNguoiDungHandlerTest {
     @Test
     void auditOrThrottlePersistenceFailureFailsClosedAndRollsBackState() {
         Fixture kiemToanThatBai = new Fixture();
-        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot banDau = kiemToanThatBai.gioiHanTanSuat.trangThaiThanhVien;
+        INhanVienGioiHanDangNhapRepository.Snapshot banDau = kiemToanThatBai.gioiHanTanSuat.trangThaiThanhVien;
         kiemToanThatBai.kiemToanThanhVien.thatBaiThanhVien = new IllegalStateException("synthetic audit failure");
 
         KetQua<DaXacThucNguoiDung> ketQuaKiemToan = kiemToanThatBai.handle("wrong");
@@ -202,7 +202,7 @@ class AuthenticateNguoiDungHandlerTest {
         assertTrue(kiemToanThatBai.kiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
 
         Fixture trangThaiThatBai = new Fixture();
-        TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot banDauTrangThai = trangThaiThatBai.gioiHanTanSuat.trangThaiThanhVien;
+        INhanVienGioiHanDangNhapRepository.Snapshot banDauTrangThai = trangThaiThatBai.gioiHanTanSuat.trangThaiThanhVien;
         trangThaiThatBai.gioiHanTanSuat.thatBaiThanhVien = new IllegalStateException("synthetic persistence failure");
 
         KetQua<DaXacThucNguoiDung> ketQuaTrangThai = trangThaiThatBai.handle("wrong");
@@ -267,10 +267,10 @@ class AuthenticateNguoiDungHandlerTest {
         assertArrayEquals("synthetic-secret".toCharArray(), benGoiMatKhau);
     }
 
-    private static TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot state(
+    private static INhanVienGioiHanDangNhapRepository.Snapshot state(
             LocalDateTime now, LocalDateTime windowStart, int count,
             LocalDateTime lastFailure, int delay, LocalDateTime nextAllowed) {
-        return new TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot(now, windowStart, count, lastFailure, delay, nextAllowed);
+        return new INhanVienGioiHanDangNhapRepository.Snapshot(now, windowStart, count, lastFailure, delay, nextAllowed);
     }
 
     private static void assertInvalid(KetQua<DaXacThucNguoiDung> result) {
@@ -348,24 +348,24 @@ class AuthenticateNguoiDungHandlerTest {
 
         private Fixture() {
             INhanVienRepository khoLuuTru = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
-                case "getByUsername" -> nhanVienThanhVien != null && !nhanVienThanhVien.isDeleted()
+                case "findTheoTenDangNhap" -> nhanVienThanhVien != null && !nhanVienThanhVien.isDeleted()
                         ? Optional.of(nhanVienThanhVien) : Optional.empty();
-                case "getById" -> nhanVienThanhVien != null && !nhanVienThanhVien.isDeleted()
+                case "findTheoId" -> nhanVienThanhVien != null && !nhanVienThanhVien.isDeleted()
                         ? Optional.of(nhanVienThanhVien) : Optional.empty();
-                case "getAssignedRoles" -> {
+                case "getVaiTroDaPhanCong" -> {
                     if (kiemTraDatLaiTruocPhanCong) {
                         assertEquals(0, gioiHanTanSuat.trangThaiThanhVien.soLanThatBai());
                         assertFalse(giaoDichThanhVien2.hoatDongThanhVien);
                     }
                     yield vaiTroNhanVienCo ? List.of(role()) : List.of();
                 }
-                case "getAssignedWorkScopes" -> phamViNhanVienCo ? List.of(scope()) : List.of();
-                case "getAll", "getActiveDoctors", "find", "getRoleNames" -> List.of();
-                case "count" -> 0;
-                case "exists" -> false;
+                case "getPhamViLamViecDaPhanCong" -> phamViNhanVienCo ? List.of(scope()) : List.of();
+                case "getTatCa", "getDanhSachBacSiDangHoatDong", "findTheoTieuChi", "getTenVaiTro" -> List.of();
+                case "demTheoTieuChi" -> 0;
+                case "tonTaiTheoTieuChi" -> false;
                 default -> null;
             });
-            MatKhauBoBam boBam = (password, passwordHash) -> {
+            IXacMinhMatKhau boBam = (password, passwordHash) -> {
                 boXacMinhCacLanGoi.incrementAndGet();
                 matKhauCuoiTruyenBoXacMinh = password;
                 return matKhauDung && MA_BAM.equals(passwordHash)
@@ -382,62 +382,62 @@ class AuthenticateNguoiDungHandlerTest {
         }
     }
 
-    private static final class FakeThrottleStore implements TaiKhoanDangNhapGioiHanTanSuatLuuTru {
+    private static final class FakeThrottleStore implements INhanVienGioiHanDangNhapRepository {
         private LocalDateTime hienTaiThanhVien = BAT_DAU;
         private Snapshot trangThaiThanhVien = new Snapshot(BAT_DAU, null, 0, null, 0, null);
         private int datLaiCacLanGoi;
         private RuntimeException thatBaiThanhVien;
 
         @Override
-        public Optional<Snapshot> lockForUpdate(int employeeId) {
+        public Optional<Snapshot> lockTaiKhoanDeCapNhat(int employeeId) {
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             return Optional.of(new Snapshot(hienTaiThanhVien, trangThaiThanhVien.thoiDiemMoCuaSo(), trangThaiThanhVien.soLanThatBai(),
                     trangThaiThanhVien.thoiDiemThatBaiGanNhat(), trangThaiThanhVien.soGiayTre(), trangThaiThanhVien.thoiDiemDuocPhepTiepTheo()));
         }
 
         @Override
-        public void recordFailure(int employeeId, LocalDateTime windowStartedAt, int failureCount, int delaySeconds) {
+        public void recordDangNhapThatBai(int employeeId, LocalDateTime windowStartedAt, int failureCount, int delaySeconds) {
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             trangThaiThanhVien = new Snapshot(hienTaiThanhVien, windowStartedAt, failureCount, hienTaiThanhVien, delaySeconds,
                     delaySeconds == 0 ? null : hienTaiThanhVien.plusSeconds(delaySeconds));
         }
 
         @Override
-        public void reset(int employeeId) {
+        public void resetTrangThaiDangNhap(int employeeId) {
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             datLaiCacLanGoi++;
             trangThaiThanhVien = new Snapshot(hienTaiThanhVien, null, 0, null, 0, null);
         }
     }
 
-    private static final class FakeAudit implements KiemToanWriteConnection {
+    private static final class FakeAudit implements IKiemToanWriteRepository {
         private final List<HeThongKiemToanNhapLieu> cacBanGhiThanhVien = new ArrayList<>();
         private RuntimeException thatBaiThanhVien;
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             cacBanGhiThanhVien.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             cacBanGhiThanhVien.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
     }
 
-    private static final class FakeTransaction implements TransactionBoundary {
+    private static final class FakeTransaction implements ITransactionBoundary {
         private final FakeThrottleStore gioiHanTanSuat;
         private final FakeAudit kiemToanThanhVien;
         private boolean hoatDongThanhVien;
@@ -449,7 +449,7 @@ class AuthenticateNguoiDungHandlerTest {
 
         @Override
         public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
-            TaiKhoanDangNhapGioiHanTanSuatLuuTru.Snapshot truoc = gioiHanTanSuat.trangThaiThanhVien;
+            INhanVienGioiHanDangNhapRepository.Snapshot truoc = gioiHanTanSuat.trangThaiThanhVien;
             int datLaiTruoc = gioiHanTanSuat.datLaiCacLanGoi;
             List<HeThongKiemToanNhapLieu> cacKiemToanTruoc = new ArrayList<>(kiemToanThanhVien.cacBanGhiThanhVien);
             hoatDongThanhVien = true;

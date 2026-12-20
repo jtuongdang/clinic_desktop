@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.print.khambenh.benhan;
 
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.domain.examination.ChanDoan;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -175,7 +175,7 @@ public class PhieuKhamVaoVienXemTruocKhung extends JPanel {
             pnlInKhamBenhPhieuKhamVaoVienTrang.add(cmpInKhamBenhPhieuKhamVaoVienTuoiBenhNhan);
             pnlInKhamBenhPhieuKhamVaoVienTrang.add(Box.createVerticalStrut(16));
         }
-        JScrollPane scrInKhamBenhPhieuKhamVaoVienCuon = PhieuInKhungHoTro.wrapPaperViewport(pnlInKhamBenhPhieuKhamVaoVienTrang);
+        JScrollPane scrInKhamBenhPhieuKhamVaoVienCuon = PhieuInUi.wrapPaperViewport(pnlInKhamBenhPhieuKhamVaoVienTrang);
         add(scrInKhamBenhPhieuKhamVaoVienCuon, BorderLayout.CENTER);
     }
 
@@ -196,7 +196,7 @@ public class PhieuKhamVaoVienXemTruocKhung extends JPanel {
         pnlInKhamBenhPhieuKhamVaoVienDanhSach.setBorder(new EmptyBorder(6, 8, 6, 8));
 
         JButton btnInKhamBenhPhieuKhamVaoVienPDF = createSidebarBtn("PDF", new Color(25, 125, 55));
-        btnInKhamBenhPhieuKhamVaoVienPDF.addActionListener(e -> PhieuInKhungHoTro.exportPagesAsPdf(
+        btnInKhamBenhPhieuKhamVaoVienPDF.addActionListener(e -> PhieuInUi.exportPagesAsPdf(
                 this, inDuocCacTrang, "PhieuKhamBenhVaoVien_" + duLieuThanhVien.patientCode()));
         pnlInKhamBenhPhieuKhamVaoVienDanhSach.add(btnInKhamBenhPhieuKhamVaoVienPDF);
 
@@ -224,7 +224,7 @@ public class PhieuKhamVaoVienXemTruocKhung extends JPanel {
         btnInKhamBenhPhieuKhamVaoVienInTaiLieu.setFocusPainted(false);
         btnInKhamBenhPhieuKhamVaoVienInTaiLieu.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnInKhamBenhPhieuKhamVaoVienInTaiLieu.setBorder(new CompoundBorder(new LineBorder(new Color(180, 190, 205), 1), new EmptyBorder(6, 12, 6, 12)));
-        btnInKhamBenhPhieuKhamVaoVienInTaiLieu.addActionListener(e -> inPhieuKhamVaoVien());
+        btnInKhamBenhPhieuKhamVaoVienInTaiLieu.addActionListener(e -> printPhieuKhamVaoVien());
 
         pnlInKhamBenhPhieuKhamVaoVienTrai.add(btnInKhamBenhPhieuKhamVaoVienInTaiLieu);
 
@@ -260,8 +260,8 @@ public class PhieuKhamVaoVienXemTruocKhung extends JPanel {
         return List.copyOf(inDuocCacTrang);
     }
 
-    private void inPhieuKhamVaoVien() {
-        PhieuInKhungHoTro.printPages(this, inDuocCacTrang, "PhieuKhamBenhVaoVien_" + duLieuThanhVien.patientCode(), () -> true);
+    private void printPhieuKhamVaoVien() {
+        PhieuInUi.printPages(this, inDuocCacTrang, "PhieuKhamBenhVaoVien_" + duLieuThanhVien.patientCode(), () -> true);
     }
 
     // Tạo thanh bên nút

@@ -5,21 +5,21 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IHeThongRepository {
-    List<MaTranPhanQuyen> getMatrixByRoleId(int roleId);
-    Optional<String> getSystemParameterValue(String key);
+    List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId);
+    Optional<String> getGiaTriThamSoHeThong(String key);
 
-    default List<ThamSoHeThong> getAllSystemParameters() {
+    default List<ThamSoHeThong> getTatCaThamSoHeThong() {
         return List.of();
     }
 
-    default void updateSystemParameter(String key, String value, Integer updatedBy) {
+    default void updateThamSoHeThong(String key, String value, Integer updatedBy) {
     }
 
-    default Optional<String> getFacilityName(int facilityId) {
-        return getSystemParameterValue("CLINIC_NAME");
+    default Optional<String> getTenCoSo(int facilityId) {
+        return getGiaTriThamSoHeThong("CLINIC_NAME");
     }
 
-    default void updateFacilityName(int facilityId, String name, Integer updatedBy) {
-        updateSystemParameter("CLINIC_NAME", name, updatedBy);
+    default void updateTenCoSo(int facilityId, String name, Integer updatedBy) {
+        updateThamSoHeThong("CLINIC_NAME", name, updatedBy);
     }
 }

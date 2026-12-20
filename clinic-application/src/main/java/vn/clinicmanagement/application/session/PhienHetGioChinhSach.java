@@ -28,19 +28,19 @@ public record PhienHetGioChinhSach(Duration thoiGianChoKhongHoatDong, Duration t
         Optional<String> tuyetDoi = Optional.empty();
         try {
             if (repository != null) {
-                nhanRoi = repository.getSystemParameterValue(KHOA_NHAN_ROI_THOI_GIAN_CHO);
-                tuyetDoi = repository.getSystemParameterValue(KHOA_TUYET_DOI_THOI_GIAN_CHO);
+                nhanRoi = repository.getGiaTriThamSoHeThong(KHOA_NHAN_ROI_THOI_GIAN_CHO);
+                tuyetDoi = repository.getGiaTriThamSoHeThong(KHOA_TUYET_DOI_THOI_GIAN_CHO);
             }
         } catch (RuntimeException ignored) {
             // Giá trị mặc định được phê duyệt và có giới hạn, tránh để lỗi cấu hình tạo ra phiên vô thời hạn.
             BO_GHI_NHAT_KY.warning("Unable to read session timeout settings; bounded approved defaults are in use.");
         }
         return new PhienHetGioChinhSach(
-                Duration.ofMinutes(docSoNguyenTrongKhoang(KHOA_NHAN_ROI_THOI_GIAN_CHO, nhanRoi, PHUT_MAC_DINH_NHAN_ROI, PHUT_TOI_DA_NHAN_ROI)),
-                Duration.ofHours(docSoNguyenTrongKhoang(KHOA_TUYET_DOI_THOI_GIAN_CHO, tuyetDoi, SO_GIO_MAC_DINH_TUYET_DOI, SO_GIO_TOI_DA_TUYET_DOI)));
+                Duration.ofMinutes(readSoNguyenTrongKhoang(KHOA_NHAN_ROI_THOI_GIAN_CHO, nhanRoi, PHUT_MAC_DINH_NHAN_ROI, PHUT_TOI_DA_NHAN_ROI)),
+                Duration.ofHours(readSoNguyenTrongKhoang(KHOA_TUYET_DOI_THOI_GIAN_CHO, tuyetDoi, SO_GIO_MAC_DINH_TUYET_DOI, SO_GIO_TOI_DA_TUYET_DOI)));
     }
 
-    private static long docSoNguyenTrongKhoang(String key, Optional<String> configured, long fallback, long maximum) {
+    private static long readSoNguyenTrongKhoang(String key, Optional<String> configured, long fallback, long maximum) {
         if (configured == null || configured.isEmpty()) {
             BO_GHI_NHAT_KY.warning("Missing session timeout setting " + key + "; bounded approved default is in use.");
             return fallback;

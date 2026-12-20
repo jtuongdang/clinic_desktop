@@ -133,7 +133,7 @@ public class BangDieuKhienChinhManHinh extends JFrame {
         });
 
         // 1. Mặc định mở Trang Chủ
-        moBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new);
+        openBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new);
 
         cmpTrangChuBangDieuKhienChinhKhoaLopPhu = new PhienKhoaLopPhu(this::reauthenticate, () -> requestClose(false));
         setGlassPane(cmpTrangChuBangDieuKhienChinhKhoaLopPhu);
@@ -170,7 +170,7 @@ public class BangDieuKhienChinhManHinh extends JFrame {
         pnlTrangChuBangDieuKhienChinhCongCu2.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, GiaoDienHangSo.MAU_VIEN_THANH_VIEN));
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhTrangChu2 = guardedButton("Trang Chủ", "🏠", "home",
-                k -> moBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new));
         thanhCongCuCacNutThanhVien.put("home", cmpTrangChuBangDieuKhienChinhTrangChu2);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhQuanLy2 = guardedButton("Quản Lý", "🛡", "management", null);
@@ -184,19 +184,19 @@ public class BangDieuKhienChinhManHinh extends JFrame {
 
         // Nút "Khám Bệnh" dùng chung màn hình khám bệnh đầy đủ (KhamBenhManHinh) với Admin
         ThanhBangNut cmpTrangChuBangDieuKhienChinhKham2 = guardedButton(KhamBenhManHinh.TIEU_DE, "🩺", "examination",
-                k -> moBangDieuKhienMucTheoQuyen("examination", this::createExaminationView));
+                k -> openBangDieuKhienMucTheoQuyen("examination", this::createExaminationView));
         thanhCongCuCacNutThanhVien.put("examination", cmpTrangChuBangDieuKhienChinhKham2);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhHeThong2 = guardedButton(QuanLyHeThongManHinh.TIEU_DE, "⚙️", "system",
-                k -> moBangDieuKhienMucTheoQuyen("system", () -> new QuanLyHeThongManHinh(HeThongCompositionRoot.createDefault())));
+                k -> openBangDieuKhienMucTheoQuyen("system", () -> new QuanLyHeThongManHinh(HeThongCompositionRoot.createDefault())));
         thanhCongCuCacNutThanhVien.put("system", cmpTrangChuBangDieuKhienChinhHeThong2);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhDanhMuc = guardedButton(DanhMucManHinh.TIEU_DE, "📑", "catalog",
-                k -> moBangDieuKhienMucTheoQuyen("catalog", DanhMucManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("catalog", DanhMucManHinh::new));
         thanhCongCuCacNutThanhVien.put("catalog", cmpTrangChuBangDieuKhienChinhDanhMuc);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhNguoiDung2 = guardedButton(NhanSuManHinh.tieuDeTheoVaiTro(dangNhapPhienThanhVien.vaiTro().ma()), "👥", "user",
-                k -> moBangDieuKhienMucTheoQuyen("user", NhanSuManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("user", NhanSuManHinh::new));
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhTroGiup = guardedButton("Trợ Giúp", "❓", "help", k -> {
             JOptionPane.showMessageDialog(this,
@@ -251,16 +251,16 @@ public class BangDieuKhienChinhManHinh extends JFrame {
                 if (!canNavigate("reception")) return;
                 switch (tieuDe) {
                     case DangKyKhamBenhManHinh.TIEU_DE:
-                        moBangDieuKhienMucTheoQuyen("reception", () -> new DangKyKhamBenhManHinh(new TiepDonCompositionRoot(phienVongDoi), phienVongDoi));
+                        openBangDieuKhienMucTheoQuyen("reception", () -> new DangKyKhamBenhManHinh(new TiepDonCompositionRoot(phienVongDoi), phienVongDoi));
                         break;
                     case DanhSachDonTiepManHinh.TIEU_DE:
-                        moBangDieuKhienMucTheoQuyen("reception", DanhSachDonTiepManHinh::new);
+                        openBangDieuKhienMucTheoQuyen("reception", DanhSachDonTiepManHinh::new);
                         break;
                     case DanhSachBenhNhanManHinh.TIEU_DE:
-                        moBangDieuKhienMucTheoQuyen("reception", DanhSachBenhNhanManHinh::new);
+                        openBangDieuKhienMucTheoQuyen("reception", DanhSachBenhNhanManHinh::new);
                         break;
                     case ChoTongHopManHinh.TIEU_DE:
-                        moBangDieuKhienMucTheoQuyen("reception", ChoTongHopManHinh::new);
+                        openBangDieuKhienMucTheoQuyen("reception", ChoTongHopManHinh::new);
                         break;
                 }
             });
@@ -290,13 +290,13 @@ public class BangDieuKhienChinhManHinh extends JFrame {
             mniTrangChuBangDieuKhienChinhMucTrinhDon.setForeground(Color.BLACK);
             mniTrangChuBangDieuKhienChinhMucTrinhDon.setBorder(BorderFactory.createEmptyBorder(5, 28, 5, 16));
             if ("Quản Lý Doanh Thu".equals(tieuDe)) {
-                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> moBangDieuKhienMucTheoQuyen("management",
+                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> openBangDieuKhienMucTheoQuyen("management",
                         vn.clinicmanagement.desktop.modules.billing.doanhthu.QuanLyDoanhThuManHinh::new));
             } else if ("Quản Lý Phòng Khám".equals(tieuDe)) {
-                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> moBangDieuKhienMucTheoQuyen("management",
+                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> openBangDieuKhienMucTheoQuyen("management",
                         vn.clinicmanagement.desktop.modules.billing.doanhthu.QuanLyPhongKhamManHinh::new));
             } else if (NhanSuManHinh.TIEU_DE_QUAN_LY.equals(tieuDe)) {
-                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> moBangDieuKhienMucTheoQuyen("user",
+                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> openBangDieuKhienMucTheoQuyen("user",
                         NhanSuManHinh::new));
             } else {
                 mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> JOptionPane.showMessageDialog(
@@ -320,7 +320,7 @@ public class BangDieuKhienChinhManHinh extends JFrame {
         pnlTrangChuBangDieuKhienChinhCongCu.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, GiaoDienHangSo.MAU_VIEN_THANH_VIEN));
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhTrangChu = guardedButton("Trang Chủ", "🏠", "home",
-                k -> moBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new));
         thanhCongCuCacNutThanhVien.put("home", cmpTrangChuBangDieuKhienChinhTrangChu);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhQuanLy = guardedButton("Quản Lý", "🛡", "management", null);
@@ -332,11 +332,11 @@ public class BangDieuKhienChinhManHinh extends JFrame {
         thanhCongCuCacNutThanhVien.put("reception", cmpTrangChuBangDieuKhienChinhTiepDon);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhKham = guardedButton(KhamBenhManHinh.TIEU_DE, "🩺", "examination",
-                k -> moBangDieuKhienMucTheoQuyen("examination", this::createExaminationView));
+                k -> openBangDieuKhienMucTheoQuyen("examination", this::createExaminationView));
         thanhCongCuCacNutThanhVien.put("examination", cmpTrangChuBangDieuKhienChinhKham);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhVienPhi = guardedButton("Thu Ngân", "💳", "billing",
-                k -> moBangDieuKhienMucTheoQuyen("billing", () -> {
+                k -> openBangDieuKhienMucTheoQuyen("billing", () -> {
                     TiepDonCompositionRoot tiepDon = new TiepDonCompositionRoot(phienVongDoi);
                     return new DanhSachVienPhiManHinh(tiepDon.getBillingServices(), phienVongDoi,
                             tiepDon.getBillingQueueRepository());
@@ -344,40 +344,40 @@ public class BangDieuKhienChinhManHinh extends JFrame {
         thanhCongCuCacNutThanhVien.put("billing", cmpTrangChuBangDieuKhienChinhVienPhi);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhBenhPham = guardedButton(LayMauBenhPhamManHinh.TIEU_DE, "🧪", "specimen",
-                k -> moBangDieuKhienMucTheoQuyen("specimen", () -> LayMauBenhPhamManHinh.createLive(phienVongDoi)));
+                k -> openBangDieuKhienMucTheoQuyen("specimen", () -> LayMauBenhPhamManHinh.createLive(phienVongDoi)));
         thanhCongCuCacNutThanhVien.put("specimen", cmpTrangChuBangDieuKhienChinhBenhPham);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhXetNghiemChiDinh = guardedButton(XetNghiemManHinh.TIEU_DE, "🔬", "lab",
-                k -> moBangDieuKhienMucTheoQuyen("lab", () -> XetNghiemManHinh.createLive(phienVongDoi)));
+                k -> openBangDieuKhienMucTheoQuyen("lab", () -> XetNghiemManHinh.createLive(phienVongDoi)));
         thanhCongCuCacNutThanhVien.put("lab", cmpTrangChuBangDieuKhienChinhXetNghiemChiDinh);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhHinhAnh = guardedButton(ChanDoanHinhAnhVaThamDoManHinh.TIEU_DE, "📷", "paraclinical",
-                k -> moBangDieuKhienMucTheoQuyen("paraclinical", () -> new ChanDoanHinhAnhVaThamDoManHinh(
+                k -> openBangDieuKhienMucTheoQuyen("paraclinical", () -> new ChanDoanHinhAnhVaThamDoManHinh(
                         vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangCompositionRoot.createProduction(phienVongDoi))));
         thanhCongCuCacNutThanhVien.put("paraclinical", cmpTrangChuBangDieuKhienChinhHinhAnh);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhNhaThuoc = guardedButton(KhoNhaThuocManHinh.TIEU_DE, "💊", "pharmacy",
-                k -> moBangDieuKhienMucTheoQuyen("pharmacy", KhoNhaThuocManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("pharmacy", KhoNhaThuocManHinh::new));
         thanhCongCuCacNutThanhVien.put("pharmacy", cmpTrangChuBangDieuKhienChinhNhaThuoc);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhTuTruc = guardedButton(TuTrucVatTuManHinh.TIEU_DE, "🗄", "cabinet",
-                k -> moBangDieuKhienMucTheoQuyen("cabinet", () -> new TuTrucVatTuManHinh(TuTrucCompositionRoot.createProduction(phienVongDoi))));
+                k -> openBangDieuKhienMucTheoQuyen("cabinet", () -> new TuTrucVatTuManHinh(TuTrucCompositionRoot.createProduction(phienVongDoi))));
         thanhCongCuCacNutThanhVien.put("cabinet", cmpTrangChuBangDieuKhienChinhTuTruc);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhBaoCao = guardedButton("Báo Cáo", "📊", "reports",
-                k -> moBangDieuKhienBaoCaoPhieu());
+                k -> openBangDieuKhienBaoCaoPhieu());
         thanhCongCuCacNutThanhVien.put("reports", cmpTrangChuBangDieuKhienChinhBaoCao);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhHeThong = guardedButton(QuanLyHeThongManHinh.TIEU_DE, "⚙️", "system",
-                k -> moBangDieuKhienMucTheoQuyen("system", () -> new QuanLyHeThongManHinh(HeThongCompositionRoot.createDefault())));
+                k -> openBangDieuKhienMucTheoQuyen("system", () -> new QuanLyHeThongManHinh(HeThongCompositionRoot.createDefault())));
         thanhCongCuCacNutThanhVien.put("system", cmpTrangChuBangDieuKhienChinhHeThong);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhDanhMuc2 = guardedButton(DanhMucManHinh.TIEU_DE, "📑", "catalog",
-                k -> moBangDieuKhienMucTheoQuyen("catalog", DanhMucManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("catalog", DanhMucManHinh::new));
         thanhCongCuCacNutThanhVien.put("catalog", cmpTrangChuBangDieuKhienChinhDanhMuc2);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhNguoiDung = guardedButton(NhanSuManHinh.tieuDeTheoVaiTro(dangNhapPhienThanhVien.vaiTro().ma()), "👤", "user",
-                k -> moBangDieuKhienMucTheoQuyen("user", NhanSuManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("user", NhanSuManHinh::new));
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhThoat2 = guardedButton("Đăng Xuất", "🚪", "exit", null);
         cmpTrangChuBangDieuKhienChinhThoat2.setPopupMenu(buildExitPopupMenu());
@@ -486,8 +486,8 @@ public class BangDieuKhienChinhManHinh extends JFrame {
     }
 
     // Mở báo cáo các phiếu
-    private void moBangDieuKhienBaoCaoPhieu() {
-        moBangDieuKhienMucTheoQuyen("reports", () -> vn.clinicmanagement.desktop.modules.reports.DanhSachBaoCaoManHinh.createLive(phienVongDoi));
+    private void openBangDieuKhienBaoCaoPhieu() {
+        openBangDieuKhienMucTheoQuyen("reports", () -> vn.clinicmanagement.desktop.modules.reports.DanhSachBaoCaoManHinh.createLive(phienVongDoi));
     }
 
     // Tạo khám bệnh khung hiển thị
@@ -499,21 +499,21 @@ public class BangDieuKhienChinhManHinh extends JFrame {
     }
 
     // Mở khám bệnh lượt khám
-    private void moBangDieuKhienLuotKham(int visitId, java.time.LocalDate date, KhamBenhManHinh.MucLuotKham section) {
+    private void openBangDieuKhienLuotKham(int visitId, java.time.LocalDate date, KhamBenhManHinh.MucLuotKham section) {
         if (!canNavigate("examination")) return;
         if (boQuanLyKhongGianLamViec.isViewOpen("examination")) {
             boQuanLyKhongGianLamViec.activateView("examination");
         } else {
-            boQuanLyKhongGianLamViec.moKhongGianLamViecManHinhTheoMaDieuHuong(createExaminationView());
+            boQuanLyKhongGianLamViec.openKhongGianLamViecManHinhTheoMaDieuHuong(createExaminationView());
         }
         if (boQuanLyKhongGianLamViec.getActiveView() instanceof KhamBenhManHinh cmpTrangChuBangDieuKhienChinhKhamBenh) {
-            cmpTrangChuBangDieuKhienChinhKhamBenh.moKhamBenhLuotKham(visitId, date, section);
+            cmpTrangChuBangDieuKhienChinhKhamBenh.openKhamBenhLuotKham(visitId, date, section);
         }
     }
 
     // Mở guarded
-    private void moBangDieuKhienMucTheoQuyen(String key, java.util.function.Supplier<CoSoManHinhDesktop> factory) {
-        if (canNavigate(key)) boQuanLyKhongGianLamViec.moKhongGianLamViecManHinhTheoMaDieuHuong(factory.get());
+    private void openBangDieuKhienMucTheoQuyen(String key, java.util.function.Supplier<CoSoManHinhDesktop> factory) {
+        if (canNavigate(key)) boQuanLyKhongGianLamViec.openKhongGianLamViecManHinhTheoMaDieuHuong(factory.get());
     }
 
     // Xử lý belongs đến tổng quan
@@ -737,9 +737,9 @@ public class BangDieuKhienChinhManHinh extends JFrame {
                 NhanSuManHinh.class
         );
 
-        @Override public void moKhongGianLamViecManHinhTheoMaDieuHuong(CoSoManHinhDesktop cmpTrangChuBangDieuKhienChinhXem) {
+        @Override public void openKhongGianLamViecManHinhTheoMaDieuHuong(CoSoManHinhDesktop cmpTrangChuBangDieuKhienChinhXem) {
             if (cmpTrangChuBangDieuKhienChinhXem != null && DA_DUYET_CAC_KHUNG_HIEN_THI.contains(cmpTrangChuBangDieuKhienChinhXem.getClass()) && allowed(cmpTrangChuBangDieuKhienChinhXem.getViewKey())) {
-                super.moKhongGianLamViecManHinhTheoMaDieuHuong(cmpTrangChuBangDieuKhienChinhXem);
+                super.openKhongGianLamViecManHinhTheoMaDieuHuong(cmpTrangChuBangDieuKhienChinhXem);
             }
         }
         @Override public void activateView(String key) {

@@ -1,8 +1,8 @@
 package vn.clinicmanagement.desktop.modules.print.khambenh.xutri;
 
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.FunctionalFoodConsultData;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.FunctionalFoodConsultLine;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.FunctionalFoodConsultData;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.FunctionalFoodConsultLine;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 
 import javax.swing.*;
@@ -50,7 +50,7 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
 
         getRootPane().registerKeyboardAction(e -> dispose(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
-        getRootPane().registerKeyboardAction(e -> inPhieuTuVanThucPhamChucNang(),
+        getRootPane().registerKeyboardAction(e -> printPhieuTuVanThucPhamChucNang(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_P, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
 
@@ -91,13 +91,13 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
         JButton btnInKhamBenhPhieuTuVanThucIn = new JButton("<html><center>In<br>(Ctrl+P)</center></html>");
         btnInKhamBenhPhieuTuVanThucIn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
         btnInKhamBenhPhieuTuVanThucIn.setFont(new Font("Arial", Font.PLAIN, 15));
-        btnInKhamBenhPhieuTuVanThucIn.addActionListener(e -> inPhieuTuVanThucPhamChucNang());
+        btnInKhamBenhPhieuTuVanThucIn.addActionListener(e -> printPhieuTuVanThucPhamChucNang());
         pnlInKhamBenhPhieuTuVanThucBen.add(btnInKhamBenhPhieuTuVanThucIn);
         pnlInKhamBenhPhieuTuVanThucBen.add(Box.createVerticalStrut(12));
 
         JButton btnInKhamBenhPhieuTuVanThucXuatPDF = new JButton("Xuất PDF");
         btnInKhamBenhPhieuTuVanThucXuatPDF.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        btnInKhamBenhPhieuTuVanThucXuatPDF.addActionListener(e -> PhieuInKhungHoTro.exportComponentAsPdf(
+        btnInKhamBenhPhieuTuVanThucXuatPDF.addActionListener(e -> PhieuInUi.exportComponentAsPdf(
                 this, pnlInKhamBenhPhieuTuVanThucTrangTinh2, "PhieuTuVanThucPhamChucNang"));
         pnlInKhamBenhPhieuTuVanThucBen.add(btnInKhamBenhPhieuTuVanThucXuatPDF);
         pnlInKhamBenhPhieuTuVanThucBen.add(Box.createVerticalGlue());
@@ -179,7 +179,7 @@ public final class PhieuTuVanThucPhamChucNangInHopThoai extends JDialog {
     }
 
     // In sheet
-    private void inPhieuTuVanThucPhamChucNang() {
+    private void printPhieuTuVanThucPhamChucNang() {
         if (GraphicsEnvironment.isHeadless()) return;
         PrinterJob congViec = PrinterJob.getPrinterJob();
         PageFormat pf = congViec.defaultPage();

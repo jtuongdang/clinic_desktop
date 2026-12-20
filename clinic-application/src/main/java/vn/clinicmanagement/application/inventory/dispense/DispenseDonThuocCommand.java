@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.inventory.dispense;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.util.UUID;
 
@@ -11,17 +11,17 @@ public record DispenseDonThuocCommand(
         int idDuocSi,
         int idKho,
         PhanQuyenNguCanh nguCanhPhanQuyen,
-        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<DispenseDonThuocBienNhan> {
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements ICommand<DispenseDonThuocBienNhan> {
 
     public DispenseDonThuocCommand(
             int prescriptionId,
             int pharmacistId,
             int warehouseId,
             PhanQuyenNguCanh authorizationContext) {
-        this(prescriptionId, pharmacistId, warehouseId, authorizationContext, taoTacNhanKiemToan(authorizationContext));
+        this(prescriptionId, pharmacistId, warehouseId, authorizationContext, createTacNhanKiemToan(authorizationContext));
     }
 
-    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh createTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(
                         context.idNhanVien(),

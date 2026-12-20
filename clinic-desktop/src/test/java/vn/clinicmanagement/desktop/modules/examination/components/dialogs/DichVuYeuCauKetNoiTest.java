@@ -26,6 +26,6 @@ class DichVuYeuCauKetNoiTest {
         KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
         KhamBenhXetNghiemThe bangDieuKhien = new KhamBenhXetNghiemThe(() -> {}, cacDichVu);
         assertNotNull(bangDieuKhien, "LabOrderTabPanel must not be null");
-        assertDoesNotThrow(() -> bangDieuKhien.loadServicesForVisit(10));
+        assertDoesNotThrow(() -> bangDieuKhien.loadKhamBenhXetNghiemTheoLuotKham(10));
     }
 }

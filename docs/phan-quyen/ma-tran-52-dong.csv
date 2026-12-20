@@ -1,0 +1,53 @@
+Dòng Excel,Phân hệ,Hành động,ADMIN,RECEPTIONIST,DOCTOR,LAB_TECH,PHARMACIST,CASHIER,Điều kiện
+9,TRANG_CHU,XEM,Cơ sở,Cơ sở,Cơ sở,Cơ sở,Cơ sở,Cơ sở,Thông tin hiển thị theo từng quyền.
+10,DANH_MUC,XEM,Cơ sở,Cơ sở,Cơ sở,Cơ sở,Cơ sở,Cơ sở,Chỉ tải danh mục cần cho công việc.
+11,DANH_MUC,"TAO,SUA",Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Ghi nhật ký thay đổi; khóa mục đã dùng thay vì xóa.
+12,BENH_NHAN,XEM_HANH_CHINH,Cơ sở,Cơ sở,Phân công,Phân công,Phân công,Cơ sở,Chỉ trả trường cần thiết cho từng luồng.
+13,BENH_NHAN,"TAO,SUA",Cơ sở,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Thay đổi định danh cần lưu lịch sử.
+14,TIEP_DON,XEM,Cơ sở,Cơ sở,Khoa/phòng,Không cấp,Không cấp,Không cấp,Thu ngân dùng hàng đợi viện phí riêng.
+15,TIEP_DON,"TAO,SUA,IN",Cơ sở,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Chỉ sửa thông tin hành chính trong luồng tiếp đón.
+16,TIEP_DON,HUY_LUOT,Cơ sở,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Chỉ khi chưa phát sinh nghiệp vụ cần xử lý; ghi lý do.
+17,LICH_HEN,XEM,Cơ sở,Cơ sở,Phân công,Không cấp,Không cấp,Không cấp,Bác sĩ xem lịch theo phân công.
+18,LICH_HEN,"TAO,SUA",Cơ sở,Cơ sở,Phân công,Không cấp,Không cấp,Không cấp,Bác sĩ đặt hoặc đổi lịch tái khám theo phân công.
+19,LICH_HEN,XAC_NHAN,Cơ sở,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Dùng cùng quyền ở nút và tầng xử lý.
+20,LICH_HEN,HUY,Cơ sở,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Lưu trạng thái đã hủy và lý do.
+21,LICH_HEN,GHI_NHAN_DEN_KHAM,Cơ sở,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Kiểm tra đủ điều kiện tạo lượt tiếp đón.
+22,BENH_AN_DIEN_TU,XEM,Cần chốt,Không cấp,Phân công,Không cấp,Không cấp,Không cấp,Quyền chuyên môn của quản trị cần chốt riêng.
+23,BENH_AN_DIEN_TU,"TAO,SUA",Không cấp,Không cấp,Phân công,Không cấp,Không cấp,Không cấp,Chỉ lượt khám được giao và hồ sơ còn cho phép sửa.
+24,BENH_AN_DIEN_TU,"HOAN_TAT_KHAM,KY,KHOA_BENH_AN",Không cấp,Không cấp,Phân công,Không cấp,Không cấp,Không cấp,Tách các thao tác nếu quy trình có bước riêng.
+25,BENH_AN_DIEN_TU,MO_KHOA_BENH_AN,Cần chốt,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Chốt người phụ trách chuyên môn và lưu lý do.
+26,BENH_AN_DIEN_TU,IN,Cần chốt,Không cấp,Phân công,Không cấp,Không cấp,Không cấp,Kiểm tra cùng phạm vi với quyền xem.
+27,TIEN_SU_BENH,"XEM,TAO,SUA",Không cấp,Không cấp,Phân công,Không cấp,Không cấp,Không cấp,Theo bệnh nhân trong lượt khám được giao.
+28,CAN_LAM_SANG,"TAO,HUY_CHI_DINH",Không cấp,Không cấp,Phân công,Không cấp,Không cấp,Không cấp,Hủy theo trạng thái nghiệp vụ; giữ lịch sử.
+29,CAN_LAM_SANG,XEM,Cần chốt,Không cấp,Phân công,Phân công,Không cấp,Không cấp,Kỹ thuật viên xem chỉ định nhận thực hiện.
+30,CAN_LAM_SANG,"TIEP_NHAN,LAY_MAU",Không cấp,Không cấp,Không cấp,Phân công,Không cấp,Không cấp,Theo chỉ định và đơn vị được phân công.
+31,CAN_LAM_SANG,NHAP_KET_QUA,Không cấp,Không cấp,Không cấp,Phân công,Không cấp,Không cấp,Chỉ nghiệp vụ thuộc đơn vị được phân công.
+32,CAN_LAM_SANG,DUYET_KET_QUA,Không cấp,Không cấp,Cần chốt,Cần chốt,Không cấp,Không cấp,Chốt người có thẩm quyền duyệt theo từng đơn vị.
+33,DON_THUOC,XEM,Cần chốt,Không cấp,Phân công,Không cấp,Phân công,Không cấp,Dược sĩ xem đơn thuộc luồng cấp phát.
+34,DON_THUOC,"TAO,SUA,KY_DON",Không cấp,Không cấp,Phân công,Không cấp,Không cấp,Không cấp,Sửa theo trạng thái đơn.
+35,DON_THUOC,CAP_PHAT,Không cấp,Không cấp,Không cấp,Không cấp,Kho được giao,Không cấp,Theo đơn đủ điều kiện và kho được giao.
+36,KHO,XEM,Cơ sở,Không cấp,Kho được giao,Kho được giao,Kho được giao,Không cấp,Bác sĩ và kỹ thuật viên chỉ xem tủ trực được giao.
+37,KHO,TAO_PHIEU_KHO,Cơ sở,Không cấp,Không cấp,Không cấp,Kho được giao,Không cấp,Ràng buộc cả kho đi và kho đến khi chuyển.
+38,KHO,"NHAN_KHO,XUAT_KHO",Cơ sở,Không cấp,Không cấp,Không cấp,Kho được giao,Không cấp,Kiểm tra kho và trạng thái phiếu.
+39,KHO,"LAP_KIEM_KE,YEU_CAU_NHAP_BU",Cơ sở,Không cấp,Kho được giao,Kho được giao,Kho được giao,Không cấp,Chỉ trong kho hoặc tủ trực được giao.
+40,KHO,"DUYET_KIEM_KE,DIEU_CHINH_TON",Cần chốt,Không cấp,Không cấp,Không cấp,Cần chốt,Không cấp,Chốt người duyệt và tách quyền khỏi lập phiếu.
+41,KHO,GHI_NHAN_TIEU_HAO,Không cấp,Không cấp,Phân công,Phân công,Không cấp,Không cấp,Kiểm tra cả lượt/chỉ định và kho được giao.
+42,KHO,QUAN_LY_TU_TRUC,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Chỉ trong cơ sở đang quản lý.
+43,VIEN_PHI,XEM_HANG_DOI,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Cơ sở,Tầng xử lý kiểm tra quyền đọc toàn cơ sở.
+44,VIEN_PHI,XEM_HOA_DON,Cơ sở,Không cấp,Phân công,Không cấp,Không cấp,Cơ sở,Bác sĩ chỉ xem thông tin cần cho lượt được giao.
+45,VIEN_PHI,XEM_CONG_NO,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Cơ sở,Lọc hóa đơn theo phạm vi trước khi trả dữ liệu.
+46,VIEN_PHI,"TAO,DOI_DOI_TUONG_CHI_TRA",Cần chốt,Không cấp,Cần chốt,Không cấp,Không cấp,Cơ sở,Chốt ai được đổi đối tượng và ở trạng thái nào.
+47,VIEN_PHI,"GHI_NHAN_THANH_TOAN,IN_BIEN_NHAN",Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Cơ sở,Gắn người thu với phiên hoặc ca làm việc.
+48,VIEN_PHI,"HOAN_TIEN,DAO_GIAO_DICH",Cần chốt,Không cấp,Không cấp,Không cấp,Không cấp,Cần chốt,Hai quyền độc lập. Chốt người lập và người duyệt.
+49,NHAN_SU,"XEM,TAO,SUA",Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Tách quyền hồ sơ cá nhân và hồ sơ toàn cơ sở nếu cần.
+50,NHAN_SU,XEM_DU_LIEU_CA_NHAN,Cá nhân,Cá nhân,Cá nhân,Cá nhân,Cá nhân,Cá nhân,Dữ liệu của chính nhân viên đăng nhập.
+51,NHAN_SU,"QUAN_LY_LICH_TRUC,QUAN_LY_CHAM_CONG",Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Ghi nhận lý do điều chỉnh chấm công.
+52,NHAN_SU,"XEM_LUONG,QUAN_LY_LUONG",Cần chốt,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Chốt người phụ trách nhân sự và tiền lương.
+53,NHAN_SU,"CAU_HINH_LUONG,CHOT_KY_LUONG",Cần chốt,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Tách quyền cấu hình và duyệt chốt kỳ.
+54,BAO_CAO,XEM_BAO_CAO_LUOT_KHAM,Cơ sở,Không cấp,Khoa/phòng,Không cấp,Không cấp,Không cấp,Báo cáo của bác sĩ theo khoa hoặc phạm vi được giao.
+55,BAO_CAO,XEM_BAO_CAO_DOANH_THU,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Cần chốt,Chốt thu ngân xem theo ca hay toàn cơ sở.
+56,BAO_CAO,XEM_BAO_CAO_KHO,Cơ sở,Không cấp,Không cấp,Không cấp,Kho được giao,Không cấp,Chỉ tổng hợp kho được giao.
+57,BAO_CAO,"IN,XUAT_TEP",Cơ sở,Không cấp,Cần chốt,Không cấp,Cần chốt,Cần chốt,Kiểm tra quyền xuất cùng quyền xem báo cáo tương ứng.
+58,HE_THONG,"XEM,TAO,SUA",Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Quản trị trong cơ sở đang làm việc.
+59,HE_THONG,QUAN_LY_PHAN_QUYEN,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Kiểm soát thay đổi quyền có hiệu lực ngoài cơ sở.
+60,KIEM_TOAN,DOC_NHAT_KY_KIEM_TOAN,Cơ sở,Không cấp,Không cấp,Không cấp,Không cấp,Không cấp,Ghi nhận truy cập nhật ký và giới hạn theo cơ sở.

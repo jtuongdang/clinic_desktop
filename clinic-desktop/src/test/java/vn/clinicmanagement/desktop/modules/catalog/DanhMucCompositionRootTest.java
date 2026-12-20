@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.catalog;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class DanhMucCompositionRootTest {
 
     @BeforeEach
@@ -46,11 +49,11 @@ class DanhMucCompositionRootTest {
         assertNotNull(cacDichVu.serviceRepository(), "IChiDinhDichVuRepository must be present");
 
         // Kiểm tra các mục đã được tạo sẵn.
-        assertFalse(cacDichVu.inventoryRepository().searchItems(null, true).isEmpty());
+        assertFalse(cacDichVu.inventoryRepository().findMatHang(null, true).isEmpty());
         // Kiểm tra các phòng đã được tạo sẵn.
         assertFalse(cacDichVu.roomRepository().getAll().isEmpty());
         // Kiểm tra các dịch vụ đã được tạo sẵn.
-        assertFalse(cacDichVu.serviceRepository().searchDichVu(null, null).isEmpty());
+        assertFalse(cacDichVu.serviceRepository().findDichVu(null, null).isEmpty());
     }
 
     @Test
@@ -80,7 +83,7 @@ class DanhMucCompositionRootTest {
         assertEquals("VALIDATION_ERROR", ketQuaRong.getErrorCode().orElse(null));
 
         // Lệnh hợp lệ với ngữ cảnh phân quyền `ADMIN`.
-        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucQuanTri = PhanQuyenDesktopFixture.nguCanh(
                 1, 1, "ADMIN", 1, 1, java.util.UUID.randomUUID());
 
         CreateMatHangCommand cmd = new CreateMatHangCommand(
@@ -123,11 +126,11 @@ class DanhMucCompositionRootTest {
         assertFalse(ketQuaRong.isSuccess());
         assertEquals("VALIDATION_ERROR", ketQuaRong.getErrorCode().orElse(null));
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenDesktopFixture.nguCanh(
                 2, 2, "PHARMACIST", 1, 2, java.util.UUID.randomUUID());
         GetMatHangDanhMucQuery truyVan = new GetMatHangDanhMucQuery("Para", true, auth);
         var ketQua = cacDichVu.getItemCatalog().handle(truyVan);
-        assertTrue(ketQua.isSuccess());
+        assertTrue(ketQua.isSuccess(), () -> ketQua.getError().toString());
         List<MatHangTongHopDTO> danhSach = ketQua.valueOrThrow();
         assertFalse(danhSach.isEmpty());
         assertTrue(danhSach.stream().anyMatch(i -> i.tenMatHang().contains("Paracetamol")));
@@ -143,7 +146,7 @@ class DanhMucCompositionRootTest {
         assertEquals("ROOM_INVALID", ketQuaRong.getErrorCode().orElse(null));
 
         CreatePhongCommand cmd = new CreatePhongCommand(
-                "ADMIN",
+                vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current(),
                 "PK-999",
                 "Phòng Khám Test 999",
                 1,
@@ -167,11 +170,11 @@ class DanhMucCompositionRootTest {
         matHang.setTenItem("Khẩu trang y tế");
         matHang.setLoaiItem(LoaiMatHang.VAT_TU);
         matHang.setDonViCoBan("Hộp");
-        khoRepo.saveItem(matHang);
+        khoRepo.saveMatHang(matHang);
 
-        assertTrue(khoRepo.getItemByCode("ITEM-01").isPresent());
-        assertEquals("Khẩu trang y tế", khoRepo.getItemByCode("ITEM-01").get().getTenItem());
-        assertEquals(1, khoRepo.searchItems("khẩu", true).size());
+        assertTrue(khoRepo.findMatHangTheoMa("ITEM-01").isPresent());
+        assertEquals("Khẩu trang y tế", khoRepo.findMatHangTheoMa("ITEM-01").get().getTenItem());
+        assertEquals(1, khoRepo.findMatHang("khẩu", true).size());
 
         DanhMucCompositionRoot.InMemoryPhongKhamRepository phongKhoLuuTru =
                 new DanhMucCompositionRoot.InMemoryPhongKhamRepository();

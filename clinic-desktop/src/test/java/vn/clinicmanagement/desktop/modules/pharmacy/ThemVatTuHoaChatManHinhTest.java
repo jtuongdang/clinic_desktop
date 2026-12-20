@@ -16,7 +16,7 @@ import static vn.clinicmanagement.desktop.modules.pharmacy.ThemThuocManHinhTest.
 class ThemVatTuHoaChatManHinhTest {
     static{System.setProperty("java.awt.headless","true");}
     static final ThongTinThuocBieuMau.SaveAction LUU=(id,fields,actor)->{
-        VatTuHoaChatCauHinh.validate(fields);return KetQua.success(new CreateMatHangBienNhan(id==null?1:id,fields.get("maThuoc"),fields.get("tenThuoc")));
+        VatTuHoaChatCauHinh.checkCauHinhVatTuHoaChat(fields);return KetQua.success(new CreateMatHangBienNhan(id==null?1:id,fields.get("maThuoc"),fields.get("tenThuoc")));
     };
     @Test void originalLayoutRemainsAndUnsupportedDrugFieldsAreDimmed()throws Exception{
         SwingUtilities.invokeAndWait(()->{
@@ -39,7 +39,7 @@ class ThemVatTuHoaChatManHinhTest {
             ((JTextField)bangDieuKhien.getField("maThuoc")).setText("HC-QA");((JTextField)bangDieuKhien.getField("tenThuoc")).setText("Hóa chất thử");
             ((JComboBox<?>)bangDieuKhien.getField("donViTinh")).getEditor().setItem("Test");
             ((JComboBox<?>)bangDieuKhien.getField("nhomDichVu")).setSelectedItem("Hóa chất");
-            var cacTruong=bangDieuKhien.collectValues();assertEquals("HOA_CHAT",cacTruong.get("loaiItem"));VatTuHoaChatCauHinh.validate(cacTruong);
+            var cacTruong=bangDieuKhien.collectValues();assertEquals("HOA_CHAT",cacTruong.get("loaiItem"));VatTuHoaChatCauHinh.checkCauHinhVatTuHoaChat(cacTruong);
             for(String khoa2:List.of("giaBHYT","giaYeuCau","vatBan","keDon","nhomDichVu","hanSuDung"))assertFalse(cacTruong.containsKey(khoa2),khoa2);
         });
     }

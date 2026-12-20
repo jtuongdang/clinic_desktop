@@ -55,15 +55,15 @@ public class BacSiHanhDongThanh extends JPanel {
         btnBacSiHanhDongThanhThanhToan.setEnabled(false);
         btnBacSiHanhDongThanhThanhToan.setToolTipText("Chức năng này chưa được kết nối ở Bàn bác sĩ.");
 
-        btnBacSiHanhDongThanhTrinhDon.addActionListener(e -> guiBacSiThaoTacDaChon("Menu"));
-        btnBacSiHanhDongThanhIn.addActionListener(e -> guiBacSiThaoTacDaChon("In"));
-        btnBacSiHanhDongThanhLamMoi.addActionListener(e -> guiBacSiThaoTacDaChon("Làm mới"));
-        btnBacSiHanhDongThanhTimKiem.addActionListener(e -> guiBacSiThaoTacDaChon("Tìm Kiếm"));
-        btnBacSiHanhDongThanhMedicalBanGhi.addActionListener(e -> guiBacSiThaoTacDaChon("Bệnh Án"));
-        btnBacSiHanhDongThanhDichVu.addActionListener(e -> guiBacSiThaoTacDaChon("Dịch Vụ"));
-        btnBacSiHanhDongThanhThuoc.addActionListener(e -> guiBacSiThaoTacDaChon("Thuốc/VT"));
-        btnBacSiHanhDongThanhRegimen.addActionListener(e -> guiBacSiThaoTacDaChon("Phác Đồ ĐT"));
-        btnBacSiHanhDongThanhThanhToan.addActionListener(e -> guiBacSiThaoTacDaChon("Thanh Toán"));
+        btnBacSiHanhDongThanhTrinhDon.addActionListener(e -> sendBacSiThaoTacDaChon("Menu"));
+        btnBacSiHanhDongThanhIn.addActionListener(e -> sendBacSiThaoTacDaChon("In"));
+        btnBacSiHanhDongThanhLamMoi.addActionListener(e -> sendBacSiThaoTacDaChon("Làm mới"));
+        btnBacSiHanhDongThanhTimKiem.addActionListener(e -> sendBacSiThaoTacDaChon("Tìm Kiếm"));
+        btnBacSiHanhDongThanhMedicalBanGhi.addActionListener(e -> sendBacSiThaoTacDaChon("Bệnh Án"));
+        btnBacSiHanhDongThanhDichVu.addActionListener(e -> sendBacSiThaoTacDaChon("Dịch Vụ"));
+        btnBacSiHanhDongThanhThuoc.addActionListener(e -> sendBacSiThaoTacDaChon("Thuốc/VT"));
+        btnBacSiHanhDongThanhRegimen.addActionListener(e -> sendBacSiThaoTacDaChon("Phác Đồ ĐT"));
+        btnBacSiHanhDongThanhThanhToan.addActionListener(e -> sendBacSiThaoTacDaChon("Thanh Toán"));
 
         pnlBacSiHanhDongThanhBacSiHanhDong.add(btnBacSiHanhDongThanhTrinhDon);
         pnlBacSiHanhDongThanhBacSiHanhDong.add(btnBacSiHanhDongThanhIn);
@@ -122,7 +122,7 @@ public class BacSiHanhDongThanh extends JPanel {
     }
 
     // Cập nhật bệnh nhân
-    public void capNhatBacSiThanhThaoTacTheoBenhNhan(BenhNhanKhamDuLieu p) {
+    public void updateBacSiThanhThaoTacTheoBenhNhan(BenhNhanKhamDuLieu p) {
         if (p == null) {
             lblBacSiHanhDongThanhThongTinDong1.setText("Chưa chọn bệnh nhân");
             lblBacSiHanhDongThanhThongTinDong2.setText("-");
@@ -184,7 +184,7 @@ public class BacSiHanhDongThanh extends JPanel {
     }
 
     // Kích hoạt thao tác
-    private void guiBacSiThaoTacDaChon(String action) {
+    private void sendBacSiThaoTacDaChon(String action) {
         if (batHanhDongNhapChuotBoLangNghe != null) {
             batHanhDongNhapChuotBoLangNghe.accept(action);
         }

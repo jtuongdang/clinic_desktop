@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("CatalogPanel Wiring & Clean Architecture Integration Tests (HD-INTEG-04)")
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class DanhMucManHinhKetNoiTest {
 
     private DanhMucManHinh bangDieuKhienThanhVien;
@@ -52,7 +53,7 @@ class DanhMucManHinhKetNoiTest {
     @DisplayName("Chuyển đổi qua lại giữa 4 danh mục và xác nhận cột tương ứng")
     void testSwitchingAcrossAllFourCategories() {
         for (int i = 0; i < DanhMucManHinh.DANH_MUC_CAC_TEN.length; i++) {
-            bangDieuKhienThanhVien.selectCategory(i);
+            bangDieuKhienThanhVien.selectDanhMucQuanLyNhom(i);
             assertEquals(i, bangDieuKhienThanhVien.getCurrentCategoryIndex());
             assertEquals(DanhMucManHinh.DANH_MUC_CAC_TEN[i], bangDieuKhienThanhVien.getCurrentCategory());
 
@@ -71,8 +72,8 @@ class DanhMucManHinhKetNoiTest {
     @DisplayName("Tìm kiếm lọc dữ liệu thời gian thực (Realtime Search)")
     void testRealtimeSearchFiltering() {
         // 1. Tìm kiếm trên ICD-10
-        bangDieuKhienThanhVien.selectCategory(0);
-        bangDieuKhienThanhVien.search("huyết áp");
+        bangDieuKhienThanhVien.selectDanhMucQuanLyNhom(0);
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("huyết áp");
         DefaultTableModel moHinh = bangDieuKhienThanhVien.getTableModel();
         assertTrue(moHinh.getRowCount() >= 1, "Tìm 'huyết áp' phải có ít nhất 1 kết quả");
         boolean matched = false;
@@ -86,12 +87,12 @@ class DanhMucManHinhKetNoiTest {
         assertTrue(matched, "Tên bệnh phải chứa từ khóa tìm kiếm");
 
         // Tìm từ khóa không tồn tại
-        bangDieuKhienThanhVien.search("NON_EXISTENT_KEYWORD_XYZ");
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("NON_EXISTENT_KEYWORD_XYZ");
         assertEquals(0, bangDieuKhienThanhVien.getTableModel().getRowCount(), "Từ khóa không tồn tại phải trả về 0 dòng");
 
         // 2. Tìm kiếm trên Dược / Thuốc
-        bangDieuKhienThanhVien.selectCategory(2);
-        bangDieuKhienThanhVien.search("Amox");
+        bangDieuKhienThanhVien.selectDanhMucQuanLyNhom(2);
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("Amox");
         moHinh = bangDieuKhienThanhVien.getTableModel();
         assertTrue(moHinh.getRowCount() >= 1, "Tìm 'Amox' phải tìm thấy Amoxicillin");
         String tenThuoc = String.valueOf(moHinh.getValueAt(0, 1));
@@ -102,34 +103,34 @@ class DanhMucManHinhKetNoiTest {
     @DisplayName("Thực hiện hành động thêm mới an toàn qua Clean Architecture Handlers")
     void testProgrammaticAddNewRecordsAcrossCategories() {
         // Thêm ICD-10 mới
-        bangDieuKhienThanhVien.selectCategory(0);
+        bangDieuKhienThanhVien.selectDanhMucQuanLyNhom(0);
         boolean daThemIcd = bangDieuKhienThanhVien.addNewRecord("B01", "Bệnh thủy đậu do Varicella", "Thủy đậu");
         assertTrue(daThemIcd);
-        bangDieuKhienThanhVien.search("B01");
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("B01");
         assertEquals(1, bangDieuKhienThanhVien.getTableModel().getRowCount());
         assertEquals("B01", bangDieuKhienThanhVien.getTableModel().getValueAt(0, 0));
 
         // Thêm Dịch vụ kỹ thuật mới
-        bangDieuKhienThanhVien.selectCategory(1);
+        bangDieuKhienThanhVien.selectDanhMucQuanLyNhom(1);
         boolean daThemDichVu = bangDieuKhienThanhVien.addNewRecord("DV-TEST-99", "Đo mật độ xương DEXA", "DICH_VU_KY_THUAT", "350000", "200000");
         assertTrue(daThemDichVu);
-        bangDieuKhienThanhVien.search("DV-TEST-99");
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("DV-TEST-99");
         assertEquals(1, bangDieuKhienThanhVien.getTableModel().getRowCount());
         assertEquals("DV-TEST-99", bangDieuKhienThanhVien.getTableModel().getValueAt(0, 0));
 
         // Thêm Thuốc mới (gọi CreateItemHandler)
-        bangDieuKhienThanhVien.selectCategory(2);
+        bangDieuKhienThanhVien.selectDanhMucQuanLyNhom(2);
         boolean daThemThuoc = bangDieuKhienThanhVien.addNewRecord("MED-VITC-500", "Vitamin C 500mg", "Acid ascorbic", "500mg", "Viên", "1200");
         assertTrue(daThemThuoc);
-        bangDieuKhienThanhVien.search("MED-VITC-500");
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("MED-VITC-500");
         assertEquals(1, bangDieuKhienThanhVien.getTableModel().getRowCount());
         assertEquals("MED-VITC-500", bangDieuKhienThanhVien.getTableModel().getValueAt(0, 0));
 
         // Thêm Phòng khám mới (gọi CreateRoomHandler)
-        bangDieuKhienThanhVien.selectCategory(3);
+        bangDieuKhienThanhVien.selectDanhMucQuanLyNhom(3);
         boolean daThemPhong = bangDieuKhienThanhVien.addNewRecord("PK-VIP-88", "Phòng Khám VIP 88", "1", "Tầng 8");
         assertTrue(daThemPhong);
-        bangDieuKhienThanhVien.search("PK-VIP-88");
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("PK-VIP-88");
         assertEquals(1, bangDieuKhienThanhVien.getTableModel().getRowCount());
         assertEquals("PK-VIP-88", bangDieuKhienThanhVien.getTableModel().getValueAt(0, 0));
     }
@@ -137,8 +138,8 @@ class DanhMucManHinhKetNoiTest {
     @Test
     @DisplayName("Cập nhật trạng thái Khóa / Mở khóa an toàn")
     void testUpdateStatusSafeInHeadless() {
-        bangDieuKhienThanhVien.selectCategory(0);
-        bangDieuKhienThanhVien.search("I10");
+        bangDieuKhienThanhVien.selectDanhMucQuanLyNhom(0);
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("I10");
         assertEquals(1, bangDieuKhienThanhVien.getTableModel().getRowCount());
 
         // Chọn dòng I10
@@ -147,7 +148,7 @@ class DanhMucManHinhKetNoiTest {
         assertTrue(updated);
 
         // Xác nhận trạng thái chuyển thành 'Đã khóa'
-        bangDieuKhienThanhVien.search("I10");
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("I10");
         int cuoiCot = bangDieuKhienThanhVien.getTableModel().getColumnCount() - 1;
         assertEquals("Đã khóa", bangDieuKhienThanhVien.getTableModel().getValueAt(0, cuoiCot));
 
@@ -155,7 +156,7 @@ class DanhMucManHinhKetNoiTest {
         bangDieuKhienThanhVien.getTable().setRowSelectionInterval(0, 0);
         boolean daMoKhoa = bangDieuKhienThanhVien.updateSelectedStatus(true);
         assertTrue(daMoKhoa);
-        bangDieuKhienThanhVien.search("I10");
+        bangDieuKhienThanhVien.findDanhMucQuanLyTheoTuKhoa("I10");
         assertEquals("Hoạt động", bangDieuKhienThanhVien.getTableModel().getValueAt(0, cuoiCot));
     }
 

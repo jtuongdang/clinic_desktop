@@ -5,7 +5,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
@@ -27,23 +27,23 @@ final class RegisterBenhNhanVienPhiHelper {
     private RegisterBenhNhanVienPhiHelper() {}
 
     /** Lập hóa đơn phí khám từ đúng bản chụp dịch vụ đã ghi cùng lượt khám; tự áp BHYT nếu lượt BHYT và dịch vụ có giá BHYT. */
-    static void taoHoaDonDangKyKham(
-            IHoaDonRepository invoiceRepository, KiemToanWriteConnection audit,
+    static void createHoaDonDangKyKham(
+            IHoaDonRepository invoiceRepository, IKiemToanWriteRepository audit,
             int visitId, int patientId, int facilityId, int serviceId,
             String serviceName, BigDecimal unitPrice, int createdBy,
             KiemToanTacNhanNguCanh auditActor, PhanQuyenNguCanh actor) {
-        taoHoaDonDangKyKham(invoiceRepository, audit, visitId, patientId, facilityId,
+        createHoaDonDangKyKham(invoiceRepository, audit, visitId, patientId, facilityId,
                 serviceId, serviceName, unitPrice, BigDecimal.ZERO, false, 0,
                 createdBy, auditActor, actor);
     }
 
-    static void taoHoaDonDangKyKham(
-            IHoaDonRepository invoiceRepository, KiemToanWriteConnection audit,
+    static void createHoaDonDangKyKham(
+            IHoaDonRepository invoiceRepository, IKiemToanWriteRepository audit,
             int visitId, int patientId, int facilityId, int serviceId,
             String serviceName, BigDecimal unitPrice, BigDecimal catalogBhytPrice,
             boolean visitIsBhyt, int bhytCoverageRate, int createdBy,
             KiemToanTacNhanNguCanh auditActor, PhanQuyenNguCanh actor) {
-        if (invoiceRepository.getByLuotKham(visitId).isPresent()) {
+        if (invoiceRepository.getHoaDonTheoLuotKham(visitId).isPresent()) {
             throw new IllegalStateException("Lượt khám đã có hóa đơn; từ chối tạo hóa đơn trùng.");
         }
         LocalDateTime hienTai = LocalDateTime.now();
@@ -78,7 +78,7 @@ final class RegisterBenhNhanVienPhiHelper {
         hoaDon.recalculateCharges();
 
         BigDecimal benhNhanCanTra = hoaDon.getSoTienBenhNhanChiTra();
-        HoaDon daLuu = invoiceRepository.save(hoaDon);
+        HoaDon daLuu = invoiceRepository.luu(hoaDon);
         if (daLuu == null || daLuu.getId() == null || daLuu.getId() <= 0) {
             throw new IllegalStateException("Không nhận được mã hóa đơn sau khi lưu.");
         }
@@ -93,7 +93,7 @@ final class RegisterBenhNhanVienPhiHelper {
             congNo.setCreatedBy(createdBy);
             invoiceRepository.saveCongNo(congNo);
         }
-        audit.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
+        audit.recordTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
                 actor.idNhanVien(), actor.idVaiTro(), actor.maVaiTro(), actor.idCoSo(), actor.idKhoa(),
                 KiemToanHanhDongMa.BILL_INVOICE_CREATED, KiemToanTaiNguyenLoai.INVOICE, daLuu.getId(),
                 KiemToanKetQua.SUCCESS, null, Instant.now(), auditActor.idMayTram(), auditActor.maTuongQuan()));

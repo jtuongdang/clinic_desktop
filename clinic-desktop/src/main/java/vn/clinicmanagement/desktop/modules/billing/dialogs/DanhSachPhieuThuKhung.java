@@ -1,7 +1,8 @@
 package vn.clinicmanagement.desktop.modules.billing.dialogs;
 
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort;
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.ReceiptReportRow;
+import vn.clinicmanagement.application.billing.handler.BaoCaoDoanhThuHandler;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository.ReceiptReportRow;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 
@@ -39,7 +40,7 @@ public final class DanhSachPhieuThuKhung extends JPanel {
             "Số tiền thu", "Miễn giảm", "Tạm ứng", "Hoàn trả", "Phương thức", "Sổ thu", "Người thu", "Trạng thái"
     };
 
-    private final QuanLyDoanhThuReadPort congDoc;
+    private final IBaoCaoDoanhThuVienPhiRepository congDoc;
     private final JTextField txtThuNganDanhSachPhieuThuTu = new JTextField(12);
     private final JTextField txtThuNganDanhSachPhieuThuDen = new JTextField(12);
     private final JTextField txtThuNganDanhSachPhieuThuTimKiem = new JTextField(16);
@@ -49,7 +50,7 @@ public final class DanhSachPhieuThuKhung extends JPanel {
     private final JLabel lblThuNganDanhSachPhieuThuTongHop = new JLabel("");
     private List<ReceiptReportRow> cacDongDaTai = List.of();
 
-    public DanhSachPhieuThuKhung(QuanLyDoanhThuReadPort readPort, LocalDateTime initialFrom, LocalDateTime initialTo) {
+    public DanhSachPhieuThuKhung(IBaoCaoDoanhThuVienPhiRepository readPort, LocalDateTime initialFrom, LocalDateTime initialTo) {
         this.congDoc = readPort;
         setLayout(new BorderLayout(0, 8));
         setBackground(Color.WHITE);
@@ -94,7 +95,7 @@ public final class DanhSachPhieuThuKhung extends JPanel {
         pnlThuNganDanhSachPhieuThuChanTrang.add(lblThuNganDanhSachPhieuThuTongHop, BorderLayout.EAST);
         add(pnlThuNganDanhSachPhieuThuChanTrang, BorderLayout.SOUTH);
 
-        taiThuNganDanhSachPhieuThu();
+        loadThuNganDanhSachPhieuThu();
     }
 
     // Lấy bảng
@@ -129,10 +130,10 @@ public final class DanhSachPhieuThuKhung extends JPanel {
         JButton btnThuNganDanhSachPhieuThuTimTaiLai = actionBtn("Tìm / Tải lại");
         JButton btnThuNganDanhSachPhieuThuTrong = actionBtn("In");
         JButton btnThuNganDanhSachPhieuThuXuatCSV = actionBtn("Xuất CSV");
-        btnThuNganDanhSachPhieuThuTimTaiLai.addActionListener(e -> taiThuNganDanhSachPhieuThu());
+        btnThuNganDanhSachPhieuThuTimTaiLai.addActionListener(e -> loadThuNganDanhSachPhieuThu());
         txtThuNganDanhSachPhieuThuTimKiem.addActionListener(e -> locThuNganDanhSachPhieuThuTheoTuKhoa());
-        btnThuNganDanhSachPhieuThuTrong.addActionListener(e -> inThuNganDanhSachPhieuThu());
-        btnThuNganDanhSachPhieuThuXuatCSV.addActionListener(e -> xuatThuNganDanhSachPhieuThuCsv());
+        btnThuNganDanhSachPhieuThuTrong.addActionListener(e -> printThuNganDanhSachPhieuThu());
+        btnThuNganDanhSachPhieuThuXuatCSV.addActionListener(e -> issueThuNganDanhSachPhieuThuCsv());
 
         pnlThuNganDanhSachPhieuThuDieuKhien.add(btnThuNganDanhSachPhieuThuTimTaiLai);
         pnlThuNganDanhSachPhieuThuDieuKhien.add(btnThuNganDanhSachPhieuThuTrong);
@@ -142,7 +143,7 @@ public final class DanhSachPhieuThuKhung extends JPanel {
     }
 
     // Tải dữ liệu từ hệ thống lên giao diện
-    public void taiThuNganDanhSachPhieuThu() {
+    public void loadThuNganDanhSachPhieuThu() {
         var auth = KhamBenhPhienNguCanh.current();
         if (congDoc == null || auth == null) {
             lblThuNganDanhSachPhieuThuDangTaiDuLieu.setText("Cần phiên đăng nhập và kết nối CSDL để tải danh sách phiếu thu.");
@@ -168,7 +169,7 @@ public final class DanhSachPhieuThuKhung extends JPanel {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<ReceiptReportRow> doInBackground() {
-                return congDoc.layBaoCaoPhieuThu(auth.idCoSo(), true, 0, tu, to, 0);
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoDoanhThuHandler(congDoc)).getBaoCaoPhieuThu(auth.idCoSo(), true, 0, tu, to, 0);
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -233,7 +234,7 @@ public final class DanhSachPhieuThuKhung extends JPanel {
     }
 
     // In bảng
-    private void inThuNganDanhSachPhieuThu() {
+    private void printThuNganDanhSachPhieuThu() {
         if (GraphicsEnvironment.isHeadless()) return;
         try {
             tblThuNganDanhSachPhieuThu.print(JTable.PrintMode.FIT_WIDTH, new MessageFormat("DANH SÁCH PHIẾU THU VIỆN PHÍ"), new MessageFormat("Trang {0}"));
@@ -243,7 +244,7 @@ public final class DanhSachPhieuThuKhung extends JPanel {
     }
 
     // Xuất file CSV
-    private void xuatThuNganDanhSachPhieuThuCsv() {
+    private void issueThuNganDanhSachPhieuThuCsv() {
         if (GraphicsEnvironment.isHeadless()) return;
         JFileChooser fchThuNganDanhSachPhieuThuBoChon = new JFileChooser();
         fchThuNganDanhSachPhieuThuBoChon.setSelectedFile(new File("danh-sach-phieu-thu.csv"));

@@ -1,5 +1,6 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.application.examination.handler.HangDoiKhamBenhHandler;
 import vn.clinicmanagement.application.examination.workflow.LuuKhamLamSangHandler;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -231,7 +232,7 @@ public class KhamBenhLamSangThe extends JPanel {
         btnKhamBenhLamSangCapNhatChanDoanTu.setBorder(new EmptyBorder(4, 0, 4, 6));
         btnKhamBenhLamSangCapNhatChanDoanTu.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnKhamBenhLamSangCapNhatChanDoanTu.setVerticalAlignment(SwingConstants.TOP);
-        btnKhamBenhLamSangCapNhatChanDoanTu.addActionListener(e -> taiKhamBenhLamSangChanDoanTheoLuotKham());
+        btnKhamBenhLamSangCapNhatChanDoanTu.addActionListener(e -> loadKhamBenhLamSangChanDoanTheoLuotKham());
 
         moHinhPhu = new DefaultListModel<>();
         cmpKhamBenhLamSangPhu = new JList<>(moHinhPhu);
@@ -287,7 +288,7 @@ public class KhamBenhLamSangThe extends JPanel {
         });
 
         btnKhamBenhLamSangMauKhamBenh = createFooterButton("Mẫu Khám Bệnh ▾", new Color(25, 105, 175));
-        btnKhamBenhLamSangMauKhamBenh.addActionListener(e -> moKhamBenhLamSangMenuMauKham());
+        btnKhamBenhLamSangMauKhamBenh.addActionListener(e -> openKhamBenhLamSangMenuMauKham());
 
         btnKhamBenhLamSangLuu = createFooterButton("Lưu (Ctrl+S)", new Color(25, 30, 40));
         btnKhamBenhLamSangLuu.addActionListener(e -> {
@@ -295,7 +296,7 @@ public class KhamBenhLamSangThe extends JPanel {
                 setEditMode(true);
                 txaKhamBenhLamSangQuaTrinhBenhLy.requestFocusInWindow();
             } else {
-                luuKhamBenhLamSang();
+                saveKhamBenhLamSang();
             }
         });
 
@@ -316,7 +317,7 @@ public class KhamBenhLamSangThe extends JPanel {
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_S, che), "saveClinicalExam");
         getActionMap().put("saveClinicalExam", new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) {
-                if (!daLuuCheDoXem && !docDuyNhatDaKhoa) luuKhamBenhLamSang();
+                if (!daLuuCheDoXem && !docDuyNhatDaKhoa) saveKhamBenhLamSang();
             }
         });
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_E, che), "editClinicalExam");
@@ -341,9 +342,9 @@ public class KhamBenhLamSangThe extends JPanel {
         this.hienTaiMaLuotKham = visitId;
         this.hienTaiMaBacSi = doctorId;
         if (changed) {
-            xoaKhamBenhLamSangBieuMau();
+            deleteKhamBenhLamSangBieuMau();
         }
-        taiKhamBenhLamSangChanDoanTheoLuotKham();
+        loadKhamBenhLamSangChanDoanTheoLuotKham();
     }
 
     // Gán khi đã lưu hàm gọi lại
@@ -357,7 +358,7 @@ public class KhamBenhLamSangThe extends JPanel {
     }
 
     // Xóa trắng các ô nhập trên biểu mẫu
-    private void xoaKhamBenhLamSangBieuMau() {
+    private void deleteKhamBenhLamSangBieuMau() {
         docDuyNhatDaKhoa = false;
         daLuuCheDoXem = false;
         vanBanDaTaiChinhChanDoan = "";
@@ -391,7 +392,7 @@ public class KhamBenhLamSangThe extends JPanel {
         if (cacDichVuThanhVien == null || cacDichVuThanhVien.examQueue() == null) return;
         new SwingWorker<List<ICD>, Void>() {
             @Override protected List<ICD> doInBackground() {
-                try { return cacDichVuThanhVien.examQueue().timDanhMucChanDoanIcd(""); }
+                try { return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HangDoiKhamBenhHandler(cacDichVuThanhVien.examQueue())).findDanhMucChanDoanIcd(""); }
                 catch (Exception ex) { return List.of(); }
             }
             @Override protected void done() {
@@ -411,12 +412,12 @@ public class KhamBenhLamSangThe extends JPanel {
     }
 
     // Tải chẩn đoán từ lượt khám
-    private void taiKhamBenhLamSangChanDoanTheoLuotKham() {
+    private void loadKhamBenhLamSangChanDoanTheoLuotKham() {
         if (hienTaiMaLuotKham <= 0 || cacDichVuThanhVien == null || cacDichVuThanhVien.examQueue() == null) return;
         final int dichMaLuotKham = hienTaiMaLuotKham;
         new SwingWorker<java.util.Optional<LuotKham>, Void>() {
             @Override protected java.util.Optional<LuotKham> doInBackground() {
-                try { return cacDichVuThanhVien.examQueue().layChiTietLuotKham(dichMaLuotKham); }
+                try { return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HangDoiKhamBenhHandler(cacDichVuThanhVien.examQueue())).getChiTietLuotKham(dichMaLuotKham); }
                 catch (Exception ex) { return java.util.Optional.empty(); }
             }
             @Override protected void done() {
@@ -549,7 +550,7 @@ public class KhamBenhLamSangThe extends JPanel {
     }
 
     // Xử lý lưu
-    private void luuKhamBenhLamSang() {
+    private void saveKhamBenhLamSang() {
         if (lichSuDocDuyNhat) return;
         PhanQuyenNguCanh auth = KhamBenhPhienNguCanh.current();
         if (cacDichVuThanhVien == null || hienTaiMaLuotKham <= 0 || auth == null) {
@@ -699,7 +700,7 @@ public class KhamBenhLamSangThe extends JPanel {
     }
 
     // Hiển thị lâm sàng mẫu kết quả menu
-    private void moKhamBenhLamSangMenuMauKham() {
+    private void openKhamBenhLamSangMenuMauKham() {
         JPopupMenu pumKhamBenhLamSangTrinhDon = new JPopupMenu();
         JMenuItem mniKhamBenhLamSangMauKhamHoHapTren = new JMenuItem("Mẫu khám hô hấp trên");
         mniKhamBenhLamSangMauKhamHoHapTren.addActionListener(e -> {
@@ -721,9 +722,9 @@ public class KhamBenhLamSangThe extends JPanel {
     }
 
     // Tải nearest khám bệnh lịch sử
-    private void taiKhamBenhLamSangLichSuKhamGanNhat() {
+    private void loadKhamBenhLamSangLichSuKhamGanNhat() {
         if (cacDichVuThanhVien == null || cacDichVuThanhVien.examQueue() == null || hienTaiMaLuotKham <= 0) return;
-        taiKhamBenhLamSangChanDoanTheoLuotKham();
+        loadKhamBenhLamSangChanDoanTheoLuotKham();
     }
 
     // Phân tích int dương

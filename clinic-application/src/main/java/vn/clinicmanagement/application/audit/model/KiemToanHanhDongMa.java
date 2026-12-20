@@ -136,6 +136,8 @@ public enum KiemToanHanhDongMa {
     SERVICE_CONSUMPTION_POSTED,
     // Cho xu ly vat tu tieu hao dich vu
     SERVICE_CONSUMPTION_PENDING,
+    // Dieu chinh cham cong
+    ATTENDANCE_ADJUSTED,
     // Tinh bang luong
     PAYROLL_CALCULATED,
     // Khoa ky luong

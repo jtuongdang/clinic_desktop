@@ -1,9 +1,10 @@
 package vn.clinicmanagement.desktop.modules.system.dialogs;
 
+import vn.clinicmanagement.application.inventory.handler.DanhSachNhaThuocHandler;
 import vn.clinicmanagement.desktop.modules.system.HeThongTieuDe;
 
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.Thuoc;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository.Thuoc;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.pharmacy.NhaThuocCompositionRoot;
@@ -52,7 +53,7 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
             "Thuốc kháng sinh", "DƯỢC DƯỢC DỤNG"
     );
 
-    private final NhaThuocDanhSachReadConnection docThanhVien;
+    private final INhaThuocDanhSachRepository docThanhVien;
     private final NhaThuocCompositionRoot.Services nhaThuocCacDichVu;
 
     final JCheckBox chkHeThongDanhSachThuocAnhXaDanhMucPhe = new JCheckBox("Ánh Xạ Danh Mục Phê Duyệt");
@@ -85,9 +86,9 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
     public HeThongDanhSachThuocHopThoai(Window owner) {
         super(owner, HeThongTieuDe.THUOC, ModalityType.APPLICATION_MODAL);
         this.nhaThuocCacDichVu = NhaThuocCompositionRoot.createProduction();
-        this.docThanhVien = new vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocDanhSachRepository(
-                new vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider(
-                        new vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy()));
+        this.docThanhVien = new vn.clinicmanagement.infrastructure.persistence.kho.nhathuoc.NhaThuocDanhSachRepository(
+                new vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider(
+                        new vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy()));
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
@@ -164,7 +165,7 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
             public void actionPerformed(ActionEvent e) { dispose(); }
         });
 
-        taiHeThongDanhSachThuoc();
+        loadHeThongDanhSachThuoc();
     }
 
     // Dựng thanh công cụ
@@ -183,10 +184,10 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
         JPopupMenu pumHeThongDanhSachThuocHeThong = new JPopupMenu();
         JMenuItem mniHeThongDanhSachThuocLamMoi = new JMenuItem("Làm mới");
         mniHeThongDanhSachThuocLamMoi.setFont(UngDungPhongChu.THAN);
-        mniHeThongDanhSachThuocLamMoi.addActionListener(e -> taiHeThongDanhSachThuoc());
+        mniHeThongDanhSachThuocLamMoi.addActionListener(e -> loadHeThongDanhSachThuoc());
         JMenuItem mniHeThongDanhSachThuocXuatCSV = new JMenuItem("Xuất CSV");
         mniHeThongDanhSachThuocXuatCSV.setFont(UngDungPhongChu.THAN);
-        mniHeThongDanhSachThuocXuatCSV.addActionListener(e -> xuatHeThongDanhSachThuocCsv());
+        mniHeThongDanhSachThuocXuatCSV.addActionListener(e -> issueHeThongDanhSachThuocCsv());
         JMenuItem mniHeThongDanhSachThuocDong = new JMenuItem("Đóng");
         mniHeThongDanhSachThuocDong.setFont(UngDungPhongChu.THAN);
         mniHeThongDanhSachThuocDong.addActionListener(e -> dispose());
@@ -197,10 +198,10 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
         btnHeThongDanhSachThuocThaoTac.addActionListener(e -> pumHeThongDanhSachThuocHeThong.show(btnHeThongDanhSachThuocThaoTac, 0, btnHeThongDanhSachThuocThaoTac.getHeight()));
 
         JButton btnHeThongDanhSachThuocLamMoi = toolBtn("Làm Mới", refreshIcon(22), 62);
-        btnHeThongDanhSachThuocLamMoi.addActionListener(e -> taiHeThongDanhSachThuoc());
+        btnHeThongDanhSachThuocLamMoi.addActionListener(e -> loadHeThongDanhSachThuoc());
 
         JButton btnHeThongDanhSachThuocThem = toolBtn("Thêm", scaleIcon(NhaThuocBieuTuong.createPlusIcon(), 22), 54);
-        btnHeThongDanhSachThuocThem.addActionListener(e -> themHeThongDanhSachThuocMoi());
+        btnHeThongDanhSachThuocThem.addActionListener(e -> addHeThongDanhSachThuocMoi());
 
         chkHeThongDanhSachThuocAnhXaDanhMucPhe.setFont(UngDungPhongChu.THAN);
         chkHeThongDanhSachThuocAnhXaDanhMucPhe.setOpaque(false);
@@ -359,13 +360,13 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
     }
 
     // Tải thuốc
-    private void taiHeThongDanhSachThuoc() {
+    private void loadHeThongDanhSachThuoc() {
         var nguCanh = KhamBenhPhienNguCanh.current();
         int maCoSo = nguCanh == null ? 1 : nguCanh.idCoSo();
         int theHe = ++taiTheHe;
         new SwingWorker<List<Thuoc>, Void>() {
             @Override protected List<Thuoc> doInBackground() {
-                return docThanhVien.layDanhMucThuoc(maCoSo, null);
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(docThanhVien)).getDanhMucThuoc(maCoSo, null);
             }
             @Override protected void done() {
                 if (theHe != taiTheHe || !isDisplayable()) return;
@@ -454,11 +455,11 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
     }
 
     // Mở thêm thuốc
-    private void themHeThongDanhSachThuocMoi() {
+    private void addHeThongDanhSachThuocMoi() {
         JDialog dlg = new JDialog(this, "Thêm Thuốc", ModalityType.APPLICATION_MODAL);
         dlg.setContentPane(new ThongTinThuocBieuMau(nhaThuocCacDichVu.saveDrug(), () -> {
             dlg.dispose();
-            taiHeThongDanhSachThuoc();
+            loadHeThongDanhSachThuoc();
         }));
         dlg.pack();
         dlg.setLocationRelativeTo(this);
@@ -472,11 +473,11 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
         Thuoc daChon = daHienThi.get(dong);
         var nguCanh = KhamBenhPhienNguCanh.current();
         int maCoSo = nguCanh == null ? 1 : nguCanh.idCoSo();
-        Map<String, String> vals = docThanhVien.layDuLieuThuocDayDu(daChon.id(), maCoSo);
+        Map<String, String> vals = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(docThanhVien)).getDuLieuThuocDayDu(daChon.id(), maCoSo);
         JDialog dlg = new JDialog(this, "Thông Tin Thuốc - " + daChon.ma(), ModalityType.APPLICATION_MODAL);
         dlg.setContentPane(new ThongTinThuocBieuMau(nhaThuocCacDichVu.saveDrug(), daChon.id(), vals, () -> {
             dlg.dispose();
-            taiHeThongDanhSachThuoc();
+            loadHeThongDanhSachThuoc();
         }));
         dlg.pack();
         dlg.setLocationRelativeTo(this);
@@ -484,7 +485,7 @@ public final class HeThongDanhSachThuocHopThoai extends JDialog {
     }
 
     // Xuất file CSV
-    private void xuatHeThongDanhSachThuocCsv() {
+    private void issueHeThongDanhSachThuocCsv() {
         JFileChooser fchHeThongDanhSachThuocBoChon = new JFileChooser();
         fchHeThongDanhSachThuocBoChon.setSelectedFile(new File("danh-sach-thuoc.csv"));
         if (fchHeThongDanhSachThuocBoChon.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;

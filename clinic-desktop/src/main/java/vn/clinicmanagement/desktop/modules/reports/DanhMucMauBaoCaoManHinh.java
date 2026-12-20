@@ -66,24 +66,24 @@ public final class DanhMucMauBaoCaoManHinh extends CoSoManHinhDesktop {
                 int chiSo=giaoDien.tblBaoCaoDanhMuc.rowAtPoint(e.getPoint());if(chiSo<0)return;
                 var dong=moHinhThanhVien.row(chiSo);
                 if(dong.kind()!=BaoCaoDanhMucMoHinh.Kind.REPORT&&(e.getClickCount()==2||e.getX()<Math.round((23+dong.depth()*22)*giaoDien.scale())))moHinhThanhVien.toggle(chiSo);
-                else if(dong.kind()==BaoCaoDanhMucMoHinh.Kind.REPORT&&e.getClickCount()==1)moBaoCaoDanhMucMauDaChon();
+                else if(dong.kind()==BaoCaoDanhMucMoHinh.Kind.REPORT&&e.getClickCount()==1)openBaoCaoDanhMucMauDaChon();
             }
         });
         giaoDien.tblBaoCaoDanhMuc.getInputMap().put(KeyStroke.getKeyStroke("ENTER"),"openReport");
-        giaoDien.tblBaoCaoDanhMuc.getActionMap().put("openReport",new AbstractAction(){@Override public void actionPerformed(ActionEvent e){moBaoCaoDanhMucMauDaChon();}});
+        giaoDien.tblBaoCaoDanhMuc.getActionMap().put("openReport",new AbstractAction(){@Override public void actionPerformed(ActionEvent e){openBaoCaoDanhMucMauDaChon();}});
         giaoDien.btnBaoCaoDanhMucLamMoi.addActionListener(e->refreshData());giaoDien.btnBaoCaoDanhMucLen.addActionListener(e->doiViTriBaoCaoDanhMucMauDaChon(-1));giaoDien.btnBaoCaoDanhMucXuong.addActionListener(e->doiViTriBaoCaoDanhMucMauDaChon(1));
-        giaoDien.btnBaoCaoDanhMucLuuThuTuSapXep.addActionListener(e->luuBaoCaoDanhMucMau());giaoDien.btnBaoCaoDanhMucLayDanhSachBaoCao.addActionListener(e->chonThuMucBaoCaoDanhMucMau());giaoDien.btnBaoCaoDanhMucThem.addActionListener(e->themMauBaoCaoDanhMuc());
+        giaoDien.btnBaoCaoDanhMucLuuThuTuSapXep.addActionListener(e->saveBaoCaoDanhMucMau());giaoDien.btnBaoCaoDanhMucLayDanhSachBaoCao.addActionListener(e->selectThuMucBaoCaoDanhMucMau());giaoDien.btnBaoCaoDanhMucThem.addActionListener(e->addMauBaoCaoDanhMuc());
         JPopupMenu pumBaoCaoDanhMucMauBaoMoRong=new JPopupMenu();
         JMenuItem mniBaoCaoDanhMucMauBaoBaoCaoThongKeLuot=new JMenuItem("Báo cáo thống kê lượt khám, doanh thu và kho");mniBaoCaoDanhMucMauBaoBaoCaoThongKeLuot.setEnabled(thongKeBoMo!=null);
         mniBaoCaoDanhMucMauBaoBaoCaoThongKeLuot.addActionListener(e->{if(thongKeBoMo!=null)thongKeBoMo.run();});pumBaoCaoDanhMucMauBaoMoRong.add(mniBaoCaoDanhMucMauBaoBaoCaoThongKeLuot);
-        JMenuItem mniBaoCaoDanhMucMauBaoMoRongToanBoDanh=new JMenuItem("Mở rộng toàn bộ danh mục");mniBaoCaoDanhMucMauBaoMoRongToanBoDanh.addActionListener(e->{moHinhThanhVien.expandAll();moRongCayBaoCaoDanhMucMau();});pumBaoCaoDanhMucMauBaoMoRong.add(mniBaoCaoDanhMucMauBaoMoRongToanBoDanh);
+        JMenuItem mniBaoCaoDanhMucMauBaoMoRongToanBoDanh=new JMenuItem("Mở rộng toàn bộ danh mục");mniBaoCaoDanhMucMauBaoMoRongToanBoDanh.addActionListener(e->{moHinhThanhVien.expandAll();openRongCayBaoCaoDanhMucMau();});pumBaoCaoDanhMucMauBaoMoRong.add(mniBaoCaoDanhMucMauBaoMoRongToanBoDanh);
         giaoDien.btnBaoCaoDanhMucBaoCaoMo.addActionListener(e->pumBaoCaoDanhMucMauBaoMoRong.show(giaoDien.btnBaoCaoDanhMucBaoCaoMo,0,giaoDien.btnBaoCaoDanhMucBaoCaoMo.getHeight()));
         JPopupMenu pumBaoCaoDanhMucMauBaoTrinhDon=new JPopupMenu();
-        JMenuItem mniBaoCaoDanhMucMauBaoMoTepMauDaChon=new JMenuItem("Mở tệp mẫu đã chọn");mniBaoCaoDanhMucMauBaoMoTepMauDaChon.addActionListener(e->moTepMauBaoCaoDanhMucDaLienKet());pumBaoCaoDanhMucMauBaoTrinhDon.add(mniBaoCaoDanhMucMauBaoMoTepMauDaChon);
+        JMenuItem mniBaoCaoDanhMucMauBaoMoTepMauDaChon=new JMenuItem("Mở tệp mẫu đã chọn");mniBaoCaoDanhMucMauBaoMoTepMauDaChon.addActionListener(e->openTepMauBaoCaoDanhMucDaLienKet());pumBaoCaoDanhMucMauBaoTrinhDon.add(mniBaoCaoDanhMucMauBaoMoTepMauDaChon);
         JMenuItem mniBaoCaoDanhMucMauBaoLienKetTepMau=new JMenuItem("Liên kết tệp mẫu...");mniBaoCaoDanhMucMauBaoLienKetTepMau.addActionListener(e->lienKetTepBaoCaoDanhMucDaChon());pumBaoCaoDanhMucMauBaoTrinhDon.add(mniBaoCaoDanhMucMauBaoLienKetTepMau);
         JMenuItem mniBaoCaoDanhMucMauBaoTatCaBaoCao=new JMenuItem("Tất cả báo cáo");mniBaoCaoDanhMucMauBaoTatCaBaoCao.addActionListener(e->{giaoDien.treBaoCaoDanhMuc.setSelectionRow(0);giaoDien.txtBaoCaoDanhMucTuKhoa.setText("");});pumBaoCaoDanhMucMauBaoTrinhDon.add(mniBaoCaoDanhMucMauBaoTatCaBaoCao);
         giaoDien.btnBaoCaoDanhMucTrinhDon.addActionListener(e->pumBaoCaoDanhMucMauBaoTrinhDon.show(giaoDien.btnBaoCaoDanhMucTrinhDon,0,giaoDien.btnBaoCaoDanhMucTrinhDon.getHeight()));
-        shortcut("F5","refresh",this::refreshData);shortcut("control F","search",()->giaoDien.txtBaoCaoDanhMucTuKhoa.requestFocusInWindow());shortcut("control S","save",this::luuBaoCaoDanhMucMau);
+        shortcut("F5","refresh",this::refreshData);shortcut("control F","search",()->giaoDien.txtBaoCaoDanhMucTuKhoa.requestFocusInWindow());shortcut("control S","save",this::saveBaoCaoDanhMucMau);
     }
     // Xử lý phím tắt
     private void shortcut(String key,String name,Runnable task){
@@ -103,11 +103,11 @@ public final class DanhMucMauBaoCaoManHinh extends CoSoManHinhDesktop {
             var cha=new DefaultMutableTreeNode(new TreeItem(cat+" ("+soLuong+")",cat,""));goc.add(cha);
             items.forEach((name,total)->cha.add(new DefaultMutableTreeNode(new TreeItem(name+" ("+total+")",cat,name))));
         });
-        giaoDien.treBaoCaoDanhMuc.setModel(new DefaultTreeModel(goc));moRongCayBaoCaoDanhMucMau();giaoDien.treBaoCaoDanhMuc.setSelectionRow(0);
+        giaoDien.treBaoCaoDanhMuc.setModel(new DefaultTreeModel(goc));openRongCayBaoCaoDanhMucMau();giaoDien.treBaoCaoDanhMuc.setSelectionRow(0);
         danhMucThanhVien="";nhomThanhVien="";dangDungCay=false;locBaoCaoDanhMucMauTheoDieuKien();
     }
     // Xử lý mở rộng cây danh mục
-    private void moRongCayBaoCaoDanhMucMau(){for(int dong=0;dong<giaoDien.treBaoCaoDanhMuc.getRowCount();dong++)giaoDien.treBaoCaoDanhMuc.expandRow(dong);}
+    private void openRongCayBaoCaoDanhMucMau(){for(int dong=0;dong<giaoDien.treBaoCaoDanhMuc.getRowCount();dong++)giaoDien.treBaoCaoDanhMuc.expandRow(dong);}
     // Xử lý thay đổi
     private void changed(){daSua=true;lanSua++;giaoDien.lblBaoCaoDanhMucTrangThaiVien2.setText("Có thay đổi chưa lưu.");}
     // Xử lý đang chọn
@@ -120,7 +120,7 @@ public final class DanhMucMauBaoCaoManHinh extends CoSoManHinhDesktop {
         }
     }
     // Lưu chỉ định
-    public void luuBaoCaoDanhMucMau(){
+    public void saveBaoCaoDanhMucMau(){
         if(dangBanThanhVien)return;var anhChup=moHinhThanhVien.entries();long phienBan=lanSua;
         runBackground(()->{khoThanhVien.save(anhChup);return Boolean.TRUE;},ignored->{
             if(lanSua==phienBan)daSua=false;giaoDien.lblBaoCaoDanhMucTrangThaiVien2.setText(daSua?"Đã lưu phiên bản trước; còn thay đổi mới chưa lưu.":"Đã lưu danh mục và thứ tự sắp xếp trên máy này.");
@@ -132,7 +132,7 @@ public final class DanhMucMauBaoCaoManHinh extends CoSoManHinhDesktop {
         runBackground(khoThanhVien::load,entries->{moHinhThanhVien.replace(entries);daSua=false;lanSua++;rebuildTree();giaoDien.lblBaoCaoDanhMucTrangThaiVien2.setText(" ");},"Không tải lại được danh mục báo cáo.");
     }
     // Chọn directory
-    private void chonThuMucBaoCaoDanhMucMau(){
+    private void selectThuMucBaoCaoDanhMucMau(){
         if(dangBanThanhVien||GraphicsEnvironment.isHeadless())return;
         JFileChooser fchBaoCaoDanhMucMauBaoBoChon2=new JFileChooser();fchBaoCaoDanhMucMauBaoBoChon2.setDialogTitle("Chọn thư mục chứa mẫu báo cáo");fchBaoCaoDanhMucMauBaoBoChon2.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if(fchBaoCaoDanhMucMauBaoBoChon2.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION)return;
@@ -151,7 +151,7 @@ public final class DanhMucMauBaoCaoManHinh extends CoSoManHinhDesktop {
         },"Không đọc được thư mục mẫu báo cáo.");
     }
     // Thêm mẫu kết quả
-    private void themMauBaoCaoDanhMuc(){
+    private void addMauBaoCaoDanhMuc(){
         if(dangBanThanhVien||GraphicsEnvironment.isHeadless())return;
         JTextField txtBaoCaoDanhMucMauBaoDanhMuc=new JTextField(danhMucThanhVien.isBlank()?"Điện tiếp (phòng khám)":danhMucThanhVien),txtBaoCaoDanhMucMauBaoNhom=new JTextField(nhomThanhVien),txtBaoCaoDanhMucMauBaoTen=new JTextField(),txtBaoCaoDanhMucMauBaoMa=new JTextField(),txtBaoCaoDanhMucMauBaoTep=new JTextField();
         JPanel pnlBaoCaoDanhMucMauBaoTruong=new JPanel(new GridLayout(5,2,8,8));
@@ -167,7 +167,7 @@ public final class DanhMucMauBaoCaoManHinh extends CoSoManHinhDesktop {
     // Xử lý link đang chọn
     private void lienKetTepBaoCaoDanhMucDaChon(){var dong=selected();if(dong!=null&&dong.report()!=null)chooseFile(dong.report(),false);}
     // Mở đang chọn mẫu kết quả
-    private void moBaoCaoDanhMucMauDaChon(){
+    private void openBaoCaoDanhMucMauDaChon(){
         var dong=selected();if(dong==null)return;
         if(dong.report()==null){int chiSo=giaoDien.tblBaoCaoDanhMuc.getSelectedRow();moHinhThanhVien.toggle(chiSo);return;}
         var baoCao=dong.report();
@@ -176,7 +176,7 @@ public final class DanhMucMauBaoCaoManHinh extends CoSoManHinhDesktop {
         giaoDien.lblBaoCaoDanhMucTrangThaiVien2.setText("Chọn loại phiếu trong màn Quản lý phiếu để xem dữ liệu.");
     }
     // Mở linked mẫu kết quả tệp tin
-    private void moTepMauBaoCaoDanhMucDaLienKet(){
+    private void openTepMauBaoCaoDanhMucDaLienKet(){
         var dong=selected();if(dong==null||dong.report()==null)return;
         String duongDan=dong.report().duongDanCucBo();
         if(duongDan.isBlank()||!Files.isRegularFile(Path.of(duongDan))){giaoDien.lblBaoCaoDanhMucTrangThaiVien2.setText("Chưa có tệp mẫu trên máy. Chọn Menu → Liên kết tệp mẫu để bổ sung.");return;}

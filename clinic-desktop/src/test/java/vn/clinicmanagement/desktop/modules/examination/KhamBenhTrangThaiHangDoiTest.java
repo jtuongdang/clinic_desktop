@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.examination.queue.KhamBenhLichSuMatHang;
@@ -13,6 +15,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class KhamBenhTrangThaiHangDoiTest {
 
     @BeforeAll
@@ -103,7 +106,7 @@ class KhamBenhTrangThaiHangDoiTest {
 
         KhamBenhManHinh[] boChua = new KhamBenhManHinh[1];
         SwingUtilities.invokeAndWait(() -> {
-            boChua[0] = new KhamBenhManHinh(coSo);
+            boChua[0] = new KhamBenhManHinh(PhanQuyenDesktopFixture.coPhamVi(coSo));
             AdminPatientItem benhNhan = new AdminPatientItem(
                     "01", "TRẦN MINH KHÔI", "BN260002", "Viện phí", "4",
                     true, "Nam", "2022", "4 tuổi", "4", "2022-10-20",

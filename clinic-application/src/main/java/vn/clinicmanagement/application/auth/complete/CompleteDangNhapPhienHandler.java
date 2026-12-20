@@ -6,12 +6,12 @@ import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
 import vn.clinicmanagement.domain.identity.VaiTro;
@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
  * Hoàn tất đăng nhập sau khi người dùng chọn đúng một vai trò và một phạm vi cơ sở/khoa đã được phân công; cập nhật thời điểm đăng nhập gần nhất và ghi `AUTH_LOGIN_SUCCESS` nguyên tử trong cùng giao dịch.
  */
 public final class CompleteDangNhapPhienHandler
-        implements CommandHandler<CompleteDangNhapPhienCommand, DaHoanTatDangNhapPhien> {
+        implements ICommandHandler<CompleteDangNhapPhienCommand, DaHoanTatDangNhapPhien> {
     private static final String THONG_BAO_LUA_CHON_BAT_BUOC =
             "Vui lòng chọn một vai trò và một cơ sở/khoa làm việc.";
     private static final String THONG_BAO_KHONG_HOP_LE_LUA_CHON =
@@ -41,21 +41,21 @@ public final class CompleteDangNhapPhienHandler
             Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}");
 
     private final INhanVienRepository cacNhanVienThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
     private final Clock dongHoThanhVien;
 
     public CompleteDangNhapPhienHandler(
             INhanVienRepository employees,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection auditWritePort) {
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository auditWritePort) {
         this(employees, transactions, auditWritePort, Clock.systemUTC());
     }
 
     public CompleteDangNhapPhienHandler(
             INhanVienRepository employees,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection auditWritePort,
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository auditWritePort,
             Clock clock) {
         this.cacNhanVienThanhVien = Objects.requireNonNull(employees, "employees");
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
@@ -103,23 +103,23 @@ public final class CompleteDangNhapPhienHandler
         try {
             KetQua<DaHoanTatDangNhapPhien> ketQuaGiaoDich = quanLyGiaoDichThanhVien.inTransaction(() -> {
                 try {
-                    NhanVien hienTaiNhanVien = cacNhanVienThanhVien.getById(nguoiDung.idNguoiDung()).orElse(null);
+                    NhanVien hienTaiNhanVien = cacNhanVienThanhVien.findTheoId(nguoiDung.idNguoiDung()).orElse(null);
                     if (hienTaiNhanVien == null || !hienTaiNhanVien.isHoatDong() || hienTaiNhanVien.isDeleted()) {
                         return KetQua.failure("AUTH_INVALID_SELECTION", THONG_BAO_KHONG_HOP_LE_LUA_CHON);
                     }
-                    boolean vaiTroVanDuocGan = cacNhanVienThanhVien.getAssignedRoles(nguoiDung.idNguoiDung()).stream()
+                    boolean vaiTroVanDuocGan = cacNhanVienThanhVien.getVaiTroDaPhanCong(nguoiDung.idNguoiDung()).stream()
                             .anyMatch(role -> role.getId() != null
                                     && role.getId() == vaiTroKhop.id()
                                     && role.getTenVaiTro() != null
                                     && role.getTenVaiTro().trim().equalsIgnoreCase(vaiTroKhop.ma()));
-                    boolean phamViVanDuocGan = cacNhanVienThanhVien.getAssignedWorkScopes(nguoiDung.idNguoiDung()).stream()
+                    boolean phamViVanDuocGan = cacNhanVienThanhVien.getPhamViLamViecDaPhanCong(nguoiDung.idNguoiDung()).stream()
                             .map(CompleteDangNhapPhienHandler::toWorkScopeChoice)
                             .anyMatch(phamViKhop::equals);
                     if (!vaiTroVanDuocGan || !phamViVanDuocGan) {
                         return KetQua.failure("AUTH_INVALID_SELECTION", THONG_BAO_KHONG_HOP_LE_LUA_CHON);
                     }
-                    cacNhanVienThanhVien.recordSuccessfulLogin(nguoiDung.idNguoiDung(), dangNhapTaiUtc);
-                    congGhiKiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
+                    cacNhanVienThanhVien.recordDangNhapThanhCong(nguoiDung.idNguoiDung(), dangNhapTaiUtc);
+                    congGhiKiemToanThanhVien.recordTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
                             nguoiDung.idNguoiDung(),
                             vaiTroKhop.id(),
                             daChuanHoaMaVaiTro,

@@ -1,9 +1,11 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.baocao;
 
+import vn.clinicmanagement.application.inventory.handler.BaoCaoNhaThuocHandler;
 
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.FilterItem;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.FilterItem;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.LoaiBaoCao;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.XuatNhapTonOptions;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 
@@ -29,15 +31,16 @@ import java.util.Objects;
 public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
 
     public interface ConfirmListener {
-        void xacNhanNhaThuocBaoCaoXuatNhapTon(LocalDateTime from, LocalDateTime to, XuatNhapTonOptions options);
+        void confirmNhaThuocBaoCaoXuatNhapTon(LocalDateTime from, LocalDateTime to, XuatNhapTonOptions options);
     }
 
     private static final DateTimeFormatter DINH_DANG = DateTimeFormatter.ofPattern("HH:mm dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
     private static final Color LIEN_KET_XANH_DUONG = new Color(10, 86, 179);
 
-    private final NhaThuocBaoCaoReadPort baoCaoDoc;
+    private final INhaThuocBaoCaoRepository baoCaoDoc;
     private final ConfirmListener xacNhanBoLangNghe;
+    private final LoaiBaoCao nhomBaoCao;
     private Runnable dongHanhDong;
 
     // Thời gian lấy báo cáo
@@ -80,11 +83,17 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
     private final JButton btnNhaThuocTuyChonBaoCaoDongY = new JButton("✓  OK");
 
     public TuyChonBaoCaoXuatNhapTonThuocBieuMau(
-            NhaThuocBaoCaoReadPort reportRead,
+            INhaThuocBaoCaoRepository reportRead,
             LocalDateTime initialFrom,
             LocalDateTime initialTo,
             ConfirmListener confirmListener
     ) {
+        this(reportRead, initialFrom, initialTo, LoaiBaoCao.XUAT_NHAP_TON, confirmListener);
+    }
+
+    public TuyChonBaoCaoXuatNhapTonThuocBieuMau(INhaThuocBaoCaoRepository reportRead,
+            LocalDateTime initialFrom, LocalDateTime initialTo, LoaiBaoCao loai, ConfirmListener confirmListener) {
+        this.nhomBaoCao = Objects.requireNonNull(loai).nhomChinh();
         this.baoCaoDoc = reportRead;
         this.xacNhanBoLangNghe = Objects.requireNonNull(confirmListener, "confirmListener");
 
@@ -93,7 +102,7 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
         setBorder(new EmptyBorder(10, 14, 12, 14));
         setPreferredSize(new Dimension(760, 415));
 
-        JLabel lblNhaThuocTuyChonBaoCaoCao = new JLabel("TÙY CHỌN BÁO CÁO");
+        JLabel lblNhaThuocTuyChonBaoCaoCao = new JLabel(nhomBaoCao.title().toUpperCase(java.util.Locale.ROOT));
         lblNhaThuocTuyChonBaoCaoCao.setFont(UngDungPhongChu.THAN_DAM.deriveFont(15f));
         lblNhaThuocTuyChonBaoCaoCao.setForeground(new Color(163, 29, 36));
         add(lblNhaThuocTuyChonBaoCaoCao, BorderLayout.NORTH);
@@ -101,7 +110,12 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
         JPanel pnlNhaThuocTuyChonBaoCaoGiua = new JPanel();
         pnlNhaThuocTuyChonBaoCaoGiua.setLayout(new BoxLayout(pnlNhaThuocTuyChonBaoCaoGiua, BoxLayout.Y_AXIS));
         pnlNhaThuocTuyChonBaoCaoGiua.setOpaque(false);
-        pnlNhaThuocTuyChonBaoCaoGiua.add(buildTimeSection(initialFrom, initialTo));
+        var thoiGian = buildTimeSection(initialFrom, initialTo);
+        if (nhomBaoCao == LoaiBaoCao.THU_HOI_KHA_DUNG) {
+            setEnabledDeep(thoiGian, false);
+            thoiGian.setBorder(createTitledPanel("Tồn hiện tại · Hết hạn hoặc cận hạn trong 30 ngày tới").getBorder());
+        }
+        pnlNhaThuocTuyChonBaoCaoGiua.add(thoiGian);
         pnlNhaThuocTuyChonBaoCaoGiua.add(Box.createVerticalStrut(6));
         pnlNhaThuocTuyChonBaoCaoGiua.add(buildGroupSection());
         pnlNhaThuocTuyChonBaoCaoGiua.add(Box.createVerticalStrut(6));
@@ -118,6 +132,26 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
         btnNhaThuocTuyChonBaoCaoDongY.addActionListener(e -> confirm());
         pnlNhaThuocTuyChonBaoCaoDuoi.add(btnNhaThuocTuyChonBaoCaoDongY);
         add(pnlNhaThuocTuyChonBaoCaoDuoi, BorderLayout.SOUTH);
+        boolean xnt = nhomBaoCao == LoaiBaoCao.XUAT_NHAP_TON;
+        boolean nhap = nhomBaoCao == LoaiBaoCao.PHIEU_NHAP_NCC;
+        boolean ton = nhomBaoCao == LoaiBaoCao.THU_HOI_KHA_DUNG;
+        rdoNhaThuocTuyChonBaoCaoNhaCungCap.setEnabled(xnt || nhap);
+        rdoNhaThuocTuyChonBaoCaoNguoiNhap.setEnabled(xnt || nhap);
+        rdoNhaThuocTuyChonBaoCaoNguoiXuat.setEnabled(xnt || (!nhap && !ton));
+        chkNhaThuocTuyChonBaoCaoInGopKhiCungMa.setEnabled(xnt);
+        chkNhaThuocTuyChonBaoCaoInGopKhiCungMa2.setEnabled(xnt);
+        cmpNhaThuocTuyChonBaoCaoInCheDo.setEnabled(xnt);
+        chkNhaThuocTuyChonBaoCaoChiInTheoNguoiDung.setEnabled(!ton);
+        if (!xnt) {
+            cmpNhaThuocTuyChonBaoCaoSapXep.removeAllItems();
+            for (String text : new String[]{"", "Tên thuốc", "Mã thuốc", "Giá trị giảm dần", "Số lượng giảm dần"})
+                cmpNhaThuocTuyChonBaoCaoSapXep.addItem(text);
+        }
+    }
+
+    private static void setEnabledDeep(Component c, boolean enabled) {
+        c.setEnabled(enabled);
+        if (c instanceof Container container) for (Component child : container.getComponents()) setEnabledDeep(child, enabled);
     }
 
     // Gán đóng thao tác
@@ -271,7 +305,7 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
 
         JPanel pnlNhaThuocTuyChonBaoCaoCheDoHop = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         pnlNhaThuocTuyChonBaoCaoCheDoHop.setOpaque(false);
-        JLabel lblNhaThuocTuyChonBaoCaoTuyChonInXuatNhap = new JLabel("Tùy chọn in xuất nhập tồn");
+        JLabel lblNhaThuocTuyChonBaoCaoTuyChonInXuatNhap = new JLabel(nhomBaoCao == LoaiBaoCao.XUAT_NHAP_TON ? "Tùy chọn in xuất nhập tồn" : "Phạm vi dữ liệu");
         lblNhaThuocTuyChonBaoCaoTuyChonInXuatNhap.setFont(UngDungPhongChu.THAN);
         cmpNhaThuocTuyChonBaoCaoInCheDo.setPreferredSize(new Dimension(210, 22));
         pnlNhaThuocTuyChonBaoCaoCheDoHop.add(lblNhaThuocTuyChonBaoCaoTuyChonInXuatNhap);
@@ -283,10 +317,18 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
 
         JPanel pnlNhaThuocTuyChonBaoCaoBoLocLienKet = new JPanel(new GridLayout(1, 4, 12, 0));
         pnlNhaThuocTuyChonBaoCaoBoLocLienKet.setOpaque(false);
-        pnlNhaThuocTuyChonBaoCaoBoLocLienKet.add(createLink("Lọc theo nhà cung cấp", this::chooseSupplierFilter));
-        pnlNhaThuocTuyChonBaoCaoBoLocLienKet.add(createLink("Lọc theo người nhập, xuất", this::chooseActorFilter));
+        boolean xnt = nhomBaoCao == LoaiBaoCao.XUAT_NHAP_TON;
+        boolean ton = nhomBaoCao == LoaiBaoCao.THU_HOI_KHA_DUNG;
+        var nhaCungCap = createLink("Lọc theo nhà cung cấp", this::chooseSupplierFilter);
+        nhaCungCap.setEnabled(xnt || nhomBaoCao == LoaiBaoCao.PHIEU_NHAP_NCC);
+        var nguoi = createLink("Lọc theo người nhập, xuất", this::chooseActorFilter);
+        nguoi.setEnabled(!ton);
+        var nguon = createLink("Lọc theo loại phiếu", this::chooseSourceFilter);
+        nguon.setEnabled(!ton);
+        pnlNhaThuocTuyChonBaoCaoBoLocLienKet.add(nhaCungCap);
+        pnlNhaThuocTuyChonBaoCaoBoLocLienKet.add(nguoi);
         pnlNhaThuocTuyChonBaoCaoBoLocLienKet.add(createLink("Tổng hợp nhiều kho", this::chooseWarehouses));
-        pnlNhaThuocTuyChonBaoCaoBoLocLienKet.add(createLink("Lọc theo nguồn nhập", this::chooseSourceFilter));
+        pnlNhaThuocTuyChonBaoCaoBoLocLienKet.add(nguon);
         g.gridx = 0; g.gridy = 2; g.gridwidth = 3; g.fill = GridBagConstraints.HORIZONTAL;
         pnlNhaThuocTuyChonBaoCaoNoiDung.add(pnlNhaThuocTuyChonBaoCaoBoLocLienKet, g);
         return pnlNhaThuocTuyChonBaoCaoNoiDung;
@@ -302,7 +344,7 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
     // Chọn hàm cung cấp dữ liệu bộ lọc
     private void chooseSupplierFilter() {
         var auth = KhamBenhPhienNguCanh.current();
-        List<FilterItem> cacPhanTu = (baoCaoDoc != null && auth != null) ? baoCaoDoc.layDanhSachNhaCungCap(auth.idCoSo()) : List.of();
+        List<FilterItem> cacPhanTu = (baoCaoDoc != null && auth != null) ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(baoCaoDoc)).getDanhSachNhaCungCap(auth.idCoSo()) : List.of();
         String daChon = promptFilterValue("Lọc theo nhà cung cấp", "Nhập hoặc chọn tên nhà cung cấp (để trống = tất cả):",
                 cacPhanTu.stream().map(FilterItem::ten).toList(), nhaCungCapBoLoc);
         if (daChon != null) nhaCungCapBoLoc = daChon;
@@ -311,7 +353,7 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
     // Chọn actor bộ lọc
     private void chooseActorFilter() {
         var auth = KhamBenhPhienNguCanh.current();
-        List<FilterItem> cacPhanTu = (baoCaoDoc != null && auth != null) ? baoCaoDoc.layDanhSachNguoiThucHien(auth.idCoSo()) : List.of();
+        List<FilterItem> cacPhanTu = (baoCaoDoc != null && auth != null) ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(baoCaoDoc)).getDanhSachNguoiThucHien(auth.idCoSo()) : List.of();
         String daChon = promptFilterValue("Lọc theo người nhập, xuất", "Nhập hoặc chọn nhân viên (để trống = tất cả):",
                 cacPhanTu.stream().map(FilterItem::ten).toList(), nguoiThucHienBoLoc);
         if (daChon != null) nguoiThucHienBoLoc = daChon;
@@ -320,14 +362,15 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
     // Chọn mã nguồn bộ lọc
     private void chooseSourceFilter() {
         String daChon = promptFilterValue("Lọc theo nguồn nhập", "Chọn hoặc nhập trạng thái/nguồn nhập (để trống = tất cả):",
-                List.of("", "HOAN_THANH", "DA_DUYET", "NHAP_NCC"), nguonBoLoc);
+                nhomBaoCao == LoaiBaoCao.PHIEU_NHAP_NCC ? List.of("NHAP_NCC", "DA_NHAP", "HOAN_THANH")
+                        : List.of("XUAT_DON", "XUAT_LE", "BAN_THUOC", "TRA_NCC", "NHAP_TRA_BENH_NHAN", "CHUYEN_KHO"), nguonBoLoc);
         if (daChon != null) nguonBoLoc = daChon;
     }
 
     // Chọn warehouses
     private void chooseWarehouses() {
         var auth = KhamBenhPhienNguCanh.current();
-        List<FilterItem> cacPhanTu = (baoCaoDoc != null && auth != null) ? baoCaoDoc.layDanhSachKho(auth.idCoSo()) : List.of();
+        List<FilterItem> cacPhanTu = (baoCaoDoc != null && auth != null) ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(baoCaoDoc)).getDanhSachKho(auth.idCoSo()) : List.of();
         if (cacPhanTu.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Không có danh sách kho để tổng hợp.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
@@ -415,7 +458,7 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
                 nguonBoLoc
         );
         if (dongHanhDong != null) dongHanhDong.run();
-        xacNhanBoLangNghe.xacNhanNhaThuocBaoCaoXuatNhapTon(khoang[0], khoang[1], tuyChon);
+        xacNhanBoLangNghe.confirmNhaThuocBaoCaoXuatNhapTon(khoang[0], khoang[1], tuyChon);
     }
 
     // Xác định ngày khoảng thời gian
@@ -481,7 +524,7 @@ public final class TuyChonBaoCaoXuatNhapTonThuocBieuMau extends JPanel {
             // Xử lý khi người dùng nhấn chuột
             @Override
             public void mouseClicked(MouseEvent e) {
-                action.run();
+                if (lblNhaThuocTuyChonBaoCaoLienKet.isEnabled()) action.run();
             }
         });
         return lblNhaThuocTuyChonBaoCaoLienKet;

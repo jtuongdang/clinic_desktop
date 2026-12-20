@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reception;
 
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
+
 import vn.clinicmanagement.desktop.modules.reception.manhinh.DangKyKhamBenhManHinh;
 
 import org.junit.jupiter.api.AfterEach;
@@ -8,7 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
@@ -24,7 +26,7 @@ import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuer
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
 import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiRepository;
 import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiAnhChup;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
@@ -92,7 +94,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
 
         // Bộ phân quyền giả luôn cho phép trong bài kiểm thử.
         PhanQuyenDichVu phanQuyenChoPhep = new PhanQuyenDichVu(
-                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession(
+                sessionId -> Optional.of(new ITraCuuPhienHoatDong.ActiveSession(
                         sessionId, 101, 10, "RECEPTIONIST", 1, 2, true, true, true)),
                 createFakeEmployeeRepository(),
                 new FakeSystemRepository()
@@ -305,31 +307,31 @@ class TiepDonManHinhPhienBoLangNgheTest {
         @Override public Instant instant() { return thoiDiemThanhVien; }
     }
 
-    private static final class TestAuditPort implements KiemToanWriteConnection {
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+    private static final class TestAuditPort implements IKiemToanWriteRepository {
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     }
 
-    private static final class FakeQueuePort implements TiepDonHangDoiConnection {
+    private static final class FakeQueuePort implements ITiepDonHangDoiRepository {
         final List<TiepDonHangDoiMatHang> cacPhanTuHangDoiThanhVien = new ArrayList<>();
         final List<PhongKhamPhongHangDoiTongHop> phongCacTongHopThanhVien = new ArrayList<>();
 
         @Override
-        public LuotKham registerVisit(int patientId, int facilityId, int departmentId, int roomId,
+        public LuotKham dangKyLuotKham(int patientId, int facilityId, int departmentId, int roomId,
                                      String registrationType, String reason, DoiTuongKham payerType,
                                      boolean priority, int createdBy) {
             return new LuotKham();
         }
 
         @Override
-        public List<TiepDonHangDoiMatHang> getQueue(LocalDate date, int facilityId, int departmentId) {
+        public List<TiepDonHangDoiMatHang> getHangDoiTiepDon(LocalDate date, int facilityId, int departmentId) {
             return List.copyOf(cacPhanTuHangDoiThanhVien);
         }
 
         @Override
-        public List<PhongKhamPhongHangDoiTongHop> getRoomSummaries(LocalDate date, int facilityId, int departmentId) {
+        public List<PhongKhamPhongHangDoiTongHop> getTongHopPhongKhamTheoNgay(LocalDate date, int facilityId, int departmentId) {
             return List.copyOf(phongCacTongHopThanhVien);
         }
     }
@@ -337,11 +339,11 @@ class TiepDonManHinhPhienBoLangNgheTest {
     private static final class FakeRoomRepository implements IPhongKhamRepository {
         final List<PhongKham> cacPhongThanhVien = new ArrayList<>();
 
-        @Override public Optional<PhongKham> getById(int id) {
+        @Override public Optional<PhongKham> findTheoId(int id) {
             return cacPhongThanhVien.stream().filter(r -> r.getId() != null && r.getId() == id).findFirst();
         }
-        @Override public List<PhongKham> getActiveRooms() { return List.copyOf(cacPhongThanhVien); }
-        @Override public List<PhongKham> getActiveRoomsInScope(int facilityId, int departmentId) {
+        @Override public List<PhongKham> getPhongDangHoatDong() { return List.copyOf(cacPhongThanhVien); }
+        @Override public List<PhongKham> getPhongDangHoatDongTrongPhamVi(int facilityId, int departmentId) {
             return List.copyOf(cacPhongThanhVien);
         }
     }
@@ -362,17 +364,17 @@ class TiepDonManHinhPhienBoLangNgheTest {
                 vn.clinicmanagement.domain.repositories.INhanVienRepository.class.getClassLoader(),
                 new Class<?>[]{vn.clinicmanagement.domain.repositories.INhanVienRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getById" -> {
+                    case "findTheoId" -> {
                         int id = (int) args[0];
                         vn.clinicmanagement.domain.identity.NhanVien emp = new vn.clinicmanagement.domain.identity.NhanVien();
                         emp.setId(id);
                         emp.setHoatDong(true);
                         yield Optional.of(emp);
                     }
-                    case "getAssignedRoles" -> List.of(vaiTro);
-                    case "getAssignedWorkScopes" -> List.of(phamVi);
-                    case "getRoleNames" -> List.of("RECEPTIONIST");
-                    case "getActiveDoctors" -> List.of();
+                    case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+                    case "getPhamViLamViecDaPhanCong" -> List.of(phamVi);
+                    case "getTenVaiTro" -> List.of("RECEPTIONIST");
+                    case "getDanhSachBacSiDangHoatDong" -> List.of();
                     case "toString" -> "FakeEmployeeRepository";
                     default -> null;
                 });
@@ -380,17 +382,17 @@ class TiepDonManHinhPhienBoLangNgheTest {
 
     private static final class FakeSystemRepository implements vn.clinicmanagement.domain.repositories.IHeThongRepository {
         @Override
-        public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+        public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
             vn.clinicmanagement.domain.system.MaTranPhanQuyen p1 = new vn.clinicmanagement.domain.system.MaTranPhanQuyen();
             p1.setMaVaiTro(roleId);
-            p1.setPhanHe("RECEPTION");
+            p1.setPhanHe("TIEP_DON");
             p1.setHanhDong(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
             p1.setPhamViDuLieu(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHOA_PHONG);
             p1.setDuocPhep(true);
 
             vn.clinicmanagement.domain.system.MaTranPhanQuyen p2 = new vn.clinicmanagement.domain.system.MaTranPhanQuyen();
             p2.setMaVaiTro(roleId);
-            p2.setPhanHe("CATALOG");
+            p2.setPhanHe("DANH_MUC");
             p2.setHanhDong(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
             p2.setPhamViDuLieu(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHOA_PHONG);
             p2.setDuocPhep(true);
@@ -399,7 +401,7 @@ class TiepDonManHinhPhienBoLangNgheTest {
         }
 
         @Override
-        public Optional<String> getSystemParameterValue(String key) {
+        public Optional<String> getGiaTriThamSoHeThong(String key) {
             return Optional.empty();
         }
     }

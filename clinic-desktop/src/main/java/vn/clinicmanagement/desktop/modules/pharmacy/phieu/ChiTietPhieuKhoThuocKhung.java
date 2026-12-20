@@ -1,5 +1,6 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.phieu;
 
+import vn.clinicmanagement.application.inventory.handler.DanhSachNhaThuocHandler;
 import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
 
 import vn.clinicmanagement.application.inventory.dispense.CapPhatDonThuocHandler;
@@ -9,8 +10,8 @@ import vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.PhieuKhoNhaT
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.PhieuChiTietDayDu;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository.PhieuChiTietDayDu;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocBienNhan;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocCommand;
 import vn.clinicmanagement.application.prescription.approve.ApproveDonThuocCommand;
@@ -42,7 +43,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
     private static final Color TIEU_DE_DO_RUOU = new Color(155, 20, 20);
 
     private final DanhSachPhieuKhoThuocKhung.TicketRow dongThanhVien;
-    private final NhaThuocDanhSachReadConnection docThanhVien;
+    private final INhaThuocDanhSachRepository docThanhVien;
     private final NhaThuocCompositionRoot.Services cacDichVuThanhVien;
     private final Runnable khiThayDoi;
 
@@ -74,7 +75,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
 
     public ChiTietPhieuKhoThuocKhung(
             DanhSachPhieuKhoThuocKhung.TicketRow row,
-            NhaThuocDanhSachReadConnection read,
+            INhaThuocDanhSachRepository read,
             NhaThuocCompositionRoot.Services services,
             Runnable onChanged) {
         super(new BorderLayout());
@@ -109,7 +110,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
         add(buildFooter(), BorderLayout.SOUTH);
 
         bindShortcuts();
-        taiNhaThuocChiTietPhieuKho();
+        loadNhaThuocChiTietPhieuKho();
     }
 
     // Dựng thanh công cụ
@@ -128,9 +129,9 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
 
         JPopupMenu pumNhaThuocChiTietPhieuKhoCuaSoBatLen = new JPopupMenu();
         JMenuItem mniNhaThuocChiTietPhieuKhoInPhieu = new JMenuItem("In Phiếu");
-        mniNhaThuocChiTietPhieuKhoInPhieu.addActionListener(e -> inNhaThuocChiTietPhieuKho());
+        mniNhaThuocChiTietPhieuKhoInPhieu.addActionListener(e -> printNhaThuocChiTietPhieuKho());
         JMenuItem mniNhaThuocChiTietPhieuKhoLamMoi = new JMenuItem("Làm Mới");
-        mniNhaThuocChiTietPhieuKhoLamMoi.addActionListener(e -> taiNhaThuocChiTietPhieuKho());
+        mniNhaThuocChiTietPhieuKhoLamMoi.addActionListener(e -> loadNhaThuocChiTietPhieuKho());
         JMenuItem mniNhaThuocChiTietPhieuKhoDong = new JMenuItem("Đóng");
         mniNhaThuocChiTietPhieuKhoDong.addActionListener(e -> closeDialog());
         pumNhaThuocChiTietPhieuKhoCuaSoBatLen.add(mniNhaThuocChiTietPhieuKhoInPhieu);
@@ -139,8 +140,8 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
         pumNhaThuocChiTietPhieuKhoCuaSoBatLen.add(mniNhaThuocChiTietPhieuKhoDong);
 
         btnNhaThuocChiTietPhieuKhoTrinhDon.addActionListener(e -> pumNhaThuocChiTietPhieuKhoCuaSoBatLen.show(btnNhaThuocChiTietPhieuKhoTrinhDon, 0, btnNhaThuocChiTietPhieuKhoTrinhDon.getHeight()));
-        btnNhaThuocChiTietPhieuKhoIn.addActionListener(e -> inNhaThuocChiTietPhieuKho());
-        btnNhaThuocChiTietPhieuKhoLamMoi.addActionListener(e -> taiNhaThuocChiTietPhieuKho());
+        btnNhaThuocChiTietPhieuKhoIn.addActionListener(e -> printNhaThuocChiTietPhieuKho());
+        btnNhaThuocChiTietPhieuKhoLamMoi.addActionListener(e -> loadNhaThuocChiTietPhieuKho());
 
         pnlNhaThuocChiTietPhieuKhoTrai2.add(btnNhaThuocChiTietPhieuKhoTrinhDon);
         pnlNhaThuocChiTietPhieuKhoTrai2.add(btnNhaThuocChiTietPhieuKhoIn);
@@ -336,7 +337,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
     }
 
     // Tải dữ liệu từ hệ thống lên giao diện
-    public void taiNhaThuocChiTietPhieuKho() {
+    public void loadNhaThuocChiTietPhieuKho() {
         var auth = KhamBenhPhienNguCanh.current();
         if (docThanhVien == null || auth == null || !auth.isValid()) {
             lblNhaThuocChiTietPhieuKhoTrangThaiVien2.setText("Không có kết nối CSDL hoặc phiên đăng nhập.");
@@ -346,7 +347,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
         lblNhaThuocChiTietPhieuKhoTrangThaiVien2.setText("Đang tải chi tiết phiếu...");
         new SwingWorker<Optional<PhieuChiTietDayDu>, Void>() {
             @Override protected Optional<PhieuChiTietDayDu> doInBackground() {
-                return docThanhVien.layChiTietDayDuPhieu(dongThanhVien.loaiThanhVien, dongThanhVien.id, auth.idCoSo());
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(docThanhVien)).getChiTietDayDuPhieu(dongThanhVien.loaiThanhVien, dongThanhVien.id, auth.idCoSo());
             }
 
             @Override protected void done() {
@@ -396,7 +397,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
         lblNhaThuocChiTietPhieuKhoDebtTien.setText(TIEN_DINH_DANG.format(d.soTienNo()));
 
         moHinhThanhVien.setRowCount(0);
-        List<NhaThuocDanhSachReadConnection.PhieuChiTietDongDayDu> cacDongChiTiet = d.cacDong();
+        List<INhaThuocDanhSachRepository.PhieuChiTietDongDayDu> cacDongChiTiet = d.cacDong();
         for (int i = 0; i < cacDongChiTiet.size(); i++) {
             var l = cacDongChiTiet.get(i);
             moHinhThanhVien.addRow(new Object[]{
@@ -489,7 +490,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
                         var rc = res.valueOrThrow();
                         lblNhaThuocChiTietPhieuKhoTrangThaiVien2.setText("Đã xuất kho: " + rc.soPhieuXuat());
                         if (khiThayDoi != null) khiThayDoi.run();
-                        if (printAfter) inNhaThuocChiTietPhieuKho();
+                        if (printAfter) printNhaThuocChiTietPhieuKho();
                         JOptionPane.showMessageDialog(ChiTietPhieuKhoThuocKhung.this,
                                 "Xuất kho thành công! Số phiếu xuất: " + rc.soPhieuXuat(),
                                 "Xuất Kho", JOptionPane.INFORMATION_MESSAGE);
@@ -504,7 +505,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
     }
 
     // In phiếu
-    private void inNhaThuocChiTietPhieuKho() {
+    private void printNhaThuocChiTietPhieuKho() {
         if (GraphicsEnvironment.isHeadless()) return;
         if (daTaiThanhVien == null) {
             JOptionPane.showMessageDialog(this, "Dữ liệu phiếu đang tải hoặc chưa sẵn sàng để in.", "In Phiếu", JOptionPane.INFORMATION_MESSAGE);
@@ -536,7 +537,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
                 cacDongChiTietIn,
                 daTaiThanhVien.tongSoTienHoaDon());
         if ("NHAP_KHO".equals(dongThanhVien.loaiThanhVien)) {
-            PhieuKhoNhaThuocXemTruocKhung.moXemTruocPhieuKhoNhaThuoc(this, duLieu);
+            PhieuKhoNhaThuocXemTruocKhung.openXemTruocPhieuKhoNhaThuoc(this, duLieu);
         } else {
             boolean chuyen = "Chuyển kho".equals(dongThanhVien.phieuLoaiHienThi);
             String tieuDeDoc = chuyen ? "PHIẾU CHUYỂN KHO" : switch (Objects.toString(dongThanhVien.loaiThanhVien, "")) {
@@ -544,7 +545,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
                 case "XUAT_BENH_NHAN" -> "PHIẾU XUẤT BỆNH NHÂN";
                 default -> "PHIẾU XUẤT KHO";
             };
-            PhieuKhoNhaThuocXemTruocKhung.moXemTruocPhieuKhoNhaThuoc(
+            PhieuKhoNhaThuocXemTruocKhung.openXemTruocPhieuKhoNhaThuoc(
                     this, duLieu, tieuDeDoc, chuyen ? "Kho nhận: " : "Đối tượng: ", "In — " + tieuDeDoc + " — " + daTaiThanhVien.ma());
         }
     }

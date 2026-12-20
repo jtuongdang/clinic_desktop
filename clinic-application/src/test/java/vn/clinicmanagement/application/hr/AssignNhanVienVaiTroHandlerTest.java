@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AssignNhanVienVaiTroHandlerTest extends NhanSuHandlerTestHoTro {
     @Test
     void replacesRolesAndAuditsAssignment() {
-        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        cacNhanVienThanhVien.them(employee(1, "NV-1", "user", true));
         List<Integer> daPhanCong = new ArrayList<>();
         AssignNhanVienVaiTroHandler boXuLy = new AssignNhanVienVaiTroHandler(cacNhanVienThanhVien,
                 (employeeId, roleIds) -> daPhanCong.addAll(roleIds), phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);
@@ -31,7 +31,7 @@ class AssignNhanVienVaiTroHandlerTest extends NhanSuHandlerTestHoTro {
 
     @Test
     void rejectsInvalidRoleIdsBeforeChangingAssignments() {
-        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        cacNhanVienThanhVien.them(employee(1, "NV-1", "user", true));
         List<Integer> daPhanCong = new ArrayList<>();
         AssignNhanVienVaiTroHandler boXuLy = new AssignNhanVienVaiTroHandler(cacNhanVienThanhVien,
                 (employeeId, roleIds) -> daPhanCong.addAll(roleIds), phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);
@@ -44,7 +44,7 @@ class AssignNhanVienVaiTroHandlerTest extends NhanSuHandlerTestHoTro {
 
     @Test
     void rejectsNullRoleIdsBeforeChangingAssignments() {
-        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        cacNhanVienThanhVien.them(employee(1, "NV-1", "user", true));
         List<Integer> vaiTroCacMa = new ArrayList<>();
         vaiTroCacMa.add(null);
         List<Integer> daPhanCong = new ArrayList<>();
@@ -60,7 +60,7 @@ class AssignNhanVienVaiTroHandlerTest extends NhanSuHandlerTestHoTro {
 
     @Test
     void rejectsUnauthorisedRoleAssignment() {
-        cacNhanVienThanhVien.add(employee(1, "NV-1", "user", true));
+        cacNhanVienThanhVien.them(employee(1, "NV-1", "user", true));
         daCapQuyenThanhVien = false;
         AssignNhanVienVaiTroHandler boXuLy = new AssignNhanVienVaiTroHandler(cacNhanVienThanhVien,
                 (employeeId, roleIds) -> fail("Should not assign roles"), phanQuyenThanhVien, kiemToanNhatKy, quanLyGiaoDichThanhVien);

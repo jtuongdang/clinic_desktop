@@ -1,9 +1,10 @@
 package vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang;
 
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.infrastructure.persistence.examination.KyDuyetTaiLieuRepository;
-import vn.clinicmanagement.infrastructure.persistence.examination.KyDuyetTaiLieuRepository.SignatureRecord;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.KyDuyetTaiLieuRepository;
+import vn.clinicmanagement.application.examination.interfaces.IKyDuyetTaiLieuRepository.SignatureRecord;
 
 import java.time.format.DateTimeFormatter;
 
@@ -22,32 +23,32 @@ public final class KyDuyetTaiLieuDichVu {
             String docType, String refCode, String title, String contentSummary, String status, String note) {
         var auth = KhamBenhPhienNguCanh.current();
         int maNguoiDung = auth != null ? auth.idNhanVien() : 1;
-        return KyDuyetTaiLieuRepository.recordActionAndReturn(
+        return UngDungHandlerFactory.getKyDuyetTaiLieuHandler().recordVaLayBanGhiKyDuyet(
                 docType, refCode, title, contentSummary, status, note, maNguoiDung, NguoiDungPhien.getInstance().getFullName());
     }
 
     // Xử lý mới nhất hồ sơ
     public static SignatureRecord latestRecord(String docType, String refCode) {
-        return KyDuyetTaiLieuRepository.latestRecord(docType, refCode);
+        return UngDungHandlerFactory.getKyDuyetTaiLieuHandler().findBanGhiMoiNhat(docType, refCode);
     }
 
     // Xử lý mới nhất trạng thái
     public static String latestStatus(String docType, String refCode) {
-        return KyDuyetTaiLieuRepository.latestStatus(docType, refCode);
+        return UngDungHandlerFactory.getKyDuyetTaiLieuHandler().getTrangThaiMoiNhat(docType, refCode);
     }
 
     // Xử lý chữ ký loại nội dung chữ
     public static String signatureTypeText(SignatureRecord rec) {
-        if (rec == null || rec.isCancelled()) return "Loại chữ ký :  ---";
-        if (rec.isSignedOrApproved()) return "Loại chữ ký :  Chữ ký điện tử nội bộ (SHA-256)";
+        if (rec == null || rec.isDaHuy()) return "Loại chữ ký :  ---";
+        if (rec.isDaKyHoacDuyet()) return "Loại chữ ký :  Chữ ký điện tử nội bộ (SHA-256)";
         return "Loại chữ ký :  Đã lưu nháp hồ sơ";
     }
 
     // Xử lý validity nội dung chữ
     public static String validityText(SignatureRecord rec) {
         if (rec == null) return "Hiệu lực :       Chưa ký";
-        if (rec.isCancelled()) return "Hiệu lực :       Đã hủy chữ ký";
-        if (rec.isSignedOrApproved()) {
+        if (rec.isDaHuy()) return "Hiệu lực :       Đã hủy chữ ký";
+        if (rec.isDaKyHoacDuyet()) {
             String thoiDiemKy = rec.signedAt() != null ? rec.signedAt().format(DINH_DANG_NGAY_GIO) : "";
             return "Hiệu lực :       Hợp lệ (" + thoiDiemKy + ")";
         }
@@ -60,17 +61,17 @@ public final class KyDuyetTaiLieuDichVu {
         if (rec == null) {
             return baseInfo + "\n\nTrạng thái chữ ký: CHƯA KÝ ĐIỆN TỬ.";
         }
-        if (rec.isCancelled()) {
+        if (rec.isDaHuy()) {
             return baseInfo + "\n\nTrạng thái chữ ký: ĐÃ HỦY KÝ bởi " + rec.signerName()
                     + (rec.signedAt() != null ? " lúc " + rec.signedAt().format(DINH_DANG_NGAY_GIO) : "") + ".";
         }
-        String hienTaiMaBam = KyDuyetTaiLieuRepository.computeContentHash(docType, refCode, contentSummary);
+        String hienTaiMaBam = UngDungHandlerFactory.getKyDuyetTaiLieuHandler().computeContentHash(docType, refCode, contentSummary);
         boolean noiDungConNguyenVen = rec.contentHash() != null && rec.contentHash().equalsIgnoreCase(hienTaiMaBam);
         String nganMaBam = rec.contentHash() != null && rec.contentHash().length() >= 16
                 ? rec.contentHash().substring(0, 16).toUpperCase() + "..."
                 : String.valueOf(rec.contentHash());
         return baseInfo
-                + "\n\n• Trạng thái: " + rec.displayStatus()
+                + "\n\n• Trạng thái: " + rec.trangThaiHienThi()
                 + "\n• Loại chữ ký: Chữ ký điện tử nội bộ EMR (SHA-256)"
                 + "\n• Thời gian ký: " + (rec.signedAt() != null ? rec.signedAt().format(DINH_DANG_NGAY_GIO) : "---")
                 + "\n• Mã xác thực: " + nganMaBam

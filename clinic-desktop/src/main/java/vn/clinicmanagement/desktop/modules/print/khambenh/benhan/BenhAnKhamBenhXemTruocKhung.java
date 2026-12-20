@@ -1,6 +1,10 @@
 package vn.clinicmanagement.desktop.modules.print.khambenh.benhan;
 
-import vn.clinicmanagement.infrastructure.persistence.reports.PhieuInLamSangRepository;
+import static vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.VISIT;
+import static vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.EMR_PRINT;
+import static vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.EMR_EXPORT_PDF;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.baocao.PhieuInLamSangRepository;
 
 import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.MedicalRecordData;
 
@@ -59,7 +63,7 @@ public class BenhAnKhamBenhXemTruocKhung extends JPanel {
 
     /** Tải dữ liệu bệnh án khám bệnh từ CSDL theo mã lượt khám. */
     public static MedicalRecordData loadFromDatabase(int visitId) {
-        return PhieuInLamSangRepository.loadMedicalRecord(visitId);
+        return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getPhieuInLamSangHandler()).getBenhAn(visitId);
     }
 
     // Lấy giá trị an toàn
@@ -123,11 +127,11 @@ public class BenhAnKhamBenhXemTruocKhung extends JPanel {
                 JOptionPane.showMessageDialog(this, "Chưa có dữ liệu bệnh án để in.", "In Tài Liệu", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
-            vn.clinicmanagement.desktop.core.session.KiemToanHoTro.logAction(
-                    vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.EMR_PRINT,
-                    vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.VISIT,
+            vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop.logAction(
+                    EMR_PRINT,
+                    VISIT,
                     null);
-            vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.printComponent(this, cmpInKhamBenhBenhAnKhamBenhTrangTinh, "HoSoBenhAn");
+            vn.clinicmanagement.desktop.core.print.PhieuInUi.printComponent(this, cmpInKhamBenhBenhAnKhamBenhTrangTinh, "HoSoBenhAn");
         });
 
         pnlInKhamBenhBenhAnKhamBenhTrai.add(btnInKhamBenhBenhAnKhamBenhInTaiLieu);
@@ -207,10 +211,10 @@ public class BenhAnKhamBenhXemTruocKhung extends JPanel {
                 return;
             }
             String ma = (duLieuThanhVien != null && duLieuThanhVien.maBenhNhan() != null && !duLieuThanhVien.maBenhNhan().isBlank()) ? duLieuThanhVien.maBenhNhan() : "BenhAn";
-            if (vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.exportComponentAsPdf(this, cmpInKhamBenhBenhAnKhamBenhTrangTinh, "BenhAn_" + ma + ".pdf")) {
-                vn.clinicmanagement.desktop.core.session.KiemToanHoTro.logAction(
-                        vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.EMR_EXPORT_PDF,
-                        vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.VISIT,
+            if (vn.clinicmanagement.desktop.core.print.PhieuInUi.exportComponentAsPdf(this, cmpInKhamBenhBenhAnKhamBenhTrangTinh, "BenhAn_" + ma + ".pdf")) {
+                vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop.logAction(
+                        EMR_EXPORT_PDF,
+                        VISIT,
                         null);
             }
         });

@@ -55,33 +55,33 @@ public class DichVuCauHinhManHinhTest {
     }
     static CapNhatDichVuBieuMau panel(Source source,Consumer<DichVuCauHinh> saved)throws Exception{
         var box=new CapNhatDichVuBieuMau[1];SwingUtilities.invokeAndWait(()->box[0]=new CapNhatDichVuBieuMau(DichVuHang.from(source.banGocThanhVien),source,saved));
-        await(()->source.thatBaiTai?box[0].trangThaiThanhVien2.getText().startsWith("Không tải"):box[0].luuThanhVien.isEnabled());return box[0];
+        await(()->source.thatBaiTai?box[0].lblHeThongCapNhatDichVuDangTaiThongTinDich.getText().startsWith("Không tải"):box[0].btnHeThongCapNhatDichVuLuu.isEnabled());return box[0];
     }
     @Test void renderReferenceAndKeepEveryFieldAccessibleAtSmallerScreen()throws Exception{
         var bangDieuKhien=panel(new Source(),v->{});
         SwingUtilities.invokeAndWait(()->{
             bangDieuKhien.setSize(1440,820);layout(bangDieuKhien);layout(bangDieuKhien);
-            assertEquals(6,bangDieuKhien.cacTheThanhVien.getTabCount());assertEquals("Thông Tin Dịch Vụ",bangDieuKhien.cacTheThanhVien.getTitleAt(0));
+            assertEquals(6,bangDieuKhien.tabHeThongCapNhatDichVuThe.getTabCount());assertEquals("Thông Tin Dịch Vụ",bangDieuKhien.tabHeThongCapNhatDichVuThe.getTitleAt(0));
             assertEquals("21,500",((JTextField)bangDieuKhien.cacTruongThanhVien.get("insurancePrice")).getText());
             assertTrue(bangDieuKhien.cacTruongThanhVien.get("name").getWidth()>bangDieuKhien.cacTruongThanhVien.get("code").getWidth()*2);
             assertTrue(((JCheckBox)bangDieuKhien.cacTruongThanhVien.get("skipTimeOverlapCheck")).isSelected());assertFalse(bangDieuKhien.isDirty());
             assertEquals(22,bangDieuKhien.cacTruongThanhVien.values().stream().filter(c->c instanceof JCheckBox).count());
-            for(int i=0;i<bangDieuKhien.cacTheThanhVien.getTabCount();i++){
-                bangDieuKhien.cacTheThanhVien.setSelectedIndex(i);layout(bangDieuKhien);layout(bangDieuKhien);
+            for(int i=0;i<bangDieuKhien.tabHeThongCapNhatDichVuThe.getTabCount();i++){
+                bangDieuKhien.tabHeThongCapNhatDichVuThe.setSelectedIndex(i);layout(bangDieuKhien);layout(bangDieuKhien);
                 render(bangDieuKhien,"/tmp/clinic-service-config-tab-"+i+".png");
-                assertCompactTextFields((Container)bangDieuKhien.cacTheThanhVien.getComponentAt(i));
+                assertCompactTextFields((Container)bangDieuKhien.tabHeThongCapNhatDichVuThe.getComponentAt(i));
             }
-            bangDieuKhien.cacTheThanhVien.setSelectedIndex(0);
+            bangDieuKhien.tabHeThongCapNhatDichVuThe.setSelectedIndex(0);
             for(int[] kichThuoc:new int[][]{{1586,959},{1440,820},{1200,700}}){bangDieuKhien.setSize(kichThuoc[0],kichThuoc[1]);layout(bangDieuKhien);layout(bangDieuKhien);
                 for(var c:bangDieuKhien.cacTruongThanhVien.values()){
                     if(!c.isShowing()&&c.getParent()==null)continue;
-                    if(SwingUtilities.isDescendingFrom(c,bangDieuKhien.bieuMauThanhVien)){
-                        var gioiHan=SwingUtilities.convertRectangle(c.getParent(),c.getBounds(),bangDieuKhien.bieuMauThanhVien);
-                        assertTrue(gioiHan.x+gioiHan.width<=bangDieuKhien.bieuMauThanhVien.getWidth()+1,c.getName());
+                    if(SwingUtilities.isDescendingFrom(c,bangDieuKhien.cmpHeThongCapNhatDichVuBieuMau)){
+                        var gioiHan=SwingUtilities.convertRectangle(c.getParent(),c.getBounds(),bangDieuKhien.cmpHeThongCapNhatDichVuBieuMau);
+                        assertTrue(gioiHan.x+gioiHan.width<=bangDieuKhien.cmpHeThongCapNhatDichVuBieuMau.getWidth()+1,c.getName());
                         assertTrue(gioiHan.width>0&&gioiHan.height>0,c.getName());
                     }
                 }
-                assertTrue(bangDieuKhien.luuThanhVien.getWidth()>0);assertTrue(bangDieuKhien.bieuMauThanhVien.getPreferredSize().height>0);
+                assertTrue(bangDieuKhien.btnHeThongCapNhatDichVuLuu.getWidth()>0);assertTrue(bangDieuKhien.cmpHeThongCapNhatDichVuBieuMau.getPreferredSize().height>0);
             }
             bangDieuKhien.dispose();
         });
@@ -96,7 +96,7 @@ public class DichVuCauHinhManHinhTest {
     @Test void savePreservesUnknownSettingsAndCorrectServiceVersion()throws Exception{
         Source nguon=new Source();AtomicReference<DichVuCauHinh> daLuu=new AtomicReference<>();var bangDieuKhien=panel(nguon,daLuu::set);
         SwingUtilities.invokeAndWait(()->{((JTextField)bangDieuKhien.cacTruongThanhVien.get("name")).setText("Urê đã cập nhật");((JTextField)bangDieuKhien.cacTruongThanhVien.get("servicePrice")).setText("39,000");
-            ((JCheckBox)bangDieuKhien.cacTruongThanhVien.get("noSeparateResult")).setSelected(true);assertTrue(bangDieuKhien.isDirty());bangDieuKhien.luuThanhVien.doClick();assertFalse(bangDieuKhien.luuThanhVien.isEnabled());});
+            ((JCheckBox)bangDieuKhien.cacTruongThanhVien.get("noSeparateResult")).setSelected(true);assertTrue(bangDieuKhien.isDirty());bangDieuKhien.btnHeThongCapNhatDichVuLuu.doClick();assertFalse(bangDieuKhien.btnHeThongCapNhatDichVuLuu.isEnabled());});
         await(()->daLuu.get()!=null);
         SwingUtilities.invokeAndWait(()->{assertEquals(1,nguon.cuoiThanhVien.id());assertEquals(7,nguon.cuoiThanhVien.phienBan());assertEquals("preserve me",nguon.cuoiThanhVien.value("unseenSetting"));
             assertEquals("true",nguon.cuoiThanhVien.value("noSeparateResult"));assertEquals(8,daLuu.get().phienBan());assertFalse(bangDieuKhien.isDirty());assertEquals(1,nguon.cacLanGhi);bangDieuKhien.dispose();});
@@ -104,7 +104,7 @@ public class DichVuCauHinhManHinhTest {
     @Test void unavailableSettingsStayVisibleDimAndLockedAcrossEveryTabAndAfterSave()throws Exception{
         Source nguon=new Source();var bangDieuKhien=panel(nguon,v->{});
         SwingUtilities.invokeAndWait(()->{
-            assertEquals(6,bangDieuKhien.cacTheThanhVien.getTabCount());
+            assertEquals(6,bangDieuKhien.tabHeThongCapNhatDichVuThe.getTabCount());
             for(String khoa:List.of("executionRooms","serviceStages","consumedDrugs","allowDiscount","requireResultImages","skipTimeOverlapCheck","priceBasis")){
                 var truong=bangDieuKhien.cacTruongThanhVien.get(khoa);assertNotNull(truong);assertFalse(truong.isEnabled(),khoa);
                 if(truong instanceof javax.swing.text.JTextComponent dauVao){assertFalse(dauVao.isEditable());assertEquals(new Color(225,228,232),dauVao.getBackground());}
@@ -116,27 +116,27 @@ public class DichVuCauHinhManHinhTest {
             ((JCheckBox)bangDieuKhien.cacTruongThanhVien.get("skipTimeOverlapCheck")).setSelected(false);
             assertEquals(nguon.banGocThanhVien.value("executionRooms"),bangDieuKhien.snapshotValues().get("executionRooms"));
             assertEquals("true",bangDieuKhien.snapshotValues().get("skipTimeOverlapCheck"));
-            ((JTextField)bangDieuKhien.cacTruongThanhVien.get("name")).setText("Updated");bangDieuKhien.save();
+            ((JTextField)bangDieuKhien.cacTruongThanhVien.get("name")).setText("Updated");bangDieuKhien.saveCauHinhDichVuKyThuat();
         });
-        await(()->bangDieuKhien.luuThanhVien.isEnabled());SwingUtilities.invokeAndWait(()->{
+        await(()->bangDieuKhien.btnHeThongCapNhatDichVuLuu.isEnabled());SwingUtilities.invokeAndWait(()->{
             assertFalse(bangDieuKhien.cacTruongThanhVien.get("executionRooms").isEnabled());assertFalse(bangDieuKhien.cacBoChon.get("executionRooms").isEnabled());
             assertEquals(nguon.banGocThanhVien.value("executionRooms"),nguon.cuoiThanhVien.value("executionRooms"));bangDieuKhien.dispose();
         });
     }
     @Test void invalidPriceDoesNotWriteAndConflictKeepsDraft()throws Exception{
         Source nguon=new Source();nguon.xungDot=true;var bangDieuKhien=panel(nguon,v->fail("Conflict must not notify success"));
-        SwingUtilities.invokeAndWait(()->{((JTextField)bangDieuKhien.cacTruongThanhVien.get("servicePrice")).setText("-10");bangDieuKhien.save();assertEquals(0,nguon.cacLanGhi);
-            ((JTextField)bangDieuKhien.cacTruongThanhVien.get("servicePrice")).setText("40,000");bangDieuKhien.save();});
-        await(()->bangDieuKhien.luuThanhVien.isEnabled());SwingUtilities.invokeAndWait(()->{assertEquals(1,nguon.cacLanGhi);assertEquals("40,000",((JTextField)bangDieuKhien.cacTruongThanhVien.get("servicePrice")).getText());assertTrue(bangDieuKhien.isDirty());assertTrue(bangDieuKhien.trangThaiThanhVien2.getText().contains("người khác"));bangDieuKhien.dispose();});
+        SwingUtilities.invokeAndWait(()->{((JTextField)bangDieuKhien.cacTruongThanhVien.get("servicePrice")).setText("-10");bangDieuKhien.saveCauHinhDichVuKyThuat();assertEquals(0,nguon.cacLanGhi);
+            ((JTextField)bangDieuKhien.cacTruongThanhVien.get("servicePrice")).setText("40,000");bangDieuKhien.saveCauHinhDichVuKyThuat();});
+        await(()->bangDieuKhien.btnHeThongCapNhatDichVuLuu.isEnabled());SwingUtilities.invokeAndWait(()->{assertEquals(1,nguon.cacLanGhi);assertEquals("40,000",((JTextField)bangDieuKhien.cacTruongThanhVien.get("servicePrice")).getText());assertTrue(bangDieuKhien.isDirty());assertTrue(bangDieuKhien.lblHeThongCapNhatDichVuDangTaiThongTinDich.getText().contains("người khác"));bangDieuKhien.dispose();});
     }
     @Test void failedReadDisablesSavingRatherThanOpeningBlankWritableRecord()throws Exception{
-        Source nguon=new Source();nguon.thatBaiTai=true;var bangDieuKhien=panel(nguon,v->fail());SwingUtilities.invokeAndWait(()->{bangDieuKhien.save();assertEquals(0,nguon.cacLanGhi);assertFalse(bangDieuKhien.luuThanhVien.isEnabled());bangDieuKhien.dispose();});
+        Source nguon=new Source();nguon.thatBaiTai=true;var bangDieuKhien=panel(nguon,v->fail());SwingUtilities.invokeAndWait(()->{bangDieuKhien.saveCauHinhDichVuKyThuat();assertEquals(0,nguon.cacLanGhi);assertFalse(bangDieuKhien.btnHeThongCapNhatDichVuLuu.isEnabled());bangDieuKhien.dispose();});
     }
     @Test void doubleClickUsesClickedServiceAndSaveUpdatesThatCatalogRow()throws Exception{
         Source nguon=new Source();AtomicReference<DichVuHang> opened=new AtomicReference<>();AtomicReference<Consumer<DichVuCauHinh>> hamGoiLai=new AtomicReference<>();
         var danhSach=new DanhSachDichVuKyThuatManHinh(nguon,new DichVuThuTuLuuTru(thuMucThanhVien.resolve("order.xml")),(item,saved)->{opened.set(item);hamGoiLai.set(saved);});
         SwingUtilities.invokeAndWait(()->danhSach.refreshData());await(()->danhSach.getCatalogModel().entries().size()==1);
-        SwingUtilities.invokeAndWait(()->{danhSach.setSize(1586,960);layout(danhSach);var bang=danhSach.getCatalogUi().bangThanhVien;int dong=danhSach.getCatalogModel().indexOf("1");Rectangle gioiHan=bang.getCellRect(dong,2,true);
+        SwingUtilities.invokeAndWait(()->{danhSach.setSize(1586,960);layout(danhSach);var bang=danhSach.getCatalogUi().tblHeThongDichVuDanhMuc;int dong=danhSach.getCatalogModel().indexOf("1");Rectangle gioiHan=bang.getCellRect(dong,2,true);
             var suKien=new MouseEvent(bang,MouseEvent.MOUSE_CLICKED,System.currentTimeMillis(),0,gioiHan.x+8,gioiHan.y+4,2,false,MouseEvent.BUTTON1);
             for(var boLangNghe:bang.getMouseListeners())boLangNghe.mouseClicked(suKien);assertEquals(1,opened.get().id());
             var cacGiaTri=new LinkedHashMap<>(reference().cacGiaTri());cacGiaTri.put("name","Tên mới");cacGiaTri.put("servicePrice","42000");hamGoiLai.get().accept(new DichVuCauHinh(1,8,cacGiaTri));
@@ -156,11 +156,11 @@ public class DichVuCauHinhManHinhTest {
 
     @Test void materialEllipsisOpensSelectorAndParentSaveRetainsStructuredChoice()throws Exception{
         VatTuHaoPhiManHinhTest.Materials nguon=new VatTuHaoPhiManHinhTest.Materials();AtomicReference<DichVuCauHinh> daLuu=new AtomicReference<>();AtomicReference<String> tho=new AtomicReference<>();CapNhatDichVuBieuMau[] cha={null};
-        SwingUtilities.invokeAndWait(()->cha[0]=new CapNhatDichVuBieuMau(DichVuHang.from(nguon.banGocThanhVien),nguon,daLuu::set,(encoded,legacy,accepted)->{tho.set(legacy);accepted.accept(VatTuHaoPhiManHinhTest.definition());}));await(()->cha[0].luuThanhVien.isEnabled());
+        SwingUtilities.invokeAndWait(()->cha[0]=new CapNhatDichVuBieuMau(DichVuHang.from(nguon.banGocThanhVien),nguon,daLuu::set,(encoded,legacy,accepted)->{tho.set(legacy);accepted.accept(VatTuHaoPhiManHinhTest.definition());}));await(()->cha[0].btnHeThongCapNhatDichVuLuu.isEnabled());
         SwingUtilities.invokeAndWait(()->{var bangDieuKhien=cha[0];bangDieuKhien.cacBoChon.get("consumedMaterials").doClick();assertEquals(nguon.banGocThanhVien.value("consumedMaterials"),tho.get());assertEquals(0,nguon.cacLanGhi);
-            assertFalse(((JTextField)bangDieuKhien.cacTruongThanhVien.get("consumedMaterials")).isEditable());assertTrue(bangDieuKhien.isDirty());bangDieuKhien.luuThanhVien.doClick();});await(()->daLuu.get()!=null);
-        SwingUtilities.invokeAndWait(()->{var giaTri=daLuu.get();var restored=VatTuHaoPhiCauHinh.decode(giaTri.value("consumedMaterialsDefinition"));assertEquals(VatTuHaoPhiManHinhTest.definition(),restored);
-            assertEquals(nguon.banGocThanhVien.value("consumedMaterials"),giaTri.value("consumedMaterialsLegacy"));assertEquals(VatTuHaoPhiManHinhTest.definition().summary(),giaTri.value("consumedMaterials"));assertEquals(1,nguon.cacLanGhi);cha[0].dispose();});
+            assertFalse(((JTextField)bangDieuKhien.cacTruongThanhVien.get("consumedMaterials")).isEditable());assertTrue(bangDieuKhien.isDirty());bangDieuKhien.btnHeThongCapNhatDichVuLuu.doClick();});await(()->daLuu.get()!=null);
+        SwingUtilities.invokeAndWait(()->{var giaTri=daLuu.get();var restored=VatTuHaoPhiCauHinh.readCauHinhVatTuHaoPhi(giaTri.value("consumedMaterialsDefinition"));assertEquals(VatTuHaoPhiManHinhTest.definition(),restored);
+            assertEquals(nguon.banGocThanhVien.value("consumedMaterials"),giaTri.value("consumedMaterialsLegacy"));assertEquals(VatTuHaoPhiManHinhTest.definition().tomTatCauHinhVatTuHaoPhi(),giaTri.value("consumedMaterials"));assertEquals(1,nguon.cacLanGhi);cha[0].dispose();});
     }
 
 
@@ -169,17 +169,17 @@ public class DichVuCauHinhManHinhTest {
                 new Line(8,0,"HC001","Hóa chất pha loãng","Test","","",BigDecimal.ONE,"HOA_CHAT"),
                 new Line(9,0,"VT001","Bơm tiêm 5ml","Cái","Hộp","",BigDecimal.ONE,"VAT_TU")));
         VatTuHaoPhiManHinhTest.Materials nguon=new VatTuHaoPhiManHinhTest.Materials(){public DichVuCauHinh loadDetail(DichVuHang item){
-            var cacTruong=new LinkedHashMap<>(banGocThanhVien.cacGiaTri());cacTruong.put("consumedMaterialsDefinition",dinhNghia.encode());cacTruong.put("consumedMaterials",dinhNghia.summary());
+            var cacTruong=new LinkedHashMap<>(banGocThanhVien.cacGiaTri());cacTruong.put("consumedMaterialsDefinition",dinhNghia.chuyenCauHinhSangChuoi());cacTruong.put("consumedMaterials",dinhNghia.tomTatCauHinhVatTuHaoPhi());
             return new DichVuCauHinh(banGocThanhVien.id(),banGocThanhVien.phienBan(),cacTruong);
         }};
         var bangDieuKhien=panel(nguon,v->{});
         SwingUtilities.invokeAndWait(()->{
             assertEquals(dinhNghia.displaySummary(),((JTextField)bangDieuKhien.cacTruongThanhVien.get("consumedMaterials")).getText());
-            assertEquals(dinhNghia.summary(),bangDieuKhien.snapshotValues().get("consumedMaterials"));assertFalse(bangDieuKhien.isDirty());
-            bangDieuKhien.cacTheThanhVien.setSelectedIndex(4);var bang=findReagentTable((java.awt.Container)bangDieuKhien.cacTheThanhVien.getComponentAt(4));
+            assertEquals(dinhNghia.tomTatCauHinhVatTuHaoPhi(),bangDieuKhien.snapshotValues().get("consumedMaterials"));assertFalse(bangDieuKhien.isDirty());
+            bangDieuKhien.tabHeThongCapNhatDichVuThe.setSelectedIndex(4);var bang=findReagentTable((java.awt.Container)bangDieuKhien.tabHeThongCapNhatDichVuThe.getComponentAt(4));
             assertNotNull(bang);assertEquals(2,bang.getRowCount());assertEquals("Hóa chất pha loãng",bang.getValueAt(0,2));
             assertEquals("Bơm tiêm 5ml",bang.getValueAt(1,2));assertEquals(6,bang.getColumnCount());
-            bangDieuKhien.cacTheThanhVien.setSelectedIndex(0);bangDieuKhien.setSize(1586,959);layout(bangDieuKhien);layout(bangDieuKhien);render(bangDieuKhien,"/tmp/clinic-service-existing-materials-preview.png");bangDieuKhien.dispose();
+            bangDieuKhien.tabHeThongCapNhatDichVuThe.setSelectedIndex(0);bangDieuKhien.setSize(1586,959);layout(bangDieuKhien);layout(bangDieuKhien);render(bangDieuKhien,"/tmp/clinic-service-existing-materials-preview.png");bangDieuKhien.dispose();
         });
     }
 

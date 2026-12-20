@@ -1,6 +1,10 @@
 package vn.clinicmanagement.desktop.modules.reception.dangky;
 
-import vn.clinicmanagement.infrastructure.persistence.reception.LichHenTiepDonRepository;
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.lichhen.LichHenTiepDonRepository;
 
 import vn.clinicmanagement.application.appointment.LichHenTiepDonDTO.LichHen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -38,9 +42,6 @@ import java.util.regex.Pattern;
 
 /**
  * Tab "Lịch Hẹn" tích hợp trong màn hình Đón Tiếp:
- * - Click chọn 1 dòng -> tự động điền thông tin bệnh nhân & lịch hẹn lên form phía trên.
- * - Chuột phải vào dòng -> mở menu thao tác (Sửa, Xác nhận, Tiếp đón ngay, Hủy lịch, Tạo mới F1).
- * - Khi đang ở tab này, bấm F2 Lưu sẽ tạo mới hoặc cập nhật trực tiếp vào dbo.LichHen.
  */
 public final class TiepDonLichHenThe extends JPanel {
 
@@ -109,9 +110,9 @@ public final class TiepDonLichHenThe extends JPanel {
         pnlTiepDonLichHenTrai.add(label("Trạng thái:")); pnlTiepDonLichHenTrai.add(cmpTiepDonLichHenTrangThai);
         pnlTiepDonLichHenTrai.add(txtTiepDonLichHenTimKiem);
 
-        txtTiepDonLichHenTu.addActionListener(e -> taiTiepDonLichHen());
-        txtTiepDonLichHenDen.addActionListener(e -> taiTiepDonLichHen());
-        cmpTiepDonLichHenTrangThai.addActionListener(e -> taiTiepDonLichHen());
+        txtTiepDonLichHenTu.addActionListener(e -> loadTiepDonLichHen());
+        txtTiepDonLichHenDen.addActionListener(e -> loadTiepDonLichHen());
+        cmpTiepDonLichHenTrangThai.addActionListener(e -> loadTiepDonLichHen());
 
         lblTiepDonLichHenBamDongDeNapLen.setFont(UngDungPhongChu.TIEP_DON);
         lblTiepDonLichHenBamDongDeNapLen.setForeground(new Color(45, 75, 115));
@@ -210,15 +211,15 @@ public final class TiepDonLichHenThe extends JPanel {
 
     // Dựng ngữ cảnh menu
     private void buildContextMenu() {
-        JMenuItem mniTiepDonLichHenSuaLichHenNapLen = menuItem("Sửa lịch hẹn (Nạp lên form)", e -> {
+        JMenuItem mniTiepDonLichHenSuaLichHenNapLen = menuItem("Sửa lịch hẹn", e -> {
             AppointmentDetail d = selectedRow();
-            if (d != null && batChonBoLangNghe != null) batChonBoLangNghe.accept(d);
+            if (appointmentActor(d, HanhDongQuyen.SUA) != null && batChonBoLangNghe != null) batChonBoLangNghe.accept(d);
         });
-        JMenuItem mniTiepDonLichHenXacNhanLichHen = menuItem("Xác nhận lịch hẹn", e -> xacNhanTiepDonLichHenDaChon());
-        JMenuItem mniTiepDonLichHenTiepDonNgayTaoLuot = menuItem("Tiếp đón ngay (Tạo lượt khám)", e -> checkInSelected());
-        JMenuItem mniTiepDonLichHenHuyLichHen = menuItem("Hủy lịch hẹn...", e -> huyTiepDonLichHenDaChon());
+        JMenuItem mniTiepDonLichHenXacNhanLichHen = menuItem("Xác nhận lịch hẹn", e -> confirmTiepDonLichHenDaChon());
+        JMenuItem mniTiepDonLichHenTiepDonNgayTaoLuot = menuItem("Tiếp đón ngay", e -> checkInSelected());
+        JMenuItem mniTiepDonLichHenHuyLichHen = menuItem("Hủy lịch hẹn...", e -> cancelTiepDonLichHenDaChon());
         mniTiepDonLichHenHuyLichHen.setForeground(new Color(180, 35, 25));
-        JMenuItem mniTiepDonLichHenTaoLichHenMoi1 = menuItem("Tạo lịch hẹn mới (F1)", e -> {
+        JMenuItem mniTiepDonLichHenTaoLichHenMoi1 = menuItem("Tạo lịch hẹn mới", e -> {
             tblTiepDonLichHen.clearSelection();
             if (batMoiDaYeuCauHamGoiLai != null) batMoiDaYeuCauHamGoiLai.run();
         });
@@ -227,6 +228,18 @@ public final class TiepDonLichHenThe extends JPanel {
         pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenXacNhanLichHen);
         pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenTiepDonNgayTaoLuot);
         pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenHuyLichHen);
+        pumTiepDonLichHenNguCanh.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent event) {
+                var auth = KhamBenhPhienNguCanh.current();
+                mniTiepDonLichHenSuaLichHenNapLen.setEnabled(coQuyen(auth, HanhDongQuyen.SUA));
+                mniTiepDonLichHenXacNhanLichHen.setEnabled(coQuyen(auth, HanhDongQuyen.XAC_NHAN));
+                mniTiepDonLichHenTiepDonNgayTaoLuot.setEnabled(coQuyen(auth, HanhDongQuyen.GHI_NHAN_DEN_KHAM));
+                mniTiepDonLichHenHuyLichHen.setEnabled(coQuyen(auth, HanhDongQuyen.HUY));
+                mniTiepDonLichHenTaoLichHenMoi1.setEnabled(coQuyen(auth, HanhDongQuyen.TAO));
+            }
+            @Override public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent event) {}
+            @Override public void popupMenuCanceled(javax.swing.event.PopupMenuEvent event) {}
+        });
         pumTiepDonLichHenNguCanh.addSeparator();
         pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenTaoLichHenMoi1);
     }
@@ -287,7 +300,7 @@ public final class TiepDonLichHenThe extends JPanel {
     }
 
     // Tải lịch hẹn bất đồng bộ
-    public void taiTiepDonLichHen() {
+    public void loadTiepDonLichHen() {
         long theHe = ++taiTheHeThanhVien;
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) {
@@ -317,7 +330,7 @@ public final class TiepDonLichHenThe extends JPanel {
             @Override protected List<Object[]> doInBackground() throws Exception {
                 List<Object[]> ketQua = new ArrayList<>();
                 int stt = 1;
-                for (LichHen dong : LichHenTiepDonRepository.load(tu, to,
+                for (LichHen dong : vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getLichHenTiepDonHandler()).getDanhSachLichHen(tu, to,
                         "Tất cả".equals(trangThaiBoLoc) ? null : trangThaiBoLoc, auth.idCoSo())) {
                     String ghiChuHienThi = dong.ghiChuHuy().isBlank()
                             ? dong.lyDo() : dong.lyDo() + " [Hủy: " + dong.ghiChuHuy() + "]";
@@ -352,24 +365,24 @@ public final class TiepDonLichHenThe extends JPanel {
     }
 
     // Xác nhận đang chọn
-    private void xacNhanTiepDonLichHenDaChon() {
+    private void confirmTiepDonLichHenDaChon() {
         AppointmentDetail dong = selectedRow();
-        var auth = appointmentActor(dong);
+        var auth = appointmentActor(dong, HanhDongQuyen.XAC_NHAN);
         if (auth == null) return;
         if (!"CHO_XAC_NHAN".equals(dong.status())) {
             JOptionPane.showMessageDialog(this, "Chỉ xác nhận được lịch hẹn đang chờ xác nhận.");
             return;
         }
         xuLyTiepDonLichHenTheoTacVu(auth, "Không xác nhận được lịch hẹn", () -> {
-            LichHenTiepDonRepository.confirm(dong.id(), auth.idCoSo(), auth.idNhanVien());
+            vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getLichHenTiepDonHandler()).confirmLichHen(dong.id(), auth.idCoSo(), auth.idNhanVien());
             return null;
         }, ignored -> {});
     }
 
     // Hủy đang chọn
-    private void huyTiepDonLichHenDaChon() {
+    private void cancelTiepDonLichHenDaChon() {
         AppointmentDetail dong = selectedRow();
-        var auth = appointmentActor(dong);
+        var auth = appointmentActor(dong, HanhDongQuyen.HUY);
         if (auth == null || !canChange(dong)) return;
         String ghiChu = JOptionPane.showInputDialog(this, "Nhập lý do hủy lịch hẹn #" + dong.id() + ":",
                 "Hủy Lịch Hẹn", JOptionPane.QUESTION_MESSAGE);
@@ -379,7 +392,7 @@ public final class TiepDonLichHenThe extends JPanel {
             return;
         }
         xuLyTiepDonLichHenTheoTacVu(auth, "Không hủy được lịch hẹn", () -> {
-            LichHenTiepDonRepository.cancel(dong.id(), auth.idCoSo(), auth.idNhanVien(), ghiChu);
+            vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getLichHenTiepDonHandler()).cancelLichHen(dong.id(), auth.idCoSo(), auth.idNhanVien(), ghiChu);
             return null;
         }, ignored -> {});
     }
@@ -387,11 +400,12 @@ public final class TiepDonLichHenThe extends JPanel {
     // Kiểm tra trong đang chọn
     private void checkInSelected() {
         AppointmentDetail dong = selectedRow();
-        var auth = appointmentActor(dong);
+        var auth = appointmentActor(dong, HanhDongQuyen.GHI_NHAN_DEN_KHAM);
         if (auth == null || !canChange(dong)) return;
+        boolean toanCoSo = PhanQuyenDesktop.coQuyenToanCoSo(auth, "LICH_HEN", HanhDongQuyen.GHI_NHAN_DEN_KHAM);
         RoomChoice[] cacPhong = gioVaoCacPhong.get().stream()
                 .filter(room -> room.isHoatDong() && room.getId() != null && room.getId() > 0
-                        && (dong.deptId() == 0 || room.getMaKhoa() == dong.deptId()))
+                        && (toanCoSo || room.getMaKhoa() == auth.idKhoa()))
                 .map(room -> new RoomChoice(room.getId(), room.getMaKhoa(),
                         room.getTenPhong() + " (#" + room.getId() + ")"))
                 .toArray(RoomChoice[]::new);
@@ -425,7 +439,7 @@ public final class TiepDonLichHenThe extends JPanel {
 
         LocalDate homNay = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         xuLyTiepDonLichHenTheoTacVu(auth, "Không tiếp đón được từ lịch hẹn",
-                () -> LichHenTiepDonRepository.checkIn(dong.id(), dong.patientId(), dong.doctorId(),
+                () -> vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getLichHenTiepDonHandler()).recordDenKham(dong.id(), dong.patientId(), dong.doctorId(),
                         auth.idCoSo(), phong.departmentId(), phong.id(), dichVu.id(), dong.reason(), auth.idNhanVien(), homNay),
                 receipt -> {
                     JOptionPane.showMessageDialog(this, "Đã tiếp đón vào hàng đợi (Lượt khám #"
@@ -436,11 +450,15 @@ public final class TiepDonLichHenThe extends JPanel {
     }
 
     // Xử lý lịch hẹn actor
-    private PhanQuyenNguCanh appointmentActor(AppointmentDetail row) {
+    private static boolean coQuyen(PhanQuyenNguCanh auth, HanhDongQuyen action) {
+        return PhanQuyenDesktop.coQuyenTheoPhamVi(auth, "LICH_HEN", action);
+    }
+
+    private PhanQuyenNguCanh appointmentActor(AppointmentDetail row, HanhDongQuyen action) {
         if (row == null || hanhDongDangCho) return null;
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null || row.facilityId() != auth.idCoSo()
-                || (!"RECEPTIONIST".equals(auth.maVaiTro()) && !"ADMIN".equals(auth.maVaiTro()))) {
+                || !coQuyen(auth, action)) {
             lblTiepDonLichHenBamDongDeNapLen.setText("Phiên hiện tại không có quyền thao tác lịch hẹn này.");
             return null;
         }
@@ -479,7 +497,7 @@ public final class TiepDonLichHenThe extends JPanel {
                             JOptionPane.ERROR_MESSAGE);
                 } finally {
                     hanhDongDangCho = false;
-                    if (auth.equals(KhamBenhPhienNguCanh.current())) taiTiepDonLichHen();
+                    if (auth.equals(KhamBenhPhienNguCanh.current())) loadTiepDonLichHen();
                 }
             }
         }.execute();

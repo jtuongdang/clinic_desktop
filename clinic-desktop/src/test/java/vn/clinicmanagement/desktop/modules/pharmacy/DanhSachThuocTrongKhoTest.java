@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.pharmacy;
 import org.junit.jupiter.api.*;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
 import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.DanhSachThuocTrongKhoKhung;
 import vn.clinicmanagement.desktop.core.session.*;
 import javax.swing.*;
@@ -11,15 +11,16 @@ import java.time.*;
 import java.util.*;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class DanhSachThuocTrongKhoTest {
  static {System.setProperty("java.awt.headless","true");}
  @AfterEach void logout(){NguoiDungPhien.getInstance().clearSession();}
  @Test void catalogSearchFiltersAndSummaryUseActualRowsAndRenderReferenceRatio()throws Exception{
   PhienThuNganKiemThu.login("PHARMACIST");
-  var doc=new NhaThuocDanhSachReadConnection(){
-   public List<Phieu> getTickets(int f,LocalDateTime from,LocalDateTime to){return List.of();}
-   public Bang getList(DanhSach d,int f,Integer w,LocalDateTime from,LocalDateTime to){return new Bang(List.of(),List.of());}
-   public List<Thuoc> getDrugDirectory(int facility,Integer warehouse){assertEquals(1,facility);return List.of(
+  var doc=new INhaThuocDanhSachRepository(){
+   public List<Phieu> getDanhSachPhieu(int f,LocalDateTime from,LocalDateTime to){return List.of();}
+   public Bang getDanhSachGiaoDichThuocVatTu(DanhSach d,int f,Integer w,LocalDateTime from,LocalDateTime to){return new Bang(List.of(),List.of());}
+   public List<Thuoc> getDanhMucThuoc(int facility,Integer warehouse){assertEquals(1,facility);return List.of(
        drug(1,"TH159","Thuốc kiểm thử A","Thuốc Hô Hấp",true,"LO-1","10"),
        drug(1,"TH159","Thuốc kiểm thử A","Thuốc Hô Hấp",true,"LO-2","15"),
        drug(2,"TH160","Thuốc kiểm thử B","Thuốc Kháng Sinh",null,"LO-3","20"));}
@@ -47,7 +48,7 @@ class DanhSachThuocTrongKhoTest {
    }
   });
  }
- static NhaThuocDanhSachReadConnection.Thuoc drug(int id,String code,String name,String group,Boolean insured,String batch,String stock){return new NhaThuocDanhSachReadConnection.Thuoc(id,0,code,"",name,"Hoạt chất kiểm thử","10 mg","","","Viên",group,insured,"","Kho kiểm thử",batch,LocalDate.of(2030,1,1),new BigDecimal(stock));}
+ static INhaThuocDanhSachRepository.Thuoc drug(int id,String code,String name,String group,Boolean insured,String batch,String stock){return new INhaThuocDanhSachRepository.Thuoc(id,0,code,"",name,"Hoạt chất kiểm thử","10 mg","","","Viên",group,insured,"","Kho kiểm thử",batch,LocalDate.of(2030,1,1),new BigDecimal(stock));}
  static JLabel label(Container c,String text){for(var con:c.getComponents()){if(con instanceof JLabel nhan&&text.equals(nhan.getText()))return nhan;if(con instanceof Container box){var ketQua=label(box,text);if(ketQua!=null)return ketQua;}}return null;}
  static void click(JLabel label){assertNotNull(label);for(var boLangNghe:label.getMouseListeners())boLangNghe.mousePressed(new java.awt.event.MouseEvent(label,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,5,5,1,false));}
  static void layout(Container c){c.doLayout();for(var con:c.getComponents())if(con instanceof Container box)layout(box);}

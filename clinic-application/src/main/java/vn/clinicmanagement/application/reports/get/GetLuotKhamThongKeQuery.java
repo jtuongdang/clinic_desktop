@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.reports.dto.LuotKhamThongKeDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Query;
+import vn.clinicmanagement.application.common.interfaces.IQuery;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -14,7 +14,7 @@ import java.util.Locale;
  * Truy vấn thống kê lượt khám bệnh và phân bố khoa/phòng (RPT-01).
  * Thẩm quyền truy cập: ADMIN, DIRECTOR, DOCTOR.
  */
-public class GetLuotKhamThongKeQuery implements Query<LuotKhamThongKeDTO> {
+public class GetLuotKhamThongKeQuery implements IQuery<LuotKhamThongKeDTO> {
 
     private final String hienTaiVaiTroNguoiDung;
     private final LocalDate tuNgayThanhVien;
@@ -61,7 +61,7 @@ public class GetLuotKhamThongKeQuery implements Query<LuotKhamThongKeDTO> {
         this(authContext != null ? authContext.maVaiTro() : null,
                 fromDate, toDate,
                 authContext != null ? authContext.idCoSo() : null,
-                authContext != null ? authContext.idKhoa() : null,
+                null,
                 authContext, null);
     }
 
@@ -70,7 +70,7 @@ public class GetLuotKhamThongKeQuery implements Query<LuotKhamThongKeDTO> {
         this(authContext != null ? authContext.maVaiTro() : null,
                 fromDate, toDate,
                 authContext != null ? authContext.idCoSo() : null,
-                authContext != null ? authContext.idKhoa() : null,
+                null,
                 authContext, auditContext);
     }
 

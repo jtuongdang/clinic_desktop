@@ -4,7 +4,10 @@ public enum PhamViDuLieu {
     TOAN_HE_THONG(1, "Toàn hệ thống"),
     CO_SO(2, "Cơ sở"),
     KHOA_PHONG(3, "Khoa phòng"),
-    CHI_NHANH(4, "Chi nhánh");
+    CHI_NHANH(4, "Chi nhánh"),
+    PHAN_CONG(5, "Theo phân công"),
+    CA_NHAN(6, "Cá nhân"),
+    KHO_DUOC_GIAO(7, "Kho được giao");
 
     private final int giaTriThanhVien;
     private final String moTaThanhVien;

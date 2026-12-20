@@ -1,29 +1,27 @@
 package vn.clinicmanagement.application.reports.emr;
 
-import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO;
+import java.time.Instant;
 
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRBienNhan;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRCommand;
+import vn.clinicmanagement.application.reports.interfaces.IDocBenhAnDienTu;
+import vn.clinicmanagement.application.reports.interfaces.IDocBenhAnDienTu.RecordData;
+import vn.clinicmanagement.application.reports.interfaces.IKhoaBenhAnDienTu;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 
-import java.time.Instant;
-
 public final class DocBenhAnDienTuHandler {
     public enum Action { VIEW, PRINT }
-
-    public record RecordData(PhieuInLamSangDTO.MedicalRecordData chungTu, String trangThaiLuotKham,
-                             boolean daKhoa, boolean ngoaiTru, String tenCoSo) {}
 
     public record View(RecordData hoSo, boolean duocIn, boolean canKhoa) {
         public View(RecordData record, boolean canPrint) {
@@ -31,27 +29,17 @@ public final class DocBenhAnDienTuHandler {
         }
     }
 
-    @FunctionalInterface
-    public interface ReadPort {
-        RecordData read(int visit, int facility, int department);
-    }
-
-    @FunctionalInterface
-    public interface LockPort {
-        KetQua<KhoaEMRBienNhan> lock(KhoaEMRCommand command);
-    }
-
-    private final ReadPort congDoc;
+    private final IDocBenhAnDienTu congDoc;
     private final PhanQuyenDichVu phanQuyenThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
-    private final LockPort congKhoa;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
+    private final IKhoaBenhAnDienTu congKhoa;
 
-    public DocBenhAnDienTuHandler(ReadPort readPort, PhanQuyenDichVu authorization, KiemToanWriteConnection audit) {
+    public DocBenhAnDienTuHandler(IDocBenhAnDienTu readPort, PhanQuyenDichVu authorization, IKiemToanWriteRepository audit) {
         this(readPort, authorization, audit, null);
     }
 
-    public DocBenhAnDienTuHandler(ReadPort readPort, PhanQuyenDichVu authorization,
-                                  KiemToanWriteConnection audit, LockPort lockPort) {
+    public DocBenhAnDienTuHandler(IDocBenhAnDienTu readPort, PhanQuyenDichVu authorization,
+                                  IKiemToanWriteRepository audit, IKhoaBenhAnDienTu lockPort) {
         this.congDoc = readPort;
         this.phanQuyenThanhVien = authorization;
         this.kiemToanThanhVien = audit;
@@ -70,17 +58,21 @@ public final class DocBenhAnDienTuHandler {
             return denied();
         }
         try {
-            var banGhi = congDoc.read(visit, context.idCoSo(), context.idKhoa());
+            var banGhi = congDoc.read(visit, context.idCoSo(), phanQuyenThanhVien.getPhamViDuLieu(context, "BENH_AN_DIEN_TU", HanhDongQuyen.XEM)
+                    .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isPresent() ? 0 : context.idKhoa());
             if (banGhi == null) {
                 return KetQua.failure("EMR_NOT_FOUND", "Không tìm thấy bệnh án trong cơ sở và khoa của phiên.");
             }
+            if (!allowed(context, HanhDongQuyen.XEM, banGhi)) return denied();
+            inCapQuyen = allowed(context, HanhDongQuyen.IN, banGhi);
+            if (action == Action.PRINT && !inCapQuyen) return denied();
             if (action == Action.PRINT && !banGhi.ngoaiTru()) {
                 return KetQua.failure("EMR_PRINT_UNAVAILABLE", "Mẫu in hiện dùng cho bệnh án ngoại trú.");
             }
             if (!phanQuyenThanhVien.evaluateActiveAssignment(context).duocPhep()) {
                 return denied();
             }
-            kiemToanThanhVien.ghiBenhAnDocLap(new YTeRecordKiemToanNhapLieu(
+            kiemToanThanhVien.recordBenhAnDocLap(new YTeRecordKiemToanNhapLieu(
                     visit, actor.idNhanVien(), actor.idVaiTro(), actor.maVaiTro(), actor.idCoSo(), actor.idKhoa(),
                     action == Action.PRINT ? KiemToanHanhDongMa.EMR_PRINT : KiemToanHanhDongMa.EMR_VIEW,
                     KiemToanKetQua.SUCCESS, null, Instant.now(), actor.idMayTram(), actor.maTuongQuan()));
@@ -98,16 +90,19 @@ public final class DocBenhAnDienTuHandler {
         if (congKhoa == null) {
             return KetQua.failure("EMR_LOCK_UNAVAILABLE", "Chức năng ký và khóa bệnh án chưa được cấu hình.");
         }
-        if (!matches(context, actor) || !canSignRole(context)
+        if (!matches(context, actor) || !allowed(context, HanhDongQuyen.KHOA_BENH_AN) || !allowed(context,HanhDongQuyen.KY)
                 || !allowed(context, HanhDongQuyen.XEM)
                 || !phanQuyenThanhVien.evaluateActiveAssignment(context).duocPhep()) {
             return KetQua.failure("AUTHORIZATION_DENIED", "Phiên hiện tại không có quyền ký và khóa bệnh án.");
         }
         try {
-            var banGhi = congDoc.read(visit, context.idCoSo(), context.idKhoa());
+            var banGhi = congDoc.read(visit, context.idCoSo(), phanQuyenThanhVien.getPhamViDuLieu(context, "BENH_AN_DIEN_TU", HanhDongQuyen.XEM)
+                    .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isPresent() ? 0 : context.idKhoa());
             if (banGhi == null) {
                 return KetQua.failure("EMR_NOT_FOUND", "Không tìm thấy bệnh án trong cơ sở và khoa của phiên.");
             }
+            if (!allowed(context, HanhDongQuyen.KHOA_BENH_AN, banGhi) || !allowed(context,HanhDongQuyen.KY,banGhi)
+                    || !allowed(context, HanhDongQuyen.XEM, banGhi)) return denied();
             if (banGhi.daKhoa()) {
                 return KetQua.failure("EMR_ALREADY_LOCKED", "Hồ sơ bệnh án đã bị khóa trước đó.");
             }
@@ -126,16 +121,18 @@ public final class DocBenhAnDienTuHandler {
         return congKhoa != null
                 && !record.daKhoa()
                 && TrangThaiLuotKham.HOAN_THANH.name().equalsIgnoreCase(record.trangThaiLuotKham())
-                && canSignRole(context);
-    }
-
-    private static boolean canSignRole(PhanQuyenNguCanh context) {
-        return context != null && ("DOCTOR".equalsIgnoreCase(context.maVaiTro()) || "ADMIN".equalsIgnoreCase(context.maVaiTro()));
+                && allowed(context, HanhDongQuyen.KHOA_BENH_AN, record);
     }
 
     private boolean allowed(PhanQuyenNguCanh context, HanhDongQuyen action) {
-        return phanQuyenThanhVien.evaluate(new PhanQuyenYeuCau(
-                context, "EMR", action, context.idCoSo(), context.idKhoa())).duocPhep();
+        return phanQuyenThanhVien.getPhamViDuLieu(context, "BENH_AN_DIEN_TU", action).isPresent();
+    }
+
+    private boolean allowed(PhanQuyenNguCanh context, HanhDongQuyen action, RecordData record) {
+        return phanQuyenThanhVien.getPhamViDuLieu(context, "BENH_AN_DIEN_TU", action)
+                .filter(scope -> scope != vn.clinicmanagement.domain.common.enums.PhamViDuLieu.PHAN_CONG
+                        || java.util.Objects.equals(record.maBacSi(), context.idNhanVien()))
+                .isPresent();
     }
 
     private static boolean matches(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
@@ -145,7 +142,7 @@ public final class DocBenhAnDienTuHandler {
                 && context.idCoSo() == actor.idCoSo() && context.idKhoa() == actor.idKhoa();
     }
 
-    private static KetQua<View> denied() {
+    private static <T> KetQua<T> denied() {
         return KetQua.failure("AUTHORIZATION_DENIED", "Phiên hiện tại không có quyền xem hoặc in bệnh án.");
     }
 }

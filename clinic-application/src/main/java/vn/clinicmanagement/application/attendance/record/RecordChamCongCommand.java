@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.attendance.model.ChamCongLoai;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.time.LocalDateTime;
 
@@ -19,7 +19,7 @@ public record RecordChamCongCommand(
         LocalDateTime gioRa,
         PhanQuyenNguCanh nguCanhPhanQuyen,
         KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
-) implements Command<RecordChamCongBienNhan> {
+) implements ICommand<RecordChamCongBienNhan> {
 
     public RecordChamCongCommand(int maLichLamViec, ChamCongLoai type, LocalDateTime timestamp) {
         this(maLichLamViec, type, timestamp,
@@ -58,11 +58,11 @@ public record RecordChamCongCommand(
                 authorizationContext, auditActorContext);
     }
 
-    public static RecordChamCongCommand ghiNhanVaoCaRaCa(int maLichLamViec, LocalDateTime checkInTime, LocalDateTime checkOutTime) {
+    public static RecordChamCongCommand recordVaoCaRaCa(int maLichLamViec, LocalDateTime checkInTime, LocalDateTime checkOutTime) {
         return new RecordChamCongCommand(maLichLamViec, ChamCongLoai.BOTH, null, checkInTime, checkOutTime, null, null);
     }
 
-    public static RecordChamCongCommand ghiNhanVaoCaRaCa(int maLichLamViec, LocalDateTime checkInTime, LocalDateTime checkOutTime,
+    public static RecordChamCongCommand recordVaoCaRaCa(int maLichLamViec, LocalDateTime checkInTime, LocalDateTime checkOutTime,
                                                      PhanQuyenNguCanh authorizationContext,
                                                      KiemToanTacNhanNguCanh auditActorContext) {
         return new RecordChamCongCommand(maLichLamViec, ChamCongLoai.BOTH, null, checkInTime, checkOutTime,

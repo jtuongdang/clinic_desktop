@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.thuoc;
 
+import vn.clinicmanagement.application.inventory.handler.DanhSachNhaThuocHandler;
 
 import vn.clinicmanagement.application.inventory.config.CapNhatDanhMucThuocDichVu;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
 
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.Thuoc;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository.Thuoc;
 import vn.clinicmanagement.desktop.modules.pharmacy.NhaThuocCompositionRoot;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import javax.swing.*;
@@ -27,7 +28,7 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
     private static final Color LUOI = new Color(207,212,220), XANH_DUONG = new Color(0,143,255);
     private static final List<String> CAC_NHOM = List.of("Thuốc viên","Thuốc khác","Thuốc Hen","Thuốc Hô Hấp","Thuốc Kháng Viêm",
             "Thuốc Hạ Nhiệt - Giảm Đau","Thuốc Nhỏ Mũi","Thuốc Nhỏ Tai","Thuốc Dị Ứng","Thuốc Tiêu Hóa","Thuốc Kháng Sinh");
-    private final NhaThuocDanhSachReadConnection docThanhVien;
+    private final INhaThuocDanhSachRepository docThanhVien;
     private final NhaThuocCompositionRoot.Services cacDichVuThanhVien;
     private final Integer maKhoThanhVien;
     private final JPanel pnlNhaThuocDanhSachThuocTrongBen = new JPanel();
@@ -47,7 +48,7 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
     private long theHeThanhVien;
     private SwingWorker<List<Thuoc>,Void> taiTacVuNen;
 
-    public DanhSachThuocTrongKhoKhung(NhaThuocDanhSachReadConnection read,NhaThuocCompositionRoot.Services services,Integer warehouseId){
+    public DanhSachThuocTrongKhoKhung(INhaThuocDanhSachRepository read,NhaThuocCompositionRoot.Services services,Integer warehouseId){
         super(new BorderLayout());this.docThanhVien=read;this.cacDichVuThanhVien=services;this.maKhoThanhVien=warehouseId;
         setPreferredSize(new Dimension(1240,680));setBackground(Color.WHITE);
         JPanel pnlNhaThuocDanhSachThuocTrongCongCu = new JPanel(new FlowLayout(FlowLayout.LEFT,0,0));
@@ -62,14 +63,14 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         JPopupMenu pumNhaThuocDanhSachThuocTrongHanhDong=new JPopupMenu();
         JMenuItem mniNhaThuocDanhSachThuocTrongSuaThongTinThuocDayDu=new JMenuItem("Sửa thông tin thuốc đầy đủ");mniNhaThuocDanhSachThuocTrongSuaThongTinThuocDayDu.addActionListener(e->editFullDrug());pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongSuaThongTinThuocDayDu);
         JMenuItem mniNhaThuocDanhSachThuocTrongThongTinPhanLoaiBHYT=new JMenuItem("Thông tin phân loại / BHYT");mniNhaThuocDanhSachThuocTrongThongTinPhanLoaiBHYT.addActionListener(e->editMetadata(false));pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongThongTinPhanLoaiBHYT);
-        JMenuItem mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu2=new JMenuItem("Xem thẻ kho (Lịch sử nhập/xuất)");mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu2.addActionListener(e->moNhaThuocTheKhoThuocDaChon());pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu2);
+        JMenuItem mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu2=new JMenuItem("Xem thẻ kho (Lịch sử nhập/xuất)");mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu2.addActionListener(e->openNhaThuocTheKhoThuocDaChon());pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu2);
         JMenuItem mniNhaThuocDanhSachThuocTrongKhoaThuocNgungSuDung2=new JMenuItem("Khóa thuốc (Ngừng sử dụng)");mniNhaThuocDanhSachThuocTrongKhoaThuocNgungSuDung2.addActionListener(e->toggleDrugActive(false));pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongKhoaThuocNgungSuDung2);
         JMenuItem mniNhaThuocDanhSachThuocTrongMoKhoaThuoc2=new JMenuItem("Mở khóa thuốc");mniNhaThuocDanhSachThuocTrongMoKhoaThuoc2.addActionListener(e->toggleDrugActive(true));pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongMoKhoaThuoc2);
-        JMenuItem mniNhaThuocDanhSachThuocTrongXuatDanhSachDangLoc=new JMenuItem("Xuất CSV danh sách đang lọc");mniNhaThuocDanhSachThuocTrongXuatDanhSachDangLoc.addActionListener(e->xuatNhaThuocDanhSachThuocCsv());pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongXuatDanhSachDangLoc);
+        JMenuItem mniNhaThuocDanhSachThuocTrongXuatDanhSachDangLoc=new JMenuItem("Xuất CSV danh sách đang lọc");mniNhaThuocDanhSachThuocTrongXuatDanhSachDangLoc.addActionListener(e->issueNhaThuocDanhSachThuocCsv());pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongXuatDanhSachDangLoc);
         pumNhaThuocDanhSachThuocTrongHanhDong.addSeparator();
         JMenuItem mniNhaThuocDanhSachThuocTrongDong=new JMenuItem("Đóng");mniNhaThuocDanhSachThuocTrongDong.addActionListener(e->{Window cuaSo=SwingUtilities.getWindowAncestor(this);if(cuaSo!=null)cuaSo.dispose();});pumNhaThuocDanhSachThuocTrongHanhDong.add(mniNhaThuocDanhSachThuocTrongDong);
         btnNhaThuocDanhSachThuocTrongTrinhDon.addActionListener(e->{if(btnNhaThuocDanhSachThuocTrongTrinhDon.isShowing())pumNhaThuocDanhSachThuocTrongHanhDong.show(btnNhaThuocDanhSachThuocTrongTrinhDon,0,btnNhaThuocDanhSachThuocTrongTrinhDon.getHeight());});
-        btnNhaThuocDanhSachThuocTrongLamMoi.addActionListener(e->refreshData());btnNhaThuocDanhSachThuocTrongThem.addActionListener(e->taoNhaThuocDanhSachThuocMoi());btnNhaThuocDanhSachThuocTrongChinhSua.addActionListener(e->editFullDrug());btnNhaThuocDanhSachThuocTrongTonKhoThe.addActionListener(e->moNhaThuocTheKhoThuocDaChon());btnNhaThuocDanhSachThuocTrongXuat.addActionListener(e->xuatNhaThuocDanhSachThuocCsv());btnNhaThuocDanhSachThuocTrongAnhXaYHocHienDai.addActionListener(e->editMetadata(false));btnNhaThuocDanhSachThuocTrongAnhXaYHocCoTruyen.addActionListener(e->editMetadata(true));
+        btnNhaThuocDanhSachThuocTrongLamMoi.addActionListener(e->refreshData());btnNhaThuocDanhSachThuocTrongThem.addActionListener(e->createNhaThuocDanhSachThuocMoi());btnNhaThuocDanhSachThuocTrongChinhSua.addActionListener(e->editFullDrug());btnNhaThuocDanhSachThuocTrongTonKhoThe.addActionListener(e->openNhaThuocTheKhoThuocDaChon());btnNhaThuocDanhSachThuocTrongXuat.addActionListener(e->issueNhaThuocDanhSachThuocCsv());btnNhaThuocDanhSachThuocTrongAnhXaYHocHienDai.addActionListener(e->editMetadata(false));btnNhaThuocDanhSachThuocTrongAnhXaYHocCoTruyen.addActionListener(e->editMetadata(true));
         chkNhaThuocDanhSachThuocTrongHienThiTongHop.addActionListener(e->{locNhaThuocDanhSachThuocTheoBoLoc();});add(pnlNhaThuocDanhSachThuocTrongCongCu,BorderLayout.NORTH);
         pnlNhaThuocDanhSachThuocTrongBen.setLayout(new BoxLayout(pnlNhaThuocDanhSachThuocTrongBen,BoxLayout.Y_AXIS));pnlNhaThuocDanhSachThuocTrongBen.setBackground(Color.WHITE);
         JPanel pnlNhaThuocDanhSachThuocTrongBoNoiDung=new JPanel(new BorderLayout());pnlNhaThuocDanhSachThuocTrongBoNoiDung.setBackground(Color.WHITE);pnlNhaThuocDanhSachThuocTrongBoNoiDung.add(pnlNhaThuocDanhSachThuocTrongBen,BorderLayout.NORTH);
@@ -144,16 +145,16 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         tblNhaThuocDanhSachThuocTrongKho.addMouseListener(new MouseAdapter(){
             // Hiển thị dòng menu
             @Override public void mouseClicked(MouseEvent e){if(e.getClickCount()==2)editFullDrug();}
-            @Override public void mousePressed(MouseEvent e){moNhaThuocDanhSachThuocMenuDong(e);}
-            @Override public void mouseReleased(MouseEvent e){moNhaThuocDanhSachThuocMenuDong(e);}
-            private void moNhaThuocDanhSachThuocMenuDong(MouseEvent e){
+            @Override public void mousePressed(MouseEvent e){openNhaThuocDanhSachThuocMenuDong(e);}
+            @Override public void mouseReleased(MouseEvent e){openNhaThuocDanhSachThuocMenuDong(e);}
+            private void openNhaThuocDanhSachThuocMenuDong(MouseEvent e){
                 if(!e.isPopupTrigger())return;
                 int r=tblNhaThuocDanhSachThuocTrongKho.rowAtPoint(e.getPoint());
                 if(r>=0&&r<daHienThi.size())tblNhaThuocDanhSachThuocTrongKho.setRowSelectionInterval(r,r);
                 JPopupMenu pumNhaThuocDanhSachThuocTrongBatLen=new JPopupMenu();
                 JMenuItem mniNhaThuocDanhSachThuocTrongSuaThongTinThuocDayDu2=new JMenuItem("Sửa thông tin thuốc đầy đủ");mniNhaThuocDanhSachThuocTrongSuaThongTinThuocDayDu2.addActionListener(ev->editFullDrug());pumNhaThuocDanhSachThuocTrongBatLen.add(mniNhaThuocDanhSachThuocTrongSuaThongTinThuocDayDu2);
                 JMenuItem mniNhaThuocDanhSachThuocTrongAnhXaDanhMucBHYT=new JMenuItem("Ánh xạ danh mục / BHYT");mniNhaThuocDanhSachThuocTrongAnhXaDanhMucBHYT.addActionListener(ev->editMetadata(false));pumNhaThuocDanhSachThuocTrongBatLen.add(mniNhaThuocDanhSachThuocTrongAnhXaDanhMucBHYT);
-                JMenuItem mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu=new JMenuItem("Xem Thẻ Kho (Lịch sử nhập/xuất)");mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu.addActionListener(ev->moNhaThuocTheKhoThuocDaChon());pumNhaThuocDanhSachThuocTrongBatLen.add(mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu);
+                JMenuItem mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu=new JMenuItem("Xem Thẻ Kho (Lịch sử nhập/xuất)");mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu.addActionListener(ev->openNhaThuocTheKhoThuocDaChon());pumNhaThuocDanhSachThuocTrongBatLen.add(mniNhaThuocDanhSachThuocTrongXemTheKhoLichSu);
                 pumNhaThuocDanhSachThuocTrongBatLen.addSeparator();
                 JMenuItem mniNhaThuocDanhSachThuocTrongKhoaThuocNgungSuDung=new JMenuItem("Khóa thuốc (Ngừng sử dụng)");mniNhaThuocDanhSachThuocTrongKhoaThuocNgungSuDung.addActionListener(ev->toggleDrugActive(false));pumNhaThuocDanhSachThuocTrongBatLen.add(mniNhaThuocDanhSachThuocTrongKhoaThuocNgungSuDung);
                 JMenuItem mniNhaThuocDanhSachThuocTrongMoKhoaThuoc=new JMenuItem("Mở khóa thuốc");mniNhaThuocDanhSachThuocTrongMoKhoaThuoc.addActionListener(ev->toggleDrugActive(true));pumNhaThuocDanhSachThuocTrongBatLen.add(mniNhaThuocDanhSachThuocTrongMoKhoaThuoc);
@@ -247,19 +248,19 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         var auth=KhamBenhPhienNguCanh.current();boolean canDoc=auth!=null&&Set.of("ADMIN","PHARMACIST","WAREHOUSE_MANAGER").contains(auth.maVaiTro());
         boolean canGhi=canDoc&&Set.of("ADMIN","PHARMACIST").contains(auth.maVaiTro());
         btnNhaThuocDanhSachThuocTrongThem.setEnabled(canGhi&&cacDichVuThanhVien!=null&&cacDichVuThanhVien.saveDrug()!=null);btnNhaThuocDanhSachThuocTrongChinhSua.setEnabled(canGhi&&cacDichVuThanhVien!=null&&cacDichVuThanhVien.saveDrug()!=null);btnNhaThuocDanhSachThuocTrongAnhXaYHocHienDai.setEnabled(canGhi);btnNhaThuocDanhSachThuocTrongAnhXaYHocCoTruyen.setEnabled(canGhi);
-        if(!canDoc||docThanhVien==null){xoaNhaThuocDanhSachThuocBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Cần phiên đăng nhập có quyền nhà thuốc.");return;}
+        if(!canDoc||docThanhVien==null){deleteNhaThuocDanhSachThuocBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Cần phiên đăng nhập có quyền nhà thuốc.");return;}
         lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Đang tải...");btnNhaThuocDanhSachThuocTrongLamMoi.setEnabled(false);
         taiTacVuNen=new SwingWorker<>(){
             // Chạy tác vụ tải dữ liệu ở luồng nền
-            protected List<Thuoc> doInBackground(){return docThanhVien.layDanhMucThuoc(auth.idCoSo(),maKhoThanhVien);}
+            protected List<Thuoc> doInBackground(){return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(docThanhVien)).getDanhMucThuoc(auth.idCoSo(),maKhoThanhVien);}
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             protected void done(){
                 if(yeuCau!=theHeThanhVien||isCancelled())return;
                 btnNhaThuocDanhSachThuocTrongLamMoi.setEnabled(true);var hienTai=KhamBenhPhienNguCanh.current();
-                if(hienTai==null||!hienTai.idPhien().equals(auth.idPhien())){xoaNhaThuocDanhSachThuocBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Phiên làm việc đã thay đổi.");return;}
+                if(hienTai==null||!hienTai.idPhien().equals(auth.idPhien())){deleteNhaThuocDanhSachThuocBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Phiên làm việc đã thay đổi.");return;}
                 try{tatCaThanhVien=List.copyOf(get());rebuildWarehouseFilter();rebuildTree();locNhaThuocDanhSachThuocTheoBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText(tatCaThanhVien.isEmpty()?"Không có thuốc.":"");}
-                catch(InterruptedException ex){Thread.currentThread().interrupt();xoaNhaThuocDanhSachThuocBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Tải dữ liệu bị gián đoạn.");}
-                catch(ExecutionException ex){xoaNhaThuocDanhSachThuocBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Không thể tải danh mục từ CSDL. Hãy Làm Mới.");}
+                catch(InterruptedException ex){Thread.currentThread().interrupt();deleteNhaThuocDanhSachThuocBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Tải dữ liệu bị gián đoạn.");}
+                catch(ExecutionException ex){deleteNhaThuocDanhSachThuocBoLoc();lblNhaThuocDanhSachThuocTrongThongBaoVien2.setText("Không thể tải danh mục từ CSDL. Hãy Làm Mới.");}
             }
         };taiTacVuNen.execute();
     }
@@ -272,7 +273,7 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         if(cacTen.contains(prev))cmpNhaThuocDanhSachThuocTrongKhoBoLoc.setSelectedItem(prev);
     }
     // Xóa trắng
-    private void xoaNhaThuocDanhSachThuocBoLoc(){tatCaThanhVien=List.of();daHienThi.clear();moHinhThanhVien.setRowCount(0);rebuildTree();btnNhaThuocDanhSachThuocTrongLamMoi.setEnabled(true);}
+    private void deleteNhaThuocDanhSachThuocBoLoc(){tatCaThanhVien=List.of();daHienThi.clear();moHinhThanhVien.setRowCount(0);rebuildTree();btnNhaThuocDanhSachThuocTrongLamMoi.setEnabled(true);}
     // Xử lý đang chọn thuốc
     private Thuoc selectedDrug(){int dong2=tblNhaThuocDanhSachThuocTrongKho.getSelectedRow();return dong2>=0&&dong2<daHienThi.size()?daHienThi.get(dong2):null;}
     // Sửa metadata
@@ -290,13 +291,13 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         var auth=KhamBenhPhienNguCanh.current();btnNhaThuocDanhSachThuocTrongAnhXaYHocHienDai.setEnabled(false);btnNhaThuocDanhSachThuocTrongAnhXaYHocCoTruyen.setEnabled(false);
         new SwingWorker<vn.clinicmanagement.application.common.KetQua<Void>,Void>(){
             // Chạy tác vụ tải dữ liệu ở luồng nền
-            protected vn.clinicmanagement.application.common.KetQua<Void> doInBackground(){return new CapNhatDanhMucThuocDichVu(docThanhVien).capNhatDanhMucThuocDichVu(updated,maKhoThanhVien,auth);}
+            protected vn.clinicmanagement.application.common.KetQua<Void> doInBackground(){return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new CapNhatDanhMucThuocDichVu(docThanhVien)).updateDanhMucThuocDichVu(updated,maKhoThanhVien,auth);}
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             protected void done(){try{var ketQua=get();if(ketQua.isFailure())message(ketQua.getError().orElseThrow().thongDiep());}catch(Exception ex){message("Không thể lưu thông tin thuốc.");}finally{refreshData();}}
         }.execute();
     }
     // Tạo thuốc
-    private void taoNhaThuocDanhSachThuocMoi(){
+    private void createNhaThuocDanhSachThuocMoi(){
         if(GraphicsEnvironment.isHeadless()||cacDichVuThanhVien==null||cacDichVuThanhVien.saveDrug()==null)return;
         JDialog hopThoai=new JDialog(SwingUtilities.getWindowAncestor(this),"JTuongTech - Thêm Thuốc Mới",Dialog.ModalityType.MODELESS);
         hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);hopThoai.setContentPane(new ThongTinThuocBieuMau(cacDichVuThanhVien.saveDrug(),this::refreshData));hopThoai.pack();
@@ -313,7 +314,7 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         String tieuDe2=(canGhi?"JTuongTech - Sửa Thuốc: ":"JTuongTech - Thông Tin Thuốc: ")+thuoc2.ma();
         new SwingWorker<Map<String,String>,Void>(){
             // Chạy tác vụ tải dữ liệu ở luồng nền
-            protected Map<String,String> doInBackground(){return docThanhVien.layDuLieuThuocDayDu(thuoc2.id(),auth.idCoSo());}
+            protected Map<String,String> doInBackground(){return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(docThanhVien)).getDuLieuThuocDayDu(thuoc2.id(),auth.idCoSo());}
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             protected void done(){
                 try{
@@ -340,7 +341,7 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         }
         new SwingWorker<Void,Void>(){
             // Chạy tác vụ tải dữ liệu ở luồng nền
-            protected Void doInBackground(){docThanhVien.capNhatTrangThaiThuoc(thuoc2.id(),active,auth.idCoSo(),auth.idNhanVien());return null;}
+            protected Void doInBackground(){vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(docThanhVien)).updateTrangThaiThuoc(thuoc2.id(),active,auth.idCoSo(),auth.idNhanVien());return null;}
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             protected void done(){
                 try{get();message(active?"Đã mở khóa thuốc "+thuoc2.ma():"Đã khóa thuốc "+thuoc2.ma());refreshData();}
@@ -349,12 +350,12 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         }.execute();
     }
     // Hiển thị tồn kho thẻ
-    private void moNhaThuocTheKhoThuocDaChon(){
+    private void openNhaThuocTheKhoThuocDaChon(){
         var thuoc2=selectedDrug();if(thuoc2==null){message("Vui lòng chọn một thuốc để xem thẻ kho.");return;}
         var auth=KhamBenhPhienNguCanh.current();if(docThanhVien==null||auth==null||!auth.isValid()||GraphicsEnvironment.isHeadless())return;
-        new SwingWorker<List<NhaThuocDanhSachReadConnection.TheKhoDong>,Void>(){
+        new SwingWorker<List<INhaThuocDanhSachRepository.TheKhoDong>,Void>(){
             // Chạy tác vụ tải dữ liệu ở luồng nền
-            protected List<NhaThuocDanhSachReadConnection.TheKhoDong> doInBackground(){return docThanhVien.layTheKho(thuoc2.id(),auth.idCoSo(),maKhoThanhVien);}
+            protected List<INhaThuocDanhSachRepository.TheKhoDong> doInBackground(){return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(docThanhVien)).getTheKho(thuoc2.id(),auth.idCoSo(),maKhoThanhVien);}
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             protected void done(){
                 try{
@@ -378,7 +379,7 @@ public final class DanhSachThuocTrongKhoKhung extends JPanel {
         }.execute();
     }
     // Xuất file CSV
-    private void xuatNhaThuocDanhSachThuocCsv(){
+    private void issueNhaThuocDanhSachThuocCsv(){
         if(GraphicsEnvironment.isHeadless())return;
         JFileChooser fchNhaThuocDanhSachThuocTrongBoChon=new JFileChooser();fchNhaThuocDanhSachThuocTrongBoChon.setSelectedFile(new java.io.File("danh-sach-thuoc-trong-kho.csv"));
         if(fchNhaThuocDanhSachThuocTrongBoChon.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;

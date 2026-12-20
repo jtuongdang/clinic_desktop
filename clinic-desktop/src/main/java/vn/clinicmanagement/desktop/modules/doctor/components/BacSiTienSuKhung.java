@@ -46,7 +46,7 @@ public class BacSiTienSuKhung extends JPanel {
     }
 
     // Cập nhật lịch sử
-    public void capNhatBacSiLichSuTheoBenhNhan(BenhNhanKhamDuLieu p) {
+    public void updateBacSiLichSuTheoBenhNhan(BenhNhanKhamDuLieu p) {
         if (p == null) return;
         lichSuMoHinhBang.setRowCount(0);
         lichSuMoHinhBang.addRow(new Object[]{

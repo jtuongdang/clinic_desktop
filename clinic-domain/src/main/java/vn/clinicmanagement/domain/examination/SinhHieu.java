@@ -41,7 +41,7 @@ public class SinhHieu extends BaseEntity<Integer> {
         return new ChiSoSinhHieu(mach, nhietDo, huyetApTamThu, huyetApTamTruong, nhipTho, canNang, chieuCao, bmi, spo2);
     }
 
-    public void capNhatChiSoSinhHieu(ChiSoSinhHieu cs) {
+    public void updateChiSoSinhHieu(ChiSoSinhHieu cs) {
         if (cs == null) return;
         this.mach = cs.mach();
         this.nhietDo = cs.nhietDo();
@@ -50,7 +50,7 @@ public class SinhHieu extends BaseEntity<Integer> {
         this.nhipTho = cs.nhipTho();
         this.canNang = cs.canNang();
         this.chieuCao = cs.chieuCao();
-        this.bmi = cs.bmi() != null ? cs.bmi() : ChiSoSinhHieu.tinhBmi(cs.canNang(), cs.chieuCao());
+        this.bmi = cs.bmi() != null ? cs.bmi() : ChiSoSinhHieu.calculateBmi(cs.canNang(), cs.chieuCao());
         this.spo2 = cs.spo2();
     }
 

@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.reports.print;
 
 import vn.clinicmanagement.application.billing.dto.HoaDonDongDTO;
 import vn.clinicmanagement.application.billing.dto.HoaDonDTO;
-import vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection;
+import vn.clinicmanagement.application.billing.interfaces.IThongTinVienPhiTheoLuotKhamRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -78,7 +78,7 @@ public final class PhieuInVienPhiDTO {
         }
     }
 
-    public static BillingSlipData fromInvoice(HoaDonDTO invoice, VienPhiManHinhReadConnection.ThongTin info) {
+    public static BillingSlipData fromInvoice(HoaDonDTO invoice, IThongTinVienPhiTheoLuotKhamRepository.ThongTin info) {
         List<RawLine> cacDongChiTietTho = new ArrayList<>();
         if (invoice.cacDong() != null) {
             for (HoaDonDongDTO l : invoice.cacDong()) {
@@ -103,7 +103,7 @@ public final class PhieuInVienPhiDTO {
 
     public record Funding(String benTra, BigDecimal giaBaoHiem, int mucHuong, BigDecimal baoHiem,
                           BigDecimal giamGia, BigDecimal benhNhan) {
-        private boolean coPay() {
+        private boolean hasPay() {
             return nz(baoHiem).signum() > 0 || "BHYT".equalsIgnoreCase(benTra) || "BHYT_DICH_VU".equalsIgnoreCase(benTra);
         }
     }
@@ -133,7 +133,7 @@ public final class PhieuInVienPhiDTO {
         BigDecimal banThanThanhToan = patientAmt;
         BigDecimal giamGia = BigDecimal.ZERO;
         if (coNguonChiTra) {
-            dongChiTra = rawLines.stream().map(PhieuInVienPhiDTO::coPay).reduce(BigDecimal.ZERO, BigDecimal::add);
+            dongChiTra = rawLines.stream().map(PhieuInVienPhiDTO::hasPay).reduce(BigDecimal.ZERO, BigDecimal::add);
             banThanThanhToan = patientAmt.subtract(dongChiTra);
             giamGia = rawLines.stream().map(PhieuInVienPhiDTO::discount).reduce(BigDecimal.ZERO, BigDecimal::add);
         }
@@ -161,7 +161,7 @@ public final class PhieuInVienPhiDTO {
                 BigDecimal baoHiem = funding != null ? nz(funding.baoHiem())
                         : soTien.multiply(hoaDonTyLe).setScale(0, RoundingMode.HALF_UP);
                 BigDecimal benhNhan = funding != null ? nz(funding.benhNhan()) : soTien.subtract(baoHiem).max(BigDecimal.ZERO);
-                BigDecimal dongChiTietDongChiTra = coPay(l);
+                BigDecimal dongChiTietDongChiTra = hasPay(l);
                 BigDecimal dongChiTietBanThanThanhToan = benhNhan.subtract(dongChiTietDongChiTra);
                 BigDecimal dongChiTietGiamGia = discount(l);
                 tongNhom = tongNhom.add(soTien);
@@ -183,8 +183,8 @@ public final class PhieuInVienPhiDTO {
         return cacDong;
     }
 
-    private static BigDecimal coPay(RawLine line) {
-        return line.nguonKinhPhi() != null && line.nguonKinhPhi().coPay() ? nz(line.nguonKinhPhi().benhNhan()) : BigDecimal.ZERO;
+    private static BigDecimal hasPay(RawLine line) {
+        return line.nguonKinhPhi() != null && line.nguonKinhPhi().hasPay() ? nz(line.nguonKinhPhi().benhNhan()) : BigDecimal.ZERO;
     }
 
     private static BigDecimal discount(RawLine line) {

@@ -1,8 +1,18 @@
 package vn.clinicmanagement.desktop.modules.billing.khambenh;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop;
+
+import vn.clinicmanagement.application.billing.handler.DuLieuThanhToanHandler;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.hoadon.HoaDonRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.thanhtoan.DuLieuThanhToanDichVuRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.thanhtoan.ThongTinVienPhiTheoLuotKhamRepository;
 import vn.clinicmanagement.application.billing.dto.HoaDonDTO;
-import vn.clinicmanagement.application.billing.ports.ThanhToanDichVuReadConnection;
-import vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection;
+import vn.clinicmanagement.application.billing.interfaces.IDuLieuThanhToanDichVuRepository;
+import vn.clinicmanagement.application.billing.interfaces.IThongTinVienPhiTheoLuotKhamRepository;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -14,10 +24,8 @@ import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.billing.VienPhiCompositionRoot;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.AdminPatientItem;
-import vn.clinicmanagement.infrastructure.persistence.*;
-import vn.clinicmanagement.infrastructure.persistence.billing.*;
-import vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.LuotKhamRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
 import java.math.BigDecimal;
 import java.util.*;
 import static vn.clinicmanagement.desktop.modules.billing.khambenh.ThanhToanKhamBenhDuLieu.*;
@@ -30,12 +38,15 @@ public final class ThanhToanKhamBenhNguonDuLieu {
         if(patient==null||patient.maLuotKhamThanhVien<=0)throw new IllegalArgumentException("Chọn lượt khám để xem thanh toán.");
         if(auth==null||!auth.isValid())throw new IllegalStateException("Phiên đăng nhập không hợp lệ.");
         var giaoDich=new JdbcGiaoDichQuanLy();var nhaCungCap=new JdbcConnectionProvider(giaoDich);
-        var doc=new VienPhiManHinhRepository(nhaCungCap);
-        var info=doc.layHoaDonTheoLuotKham(patient.maLuotKhamThanhVien,auth.idCoSo()).orElseThrow(()->new IllegalStateException("Không tìm thấy lượt khám tại cơ sở hiện tại."));
-        var kiemToan=new JdbcKiemToanRepository(nhaCungCap,SqlConnection::getConnection);
+        var doc=new ThongTinVienPhiTheoLuotKhamRepository(nhaCungCap);
+        var kiemToan=new KiemToanWriteRepository(nhaCungCap,SqlConnection::getConnection);
         var cacDichVu=VienPhiCompositionRoot.create(new HoaDonRepository(nhaCungCap),new LuotKhamRepository(nhaCungCap),kiemToan,giaoDich);
+        if (!cacDichVu.getInvoiceByVisit().coQuyenXemLuotKham(patient.maLuotKhamThanhVien, auth)) {
+            throw new SecurityException("Lượt khám ngoài phạm vi xem viện phí.");
+        }
+        var info=UngDungHandlerFactory.createVienPhiManHinhHandler(doc).getHoaDonTheoLuotKham(patient.maLuotKhamThanhVien,auth.idCoSo()).orElseThrow(()->new IllegalStateException("Không tìm thấy lượt khám tại cơ sở hiện tại."));
         var nguoiThucHien=new KiemToanTacNhanNguCanh(auth.idNhanVien(),auth.idVaiTro(),auth.maVaiTro(),auth.idCoSo(),auth.idKhoa(),NguoiDungPhien.getInstance().getWorkstationId(),UUID.randomUUID());
-        return load(patient,auth,cacDichVu,new ThanhToanDichVuRepository(nhaCungCap),info,nguoiThucHien);
+        return load(patient,auth,cacDichVu,new DuLieuThanhToanDichVuRepository(nhaCungCap),info,nguoiThucHien);
     }
     // Thay đổi payer
     public static KetQua<ChangeChiTietHoaDonDoiTuongBienNhan> changePayer(
@@ -44,33 +55,33 @@ public final class ThanhToanKhamBenhNguonDuLieu {
             PhanQuyenNguCanh auth){
         if(auth==null||!auth.isValid())return KetQua.failure("AUTH_INVALID","Phiên đăng nhập không hợp lệ.");
         var giaoDich=new JdbcGiaoDichQuanLy();var nhaCungCap=new JdbcConnectionProvider(giaoDich);
-        var kiemToan=new JdbcKiemToanRepository(nhaCungCap,SqlConnection::getConnection);
-        var boXuLy=new ChangeChiTietHoaDonDoiTuongHandler(
+        var kiemToan=new KiemToanWriteRepository(nhaCungCap,SqlConnection::getConnection);
+        var boXuLy=PhanQuyenDesktop.gan(new ChangeChiTietHoaDonDoiTuongHandler(
                 new HoaDonRepository(nhaCungCap),
-                new ThanhToanDichVuRepository(nhaCungCap),
+                new DuLieuThanhToanDichVuRepository(nhaCungCap),
                 kiemToan,
                 giaoDich
-        );
+        ));
         var nguoiThucHien=new KiemToanTacNhanNguCanh(auth.idNhanVien(),auth.idVaiTro(),auth.maVaiTro(),auth.idCoSo(),auth.idKhoa(),NguoiDungPhien.getInstance().getWorkstationId(),UUID.randomUUID());
         return boXuLy.handle(new ChangeChiTietHoaDonDoiTuongCommand(
                 invoiceId,lineId,targetPayerType,fallbackServicePrice,fallbackInsurancePrice,overrideCoverageRate,auth,nguoiThucHien));
     }
     // Tải dữ liệu giao diện
     static ThanhToanKhamBenhDuLieu load(AdminPatientItem patient,PhanQuyenNguCanh auth,VienPhiCompositionRoot.Services services,
-            ThanhToanDichVuReadConnection sources,VienPhiManHinhReadConnection.ThongTin info,KiemToanTacNhanNguCanh actor){
+            IDuLieuThanhToanDichVuRepository sources,IThongTinVienPhiTheoLuotKhamRepository.ThongTin info,KiemToanTacNhanNguCanh actor){
         var phanHoi=services.getInvoiceByVisit().handle(new GetHoaDonTheoLuotKhamQuery(patient.maLuotKhamThanhVien,auth,actor));
         HoaDonDTO hoaDon=null;String thongBao="";
         if(phanHoi.isSuccess())hoaDon=phanHoi.valueOrThrow();
         else {var loi=phanHoi.getError().orElse(null);if(loi==null||!"INVOICE_NOT_FOUND".equals(loi.ma()))throw new IllegalStateException(loi==null?"Không tải được hóa đơn.":loi.thongDiep());thongBao="Lượt khám chưa có hóa đơn.";}
         if(hoaDon!=null&&hoaDon.idCoSo()!=auth.idCoSo())throw new IllegalStateException("Hóa đơn không thuộc cơ sở hiện tại.");
-        var cacDong=hoaDon==null?List.<Dong>of():mapRows(hoaDon,sources.layHoaDonTheoMa(hoaDon.id(),patient.maLuotKhamThanhVien,auth.idCoSo()),info.doiTuong());
-        var hoatDongThe=hoaDon==null?Optional.<ThanhToanDichVuReadConnection.ThongTinBaoHiemBenhNhan>empty():sources.layBaoHiemDangHoatDongCuaBenhNhan(hoaDon.idBenhNhan());
+        var cacDong=hoaDon==null?List.<Dong>of():mapRows(hoaDon,new DuLieuThanhToanHandler(sources).getHoaDonTheoMa(hoaDon.id(),patient.maLuotKhamThanhVien,auth.idCoSo()),info.doiTuong());
+        var hoatDongThe=hoaDon==null?Optional.<IDuLieuThanhToanDichVuRepository.ThongTinBaoHiemBenhNhan>empty():new DuLieuThanhToanHandler(sources).getBaoHiemDangHoatDongCuaBenhNhan(hoaDon.idBenhNhan());
         String doiTuong=switch(safe(info.doiTuong()).toUpperCase(Locale.ROOT)){
             case "BHYT"->"BHYT";case "THU_PHI","VIEN_PHI"->"Viện phí";
             case "MIEN_PHI"->"Miễn phí";case "DICH_VU_YEU_CAU"->"Dịch vụ";case "UU_TIEN"->"Ưu tiên";default->safe(info.doiTuong());};
-        String soBhyt=!safe(info.soTheBHYT()).isEmpty()?info.soTheBHYT():(hoatDongThe.map(ThanhToanDichVuReadConnection.ThongTinBaoHiemBenhNhan::soBaoHiem).orElse(""));
-        int tyLeBhyt=patient.tyLeBhytThanhVien>0?patient.tyLeBhytThanhVien:hoatDongThe.map(ThanhToanDichVuReadConnection.ThongTinBaoHiemBenhNhan::mucHuong).orElse(0);
-        var bhytExp=info.ngayHetHanBHYT()!=null?info.ngayHetHanBHYT():hoatDongThe.map(ThanhToanDichVuReadConnection.ThongTinBaoHiemBenhNhan::ngayHetHan).orElse(null);
+        String soBhyt=!safe(info.soTheBHYT()).isEmpty()?info.soTheBHYT():(hoatDongThe.map(IDuLieuThanhToanDichVuRepository.ThongTinBaoHiemBenhNhan::soBaoHiem).orElse(""));
+        int tyLeBhyt=patient.tyLeBhytThanhVien>0?patient.tyLeBhytThanhVien:hoatDongThe.map(IDuLieuThanhToanDichVuRepository.ThongTinBaoHiemBenhNhan::mucHuong).orElse(0);
+        var bhytExp=info.ngayHetHanBHYT()!=null?info.ngayHetHanBHYT():hoatDongThe.map(IDuLieuThanhToanDichVuRepository.ThongTinBaoHiemBenhNhan::ngayHetHan).orElse(null);
         boolean duocChiTra="BHYT".equals(doiTuong)||(hoaDon!=null&&hoaDon.soTienBaoHiemDaTra()!=null&&hoaDon.soTienBaoHiemDaTra().signum()>0);
         return new ThanhToanKhamBenhDuLieu(info.tenBenhNhan(),info.maBenhNhan(),info.ngaySinh()==null?safe(patient.namSinhThanhVien):String.valueOf(info.ngaySinh().getYear()),
                 safe(patient.hangDoiTuoi),safe(info.gioiTinh()).isEmpty()?safe(patient.gioiTinhThanhVien):"NAM".equalsIgnoreCase(info.gioiTinh())||"M".equalsIgnoreCase(info.gioiTinh())?"Nam":"Nữ",info.diaChi(),soBhyt,

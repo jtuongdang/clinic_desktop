@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.cabinet.nhapbu;
 
+import vn.clinicmanagement.application.cabinet.handler.TuTrucVatTuHandler;
 import vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuManHinh;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.Kho;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.Kho;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -39,7 +40,7 @@ public final class ChonKhoNhapBuTuTrucHopThoai extends JDialog {
 
     private record Choices(List<CabinetChoice> cabinets, List<Kho> warehouses) {}
 
-    private final TuTrucConnection duLieuThanhVien;
+    private final ITuTrucRepository duLieuThanhVien;
     private final JComboBox<CabinetChoice> cmpTuTrucChonKhoNhapBuTuTruc = new JComboBox<>();
     private final JComboBox<Kho> cmpTuTrucChonKhoNhapBuKho = new JComboBox<>();
     private final JLabel lblTuTrucChonKhoNhapBuDangTaiDanhSachTu = new JLabel("Đang tải danh sách tủ trực và kho cấp...");
@@ -48,7 +49,7 @@ public final class ChonKhoNhapBuTuTrucHopThoai extends JDialog {
     private CabinetChoice daChonTuTruc;
     private Kho daChonKho;
 
-    private ChonKhoNhapBuTuTrucHopThoai(Window owner, TuTrucConnection data, Kho preselectedCabinet,
+    private ChonKhoNhapBuTuTrucHopThoai(Window owner, ITuTrucRepository data, Kho preselectedCabinet,
                                    int preselectedDepartmentId) {
         super(owner, buildWindowTitle(), ModalityType.DOCUMENT_MODAL);
         this.duLieuThanhVien = data;
@@ -60,16 +61,16 @@ public final class ChonKhoNhapBuTuTrucHopThoai extends JDialog {
         setSize(560, 232);
         setLocationRelativeTo(owner);
 
-        taiTuTrucVatTuDanhSachKhoNhapBu(preselectedCabinet, preselectedDepartmentId);
+        loadTuTrucVatTuDanhSachKhoNhapBu(preselectedCabinet, preselectedDepartmentId);
     }
 
-    public static void moTuTrucVatTuLuonChonKhoNhapBu(Window owner, TuTrucConnection data, Kho preselectedCabinet,
+    public static void openTuTrucVatTuLuonChonKhoNhapBu(Window owner, ITuTrucRepository data, Kho preselectedCabinet,
                          int preselectedDepartmentId, Runnable onSaved) {
         if (GraphicsEnvironment.isHeadless()) return;
         ChonKhoNhapBuTuTrucHopThoai boChon = new ChonKhoNhapBuTuTrucHopThoai(owner, data, preselectedCabinet, preselectedDepartmentId);
         boChon.setVisible(true);
         if (boChon.daChonTuTruc != null && boChon.daChonKho != null) {
-            LapPhieuNhapBuTuTrucHopThoai.moTuTrucVatTuHopThoaiLapPhieuNhapBu(owner, data, boChon.daChonTuTruc.cabinet(), boChon.daChonKho,
+            LapPhieuNhapBuTuTrucHopThoai.openTuTrucVatTuHopThoaiLapPhieuNhapBu(owner, data, boChon.daChonTuTruc.cabinet(), boChon.daChonKho,
                     boChon.daChonTuTruc.departmentId(), onSaved);
         }
     }
@@ -149,7 +150,7 @@ public final class ChonKhoNhapBuTuTrucHopThoai extends JDialog {
         btnTuTrucChonKhoNhapBuLuu.setBackground(new Color(248, 250, 252));
         btnTuTrucChonKhoNhapBuLuu.setBorder(new LineBorder(new Color(180, 190, 205)));
         btnTuTrucChonKhoNhapBuLuu.setEnabled(false);
-        btnTuTrucChonKhoNhapBuLuu.addActionListener(e -> xacNhanTuTrucVatTuKhoNhapBu());
+        btnTuTrucChonKhoNhapBuLuu.addActionListener(e -> confirmTuTrucVatTuKhoNhapBu());
         pnlTuTrucChonKhoNhapBuChanTrang.add(btnTuTrucChonKhoNhapBuLuu, BorderLayout.EAST);
 
         pnlTuTrucChonKhoNhapBuGoc.add(pnlTuTrucChonKhoNhapBuChanTrang, BorderLayout.SOUTH);
@@ -176,7 +177,7 @@ public final class ChonKhoNhapBuTuTrucHopThoai extends JDialog {
         });
     }
 
-    private void taiTuTrucVatTuDanhSachKhoNhapBu(Kho preselectedCabinet, int preselectedDepartmentId) {
+    private void loadTuTrucVatTuDanhSachKhoNhapBu(Kho preselectedCabinet, int preselectedDepartmentId) {
         PhanQuyenNguCanh nguCanh = KhamBenhPhienNguCanh.current();
         if (nguCanh == null || duLieuThanhVien == null) {
             lblTuTrucChonKhoNhapBuDangTaiDanhSachTu.setText("Phiên đăng nhập không hợp lệ.");
@@ -185,18 +186,18 @@ public final class ChonKhoNhapBuTuTrucHopThoai extends JDialog {
         TuTrucVatTuManHinh.async(() -> {
             List<CabinetChoice> cacTuTruc = new ArrayList<>();
             if ("ADMIN".equalsIgnoreCase(nguCanh.maVaiTro())) {
-                for (var dept : duLieuThanhVien.layDanhSachKhoaCoTuTruc(nguCanh)) {
-                    for (Kho tuTruc : duLieuThanhVien.layDanhSachTuTruc(nguCanh, dept.id())) {
+                for (var dept : new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachKhoaCoTuTruc(nguCanh)) {
+                    for (Kho tuTruc : new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachTuTruc(nguCanh, dept.id())) {
                         cacTuTruc.add(new CabinetChoice(tuTruc, dept.id(), dept.ten()));
                     }
                 }
             }
             if (cacTuTruc.isEmpty()) {
-                for (Kho tuTruc : duLieuThanhVien.layDanhSachTuTruc(nguCanh)) {
+                for (Kho tuTruc : new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachTuTruc(nguCanh)) {
                     cacTuTruc.add(new CabinetChoice(tuTruc, nguCanh.idKhoa(), ""));
                 }
             }
-            return new Choices(List.copyOf(cacTuTruc), duLieuThanhVien.layDanhSachKhoCapVatTu(nguCanh));
+            return new Choices(List.copyOf(cacTuTruc), new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachKhoCapVatTu(nguCanh));
         }, loaded -> {
             if (!isDisplayable()) return;
             List<CabinetChoice> cacTuTruc = loaded.cabinets();
@@ -235,7 +236,7 @@ public final class ChonKhoNhapBuTuTrucHopThoai extends JDialog {
         });
     }
 
-    private void xacNhanTuTrucVatTuKhoNhapBu() {
+    private void confirmTuTrucVatTuKhoNhapBu() {
         CabinetChoice tuTruc2 = (CabinetChoice) cmpTuTrucChonKhoNhapBuTuTruc.getSelectedItem();
         Kho wh = (Kho) cmpTuTrucChonKhoNhapBuKho.getSelectedItem();
         if (tuTruc2 == null || wh == null) {

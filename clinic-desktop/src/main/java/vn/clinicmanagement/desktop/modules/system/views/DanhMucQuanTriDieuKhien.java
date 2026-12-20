@@ -69,7 +69,7 @@ public final class DanhMucQuanTriDieuKhien {
     }
 
     // Tải khung hiển thị
-    public void taiHeThongDanhMucQuanTri(List<String> activeTreeItemFilter) {
+    public void loadHeThongDanhMucQuanTri(List<String> activeTreeItemFilter) {
         tblHeThongDanhMucQuanTriCauHinh.setTableHeader(thdHeThongDanhMucQuanTriTieuDeMacDinh);
         tblHeThongDanhMucQuanTriCauHinh.setShowGrid(true);
         tblHeThongDanhMucQuanTriCauHinh.setGridColor(new Color(221, 227, 234));
@@ -133,7 +133,7 @@ public final class DanhMucQuanTriDieuKhien {
     }
 
     // Mở management mục
-    public boolean moHeThongDanhMucQuanTriMucDaChon(String name) {
+    public boolean openHeThongDanhMucQuanTriMucDaChon(String name) {
         if ("Danh Sách Người Dùng".equals(name)) {
             if (!GraphicsEnvironment.isHeadless()) {
                 JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(chaThanhVien), name, Dialog.ModalityType.MODELESS);

@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.inventory.create.MuaHangYeuCauMatHangDauVao;
 
 import vn.clinicmanagement.application.inventory.create.CreateMuaHangYeuCauBienNhan;
@@ -12,12 +14,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonDatHang;
 import vn.clinicmanagement.domain.inventory.ChiTietDonDatHang;
 import vn.clinicmanagement.domain.inventory.DonDatHang;
@@ -159,7 +161,7 @@ class CreateMuaHangYeuCauHandlerTest {
     }
 
     private static PhanQuyenNguCanh context(String role) {
-        return new PhanQuyenNguCanh(17, 4, role, 3, 8, MA_PHIEN);
+        return PhanQuyenTestFixture.nguCanh(17, 4, role, 3, 8, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String role) {
@@ -175,7 +177,7 @@ class CreateMuaHangYeuCauHandlerTest {
                 IKhoRepository.class.getClassLoader(),
                 new Class<?>[]{IKhoRepository.class},
                 (proxy, method, args) -> {
-                    if ("savePurchaseOrder".equals(method.getName())) {
+                    if ("saveYeuCauMuaHang".equals(method.getName())) {
                         luuCacLanGoi++;
                         daLuuThanhVien = (DonDatHang) args[0];
                         daLuuThanhVien.setId(91);
@@ -185,7 +187,7 @@ class CreateMuaHangYeuCauHandlerTest {
                 });
 
         CreateMuaHangYeuCauHandler handler() {
-            return new CreateMuaHangYeuCauHandler(tonKhoThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
+            return PhanQuyenTestFixture.gan(new CreateMuaHangYeuCauHandler(tonKhoThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien));
         }
 
         CreateMuaHangYeuCauCommand command(String role) {
@@ -201,7 +203,7 @@ class CreateMuaHangYeuCauHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements TransactionBoundary {
+    private static final class TransactionFixture implements ITransactionBoundary {
         int cacLanGoiThanhVien;
 
         @Override
@@ -211,30 +213,30 @@ class CreateMuaHangYeuCauHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteConnection {
+    private static final class AuditFixture implements IKiemToanWriteRepository {
         int docLapCacLanGhi;
         int inGiaoDichCacLanGhi;
         HeThongKiemToanNhapLieu banGhiThanhVien2;
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu auditEntry) {
             inGiaoDichCacLanGhi++;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu auditEntry) {
             docLapCacLanGhi++;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
     }

@@ -31,7 +31,7 @@ public class TrangThaiPhongKhamKhung extends JPanel {
 
     private int chiSoHoatDongThe = 2; // Mặc định hiển thị Tab 2: "Trạng Thái Phòng Khám"
     private String daChonTenPhong = "Phòng Tiêm Chủng"; // Phòng đang được chọn trên form
-    private final TiepDonThePhuHoTro boSungCacTheHoTro = new TiepDonThePhuHoTro();
+    private final QuanLyTabPhuTiepDon boSungCacTheHoTro = new QuanLyTabPhuTiepDon();
     private final TiepDonLichHenThe cmpTiepDonTrangThaiPhongKhamLichHenThe = new TiepDonLichHenThe();
     private java.util.function.Consumer<TiepDonHangDoiMatHang> chuyenPhongBoLangNghe;
     private java.util.function.Consumer<TiepDonHangDoiMatHang> hangDoiDongDaChonBoLangNghe;
@@ -261,7 +261,7 @@ public class TrangThaiPhongKhamKhung extends JPanel {
             case 7 -> theBoCucThanhVien.show(pnlTiepDonTrangThaiPhongKhamThe, "TAB_NOTES");
             case 8 -> {
                 theBoCucThanhVien.show(pnlTiepDonTrangThaiPhongKhamThe, "TAB_APPOINTMENTS");
-                cmpTiepDonTrangThaiPhongKhamLichHenThe.taiTiepDonLichHen();
+                cmpTiepDonTrangThaiPhongKhamLichHenThe.loadTiepDonLichHen();
             }
             default -> theBoCucThanhVien.show(pnlTiepDonTrangThaiPhongKhamThe, "TAB_REGISTRATION_QUEUE");
         }

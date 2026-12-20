@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.reception.dangky;
 
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 import vn.clinicmanagement.desktop.modules.reception.giaodien.TiepDonKieuMau;
 
 import vn.clinicmanagement.desktop.modules.reception.giaodien.YTeBatLenBoChon;
 
-import vn.clinicmanagement.infrastructure.persistence.reception.LichHenTiepDonRepository;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.lichhen.LichHenTiepDonRepository;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 
@@ -275,7 +276,7 @@ public class DangKyKhamBenhBieuMau extends JPanel {
         pnlTiepDonDangKyKhamBenhR2.add(lblTiepDonDangKyKhamBenhTuoi);
         javax.swing.event.DocumentListener tuoiBoLangNghe = new javax.swing.event.DocumentListener() {
             // Cập nhật tuổi
-            private void capNhatTiepDonBieuMauTuoiBenhNhan() {
+            private void updateTiepDonBieuMauTuoiBenhNhan() {
                 try {
                     LocalDate sinh2 = LocalDate.of(Integer.parseInt(txtTiepDonDangKyKhamBenhNam.getText()),
                             Integer.parseInt(txtTiepDonDangKyKhamBenhThang.getText()), Integer.parseInt(txtTiepDonDangKyKhamBenhNgay.getText()));
@@ -283,9 +284,9 @@ public class DangKyKhamBenhBieuMau extends JPanel {
                     lblTiepDonDangKyKhamBenhTuoi.setText(sinh2.isAfter(homNay) ? "" : java.time.Period.between(sinh2, homNay).getYears() + " tuổi");
                 } catch (RuntimeException invalidDate) { lblTiepDonDangKyKhamBenhTuoi.setText(""); }
             }
-            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { capNhatTiepDonBieuMauTuoiBenhNhan(); }
-            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { capNhatTiepDonBieuMauTuoiBenhNhan(); }
-            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { capNhatTiepDonBieuMauTuoiBenhNhan(); }
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { updateTiepDonBieuMauTuoiBenhNhan(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { updateTiepDonBieuMauTuoiBenhNhan(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { updateTiepDonBieuMauTuoiBenhNhan(); }
         };
         for (JTextField txtTiepDonDangKyKhamBenhTruong4 : new JTextField[]{txtTiepDonDangKyKhamBenhNgay, txtTiepDonDangKyKhamBenhThang, txtTiepDonDangKyKhamBenhNam})
             txtTiepDonDangKyKhamBenhTruong4.getDocument().addDocumentListener(tuoiBoLangNghe);
@@ -727,7 +728,7 @@ public class DangKyKhamBenhBieuMau extends JPanel {
     }
 
     // Chọn bệnh nhân
-    public void chonTiepDonBieuMauBenhNhan(BenhNhan patient, BaoHiem insurance) {
+    public void selectTiepDonBieuMauBenhNhan(BenhNhan patient, BaoHiem insurance) {
         Objects.requireNonNull(patient, "patient");
         maBenhNhanThanhVien2 = patient.getId();
         txtTiepDonDangKyKhamBenhMaBN.setText(nullToEmpty(patient.getMaBenhNhanFormat()));
@@ -766,7 +767,7 @@ public class DangKyKhamBenhBieuMau extends JPanel {
     }
 
     // Xóa trắng các ô nhập trên biểu mẫu
-    public void xoaTiepDonBieuMau() {
+    public void deleteTiepDonBieuMau() {
         clearValidationMarkers(this);
         maBenhNhanThanhVien2 = null;
         txtTiepDonDangKyKhamBenhDienThoaiTimKiem.setText("");
@@ -848,7 +849,7 @@ public class DangKyKhamBenhBieuMau extends JPanel {
     public void setAppointmentMode(boolean active) {
         this.lichHenCheDo = active;
         if (pnlTiepDonDangKyKhamBenhLichHen != null) {
-            if (active) taiTiepDonBieuMauBacSiTheoLichHen();
+            if (active) loadTiepDonBieuMauBacSiTheoLichHen();
             else resetDoctorCatalog();
             pnlTiepDonDangKyKhamBenhLichHen.setVisible(active);
             revalidate();
@@ -874,7 +875,7 @@ public class DangKyKhamBenhBieuMau extends JPanel {
     }
 
     // Đổ dữ liệu vào từ lịch hẹn
-    public void napTiepDonBieuMauTuLichHen(
+    public void loadTiepDonBieuMauTuLichHen(
             int apptId, int patId, String code, String fullName, LocalDate dob,
             String genderCode, String phone, String cccd, String address,
             LocalDateTime startAt, int doctorId, String source, String reason) {
@@ -895,11 +896,10 @@ public class DangKyKhamBenhBieuMau extends JPanel {
             txtTiepDonDangKyKhamBenhGio.setText(startAt.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")));
         }
         maBacSiDangSua = doctorId;
-        taiTiepDonBieuMauBacSiTheoLichHen();
+        loadTiepDonBieuMauBacSiTheoLichHen();
         selectEditingDoctor();
         if (source != null && !source.isBlank()) cmpTiepDonDangKyKhamBenhLichHenNguon.setSelectedItem(source);
-        lblTiepDonDangKyKhamBenhLichHenCheDo.setText("ĐANG SỬA LỊCH HẸN #" + apptId + " — Sửa trên form & bấm F2 để cập nhật (F1: tạo mới)");
-        lblTiepDonDangKyKhamBenhLichHenCheDo.setForeground(new Color(165, 78, 12));
+        lblTiepDonDangKyKhamBenhLichHenCheDo.setText("");
     }
 
     // Dựng lịch hẹn nháp
@@ -945,7 +945,7 @@ public class DangKyKhamBenhBieuMau extends JPanel {
     }
 
     // Tải lịch hẹn doctors
-    private void taiTiepDonBieuMauBacSiTheoLichHen() {
+    private void loadTiepDonBieuMauBacSiTheoLichHen() {
         var auth = KhamBenhPhienNguCanh.current();
         if (!Objects.equals(auth, lichHenBacSiNguCanh)) resetDoctorCatalog();
         if (auth == null || lichHenBacSiTacVuNen != null || cmpTiepDonDangKyKhamBenhLichHenBacSi.getItemCount() > 0) return;
@@ -954,7 +954,7 @@ public class DangKyKhamBenhBieuMau extends JPanel {
         long yeuCau = ++lichHenBacSiYeuCau;
         cmpTiepDonDangKyKhamBenhLichHenBacSi.setEnabled(false);
         cmpTiepDonDangKyKhamBenhLichHenBacSi.setToolTipText("Đang tải danh sách bác sĩ…");
-        lichHenBacSiTacVuNen = DocDuLieuNen.load(() -> LichHenTiepDonRepository.loadDoctors(auth.idCoSo())
+        lichHenBacSiTacVuNen = DocDuLieuNen.load(() -> vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getLichHenTiepDonHandler()).getDanhSachBacSi(auth.idCoSo())
                 .stream().map(doctor -> new DoctorOption(doctor.id(), doctor.code() + " - " + doctor.name())).toList(),
                 doctors -> {
                     if (yeuCau != lichHenBacSiYeuCau) return;

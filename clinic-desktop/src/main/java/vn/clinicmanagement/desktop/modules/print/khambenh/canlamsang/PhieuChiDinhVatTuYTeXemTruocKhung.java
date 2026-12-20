@@ -5,7 +5,7 @@ import vn.clinicmanagement.desktop.modules.print.khambenh.dungchung.ToDieuTriBie
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.print.PhieuInBieuTuong;
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
 import vn.clinicmanagement.desktop.modules.print.reception.PhieuDangKyKhamPdf;
 
@@ -123,12 +123,12 @@ public class PhieuChiDinhVatTuYTeXemTruocKhung extends JPanel {
 
         JButton btnInKhamBenhPhieuChiDinhVatInTaiLieu = toolbarButton(" In Tài Liệu", PhieuInBieuTuong.printer(18, 18), 108);
         btnInKhamBenhPhieuChiDinhVatInTaiLieu.setEnabled(hasSupplyData());
-        btnInKhamBenhPhieuChiDinhVatInTaiLieu.addActionListener(e -> inPhieuChiDinhVatTuYTe());
+        btnInKhamBenhPhieuChiDinhVatInTaiLieu.addActionListener(e -> printPhieuChiDinhVatTuYTe());
         pnlInKhamBenhPhieuChiDinhVatTrai.add(btnInKhamBenhPhieuChiDinhVatInTaiLieu);
 
         JButton btnInKhamBenhPhieuChiDinhVatXuatPDF2 = toolbarButton(" Xuất PDF", new ToDieuTriBieuTuong(ToDieuTriBieuTuong.Kind.PDF, 18), 104);
         btnInKhamBenhPhieuChiDinhVatXuatPDF2.setEnabled(hasSupplyData());
-        btnInKhamBenhPhieuChiDinhVatXuatPDF2.addActionListener(e -> xuatPdfPhieuChiDinhVatTuYTe());
+        btnInKhamBenhPhieuChiDinhVatXuatPDF2.addActionListener(e -> issuePdfPhieuChiDinhVatTuYTe());
         pnlInKhamBenhPhieuChiDinhVatTrai.add(btnInKhamBenhPhieuChiDinhVatXuatPDF2);
 
 
@@ -179,13 +179,13 @@ public class PhieuChiDinhVatTuYTeXemTruocKhung extends JPanel {
 
         JButton btnInKhamBenhPhieuChiDinhVatInPhieu = sidebarButton("In Phiếu", ToDieuTriBieuTuong.Kind.PRINT);
         btnInKhamBenhPhieuChiDinhVatInPhieu.setEnabled(hasSupplyData());
-        btnInKhamBenhPhieuChiDinhVatInPhieu.addActionListener(e -> inPhieuChiDinhVatTuYTe());
+        btnInKhamBenhPhieuChiDinhVatInPhieu.addActionListener(e -> printPhieuChiDinhVatTuYTe());
         pnlInKhamBenhPhieuChiDinhVatBen.add(btnInKhamBenhPhieuChiDinhVatInPhieu);
         pnlInKhamBenhPhieuChiDinhVatBen.add(Box.createVerticalStrut(8));
 
         JButton btnInKhamBenhPhieuChiDinhVatXuatPDF = sidebarButton("Xuất PDF", ToDieuTriBieuTuong.Kind.PDF);
         btnInKhamBenhPhieuChiDinhVatXuatPDF.setEnabled(hasSupplyData());
-        btnInKhamBenhPhieuChiDinhVatXuatPDF.addActionListener(e -> xuatPdfPhieuChiDinhVatTuYTe());
+        btnInKhamBenhPhieuChiDinhVatXuatPDF.addActionListener(e -> issuePdfPhieuChiDinhVatTuYTe());
         pnlInKhamBenhPhieuChiDinhVatBen.add(btnInKhamBenhPhieuChiDinhVatXuatPDF);
         pnlInKhamBenhPhieuChiDinhVatBen.add(Box.createVerticalStrut(8));
 
@@ -233,17 +233,17 @@ public class PhieuChiDinhVatTuYTeXemTruocKhung extends JPanel {
     }
 
     // In document
-    public void inPhieuChiDinhVatTuYTe() {
+    public void printPhieuChiDinhVatTuYTe() {
         if (!hasSupplyData()) {
             JOptionPane.showMessageDialog(this, "Chưa có dữ liệu vật tư để in.", "In Phiếu Chỉ Định Vật Tư", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         String nhan = !value(duLieuThanhVien.ticketCode()).isEmpty() ? value(duLieuThanhVien.ticketCode()) : value(duLieuThanhVien.patientCode());
-        PhieuInKhungHoTro.printComponent(this, cmpInKhamBenhPhieuChiDinhVatTrangTinh, "PhieuVatTu_" + nhan);
+        PhieuInUi.printComponent(this, cmpInKhamBenhPhieuChiDinhVatTrangTinh, "PhieuVatTu_" + nhan);
     }
 
     // Xuất file PDF
-    private void xuatPdfPhieuChiDinhVatTuYTe() {
+    private void issuePdfPhieuChiDinhVatTuYTe() {
         if (!hasSupplyData() || GraphicsEnvironment.isHeadless()) return;
         JFileChooser fchInKhamBenhPhieuChiDinhVatBoChon = new JFileChooser();
         fchInKhamBenhPhieuChiDinhVatBoChon.setDialogTitle("Xuất phiếu chỉ định vật tư ra PDF");

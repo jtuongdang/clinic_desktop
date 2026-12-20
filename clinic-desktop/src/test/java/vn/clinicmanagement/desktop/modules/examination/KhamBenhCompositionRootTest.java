@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
 import vn.clinicmanagement.application.examination.add.AddChanDoanCommand;
 import vn.clinicmanagement.application.examination.complete.CompleteKhamCommand;
 import vn.clinicmanagement.application.examination.update.UpdateEMRLamSangRecordCommand;
@@ -7,10 +9,10 @@ import vn.clinicmanagement.application.examination.update.UpdateEMRLamSangRecord
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocBienNhan;
@@ -29,6 +31,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class KhamBenhCompositionRootTest {
 
     @Test
@@ -60,12 +63,12 @@ class KhamBenhCompositionRootTest {
         luotKham.setId(2020);
         luotKham.setMaBenhNhan(2);
         luotKham.setTrangThai(TrangThaiLuotKham.CHO_KHAM);
-        luotKhamKhoLuuTru.update(luotKham);
+        luotKhamKhoLuuTru.capNhat(luotKham);
 
         var benhNhanKhoLuuTru = new KhamBenhCompositionRoot.InMemoryPatientRepository();
         BenhNhan benhNhan = new BenhNhan();
         benhNhan.setId(2);
-        benhNhanKhoLuuTru.add(benhNhan);
+        benhNhanKhoLuuTru.them(benhNhan);
 
         var tonKhoKhoLuuTru = new KhamBenhCompositionRoot.InMemoryInventoryRepository();
         MatHang thuoc = new MatHang();
@@ -73,19 +76,19 @@ class KhamBenhCompositionRootTest {
         thuoc.setMaItem("THUOC003");
         thuoc.setTenItem("Paracetamol 500mg");
         thuoc.setLoaiItem(LoaiMatHang.THUOC);
-        tonKhoKhoLuuTru.saveItem(thuoc);
+        tonKhoKhoLuuTru.saveMatHang(thuoc);
 
-        TransactionBoundary trucTiepGiaoDich = new TransactionBoundary() {
+        ITransactionBoundary trucTiepGiaoDich = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
                 return operation.get();
             }
         };
-        KiemToanWriteConnection rongKiemToan = new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        IKiemToanWriteRepository rongKiemToan = new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
         var cacDichVu = KhamBenhCompositionRoot.create(
                 luotKhamKhoLuuTru,
@@ -98,7 +101,7 @@ class KhamBenhCompositionRootTest {
                 trucTiepGiaoDich,
                 rongKiemToan);
 
-        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh xacThucQuanTri = PhanQuyenDesktopFixture.nguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
         PrescribeThuocCommand cmd = new PrescribeThuocCommand(
                 2020, 1, 1, 1, "Kê đơn", "Uống sau ăn", true,
                 List.of(new DonThuocMatHangDauVao(
@@ -109,9 +112,9 @@ class KhamBenhCompositionRootTest {
 
         KetQua<PrescribeThuocBienNhan> ketQua = KhamBenhCompositionRoot.prescribeWithAutoStart(cacDichVu, cmd);
 
-        assertTrue(ketQua.isSuccess());
-        assertEquals(TrangThaiLuotKham.DANG_KHAM, luotKhamKhoLuuTru.getById(2020).orElseThrow().getTrangThai());
-        assertEquals(1, luotKhamKhoLuuTru.getById(2020).orElseThrow().getMaBacSi());
+        assertTrue(ketQua.isSuccess(), () -> ketQua.getError().toString());
+        assertEquals(TrangThaiLuotKham.DANG_KHAM, luotKhamKhoLuuTru.findTheoId(2020).orElseThrow().getTrangThai());
+        assertEquals(1, luotKhamKhoLuuTru.findTheoId(2020).orElseThrow().getMaBacSi());
     }
 
     @Test
@@ -124,12 +127,12 @@ class KhamBenhCompositionRootTest {
         luotKham.setId(2021);
         luotKham.setMaBenhNhan(2);
         luotKham.setTrangThai(TrangThaiLuotKham.CHO_KHAM);
-        luotKhamKhoLuuTru.update(luotKham);
+        luotKhamKhoLuuTru.capNhat(luotKham);
 
         var benhNhanKhoLuuTru = new KhamBenhCompositionRoot.InMemoryPatientRepository();
         BenhNhan benhNhan = new BenhNhan();
         benhNhan.setId(2);
-        benhNhanKhoLuuTru.add(benhNhan);
+        benhNhanKhoLuuTru.them(benhNhan);
 
         var tonKhoKhoLuuTru = new KhamBenhCompositionRoot.InMemoryInventoryRepository();
         MatHang thuoc = new MatHang();
@@ -137,19 +140,19 @@ class KhamBenhCompositionRootTest {
         thuoc.setMaItem("THUOC003");
         thuoc.setTenItem("Paracetamol 500mg");
         thuoc.setLoaiItem(LoaiMatHang.THUOC);
-        tonKhoKhoLuuTru.saveItem(thuoc);
+        tonKhoKhoLuuTru.saveMatHang(thuoc);
 
-        TransactionBoundary trucTiepGiaoDich = new TransactionBoundary() {
+        ITransactionBoundary trucTiepGiaoDich = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
                 return operation.get();
             }
         };
-        KiemToanWriteConnection rongKiemToan = new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        IKiemToanWriteRepository rongKiemToan = new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
         var cacDichVu = KhamBenhCompositionRoot.create(
                 luotKhamKhoLuuTru,
@@ -162,7 +165,7 @@ class KhamBenhCompositionRootTest {
                 trucTiepGiaoDich,
                 rongKiemToan);
 
-        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh xacThucQuanTri = PhanQuyenDesktopFixture.nguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
         PrescribeThuocCommand cmd = new PrescribeThuocCommand(
                 2021, 1, 1, 1, "Kê đơn", "Uống sau ăn", true,
                 List.of(new DonThuocMatHangDauVao(
@@ -174,8 +177,8 @@ class KhamBenhCompositionRootTest {
         KetQua<PrescribeThuocBienNhan> ketQua = KhamBenhCompositionRoot.prescribeWithAutoStart(
                 cacDichVu, cmd, 4, "Viêm họng cấp", "J02 - Viêm họng cấp", "");
 
-        assertTrue(ketQua.isSuccess());
-        LuotKham updated = luotKhamKhoLuuTru.getById(2021).orElseThrow();
+        assertTrue(ketQua.isSuccess(), () -> ketQua.getError().toString());
+        LuotKham updated = luotKhamKhoLuuTru.findTheoId(2021).orElseThrow();
         assertEquals(1, updated.getChanDoans().size());
         assertEquals(4, updated.getChanDoans().get(0).getMaICD());
         assertEquals("Viêm họng cấp", updated.getChanDoans().get(0).getChanDoanText());
@@ -191,24 +194,24 @@ class KhamBenhCompositionRootTest {
         luotKham.setId(2022);
         luotKham.setMaBenhNhan(2);
         luotKham.setTrangThai(TrangThaiLuotKham.CHO_KHAM);
-        luotKhamKhoLuuTru.update(luotKham);
+        luotKhamKhoLuuTru.capNhat(luotKham);
 
         var benhNhanKhoLuuTru = new KhamBenhCompositionRoot.InMemoryPatientRepository();
         BenhNhan benhNhan = new BenhNhan();
         benhNhan.setId(2);
-        benhNhanKhoLuuTru.add(benhNhan);
+        benhNhanKhoLuuTru.them(benhNhan);
 
-        TransactionBoundary trucTiepGiaoDich = new TransactionBoundary() {
+        ITransactionBoundary trucTiepGiaoDich = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
                 return operation.get();
             }
         };
-        KiemToanWriteConnection rongKiemToan = new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        IKiemToanWriteRepository rongKiemToan = new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
         var cacDichVu = KhamBenhCompositionRoot.create(
                 luotKhamKhoLuuTru,
@@ -221,7 +224,7 @@ class KhamBenhCompositionRootTest {
                 trucTiepGiaoDich,
                 rongKiemToan);
 
-        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh xacThucQuanTri = PhanQuyenDesktopFixture.nguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
         java.time.LocalDate taiKham = java.time.LocalDate.now().plusDays(10);
         var diagCmd = new vn.clinicmanagement.application.examination.add.AddChanDoanCommand(
                 2022, 1, 4, "Viêm họng cấp", true, "XAC_DINH", xacThucQuanTri);
@@ -236,7 +239,7 @@ class KhamBenhCompositionRootTest {
         String err = KhamBenhCompositionRoot.completeDispositionWithAutoStart(cacDichVu, diagCmd, hoanTatLenh, true);
 
         assertNull(err);
-        LuotKham completed = luotKhamKhoLuuTru.getById(2022).orElseThrow();
+        LuotKham completed = luotKhamKhoLuuTru.findTheoId(2022).orElseThrow();
         assertEquals(TrangThaiLuotKham.HOAN_THANH, completed.getTrangThai());
         assertEquals(taiKham, completed.getNgayHenTaiKham());
         assertEquals(1, completed.getChanDoans().size());
@@ -252,24 +255,24 @@ class KhamBenhCompositionRootTest {
         luotKham.setId(2023);
         luotKham.setMaBenhNhan(2);
         luotKham.setTrangThai(TrangThaiLuotKham.CHO_KHAM);
-        luotKhamKhoLuuTru.update(luotKham);
+        luotKhamKhoLuuTru.capNhat(luotKham);
 
         var benhNhanKhoLuuTru = new KhamBenhCompositionRoot.InMemoryPatientRepository();
         BenhNhan benhNhan = new BenhNhan();
         benhNhan.setId(2);
-        benhNhanKhoLuuTru.add(benhNhan);
+        benhNhanKhoLuuTru.them(benhNhan);
 
-        TransactionBoundary trucTiepGiaoDich = new TransactionBoundary() {
+        ITransactionBoundary trucTiepGiaoDich = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
                 return operation.get();
             }
         };
-        KiemToanWriteConnection rongKiemToan = new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        IKiemToanWriteRepository rongKiemToan = new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
         var cacPhong = new KhamBenhCompositionRoot.InMemoryRoomRepository();
         var coSo = new vn.clinicmanagement.domain.facility.CoSo();
@@ -294,7 +297,7 @@ class KhamBenhCompositionRootTest {
                 trucTiepGiaoDich,
                 rongKiemToan);
 
-        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh xacThucQuanTri = PhanQuyenDesktopFixture.nguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
         java.time.LocalDateTime thoiGianTuyChinh = java.time.LocalDateTime.now().withNano(0);
         var chinhChanDoan = new vn.clinicmanagement.application.examination.add.AddChanDoanCommand(
                 2023, 1, 4, "Viêm họng cấp", true, "XAC_DINH", xacThucQuanTri);
@@ -318,7 +321,7 @@ class KhamBenhCompositionRootTest {
                 cacDichVu, chinhChanDoan, List.of(secDiag, secDiag), lamSangLenh, hoanTatLenh, null, true);
 
         assertNull(err);
-        LuotKham daLuu = luotKhamKhoLuuTru.getById(2023).orElseThrow();
+        LuotKham daLuu = luotKhamKhoLuuTru.findTheoId(2023).orElseThrow();
         assertEquals(TrangThaiLuotKham.HOAN_THANH, daLuu.getTrangThai());
         assertEquals(2, daLuu.getChanDoans().size());
         assertEquals("KEM_THEO", daLuu.getChanDoans().get(1).getLoaiChanDoan());

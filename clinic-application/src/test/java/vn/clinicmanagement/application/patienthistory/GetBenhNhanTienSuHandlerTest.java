@@ -1,7 +1,7 @@
 package vn.clinicmanagement.application.patienthistory;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
@@ -9,7 +9,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuHandler;
@@ -90,16 +90,27 @@ class GetBenhNhanTienSuHandlerTest {
     }
 
     @Test
-    void nonDoctorWithPatientViewGrantIsDeniedWithoutQuery() {
+    void assignedReceptionistWithAnExplicitPatientViewGrantCanReadHistory() {
+        Fixture fixture = new Fixture();
+        fixture.maVaiTroThanhVien2 = "RECEPTIONIST";
+        var result = fixture.handle(fixture.context(), fixture.actor());
+        assertTrue(result.isSuccess());
+        assertEquals(1, fixture.khoLuuTruCacLanGoi);
+        assertEquals(1, fixture.kiemToanThanhVien.cacBanGhiThanhVien.size());
+    }
+
+    @Test
+    void missingPatientViewGrantIsDeniedWithoutQuery() {
         Fixture duLieuKiemThu = new Fixture();
         duLieuKiemThu.maVaiTroThanhVien2 = "RECEPTIONIST";
+        duLieuKiemThu.benhNhanCapQuyen = false;
 
         KetQua<List<TienSuBenh>> ketQua = duLieuKiemThu.handle(duLieuKiemThu.context(), duLieuKiemThu.actor());
 
         assertTrue(ketQua.isFailure());
         assertEquals("AUTHORIZATION_DENIED", ketQua.getError().orElseThrow().ma());
         assertEquals(0, duLieuKiemThu.khoLuuTruCacLanGoi);
-        assertEquals(0, duLieuKiemThu.phienCacKiemTra);
+        assertEquals(1, duLieuKiemThu.phienCacKiemTra);
         assertTrue(duLieuKiemThu.kiemToanThanhVien.cacBanGhiThanhVien.isEmpty());
     }
 
@@ -189,7 +200,7 @@ class GetBenhNhanTienSuHandlerTest {
     private static MaTranPhanQuyen patientViewGrant() {
         MaTranPhanQuyen capQuyen = new MaTranPhanQuyen();
         capQuyen.setMaVaiTro(MA_VAI_TRO_THANH_VIEN);
-        capQuyen.setPhanHe("PATIENT");
+        capQuyen.setPhanHe("TIEN_SU_BENH");
         capQuyen.setHanhDong(HanhDongQuyen.XEM);
         capQuyen.setDuocPhep(true);
         capQuyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
@@ -213,7 +224,7 @@ class GetBenhNhanTienSuHandlerTest {
         RuntimeException khoLuuTruThatBai;
         List<TienSuBenh> cacLichSuThanhVien = List.of();
         final ITienSuBenhRepository khoLuuTruThanhVien = new ITienSuBenhRepository() {
-            @Override public List<TienSuBenh> getHistoryByPatientAndScope(
+            @Override public List<TienSuBenh> getTienSuTheoBenhNhanTrongPhamVi(
                     int patientId, int facilityId, int departmentId) {
                 chiDinhThanhVien.add("query");
                 khoLuuTruCacLanGoi++;
@@ -223,14 +234,14 @@ class GetBenhNhanTienSuHandlerTest {
                 if (khoLuuTruThatBai != null) throw khoLuuTruThatBai;
                 return cacLichSuThanhVien;
             }
-            @Override public Optional<TienSuBenh> getActiveByIdPatientAndScope(
+            @Override public Optional<TienSuBenh> findTienSuHieuLucTheoIdTrongPhamVi(
                     int historyId, int patientId, int facilityId, int departmentId) {
                 throw new UnsupportedOperationException("Read test does not update history.");
             }
-            @Override public TienSuBenh add(TienSuBenh history) {
+            @Override public TienSuBenh them(TienSuBenh history) {
                 throw new UnsupportedOperationException("Read test does not add history.");
             }
-            @Override public boolean update(TienSuBenh history, long expectedVersion) {
+            @Override public boolean capNhat(TienSuBenh history, long expectedVersion) {
                 throw new UnsupportedOperationException("Read test does not update history.");
             }
         };
@@ -242,29 +253,29 @@ class GetBenhNhanTienSuHandlerTest {
             INhanVienRepository cacNhanVien = (INhanVienRepository) java.lang.reflect.Proxy.newProxyInstance(
                     INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "getById" -> Optional.of(nhanVien);
-                        case "getAssignedRoles" -> {
+                        case "findTheoId" -> Optional.of(nhanVien);
+                        case "getVaiTroDaPhanCong" -> {
                             VaiTro vaiTroDaPhanCong = new VaiTro();
                             vaiTroDaPhanCong.setId(MA_VAI_TRO_THANH_VIEN);
                             vaiTroDaPhanCong.setTenVaiTro(maVaiTroThanhVien2);
                             yield List.of(vaiTroDaPhanCong);
                         }
-                        case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(
+                        case "getPhamViLamViecDaPhanCong" -> List.of(new NhanVienWorkPhamVi(
                                 MA_CO_SO, "Synthetic facility",
                                 chinhXacPhamViDaPhanCong ? MA_KHOA : MA_KHOA + 1, "Synthetic department"));
                         default -> defaultValue(method.getReturnType());
                     });
             IHeThongRepository heThong = new IHeThongRepository() {
-                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+                @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                     return benhNhanCapQuyen ? List.of(patientViewGrant()) : List.of();
                 }
-                @Override public Optional<String> getSystemParameterValue(String key) {
+                @Override public Optional<String> getGiaTriThamSoHeThong(String key) {
                     return Optional.empty();
                 }
             };
             phanQuyenThanhVien = new PhanQuyenDichVu(sessionId -> {
                 phienCacKiemTra++;
-                return Optional.of(new HoatDongPhienConnection.ActiveSession(
+                return Optional.of(new ITraCuuPhienHoatDong.ActiveSession(
                         hoatDongMaPhienThanhVien, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, maVaiTroThanhVien2, MA_CO_SO, MA_KHOA,
                         hoatDongThanhVien, true, true));
             }, cacNhanVien, heThong);
@@ -289,25 +300,25 @@ class GetBenhNhanTienSuHandlerTest {
         }
     }
 
-    private static final class RecordingAudit implements KiemToanWriteConnection {
+    private static final class RecordingAudit implements IKiemToanWriteRepository {
         final List<String> chiDinhThanhVien;
         final List<HeThongKiemToanNhapLieu> cacBanGhiThanhVien = new ArrayList<>();
         RuntimeException thatBaiThanhVien;
 
         RecordingAudit(List<String> order) { this.chiDinhThanhVien = order; }
 
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             chiDinhThanhVien.add("audit");
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             cacBanGhiThanhVien.add(entry);
         }
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
     }

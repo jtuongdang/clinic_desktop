@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.payroll;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.payroll.dto.TienLuongTongHopDTO;
 
 import vn.clinicmanagement.application.payroll.get.GetTienLuongTheoKyHandler;
@@ -22,7 +24,7 @@ class GetTienLuongTheoKyHandlerTest {
     @BeforeEach
     void setUp() {
         khoLuuTruThanhVien = new TienLuongHandlerTestHoTro.InMemoryPayrollRepository();
-        boXuLyThanhVien = new GetTienLuongTheoKyHandler(khoLuuTruThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetTienLuongTheoKyHandler(khoLuuTruThanhVien));
         khoLuuTruThanhVien.cacKyThanhVien.put(8, TienLuongHandlerTestHoTro.period(8, 10, 2026, true));
         addPayroll(8, 41, "1650000");
         addPayroll(8, 42, "2000000");
@@ -32,7 +34,7 @@ class GetTienLuongTheoKyHandlerTest {
 
     @Test
     void queriesSummaryByPeriodId() {
-        KetQua<TienLuongTongHopDTO> ketQua = boXuLyThanhVien.handle(new GetTienLuongTheoKyQuery(8, null, null));
+        KetQua<TienLuongTongHopDTO> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(new GetTienLuongTheoKyQuery(8, null, null)));
 
         assertTrue(ketQua.isSuccess());
         TienLuongTongHopDTO tongHop = ketQua.valueOrThrow();
@@ -46,7 +48,7 @@ class GetTienLuongTheoKyHandlerTest {
 
     @Test
     void queriesSummaryByMonthAndYear() {
-        KetQua<TienLuongTongHopDTO> ketQua = boXuLyThanhVien.handle(new GetTienLuongTheoKyQuery(null, 11, 2026));
+        KetQua<TienLuongTongHopDTO> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(new GetTienLuongTheoKyQuery(null, 11, 2026)));
 
         assertTrue(ketQua.isSuccess());
         assertEquals(9, ketQua.valueOrThrow().idKyLuong());
@@ -56,7 +58,7 @@ class GetTienLuongTheoKyHandlerTest {
 
     @Test
     void rejectsAmbiguousPeriodSelector() {
-        KetQua<TienLuongTongHopDTO> ketQua = boXuLyThanhVien.handle(new GetTienLuongTheoKyQuery(8, 10, 2026));
+        KetQua<TienLuongTongHopDTO> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(new GetTienLuongTheoKyQuery(8, 10, 2026)));
 
         assertTrue(ketQua.isFailure());
         assertEquals("INVALID_PAYROLL_PERIOD_QUERY", ketQua.getErrorCode().orElseThrow());

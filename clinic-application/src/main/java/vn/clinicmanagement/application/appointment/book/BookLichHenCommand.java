@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.appointment.LichHenBienNhan;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.time.LocalDateTime;
 
@@ -18,5 +18,5 @@ public record BookLichHenCommand(
         String lyDo,
         String nguonDatLich,
         PhanQuyenNguCanh nguCanhPhanQuyen,
-        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<LichHenBienNhan> {
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements ICommand<LichHenBienNhan> {
 }

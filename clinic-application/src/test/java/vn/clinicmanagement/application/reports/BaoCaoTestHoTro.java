@@ -1,6 +1,6 @@
 package vn.clinicmanagement.application.reports;
 
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
@@ -17,7 +17,7 @@ import vn.clinicmanagement.domain.inventory.TonKho;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
 import vn.clinicmanagement.domain.repositories.IKhoRepository;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
-import vn.clinicmanagement.domain.repositories.ITieuChuan;
+import vn.clinicmanagement.domain.repositories.ITieuChiLoc;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
 
 import java.time.LocalDate;
@@ -39,22 +39,22 @@ public final class BaoCaoTestHoTro {
         private int boDemThanhVien2 = 1;
 
         @Override
-        public Optional<HoaDon> getBySoHoaDon(String soHoaDon) {
+        public Optional<HoaDon> findTheoSoHoaDon(String soHoaDon) {
             return cacHoaDonThanhVien.values().stream().filter(h -> soHoaDon.equals(h.getSoHoaDon())).findFirst();
         }
 
         @Override
-        public Optional<HoaDon> getByLuotKham(int maLuotKham) {
+        public Optional<HoaDon> getHoaDonTheoLuotKham(int maLuotKham) {
             return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaLuotKham() == maLuotKham).findFirst();
         }
 
         @Override
-        public List<HoaDon> getByBenhNhan(int maBenhNhan) {
+        public List<HoaDon> getHoaDonTheoBenhNhan(int maBenhNhan) {
             return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaBenhNhan() == maBenhNhan).toList();
         }
 
         @Override
-        public HoaDon save(HoaDon hoaDon) {
+        public HoaDon luu(HoaDon hoaDon) {
             if (hoaDon.getId() == null || hoaDon.getId() == 0) {
                 hoaDon.setId(boDemThanhVien2++);
             }
@@ -68,7 +68,7 @@ public final class BaoCaoTestHoTro {
         }
 
         @Override
-        public List<PhieuThu> getPhieuThuByHoaDon(int maHoaDon) {
+        public List<PhieuThu> getPhieuThuTheoHoaDon(int maHoaDon) {
             return cacPhieuThuThanhVien.stream().filter(p -> p.getMaHoaDon() == maHoaDon).toList();
         }
 
@@ -76,57 +76,57 @@ public final class BaoCaoTestHoTro {
         public void saveCongNo(CongNoBenhNhan congNo) {}
 
         @Override
-        public Optional<CongNoBenhNhan> getCongNoByHoaDon(int maHoaDon) {
+        public Optional<CongNoBenhNhan> findCongNoTheoHoaDon(int maHoaDon) {
             return Optional.empty();
         }
 
         @Override
-        public List<CongNoBenhNhan> getCongNoByBenhNhan(int maBenhNhan) {
+        public List<CongNoBenhNhan> getCongNoTheoBenhNhan(int maBenhNhan) {
             return List.of();
         }
 
         @Override
-        public Optional<HoaDon> getById(int id) {
+        public Optional<HoaDon> findTheoId(int id) {
             return Optional.ofNullable(cacHoaDonThanhVien.get(id));
         }
 
         @Override
-        public List<HoaDon> getAll() {
+        public List<HoaDon> getTatCa() {
             return new ArrayList<>(cacHoaDonThanhVien.values());
         }
 
         @Override
-        public PhanTrangKetQua<HoaDon> getPaged(int pageIndex, int pageSize, ITieuChuan<HoaDon> specification) {
+        public PhanTrangKetQua<HoaDon> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<HoaDon> specification) {
             return new PhanTrangKetQua<>(new ArrayList<>(cacHoaDonThanhVien.values()), cacHoaDonThanhVien.size(), pageIndex, pageSize);
         }
 
         @Override
-        public List<HoaDon> find(ITieuChuan<HoaDon> specification) {
+        public List<HoaDon> findTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return new ArrayList<>(cacHoaDonThanhVien.values());
         }
 
         @Override
-        public boolean exists(ITieuChuan<HoaDon> specification) {
+        public boolean tonTaiTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return !cacHoaDonThanhVien.isEmpty();
         }
 
         @Override
-        public int count(ITieuChuan<HoaDon> specification) {
+        public int demTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return cacHoaDonThanhVien.size();
         }
 
         @Override
-        public void add(HoaDon entity) {
-            save(entity);
+        public void them(HoaDon entity) {
+            luu(entity);
         }
 
         @Override
-        public void update(HoaDon entity) {
-            save(entity);
+        public void capNhat(HoaDon entity) {
+            luu(entity);
         }
 
         @Override
-        public void delete(HoaDon entity) {
+        public void xoa(HoaDon entity) {
             if (entity != null && entity.getId() != null) {
                 cacHoaDonThanhVien.remove(entity.getId());
             }
@@ -146,59 +146,59 @@ public final class BaoCaoTestHoTro {
         }
 
         @Override
-        public List<LuotKham> getVisitsByDoctor(int maBacSi, LocalDate date) {
+        public List<LuotKham> getLuotKhamTheoBacSi(int maBacSi, LocalDate date) {
             return cacLuotKhamThanhVien.values().stream()
                     .filter(v -> v.getMaBacSi() != null && v.getMaBacSi() == maBacSi)
                     .toList();
         }
 
         @Override
-        public int getNextQueueNumber(int maCoSo, int maKhoa, LocalDate date) {
+        public int getSoThuTuKeTiep(int maCoSo, int maKhoa, LocalDate date) {
             return boDemThanhVien2;
         }
 
         @Override
-        public Optional<LuotKham> getById(int id) {
+        public Optional<LuotKham> findTheoId(int id) {
             return Optional.ofNullable(cacLuotKhamThanhVien.get(id));
         }
 
         @Override
-        public List<LuotKham> getAll() {
+        public List<LuotKham> getTatCa() {
             return new ArrayList<>(cacLuotKhamThanhVien.values());
         }
 
         @Override
-        public PhanTrangKetQua<LuotKham> getPaged(int pageIndex, int pageSize, ITieuChuan<LuotKham> specification) {
+        public PhanTrangKetQua<LuotKham> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<LuotKham> specification) {
             return new PhanTrangKetQua<>(new ArrayList<>(cacLuotKhamThanhVien.values()), cacLuotKhamThanhVien.size(), pageIndex, pageSize);
         }
 
         @Override
-        public List<LuotKham> find(ITieuChuan<LuotKham> specification) {
+        public List<LuotKham> findTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return new ArrayList<>(cacLuotKhamThanhVien.values());
         }
 
         @Override
-        public boolean exists(ITieuChuan<LuotKham> specification) {
+        public boolean tonTaiTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return !cacLuotKhamThanhVien.isEmpty();
         }
 
         @Override
-        public int count(ITieuChuan<LuotKham> specification) {
+        public int demTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return cacLuotKhamThanhVien.size();
         }
 
         @Override
-        public void add(LuotKham entity) {
+        public void them(LuotKham entity) {
             save(entity);
         }
 
         @Override
-        public void update(LuotKham entity) {
+        public void capNhat(LuotKham entity) {
             save(entity);
         }
 
         @Override
-        public void delete(LuotKham entity) {
+        public void xoa(LuotKham entity) {
             if (entity != null && entity.getId() != null) {
                 cacLuotKhamThanhVien.remove(entity.getId());
             }
@@ -212,17 +212,17 @@ public final class BaoCaoTestHoTro {
         private int loBoDem = 1;
 
         @Override
-        public Optional<MatHang> getItemById(int id) {
+        public Optional<MatHang> findMatHangTheoId(int id) {
             return Optional.ofNullable(cacPhanTuThanhVien.get(id));
         }
 
         @Override
-        public Optional<MatHang> getItemByCode(String code) {
+        public Optional<MatHang> findMatHangTheoMa(String code) {
             return cacPhanTuThanhVien.values().stream().filter(i -> code.equals(i.getMaItem())).findFirst();
         }
 
         @Override
-        public MatHang saveItem(MatHang item) {
+        public MatHang saveMatHang(MatHang item) {
             if (item.getId() == null || item.getId() == 0) {
                 item.setId(phanTuBoDem++);
             }
@@ -231,31 +231,31 @@ public final class BaoCaoTestHoTro {
         }
 
         @Override
-        public List<MatHang> searchItems(String keyword, Boolean hoatDong) {
+        public List<MatHang> findMatHang(String keyword, Boolean hoatDong) {
             return new ArrayList<>(cacPhanTuThanhVien.values());
         }
 
         @Override
-        public Optional<Kho> getKhoById(int id) {
+        public Optional<Kho> findKhoTheoId(int id) {
             return Optional.empty();
         }
 
         @Override
-        public List<TonKho> getAvailableBatches(int maKho, int maItem) {
+        public List<TonKho> getDanhSachLoConTon(int maKho, int maItem) {
             return cacLoThanhVien.values().stream()
                     .filter(b -> b.getMaKho() == maKho && b.getMaItem() == maItem)
                     .toList();
         }
 
         @Override
-        public List<TonKho> getBatchesByKho(int maKho) {
+        public List<TonKho> getDanhSachLoTheoKho(int maKho) {
             return cacLoThanhVien.values().stream()
                     .filter(b -> b.getMaKho() == maKho)
                     .toList();
         }
 
         @Override
-        public Optional<TonKho> getBatchById(int id) {
+        public Optional<TonKho> findLoTheoId(int id) {
             return Optional.ofNullable(cacLoThanhVien.get(id));
         }
 
@@ -272,48 +272,48 @@ public final class BaoCaoTestHoTro {
         public PhieuNhapKho savePhieuNhapKho(PhieuNhapKho phieuNhapKho) { return phieuNhapKho; }
 
         @Override
-        public Optional<PhieuNhapKho> getPhieuNhapKhoById(int id) { return Optional.empty(); }
+        public Optional<PhieuNhapKho> findPhieuNhapKhoTheoId(int id) { return Optional.empty(); }
 
         @Override
         public PhieuXuatKho savePhieuXuatKho(PhieuXuatKho phieuXuatKho) { return phieuXuatKho; }
 
         @Override
-        public Optional<PhieuXuatKho> getPhieuXuatKhoById(int id) { return Optional.empty(); }
+        public Optional<PhieuXuatKho> findPhieuXuatKhoTheoId(int id) { return Optional.empty(); }
 
         @Override
-        public DonDatHang savePurchaseOrder(DonDatHang donDatHang) { return donDatHang; }
+        public DonDatHang saveYeuCauMuaHang(DonDatHang donDatHang) { return donDatHang; }
 
         @Override
-        public Optional<DonDatHang> getPurchaseOrderById(int id) { return Optional.empty(); }
+        public Optional<DonDatHang> findYeuCauMuaHangTheoId(int id) { return Optional.empty(); }
 
         @Override
-        public KiemKe saveStocktake(KiemKe stocktake) { return stocktake; }
+        public KiemKe savePhieuKiemKe(KiemKe stocktake) { return stocktake; }
 
         @Override
-        public Optional<KiemKe> getStocktakeById(int id) { return Optional.empty(); }
+        public Optional<KiemKe> findPhieuKiemKeTheoId(int id) { return Optional.empty(); }
     }
 
-    public static class RecordingAuditWritePort implements KiemToanWriteConnection {
+    public static class RecordingAuditWritePort implements IKiemToanWriteRepository {
         public final List<HeThongKiemToanNhapLieu> heThongCacKiemToan = new ArrayList<>();
         public final List<YTeRecordKiemToanNhapLieu> benhAnCacKiemToan = new ArrayList<>();
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             heThongCacKiemToan.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             heThongCacKiemToan.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             benhAnCacKiemToan.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             benhAnCacKiemToan.add(entry);
         }
     }

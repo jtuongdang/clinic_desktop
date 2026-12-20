@@ -1,6 +1,6 @@
 package vn.clinicmanagement.application.reception;
 
-import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiRepository;
 import vn.clinicmanagement.application.reception.register.DangKyBienNhan;
 
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
@@ -11,14 +11,14 @@ import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.BaseEntity;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.GioiTinh;
@@ -666,7 +666,7 @@ class RegisterBenhNhanHandlerTest {
     @Test
     void missingPatientGrantIsDeniedAndAuditedWithoutFormOrPatientDetails() {
         Fixture duLieuKiemThu = new Fixture();
-        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("PATIENT"));
+        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("BENH_NHAN"));
         BenhNhan benhNhan = validPatient();
         benhNhan.setDienThoai("03 123.456-78");
         benhNhan.setNguoiLienHeDienThoai("+84 9.123-456 78");
@@ -691,7 +691,7 @@ class RegisterBenhNhanHandlerTest {
     @Test
     void denialAuditFailureCannotPermitRegistrationOrExposeAuditError() {
         Fixture duLieuKiemThu = new Fixture();
-        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("PATIENT"));
+        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("BENH_NHAN"));
         duLieuKiemThu.docLapKiemToanThatBai =
                 new IllegalStateException("synthetic audit failure containing " + TONG_HOP_CCCD);
 
@@ -706,7 +706,7 @@ class RegisterBenhNhanHandlerTest {
     @Test
     void existingPatientRequiresPatientUpdateGrant() {
         Fixture duLieuKiemThu = new Fixture();
-        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("PATIENT")
+        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("BENH_NHAN")
                 && grant.getHanhDong() == HanhDongQuyen.SUA);
         BenhNhan benhNhan = validPatient();
         benhNhan.setId(52);
@@ -725,7 +725,7 @@ class RegisterBenhNhanHandlerTest {
     @Test
     void visitRequiresReceptionCreateGrant() {
         Fixture duLieuKiemThu = new Fixture();
-        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("RECEPTION"));
+        duLieuKiemThu.cacQuyenCapThanhVien.removeIf(grant -> grant.getPhanHe().equals("TIEP_DON"));
 
         KetQua<DangKyBienNhan> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(command(validPatient(), validInsurance()));
 
@@ -1115,8 +1115,8 @@ class RegisterBenhNhanHandlerTest {
 
     private static Object defaultValue(String method) {
         return switch (method) {
-            case "getById", "getByIdInScope", "getLatestByPatientId", "getByCCCD", "getByCCCDInScope", "getByPhone" -> Optional.empty();
-            case "getAll", "search", "getByPatientId", "getActiveRooms" -> List.of();
+            case "findTheoId", "findTheoIdTrongPhamVi", "findBaoHiemMoiNhatTheoBenhNhan", "findTheoCCCD", "findTheoCCCDTrongPhamVi", "findTheoSoDienThoai" -> Optional.empty();
+            case "getTatCa", "findKiem", "getBaoHiemTheoBenhNhan", "getPhongDangHoatDong" -> List.of();
             default -> null;
         };
     }
@@ -1140,9 +1140,10 @@ class RegisterBenhNhanHandlerTest {
         private final TransactionProbe quanLyGiaoDichThanhVien = new TransactionProbe();
         private final RegisterBenhNhanHandler boXuLyThanhVien;
         private final List<MaTranPhanQuyen> cacQuyenCapThanhVien = new ArrayList<>(List.of(
-                grant("PATIENT", HanhDongQuyen.TAO),
-                grant("PATIENT", HanhDongQuyen.SUA),
-                grant("RECEPTION", HanhDongQuyen.TAO)));
+                grant("BENH_NHAN", HanhDongQuyen.TAO),
+                grant("BENH_NHAN", HanhDongQuyen.SUA),
+                grant("TIEP_DON", HanhDongQuyen.TAO),
+                grant("TIEP_DON", HanhDongQuyen.TIEP_DON_TOAN_CO_SO)));
         private PhongKham phongThanhVien = activeRoom();
         private RuntimeException dichVuThatBai;
         private DanhMucDichVu lamSangDichVu = defaultService();
@@ -1175,8 +1176,8 @@ class RegisterBenhNhanHandlerTest {
         private Fixture() {
             IBenhNhanRepository cacBenhNhan = proxy(IBenhNhanRepository.class, (method, args) -> {
                 return switch (method) {
-                    case "getByIdInScope" -> Optional.ofNullable(trungBenhNhan);
-                    case "add" -> {
+                    case "findTheoIdTrongPhamVi" -> Optional.ofNullable(trungBenhNhan);
+                    case "them" -> {
                         benhNhanCacThem.incrementAndGet();
                         if (dinhDanhXungDotBatGhi) throw new BenhNhanDinhDanhXungDotNgoaiLe();
                         BenhNhan benhNhan = (BenhNhan) args[0];
@@ -1188,7 +1189,7 @@ class RegisterBenhNhanHandlerTest {
                         quanLyGiaoDichThanhVien.stage("patient");
                         yield null;
                     }
-                    case "update" -> {
+                    case "capNhat" -> {
                         benhNhanCacCapNhat.incrementAndGet();
                         if (dinhDanhXungDotBatGhi) throw new BenhNhanDinhDanhXungDotNgoaiLe();
                         BenhNhan benhNhan = (BenhNhan) args[0];
@@ -1203,7 +1204,7 @@ class RegisterBenhNhanHandlerTest {
                 };
             });
             IBenhNhanCoSoRepository benhNhanCacCoSo = proxy(IBenhNhanCoSoRepository.class, (method, args) -> {
-                if (!method.equals("ensureActiveLink")) return defaultValue(method);
+                if (!method.equals("ensureLienKetConHieuLuc")) return defaultValue(method);
                 benhNhanCoSoCacLanGoi.incrementAndGet();
                 cacDoiSoBenhNhanCoSo.clear();
                 cacDoiSoBenhNhanCoSo.addAll(List.of(args));
@@ -1214,8 +1215,8 @@ class RegisterBenhNhanHandlerTest {
             });
             IBaoHiemRepository baoHiemCacThe = proxy(IBaoHiemRepository.class, (method, args) -> {
                 return switch (method) {
-                    case "getLatestByPatientId" -> Optional.ofNullable(hienTaiBaoHiemThanhVien);
-                    case "add" -> {
+                    case "findBaoHiemMoiNhatTheoBenhNhan" -> Optional.ofNullable(hienTaiBaoHiemThanhVien);
+                    case "them" -> {
                         baoHiemCacThem.incrementAndGet();
                         if (baoHiemThatBai != null) throw baoHiemThatBai;
                         BaoHiem the = (BaoHiem) args[0];
@@ -1224,7 +1225,7 @@ class RegisterBenhNhanHandlerTest {
                         quanLyGiaoDichThanhVien.stage("insurance");
                         yield null;
                     }
-                    case "update" -> {
+                    case "capNhat" -> {
                         baoHiemCacCapNhat.incrementAndGet();
                         if (baoHiemThatBai != null) throw baoHiemThatBai;
                         daCapNhatBaoHiemThanhVien = (BaoHiem) args[0];
@@ -1236,9 +1237,9 @@ class RegisterBenhNhanHandlerTest {
                 };
             });
             IPhongKhamRepository cacPhong = proxy(IPhongKhamRepository.class, (method, args) ->
-                    method.equals("getById") ? Optional.ofNullable(phongThanhVien) : defaultValue(method));
-            TiepDonHangDoiConnection hangDoi = proxy(TiepDonHangDoiConnection.class, (method, args) -> {
-                if (!method.equals("registerVisit")) return defaultValue(method);
+                    method.equals("findTheoId") ? Optional.ofNullable(phongThanhVien) : defaultValue(method));
+            ITiepDonHangDoiRepository hangDoi = proxy(ITiepDonHangDoiRepository.class, (method, args) -> {
+                if (!method.equals("dangKyLuotKham")) return defaultValue(method);
                 luotKhamCacLanGoiThanhVien.incrementAndGet();
                 cacDoiSoLuotKham.clear();
                 cacDoiSoLuotKham.addAll(java.util.Arrays.asList(args));
@@ -1247,19 +1248,19 @@ class RegisterBenhNhanHandlerTest {
                 return luotKhamThanhVien;
             });
             IChiDinhDichVuRepository dichVuKhoLuuTru = proxy(IChiDinhDichVuRepository.class, (method, args) -> {
-                if (method.equals("getDichVuById")) {
+                if (method.equals("findDichVuTheoId")) {
                     if (dichVuThatBai != null) throw dichVuThatBai;
                     return Optional.ofNullable(lamSangDichVu).filter(service -> service.getId() != null && service.getId().equals(args[0]));
                 }
                 return defaultValue(method);
             });
-            KiemToanWriteConnection kiemToan = proxy(KiemToanWriteConnection.class, (method, args) -> {
-                if (method.equals("appendIndependently")) {
+            IKiemToanWriteRepository kiemToan = proxy(IKiemToanWriteRepository.class, (method, args) -> {
+                if (method.equals("recordDocLap")) {
                     if (docLapKiemToanThatBai != null) throw docLapKiemToanThatBai;
                     docLapKiemToanCacBanGhi.add((HeThongKiemToanNhapLieu) args[0]);
                     return null;
                 }
-                if (!method.equals("appendInCurrentTransaction")) return null;
+                if (!method.equals("recordTrongGiaoDichHienTai")) return null;
                 HeThongKiemToanNhapLieu banGhi = (HeThongKiemToanNhapLieu) args[0];
                 if (banGhi.maHanhDong() == kiemToanThatBaiHanhDong && kiemToanThatBaiThanhVien != null) throw kiemToanThatBaiThanhVien;
                 kiemToanCacBanGhi.add(banGhi);
@@ -1277,17 +1278,17 @@ class RegisterBenhNhanHandlerTest {
             vaiTro.setId(NGUOI_THUC_HIEN.idVaiTro());
             vaiTro.setTenVaiTro(NGUOI_THUC_HIEN.maVaiTro());
             INhanVienRepository nhanVienKhoLuuTru = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
-                case "getById" -> Optional.of(nhanVien);
-                case "getAssignedRoles" -> List.of(vaiTro);
-                case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(
+                case "findTheoId" -> Optional.of(nhanVien);
+                case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+                case "getPhamViLamViecDaPhanCong" -> List.of(new NhanVienWorkPhamVi(
                         MA_CO_SO, "Synthetic facility", MA_KHOA, "Synthetic department"));
                 default -> defaultValue(method);
             });
             IHeThongRepository heThongKhoLuuTru = new IHeThongRepository() {
-                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return cacQuyenCapThanhVien; }
-                @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
+                @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) { return cacQuyenCapThanhVien; }
+                @Override public Optional<String> getGiaTriThamSoHeThong(String key) { return Optional.empty(); }
             };
-            HoatDongPhienConnection congHoatDongPhien = sessionId -> Optional.of(new HoatDongPhienConnection.ActiveSession(
+            ITraCuuPhienHoatDong congHoatDongPhien = sessionId -> Optional.of(new ITraCuuPhienHoatDong.ActiveSession(
                     sessionId, NGUOI_THUC_HIEN.idNhanVien(), NGUOI_THUC_HIEN.idVaiTro(), NGUOI_THUC_HIEN.maVaiTro(),
                     MA_CO_SO, MA_KHOA, true, true, true));
             return new PhanQuyenDichVu(congHoatDongPhien, nhanVienKhoLuuTru, heThongKhoLuuTru);
@@ -1305,7 +1306,7 @@ class RegisterBenhNhanHandlerTest {
         return capQuyen;
     }
 
-    private static final class TransactionProbe implements TransactionBoundary {
+    private static final class TransactionProbe implements ITransactionBoundary {
         private int cacLanGoiThanhVien;
         private int soLanThatBai;
         private final List<String> cacLanGhiChoXacNhan = new ArrayList<>();

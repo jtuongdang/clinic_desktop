@@ -1,8 +1,8 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.EmployeeDetail;
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.EmployeeRow;
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.ProfileExtra;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.EmployeeDetail;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.EmployeeRow;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.ProfileExtra;
 
 import javax.swing.*;
 import javax.swing.border.CompoundBorder;

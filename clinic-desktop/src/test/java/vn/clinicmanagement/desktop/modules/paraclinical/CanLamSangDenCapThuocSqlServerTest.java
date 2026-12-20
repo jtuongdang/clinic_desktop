@@ -1,8 +1,11 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
 
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.desktop.modules.paraclinical.support.XetNghiemDuLieuNguon;
 
@@ -22,7 +25,7 @@ import vn.clinicmanagement.application.cls.record.LuuKetQuaXetNghiemHandler;
 import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaCommand;
 import vn.clinicmanagement.application.cls.request.YeuCauDichVuCommand;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.SoLuongThucTe;
+import vn.clinicmanagement.application.inventory.interfaces.ITieuHaoDichVuRepository.SoLuongThucTe;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocCommand;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 import vn.clinicmanagement.application.prescription.approve.ApproveDonThuocCommand;
@@ -34,11 +37,10 @@ import vn.clinicmanagement.desktop.modules.billing.VienPhiCompositionRoot;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
 import vn.clinicmanagement.desktop.modules.pharmacy.NhaThuocCompositionRoot;
 import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;
-import vn.clinicmanagement.infrastructure.persistence.*;
-import vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository;
-import vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepository;
-import vn.clinicmanagement.infrastructure.persistence.service.XetNghiemRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.hoadon.HoaDonRepository;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.LuotKhamRepository;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.xetnghiem.XetNghiemRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
 
 import java.awt.GraphicsEnvironment;
 import java.math.BigDecimal;
@@ -127,12 +129,12 @@ class CanLamSangDenCapThuocSqlServerTest {
     void wireProductionHandlers() {
         var giaoDich = new JdbcGiaoDichQuanLy();
         var nguonKetNoi = new JdbcConnectionProvider(giaoDich);
-        var jdbcKiemToan = new JdbcKiemToanRepository(nguonKetNoi, SqlConnection::getConnection);
-        var phienKiemToan = new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        var jdbcKiemToan = new KiemToanWriteRepository(nguonKetNoi, SqlConnection::getConnection);
+        var phienKiemToan = new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
         vongDoiThanhVien = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(), new PhienHetGioChinhSach(
                 Duration.ofMinutes(15), Duration.ofHours(12)), DONG_HO, phienKiemToan, Runnable::run);
@@ -172,8 +174,8 @@ class CanLamSangDenCapThuocSqlServerTest {
         Visit luotKham = visit(coSoA, phongKhamA, null);
         int thuTu = order(luotKham, xetNghiemPhongA, signIn("DOCTOR", coSoA, phongKhamA)).valueOrThrow().idChiDinh();
         var xetNghiem = signIn("LAB_TECH", coSoA, xetNghiemA);
-        assertTrue(cacBenhPham.markSampleCollected(luotKham.id(), barcode(thuTu), thuTu, xetNghiem));
-        assertTrue(cacBenhPham.markExecuting(luotKham.id(), barcode(thuTu), thuTu, xetNghiem));
+        assertTrue(cacBenhPham.markDaLayMau(luotKham.id(), barcode(thuTu), thuTu, xetNghiem));
+        assertTrue(cacBenhPham.markDangXetNghiem(luotKham.id(), barcode(thuTu), thuTu, xetNghiem));
         var saiKhoa = signIn("LAB_TECH", coSoA, phongKhamA);
         var deniedDept = cls.recordResult().handle(draft(thuTu, saiKhoa));
         var saiCoSo = signIn("LAB_TECH", coSoBThanhVien, phongKhamB);
@@ -192,7 +194,7 @@ class CanLamSangDenCapThuocSqlServerTest {
         Visit luotKham = visit(coSoA, phongKhamA, null);
         int thuTu = order(luotKham, xetNghiemPhongA, signIn("DOCTOR", coSoA, phongKhamA)).valueOrThrow().idChiDinh();
         var xetNghiem = signIn("LAB_TECH", coSoA, xetNghiemA);
-        assertFalse(cacBenhPham.releaseApprovedResult(luotKham.id(), barcode(thuTu), thuTu, xetNghiem));
+        assertFalse(cacBenhPham.releaseKetQuaDaDuyet(luotKham.id(), barcode(thuTu), thuTu, xetNghiem));
         assertEquals("DA_CHI_DINH", status(thuTu));
     }
 
@@ -208,20 +210,20 @@ class CanLamSangDenCapThuocSqlServerTest {
         assertEquals(barcode, barcode(khacKhoa2));
 
         var cungCoSoSaiKhoa = signIn("LAB_TECH", coSoA, phongKhamA);
-        assertFalse(cacBenhPham.markSampleCollected(luotKham.id(), barcode, dauTien, cungCoSoSaiKhoa));
+        assertFalse(cacBenhPham.markDaLayMau(luotKham.id(), barcode, dauTien, cungCoSoSaiKhoa));
         var khacCoSo = signIn("LAB_TECH", coSoBThanhVien, phongKhamB);
-        assertFalse(cacBenhPham.markSampleCollected(luotKham.id(), barcode, dauTien, khacCoSo));
+        assertFalse(cacBenhPham.markDaLayMau(luotKham.id(), barcode, dauTien, khacCoSo));
         var xetNghiem = signIn("LAB_TECH", coSoA, xetNghiemA);
-        assertFalse(cacBenhPham.markSampleCollected(luotKham.id(), "QA-khong-khop", dauTien, xetNghiem));
-        assertTrue(cacBenhPham.markSampleCollected(luotKham.id(), barcode, dauTien, xetNghiem));
-        assertFalse(cacBenhPham.markSampleCollected(luotKham.id(), barcode, dauTien, xetNghiem));
+        assertFalse(cacBenhPham.markDaLayMau(luotKham.id(), "QA-khong-khop", dauTien, xetNghiem));
+        assertTrue(cacBenhPham.markDaLayMau(luotKham.id(), barcode, dauTien, xetNghiem));
+        assertFalse(cacBenhPham.markDaLayMau(luotKham.id(), barcode, dauTien, xetNghiem));
         assertEquals("DA_LAY_MAU", status(dauTien));
         assertEquals("DA_LAY_MAU", status(thuHai));
         assertEquals("DA_CHI_DINH", status(khacKhoa2));
-        assertTrue(cacBenhPham.markExecuting(luotKham.id(), barcode, dauTien, xetNghiem));
+        assertTrue(cacBenhPham.markDangXetNghiem(luotKham.id(), barcode, dauTien, xetNghiem));
         assertEquals("DANG_THUC_HIEN", status(thuHai));
         assertEquals("DA_CHI_DINH", status(khacKhoa2));
-        var cacChiDinh = cacBenhPham.loadCollectedForLab(xetNghiem, LocalDate.now().minusDays(2), LocalDate.now().plusDays(2), 0);
+        var cacChiDinh = cacBenhPham.getMauDaThuChoXetNghiem(xetNghiem, LocalDate.now().minusDays(2), LocalDate.now().plusDays(2), 0);
         var nhom = cacChiDinh.stream().filter(row -> row.idLuotKham() == luotKham.id()).findFirst().orElseThrow();
         assertEquals(List.of(dauTien, thuHai), nhom.xetNghiem().stream().map(row -> row.idChiDinh()).sorted().toList());
     }
@@ -251,8 +253,8 @@ class CanLamSangDenCapThuocSqlServerTest {
         int maChiDinh = order(luotKham, xetNghiemPhongA, signIn("DOCTOR", coSoA, phongKhamA)).valueOrThrow().idChiDinh();
         var xetNghiem = signIn("LAB_TECH", coSoA, xetNghiemA);
         String barcode = barcode(maChiDinh);
-        assertTrue(cacBenhPham.markSampleCollected(luotKham.id(), barcode, maChiDinh, xetNghiem));
-        assertTrue(cacBenhPham.markExecuting(luotKham.id(), barcode, maChiDinh, xetNghiem));
+        assertTrue(cacBenhPham.markDaLayMau(luotKham.id(), barcode, maChiDinh, xetNghiem));
+        assertTrue(cacBenhPham.markDangXetNghiem(luotKham.id(), barcode, maChiDinh, xetNghiem));
         try (var c = SqlConnection.getConnection()) {
             var truoc = amount(c, "SELECT soLuongTon FROM TonKho WHERE id=?", vatTuLo);
             var thucTe = List.of(new SoLuongThucTe(vatTuThanhVien, tuTrucThanhVien, BigDecimal.valueOf(99)));
@@ -285,9 +287,9 @@ class CanLamSangDenCapThuocSqlServerTest {
 
         var xetNghiem = signIn("LAB_TECH", coSoA, xetNghiemA);
         String barcode = barcode(thuTu);
-        assertTrue(cacBenhPham.markSampleCollected(luotKham.id(), barcode, thuTu, xetNghiem));
+        assertTrue(cacBenhPham.markDaLayMau(luotKham.id(), barcode, thuTu, xetNghiem));
         assertEquals("DA_LAY_MAU", status(thuTu));
-        assertTrue(cacBenhPham.markExecuting(luotKham.id(), barcode, thuTu, xetNghiem));
+        assertTrue(cacBenhPham.markDangXetNghiem(luotKham.id(), barcode, thuTu, xetNghiem));
         assertEquals("DANG_THUC_HIEN", status(thuTu));
         var cacPhanTu = Map.of(thuTu, List.of(resultLine()));
         var thaoTacCacKhoa = new HashMap<Integer, UUID>();
@@ -302,15 +304,15 @@ class CanLamSangDenCapThuocSqlServerTest {
             assertEquals("CHO_CLS", text(c, "SELECT trangThai FROM LuotKham WHERE id=?", luotKham.id()));
             assertEquals(0, id(c, "SELECT COUNT(*) FROM ChiDinhDichVu WHERE id=? AND thoiGianTraKetQua IS NOT NULL", thuTu));
         }
-        assertTrue(cacBenhPham.releaseApprovedResult(luotKham.id(), barcode, thuTu, xetNghiem));
-        assertFalse(cacBenhPham.releaseApprovedResult(luotKham.id(), barcode, thuTu, xetNghiem));
-        assertTrue(cacBenhPham.unapproveToExecuting(luotKham.id(), barcode, thuTu, xetNghiem));
+        assertTrue(cacBenhPham.releaseKetQuaDaDuyet(luotKham.id(), barcode, thuTu, xetNghiem));
+        assertFalse(cacBenhPham.releaseKetQuaDaDuyet(luotKham.id(), barcode, thuTu, xetNghiem));
+        assertTrue(cacBenhPham.reopenVeDangXetNghiem(luotKham.id(), barcode, thuTu, xetNghiem));
         assertEquals("DANG_THUC_HIEN", status(thuTu));
         var reapproved = LuuKetQuaXetNghiemHandler.saveBatch(cls.recordResult(), cacPhanTu, Map.of(), "Kết luận QA đã chỉnh",
                 xetNghiem, true, Map.of(thuTu, List.of(new SoLuongThucTe(vatTuThanhVien, tuTrucThanhVien, BigDecimal.valueOf(2)))),
                 new HashMap<>());
         assertEquals(1, reapproved.soBanDaLuu(), () -> reapproved.thongBao().toString());
-        assertTrue(cacBenhPham.releaseApprovedResult(luotKham.id(), barcode, thuTu, xetNghiem));
+        assertTrue(cacBenhPham.releaseKetQuaDaDuyet(luotKham.id(), barcode, thuTu, xetNghiem));
         assertEquals("DA_CO_KET_QUA", status(thuTu));
         try (var c = SqlConnection.getConnection()) {
             assertEquals("DANG_KHAM", text(c, "SELECT trangThai FROM LuotKham WHERE id=?", luotKham.id()));

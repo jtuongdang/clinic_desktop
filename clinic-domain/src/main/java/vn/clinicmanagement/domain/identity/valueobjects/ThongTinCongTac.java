@@ -11,11 +11,11 @@ public record ThongTinCongTac(
         LocalDate ngayNghiViec,
         String lyDoNghiViec
 ) implements Serializable {
-    public boolean daNghiViec() {
+    public boolean isDaNghiViec() {
         return ngayNghiViec != null;
     }
 
-    public boolean coChungChiHanhNghe() {
+    public boolean hasChungChiHanhNghe() {
         return chungChiHanhNghe != null && !chungChiHanhNghe.isBlank();
     }
 }

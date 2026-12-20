@@ -126,7 +126,7 @@ public final class ThongTinThuocBieuMau extends JPanel {
     // Lấy các giá trị
     public Map<String,String> collectValues(){
         Map<String,String> ketQua=new LinkedHashMap<>(banGocCacGiaTri);cacTruongThanhVien.forEach((key,cmpNhaThuocThongTinThuocNhapLieu2)->{
-            if(!ThuocCauHinhHoTro.supports(key,cacVatTuThanhVien)||cacVatTuThanhVien&&"nhomDichVu".equals(key))return;
+            if(!DieuKhienTruongCauHinhThuoc.supports(key,cacVatTuThanhVien)||cacVatTuThanhVien&&"nhomDichVu".equals(key))return;
             String giaTri=cmpNhaThuocThongTinThuocNhapLieu2 instanceof JTextField txtNhaThuocThongTinThuocVanBan3?txtNhaThuocThongTinThuocVanBan3.getText():cmpNhaThuocThongTinThuocNhapLieu2 instanceof JComboBox<?> cboNhaThuocThongTinThuocLuaChon?Objects.toString(cboNhaThuocThongTinThuocLuaChon.isEditable()?cboNhaThuocThongTinThuocLuaChon.getEditor().getItem():cboNhaThuocThongTinThuocLuaChon.getSelectedItem(),""):cmpNhaThuocThongTinThuocNhapLieu2 instanceof JCheckBox chkNhaThuocThongTinThuocTuyChon2?Boolean.toString(chkNhaThuocThongTinThuocTuyChon2.isSelected()):"";ketQua.put(key,giaTri.trim());
         });
         if(cacVatTuThanhVien)ketQua.put("loaiItem",chinhSuaMaMatHang==null
@@ -151,9 +151,9 @@ public final class ThongTinThuocBieuMau extends JPanel {
     }
     private void updateControls(){
         boolean coTheGhi=luuHanhDong!=null&&docDuoc&&!dangLuu;
-        cacTruongThanhVien.forEach((key,cmpNhaThuocThongTinThuocNhapLieu)->ThuocCauHinhHoTro.apply(cmpNhaThuocThongTinThuocNhapLieu,key,coTheGhi,cacVatTuThanhVien));
+        cacTruongThanhVien.forEach((key,cmpNhaThuocThongTinThuocNhapLieu)->DieuKhienTruongCauHinhThuoc.apply(cmpNhaThuocThongTinThuocNhapLieu,key,coTheGhi,cacVatTuThanhVien));
         if(cacVatTuThanhVien&&chinhSuaMaMatHang!=null){
-            var cmpNhaThuocThongTinThuocLoai=cacTruongThanhVien.get("nhomDichVu");ThuocCauHinhHoTro.apply(cmpNhaThuocThongTinThuocLoai,"nhomDichVu",false,true);cmpNhaThuocThongTinThuocLoai.setToolTipText("Loại danh mục của mặt hàng đã tạo được giữ nguyên.");
+            var cmpNhaThuocThongTinThuocLoai=cacTruongThanhVien.get("nhomDichVu");DieuKhienTruongCauHinhThuoc.apply(cmpNhaThuocThongTinThuocLoai,"nhomDichVu",false,true);cmpNhaThuocThongTinThuocLoai.setToolTipText("Loại danh mục của mặt hàng đã tạo được giữ nguyên.");
         }
         if(btnNhaThuocThongTinThuocMaDatLai!=null)btnNhaThuocThongTinThuocMaDatLai.setEnabled(coTheGhi);
         btnNhaThuocThongTinThuocLuu2.setEnabled(coTheGhi);

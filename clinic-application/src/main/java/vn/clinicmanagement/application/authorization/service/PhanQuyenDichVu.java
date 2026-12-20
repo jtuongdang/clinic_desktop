@@ -4,12 +4,13 @@ import vn.clinicmanagement.application.authorization.model.DaDuyetVaiTroMa;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh.ReasonCode;
 
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+import vn.clinicmanagement.domain.common.enums.MaPhanHeQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
@@ -28,12 +29,12 @@ import java.util.UUID;
  * Cổng ứng dụng mặc định từ chối, dùng để kiểm tra vai trò, phân công, phạm vi và ma trận quyền.
  */
 public final class PhanQuyenDichVu {
-    private final HoatDongPhienConnection congHoatDongPhienThanhVien;
+    private final ITraCuuPhienHoatDong congHoatDongPhienThanhVien;
     private final INhanVienRepository nhanVienKhoLuuTruThanhVien;
     private final IHeThongRepository heThongKhoLuuTruThanhVien;
 
     /** Khởi tạo bộ kiểm tra bằng nguồn phiên nhân viên và ma trận quyền */
-    public PhanQuyenDichVu(HoatDongPhienConnection activeSessionPort,
+    public PhanQuyenDichVu(ITraCuuPhienHoatDong activeSessionPort,
                                 INhanVienRepository employeeRepository,
                                 IHeThongRepository systemRepository) {
         this.congHoatDongPhienThanhVien = Objects.requireNonNull(activeSessionPort);
@@ -43,64 +44,88 @@ public final class PhanQuyenDichVu {
 
     /** Đánh giá quyền theo phiên vai trò phân hệ hành động và phạm vi */
     public PhanQuyenQuyetDinh evaluate(PhanQuyenYeuCau request) {
+        return evaluate(request, false).quyetDinh();
+    }
+
+    /** Trả về phạm vi được cấp để handler áp dụng vào truy vấn hoặc bản ghi đích. */
+    public Optional<PhamViDuLieu> getPhamViDuLieu(PhanQuyenNguCanh context, String phanHe, HanhDongQuyen hanhDong) {
+        if (context == null) return Optional.empty();
+        var ketQua = evaluate(new PhanQuyenYeuCau(context, phanHe, hanhDong, context.idCoSo(), context.idKhoa()), true);
+        return Optional.ofNullable(ketQua.phamVi());
+    }
+
+    private record QuyenVaPhamVi(PhanQuyenQuyetDinh quyetDinh, PhamViDuLieu phamVi) {
+        static QuyenVaPhamVi tuChoi(ReasonCode lyDo) {
+            return new QuyenVaPhamVi(PhanQuyenQuyetDinh.deny(lyDo), null);
+        }
+    }
+
+    private QuyenVaPhamVi evaluate(PhanQuyenYeuCau request, boolean handlerApDungPhamVi) {
         // INVALID_REQUEST yêu cầu thiếu hoặc có dữ liệu không hợp lệ
-        if (request == null) return PhanQuyenQuyetDinh.deny(ReasonCode.INVALID_REQUEST);
+        if (request == null) return QuyenVaPhamVi.tuChoi(ReasonCode.INVALID_REQUEST);
         PhanQuyenNguCanh nguCanh = request.nguCanh();
         if (nguCanh == null || !nguCanh.isValid()) {
             // INVALID_CONTEXT thông tin phiên hoặc người dùng không hợp lệ
-            return PhanQuyenQuyetDinh.deny(ReasonCode.INVALID_CONTEXT);
+            return QuyenVaPhamVi.tuChoi(ReasonCode.INVALID_CONTEXT);
         }
         if (!DaDuyetVaiTroMa.isAllowed(nguCanh.maVaiTro())) {
             // ROLE_INVALID mã vai trò không được hệ thống chấp nhận
-            return PhanQuyenQuyetDinh.deny(ReasonCode.ROLE_INVALID);
+            return QuyenVaPhamVi.tuChoi(ReasonCode.ROLE_INVALID);
         }
         if (request.hanhDong() == null || request.idCoSoDichDen() <= 0 || request.idKhoaDichDen() <= 0) {
             // INVALID_REQUEST thiếu hành động hoặc phạm vi đích không hợp lệ
-            return PhanQuyenQuyetDinh.deny(ReasonCode.INVALID_REQUEST);
+            return QuyenVaPhamVi.tuChoi(ReasonCode.INVALID_REQUEST);
         }
-        if (request.hanhDong() == HanhDongQuyen.AUDIT_READ) {
-            // AUDIT_READ_DENIED quyền đọc kiểm toán được xử lý ở luồng riêng
-            return PhanQuyenQuyetDinh.deny(ReasonCode.AUDIT_READ_DENIED);
-        }
-        String phanHe = chuanHoaMaQuyen(request.maPhanHe());
+        String phanHe = MaPhanHeQuyen.chuanHoa(request.maPhanHe());
+        if (!request.hanhDong().apDungCho(phanHe)) return QuyenVaPhamVi.tuChoi(ReasonCode.MODULE_INVALID);
         // MODULE_INVALID mã phân hệ trống hoặc không hợp lệ
-        if (phanHe == null) return PhanQuyenQuyetDinh.deny(ReasonCode.MODULE_INVALID);
+        if (!MaPhanHeQuyen.isMaChuan(phanHe)) return QuyenVaPhamVi.tuChoi(ReasonCode.MODULE_INVALID);
         if (request.idCoSoDichDen() != nguCanh.idCoSo()
-                || request.idKhoaDichDen() != nguCanh.idKhoa()) {
+                || (request.idKhoaDichDen() != nguCanh.idKhoa() && !sameCode(nguCanh.maVaiTro(), "ADMIN"))) {
             // TARGET_MISMATCH cơ sở hoặc khoa đích khác với phiên hiện tại
-            return PhanQuyenQuyetDinh.deny(ReasonCode.TARGET_MISMATCH);
+            return QuyenVaPhamVi.tuChoi(ReasonCode.TARGET_MISMATCH);
         }
 
         try {
-            var phanCong = kiemTraPhanCongDangHoatDong(nguCanh);
+            var phanCong = checkPhanCongDangHoatDong(nguCanh);
             // Trả lại kết quả từ chối nếu phiên hoặc phân công không hợp lệ
-            if (!phanCong.duocPhep()) return phanCong;
+            if (!phanCong.duocPhep()) return new QuyenVaPhamVi(phanCong, null);
 
-            List<MaTranPhanQuyen> maTran = heThongKhoLuuTruThanhVien.getMatrixByRoleId(nguCanh.idVaiTro());
+            List<MaTranPhanQuyen> maTran = heThongKhoLuuTruThanhVien.getMaTranQuyenTheoVaiTro(nguCanh.idVaiTro());
             // DEPENDENCY_FAILURE không lấy được ma trận quyền
-            if (maTran == null) return PhanQuyenQuyetDinh.deny(ReasonCode.DEPENDENCY_FAILURE);
+            if (maTran == null) return QuyenVaPhamVi.tuChoi(ReasonCode.DEPENDENCY_FAILURE);
             List<MaTranPhanQuyen> matches = maTran.stream().filter(permission -> permission != null
                     && !permission.isDeleted()
                     && permission.getMaVaiTro() == nguCanh.idVaiTro()
                     && request.hanhDong() == permission.getHanhDong()
-                    && phanHe.equals(chuanHoaMaQuyen(permission.getPhanHe()))).toList();
+                    && phanHe.equals(MaPhanHeQuyen.chuanHoa(permission.getPhanHe()))).toList();
             // PERMISSION_MISSING vai trò chưa được cấp quyền này
-            if (matches.isEmpty()) return PhanQuyenQuyetDinh.deny(ReasonCode.PERMISSION_MISSING);
+            if (matches.isEmpty()) return QuyenVaPhamVi.tuChoi(ReasonCode.PERMISSION_MISSING);
             // PERMISSION_AMBIGUOUS có nhiều quyền trùng nhau
-            if (matches.size() != 1) return PhanQuyenQuyetDinh.deny(ReasonCode.PERMISSION_AMBIGUOUS);
+            if (matches.size() != 1) return QuyenVaPhamVi.tuChoi(ReasonCode.PERMISSION_AMBIGUOUS);
             MaTranPhanQuyen capQuyen = matches.get(0);
             // PERMISSION_DENIED quyền bị tắt hoặc phạm vi chưa được hỗ trợ
-            if (!capQuyen.isDuocPhep()) return PhanQuyenQuyetDinh.deny(ReasonCode.PERMISSION_DENIED);
-            if (capQuyen.getPhamViDuLieu() != PhamViDuLieu.KHOA_PHONG) {
-                return PhanQuyenQuyetDinh.deny(ReasonCode.PERMISSION_DENIED);
+            if (!capQuyen.isDuocPhep()) return QuyenVaPhamVi.tuChoi(ReasonCode.PERMISSION_DENIED);
+            boolean adminToanCoSo = sameCode(nguCanh.maVaiTro(), "ADMIN");
+            var phamVi = adminToanCoSo ? PhamViDuLieu.CO_SO : capQuyen.getPhamViDuLieu();
+            if (adminToanCoSo) {
+                return new QuyenVaPhamVi(PhanQuyenQuyetDinh.allow(), phamVi);
+            }
+            if (phamVi == PhamViDuLieu.KHOA_PHONG && !request.hanhDong().hoTroPhamVi(phanHe, phamVi))
+                return QuyenVaPhamVi.tuChoi(ReasonCode.PERMISSION_DENIED);
+            if (phamVi != PhamViDuLieu.KHOA_PHONG
+                    && !((handlerApDungPhamVi || (phamVi == PhamViDuLieu.CO_SO
+                    && java.util.Set.of("TRANG_CHU", "DANH_MUC", "HE_THONG", "NHAN_SU", "TIEP_DON", "BENH_NHAN").contains(phanHe)))
+                    && request.hanhDong().hoTroPhamVi(phanHe, phamVi))) {
+                return QuyenVaPhamVi.tuChoi(ReasonCode.PERMISSION_DENIED);
             }
             // ALLOWED yêu cầu thỏa mãn mọi điều kiện phân quyền
-            return PhanQuyenQuyetDinh.allow();
+            return new QuyenVaPhamVi(PhanQuyenQuyetDinh.allow(), phamVi);
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
                     "AUTHORIZATION_EVALUATE", "DEPENDENCY_FAILURE", UUID.randomUUID().toString(), ex);
             // DEPENDENCY_FAILURE có lỗi khi kiểm tra phiên hoặc quyền
-            return PhanQuyenQuyetDinh.deny(ReasonCode.DEPENDENCY_FAILURE);
+            return QuyenVaPhamVi.tuChoi(ReasonCode.DEPENDENCY_FAILURE);
         }
     }
 
@@ -116,7 +141,7 @@ public final class PhanQuyenDichVu {
         }
         try {
             // Trả kết quả kiểm tra phiên và phân công
-            return kiemTraPhanCongDangHoatDong(context);
+            return checkPhanCongDangHoatDong(context);
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
                     "AUTHORIZATION_EVALUATE", "DEPENDENCY_FAILURE", UUID.randomUUID().toString(), ex);
@@ -126,13 +151,13 @@ public final class PhanQuyenDichVu {
     }
 
     /** Kiểm tra phiên còn hiệu lực và nhân viên được gán đúng vai trò cùng phạm vi */
-    private PhanQuyenQuyetDinh kiemTraPhanCongDangHoatDong(PhanQuyenNguCanh context) {
-        Optional<HoatDongPhienConnection.ActiveSession> ketQuaPhien = congHoatDongPhienThanhVien.timPhienDangHoatDong(context.idPhien());
+    private PhanQuyenQuyetDinh checkPhanCongDangHoatDong(PhanQuyenNguCanh context) {
+        Optional<ITraCuuPhienHoatDong.ActiveSession> ketQuaPhien = congHoatDongPhienThanhVien.findPhienDangHoatDong(context.idPhien());
         if (ketQuaPhien == null || ketQuaPhien.isEmpty()) {
             // SESSION_INVALID phiên không tồn tại hoặc không còn hoạt động
             return PhanQuyenQuyetDinh.deny(ReasonCode.SESSION_INVALID);
         }
-        HoatDongPhienConnection.ActiveSession phien = ketQuaPhien.get();
+        ITraCuuPhienHoatDong.ActiveSession phien = ketQuaPhien.get();
         if (!phien.dangHoatDong() || !phien.daMoKhoa() || !phien.chuaHetHan()
                 || !Objects.equals(phien.idPhien(), context.idPhien())
                 || phien.idNhanVien() != context.idNhanVien()
@@ -144,7 +169,7 @@ public final class PhanQuyenDichVu {
             return PhanQuyenQuyetDinh.deny(ReasonCode.SESSION_INVALID);
         }
 
-        Optional<NhanVien> ketQuaNhanVien = nhanVienKhoLuuTruThanhVien.getById(context.idNhanVien());
+        Optional<NhanVien> ketQuaNhanVien = nhanVienKhoLuuTruThanhVien.findTheoId(context.idNhanVien());
         if (ketQuaNhanVien == null || ketQuaNhanVien.isEmpty()) {
             // EMPLOYEE_INVALID không tìm thấy nhân viên trong hệ thống
             return PhanQuyenQuyetDinh.deny(ReasonCode.EMPLOYEE_INVALID);
@@ -156,7 +181,7 @@ public final class PhanQuyenDichVu {
             return PhanQuyenQuyetDinh.deny(ReasonCode.EMPLOYEE_INVALID);
         }
 
-        List<VaiTro> cacVaiTro = nhanVienKhoLuuTruThanhVien.getAssignedRoles(context.idNhanVien());
+        List<VaiTro> cacVaiTro = nhanVienKhoLuuTruThanhVien.getVaiTroDaPhanCong(context.idNhanVien());
         // DEPENDENCY_FAILURE không đọc được vai trò đã phân công
         if (cacVaiTro == null) return PhanQuyenQuyetDinh.deny(ReasonCode.DEPENDENCY_FAILURE);
         long vaiTroCacKetQuaKhop = cacVaiTro.stream().filter(role -> role != null && !role.isDeleted()
@@ -165,7 +190,7 @@ public final class PhanQuyenDichVu {
         // ROLE_INVALID vai trò trong phiên không khớp phân công hiện tại
         if (vaiTroCacKetQuaKhop != 1) return PhanQuyenQuyetDinh.deny(ReasonCode.ROLE_INVALID);
 
-        List<NhanVienWorkPhamVi> cacPhamVi = nhanVienKhoLuuTruThanhVien.getAssignedWorkScopes(context.idNhanVien());
+        List<NhanVienWorkPhamVi> cacPhamVi = nhanVienKhoLuuTruThanhVien.getPhamViLamViecDaPhanCong(context.idNhanVien());
         // DEPENDENCY_FAILURE không đọc được phạm vi đã phân công
         if (cacPhamVi == null) return PhanQuyenQuyetDinh.deny(ReasonCode.DEPENDENCY_FAILURE);
         long phamViCacKetQuaKhop = cacPhamVi.stream().filter(scope -> scope != null
@@ -178,15 +203,15 @@ public final class PhanQuyenDichVu {
     }
 
     /** Chuẩn hóa mã bằng cách bỏ khoảng trắng và chuyển thành chữ hoa */
-    private static String chuanHoaMaQuyen(String value) {
+    private static String normalizeMaQuyen(String value) {
         // Trả null nếu mã không có giá trị
         return value == null || value.isBlank() ? null : value.trim().toUpperCase(Locale.ROOT);
     }
 
     /** So sánh hai mã sau khi đã chuẩn hóa */
     private static boolean sameCode(String left, String right) {
-        String daChuanHoaTrai = chuanHoaMaQuyen(left);
-        String daChuanHoaPhai = chuanHoaMaQuyen(right);
+        String daChuanHoaTrai = normalizeMaQuyen(left);
+        String daChuanHoaPhai = normalizeMaQuyen(right);
         // Trả true khi hai mã đều hợp lệ và giống nhau
         return daChuanHoaTrai != null && daChuanHoaTrai.equals(daChuanHoaPhai);
     }

@@ -1,11 +1,16 @@
 package vn.clinicmanagement.application.attendance.adjust;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+
 import vn.clinicmanagement.application.attendance.audit.ChamCongKiemToanNhapLieu;
-import vn.clinicmanagement.application.attendance.ports.ChamCongRepository;
-import vn.clinicmanagement.application.attendance.audit.ChamCongKiemToanWriteConnection;
+import vn.clinicmanagement.domain.attendance.repository.IChamCongRepository;
+import vn.clinicmanagement.application.attendance.interfaces.IChamCongKiemToanWriter;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChamCong;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDieuChinhChamCong;
@@ -19,7 +24,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -28,25 +33,31 @@ import java.util.Set;
  * Xử lý lệnh điều chỉnh chấm công từ Quản trị viên (ADMIN hoặc HR_ADMIN).
  * Ghi nhận nhật ký kiểm toán ATTENDANCE_ADJUSTED vào AuditWritePort.
  */
-public final class AdjustChamCongHandler implements CommandHandler<AdjustChamCongCommand, AdjustChamCongBienNhan> {
+public final class AdjustChamCongHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<AdjustChamCongCommand, AdjustChamCongBienNhan> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "HR_ADMIN");
 
-    private final ChamCongRepository khoLuuTruThanhVien;
-    private final ChamCongKiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IChamCongRepository khoLuuTruThanhVien;
+    private final IChamCongKiemToanWriter congGhiKiemToanThanhVien;
 
-    public AdjustChamCongHandler(ChamCongRepository repository, ChamCongKiemToanWriteConnection auditWritePort) {
+    public AdjustChamCongHandler(IChamCongRepository repository, IChamCongKiemToanWriter auditWritePort) {
         this.khoLuuTruThanhVien = Objects.requireNonNull(repository, "repository");
         this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }
 
-    public AdjustChamCongHandler(ChamCongRepository repository, vn.clinicmanagement.application.audit.write.KiemToanWriteConnection systemAuditPort) {
-        this(repository, new ChamCongKiemToanWriteConnection() {
-            @Override
-            public void ghiNhatKyChamCong(ChamCongKiemToanNhapLieu entry) {
-                // Adapter cho system audit port nếu được truyền vào
-            }
-        });
+    public AdjustChamCongHandler(IChamCongRepository repository, IKiemToanWriteRepository systemAuditPort) {
+        this(repository, systemAuditWriter(systemAuditPort));
+    }
+
+    private static IChamCongKiemToanWriter systemAuditWriter(
+            IKiemToanWriteRepository audit) {
+        Objects.requireNonNull(audit, "systemAuditPort");
+        return entry -> audit.recordDocLap(new vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu(
+                entry.idNhanVienTacDong(), null, null, null, null,
+                vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.ATTENDANCE_ADJUSTED,
+                vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.ATTENDANCE,
+                entry.idChamCong(),
+                vn.clinicmanagement.application.audit.model.KiemToanKetQua.SUCCESS,
+                null, entry.mocThoiGian(), null, java.util.UUID.randomUUID()));
     }
 
     @Override
@@ -57,7 +68,7 @@ public final class AdjustChamCongHandler implements CommandHandler<AdjustChamCon
 
         // Phân quyền: Chỉ ADMIN hoặc HR_ADMIN
         PhanQuyenNguCanh auth = command.nguCanhPhanQuyen();
-        if (auth == null || !isRoleAllowed(auth.maVaiTro())) {
+        if (phamViDuLieu(auth, "NHAN_SU", HanhDongQuyen.QUAN_LY_CHAM_CONG).isEmpty()) {
             return KetQua.failure("AUTHORIZATION_DENIED", "Chỉ ADMIN hoặc HR_ADMIN mới có quyền điều chỉnh chấm công.");
         }
 
@@ -70,15 +81,18 @@ public final class AdjustChamCongHandler implements CommandHandler<AdjustChamCon
         }
 
         // Tìm bản ghi chấm công
-        Optional<ChamCong> attOpt = khoLuuTruThanhVien.layBanGhiChamCongTheoMa(command.idChamCong());
+        Optional<ChamCong> attOpt = khoLuuTruThanhVien.getBanGhiChamCongTheoMa(command.idChamCong());
         if (attOpt.isEmpty()) {
             return KetQua.failure("ATTENDANCE_NOT_FOUND", "Không tìm thấy bản ghi chấm công: " + command.idChamCong());
         }
         ChamCong chamCong = attOpt.get();
 
         // Tìm thông tin ca trực để tính lại đi muộn / về sớm nếu có
-        Optional<LichLamViec> lichLamViecTuyChon = khoLuuTruThanhVien.layLichLamViecTheoMa(chamCong.getMaLichLamViec());
-        CaTruc caTruc = lichLamViecTuyChon.flatMap(s -> khoLuuTruThanhVien.layCaTrucTheoMa(s.getMaCaTruc())).orElse(null);
+        Optional<LichLamViec> lichLamViecTuyChon = khoLuuTruThanhVien.getLichLamViecTheoMa(chamCong.getMaLichLamViec());
+        if (lichLamViecTuyChon.filter(lich -> !lich.isDeleted() && lich.getMaCoSo() == auth.idCoSo()).isEmpty()) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Bản ghi chấm công ngoài phạm vi cơ sở.");
+        }
+        CaTruc caTruc = lichLamViecTuyChon.flatMap(s -> khoLuuTruThanhVien.getCaTrucTheoMa(s.getMaCaTruc())).orElse(null);
 
         LocalDateTime caTrucBatDau = null;
         LocalDateTime caTrucKetThuc = null;
@@ -157,13 +171,13 @@ public final class AdjustChamCongHandler implements CommandHandler<AdjustChamCon
         dieuChinh.setGioCheckOutDeXuat(command.gioRaMoi());
         dieuChinh.setLyDo(command.lyDo().trim());
         dieuChinh.setTrangThai(TrangThaiDieuChinhChamCong.DA_DUYET);
-        khoLuuTruThanhVien.luuDieuChinhChamCong(dieuChinh);
+        khoLuuTruThanhVien.saveDieuChinhChamCong(dieuChinh);
 
         // 7. Lưu bản ghi chấm công cập nhật
-        ChamCong daLuu = khoLuuTruThanhVien.luuBanGhiChamCong(chamCong);
+        ChamCong daLuu = khoLuuTruThanhVien.saveBanGhiChamCong(chamCong);
 
         // 8. Ghi nhật ký kiểm toán ATTENDANCE_ADJUSTED vào AuditWritePort
-        congGhiKiemToanThanhVien.ghiNhatKyChamCong("ATTENDANCE_ADJUSTED", auth.idNhanVien(), daLuu.getId(), command.lyDo().trim());
+        congGhiKiemToanThanhVien.recordNhatKyChamCong("ATTENDANCE_ADJUSTED", auth.idNhanVien(), daLuu.getId(), command.lyDo().trim());
 
         AdjustChamCongBienNhan phieuThu = new AdjustChamCongBienNhan(
                 daLuu.getId(),
@@ -181,7 +195,4 @@ public final class AdjustChamCongHandler implements CommandHandler<AdjustChamCon
         return KetQua.success(phieuThu);
     }
 
-    private boolean isRoleAllowed(String roleCode) {
-        return HandlerQuyenHoTro.isRoleAllowed(roleCode, DUOC_PHEP_CAC_VAI_TRO);
-    }
 }

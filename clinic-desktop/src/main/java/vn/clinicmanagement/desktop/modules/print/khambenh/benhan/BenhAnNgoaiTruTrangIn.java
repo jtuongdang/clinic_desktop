@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.print.khambenh.benhan;
 
-import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler.RecordData;
+import vn.clinicmanagement.application.reports.interfaces.IDocBenhAnDienTu.RecordData;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 
 import javax.swing.JComponent;

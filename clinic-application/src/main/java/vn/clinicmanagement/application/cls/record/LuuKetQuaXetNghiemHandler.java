@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.cls.record;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.SoLuongThucTe;
+import vn.clinicmanagement.application.inventory.interfaces.ITieuHaoDichVuRepository.SoLuongThucTe;
 
 import java.util.ArrayList;
 import java.util.List;

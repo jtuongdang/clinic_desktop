@@ -1,6 +1,9 @@
 package vn.clinicmanagement.application.cls.request;
 
-import vn.clinicmanagement.application.cls.ports.PhamViGhiCls;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
+import vn.clinicmanagement.application.cls.interfaces.IKiemTraPhamViGhiCanLamSang;
 import vn.clinicmanagement.application.cls.sync.ClsLuotKhamTrangThaiDongBo;
 import vn.clinicmanagement.application.billing.sync.ClsVienPhiDongBo;
 
@@ -9,12 +12,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -33,20 +36,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class YeuCauDichVuHandler implements CommandHandler<YeuCauDichVuCommand, YeuCauDichVuBienNhan> {
+public final class YeuCauDichVuHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<YeuCauDichVuCommand, YeuCauDichVuBienNhan> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("DOCTOR", "ADMIN");
 
     private final IChiDinhDichVuRepository dichVuKhoLuuTruThanhVien;
     private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
     private final ClsVienPhiDongBo vienPhiThanhVien;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
-    private final PhamViGhiCls phamViGhi;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
+    private final IKiemTraPhamViGhiCanLamSang phamViGhi;
 
     public YeuCauDichVuHandler(
             IChiDinhDichVuRepository serviceRepository,
-            KiemToanWriteConnection auditWritePort) {
+            IKiemToanWriteRepository auditWritePort) {
         this(serviceRepository, ClsLuotKhamTrangThaiDongBo.RONG_LUOT_KHAM_KHO_LUU_TRU,
                 ClsLuotKhamTrangThaiDongBo.TRUC_TIEP_QUAN_LY_GIAO_DICH, auditWritePort);
     }
@@ -54,27 +56,27 @@ public final class YeuCauDichVuHandler implements CommandHandler<YeuCauDichVuCom
     public YeuCauDichVuHandler(
             IChiDinhDichVuRepository serviceRepository,
             ILuotKhamRepository visitRepository,
-            KiemToanWriteConnection auditWritePort) {
+            IKiemToanWriteRepository auditWritePort) {
         this(serviceRepository, visitRepository, ClsLuotKhamTrangThaiDongBo.TRUC_TIEP_QUAN_LY_GIAO_DICH, auditWritePort);
     }
 
     public YeuCauDichVuHandler(
             IChiDinhDichVuRepository serviceRepository,
             ILuotKhamRepository visitRepository,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection auditWritePort) {
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository auditWritePort) {
         this(serviceRepository, visitRepository, transactions, auditWritePort, null);
     }
 
     public YeuCauDichVuHandler(IChiDinhDichVuRepository serviceRepository,
-            ILuotKhamRepository visitRepository, TransactionBoundary transactions,
-            KiemToanWriteConnection auditWritePort, ClsVienPhiDongBo billing) {
+            ILuotKhamRepository visitRepository, ITransactionBoundary transactions,
+            IKiemToanWriteRepository auditWritePort, ClsVienPhiDongBo billing) {
         this(serviceRepository, visitRepository, transactions, auditWritePort, billing, null);
     }
 
     public YeuCauDichVuHandler(IChiDinhDichVuRepository serviceRepository,
-            ILuotKhamRepository visitRepository, TransactionBoundary transactions,
-            KiemToanWriteConnection auditWritePort, ClsVienPhiDongBo billing, PhamViGhiCls phamViGhi) {
+            ILuotKhamRepository visitRepository, ITransactionBoundary transactions,
+            IKiemToanWriteRepository auditWritePort, ClsVienPhiDongBo billing, IKiemTraPhamViGhiCanLamSang phamViGhi) {
         this.vienPhiThanhVien = billing;
         this.dichVuKhoLuuTruThanhVien = Objects.requireNonNull(serviceRepository, "serviceRepository");
         this.luotKhamKhoLuuTruThanhVien2 = visitRepository != null ? visitRepository : ClsLuotKhamTrangThaiDongBo.RONG_LUOT_KHAM_KHO_LUU_TRU;
@@ -108,12 +110,12 @@ public final class YeuCauDichVuHandler implements CommandHandler<YeuCauDichVuCom
         }
 
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            if (phamViGhi != null && !phamViGhi.coQuyenChiDinhDichVu(nguCanh, command.idLuotKham(), command.idPhong())) {
+            if (phamViGhi != null && !phamViGhi.hasQuyenChiDinhDichVu(nguCanh, command.idLuotKham(), command.idPhong())) {
                 emitDeniedAudit(nguCanh, command.nguCanhTacNhanKiemToan(), "Quyền không được phép chỉ định dịch vụ.");
-                return KetQua.failure("AUTH_ACCESS_DENIED", "Không được ghi chỉ định hoặc kết quả ngoài cơ sở/khoa của phiên.");
+                return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền chỉ định dịch vụ cho lượt khám hoặc phòng đã chọn.");
             }
 
-            Optional<LuotKham> luotKhamTuyChon = luotKhamKhoLuuTruThanhVien2.getById(command.idLuotKham());
+            Optional<LuotKham> luotKhamTuyChon = luotKhamKhoLuuTruThanhVien2.findTheoId(command.idLuotKham());
             if (luotKhamTuyChon.isEmpty()) {
                 return KetQua.failure("VISIT_NOT_FOUND", "Không tìm thấy lượt khám.");
             }
@@ -125,7 +127,7 @@ public final class YeuCauDichVuHandler implements CommandHandler<YeuCauDichVuCom
                 return KetQua.failure("EMR_LOCKED", "Bệnh án đã khóa, không thể chỉ định thêm dịch vụ.");
             }
 
-            Optional<DanhMucDichVu> dichVuTuyChon = dichVuKhoLuuTruThanhVien.getDichVuById(command.idDichVu());
+            Optional<DanhMucDichVu> dichVuTuyChon = dichVuKhoLuuTruThanhVien.findDichVuTheoId(command.idDichVu());
             if (dichVuTuyChon.isEmpty()) {
                 return KetQua.failure("SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ kỹ thuật trong danh mục.");
             }
@@ -145,10 +147,10 @@ public final class YeuCauDichVuHandler implements CommandHandler<YeuCauDichVuCom
             chiDinh.setThoiGianChiDinh(LocalDateTime.now());
             chiDinh.setCreatedBy(nguCanh.idNhanVien());
 
-            dichVuKhoLuuTruThanhVien.save(chiDinh);
+            dichVuKhoLuuTruThanhVien.saveChiDinh(chiDinh);
             if (vienPhiThanhVien != null) {
                 boolean luotKhamCoBhyt = luotKham.getDoiTuongKham() == vn.clinicmanagement.domain.common.enums.DoiTuongKham.BHYT;
-                var charged = vienPhiThanhVien.themKhoanThuDichVu(chiDinh, dichVu.getTenDichVu(), dichVu.getGiaBHYT(),
+                var charged = vienPhiThanhVien.addKhoanThuDichVu(chiDinh, dichVu.getTenDichVu(), dichVu.getGiaBHYT(),
                         luotKhamCoBhyt, 0, nguCanh.idNhanVien(), nguCanh.idCoSo());
                 if (charged.isFailure()) {
                     var loi = charged.getError().orElseThrow();
@@ -176,16 +178,14 @@ public final class YeuCauDichVuHandler implements CommandHandler<YeuCauDichVuCom
         });
     }
 
-    private boolean isAuthorized(PhanQuyenNguCanh context) {
-        return HandlerQuyenHoTro.hasAnyRole(context, DUOC_PHEP_CAC_VAI_TRO);
-    }
+    private boolean isAuthorized(PhanQuyenNguCanh context) { return phamViDuLieu(context, "CAN_LAM_SANG", HanhDongQuyen.TAO).filter(scope -> scope != vn.clinicmanagement.domain.common.enums.PhamViDuLieu.PHAN_CONG || phamViGhi != null).isPresent(); }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, String reason) {
-        HandlerKiemToanHoTro.appendDenied(congGhiKiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        GhiNhatKyKiemToan.appendDenied(congGhiKiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int orderId) {
-        HandlerKiemToanHoTro.appendSuccess(congGhiKiemToanThanhVien, context, actor,
+        GhiNhatKyKiemToan.appendSuccess(congGhiKiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.SERVICE_ORDERED, KiemToanTaiNguyenLoai.SERVICE_ORDER, orderId);
     }
 }

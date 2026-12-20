@@ -1,6 +1,6 @@
 package vn.clinicmanagement.application.attendance;
 
-import vn.clinicmanagement.application.attendance.ports.ChamCongRepository;
+import vn.clinicmanagement.domain.attendance.repository.IChamCongRepository;
 
 import vn.clinicmanagement.domain.attendance.CaTruc;
 import vn.clinicmanagement.domain.attendance.ChamCong;
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Triển khai in-memory giả lập kho lưu trữ phục vụ 100% kiểm thử cách ly không chạm CSDL.
  */
-public class InBoNhoChamCongRepository implements ChamCongRepository {
+public class InBoNhoChamCongRepository implements IChamCongRepository {
 
     public final Map<Integer, LichLamViec> cacLichLamViecThanhVien = new ConcurrentHashMap<>();
     public final Map<Integer, CaTruc> cacCaTruc = new ConcurrentHashMap<>();
@@ -31,12 +31,12 @@ public class InBoNhoChamCongRepository implements ChamCongRepository {
     private final AtomicInteger dieuChinhIdBoDem = new AtomicInteger(400);
 
     @Override
-    public Optional<LichLamViec> getScheduleById(int scheduleId) {
+    public Optional<LichLamViec> getLichLamViecTheoMa(int scheduleId) {
         return Optional.ofNullable(cacLichLamViecThanhVien.get(scheduleId));
     }
 
     @Override
-    public List<LichLamViec> getSchedulesByEmployeeAndDateRange(int employeeId, LocalDate fromDate, LocalDate toDate) {
+    public List<LichLamViec> getLichLamViecCuaNhanVienTheoKhoangNgay(int employeeId, LocalDate fromDate, LocalDate toDate) {
         List<LichLamViec> ketQua = new ArrayList<>();
         for (LichLamViec s : cacLichLamViecThanhVien.values()) {
             if (s.getMaNhanVien() == employeeId && s.getNgayLamViec() != null) {
@@ -49,7 +49,7 @@ public class InBoNhoChamCongRepository implements ChamCongRepository {
     }
 
     @Override
-    public void saveSchedule(LichLamViec schedule) {
+    public void saveLichLamViec(LichLamViec schedule) {
         if (schedule.getId() == null || schedule.getId() <= 0) {
             schedule.setId(lichLamViecIdBoDem.incrementAndGet());
         }
@@ -57,12 +57,12 @@ public class InBoNhoChamCongRepository implements ChamCongRepository {
     }
 
     @Override
-    public Optional<CaTruc> getShiftById(int shiftId) {
+    public Optional<CaTruc> getCaTrucTheoMa(int shiftId) {
         return Optional.ofNullable(cacCaTruc.get(shiftId));
     }
 
     @Override
-    public void saveShift(CaTruc shift) {
+    public void saveCaTruc(CaTruc shift) {
         if (shift.getId() == null || shift.getId() <= 0) {
             shift.setId(caTrucIdBoDem.incrementAndGet());
         }
@@ -70,19 +70,19 @@ public class InBoNhoChamCongRepository implements ChamCongRepository {
     }
 
     @Override
-    public Optional<ChamCong> getAttendanceById(int attendanceId) {
+    public Optional<ChamCong> getBanGhiChamCongTheoMa(int attendanceId) {
         return Optional.ofNullable(cacLuotChamCongThanhVien.get(attendanceId));
     }
 
     @Override
-    public Optional<ChamCong> getAttendanceByScheduleId(int scheduleId) {
+    public Optional<ChamCong> getBanGhiChamCongTheoLichLamViec(int scheduleId) {
         return cacLuotChamCongThanhVien.values().stream()
                 .filter(a -> a.getMaLichLamViec() == scheduleId)
                 .findFirst();
     }
 
     @Override
-    public List<ChamCong> getAttendanceByEmployeeAndDateRange(int employeeId, LocalDate fromDate, LocalDate toDate) {
+    public List<ChamCong> getChamCongCuaNhanVienTheoKhoangNgay(int employeeId, LocalDate fromDate, LocalDate toDate) {
         List<ChamCong> ketQua = new ArrayList<>();
         for (ChamCong a : cacLuotChamCongThanhVien.values()) {
             LichLamViec sch = cacLichLamViecThanhVien.get(a.getMaLichLamViec());
@@ -96,7 +96,7 @@ public class InBoNhoChamCongRepository implements ChamCongRepository {
     }
 
     @Override
-    public ChamCong saveAttendance(ChamCong attendance) {
+    public ChamCong saveBanGhiChamCong(ChamCong attendance) {
         if (attendance.getId() == null || attendance.getId() <= 0) {
             attendance.setId(chamCongIdBoDem.incrementAndGet());
         }
@@ -105,7 +105,7 @@ public class InBoNhoChamCongRepository implements ChamCongRepository {
     }
 
     @Override
-    public void saveAdjustment(DieuChinhChamCong adjustment) {
+    public void saveDieuChinhChamCong(DieuChinhChamCong adjustment) {
         if (adjustment.getId() == null || adjustment.getId() <= 0) {
             adjustment.setId(dieuChinhIdBoDem.incrementAndGet());
         }
@@ -113,7 +113,7 @@ public class InBoNhoChamCongRepository implements ChamCongRepository {
     }
 
     @Override
-    public List<DieuChinhChamCong> getAdjustmentsByAttendanceId(int attendanceId) {
+    public List<DieuChinhChamCong> getDieuChinhTheoBanGhiChamCong(int attendanceId) {
         List<DieuChinhChamCong> ketQua = new ArrayList<>();
         for (DieuChinhChamCong d : cacDieuChinhThanhVien.values()) {
             if (d.getMaChamCong() == attendanceId) {

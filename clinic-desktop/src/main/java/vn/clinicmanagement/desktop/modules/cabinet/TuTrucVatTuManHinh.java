@@ -1,5 +1,8 @@
 package vn.clinicmanagement.desktop.modules.cabinet;
 
+import vn.clinicmanagement.application.inventory.interfaces.ITieuHaoDichVuRepository;
+
+import vn.clinicmanagement.application.cabinet.handler.TuTrucVatTuHandler;
 import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
 import vn.clinicmanagement.desktop.modules.cabinet.dialogs.TuTrucVatTuTrongKhoHopThoai;
 import vn.clinicmanagement.desktop.modules.cabinet.dialogs.TuTrucBaoCaoSoTonHopThoai;
@@ -11,10 +14,12 @@ import vn.clinicmanagement.desktop.modules.cabinet.components.TuTrucThanhCongCu;
 import vn.clinicmanagement.desktop.modules.cabinet.nhapbu.ChonKhoNhapBuTuTrucHopThoai;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.desktop.modules.print.inventory.tutruc.PhieuNhapBuCoSoTuTrucInHopThoai;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.*;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.Bang;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.*;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository.Bang;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
@@ -42,7 +47,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
     public static final String[] CAC_COT={"", "Trạng Thái Phiếu", "Ngày Tạo", "Ngày Y Lệnh", "Mã Phiếu", "Mã Phiếu TH",
             "Loại Phiếu", "Đối Tượng BN", "Khoa Lập Phiếu", "Nơi Lập Phiếu"};
     private static final DateTimeFormatter NGAY_THANH_VIEN2=DateTimeFormatter.ofPattern("dd/MM/yyyy"), THOI_GIAN=DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    private final TuTrucConnection duLieuThanhVien;
+    private final ITuTrucRepository duLieuThanhVien;
     final TuTrucThanhCongCu cmpTuTrucVatTuCongCu=new TuTrucThanhCongCu();
     final JComboBox<KhoaTuTruc> cmpTuTrucVatTuKhoa=new JComboBox<>();
     final JComboBox<Kho> cmpTuTrucVatTuTuTruc=new JComboBox<>();
@@ -80,9 +85,9 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
     public TuTrucVatTuManHinh(PhienVongDoiDichVu lifecycle) {
         this(TuTrucCompositionRoot.createProduction(lifecycle));
     }
-    public TuTrucVatTuManHinh(TuTrucConnection data) { this(data, 5000); }
+    public TuTrucVatTuManHinh(ITuTrucRepository data) { this(data, 5000); }
 
-    TuTrucVatTuManHinh(TuTrucConnection data, int labPollIntervalMs) {
+    TuTrucVatTuManHinh(ITuTrucRepository data, int labPollIntervalMs) {
         super("cabinet", TIEU_DE,"🗄");
         this.duLieuThanhVien=Objects.requireNonNull(data);
         xetNghiemTieuHaoBoDemGio = new javax.swing.Timer(labPollIntervalMs, e -> pollLabConsumption());
@@ -165,9 +170,9 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
         splTuTrucVatTuCot=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,pnlTuTrucVatTuTrai,pnlTuTrucVatTuPhai);splTuTrucVatTuCot.setBorder(null);
         splTuTrucVatTuCot.setDividerSize(3);splTuTrucVatTuCot.setContinuousLayout(true);splTuTrucVatTuCot.setResizeWeight(.18);splTuTrucVatTuCot.setDividerLocation(250);
         add(splTuTrucVatTuCot,BorderLayout.CENTER);
-        cmpTuTrucVatTuKhoa.addActionListener(e->{if(!dangDoiCacKhoa){loaiDaChon="";xoaTuTrucVatTuChiTietPhieu();taiTuTrucVatTuDanhSachTuTrucTheoKhoa();}});
-        cmpTuTrucVatTuTuTruc.addActionListener(e->{if(!dangDoiCacTuTruc){loaiDaChon="";xoaTuTrucVatTuChiTietPhieu();resetLabConsumption();taiTuTrucVatTuDanhSachPhieu();}});
-        cmpTuTrucVatTuCongCu.btnTuTrucChinhTimKiem.addActionListener(e->taiTuTrucVatTuDanhSachPhieu());cmpTuTrucVatTuCongCu.txtTuTrucChinhMa.addActionListener(e->taiTuTrucVatTuDanhSachPhieu());
+        cmpTuTrucVatTuKhoa.addActionListener(e->{if(!dangDoiCacKhoa){loaiDaChon="";deleteTuTrucVatTuChiTietPhieu();loadTuTrucVatTuDanhSachTuTrucTheoKhoa();}});
+        cmpTuTrucVatTuTuTruc.addActionListener(e->{if(!dangDoiCacTuTruc){loaiDaChon="";deleteTuTrucVatTuChiTietPhieu();resetLabConsumption();loadTuTrucVatTuDanhSachPhieu();}});
+        cmpTuTrucVatTuCongCu.btnTuTrucChinhTimKiem.addActionListener(e->loadTuTrucVatTuDanhSachPhieu());cmpTuTrucVatTuCongCu.txtTuTrucChinhMa.addActionListener(e->loadTuTrucVatTuDanhSachPhieu());
         cmpTuTrucVatTuCongCu.txtTuTrucChinhMa.getDocument().addDocumentListener(listener(this::locTuTrucVatTuTheoBoLoc));
         txtTuTrucVatTuTimKiem.getDocument().addDocumentListener(listener(this::locTuTrucVatTuTheoBoLoc));
         wireMenus();updateTree();
@@ -179,53 +184,61 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
     /** Tải lại danh sách khoa có tủ trực nếu có quyền, sau đó tải tủ trực và phiếu tương ứng. */
     @Override public void refreshData(){
         var nguCanh=KhamBenhPhienNguCanh.current();
-        if(nguCanh==null){xoaTuTrucVatTuDuLieuDangHienThi();message("Vui lòng đăng nhập để xem tủ trực.");return;}
-        int khoaTheHe=++khoaTheHeThanhVien; int cuKhoa=selectedDepartmentId()>0?selectedDepartmentId():nguCanh.idKhoa(); int cuTuTruc=selectedCabinetId();
-        xoaTuTrucVatTuDuLieuDangHienThi();
+        if(nguCanh==null){deleteTuTrucVatTuDuLieuDangHienThi();message("Vui lòng đăng nhập để xem tủ trực.");return;}
+        int khoaTheHe=++khoaTheHeThanhVien;
+        boolean xemToanCoSo=PhanQuyenDesktop.coQuyenToanCoSo(nguCanh,"KHO",HanhDongQuyen.XEM);
+        int cuKhoa=selectedDepartmentId()>0?selectedDepartmentId():xemToanCoSo?0:nguCanh.idKhoa();
+        int cuTuTruc=selectedCabinetId();
+        deleteTuTrucVatTuDuLieuDangHienThi();
         String phien=nguCanh.idPhien().toString();
-        async(()->duLieuThanhVien.layDanhSachKhoaCoTuTruc(nguCanh),deptItems->{
+        async(()->new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachKhoaCoTuTruc(nguCanh),deptItems->{
             if(khoaTheHe!=khoaTheHeThanhVien||!current(phien))return;
             dangDoiCacKhoa=true;
             cmpTuTrucVatTuKhoa.removeAllItems();
             if(deptItems!=null&&!deptItems.isEmpty()){
+                if(xemToanCoSo) cmpTuTrucVatTuKhoa.addItem(new KhoaTuTruc(0,"Tất cả khoa",true));
                 deptItems.forEach(cmpTuTrucVatTuKhoa::addItem);
-                deptItems.stream().filter(d->d.id()==cuKhoa).findFirst().ifPresent(cmpTuTrucVatTuKhoa::setSelectedItem);
+                if(cuKhoa>0) deptItems.stream().filter(d->d.id()==cuKhoa).findFirst().ifPresent(cmpTuTrucVatTuKhoa::setSelectedItem);
+                else if(xemToanCoSo) cmpTuTrucVatTuKhoa.setSelectedIndex(0);
                 cmpTuTrucVatTuKhoa.setVisible(true);
             }else{
                 cmpTuTrucVatTuKhoa.setVisible(false);
             }
             dangDoiCacKhoa=false;
-            taiTuTrucVatTuDanhSachTuTruc(nguCanh,selectedDepartmentId(),cuTuTruc);
+            loadTuTrucVatTuDanhSachTuTruc(nguCanh,selectedDepartmentId(),cuTuTruc);
         },error->{
             if(khoaTheHe==khoaTheHeThanhVien&&current(phien)){
                 dangDoiCacKhoa=true;cmpTuTrucVatTuKhoa.removeAllItems();cmpTuTrucVatTuKhoa.setVisible(false);dangDoiCacKhoa=false;
-                taiTuTrucVatTuDanhSachTuTruc(nguCanh,0,cuTuTruc);
+                loadTuTrucVatTuDanhSachTuTruc(nguCanh,0,cuTuTruc);
             }
         });
     }
     /** Tải lại danh sách tủ trực khi người dùng chuyển khoa trên thanh chọn khoa. */
-    private void taiTuTrucVatTuDanhSachTuTrucTheoKhoa(){
+    private void loadTuTrucVatTuDanhSachTuTrucTheoKhoa(){
         var nguCanh=KhamBenhPhienNguCanh.current();
-        if(nguCanh==null){xoaTuTrucVatTuDuLieuDangHienThi();return;}
-        xoaTuTrucVatTuDuLieuDangHienThi();
-        taiTuTrucVatTuDanhSachTuTruc(nguCanh,selectedDepartmentId(),0);
+        if(nguCanh==null){deleteTuTrucVatTuDuLieuDangHienThi();return;}
+        deleteTuTrucVatTuDuLieuDangHienThi();
+        loadTuTrucVatTuDanhSachTuTruc(nguCanh,selectedDepartmentId(),0);
     }
     /** Tải danh sách tủ trực theo khoa được chọn hoặc theo khoa mặc định của phiên đăng nhập. */
-    private void taiTuTrucVatTuDanhSachTuTruc(vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh context,int deptId,int oldCab){
+    private void loadTuTrucVatTuDanhSachTuTruc(vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh context,int deptId,int oldCab){
         int theHe=++tuTrucTheHe;
         String phien=context.idPhien().toString();
-        async(()->deptId>0?duLieuThanhVien.layDanhSachTuTruc(context,deptId):duLieuThanhVien.layDanhSachTuTruc(context),items->{
+        async(()->deptId>=0?new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachTuTruc(context,deptId):new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachTuTruc(context),items->{
             if(theHe!=tuTrucTheHe||!current(phien))return;
-            dangDoiCacTuTruc=true; cmpTuTrucVatTuTuTruc.removeAllItems();items.forEach(cmpTuTrucVatTuTuTruc::addItem);
-            items.stream().filter(k->k.id()==oldCab).findFirst().ifPresent(cmpTuTrucVatTuTuTruc::setSelectedItem);dangDoiCacTuTruc=false;
-            if(items.isEmpty()){xoaTuTrucVatTuDuLieuDangHienThi();message("Cơ sở hiện tại chưa có tủ trực đang hoạt động.");}
-            else taiTuTrucVatTuDanhSachPhieu();
-        },error->{if(theHe==tuTrucTheHe&&current(phien)){dangDoiCacTuTruc=true;cmpTuTrucVatTuTuTruc.removeAllItems();dangDoiCacTuTruc=false;xoaTuTrucVatTuDuLieuDangHienThi();message("Không tải được danh sách tủ trực. Chọn Menu → Làm mới để thử lại.");}});
+            dangDoiCacTuTruc=true;
+            cmpTuTrucVatTuTuTruc.removeAllItems();
+            items.forEach(cmpTuTrucVatTuTuTruc::addItem);
+            items.stream().filter(k->k.id()==oldCab).findFirst().ifPresent(cmpTuTrucVatTuTuTruc::setSelectedItem);
+            dangDoiCacTuTruc=false;
+            if(items.isEmpty()){deleteTuTrucVatTuDuLieuDangHienThi();message("Cơ sở hiện tại chưa có tủ trực đang hoạt động.");}
+            else loadTuTrucVatTuDanhSachPhieu();
+        },error->{if(theHe==tuTrucTheHe&&current(phien)){dangDoiCacTuTruc=true;cmpTuTrucVatTuTuTruc.removeAllItems();dangDoiCacTuTruc=false;deleteTuTrucVatTuDuLieuDangHienThi();message("Không tải được danh sách tủ trực. Chọn Menu → Làm mới để thử lại.");}});
     }
     /** Tải danh sách phiếu tủ trực theo khoảng thời gian và tủ trực đang chọn. */
-    private void taiTuTrucVatTuDanhSachPhieu(){taiTuTrucVatTuDanhSachPhieu("");}
+    private void loadTuTrucVatTuDanhSachPhieu(){loadTuTrucVatTuDanhSachPhieu("");}
     // Tải các phiếu
-    private void taiTuTrucVatTuDanhSachPhieu(String successMessage){
+    private void loadTuTrucVatTuDanhSachPhieu(String successMessage){
         int theHe=++phieuTheHeThanhVien;var nguCanh=KhamBenhPhienNguCanh.current();int tuTruc=selectedCabinetId();int deptId=selectedDepartmentId();
         dangTaiCacPhieu = false;
         if(nguCanh==null||tuTruc<=0){cacPhieuThanhVien=List.of();locTuTrucVatTuTheoBoLoc();return;}
@@ -245,8 +258,8 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
         }});
     }
     private List<Phieu> fetchTickets(PhanQuyenNguCanh context, int department, int cabinet, LocalDateTime[] range) {
-        return department > 0 ? duLieuThanhVien.layDanhSachPhieuTuTruc(context, department, cabinet, range[0], range[1])
-                : duLieuThanhVien.layDanhSachPhieuTuTruc(context, cabinet, range[0], range[1]);
+        return department > 0 ? new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachPhieuTuTruc(context, department, cabinet, range[0], range[1])
+                : new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachPhieuTuTruc(context, cabinet, range[0], range[1]);
     }
 
     private record LabConsumptionUpdate(Set<Long> observed, List<HaoPhiXetNghiem> added, List<Phieu> refreshedTickets) {}
@@ -264,7 +277,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
         var khoang = hoatDongPhieuKhoang;
         dangThamDoXetNghiem = true;
         async(() -> {
-            var ganDay = duLieuThanhVien.layTieuHaoXetNghiemDaGhiSoGanDay(nguCanh, khoa2, tuTruc);
+            var ganDay = new TuTrucVatTuHandler(duLieuThanhVien).getTieuHaoXetNghiemDaGhiSoGanDay(nguCanh, khoa2, tuTruc);
             Set<Long> observed = new HashSet<>();
             for (var thongBao : ganDay) observed.add(thongBao.id());
             var daThem = daQuanSatTruoc == null ? List.<HaoPhiXetNghiem>of()
@@ -306,7 +319,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
         lblTuTrucVatTuXetNghiemTieuHaoThongBao.setText("");
     }
     /** Xóa danh sách phiếu và chi tiết đang hiển thị trên màn hình. */
-    private void xoaTuTrucVatTuDuLieuDangHienThi(){++phieuTheHeThanhVien;resetLabConsumption();xoaTuTrucVatTuChiTietPhieu();cacPhieuThanhVien=List.of();locTuTrucVatTuTheoBoLoc();}
+    private void deleteTuTrucVatTuDuLieuDangHienThi(){++phieuTheHeThanhVien;resetLabConsumption();deleteTuTrucVatTuChiTietPhieu();cacPhieuThanhVien=List.of();locTuTrucVatTuTheoBoLoc();}
 
     /** Lọc danh sách phiếu theo loại phiếu, mã phiếu và từ khóa tìm kiếm nhanh. */
     private void locTuTrucVatTuTheoBoLoc(){locTuTrucVatTuTheoBoLoc(null);}
@@ -363,13 +376,13 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
                 return this;
             }
         });
-        tblTuTrucVatTuNgay.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(e.getClickCount()==2&&SwingUtilities.isLeftMouseButton(e))moTuTrucVatTuChiTietPhieu();}});
+        tblTuTrucVatTuNgay.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(e.getClickCount()==2&&SwingUtilities.isLeftMouseButton(e))openTuTrucVatTuChiTietPhieu();}});
         tblTuTrucVatTuNgay.getInputMap().put(KeyStroke.getKeyStroke("ENTER"),"details");
-        tblTuTrucVatTuNgay.getActionMap().put("details",new AbstractAction(){public void actionPerformed(ActionEvent e){moTuTrucVatTuChiTietPhieu();}});
+        tblTuTrucVatTuNgay.getActionMap().put("details",new AbstractAction(){public void actionPerformed(ActionEvent e){openTuTrucVatTuChiTietPhieu();}});
     }
     // Kết nối menus
     private void wireMenus(){
-        JPopupMenu pumTuTrucVatTuTrinhDon3=new JPopupMenu();item(pumTuTrucVatTuTrinhDon3,"Làm mới",this::refreshData);item(pumTuTrucVatTuTrinhDon3,"Phân khoa/phòng quản lý tủ",this::manageCabinetDepartments);item(pumTuTrucVatTuTrinhDon3,"Xử lý tiêu hao đang chờ",this::processPendingConsumption);item(pumTuTrucVatTuTrinhDon3,"Xuất danh sách CSV",this::xuatTuTrucVatTuDanhSachPhieu);item(pumTuTrucVatTuTrinhDon3,"Đóng chi tiết",this::xoaTuTrucVatTuChiTietPhieu);popup(cmpTuTrucVatTuCongCu.btnTuTrucChinhTrinhDon,pumTuTrucVatTuTrinhDon3);
+        JPopupMenu pumTuTrucVatTuTrinhDon3=new JPopupMenu();item(pumTuTrucVatTuTrinhDon3,"Làm mới",this::refreshData);item(pumTuTrucVatTuTrinhDon3,"Phân khoa/phòng quản lý tủ",this::manageCabinetDepartments);item(pumTuTrucVatTuTrinhDon3,"Xử lý tiêu hao đang chờ",this::processPendingConsumption);item(pumTuTrucVatTuTrinhDon3,"Xuất danh sách CSV",this::issueTuTrucVatTuDanhSachPhieu);item(pumTuTrucVatTuTrinhDon3,"Đóng chi tiết",this::deleteTuTrucVatTuChiTietPhieu);popup(cmpTuTrucVatTuCongCu.btnTuTrucChinhTrinhDon,pumTuTrucVatTuTrinhDon3);
         JPopupMenu pumTuTrucVatTuBaoCao=new TuTrucBaoCaoMenu(title->{
             if(GraphicsEnvironment.isHeadless() || baoCaoTuyChonMo)return;
             baoCaoTuyChonMo = true;
@@ -402,9 +415,9 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
         });
         popup(cmpTuTrucVatTuCongCu.btnTuTrucChinhBaoCao,pumTuTrucVatTuBaoCao);
         JPopupMenu pumTuTrucVatTuDanhSach=new JPopupMenu();
-        item(pumTuTrucVatTuDanhSach,"Danh sách vật tư trong kho",this::moTuTrucVatTuHopThoaiTonKho);
+        item(pumTuTrucVatTuDanhSach,"Danh sách vật tư trong kho",this::openTuTrucVatTuHopThoaiTonKho);
         popup(cmpTuTrucVatTuCongCu.btnTuTrucChinhDanhSach,pumTuTrucVatTuDanhSach);
-        cmpTuTrucVatTuCongCu.setOnCreateTicketListener(this::taoTuTrucVatTuPhieuTheoDanhSachDaChon);
+        cmpTuTrucVatTuCongCu.setOnCreateTicketListener(this::createTuTrucVatTuPhieuTheoDanhSachDaChon);
         cmpTuTrucVatTuCongCu.getCreateTicketMenu().addPopupMenuListener(new PopupMenuListener(){
             // Hiển thị menu bật lên menu will become hiển thị
             public void popupMenuWillBecomeVisible(PopupMenuEvent e){
@@ -422,7 +435,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
         var nguCanh=KhamBenhPhienNguCanh.current();int tuTruc=selectedCabinetId();
         if(nguCanh==null||tuTruc<=0){message("Chọn tủ trực trước khi cấu hình phạm vi khoa/phòng.");return;}
         String phien=nguCanh.idPhien().toString();message("Đang tải phạm vi khoa/phòng…");
-        async(()->duLieuThanhVien.layDanhSachKhoaPhongGanTuTruc(nguCanh,tuTruc),departments->{
+        async(()->new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachKhoaPhongGanTuTruc(nguCanh,tuTruc),departments->{
             if(tuTruc!=selectedCabinetId()||!current(phien))return;
             if(departments.isEmpty()){message("Cơ sở chưa có khoa/phòng hoạt động.");return;}
             JList<KhoaTuTruc> cmpTuTrucVatTuDanhSach=new JList<>(departments.toArray(KhoaTuTruc[]::new));cmpTuTrucVatTuDanhSach.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -432,7 +445,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
             int cauTraLoi=JOptionPane.showConfirmDialog(this,new JScrollPane(cmpTuTrucVatTuDanhSach),"Phân khoa/phòng quản lý tủ — "+cmpTuTrucVatTuTuTruc.getSelectedItem(),JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE);
             if(cauTraLoi!=JOptionPane.OK_OPTION||tuTruc!=selectedCabinetId()||!current(phien))return;
             List<Integer> ids=cmpTuTrucVatTuDanhSach.getSelectedValuesList().stream().map(KhoaTuTruc::id).toList();message("Đang lưu phạm vi tủ…");
-            async(()->duLieuThanhVien.luuDanhSachKhoaPhongGanTuTruc(nguCanh,tuTruc,ids),result->{
+            async(()->new TuTrucVatTuHandler(duLieuThanhVien).saveDanhSachKhoaPhongGanTuTruc(nguCanh,tuTruc,ids),result->{
                 if(tuTruc!=selectedCabinetId()||!current(phien))return;
                 if(result!=null&&result.isSuccess()){message("Đã cập nhật phạm vi khoa/phòng. Đang tải lại danh sách tủ…");refreshData();}
                 else message(result==null?"Không lưu được phạm vi tủ.":result.getError().map(e->e.thongDiep()).orElse("Không lưu được phạm vi tủ."));
@@ -442,11 +455,11 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
     /** Mở danh sách tiêu hao dịch vụ đang chờ để thử ghi sổ lại vào tồn kho. */
     private void processPendingConsumption(){
         var nguCanh=KhamBenhPhienNguCanh.current();if(nguCanh==null){message("Phiên làm việc không hợp lệ.");return;}String phien=nguCanh.idPhien().toString();message("Đang tải tiêu hao đang chờ…");
-        async(()->duLieuThanhVien.layDanhSachTieuHaoChoXuLy(nguCanh),pending->{if(!current(phien))return;
+        async(()->new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachTieuHaoChoXuLy(nguCanh),pending->{if(!current(phien))return;
             if(pending.isEmpty()){message("Không có tiêu hao đang chờ trong khoa/phòng hiện tại.");return;}
             Object daChon=JOptionPane.showInputDialog(this,"Chọn tiêu hao để thử ghi sổ lại sau khi đã bổ sung tồn:","Tiêu hao đang chờ",JOptionPane.QUESTION_MESSAGE,null,pending.toArray(),pending.get(0));
-            if(!(daChon instanceof vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.ChoXuLy suKien))return;
-            async(()->duLieuThanhVien.xuLyLaiTieuHaoDangCho(nguCanh,suKien.id()),result->{if(!current(phien))return;
+            if(!(daChon instanceof ITieuHaoDichVuRepository.ChoXuLy suKien))return;
+            async(()->new TuTrucVatTuHandler(duLieuThanhVien).retryTieuHaoDangCho(nguCanh,suKien.id()),result->{if(!current(phien))return;
                 if(result!=null&&result.isSuccess()&&"POSTED".equals(result.getValue().map(v->v.trangThai()).orElse("")))message("Đã ghi sổ tiêu hao. Tồn và ledger đã cập nhật.");
                 else if(result!=null&&result.isSuccess())message("Vẫn thiếu tồn khả dụng; tiêu hao tiếp tục ở trạng thái PENDING.");
                 else message(result==null?"Không xử lý được tiêu hao.":result.getError().map(e->e.thongDiep()).orElse("Không xử lý được tiêu hao."));
@@ -454,7 +467,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
         },error->{if(current(phien))message("Không tải được tiêu hao đang chờ.");});
     }
     /** Xử lý khi người dùng chọn tạo mới một loại phiếu tủ trực từ menu. */
-    private void taoTuTrucVatTuPhieuTheoDanhSachDaChon(String type){
+    private void createTuTrucVatTuPhieuTheoDanhSachDaChon(String type){
         var nguCanh=KhamBenhPhienNguCanh.current();
         if(nguCanh==null){
             message("Phiên hiện tại không có quyền lập phiếu tủ trực.");return;
@@ -464,26 +477,26 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
             message("");
             Kho tuTruc = (Kho) cmpTuTrucVatTuTuTruc.getSelectedItem();
             int maKhoa = selectedDepartmentId();
-            ChonKhoNhapBuTuTrucHopThoai.moTuTrucVatTuLuonChonKhoNhapBu(SwingUtilities.getWindowAncestor(this), duLieuThanhVien, tuTruc,
+            ChonKhoNhapBuTuTrucHopThoai.openTuTrucVatTuLuonChonKhoNhapBu(SwingUtilities.getWindowAncestor(this), duLieuThanhVien, tuTruc,
                     maKhoa > 0 ? maKhoa : nguCanh.idKhoa(), () -> {
                 loaiDaChon = "Nhập bù";
-                taiTuTrucVatTuDanhSachPhieu("Đã lưu yêu cầu nhập bù.");
+                loadTuTrucVatTuDanhSachPhieu("Đã lưu yêu cầu nhập bù.");
             });
         } else if("Trả Vật Tư Về Kho Tổng".equals(type) || "Xuất Hủy / Hỏng Tủ Trực".equals(type)){
-            moTuTrucVatTuHopThoaiDieuChinhTuTruc(type, (Kho)cmpTuTrucVatTuTuTruc.getSelectedItem(), nguCanh);
+            openTuTrucVatTuHopThoaiDieuChinhTuTruc(type, (Kho)cmpTuTrucVatTuTuTruc.getSelectedItem(), nguCanh);
         } else message(type+": hiện chưa hỗ trợ lập và lưu loại phiếu này.");
     }
     private record AdjustmentChoices(List<Lo> lots, List<Kho> destinations) {}
 
     // Mở tủ trực vật tư adjust hộp thoại
-    private void moTuTrucVatTuHopThoaiDieuChinhTuTruc(String title, Kho cabinet, PhanQuyenNguCanh context) {
+    private void openTuTrucVatTuHopThoaiDieuChinhTuTruc(String title, Kho cabinet, PhanQuyenNguCanh context) {
         if (cabinet == null || dangDieuChinhTonKho || GraphicsEnvironment.isHeadless()) return;
         boolean returning = "Trả Vật Tư Về Kho Tổng".equals(title);
         int theHe = dieuChinhKhungHienThiTheHe;
         dangDieuChinhTonKho = true;
         message("Đang tải lô vật tư và kho nhận…");
-        async(() -> new AdjustmentChoices(duLieuThanhVien.layDanhSachLoTonKho(context, cabinet.id()),
-                returning ? duLieuThanhVien.layDanhSachKhoNhanVatTuTraVe(context) : List.of()), choices -> {
+        async(() -> new AdjustmentChoices(new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachLoTonKho(context, cabinet.id()),
+                returning ? new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachKhoNhanVatTuTraVe(context) : List.of()), choices -> {
             if (!adjustmentStillCurrent(context, cabinet.id(), theHe)) {
                 dangDieuChinhTonKho = false;
                 return;
@@ -500,7 +513,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
                 dangDieuChinhTonKho = false;
                 return;
             }
-            guiTuTrucVatTuPhieuDieuChinh(lenh, theHe);
+            sendTuTrucVatTuPhieuDieuChinh(lenh, theHe);
         }, error -> {
             dangDieuChinhTonKho = false;
             if (adjustmentStillCurrent(context, cabinet.id(), theHe)) {
@@ -586,13 +599,13 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
     }
 
     // Gửi adjustment
-    private void guiTuTrucVatTuPhieuDieuChinh(DieuChinhTon command, int generation) {
+    private void sendTuTrucVatTuPhieuDieuChinh(DieuChinhTon command, int generation) {
         message("Đang ghi phiếu điều chỉnh tủ trực…");
-        async(() -> duLieuThanhVien.dieuChinhTonKhoTuTruc(command), result -> {
+        async(() -> new TuTrucVatTuHandler(duLieuThanhVien).adjustTonKhoTuTruc(command), result -> {
             dangDieuChinhTonKho = false;
             if (!adjustmentStillCurrent(command.nguCanh(), command.idTuTruc(), generation)) return;
             if (result.isSuccess()) {
-                taiTuTrucVatTuDanhSachPhieu("Đã lập phiếu " + result.valueOrThrow() + ".");
+                loadTuTrucVatTuDanhSachPhieu("Đã lập phiếu " + result.valueOrThrow() + ".");
             } else {
                 var thatBai = result.getError().orElseThrow();
                 message("TRANSACTION_FAILED".equals(thatBai.ma())
@@ -614,30 +627,30 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
     }
 
     /** Mở hộp thoại xem danh sách vật tư hiện có trong kho và tủ trực. */
-    private void moTuTrucVatTuHopThoaiTonKho(){
+    private void openTuTrucVatTuHopThoaiTonKho(){
         Window chuSoHuu=SwingUtilities.getWindowAncestor(this);
         var hopThoai=new TuTrucVatTuTrongKhoHopThoai(chuSoHuu,duLieuThanhVien,selectedCabinetId());
         hopThoai.setVisible(true);
     }
     /** Mở chi tiết phiếu tủ trực đang được chọn trên bảng. */
-    private void moTuTrucVatTuChiTietPhieu(){
+    private void openTuTrucVatTuChiTietPhieu(){
         int dong=tblTuTrucVatTuNgay.getSelectedRow();var nguCanh=KhamBenhPhienNguCanh.current();int tuTruc=selectedCabinetId();
         if(dong<0||nguCanh==null||tuTruc<=0)return;Phieu phieu2=daHienThi.get(tblTuTrucVatTuNgay.convertRowIndexToModel(dong));
         int theHe=++chiTietTheHe;String phien=nguCanh.idPhien().toString();int deptId=selectedDepartmentId();
-        async(()->deptId>0?duLieuThanhVien.layChiTietPhieuTuTruc(nguCanh,deptId,tuTruc,phieu2):duLieuThanhVien.layChiTietPhieuTuTruc(nguCanh,tuTruc,phieu2),detail->{if(theHe==chiTietTheHe&&tuTruc==selectedCabinetId()&&current(phien)){
+        async(()->deptId>0?new TuTrucVatTuHandler(duLieuThanhVien).getChiTietPhieuTuTruc(nguCanh,deptId,tuTruc,phieu2):new TuTrucVatTuHandler(duLieuThanhVien).getChiTietPhieuTuTruc(nguCanh,tuTruc,phieu2),detail->{if(theHe==chiTietTheHe&&tuTruc==selectedCabinetId()&&current(phien)){
             if(GraphicsEnvironment.isHeadless())hienThiTuTrucVatTuChiTietPhieu("Chi tiết phiếu "+phieu2.ma(),scrollFor(grid(bang(detail))));
-            else new PhieuNhapBuCoSoTuTrucInHopThoai(SwingUtilities.getWindowAncestor(this),duLieuThanhVien,(Kho)cmpTuTrucVatTuTuTruc.getSelectedItem(),phieu2,detail,this::taiTuTrucVatTuDanhSachPhieu).setVisible(true);
+            else new PhieuNhapBuCoSoTuTrucInHopThoai(SwingUtilities.getWindowAncestor(this),duLieuThanhVien,(Kho)cmpTuTrucVatTuTuTruc.getSelectedItem(),phieu2,detail,this::loadTuTrucVatTuDanhSachPhieu).setVisible(true);
         }},error->{if(theHe==chiTietTheHe&&current(phien))message("Không tải được chi tiết phiếu.");});
     }
     // Hiển thị chi tiết
     private void hienThiTuTrucVatTuChiTietPhieu(String title,JComponent cmpTuTrucVatTuNoiDung){
         pnlTuTrucVatTuDuoi.removeAll();JPanel pnlTuTrucVatTuTieuDe=new JPanel(new BorderLayout());pnlTuTrucVatTuTieuDe.setBackground(new Color(235,241,247));
         JLabel lblTuTrucVatTuVanBan=new JLabel(title);lblTuTrucVatTuVanBan.setFont(UngDungPhongChu.THAN_DAM);lblTuTrucVatTuVanBan.setBorder(new EmptyBorder(5,8,5,8));pnlTuTrucVatTuTieuDe.add(lblTuTrucVatTuVanBan);
-        JButton btnTuTrucVatTuDong=new JButton("Đóng ×");btnTuTrucVatTuDong.setFont(UngDungPhongChu.THAN);btnTuTrucVatTuDong.setPreferredSize(new Dimension(80,24));btnTuTrucVatTuDong.addActionListener(e->xoaTuTrucVatTuChiTietPhieu());pnlTuTrucVatTuTieuDe.add(btnTuTrucVatTuDong,BorderLayout.EAST);
+        JButton btnTuTrucVatTuDong=new JButton("Đóng ×");btnTuTrucVatTuDong.setFont(UngDungPhongChu.THAN);btnTuTrucVatTuDong.setPreferredSize(new Dimension(80,24));btnTuTrucVatTuDong.addActionListener(e->deleteTuTrucVatTuChiTietPhieu());pnlTuTrucVatTuTieuDe.add(btnTuTrucVatTuDong,BorderLayout.EAST);
         pnlTuTrucVatTuDuoi.add(pnlTuTrucVatTuTieuDe,BorderLayout.NORTH);pnlTuTrucVatTuDuoi.add(cmpTuTrucVatTuNoiDung);pnlTuTrucVatTuDuoi.setVisible(true);splTuTrucVatTuDong.setDividerSize(4);splTuTrucVatTuDong.setDividerLocation(.55);pnlTuTrucVatTuDuoi.revalidate();pnlTuTrucVatTuDuoi.repaint();
     }
     // Xóa trắng chi tiết
-    private void xoaTuTrucVatTuChiTietPhieu(){++chiTietTheHe;pnlTuTrucVatTuDuoi.removeAll();pnlTuTrucVatTuDuoi.setVisible(false);splTuTrucVatTuDong.setDividerSize(0);splTuTrucVatTuDong.setDividerLocation(1.0);}
+    private void deleteTuTrucVatTuChiTietPhieu(){++chiTietTheHe;pnlTuTrucVatTuDuoi.removeAll();pnlTuTrucVatTuDuoi.setVisible(false);splTuTrucVatTuDong.setDividerSize(0);splTuTrucVatTuDong.setDividerLocation(1.0);}
     // Xử lý đang chọn khoa phòng mã định danh
     @Override
     public void onShow() {
@@ -648,7 +661,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
     @Override public void onHide(){
         xetNghiemTieuHaoBoDemGio.stop();
         resetLabConsumption();
-        ++khoaTheHeThanhVien;++tuTrucTheHe;++phieuTheHeThanhVien;++dieuChinhKhungHienThiTheHe;xoaTuTrucVatTuChiTietPhieu();
+        ++khoaTheHeThanhVien;++tuTrucTheHe;++phieuTheHeThanhVien;++dieuChinhKhungHienThiTheHe;deleteTuTrucVatTuChiTietPhieu();
     }
     public int selectedDepartmentId(){return cmpTuTrucVatTuKhoa.isVisible()&&cmpTuTrucVatTuKhoa.getSelectedItem() instanceof KhoaTuTruc d?d.id():0;}
     // Xử lý đang chọn tủ trực vật tư mã định danh
@@ -656,7 +669,7 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
     // Hiển thị thông báo
     public void message(String text){lblTuTrucVatTuPhanHoi.setText(text);lblTuTrucVatTuPhanHoi.setVisible(text!=null&&!text.isBlank());}
     // Xuất
-    private void xuatTuTrucVatTuDanhSachPhieu(){
+    private void issueTuTrucVatTuDanhSachPhieu(){
         JFileChooser fchTuTrucVatTuBoChon=new JFileChooser();fchTuTrucVatTuBoChon.setSelectedFile(new File("phieu-tu-truc.csv"));
         if(fchTuTrucVatTuBoChon.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
         File tep=fchTuTrucVatTuBoChon.getSelectedFile();if(tep.exists()&&JOptionPane.showConfirmDialog(this,"Ghi đè tệp đã có?","Xuất CSV",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;

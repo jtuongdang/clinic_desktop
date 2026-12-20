@@ -1,7 +1,11 @@
 package vn.clinicmanagement.desktop.modules.billing;
 
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop;
+
+import vn.clinicmanagement.application.billing.interfaces.IThongTinVienPhiTheoLuotKhamRepository;
+
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.billing.create.CreateHoaDonHandler;
@@ -16,7 +20,7 @@ import vn.clinicmanagement.domain.billing.PhieuThu;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
-import vn.clinicmanagement.domain.repositories.ITieuChuan;
+import vn.clinicmanagement.domain.repositories.ITieuChiLoc;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
 
 import java.time.LocalDate;
@@ -36,11 +40,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class VienPhiCompositionRoot {
 
-    private static final KiemToanWriteConnection DU_PHONG_KIEM_TOAN = new KiemToanWriteConnection() {
-        @Override public void ghiTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
-        @Override public void ghiDocLap(HeThongKiemToanNhapLieu entry) {}
-        @Override public void ghiBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void ghiBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
+    private static final IKiemToanWriteRepository DU_PHONG_KIEM_TOAN = new IKiemToanWriteRepository() {
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     };
 
     private final CreateHoaDonHandler boXuLyTaoHoaDon;
@@ -62,22 +66,22 @@ public final class VienPhiCompositionRoot {
     public VienPhiCompositionRoot(
             IHoaDonRepository invoiceRepository,
             ILuotKhamRepository visitRepository,
-            KiemToanWriteConnection auditWritePort) {
+            IKiemToanWriteRepository auditWritePort) {
         this(
-                new CreateHoaDonHandler(invoiceRepository, visitRepository, auditWritePort),
-                new GetHoaDonTheoLuotKhamHandler(invoiceRepository, auditWritePort),
-                new RecordThanhToanHandler(invoiceRepository, auditWritePort),
-                new GetBenhNhanCongNoHandler(invoiceRepository, auditWritePort)
+                PhanQuyenDesktop.gan(new CreateHoaDonHandler(invoiceRepository, visitRepository, auditWritePort)),
+                PhanQuyenDesktop.gan(new GetHoaDonTheoLuotKhamHandler(invoiceRepository, visitRepository, auditWritePort)),
+                PhanQuyenDesktop.gan(new RecordThanhToanHandler(invoiceRepository, auditWritePort)),
+                PhanQuyenDesktop.gan(new GetBenhNhanCongNoHandler(invoiceRepository, auditWritePort))
         );
     }
 
     public VienPhiCompositionRoot(IHoaDonRepository invoiceRepository, ILuotKhamRepository visitRepository,
-                             KiemToanWriteConnection auditWritePort, TransactionBoundary transactions) {
+                             IKiemToanWriteRepository auditWritePort, ITransactionBoundary transactions) {
         this(
-                new CreateHoaDonHandler(invoiceRepository, visitRepository, auditWritePort, transactions),
-                new GetHoaDonTheoLuotKhamHandler(invoiceRepository, auditWritePort),
-                new RecordThanhToanHandler(invoiceRepository, auditWritePort, transactions),
-                new GetBenhNhanCongNoHandler(invoiceRepository, auditWritePort)
+                PhanQuyenDesktop.gan(new CreateHoaDonHandler(invoiceRepository, visitRepository, auditWritePort, transactions)),
+                PhanQuyenDesktop.gan(new GetHoaDonTheoLuotKhamHandler(invoiceRepository, visitRepository, auditWritePort)),
+                PhanQuyenDesktop.gan(new RecordThanhToanHandler(invoiceRepository, auditWritePort, transactions)),
+                PhanQuyenDesktop.gan(new GetBenhNhanCongNoHandler(invoiceRepository, auditWritePort))
         );
     }
 
@@ -94,34 +98,34 @@ public final class VienPhiCompositionRoot {
     public static Services create(
             IHoaDonRepository invoiceRepository,
             ILuotKhamRepository visitRepository,
-            KiemToanWriteConnection auditWritePort) {
+            IKiemToanWriteRepository auditWritePort) {
         Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         Objects.requireNonNull(visitRepository, "visitRepository");
         Objects.requireNonNull(auditWritePort, "auditWritePort");
         return new Services(
-                new CreateHoaDonHandler(invoiceRepository, visitRepository, auditWritePort),
-                new GetHoaDonTheoLuotKhamHandler(invoiceRepository, auditWritePort),
-                new RecordThanhToanHandler(invoiceRepository, auditWritePort),
-                new GetBenhNhanCongNoHandler(invoiceRepository, auditWritePort),
+                PhanQuyenDesktop.gan(new CreateHoaDonHandler(invoiceRepository, visitRepository, auditWritePort)),
+                PhanQuyenDesktop.gan(new GetHoaDonTheoLuotKhamHandler(invoiceRepository, visitRepository, auditWritePort)),
+                PhanQuyenDesktop.gan(new RecordThanhToanHandler(invoiceRepository, auditWritePort)),
+                PhanQuyenDesktop.gan(new GetBenhNhanCongNoHandler(invoiceRepository, auditWritePort)),
                 null,
-                new RecordHoanTraHandler(invoiceRepository, auditWritePort)
+                PhanQuyenDesktop.gan(new RecordHoanTraHandler(invoiceRepository, auditWritePort))
         );
     }
 
     // Tạo mới thành phần
     public static Services create(IHoaDonRepository invoiceRepository, ILuotKhamRepository visitRepository,
-                                  KiemToanWriteConnection auditWritePort, TransactionBoundary transactions) {
+                                  IKiemToanWriteRepository auditWritePort, ITransactionBoundary transactions) {
         Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         Objects.requireNonNull(visitRepository, "visitRepository");
         Objects.requireNonNull(auditWritePort, "auditWritePort");
         Objects.requireNonNull(transactions, "transactions");
         return new Services(
-                new CreateHoaDonHandler(invoiceRepository, visitRepository, auditWritePort, transactions),
-                new GetHoaDonTheoLuotKhamHandler(invoiceRepository, auditWritePort),
-                new RecordThanhToanHandler(invoiceRepository, auditWritePort, transactions),
-                new GetBenhNhanCongNoHandler(invoiceRepository, auditWritePort),
+                PhanQuyenDesktop.gan(new CreateHoaDonHandler(invoiceRepository, visitRepository, auditWritePort, transactions)),
+                PhanQuyenDesktop.gan(new GetHoaDonTheoLuotKhamHandler(invoiceRepository, visitRepository, auditWritePort)),
+                PhanQuyenDesktop.gan(new RecordThanhToanHandler(invoiceRepository, auditWritePort, transactions)),
+                PhanQuyenDesktop.gan(new GetBenhNhanCongNoHandler(invoiceRepository, auditWritePort)),
                 null,
-                new RecordHoanTraHandler(invoiceRepository, auditWritePort, transactions)
+                PhanQuyenDesktop.gan(new RecordHoanTraHandler(invoiceRepository, auditWritePort, transactions))
         );
     }
 
@@ -197,7 +201,7 @@ public final class VienPhiCompositionRoot {
             GetHoaDonTheoLuotKhamHandler getInvoiceByVisit,
             RecordThanhToanHandler recordPayment,
             GetBenhNhanCongNoHandler patientDebt,
-            vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection screenRead,
+            IThongTinVienPhiTheoLuotKhamRepository screenRead,
             RecordHoanTraHandler recordRefund) {
         public Services(CreateHoaDonHandler createInvoice, GetHoaDonTheoLuotKhamHandler getInvoiceByVisit,
                 RecordThanhToanHandler recordPayment, GetBenhNhanCongNoHandler patientDebt) {
@@ -205,11 +209,11 @@ public final class VienPhiCompositionRoot {
         }
         public Services(CreateHoaDonHandler createInvoice, GetHoaDonTheoLuotKhamHandler getInvoiceByVisit,
                 RecordThanhToanHandler recordPayment, GetBenhNhanCongNoHandler patientDebt,
-                vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection screenRead) {
+                IThongTinVienPhiTheoLuotKhamRepository screenRead) {
             this(createInvoice, getInvoiceByVisit, recordPayment, patientDebt, screenRead, null);
         }
         // Xử lý với màn hình read
-        public Services withScreenRead(vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection read) {
+        public Services withScreenRead(IThongTinVienPhiTheoLuotKhamRepository read) {
             return new Services(createInvoice, getInvoiceByVisit, recordPayment, patientDebt, read, recordRefund);
         }
         // Xử lý với hồ sơ hoàn tiền
@@ -262,26 +266,26 @@ public final class VienPhiCompositionRoot {
 
         // Lấy theo so hoa don
         @Override
-        public synchronized Optional<HoaDon> getBySoHoaDon(String soHoaDon) {
+        public synchronized Optional<HoaDon> findTheoSoHoaDon(String soHoaDon) {
             if (soHoaDon == null) return Optional.empty();
             return cacHoaDonThanhVien.values().stream().filter(h -> soHoaDon.equals(h.getSoHoaDon())).findFirst();
         }
 
         // Lấy theo luot kham
         @Override
-        public synchronized Optional<HoaDon> getByLuotKham(int maLuotKham) {
+        public synchronized Optional<HoaDon> getHoaDonTheoLuotKham(int maLuotKham) {
             return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaLuotKham() == maLuotKham).findFirst();
         }
 
         // Lấy theo benh nhan
         @Override
-        public synchronized List<HoaDon> getByBenhNhan(int maBenhNhan) {
+        public synchronized List<HoaDon> getHoaDonTheoBenhNhan(int maBenhNhan) {
             return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaBenhNhan() == maBenhNhan).toList();
         }
 
         // Lưu dữ liệu giao diện
         @Override
-        public synchronized HoaDon save(HoaDon hoaDon) {
+        public synchronized HoaDon luu(HoaDon hoaDon) {
             if (hoaDon.getId() == null || hoaDon.getId() == 0) {
                 hoaDon.setId(boDemMa++);
             }
@@ -300,7 +304,7 @@ public final class VienPhiCompositionRoot {
 
         // Lấy phieu thu theo hoa don
         @Override
-        public synchronized List<PhieuThu> getPhieuThuByHoaDon(int maHoaDon) {
+        public synchronized List<PhieuThu> getPhieuThuTheoHoaDon(int maHoaDon) {
             return cacPhieuThuThanhVien.stream().filter(r -> r.getMaHoaDon() == maHoaDon).toList();
         }
 
@@ -315,7 +319,7 @@ public final class VienPhiCompositionRoot {
 
         // Lấy phieu hoan tra theo hoa don
         @Override
-        public synchronized List<PhieuHoanTra> getPhieuHoanTraByHoaDon(int maHoaDon) {
+        public synchronized List<PhieuHoanTra> getPhieuHoanTraTheoHoaDon(int maHoaDon) {
             return cacPhieuHoanTraThanhVien.stream().filter(r -> r.getMaHoaDon() == maHoaDon).toList();
         }
 
@@ -331,67 +335,67 @@ public final class VienPhiCompositionRoot {
 
         // Lấy cong không theo hoa don
         @Override
-        public synchronized Optional<CongNoBenhNhan> getCongNoByHoaDon(int maHoaDon) {
+        public synchronized Optional<CongNoBenhNhan> findCongNoTheoHoaDon(int maHoaDon) {
             return cacKhoanNoThanhVien.stream().filter(d -> d.getMaHoaDon() == maHoaDon).findFirst();
         }
 
         // Lấy cong không theo benh nhan
         @Override
-        public synchronized List<CongNoBenhNhan> getCongNoByBenhNhan(int maBenhNhan) {
+        public synchronized List<CongNoBenhNhan> getCongNoTheoBenhNhan(int maBenhNhan) {
             return cacKhoanNoThanhVien.stream().filter(d -> d.getMaBenhNhan() == maBenhNhan).toList();
         }
 
         // Lấy theo mã định danh
         @Override
-        public synchronized Optional<HoaDon> getById(int id) {
+        public synchronized Optional<HoaDon> findTheoId(int id) {
             return Optional.ofNullable(cacHoaDonThanhVien.get(id));
         }
 
         // Lấy tất cả
         @Override
-        public synchronized List<HoaDon> getAll() {
+        public synchronized List<HoaDon> getTatCa() {
             return new ArrayList<>(cacHoaDonThanhVien.values());
         }
 
         // Lấy paged
         @Override
-        public PhanTrangKetQua<HoaDon> getPaged(int pageIndex, int pageSize, ITieuChuan<HoaDon> specification) {
+        public PhanTrangKetQua<HoaDon> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<HoaDon> specification) {
             return new PhanTrangKetQua<>(List.of(), 0, pageIndex, pageSize);
         }
 
         // Tìm
         @Override
-        public List<HoaDon> find(ITieuChuan<HoaDon> specification) {
+        public List<HoaDon> findTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return List.of();
         }
 
         // Xử lý exists
         @Override
-        public boolean exists(ITieuChuan<HoaDon> specification) {
+        public boolean tonTaiTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return false;
         }
 
         // Đếm số lượng
         @Override
-        public int count(ITieuChuan<HoaDon> specification) {
+        public int demTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return cacHoaDonThanhVien.size();
         }
 
         // Thêm dữ liệu giao diện
         @Override
-        public void add(HoaDon entity) {
-            save(entity);
+        public void them(HoaDon entity) {
+            luu(entity);
         }
 
         // Cập nhật
         @Override
-        public void update(HoaDon entity) {
-            save(entity);
+        public void capNhat(HoaDon entity) {
+            luu(entity);
         }
 
         // Xóa
         @Override
-        public void delete(HoaDon entity) {
+        public void xoa(HoaDon entity) {
             if (entity != null && entity.getId() != null) {
                 cacHoaDonThanhVien.remove(entity.getId());
             }
@@ -405,19 +409,19 @@ public final class VienPhiCompositionRoot {
 
         // Thêm dữ liệu giao diện
         @Override
-        public void add(LuotKham entity) {
+        public void them(LuotKham entity) {
             save(entity);
         }
 
         // Cập nhật
         @Override
-        public void update(LuotKham entity) {
+        public void capNhat(LuotKham entity) {
             save(entity);
         }
 
         // Xóa
         @Override
-        public void delete(LuotKham entity) {
+        public void xoa(LuotKham entity) {
             if (entity != null && entity.getId() != null) {
                 cacLuotKhamThanhVien.remove(entity.getId());
             }
@@ -434,49 +438,49 @@ public final class VienPhiCompositionRoot {
 
         // Lấy các lượt khám theo bác sĩ
         @Override
-        public List<LuotKham> getVisitsByDoctor(int maBacSi, LocalDate date) {
+        public List<LuotKham> getLuotKhamTheoBacSi(int maBacSi, LocalDate date) {
             return List.of();
         }
 
         // Lấy tiếp theo hàng chờ khám số
         @Override
-        public int getNextQueueNumber(int maCoSo, int maKhoa, LocalDate date) {
+        public int getSoThuTuKeTiep(int maCoSo, int maKhoa, LocalDate date) {
             return 1;
         }
 
         // Lấy theo mã định danh
         @Override
-        public Optional<LuotKham> getById(int id) {
+        public Optional<LuotKham> findTheoId(int id) {
             return Optional.ofNullable(cacLuotKhamThanhVien.get(id));
         }
 
         // Lấy tất cả
         @Override
-        public List<LuotKham> getAll() {
+        public List<LuotKham> getTatCa() {
             return new ArrayList<>(cacLuotKhamThanhVien.values());
         }
 
         // Lấy paged
         @Override
-        public PhanTrangKetQua<LuotKham> getPaged(int pageIndex, int pageSize, ITieuChuan<LuotKham> specification) {
+        public PhanTrangKetQua<LuotKham> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<LuotKham> specification) {
             return new PhanTrangKetQua<>(List.of(), 0, pageIndex, pageSize);
         }
 
         // Tìm
         @Override
-        public List<LuotKham> find(ITieuChuan<LuotKham> specification) {
+        public List<LuotKham> findTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return List.of();
         }
 
         // Xử lý exists
         @Override
-        public boolean exists(ITieuChuan<LuotKham> specification) {
+        public boolean tonTaiTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return false;
         }
 
         // Đếm số lượng
         @Override
-        public int count(ITieuChuan<LuotKham> specification) {
+        public int demTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return cacLuotKhamThanhVien.size();
         }
     }

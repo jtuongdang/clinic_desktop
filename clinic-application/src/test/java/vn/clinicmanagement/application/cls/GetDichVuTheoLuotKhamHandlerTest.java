@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.cls;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.cls.dto.DichVuYeuCauDTO;
 
 import vn.clinicmanagement.application.cls.get.GetDichVuTheoLuotKhamHandler;
@@ -41,7 +43,7 @@ class GetDichVuTheoLuotKhamHandlerTest {
     void setUp() {
         dichVuKhoLuuTruThanhVien2 = new InMemoryServiceRepo();
         congKiemToanThanhVien = new RecordingAuditPort();
-        boXuLyThanhVien = new GetDichVuTheoLuotKhamHandler(dichVuKhoLuuTruThanhVien2, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetDichVuTheoLuotKhamHandler(dichVuKhoLuuTruThanhVien2, congKiemToanThanhVien));
     }
 
     @Test
@@ -61,7 +63,7 @@ class GetDichVuTheoLuotKhamHandlerTest {
         chiDinh.setSoLuong(BigDecimal.ONE);
         chiDinh.setDonGia(new BigDecimal("120000"));
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
 
         ChiTietKetQuaXetNghiem dongChiTiet = new ChiTietKetQuaXetNghiem();
         dongChiTiet.setMaChiDinhDichVu(400);
@@ -69,7 +71,7 @@ class GetDichVuTheoLuotKhamHandlerTest {
         dongChiTiet.setGiaTri("6.8");
         dichVuKhoLuuTruThanhVien2.saveKetQua(dongChiTiet);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 10, 1, "DOCTOR", 1, 1, "WS-01", UUID.randomUUID());
@@ -98,7 +100,7 @@ class GetDichVuTheoLuotKhamHandlerTest {
     @Test
     @DisplayName("Receptionist can also view services for billing / patient coordination")
     void receptionistCanViewServices() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 20, 2, "RECEPTIONIST", 1, 1, UUID.randomUUID());
 
         GetDichVuTheoLuotKhamQuery truyVan = new GetDichVuTheoLuotKhamQuery(100, auth, null);
@@ -109,11 +111,11 @@ class GetDichVuTheoLuotKhamHandlerTest {
     @Test
     @DisplayName("Rejects unauthorized role or invalid visit ID")
     void rejectsInvalidRequests() {
-        PhanQuyenNguCanh unauth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh unauth = PhanQuyenTestFixture.nguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         assertFalse(boXuLyThanhVien.handle(new GetDichVuTheoLuotKhamQuery(100, unauth, null)).isSuccess());
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
         assertFalse(boXuLyThanhVien.handle(new GetDichVuTheoLuotKhamQuery(0, auth, null)).isSuccess());
         assertFalse(boXuLyThanhVien.handle(null).isSuccess());

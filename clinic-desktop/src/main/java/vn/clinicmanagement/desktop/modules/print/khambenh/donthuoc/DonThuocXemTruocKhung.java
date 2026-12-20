@@ -118,11 +118,11 @@ public class DonThuocXemTruocKhung extends JPanel {
                 JOptionPane.showMessageDialog(this, "Chưa có dữ liệu đơn thuốc để in.", "In Đơn Thuốc", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
-            vn.clinicmanagement.desktop.core.session.KiemToanHoTro.logAction(
+            vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop.logAction(
                     vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.PRESCRIPTION_PRINT,
                     vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.PRESCRIPTION,
                     null);
-            vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.printComponent(this, cmpInKhamBenhDonThuocXemTruocTrangTinh, "DonThuoc");
+            vn.clinicmanagement.desktop.core.print.PhieuInUi.printComponent(this, cmpInKhamBenhDonThuocXemTruocTrangTinh, "DonThuoc");
         });
 
         pnlInKhamBenhDonThuocXemTruocTrai.add(btnInKhamBenhDonThuocXemTruocInTaiLieu);
@@ -209,8 +209,8 @@ public class DonThuocXemTruocKhung extends JPanel {
                 return;
             }
             String ma = (duLieuThanhVien != null && duLieuThanhVien.maBenhNhan() != null && !duLieuThanhVien.maBenhNhan().isBlank()) ? duLieuThanhVien.maBenhNhan() : "DonThuoc";
-            if (vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.exportComponentAsPdf(this, cmpInKhamBenhDonThuocXemTruocTrangTinh, "DonThuoc_" + ma + ".pdf")) {
-                vn.clinicmanagement.desktop.core.session.KiemToanHoTro.logAction(
+            if (vn.clinicmanagement.desktop.core.print.PhieuInUi.exportComponentAsPdf(this, cmpInKhamBenhDonThuocXemTruocTrangTinh, "DonThuoc_" + ma + ".pdf")) {
+                vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop.logAction(
                         vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.PRESCRIPTION_EXPORT_PDF,
                         vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.PRESCRIPTION,
                         null);

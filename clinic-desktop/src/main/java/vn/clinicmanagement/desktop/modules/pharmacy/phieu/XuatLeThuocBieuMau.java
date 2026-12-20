@@ -1,11 +1,12 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.phieu;
 
-import vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.NhapNhaCungCapUiHoTro;
+import vn.clinicmanagement.application.inventory.handler.XuatLeThuocHandler;
+import vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.ThanhPhanNhapNhaCungCap;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.inventory.retail.XuatLe;
-import vn.clinicmanagement.application.inventory.retail.XuatLe.*;
+import vn.clinicmanagement.application.inventory.interfaces.IPhieuXuatLeRepository;
+import vn.clinicmanagement.application.inventory.interfaces.IPhieuXuatLeRepository.*;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 
@@ -26,14 +27,14 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
-import static vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.NhapNhaCungCapUiHoTro.MauPanel;
-import static vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.NhapNhaCungCapUiHoTro.button;
+import static vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.ThanhPhanNhapNhaCungCap.MauPanel;
+import static vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.ThanhPhanNhapNhaCungCap.button;
 
 public final class XuatLeThuocBieuMau extends JPanel {
     private static final DateTimeFormatter NGAY_THANH_VIEN2 = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
     private static final Color MAU_DO_RUOU = new Color(145,20,20), LUOI = new Color(218,222,227);
     private static final Font KIEU_CHU = new Font("Arial",Font.PLAIN,13);
-    private final XuatLe dichVuThanhVien;
+    private final IPhieuXuatLeRepository dichVuThanhVien;
     private final PhanQuyenNguCanh xacThucThanhVien = KhamBenhPhienNguCanh.current();
     private final Runnable lamMoiCha;
     private final String tieuDeTieuDe;
@@ -70,11 +71,11 @@ public final class XuatLeThuocBieuMau extends JPanel {
     private boolean dangLuu, daLuuThanhVien;
     private int theHeThanhVien;
 
-    public XuatLeThuocBieuMau(XuatLe service,Integer initialWarehouse,Runnable refreshParent) {
+    public XuatLeThuocBieuMau(IPhieuXuatLeRepository service,Integer initialWarehouse,Runnable refreshParent) {
         this(service, initialWarehouse, refreshParent, "XUẤT THUỐC CHO KHÁCH MUA LẺ");
     }
 
-    public XuatLeThuocBieuMau(XuatLe service,Integer initialWarehouse,Runnable refreshParent,String headingTitle) {
+    public XuatLeThuocBieuMau(IPhieuXuatLeRepository service,Integer initialWarehouse,Runnable refreshParent,String headingTitle) {
         super(new BorderLayout());
         this.dichVuThanhVien=service;
         this.lamMoiCha=refreshParent;
@@ -90,7 +91,7 @@ public final class XuatLeThuocBieuMau extends JPanel {
         add(pnlNhaThuocXuatLeThuocTieuDeVien3,BorderLayout.NORTH);
         add(grid(),BorderLayout.CENTER);
         add(footer(),BorderLayout.SOUTH);
-        bind("F8",()->luuNhaThuocXuatLePhieuXuat(false)); bind("F9",()->luuNhaThuocXuatLePhieuXuat(true)); bind("ctrl A",this::apDungNhaThuocXuatLeDongHang);
+        bind("F8",()->saveNhaThuocXuatLePhieuXuat(false)); bind("F9",()->saveNhaThuocXuatLePhieuXuat(true)); bind("ctrl A",this::applyNhaThuocXuatLeDongHang);
         for(String k:List.of("Số lượng","%VAT","HDSD","Chẩn đoán")){
             var txtNhaThuocXuatLeThuocDauVao=cacTruongThanhVien.get(k);
             txtNhaThuocXuatLeThuocDauVao.getInputMap().put(KeyStroke.getKeyStroke("ctrl A"),"addRetailLine");
@@ -99,21 +100,21 @@ public final class XuatLeThuocBieuMau extends JPanel {
         btnNhaThuocXuatLeThuocChon.addActionListener(e->pick(text("Tên thuốc")));
         cacTruongThanhVien.get("Tên thuốc").addActionListener(e->pick(text("Tên thuốc")));
         cacTruongThanhVien.get("Mã vạch").addActionListener(e->pick(text("Mã vạch")));
-        btnNhaThuocXuatLeThuocCapNhat.addActionListener(e->apDungNhaThuocXuatLeDongHang());
-        btnNhaThuocXuatLeThuocLuu8.addActionListener(e->luuNhaThuocXuatLePhieuXuat(false)); btnNhaThuocXuatLeThuocLuuIn9.addActionListener(e->luuNhaThuocXuatLePhieuXuat(true));
+        btnNhaThuocXuatLeThuocCapNhat.addActionListener(e->applyNhaThuocXuatLeDongHang());
+        btnNhaThuocXuatLeThuocLuu8.addActionListener(e->saveNhaThuocXuatLePhieuXuat(false)); btnNhaThuocXuatLeThuocLuuIn9.addActionListener(e->saveNhaThuocXuatLePhieuXuat(true));
         watch(cacTruongThanhVien.get("Số lượng"),this::displayAmount);
         watch(cacTruongThanhVien.get("%VAT"),this::displayAmount);
         cmpNhaThuocXuatLeThuocDonViHop.addActionListener(e->xuLyNhaThuocXuatLeDoiDonVi());
-        cmpNhaThuocXuatLeThuocKho2.addActionListener(e->taiNhaThuocXuatLeLoHang());
+        cmpNhaThuocXuatLeThuocKho2.addActionListener(e->loadNhaThuocXuatLeLoHang());
         controls();
-        if(service==null || !XuatLe.permitted(xacThucThanhVien)) {
+        if(service==null || !vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(xacThucThanhVien, "KHO", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM)) {
             lblNhaThuocXuatLeThuocTrangThaiVien2.setText("Cần đăng nhập bằng tài khoản có quyền xuất thuốc.");
         } else {
             lblNhaThuocXuatLeThuocTrangThaiVien2.setText("Đang tải kho thuốc…");
-            async(()->service.warehouses(xacThucThanhVien), values->{
+            async(()->new XuatLeThuocHandler(service).getDanhSachKho(xacThucThanhVien), values->{
                 cmpNhaThuocXuatLeThuocKho2.setModel(new DefaultComboBoxModel<>(values.toArray(Warehouse[]::new)));
                 values.stream().filter(w->Objects.equals(initialWarehouse,w.id())).findFirst().ifPresent(cmpNhaThuocXuatLeThuocKho2::setSelectedItem);
-                taiNhaThuocXuatLeLoHang();
+                loadNhaThuocXuatLeLoHang();
             });
         }
     }
@@ -126,10 +127,10 @@ public final class XuatLeThuocBieuMau extends JPanel {
         JButton btnNhaThuocXuatLeThuocTrinhDon=button("","menu");btnNhaThuocXuatLeThuocTrinhDon.setToolTipText("Thao tác phiếu");
         var pumNhaThuocXuatLeThuocCuaSoBatLen=new JPopupMenu();
         item(pumNhaThuocXuatLeThuocCuaSoBatLen,"Chọn thuốc trong kho",()->pick(""));
-        item(pumNhaThuocXuatLeThuocCuaSoBatLen,"Tải lại lô thuốc",this::taiNhaThuocXuatLeLoHang);
+        item(pumNhaThuocXuatLeThuocCuaSoBatLen,"Tải lại lô thuốc",this::loadNhaThuocXuatLeLoHang);
         item(pumNhaThuocXuatLeThuocCuaSoBatLen,"Sửa dòng đã chọn",this::editLine);
         item(pumNhaThuocXuatLeThuocCuaSoBatLen,"Xóa dòng đã chọn",this::removeLine);
-        item(pumNhaThuocXuatLeThuocCuaSoBatLen,"Bỏ dòng đang nhập",this::xoaNhaThuocXuatLeDongHang);
+        item(pumNhaThuocXuatLeThuocCuaSoBatLen,"Bỏ dòng đang nhập",this::deleteNhaThuocXuatLeDongHang);
         btnNhaThuocXuatLeThuocTrinhDon.addActionListener(e->pumNhaThuocXuatLeThuocCuaSoBatLen.show(btnNhaThuocXuatLeThuocTrinhDon,0,btnNhaThuocXuatLeThuocTrinhDon.getHeight()));pnlNhaThuocXuatLeThuocNoiDung.add(btnNhaThuocXuatLeThuocTrinhDon,BorderLayout.WEST);
         JLabel lblNhaThuocXuatLeThuocTieuDe=new JLabel(tieuDeTieuDe);
         lblNhaThuocXuatLeThuocTieuDe.setForeground(MAU_DO_RUOU);lblNhaThuocXuatLeThuocTieuDe.setFont(KIEU_CHU.deriveFont(Font.BOLD,20f));pnlNhaThuocXuatLeThuocNoiDung.add(lblNhaThuocXuatLeThuocTieuDe,BorderLayout.EAST);
@@ -235,9 +236,9 @@ public final class XuatLeThuocBieuMau extends JPanel {
         tblNhaThuocXuatLeThuoc.setComponentPopupMenu(pumNhaThuocXuatLeThuocCuaSoBatLen2);
         tblNhaThuocXuatLeThuoc.addMouseListener(new MouseAdapter(){
             // Chọn dòng
-            private void chonNhaThuocXuatLeDongMatHang(MouseEvent e){if(e.isPopupTrigger()){int dong=tblNhaThuocXuatLeThuoc.rowAtPoint(e.getPoint());if(dong>=0)tblNhaThuocXuatLeThuoc.setRowSelectionInterval(dong,dong);else tblNhaThuocXuatLeThuoc.clearSelection();}}
-            @Override public void mousePressed(MouseEvent e){chonNhaThuocXuatLeDongMatHang(e);}
-            @Override public void mouseReleased(MouseEvent e){chonNhaThuocXuatLeDongMatHang(e);}
+            private void selectNhaThuocXuatLeDongMatHang(MouseEvent e){if(e.isPopupTrigger()){int dong=tblNhaThuocXuatLeThuoc.rowAtPoint(e.getPoint());if(dong>=0)tblNhaThuocXuatLeThuoc.setRowSelectionInterval(dong,dong);else tblNhaThuocXuatLeThuoc.clearSelection();}}
+            @Override public void mousePressed(MouseEvent e){selectNhaThuocXuatLeDongMatHang(e);}
+            @Override public void mouseReleased(MouseEvent e){selectNhaThuocXuatLeDongMatHang(e);}
         });
         var scrNhaThuocXuatLeThuocCuon=new JScrollPane(tblNhaThuocXuatLeThuoc);scrNhaThuocXuatLeThuocCuon.setColumnHeaderView(tblNhaThuocXuatLeThuoc.getTableHeader());scrNhaThuocXuatLeThuocCuon.setBorder(new LineBorder(LUOI));return scrNhaThuocXuatLeThuocCuon;
     }
@@ -269,13 +270,13 @@ public final class XuatLeThuocBieuMau extends JPanel {
     }
 
     // Tải lots
-    private void taiNhaThuocXuatLeLoHang() {
+    private void loadNhaThuocXuatLeLoHang() {
         if(dangLuu || daLuuThanhVien || dichVuThanhVien==null || !sameSession())return;
         var w=(Warehouse)cmpNhaThuocXuatLeThuocKho2.getSelectedItem(); int yeuCau=++theHeThanhVien;
-        cacLoThanhVien2=List.of();xoaNhaThuocXuatLeDongHang();
+        cacLoThanhVien2=List.of();deleteNhaThuocXuatLeDongHang();
         if(w==null){lblNhaThuocXuatLeThuocTrangThaiVien2.setText("Cơ sở chưa có kho đang hoạt động.");return;}
         lblNhaThuocXuatLeThuocTrangThaiVien2.setText("Đang tải lô thuốc…");
-        async(()->dichVuThanhVien.lots(w.id(),xacThucThanhVien),data->{
+        async(()->new XuatLeThuocHandler(dichVuThanhVien).getDanhSachLoTon(w.id(),xacThucThanhVien),data->{
             if(yeuCau!=theHeThanhVien)return;
             cacLoThanhVien2=data;lblNhaThuocXuatLeThuocTrangThaiVien2.setText(data.isEmpty()?"Kho chưa có lô thuốc còn tồn và còn hạn.":" ");controls();
         });
@@ -322,7 +323,7 @@ public final class XuatLeThuocBieuMau extends JPanel {
     }
     // Đổ dữ liệu vào units
     private void populateUnits(Lot lot, String selectUnit) {
-        var cacDonVi = lot.layDonViXuatKhaDung();
+        var cacDonVi = lot.getDonViXuatKhaDung();
         cmpNhaThuocXuatLeThuocDonViHop.setModel(new DefaultComboBoxModel<>(cacDonVi.toArray(UnitOption[]::new)));
         if (selectUnit != null && !selectUnit.isBlank()) {
             for (int i = 0; i < cacDonVi.size(); i++) {
@@ -349,7 +350,7 @@ public final class XuatLeThuocBieuMau extends JPanel {
         displayAmount();
     }
     // Xóa trắng dòng
-    private void xoaNhaThuocXuatLeDongHang() {
+    private void deleteNhaThuocXuatLeDongHang() {
         if(dangLuu || daLuuThanhVien)return;
         daChonThanhVien=null;giamGiaThanhVien=BigDecimal.ZERO;
         cmpNhaThuocXuatLeThuocDonViHop.removeAllItems();
@@ -366,19 +367,19 @@ public final class XuatLeThuocBieuMau extends JPanel {
     // Hiển thị số tiền
     private void displayAmount(){
         if(daChonThanhVien==null)return;
-        try {put("Thành tiền",number(currentLine().tinhThanhTien()));}catch(NumberFormatException ex){put("Thành tiền","");}
+        try {put("Thành tiền",number(currentLine().calculateThanhTien()));}catch(NumberFormatException ex){put("Thành tiền","");}
     }
     // Áp dụng dòng
-    private void apDungNhaThuocXuatLeDongHang(){
+    private void applyNhaThuocXuatLeDongHang(){
         if(daChonThanhVien==null || dangLuu || daLuuThanhVien || !sameSession())return;
         try{
-            var dongChiTiet=currentLine();ticket(List.of(dongChiTiet)).kiemTraDuLieuPhieuXuatLe();
-            if(dongChiTiet.tinhSoLuongQuyDoiCoSo().compareTo(daChonThanhVien.soLuongTon())>0)
-                throw new IllegalArgumentException("Số lượng xuất (" + number(dongChiTiet.tinhSoLuongQuyDoiCoSo()) + " " + daChonThanhVien.donVi()
+            var dongChiTiet=currentLine();ticket(List.of(dongChiTiet)).checkDuLieuPhieuXuatLe();
+            if(dongChiTiet.calculateSoLuongQuyDoiCoSo().compareTo(daChonThanhVien.soLuongTon())>0)
+                throw new IllegalArgumentException("Số lượng xuất (" + number(dongChiTiet.calculateSoLuongQuyDoiCoSo()) + " " + daChonThanhVien.donVi()
                         + ") vượt tồn của lô (" + number(daChonThanhVien.soLuongTon()) + " " + daChonThanhVien.donVi() + ").");
             int i=0;while(i<cacDongChiTietThanhVien.size() && cacDongChiTietThanhVien.get(i).lo().id()!=daChonThanhVien.id())i++;
             if(i==cacDongChiTietThanhVien.size())cacDongChiTietThanhVien.add(dongChiTiet);else cacDongChiTietThanhVien.set(i,dongChiTiet);
-            xoaNhaThuocXuatLeDongHang();redraw();lblNhaThuocXuatLeThuocTrangThaiVien2.setText(" ");cacTruongThanhVien.get("Tên thuốc").requestFocusInWindow();
+            deleteNhaThuocXuatLeDongHang();redraw();lblNhaThuocXuatLeThuocTrangThaiVien2.setText(" ");cacTruongThanhVien.get("Tên thuốc").requestFocusInWindow();
         }catch(RuntimeException ex){error(ex);}
     }
     // Sửa dòng
@@ -395,20 +396,20 @@ public final class XuatLeThuocBieuMau extends JPanel {
         if(giaTri==null)return;
         try{var edited=new Line(l.lo(),l.soLuong(),l.vat(),decimal(giaTri),l.huongDan(),l.chanDoan(),
                 l.donViBan(),l.tyLeQuyDoi(),l.donGia());
-            ticket(List.of(edited)).kiemTraDuLieuPhieuXuatLe();cacDongChiTietThanhVien.set(dong,edited);xoaNhaThuocXuatLeDongHang();redraw();
+            ticket(List.of(edited)).checkDuLieuPhieuXuatLe();cacDongChiTietThanhVien.set(dong,edited);deleteNhaThuocXuatLeDongHang();redraw();
         }catch(RuntimeException ex){error(ex);}
     }
     // Xóa dòng
     private void removeLine(){
         int dong=tblNhaThuocXuatLeThuoc.getSelectedRow();if(dong<0 || dangLuu || daLuuThanhVien)return;
-        cacDongChiTietThanhVien.remove(dong);xoaNhaThuocXuatLeDongHang();redraw();
+        cacDongChiTietThanhVien.remove(dong);deleteNhaThuocXuatLeDongHang();redraw();
     }
     // Xử lý redraw
     private void redraw(){
         moHinhThanhVien.setRowCount(0);BigDecimal tong=BigDecimal.ZERO;
         for(var l:cacDongChiTietThanhVien){var b=l.lo();moHinhThanhVien.addRow(new Object[]{moHinhThanhVien.getRowCount()+1,b.ma(),b.ten(),l.donViBan(),number(l.soLuong()),
-                number(l.donGia()),number(l.vat()),number(l.tinhThanhTien()),number(l.giamGia()),b.dangKy(),b.lo(),NGAY_THANH_VIEN2.format(b.hanSuDung())});
-            tong=tong.add(l.tinhThanhTien());}
+                number(l.donGia()),number(l.vat()),number(l.calculateThanhTien()),number(l.giamGia()),b.dangKy(),b.lo(),NGAY_THANH_VIEN2.format(b.hanSuDung())});
+            tong=tong.add(l.calculateThanhTien());}
         lblNhaThuocXuatLeThuoc0D.setText(java.text.NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).format(tong)+"đ");controls();
     }
     // Xử lý phiếu
@@ -419,9 +420,9 @@ public final class XuatLeThuocBieuMau extends JPanel {
         return new Ticket(khoaThanhVien3,w==null?0:w.id(),LocalDate.parse(text("Ngày lập"),NGAY_THANH_VIEN2),nguoiMua,rows);
     }
     // Lưu dữ liệu giao diện
-    private void luuNhaThuocXuatLePhieuXuat(boolean withPrint){
+    private void saveNhaThuocXuatLePhieuXuat(boolean withPrint){
         if(dangLuu || !sameSession())return;
-        if(daLuuThanhVien){if(withPrint)inNhaThuocXuatLePhieuXuat();return;}
+        if(daLuuThanhVien){if(withPrint)printNhaThuocXuatLePhieuXuat();return;}
         if(daChonThanhVien!=null || !text("Tên thuốc").isEmpty() || !text("Mã vạch").isEmpty()){
             String msg = "Hãy bấm Cập Nhật (Ctrl+A) để thêm dòng thuốc đang nhập vào phiếu trước khi lưu.";
             lblNhaThuocXuatLeThuocTrangThaiVien2.setText(msg);
@@ -436,10 +437,10 @@ public final class XuatLeThuocBieuMau extends JPanel {
             return;
         }
         Ticket t;
-        try{t=ticket(cacDongChiTietThanhVien);t.kiemTraDuLieuPhieuXuatLe();}catch(RuntimeException ex){error(ex);return;}
+        try{t=ticket(cacDongChiTietThanhVien);t.checkDuLieuPhieuXuatLe();}catch(RuntimeException ex){error(ex);return;}
         dangLuu=true;enableTree(pnlNhaThuocXuatLeThuocTieuDeVien3,false);controls();lblNhaThuocXuatLeThuocTrangThaiVien2.setText("Đang lưu phiếu…");
         new SwingWorker<KetQua<String>,Void>(){
-            @Override protected KetQua<String> doInBackground(){return dichVuThanhVien.luuPhieuXuatLe(t,xacThucThanhVien);}
+            @Override protected KetQua<String> doInBackground(){return new XuatLeThuocHandler(dichVuThanhVien).savePhieuXuatLe(t,xacThucThanhVien);}
             @Override protected void done(){
                 dangLuu=false;
                 if(!sameSession()){controls();return;}
@@ -448,18 +449,18 @@ public final class XuatLeThuocBieuMau extends JPanel {
                     else{daLuuThanhVien=true;lblNhaThuocXuatLeThuocTrangThaiVien2.setText("Đã lưu "+t.number());btnNhaThuocXuatLeThuocLuuIn9.setText("In lại (F9)");lamMoiCha.run();}
                 }catch(Exception ex){lblNhaThuocXuatLeThuocTrangThaiVien2.setText("Không xác nhận được kết quả lưu. Kiểm tra danh sách phiếu xuất lẻ.");}
                 enableTree(pnlNhaThuocXuatLeThuocTieuDeVien3,!daLuuThanhVien);controls();
-                if(daLuuThanhVien && withPrint)inNhaThuocXuatLePhieuXuat();
+                if(daLuuThanhVien && withPrint)printNhaThuocXuatLePhieuXuat();
             }
         }.execute();
     }
     // In phiếu thu
-    private void inNhaThuocXuatLePhieuXuat(){
+    private void printNhaThuocXuatLePhieuXuat(){
         if(!daLuuThanhVien || !sameSession())return;
         try{
             String tieuDe2="Phiếu xuất lẻ "+ticket(cacDongChiTietThanhVien).number();
             // Escape free-form text before passing it to MessageFormat.
             String chanTrang=text("Ngày lập")+"   "+text("Họ và tên")+"   Tổng tiền "+lblNhaThuocXuatLeThuoc0D.getText();
-            boolean daIn=vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.InBangKhoNhaThuoc.inBangKhoNhaThuoc(
+            boolean daIn=vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.InBangKhoNhaThuoc.printBangKhoNhaThuoc(
                     tblNhaThuocXuatLeThuoc, tieuDe2, chanTrang);
             lblNhaThuocXuatLeThuocTrangThaiVien2.setText(daIn?"Đã gửi phiếu đến máy in.":"Đã lưu phiếu. Có thể in lại bằng F9.");
         }catch(PrinterException | RuntimeException ex){lblNhaThuocXuatLeThuocTrangThaiVien2.setText("Đã lưu phiếu. Kiểm tra máy in và nhấn F9 để in lại.");}

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
@@ -26,7 +26,7 @@ import vn.clinicmanagement.application.reception.queue.PhongKhamPhongHangDoiTong
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiRepository;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
@@ -86,11 +86,11 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
     @BeforeEach
     void setUp() throws Exception {
         phienThanhVien.clearSession();
-        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        IKiemToanWriteRepository kiemToan = new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
         vongDoiThanhVien = new PhienVongDoiDichVu(phienThanhVien,
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
@@ -221,7 +221,7 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
         PhongKham khacPhong = new PhongKham();
         khacPhong.setId(72);
         khacPhong.setTenPhong("Phòng mẫu B");
-        bangDieuKhienThanhVien.updateActiveRooms(List.of(macDinhPhong, khacPhong));
+        bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of(macDinhPhong, khacPhong));
 
         BenhNhan benhNhan = new BenhNhan();
         benhNhan.setId(51);
@@ -238,7 +238,7 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
         baoHiem.setDiaChiThe("Địa chỉ thẻ mẫu");
 
         DangKyKhamBenhBieuMau bieuMau = bangDieuKhienThanhVien.getFormPanel();
-        bieuMau.selectPatient(benhNhan, baoHiem);
+        bieuMau.selectTiepDonBieuMauBenhNhan(benhNhan, baoHiem);
         comboStartingWith("Khám bệnh").setSelectedItem("Tái khám");
         comboStartingWith("Viện phí").setSelectedItem("BHYT");
         components(bieuMau, YTeBatLenBoChon.class).stream()
@@ -254,8 +254,8 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
 
     private void assertFormReset() {
         assertNull(TiepDonKiemThuDuLieu.value(bangDieuKhienThanhVien.getFormPanel(), "maBenhNhanThanhVien2"));
-        assertEquals("", TiepDonKiemThuDuLieu.text(bangDieuKhienThanhVien.getFormPanel(), "oNhapHoTen"));
-        assertEquals("", ((JLabel)TiepDonKiemThuDuLieu.value(bangDieuKhienThanhVien.getFormPanel(), "nhanAddress")).getText());
+        assertEquals("", TiepDonKiemThuDuLieu.text(bangDieuKhienThanhVien.getFormPanel(), "txtTiepDonDangKyKhamBenhHoTen"));
+        assertEquals("", ((JLabel)TiepDonKiemThuDuLieu.value(bangDieuKhienThanhVien.getFormPanel(), "lblTiepDonDangKyKhamBenhDiaChi")).getText());
         assertThrows(vn.clinicmanagement.desktop.modules.reception.dangky.DangKyKhamNhapLieuNgoaiLe.class, this::formCommand);
         TiepDonKiemThuDuLieu.fillRequired(bangDieuKhienThanhVien.getFormPanel());
         RegisterBenhNhanCommand cleared = formCommand();
@@ -350,28 +350,28 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
         INhanVienRepository cacNhanVien = (INhanVienRepository) Proxy.newProxyInstance(
                 INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getById" -> Optional.of(nhanVien);
-                    case "getAssignedRoles" -> List.of(vaiTro);
-                    case "getAssignedWorkScopes" -> List.of(phamVi);
+                    case "findTheoId" -> Optional.of(nhanVien);
+                    case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+                    case "getPhamViLamViecDaPhanCong" -> List.of(phamVi);
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
         MaTranPhanQuyen capQuyen = new MaTranPhanQuyen();
         capQuyen.setMaVaiTro(VAI_TRO.id());
-        capQuyen.setPhanHe("RECEPTION");
+        capQuyen.setPhanHe("TIEP_DON");
         capQuyen.setHanhDong(HanhDongQuyen.XEM);
         capQuyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
         capQuyen.setDuocPhep(true);
         MaTranPhanQuyen danhMucCapQuyen = new MaTranPhanQuyen();
         danhMucCapQuyen.setMaVaiTro(VAI_TRO.id());
-        danhMucCapQuyen.setPhanHe("CATALOG");
+        danhMucCapQuyen.setPhanHe("DANH_MUC");
         danhMucCapQuyen.setHanhDong(HanhDongQuyen.XEM);
         danhMucCapQuyen.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
         danhMucCapQuyen.setDuocPhep(true);
         IHeThongRepository heThong = new IHeThongRepository() {
-            @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+            @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                 return List.of(capQuyen, danhMucCapQuyen);
             }
-            @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
+            @Override public Optional<String> getGiaTriThamSoHeThong(String key) { return Optional.empty(); }
         };
         return new PhanQuyenDichVu(lifecycle, cacNhanVien, heThong);
     }
@@ -380,7 +380,7 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
         return (IPhongKhamRepository) Proxy.newProxyInstance(
                 IPhongKhamRepository.class.getClassLoader(), new Class<?>[]{IPhongKhamRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getActiveRoomsInScope" -> {
+                    case "getPhongDangHoatDongTrongPhamVi" -> {
                         if (thatBaiPhongDanhMuc) throw new IllegalStateException("Synthetic room catalog failure");
                         yield List.of();
                     }
@@ -388,28 +388,28 @@ class TiepDonManHinhBieuMauResetVaTongHopTest {
                 });
     }
 
-    private static final class SyntheticQueue implements TiepDonHangDoiConnection {
+    private static final class SyntheticQueue implements ITiepDonHangDoiRepository {
         private volatile List<PhongKhamPhongHangDoiTongHop> cacPhongThanhVien = List.of();
         private volatile LocalDate ngayHangDoi;
         private volatile LocalDate ngayTongHop;
         private volatile boolean thatBaiHangDoi;
 
         @Override
-        public LuotKham registerVisit(int patientId, int facilityId, int departmentId, int roomId,
+        public LuotKham dangKyLuotKham(int patientId, int facilityId, int departmentId, int roomId,
                                       String registrationType, String reason, DoiTuongKham payerType,
                                       boolean priority, int createdBy) {
             throw new UnsupportedOperationException("Refresh tests only read the synthetic queue");
         }
 
         @Override
-        public List<TiepDonHangDoiMatHang> getQueue(LocalDate date, int facilityId, int departmentId) {
+        public List<TiepDonHangDoiMatHang> getHangDoiTiepDon(LocalDate date, int facilityId, int departmentId) {
             if (thatBaiHangDoi) throw new IllegalStateException("Synthetic reception queue failure");
             ngayHangDoi = date;
             return List.of();
         }
 
         @Override
-        public List<PhongKhamPhongHangDoiTongHop> getRoomSummaries(LocalDate date, int facilityId, int departmentId) {
+        public List<PhongKhamPhongHangDoiTongHop> getTongHopPhongKhamTheoNgay(LocalDate date, int facilityId, int departmentId) {
             ngayTongHop = date;
             return cacPhongThanhVien;
         }

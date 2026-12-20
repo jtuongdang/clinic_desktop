@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.billing;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.billing.sync.ClsVienPhiDongBo;
 
 import org.junit.jupiter.api.Test;
@@ -15,15 +17,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class ClsVienPhiDongBoTest {
     private final CreateHoaDonHandlerTest.InMemoryInvoiceRepo khoLuuTruThanhVien2 = new CreateHoaDonHandlerTest.InMemoryInvoiceRepo();
     private final ClsVienPhiDongBo vienPhiThanhVien = new ClsVienPhiDongBo(khoLuuTruThanhVien2);
-    private final RecordThanhToanHandler cacThanhToan = new RecordThanhToanHandler(khoLuuTruThanhVien2, new CreateHoaDonHandlerTest.RecordingAuditPort());
-    private final PhanQuyenNguCanh thuNganThanhVien = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
+    private final RecordThanhToanHandler cacThanhToan = PhanQuyenTestFixture.gan(new RecordThanhToanHandler(khoLuuTruThanhVien2, new CreateHoaDonHandlerTest.RecordingAuditPort()));
+    private final PhanQuyenNguCanh thuNganThanhVien = PhanQuyenTestFixture.nguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
 
     @Test void consultationThenTwoClsChargesAndSecondPaymentKeepTwoReceipts() {
         HoaDon hoaDon = invoice();
         assertTrue(cacThanhToan.handle(payment(hoaDon, "120000")).isSuccess());
         int maDauTienPhieuThu = khoLuuTruThanhVien2.cacPhieuThuThanhVien.get(0).getId();
-        assertTrue(vienPhiThanhVien.addCharge(order(101, "85000"), "Xét nghiệm", 10, 1).isSuccess());
-        assertTrue(vienPhiThanhVien.addCharge(order(102, "150000"), "Siêu âm", 10, 1).isSuccess());
+        assertTrue(vienPhiThanhVien.addKhoanThuDichVu(order(101, "85000"), "Xét nghiệm", 10, 1).isSuccess());
+        assertTrue(vienPhiThanhVien.addKhoanThuDichVu(order(102, "150000"), "Siêu âm", 10, 1).isSuccess());
         assertBalance(hoaDon, "355000", "120000", TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
         assertTrue(cacThanhToan.handle(payment(hoaDon, "235000")).isSuccess());
         assertBalance(hoaDon, "355000", "355000", TrangThaiHoaDon.DA_THANH_TOAN);
@@ -35,11 +37,11 @@ class ClsVienPhiDongBoTest {
     @Test void cancelBeforePaymentReducesDebtThenReturnsToPaid() {
         HoaDon hoaDon = invoice();
         cacThanhToan.handle(payment(hoaDon, "120000")).valueOrThrow();
-        vienPhiThanhVien.addCharge(order(101, "85000"), "Xét nghiệm", 10, 1).valueOrThrow();
-        vienPhiThanhVien.addCharge(order(102, "150000"), "Siêu âm", 10, 1).valueOrThrow();
-        vienPhiThanhVien.cancelCharge(order(102, "150000"), 10, 1).valueOrThrow();
+        vienPhiThanhVien.addKhoanThuDichVu(order(101, "85000"), "Xét nghiệm", 10, 1).valueOrThrow();
+        vienPhiThanhVien.addKhoanThuDichVu(order(102, "150000"), "Siêu âm", 10, 1).valueOrThrow();
+        vienPhiThanhVien.cancelPhiChiDinhDichVu(order(102, "150000"), 10, 1).valueOrThrow();
         assertBalance(hoaDon, "205000", "120000", TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
-        vienPhiThanhVien.cancelCharge(order(101, "85000"), 10, 1).valueOrThrow();
+        vienPhiThanhVien.cancelPhiChiDinhDichVu(order(101, "85000"), 10, 1).valueOrThrow();
         assertBalance(hoaDon, "120000", "120000", TrangThaiHoaDon.DA_THANH_TOAN);
         assertEquals(2, hoaDon.getChiTietHoaDons().stream().filter(ChiTietHoaDon::isDeleted).count());
         assertEquals(1, khoLuuTruThanhVien2.cacPhieuThuThanhVien.size());
@@ -47,9 +49,9 @@ class ClsVienPhiDongBoTest {
 
     @Test void refundRequiredDoesNotChangeLineOrAmounts() {
         HoaDon hoaDon = invoice();
-        vienPhiThanhVien.addCharge(order(101, "85000"), "Xét nghiệm", 10, 1).valueOrThrow();
+        vienPhiThanhVien.addKhoanThuDichVu(order(101, "85000"), "Xét nghiệm", 10, 1).valueOrThrow();
         cacThanhToan.handle(payment(hoaDon, "205000")).valueOrThrow();
-        var ketQua = vienPhiThanhVien.cancelCharge(order(101, "85000"), 10, 1);
+        var ketQua = vienPhiThanhVien.cancelPhiChiDinhDichVu(order(101, "85000"), 10, 1);
         assertEquals("REFUND_REQUIRED", ketQua.getErrorCode().orElseThrow());
         assertBalance(hoaDon, "205000", "205000", TrangThaiHoaDon.DA_THANH_TOAN);
         assertTrue(hoaDon.getChiTietHoaDons().stream().noneMatch(ChiTietHoaDon::isDeleted));
@@ -57,8 +59,8 @@ class ClsVienPhiDongBoTest {
 
     @Test void repeatedChargeAndPaymentRequestsAreIdempotent() {
         HoaDon hoaDon = invoice();
-        vienPhiThanhVien.addCharge(order(101, "85000"), "Xét nghiệm", 10, 1).valueOrThrow();
-        vienPhiThanhVien.addCharge(order(101, "85000"), "Xét nghiệm", 10, 1).valueOrThrow();
+        vienPhiThanhVien.addKhoanThuDichVu(order(101, "85000"), "Xét nghiệm", 10, 1).valueOrThrow();
+        vienPhiThanhVien.addKhoanThuDichVu(order(101, "85000"), "Xét nghiệm", 10, 1).valueOrThrow();
         assertEquals(2, hoaDon.getChiTietHoaDons().size());
         var lenh = payment(hoaDon, "50000");
         var dauTien = cacThanhToan.handle(lenh).valueOrThrow();
@@ -73,14 +75,14 @@ class ClsVienPhiDongBoTest {
 
     @Test void cancelledMissingForeignAndFinalizedInvoicesRejectCharges() {
         var chiDinh = order(101, "85000");
-        assertEquals("INVOICE_NOT_FOUND", vienPhiThanhVien.addCharge(chiDinh, "XN", 10, 1).getErrorCode().orElseThrow());
+        assertEquals("INVOICE_NOT_FOUND", vienPhiThanhVien.addKhoanThuDichVu(chiDinh, "XN", 10, 1).getErrorCode().orElseThrow());
         HoaDon hoaDon = invoice();
-        assertEquals("AUTH_ACCESS_DENIED", vienPhiThanhVien.addCharge(chiDinh, "XN", 10, 2).getErrorCode().orElseThrow());
+        assertEquals("AUTH_ACCESS_DENIED", vienPhiThanhVien.addKhoanThuDichVu(chiDinh, "XN", 10, 2).getErrorCode().orElseThrow());
         hoaDon.setTrangThai(TrangThaiHoaDon.DA_HUY);
-        assertEquals("INVOICE_CANCELLED", vienPhiThanhVien.addCharge(chiDinh, "XN", 10, 1).getErrorCode().orElseThrow());
+        assertEquals("INVOICE_CANCELLED", vienPhiThanhVien.addKhoanThuDichVu(chiDinh, "XN", 10, 1).getErrorCode().orElseThrow());
         hoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
         hoaDon.setSoHoaDonDienTu("E-1");
-        assertEquals("INVOICE_FINALIZED", vienPhiThanhVien.addCharge(chiDinh, "XN", 10, 1).getErrorCode().orElseThrow());
+        assertEquals("INVOICE_FINALIZED", vienPhiThanhVien.addKhoanThuDichVu(chiDinh, "XN", 10, 1).getErrorCode().orElseThrow());
         assertEquals(1, hoaDon.getChiTietHoaDons().size());
     }
 
@@ -89,10 +91,10 @@ class ClsVienPhiDongBoTest {
         hoaDon.setSoTienBaoHiemChiTra(new BigDecimal("20000"));
         hoaDon.setSoTienTamUng(new BigDecimal("10000"));
         hoaDon.setSoTienGiamGia(new BigDecimal("5000"));
-        vienPhiThanhVien.addCharge(order(101, "85000"), "XN", 10, 1).valueOrThrow();
+        vienPhiThanhVien.addKhoanThuDichVu(order(101, "85000"), "XN", 10, 1).valueOrThrow();
         assertMoney("170000", hoaDon.getSoTienBenhNhanChiTra());
         hoaDon.setDaThanhToan(BigDecimal.ONE);
-        assertEquals("BILLING_BALANCE_MISMATCH", vienPhiThanhVien.cancelCharge(order(101, "85000"), 10, 1).getErrorCode().orElseThrow());
+        assertEquals("BILLING_BALANCE_MISMATCH", vienPhiThanhVien.cancelPhiChiDinhDichVu(order(101, "85000"), 10, 1).getErrorCode().orElseThrow());
         assertEquals("BILLING_BALANCE_MISMATCH", cacThanhToan.handle(payment(hoaDon, "10000")).getErrorCode().orElseThrow());
     }
 
@@ -102,7 +104,7 @@ class ClsVienPhiDongBoTest {
         ChiTietHoaDon tuVan = new ChiTietHoaDon();
         tuVan.setLoaiDoiTuong("DICH_VU_KHAM"); tuVan.setMaDoiTuong(11);
         tuVan.setMoTa("Khám Nhi"); tuVan.setSoLuong(BigDecimal.ONE); tuVan.setDonGia(new BigDecimal("120000"));
-        hoaDon.addChiTiet(tuVan); hoaDon.recalculateCharges(); khoLuuTruThanhVien2.save(hoaDon);
+        hoaDon.addChiTiet(tuVan); hoaDon.recalculateCharges(); khoLuuTruThanhVien2.luu(hoaDon);
         return hoaDon;
     }
     private ChiDinhDichVu order(int id, String price) {
@@ -116,7 +118,7 @@ class ClsVienPhiDongBoTest {
     private void assertBalance(HoaDon invoice, String total, String paid, TrangThaiHoaDon status) {
         assertMoney(total, invoice.getTongTien()); assertMoney(total, invoice.getSoTienBenhNhanChiTra());
         assertMoney(paid, invoice.getDaThanhToan()); assertEquals(status, invoice.getTrangThai());
-        var congNo = khoLuuTruThanhVien2.getCongNoByHoaDon(invoice.getId()).orElseThrow();
+        var congNo = khoLuuTruThanhVien2.findCongNoTheoHoaDon(invoice.getId()).orElseThrow();
         assertMoney(total, congNo.getSoTienNo()); assertMoney(paid, congNo.getSoTienDaTra());
         assertEquals(status == TrangThaiHoaDon.DA_THANH_TOAN ? TrangThaiCongNo.DA_TAT_TOAN : TrangThaiCongNo.DANG_NO, congNo.getTrangThai());
     }

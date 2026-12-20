@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.examination.transfer;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 import vn.clinicmanagement.domain.examination.TransferLyDoMa;
 
 import java.util.UUID;
@@ -13,7 +13,7 @@ public record TransferLuotKhamCommand(
         TransferLyDoMa maLyDo,
         String ghiChuChuyen,
         PhanQuyenNguCanh nguCanhPhanQuyen,
-        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<TransferLuotKhamBienNhan> {
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements ICommand<TransferLuotKhamBienNhan> {
 
     public TransferLuotKhamCommand(int visitId, int destinationRoomId, TransferLyDoMa reasonCode,
                                 String transferNote, PhanQuyenNguCanh authorizationContext) {

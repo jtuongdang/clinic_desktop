@@ -118,12 +118,12 @@ public final class PhieuKhoNhaThuocXemTruocKhung extends JPanel {
         add(scrInKhoPhieuKhoNhaThuocCuon, BorderLayout.CENTER);
         add(buildBottomBar(), BorderLayout.SOUTH);
 
-        btnInKhoPhieuKhoNhaThuocIn.addActionListener(e -> inPhieuKhoNhaThuoc());
-        btnInKhoPhieuKhoNhaThuocPDF.addActionListener(e -> xuatPdfPhieuKhoNhaThuoc());
-        sldInKhoPhieuKhoNhaThuocThuPhong.addChangeListener(e -> capNhatXemTruocPhieuKhoNhaThuoc());
-        cmpInKhoPhieuKhoNhaThuocGiay.addActionListener(e -> { dinhDangDaChon = null; capNhatXemTruocPhieuKhoNhaThuoc(); });
-        cmpInKhoPhieuKhoNhaThuocHuongGiay.addActionListener(e -> { dinhDangDaChon = null; capNhatXemTruocPhieuKhoNhaThuoc(); });
-        chkInKhoPhieuKhoNhaThuocIn5VaoKhayGiay.addActionListener(e -> { dinhDangDaChon = null; capNhatXemTruocPhieuKhoNhaThuoc(); });
+        btnInKhoPhieuKhoNhaThuocIn.addActionListener(e -> printPhieuKhoNhaThuoc());
+        btnInKhoPhieuKhoNhaThuocPDF.addActionListener(e -> issuePdfPhieuKhoNhaThuoc());
+        sldInKhoPhieuKhoNhaThuocThuPhong.addChangeListener(e -> updateXemTruocPhieuKhoNhaThuoc());
+        cmpInKhoPhieuKhoNhaThuocGiay.addActionListener(e -> { dinhDangDaChon = null; updateXemTruocPhieuKhoNhaThuoc(); });
+        cmpInKhoPhieuKhoNhaThuocHuongGiay.addActionListener(e -> { dinhDangDaChon = null; updateXemTruocPhieuKhoNhaThuoc(); });
+        chkInKhoPhieuKhoNhaThuocIn5VaoKhayGiay.addActionListener(e -> { dinhDangDaChon = null; updateXemTruocPhieuKhoNhaThuoc(); });
         cmpInKhoPhieuKhoNhaThuocPhamVi.addActionListener(e -> txtInKhoPhieuKhoNhaThuocTuoiBenhNhanKhoang.setEnabled(cmpInKhoPhieuKhoNhaThuocPhamVi.getSelectedIndex() == 2));
         txtInKhoPhieuKhoNhaThuocTuoiBenhNhanKhoang.setEnabled(false);
         cmpInKhoPhieuKhoNhaThuocMayIn.addActionListener(e -> updatePrinterOptions());
@@ -135,20 +135,20 @@ public final class PhieuKhoNhaThuocXemTruocKhung extends JPanel {
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("control P"), "print");
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("meta P"), "print");
         getActionMap().put("print", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent e) { inPhieuKhoNhaThuoc(); }
+            @Override public void actionPerformed(ActionEvent e) { printPhieuKhoNhaThuoc(); }
         });
 
         loadPrinters();
-        capNhatXemTruocPhieuKhoNhaThuoc();
+        updateXemTruocPhieuKhoNhaThuoc();
     }
 
     // Hiển thị xem trước hộp thoại
-    public static void moXemTruocPhieuKhoNhaThuoc(Component parent, ReceiptPrintData data) {
-        moXemTruocPhieuKhoNhaThuoc(parent, data, "PHIẾU NHẬP", "Nhà cung cấp: ", "In — Phiếu nhập từ nhà cung cấp");
+    public static void openXemTruocPhieuKhoNhaThuoc(Component parent, ReceiptPrintData data) {
+        openXemTruocPhieuKhoNhaThuoc(parent, data, "PHIẾU NHẬP", "Nhà cung cấp: ", "In — Phiếu nhập từ nhà cung cấp");
     }
 
     // Hiển thị xem trước hộp thoại
-    public static void moXemTruocPhieuKhoNhaThuoc(Component parent, ReceiptPrintData data, String documentTitle, String partnerLabel, String dialogTitle) {
+    public static void openXemTruocPhieuKhoNhaThuoc(Component parent, ReceiptPrintData data, String documentTitle, String partnerLabel, String dialogTitle) {
         if (GraphicsEnvironment.isHeadless() || data == null) return;
         Window chuSoHuu = parent != null ? SwingUtilities.getWindowAncestor(parent) : null;
         PhieuKhoNhaThuocXemTruocKhung cmpInKhoPhieuKhoNhaThuocDieuKhien = new PhieuKhoNhaThuocXemTruocKhung(data, documentTitle, partnerLabel);
@@ -299,7 +299,7 @@ public final class PhieuKhoNhaThuocXemTruocKhung extends JPanel {
                     btnInKhoPhieuKhoNhaThuocIn.setEnabled(cmpInKhoPhieuKhoNhaThuocMayIn.getItemCount() > 0);
                     updatePrinterOptions();
                     if (chkInKhoPhieuKhoNhaThuocInTuDong.isSelected() && isShowing() && !daDongThanhVien && cmpInKhoPhieuKhoNhaThuocMayIn.getItemCount() > 0) {
-                        inPhieuKhoNhaThuoc();
+                        printPhieuKhoNhaThuoc();
                     }
                 } catch (Exception ignored) {
                     btnInKhoPhieuKhoNhaThuocIn.setEnabled(false);
@@ -355,12 +355,12 @@ public final class PhieuKhoNhaThuocXemTruocKhung extends JPanel {
         PageFormat keTiep = congViec.pageDialog(pageFormat());
         if (keTiep != null) {
             dinhDangDaChon = keTiep;
-            capNhatXemTruocPhieuKhoNhaThuoc();
+            updateXemTruocPhieuKhoNhaThuoc();
         }
     }
 
     // Cập nhật xem trước
-    private void capNhatXemTruocPhieuKhoNhaThuoc() {
+    private void updateXemTruocPhieuKhoNhaThuoc() {
         lblInKhoPhieuKhoNhaThuoc100.setText(sldInKhoPhieuKhoNhaThuocThuPhong.getValue() + "%");
         double[] d = dimensions();
         double tyLe = 1.25 * sldInKhoPhieuKhoNhaThuocThuPhong.getValue() / 100.0;
@@ -372,7 +372,7 @@ public final class PhieuKhoNhaThuocXemTruocKhung extends JPanel {
     }
 
     // In document
-    private void inPhieuKhoNhaThuoc() {
+    private void printPhieuKhoNhaThuoc() {
         if (dangBanThanhVien) return;
         PrintService svc = (PrintService) cmpInKhoPhieuKhoNhaThuocMayIn.getSelectedItem();
         if (svc == null) {
@@ -415,7 +415,7 @@ public final class PhieuKhoNhaThuocXemTruocKhung extends JPanel {
     }
 
     // Xuất file PDF
-    private void xuatPdfPhieuKhoNhaThuoc() {
+    private void issuePdfPhieuKhoNhaThuoc() {
         if (dangBanThanhVien) return;
         JFileChooser fchInKhoPhieuKhoNhaThuocBoChon = new JFileChooser();
         fchInKhoPhieuKhoNhaThuocBoChon.setSelectedFile(new java.io.File("PhieuNhap_" + safeFileCode(duLieuThanhVien.receiptCode()) + ".pdf"));
@@ -712,7 +712,7 @@ public final class PhieuKhoNhaThuocXemTruocKhung extends JPanel {
 
     // Ghi file PDF
     private static void writePdf(Printable doc, Path dest, PageFormat fmt) throws IOException {
-        XuatPdfDichVu.ghiTrangIn(doc, 1, dest, new int[]{0}, fmt);
+        XuatPdfDichVu.recordTrangIn(doc, 1, dest, new int[]{0}, fmt);
     }
 
     // Lấy giá trị an toàn

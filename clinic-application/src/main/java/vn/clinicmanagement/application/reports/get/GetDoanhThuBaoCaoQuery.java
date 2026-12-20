@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Query;
+import vn.clinicmanagement.application.common.interfaces.IQuery;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -14,7 +14,7 @@ import java.util.Locale;
  * Truy vấn báo cáo doanh thu tài chính (RPT-01).
  * Thẩm quyền truy cập: ADMIN, DIRECTOR, ACCOUNTANT.
  */
-public class GetDoanhThuBaoCaoQuery implements Query<DoanhThuBaoCaoDTO> {
+public class GetDoanhThuBaoCaoQuery implements IQuery<DoanhThuBaoCaoDTO> {
 
     private final String hienTaiVaiTroNguoiDung;
     private final LocalDate tuNgayThanhVien;
@@ -61,7 +61,7 @@ public class GetDoanhThuBaoCaoQuery implements Query<DoanhThuBaoCaoDTO> {
         this(authContext != null ? authContext.maVaiTro() : null,
                 fromDate, toDate,
                 authContext != null ? authContext.idCoSo() : null,
-                authContext != null ? authContext.idKhoa() : null,
+                null,
                 authContext, null);
     }
 
@@ -70,7 +70,7 @@ public class GetDoanhThuBaoCaoQuery implements Query<DoanhThuBaoCaoDTO> {
         this(authContext != null ? authContext.maVaiTro() : null,
                 fromDate, toDate,
                 authContext != null ? authContext.idCoSo() : null,
-                authContext != null ? authContext.idKhoa() : null,
+                null,
                 authContext, auditContext);
     }
 

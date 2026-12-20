@@ -7,14 +7,14 @@ import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh.ReasonCode;
@@ -45,7 +45,7 @@ class TiepDonReadKiemToanTest {
     private static final int MA_CO_SO = 2;
     private static final int MA_KHOA = 7;
     private static final String MA_MAY_TRAM = "DESK_01";
-    private static final String PHAN_HE = "RECEPTION";
+    private static final String PHAN_HE = "TIEP_DON";
     private static final UUID MA_PHIEN = UUID.fromString("11111111-2222-3333-4444-555555555555");
     private static final UUID MA_LIEN_KET = UUID.fromString("66666666-7777-8888-9999-000000000000");
 
@@ -460,8 +460,8 @@ class TiepDonReadKiemToanTest {
     }
 
     private PhanQuyenDichVu createAuthorizationService(boolean grantAllowed, boolean grantPresent) {
-        HoatDongPhienConnection congPhien = sessionId -> Optional.of(
-                new HoatDongPhienConnection.ActiveSession(
+        ITraCuuPhienHoatDong congPhien = sessionId -> Optional.of(
+                new ITraCuuPhienHoatDong.ActiveSession(
                         sessionId, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, true, true, true
                 )
         );
@@ -470,21 +470,21 @@ class TiepDonReadKiemToanTest {
                 INhanVienRepository.class.getClassLoader(),
                 new Class<?>[]{INhanVienRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getById" -> {
+                    case "findTheoId" -> {
                         NhanVien nhanVien = new NhanVien();
                         nhanVien.setId(MA_NHAN_VIEN);
                         nhanVien.setHoatDong(true);
                         nhanVien.setDeleted(false);
                         yield Optional.of(nhanVien);
                     }
-                    case "getAssignedRoles" -> {
+                    case "getVaiTroDaPhanCong" -> {
                         VaiTro vaiTro = new VaiTro();
                         vaiTro.setId(MA_VAI_TRO_THANH_VIEN);
                         vaiTro.setTenVaiTro(MA_VAI_TRO);
                         vaiTro.setDeleted(false);
                         yield List.of(vaiTro);
                     }
-                    case "getAssignedWorkScopes" -> List.of(
+                    case "getPhamViLamViecDaPhanCong" -> List.of(
                             new NhanVienWorkPhamVi(MA_CO_SO, "Cơ sở 1", MA_KHOA, "Khoa Tiếp đón")
                     );
                     case "toString" -> "TestEmployeeRepository";
@@ -494,7 +494,7 @@ class TiepDonReadKiemToanTest {
 
         IHeThongRepository heThongKhoLuuTru = new IHeThongRepository() {
             @Override
-            public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+            public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                 if (!grantPresent) {
                     return List.of();
                 }
@@ -509,7 +509,7 @@ class TiepDonReadKiemToanTest {
             }
 
             @Override
-            public Optional<String> getSystemParameterValue(String key) {
+            public Optional<String> getGiaTriThamSoHeThong(String key) {
                 return Optional.empty();
             }
         };
@@ -517,7 +517,7 @@ class TiepDonReadKiemToanTest {
         return new PhanQuyenDichVu(congPhien, nhanVienKhoLuuTru, heThongKhoLuuTru);
     }
 
-    private static class TestAuditWritePort implements KiemToanWriteConnection {
+    private static class TestAuditWritePort implements IKiemToanWriteRepository {
         private final List<HeThongKiemToanNhapLieu> hienTaiGiaoDichCacBanGhiThanhVien = new ArrayList<>();
         private final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
         private final List<YTeRecordKiemToanNhapLieu> benhAnBanGhiGiaoDichCacBanGhi = new ArrayList<>();
@@ -525,12 +525,12 @@ class TiepDonReadKiemToanTest {
         private boolean nemLoiKhiGhiDocLap = false;
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             hienTaiGiaoDichCacBanGhiThanhVien.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             if (nemLoiKhiGhiDocLap) {
                 throw new RuntimeException("Simulated independent audit write failure");
             }
@@ -538,12 +538,12 @@ class TiepDonReadKiemToanTest {
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             benhAnBanGhiGiaoDichCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             benhAnBanGhiDocLapCacBanGhi.add(entry);
         }
     }

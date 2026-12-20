@@ -1,10 +1,12 @@
 package vn.clinicmanagement.desktop.modules.examination;
 
+import vn.clinicmanagement.infrastructure.persistence.khambenh.MoLaiBenhAnRepository.CheDo;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.MoLaiBenhAnRepository.KetQuaMoLai;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession;
-import vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong.ActiveSession;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.MoLaiBenhAnRepository;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -14,7 +16,7 @@ import vn.clinicmanagement.application.examination.start.StartKhamCommand;
 import vn.clinicmanagement.application.examination.transfer.TransferLuotKhamCommand;
 import vn.clinicmanagement.domain.common.enums.*;
 import vn.clinicmanagement.domain.examination.TransferLyDoMa;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -92,7 +94,7 @@ class XuTriSqlServerTest {
         for (LocalDate ngay : new LocalDate[]{null, LocalDate.now().plusDays(10)}) {
             int id = visit("CHO_KHAM");
             assertNull(save(id, complete(id, HuongXuTri.CHO_VE_TOA, ngay, null, null, null), null));
-            var dong = cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow();
+            var dong = cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow();
             assertEquals(TrangThaiLuotKham.HOAN_THANH, dong.getTrangThai());
             assertTrue(dong.isEmrLocked());
             assertEquals(ngay, dong.getNgayHenTaiKham());
@@ -104,11 +106,11 @@ class XuTriSqlServerTest {
     @Test void reopeningForDispositionAllowsClearingThePreviouslySavedFollowUp() throws Exception {
         int id = visit("DANG_KHAM");
         assertNull(save(id, complete(id, HuongXuTri.CHO_VE_TOA, LocalDate.now().plusDays(2), null, null, null), null));
-        var reopened = vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository.reopen(
-                id, xacThucThanhVien, vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository.CheDo.XU_TRI_LAI);
-        assertEquals(vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository.KetQuaMoLai.DA_MO, reopened);
+        var reopened = vn.clinicmanagement.infrastructure.persistence.khambenh.MoLaiBenhAnRepository.reopenBenhAn(
+                id, xacThucThanhVien, CheDo.XU_TRI_LAI);
+        assertEquals(KetQuaMoLai.DA_MO, reopened);
         assertNull(save(id, complete(id, HuongXuTri.CHO_VE_TOA, null, null, null, null), null));
-        var dong = cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow();
+        var dong = cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow();
         assertNull(dong.getNgayHenTaiKham());
         assertTrue(dong.isEmrLocked());
     }
@@ -117,40 +119,40 @@ class XuTriSqlServerTest {
         int id = visit("DANG_KHAM");
         assertNull(save(id, null, new TransferLuotKhamCommand(id, phongB,
                 TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL, "Lý do nội bộ", xacThucThanhVien)));
-        var dong = cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow();
+        var dong = cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow();
         assertEquals(TrangThaiLuotKham.CHO_KHAM, dong.getTrangThai());
         assertEquals(phongB, dong.getMaPhongKham());
         assertEquals(dichThanhVien, dong.getMaKhoa());
         assertNull(dong.getMaBacSi());
         assertFalse(dong.isEmrLocked());
         assertEquals(HuongXuTri.CHUYEN_CHUYEN_KHOA, dong.getHuongXuTri());
-        assertTrue(cacDichVuThanhVien.examQueue().getTodayQueue(coSoThanhVien, bacSiB, "DOCTOR", dichThanhVien, phongB)
-                .stream().anyMatch(item -> item.visitId() == id));
+        assertTrue(cacDichVuThanhVien.examQueue().getHangDoiKhamBenhHomNay(coSoThanhVien, bacSiB, "DOCTOR", dichThanhVien, phongB)
+                .stream().anyMatch(item -> item.idLuotKham() == id));
         var nguoiNhan = new PhanQuyenNguCanh(bacSiB, xacThucThanhVien.idVaiTro(), "DOCTOR", coSoThanhVien, dichThanhVien, UUID.randomUUID());
         assertTrue(cacDichVuThanhVien.startExam().handle(new StartKhamCommand(id, bacSiB, nguoiNhan)).isSuccess());
-        assertEquals(bacSiB, cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow().getMaBacSi());
+        assertEquals(bacSiB, cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow().getMaBacSi());
     }
 
     @Test void treatmentOrdersUseRealDepartmentAndLeaveSourceVisitInItsOwnDepartment() throws Exception {
         for (var huong : List.of(HuongXuTri.CHO_VE_TOA, HuongXuTri.NHAP_VIEN_NOI_TRU)) {
             int id = visit("DANG_KHAM");
             assertNull(save(id, complete(id, huong, null, dichThanhVien, null, null), null));
-            var dong = cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow();
+            var dong = cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow();
             assertEquals(nguonThanhVien, dong.getMaKhoa());
             assertEquals((huong == HuongXuTri.NHAP_VIEN_NOI_TRU ? "Nhập viện" : "Điều trị ngoại trú")
                     + " - Khoa nhận QA", dong.getHuongDieuTri());
             assertEquals(HinhThucDieuTri.NGOAI_TRU, dong.getHinhThucDieuTri());
             var tiepNhan = cacDichVuThanhVien.treatmentIntake();
-            var chiDinh = tiepNhan.list(nguoiNhanThanhVien).valueOrThrow().stream().filter(item -> item.sourceVisitId() == id)
+            var chiDinh = tiepNhan.getDanhSachTiepNhanDieuTri(nguoiNhanThanhVien).valueOrThrow().stream().filter(item -> item.idLuotKhamNguon() == id)
                     .findFirst().orElseThrow();
             boolean noiTru = huong == HuongXuTri.NHAP_VIEN_NOI_TRU;
             var loaiMongDoi = noiTru ? HinhThucDieuTri.NOI_TRU : HinhThucDieuTri.NGOAI_TRU;
-            assertEquals(loaiMongDoi, chiDinh.treatmentType());
-            assertNull(chiDinh.destinationVisitId());
-            assertTrue(tiepNhan.list(xacThucThanhVien).valueOrThrow().stream().noneMatch(item -> item.sourceVisitId() == id));
+            assertEquals(loaiMongDoi, chiDinh.loaiDieuTri());
+            assertNull(chiDinh.idLuotKhamDichDen());
+            assertTrue(tiepNhan.getDanhSachTiepNhanDieuTri(xacThucThanhVien).valueOrThrow().stream().noneMatch(item -> item.idLuotKhamNguon() == id));
             Integer daChonPhong = noiTru ? null : phongB;
             var daTiepNhan = tiepNhan.accept(id, daChonPhong, nguoiNhanThanhVien).valueOrThrow();
-            var con = cacDichVuThanhVien.examQueue().getVisitDetail(daTiepNhan.idLuotKham()).orElseThrow();
+            var con = cacDichVuThanhVien.examQueue().getChiTietLuotKham(daTiepNhan.idLuotKham()).orElseThrow();
             assertEquals(dichThanhVien, con.getMaKhoa());
             assertEquals(benhNhanThanhVien, con.getMaBenhNhan());
             assertEquals(loaiMongDoi, con.getHinhThucDieuTri());
@@ -158,10 +160,10 @@ class XuTriSqlServerTest {
             assertEquals(daChonPhong, con.getMaPhongKham());
             assertEquals("Chẩn đoán QA", con.getChanDoans().get(0).getChanDoanText());
             assertEquals("SO_BO", con.getChanDoans().get(0).getLoaiChanDoan());
-            assertTrue(cacDichVuThanhVien.examQueue().getTodayQueue(coSoThanhVien, bacSiB, "DOCTOR", dichThanhVien, 0).stream()
-                    .anyMatch(item -> item.visitId() == daTiepNhan.idLuotKham()));
+            assertTrue(cacDichVuThanhVien.examQueue().getHangDoiKhamBenhHomNay(coSoThanhVien, bacSiB, "DOCTOR", dichThanhVien, 0).stream()
+                    .anyMatch(item -> item.idLuotKham() == daTiepNhan.idLuotKham()));
             assertTrue(cacDichVuThanhVien.startExam().handle(new StartKhamCommand(daTiepNhan.idLuotKham(), bacSiB, nguoiNhanThanhVien)).isSuccess());
-            var dongNguon = cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow();
+            var dongNguon = cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow();
             assertTrue(dongNguon.isEmrLocked());
             assertEquals(nguonThanhVien, dongNguon.getMaKhoa());
             assertNoDoubleCharge(daTiepNhan.idLuotKham());
@@ -179,8 +181,8 @@ class XuTriSqlServerTest {
             var a = dauTien.get(15, TimeUnit.SECONDS);
             var b = thuHai.get(15, TimeUnit.SECONDS);
             assertEquals(a, b);
-            assertEquals(a.idLuotKham(), tiepNhan.list(nguoiNhanThanhVien).valueOrThrow().stream()
-                    .filter(item -> item.sourceVisitId() == id).findFirst().orElseThrow().destinationVisitId());
+            assertEquals(a.idLuotKham(), tiepNhan.getDanhSachTiepNhanDieuTri(nguoiNhanThanhVien).valueOrThrow().stream()
+                    .filter(item -> item.idLuotKhamNguon() == id).findFirst().orElseThrow().idLuotKhamDichDen());
             try (var c = qaConnection(); var lenhTruyVan = c.prepareStatement("SELECT COUNT(*) FROM LuotKham WHERE lyDoKham=?")) {
                 lenhTruyVan.setString(1, "Tiếp nhận chỉ định từ lượt khám #" + id);
                 try (var cacDong = lenhTruyVan.executeQuery()) {
@@ -191,8 +193,8 @@ class XuTriSqlServerTest {
         } finally {
             boChua.shutdownNow();
         }
-        assertEquals(MoLaiBenhAnRepository.KetQuaMoLai.DA_TIEP_NHAN_DIEU_TRI,
-                MoLaiBenhAnRepository.reopen(id, xacThucThanhVien, MoLaiBenhAnRepository.CheDo.XU_TRI_LAI));
+        assertEquals(KetQuaMoLai.DA_TIEP_NHAN_DIEU_TRI,
+                MoLaiBenhAnRepository.reopenBenhAn(id, xacThucThanhVien, CheDo.XU_TRI_LAI));
     }
 
     @Test void rejectsWrongRoomWrongDepartmentAndExpiredSessionThenWithdrawsPendingOrderOnReopen() throws Exception {
@@ -203,13 +205,13 @@ class XuTriSqlServerTest {
         assertEquals("INTAKE_UNAVAILABLE", tiepNhan.accept(id, null, xacThucThanhVien).getErrorCode().orElseThrow());
         var khongHopLePhien = new PhanQuyenNguCanh(bacSiB, xacThucThanhVien.idVaiTro(), "DOCTOR", coSoThanhVien, dichThanhVien, UUID.randomUUID());
         assertEquals("AUTHORIZATION_DENIED", tiepNhan.accept(id, null, khongHopLePhien).getErrorCode().orElseThrow());
-        assertEquals(MoLaiBenhAnRepository.KetQuaMoLai.DA_MO,
-                MoLaiBenhAnRepository.reopen(id, xacThucThanhVien, MoLaiBenhAnRepository.CheDo.XU_TRI_LAI));
-        assertTrue(tiepNhan.list(nguoiNhanThanhVien).valueOrThrow().stream().noneMatch(item -> item.sourceVisitId() == id));
+        assertEquals(KetQuaMoLai.DA_MO,
+                MoLaiBenhAnRepository.reopenBenhAn(id, xacThucThanhVien, CheDo.XU_TRI_LAI));
+        assertTrue(tiepNhan.getDanhSachTiepNhanDieuTri(nguoiNhanThanhVien).valueOrThrow().stream().noneMatch(item -> item.idLuotKhamNguon() == id));
         assertEquals("INTAKE_UNAVAILABLE", tiepNhan.accept(id, null, nguoiNhanThanhVien).getErrorCode().orElseThrow());
         assertNull(save(id, complete(id, HuongXuTri.NHAP_VIEN_NOI_TRU, null, dichThanhVien, null, null), null));
-        assertEquals(HinhThucDieuTri.NOI_TRU, tiepNhan.list(nguoiNhanThanhVien).valueOrThrow().stream()
-                .filter(item -> item.sourceVisitId() == id).findFirst().orElseThrow().treatmentType());
+        assertEquals(HinhThucDieuTri.NOI_TRU, tiepNhan.getDanhSachTiepNhanDieuTri(nguoiNhanThanhVien).valueOrThrow().stream()
+                .filter(item -> item.idLuotKhamNguon() == id).findFirst().orElseThrow().loaiDieuTri());
     }
 
     private static void assertNoDoubleCharge(int id) throws Exception {
@@ -230,7 +232,7 @@ class XuTriSqlServerTest {
         for (var huong : List.of(HuongXuTri.BO_KHAM, HuongXuTri.TU_VONG, HuongXuTri.CHUYEN_TUYEN_TREN)) {
             int id = visit("DANG_KHAM");
             assertNull(save(id, complete(id, huong, null, null, "Cơ sở nhận QA", "Lý do QA"), null));
-            var dong = cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow();
+            var dong = cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow();
             assertEquals(huong, dong.getHuongXuTri());
             assertEquals(huong == HuongXuTri.BO_KHAM ? TrangThaiLuotKham.DA_HUY : TrangThaiLuotKham.HOAN_THANH,
                     dong.getTrangThai());
@@ -248,13 +250,13 @@ class XuTriSqlServerTest {
         int id = visit("CHO_KHAM");
         assertEquals("Vui lòng chọn khoa điều trị đang hoạt động trong cơ sở.",
                 save(id, complete(id, HuongXuTri.NHAP_VIEN_NOI_TRU, null, benNgoaiThanhVien, null, null), null));
-        var dong = cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow();
+        var dong = cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow();
         assertEquals(TrangThaiLuotKham.CHO_KHAM, dong.getTrangThai());
         assertNull(dong.getThoiGianBatDauKham());
         assertTrue(dong.getChanDoans().isEmpty());
         assertNotNull(save(id, complete(id, HuongXuTri.CHUYEN_TUYEN_TREN, null, null, "", ""), null));
         assertNotNull(save(id, complete(id, HuongXuTri.CAP_GIAY_TO, null, null, "", ""), null));
-        assertTrue(cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow().getChanDoans().isEmpty());
+        assertTrue(cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow().getChanDoans().isEmpty());
     }
 
     @Test void waitingForLabBlocksCompletionAndRoomTransferWithoutChangingTheVisit() throws Exception {
@@ -263,7 +265,7 @@ class XuTriSqlServerTest {
                 .contains("đang chờ cận lâm sàng"));
         assertTrue(save(id, null, new TransferLuotKhamCommand(id, phongB, TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,
                 "Lý do QA", xacThucThanhVien)).contains("đang chờ cận lâm sàng"));
-        var dong = cacDichVuThanhVien.examQueue().getVisitDetail(id).orElseThrow();
+        var dong = cacDichVuThanhVien.examQueue().getChiTietLuotKham(id).orElseThrow();
         assertEquals(TrangThaiLuotKham.CHO_CLS, dong.getTrangThai());
         assertEquals(phongA, dong.getMaPhongKham());
         assertTrue(dong.getChanDoans().isEmpty());
@@ -274,11 +276,11 @@ class XuTriSqlServerTest {
         try (var c = qaConnection()) {
             execute(c, "UPDATE LuotKham SET ngayKham=?,maBacSi=? WHERE id=?", LocalDate.now().minusYears(1), bacSiB, id);
         }
-        var dong = cacDichVuThanhVien.examQueue().getHistoricalVisit(benhNhanThanhVien, id, xacThucThanhVien).orElseThrow();
-        assertEquals(id, dong.visitId());
-        assertEquals(benhNhanThanhVien, dong.patientId());
-        assertTrue(cacDichVuThanhVien.examQueue().getHistoricalVisit(benhNhanThanhVien + 999, id, xacThucThanhVien).isEmpty());
-        assertTrue(cacDichVuThanhVien.examQueue().getHistoricalVisit(benhNhanThanhVien, id, nguoiNhanThanhVien).isEmpty());
+        var dong = cacDichVuThanhVien.examQueue().getLuotKhamLichSu(benhNhanThanhVien, id, xacThucThanhVien).orElseThrow();
+        assertEquals(id, dong.idLuotKham());
+        assertEquals(benhNhanThanhVien, dong.idBenhNhan());
+        assertTrue(cacDichVuThanhVien.examQueue().getLuotKhamLichSu(benhNhanThanhVien + 999, id, xacThucThanhVien).isEmpty());
+        assertTrue(cacDichVuThanhVien.examQueue().getLuotKhamLichSu(benhNhanThanhVien, id, nguoiNhanThanhVien).isEmpty());
     }
 
     private static String save(int id, CompleteKhamCommand command, TransferLuotKhamCommand transfer) {

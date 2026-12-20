@@ -1,10 +1,12 @@
 package vn.clinicmanagement.desktop.modules.billing;
+
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
 import vn.clinicmanagement.desktop.modules.billing.dialogs.DanhSachPhieuThuKhung;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort;
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.*;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository.*;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
 import vn.clinicmanagement.desktop.modules.billing.VienPhiMenu.MucMenu;
@@ -18,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class VienPhiMenuTest {
     static {
         System.setProperty("java.awt.headless", "true");
@@ -47,9 +50,11 @@ class VienPhiMenuTest {
     @Test
     void receiptListPanelQueriesDatabasePort() throws Exception {
         PhienThuNganKiemThu.login("CASHIER");
-        QuanLyDoanhThuReadPort congGiaLap = new QuanLyDoanhThuReadPort() {
-            @Override public List<RevenueVisitRow> listVisits(int f, boolean d, LocalDateTime from, LocalDateTime to) { return List.of(); }
-            @Override public List<ReceiptReportRow> listReceiptReport(int facilityId, boolean filterByDate, int timeModeIndex, LocalDateTime from, LocalDateTime to, int sortModeIndex) {
+        PhanQuyenDesktopFixture.datQuyen("CASHIER","BAO_CAO",vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM_BAO_CAO_DOANH_THU,true);
+        PhanQuyenDesktopFixture.datQuyen("CASHIER","BAO_CAO",vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM_BAO_CAO_TOAN_CO_SO,true);
+        IBaoCaoDoanhThuVienPhiRepository congGiaLap = new IBaoCaoDoanhThuVienPhiRepository() {
+            @Override public List<RevenueVisitRow> getDanhSachLuotKhamBaoCao(int f, boolean d, LocalDateTime from, LocalDateTime to) { return List.of(); }
+            @Override public List<ReceiptReportRow> getBaoCaoPhieuThu(int facilityId, boolean filterByDate, int timeModeIndex, LocalDateTime from, LocalDateTime to, int sortModeIndex) {
                 assertEquals(1, facilityId);
                 return List.of(new ReceiptReportRow(
                         1, 10, "PT-0001", LocalDateTime.of(2023, 8, 13, 10, 30), LocalDateTime.of(2023, 8, 13, 9, 0),
@@ -61,14 +66,14 @@ class VienPhiMenuTest {
                         "", "", "Khám bệnh", "duongpq test", false, "THU_TIEN", true, "DA_THANH_TOAN"
                 ));
             }
-            @Override public List<String> listReceiptFilterValues(int f, String k) { return List.of(); }
-            @Override public List<ServiceTypeReportRow> listServiceTypeReport(int f, LocalDateTime from, LocalDateTime to, Integer r, String g, String s, boolean gd, boolean gr) { return List.of(); }
-            @Override public List<String> listServiceNames() { return List.of(); }
-            @Override public List<RoomOption> listClinicRooms(int f) { return List.of(); }
-            @Override public List<RoomVisitDetail> listRoomReport(int f, LocalDateTime from, LocalDateTime to, Integer r, boolean gd, boolean ws, boolean po) { return List.of(); }
-            @Override public List<String> listService019FilterValues(int f, String k) { return List.of(); }
-            @Override public List<Service019RawRow> listService019Report(int f, int s, LocalDateTime from, LocalDateTime to) { return List.of(); }
-            @Override public ClinicSummaryStats getClinicSummary(int f, LocalDateTime from, LocalDateTime to) {
+            @Override public List<String> getGiaTriLocPhieuThu(int f, String k) { return List.of(); }
+            @Override public List<ServiceTypeReportRow> getBaoCaoDoanhThuTheoLoaiDichVu(int f, LocalDateTime from, LocalDateTime to, Integer r, String g, String s, boolean gd, boolean gr) { return List.of(); }
+            @Override public List<String> getDanhSachTenDichVu() { return List.of(); }
+            @Override public List<RoomOption> getDanhSachPhongKham(int f) { return List.of(); }
+            @Override public List<RoomVisitDetail> getBaoCaoDoanhThuTheoPhong(int f, LocalDateTime from, LocalDateTime to, Integer r, boolean gd, boolean ws, boolean po) { return List.of(); }
+            @Override public List<String> getGiaTriLocDichVu019(int f, String k) { return List.of(); }
+            @Override public List<Service019RawRow> getBaoCaoDichVu019(int f, int s, LocalDateTime from, LocalDateTime to) { return List.of(); }
+            @Override public ClinicSummaryStats getTongHopKhamBenhVien(int f, LocalDateTime from, LocalDateTime to) {
                 return new ClinicSummaryStats(0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
             }
         };

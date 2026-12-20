@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap;
 
+import vn.clinicmanagement.application.inventory.handler.NhapNhaCungCapHandler;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.inventory.receive.NhapNhaCungCap;
-import vn.clinicmanagement.application.inventory.receive.NhapNhaCungCap.SupplierPayment;
+import vn.clinicmanagement.application.inventory.interfaces.IPhieuNhapNhaCungCapRepository;
+import vn.clinicmanagement.application.inventory.interfaces.IPhieuNhapNhaCungCapRepository.SupplierPayment;
 
 import javax.swing.*;
 import javax.swing.border.MatteBorder;
@@ -19,11 +20,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.NhapNhaCungCapUiHoTro.*;
+import static vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.ThanhPhanNhapNhaCungCap.*;
 
 /** Khối quản lý phiếu chi thanh toán và công nợ nhà cung cấp nằm bên phải màn hình nhập kho. */
 final class NhapNhaCungCapThanhToanKhung extends JPanel {
-    private final NhapNhaCungCap dichVuThanhVien;
+    private final IPhieuNhapNhaCungCapRepository dichVuThanhVien;
     private final PhanQuyenNguCanh xacThucThanhVien;
     private final Supplier<BigDecimal> hoaDonTongNhaCungCap;
     private final BooleanSupplier boKiemTraPhien;
@@ -45,7 +46,7 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
     private String maDaLuuPhieuThu;
     private boolean thanhToanDangSua;
 
-    NhapNhaCungCapThanhToanKhung(NhapNhaCungCap service,
+    NhapNhaCungCapThanhToanKhung(IPhieuNhapNhaCungCapRepository service,
                                  PhanQuyenNguCanh auth,
                                  Supplier<BigDecimal> billTotalSupplier,
                                  BooleanSupplier sessionChecker,
@@ -104,8 +105,8 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
         btnNhaThuocNhapNhaCungCapHuyToanChinhSua.setEnabled(false);
         btnNhaThuocNhapNhaCungCapHuyToan.setEnabled(false);
         btnNhaThuocNhapNhaCungCapThemToan.addActionListener(e -> beginAddPayment());
-        btnNhaThuocNhapNhaCungCapLuuToan.addActionListener(e -> luuNhaThuocThanhToanNhaCungCap());
-        btnNhaThuocNhapNhaCungCapHuyToanChinhSua.addActionListener(e -> huyNhaThuocThanhToanChinhSua());
+        btnNhaThuocNhapNhaCungCapLuuToan.addActionListener(e -> saveNhaThuocThanhToanNhaCungCap());
+        btnNhaThuocNhapNhaCungCapHuyToanChinhSua.addActionListener(e -> cancelNhaThuocThanhToanChinhSua());
         btnNhaThuocNhapNhaCungCapHuyToan.addActionListener(e -> voidSelectedPayment());
         pnlNhaThuocNhapNhaCungCapCongCu.add(btnNhaThuocNhapNhaCungCapThemToan);
         pnlNhaThuocNhapNhaCungCapCongCu.add(btnNhaThuocNhapNhaCungCapLuuToan);
@@ -143,13 +144,13 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
     void onReceiptSaved(String code) {
         this.maDaLuuPhieuThu = code;
         lblNhaThuocNhapNhaCungCapToanMa.setText(code);
-        taiLaiNhaThuocThanhToanNhaCungCap();
+        loadLaiNhaThuocThanhToanNhaCungCap();
         updatePaymentButtons();
     }
 
     // Xử lý begin thêm thanh toán
     private void beginAddPayment() {
-        if (dichVuThanhVien == null || !NhapNhaCungCap.permitted(xacThucThanhVien)) return;
+        if (dichVuThanhVien == null || !vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(xacThucThanhVien, "KHO", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM)) return;
         if (maDaLuuPhieuThu == null || maDaLuuPhieuThu.isBlank()) {
             thongTinBoTiepNhan.accept("Vui lòng bấm Lưu Tạm hoặc Nhập Kho trước khi tạo phiếu thanh toán.");
             return;
@@ -168,7 +169,7 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
     }
 
     // Hủy thanh toán sửa
-    private void huyNhaThuocThanhToanChinhSua() {
+    private void cancelNhaThuocThanhToanChinhSua() {
         thanhToanDangSua = false;
         txtNhaThuocNhapNhaCungCapToanSoTien.setEditable(false);
         txtNhaThuocNhapNhaCungCapToanSoTien.setText("0");
@@ -177,7 +178,7 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
     }
 
     // Lưu thanh toán
-    private void luuNhaThuocThanhToanNhaCungCap() {
+    private void saveNhaThuocThanhToanNhaCungCap() {
         if (!thanhToanDangSua || dichVuThanhVien == null || maDaLuuPhieuThu == null) return;
         if (!boKiemTraPhien.getAsBoolean()) return;
         BigDecimal soTien;
@@ -197,7 +198,7 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
         trangThaiBoTiepNhanThanhVien.accept("Đang lưu phiếu thanh toán...");
         new SwingWorker<KetQua<SupplierPayment>, Void>() {
             @Override protected KetQua<SupplierPayment> doInBackground() {
-                return dichVuThanhVien.themThanhToanNhaCungCap(maDaLuuPhieuThu, loai, soTien, ghiChu, xacThucThanhVien);
+                return new NhapNhaCungCapHandler(dichVuThanhVien).addThanhToanNhaCungCap(maDaLuuPhieuThu, loai, soTien, ghiChu, xacThucThanhVien);
             }
 
             @Override protected void done() {
@@ -211,9 +212,9 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
                         thongTinBoTiepNhan.accept(msg);
                     } else {
                         SupplierPayment created = res.valueOrThrow();
-                        huyNhaThuocThanhToanChinhSua();
+                        cancelNhaThuocThanhToanChinhSua();
                         trangThaiBoTiepNhanThanhVien.accept("Đã thanh toán: " + created.maThanhToan());
-                        taiLaiNhaThuocThanhToanNhaCungCap();
+                        loadLaiNhaThuocThanhToanNhaCungCap();
                     }
                 } catch (Exception ex) {
                     btnNhaThuocNhapNhaCungCapLuuToan.setEnabled(true);
@@ -244,7 +245,7 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
         trangThaiBoTiepNhanThanhVien.accept("Đang hủy phiếu thanh toán...");
         new SwingWorker<KetQua<Void>, Void>() {
             @Override protected KetQua<Void> doInBackground() {
-                return dichVuThanhVien.huyThanhToanNhaCungCap(daChon.id(), xacThucThanhVien);
+                return new NhapNhaCungCapHandler(dichVuThanhVien).cancelThanhToanNhaCungCap(daChon.id(), xacThucThanhVien);
             }
 
             @Override protected void done() {
@@ -258,7 +259,7 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
                         updatePaymentButtons();
                     } else {
                         trangThaiBoTiepNhanThanhVien.accept("Đã hủy phiếu thanh toán: " + daChon.maThanhToan());
-                        taiLaiNhaThuocThanhToanNhaCungCap();
+                        loadLaiNhaThuocThanhToanNhaCungCap();
                     }
                 } catch (Exception ex) {
                     trangThaiBoTiepNhanThanhVien.accept("Lỗi hủy phiếu thanh toán.");
@@ -270,11 +271,11 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
     }
 
     // Tải lại thanh toán
-    private void taiLaiNhaThuocThanhToanNhaCungCap() {
+    private void loadLaiNhaThuocThanhToanNhaCungCap() {
         if (dichVuThanhVien == null || maDaLuuPhieuThu == null || maDaLuuPhieuThu.isBlank()) return;
         new SwingWorker<List<SupplierPayment>, Void>() {
             @Override protected List<SupplierPayment> doInBackground() {
-                return dichVuThanhVien.payments(maDaLuuPhieuThu, xacThucThanhVien);
+                return new NhapNhaCungCapHandler(dichVuThanhVien).getDanhSachKhoanThanhToan(maDaLuuPhieuThu, xacThucThanhVien);
             }
 
             @Override protected void done() {
@@ -307,7 +308,7 @@ final class NhapNhaCungCapThanhToanKhung extends JPanel {
 
     // Cập nhật thanh toán các nút bấm
     private void updatePaymentButtons() {
-        boolean duocSuDung = dichVuThanhVien != null && NhapNhaCungCap.permitted(xacThucThanhVien) && maDaLuuPhieuThu != null;
+        boolean duocSuDung = dichVuThanhVien != null && vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(xacThucThanhVien, "KHO", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM) && maDaLuuPhieuThu != null;
         btnNhaThuocNhapNhaCungCapThemToan.setEnabled(!thanhToanDangSua && dichVuThanhVien != null);
         btnNhaThuocNhapNhaCungCapLuuToan.setEnabled(thanhToanDangSua && duocSuDung);
         btnNhaThuocNhapNhaCungCapHuyToanChinhSua.setEnabled(thanhToanDangSua);

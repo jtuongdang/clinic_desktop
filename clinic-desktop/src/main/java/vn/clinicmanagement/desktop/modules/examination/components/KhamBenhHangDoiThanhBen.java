@@ -34,7 +34,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
 
     @FunctionalInterface
     public interface ContextMenuHandler {
-        void moKhamBenhHangDoiMenuNguCanh(Component invoker, int x, int y, int selectedRow, AdminPatientItem patient);
+        void openKhamBenhHangDoiMenuNguCanh(Component invoker, int x, int y, int selectedRow, AdminPatientItem patient);
     }
 
     private static final ZoneId NGHIEP_VU_MUI_GIO = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -53,6 +53,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
     private final JTextField txtKhamBenhHangDoiNhanhTimKiem;
     private final JLabel lblKhamBenhHangDoiPhongKhamLuaChon;
     private final JButton btnKhamBenhHangDoiKhoaDrop;
+    private final JButton btnGoiLuotTiepTheo = new JButton("Gọi lượt tiếp theo");
     private final Consumer<AdminPatientItem> batBenhNhanDaChon;
     private LocalDate tuNgayThanhVien = LocalDate.now(NGHIEP_VU_MUI_GIO);
     private LocalDate denNgayThanhVien = LocalDate.now(NGHIEP_VU_MUI_GIO);
@@ -62,6 +63,13 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
     private Runnable batMoKhoaBoLoc;
     private Runnable batMoPhongBoLoc;
     private Runnable batNgayKhoangDaDoi;
+    private boolean hienBoLocKhoa;
+    private int khoaDangChon;
+    private List<Khoa> cacKhoaBoLoc = List.of();
+    private Runnable taiKhoaBoLoc;
+    private Consumer<Integer> chonKhoaBoLoc;
+    private JMenu menuKhoaDangMo;
+
 
     public KhamBenhHangDoiThanhBen(
             Consumer<AdminPatientItem> onPatientSelected,
@@ -99,7 +107,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         pnlKhamBenhHangDoiTraiTuyChonHop.add(lblKhamBenhHangDoiTuyChon);
         pnlKhamBenhHangDoiTraiTuyChonHop.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                moKhamBenhHangDoiTuyChon(pnlKhamBenhHangDoiTraiTuyChonHop);
+                openKhamBenhHangDoiTuyChon(pnlKhamBenhHangDoiTraiTuyChonHop);
             }
         });
 
@@ -130,7 +138,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         lblKhamBenhHangDoiBoLoc.setToolTipText("Bấm để chọn khoảng ngày khám (Hôm nay, Hôm qua, 7 ngày, 30 ngày, Tùy chọn...)");
         lblKhamBenhHangDoiBoLoc.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                moKhamBenhHangDoiChonKhoangNgay(pnlKhamBenhHangDoiTieuDeBoLoc);
+                openKhamBenhHangDoiChonKhoangNgay(pnlKhamBenhHangDoiTieuDeBoLoc);
             }
         });
         pnlKhamBenhHangDoiTieuDeBoLoc.add(lblKhamBenhHangDoiBoLoc, BorderLayout.CENTER);
@@ -157,9 +165,9 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         txtKhamBenhHangDoiNhanhTimKiem.setFont(UngDungPhongChu.NHO);
         txtKhamBenhHangDoiNhanhTimKiem.setToolTipText("Nhập tên, mã BN hoặc SĐT để lọc nhanh");
         txtKhamBenhHangDoiNhanhTimKiem.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { timKhamBenhHangDoiTheoTuKhoa(); }
-            @Override public void removeUpdate(DocumentEvent e) { timKhamBenhHangDoiTheoTuKhoa(); }
-            @Override public void changedUpdate(DocumentEvent e) { timKhamBenhHangDoiTheoTuKhoa(); }
+            @Override public void insertUpdate(DocumentEvent e) { findKhamBenhHangDoiTheoTuKhoa(); }
+            @Override public void removeUpdate(DocumentEvent e) { findKhamBenhHangDoiTheoTuKhoa(); }
+            @Override public void changedUpdate(DocumentEvent e) { findKhamBenhHangDoiTheoTuKhoa(); }
         });
         JButton btnKhamBenhHangDoiXoaTimKiem = new JButton("✕");
         btnKhamBenhHangDoiXoaTimKiem.setFont(UngDungPhongChu.NHO);
@@ -192,7 +200,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         };
 
         tblKhamBenhHangDoiHangDoi = new JTable(moHinhHangDoiThanhVien);
-        tblKhamBenhHangDoiHangDoi.setRowHeight(47);
+        tblKhamBenhHangDoiHangDoi.setRowHeight(62);
         tblKhamBenhHangDoiHangDoi.setShowHorizontalLines(true);
         tblKhamBenhHangDoiHangDoi.setShowVerticalLines(false);
         tblKhamBenhHangDoiHangDoi.setGridColor(new Color(238, 241, 246));
@@ -207,8 +215,9 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         thdKhamBenhHangDoiTieuDeHangDoi.setForeground(new Color(25, 25, 25));
         thdKhamBenhHangDoiTieuDeHangDoi.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(205, 212, 222)));
 
-        tblKhamBenhHangDoiHangDoi.getColumnModel().getColumn(0).setPreferredWidth(44);
-        tblKhamBenhHangDoiHangDoi.getColumnModel().getColumn(0).setMaxWidth(48);
+        tblKhamBenhHangDoiHangDoi.getColumnModel().getColumn(0).setPreferredWidth(54);
+        tblKhamBenhHangDoiHangDoi.getColumnModel().getColumn(0).setMinWidth(48);
+        tblKhamBenhHangDoiHangDoi.getColumnModel().getColumn(0).setMaxWidth(64);
         tblKhamBenhHangDoiHangDoi.getColumnModel().getColumn(1).setPreferredWidth(212);
         tblKhamBenhHangDoiHangDoi.getColumnModel().getColumn(2).setPreferredWidth(42);
         tblKhamBenhHangDoiHangDoi.getColumnModel().getColumn(2).setMaxWidth(46);
@@ -245,15 +254,15 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
             @Override
             public void mousePressed(MouseEvent event) {
                 cuaSoBatLenDaHien = false;
-                moKhamBenhHangDoiMenuTacVu(event);
+                openKhamBenhHangDoiMenuTacVu(event);
             }
 
             @Override
             public void mouseReleased(MouseEvent event) {
-                moKhamBenhHangDoiMenuTacVu(event);
+                openKhamBenhHangDoiMenuTacVu(event);
             }
 
-            private void moKhamBenhHangDoiMenuTacVu(MouseEvent event) {
+            private void openKhamBenhHangDoiMenuTacVu(MouseEvent event) {
                 boolean nguCanhNhapChuot = event.isPopupTrigger() || SwingUtilities.isRightMouseButton(event)
                         || (SwingUtilities.isLeftMouseButton(event) && event.isControlDown());
                 if (!nguCanhNhapChuot || cuaSoBatLenDaHien) return;
@@ -264,7 +273,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
                 tblKhamBenhHangDoiHangDoi.setRowSelectionInterval(dong, dong);
                 cuaSoBatLenDaHien = true;
                 event.consume();
-                onContextMenu.moKhamBenhHangDoiMenuNguCanh(tblKhamBenhHangDoiHangDoi, event.getX(), event.getY(),
+                onContextMenu.openKhamBenhHangDoiMenuNguCanh(tblKhamBenhHangDoiHangDoi, event.getX(), event.getY(),
                         dongMoHinh, danhSachBenhNhan.get(dongMoHinh));
             }
         });
@@ -280,7 +289,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
                 int dongMoHinh = tblKhamBenhHangDoiHangDoi.convertRowIndexToModel(dong);
                 if (dongMoHinh >= danhSachBenhNhan.size()) return;
                 Rectangle o = tblKhamBenhHangDoiHangDoi.getCellRect(dong, 1, true);
-                onContextMenu.moKhamBenhHangDoiMenuNguCanh(tblKhamBenhHangDoiHangDoi, o.x, o.y + o.height,
+                onContextMenu.openKhamBenhHangDoiMenuNguCanh(tblKhamBenhHangDoiHangDoi, o.x, o.y + o.height,
                         dongMoHinh, danhSachBenhNhan.get(dongMoHinh));
             }
         });
@@ -322,9 +331,24 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
 
         pnlKhamBenhHangDoiChanTrangTrai.add(lblKhamBenhHangDoiPhongKhamLuaChon, BorderLayout.CENTER);
         pnlKhamBenhHangDoiChanTrangTrai.add(btnKhamBenhHangDoiKhoaDrop, BorderLayout.EAST);
-        add(pnlKhamBenhHangDoiChanTrangTrai, BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new BorderLayout(0,4));
+        footer.add(pnlKhamBenhHangDoiChanTrangTrai,BorderLayout.NORTH);
+        btnGoiLuotTiepTheo.setName("callNextVisit");
+        btnGoiLuotTiepTheo.setEnabled(false);
+        btnGoiLuotTiepTheo.setToolTipText("Ưu tiên lịch hẹn đã đến giờ và bệnh nhân đã chờ lâu");
+        footer.add(btnGoiLuotTiepTheo,BorderLayout.SOUTH);
+        add(footer,BorderLayout.SOUTH);
 
         updateSummaryLabels();
+    }
+
+    public void setOnCallNext(Runnable callback) {
+        btnGoiLuotTiepTheo.setEnabled(callback != null);
+        btnGoiLuotTiepTheo.addActionListener(e -> { if (callback != null) callback.run(); });
+    }
+    public void setCallingNext(boolean busy) {
+        btnGoiLuotTiepTheo.setEnabled(!busy);
+        btnGoiLuotTiepTheo.setText(busy ? "Đang gọi…" : "Gọi lượt tiếp theo");
     }
 
     // Gán phòng khám bộ lọc handlers
@@ -333,13 +357,52 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         this.batMoPhongBoLoc = onOpenRoomFilter;
     }
 
+    public void setDepartmentOptions(boolean visible, int selected, List<Khoa> departments,
+                                     Runnable reload, Consumer<Integer> onSelected) {
+        hienBoLocKhoa = visible;
+        khoaDangChon = selected;
+        cacKhoaBoLoc = departments == null ? List.of() : List.copyOf(departments);
+        taiKhoaBoLoc = reload;
+        chonKhoaBoLoc = onSelected;
+        if (menuKhoaDangMo != null && menuKhoaDangMo.isSelected()) {
+            fillDepartmentOptions(menuKhoaDangMo);
+        }
+    }
+
+    void fillDepartmentOptions(JMenu menu) {
+        menu.removeAll();
+        ButtonGroup group = new ButtonGroup();
+        JRadioButtonMenuItem all = new JRadioButtonMenuItem("Tất cả khoa", khoaDangChon == 0);
+        group.add(all);
+        all.addActionListener(e -> selectDepartmentOption(0));
+        menu.add(all);
+        if (!cacKhoaBoLoc.isEmpty()) menu.addSeparator();
+        for (Khoa khoa : cacKhoaBoLoc) {
+            if (khoa.getId() == null) continue;
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(khoa.getTenKhoa(), khoa.getId() == khoaDangChon);
+            group.add(item);
+            item.addActionListener(e -> selectDepartmentOption(khoa.getId()));
+            menu.add(item);
+        }
+        if (cacKhoaBoLoc.isEmpty()) {
+            JMenuItem empty = new JMenuItem("Chưa có danh sách khoa");
+            empty.setEnabled(false);
+            menu.add(empty);
+        }
+    }
+
+    private void selectDepartmentOption(int id) {
+        khoaDangChon = id;
+        if (chonKhoaBoLoc != null) chonKhoaBoLoc.accept(id);
+    }
+
     // Gán phòng khám vùng chọn nhãn
     public void setClinicSelectionLabel(String text) {
         lblKhamBenhHangDoiPhongKhamLuaChon.setText(text == null || text.isBlank() ? "(Tất cả phòng khám)" : text);
     }
 
     // Hiển thị khoa phòng menu
-    public void moKhamBenhHangDoiLocTheoKhoa(List<Khoa> departments, int selectedDepartmentId, boolean allowAllDepartments,
+    public void openKhamBenhHangDoiLocTheoKhoa(List<Khoa> departments, int selectedDepartmentId, boolean allowAllDepartments,
                                    Consumer<Integer> onDepartmentSelected) {
         JPopupMenu pumKhamBenhHangDoiTrinhDon5 = new JPopupMenu();
         if (allowAllDepartments) {
@@ -363,7 +426,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
     }
 
     // Hiển thị phòng khám menu
-    public void moKhamBenhHangDoiLocTheoPhong(List<PhongKham> rooms, int selectedRoomId,
+    public void openKhamBenhHangDoiLocTheoPhong(List<PhongKham> rooms, int selectedRoomId,
                              Consumer<Integer> onRoomSelected) {
         JPopupMenu pumKhamBenhHangDoiTrinhDon4 = new JPopupMenu();
         JMenuItem mniKhamBenhHangDoiTatCaPhongTrongKhoa = new JMenuItem("Tất cả phòng trong khoa");
@@ -418,7 +481,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
     }
 
     // Hiển thị ngày khoảng thời gian menu
-    private void moKhamBenhHangDoiChonKhoangNgay(Component invoker) {
+    private void openKhamBenhHangDoiChonKhoangNgay(Component invoker) {
         JPopupMenu pumKhamBenhHangDoiTrinhDon2 = new JPopupMenu();
         LocalDate homNay = LocalDate.now(NGHIEP_VU_MUI_GIO);
 
@@ -471,7 +534,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
     }
 
     // Hiển thị các tùy chọn menu
-    private void moKhamBenhHangDoiTuyChon(Component invoker) {
+    private void openKhamBenhHangDoiTuyChon(Component invoker) {
         JPopupMenu pumKhamBenhHangDoiTrinhDon3 = new JPopupMenu();
 
         JLabel lblKhamBenhHangDoiTrangThaiKham = new JLabel("  Trạng thái khám");
@@ -517,11 +580,27 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
             locKhamBenhHangDoiTaiCho();
         });
 
+        if (hienBoLocKhoa) {
+            pumKhamBenhHangDoiTrinhDon3.addSeparator();
+            JMenu menu = new JMenu("Khoa");
+            menuKhoaDangMo = menu;
+            fillDepartmentOptions(menu);
+            menu.addMenuListener(new javax.swing.event.MenuListener() {
+                @Override public void menuSelected(javax.swing.event.MenuEvent e) {
+                    if (taiKhoaBoLoc != null) taiKhoaBoLoc.run();
+                }
+                @Override public void menuDeselected(javax.swing.event.MenuEvent e) {}
+                @Override public void menuCanceled(javax.swing.event.MenuEvent e) {}
+            });
+            pumKhamBenhHangDoiTrinhDon3.add(menu);
+        }
+
         pumKhamBenhHangDoiTrinhDon3.addSeparator();
         JMenuItem mniKhamBenhHangDoiDatLaiBoLocHom = new JMenuItem("Đặt lại bộ lọc (Hôm nay)");
         mniKhamBenhHangDoiDatLaiBoLocHom.addActionListener(e -> {
             trangThaiBoLocThanhVien = "ALL";
             benChiTraBoLoc = "ALL";
+            if (hienBoLocKhoa && khoaDangChon != 0) selectDepartmentOption(0);
             timKiemTuKhoa = "";
             txtKhamBenhHangDoiNhanhTimKiem.setText("");
             pnlKhamBenhHangDoiTimKiem.setVisible(false);
@@ -559,7 +638,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
     }
 
     // Xử lý sự kiện nhanh tìm kiếm thay đổi
-    private void timKhamBenhHangDoiTheoTuKhoa() {
+    private void findKhamBenhHangDoiTheoTuKhoa() {
         timKiemTuKhoa = txtKhamBenhHangDoiNhanhTimKiem.getText() == null ? "" : txtKhamBenhHangDoiNhanhTimKiem.getText().trim().toLowerCase(Locale.ROOT);
         locKhamBenhHangDoiTaiCho();
     }
@@ -570,9 +649,9 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
         String uuTien = hienTai != null ? hienTai.maHoaDonThanhVien : null;
         int dich = rebuildVisibleList(uuTien);
         if (dich >= 0) {
-            chonKhamBenhHangDoiTheoViTri(dich);
+            selectKhamBenhHangDoiTheoViTri(dich);
         } else if (!danhSachBenhNhan.isEmpty()) {
-            chonKhamBenhHangDoiTheoViTri(0);
+            selectKhamBenhHangDoiTheoViTri(0);
         } else if (batBenhNhanDaChon != null) {
             batBenhNhanDaChon.accept(null);
         }
@@ -657,7 +736,7 @@ public final class KhamBenhHangDoiThanhBen extends JPanel {
     }
 
     // Chọn theo vị trí
-    public boolean chonKhamBenhHangDoiTheoViTri(int index) {
+    public boolean selectKhamBenhHangDoiTheoViTri(int index) {
         if (index >= 0 && index < danhSachBenhNhan.size()) {
             tblKhamBenhHangDoiHangDoi.setRowSelectionInterval(index, index);
             return true;

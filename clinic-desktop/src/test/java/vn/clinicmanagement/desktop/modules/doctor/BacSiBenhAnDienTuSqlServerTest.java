@@ -19,10 +19,10 @@ import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh;
 import vn.clinicmanagement.desktop.modules.print.khambenh.benhan.BenhAnNgoaiTruTrangIn;
 import vn.clinicmanagement.desktop.modules.reception.TiepDonCompositionRoot;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
 
 import javax.swing.*;
 import java.awt.Component;
@@ -111,7 +111,7 @@ final class BacSiBenhAnDienTuSqlServerTest {
     @BeforeEach
     void openLifecycle() {
         var nguonKetNoi = new JdbcConnectionProvider(new JdbcGiaoDichQuanLy());
-        var kiemToan = new JdbcKiemToanRepository(nguonKetNoi, SqlConnection::getConnection);
+        var kiemToan = new KiemToanWriteRepository(nguonKetNoi, SqlConnection::getConnection);
         vongDoiThanhVien = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
                 Clock.systemUTC(), kiemToan, Runnable::run);
@@ -202,7 +202,7 @@ final class BacSiBenhAnDienTuSqlServerTest {
             var hangDoi = bacSiManHinh.getQueueSidebar();
             int chiSo = java.util.stream.IntStream.range(0, hangDoi.getPatients().size())
                     .filter(i -> hangDoi.getPatients().get(i).getVisitId() == daChonLuotKhamThanhVien).findFirst().orElseThrow();
-            hangDoi.selectPatient(chiSo);
+            hangDoi.selectBacSiBenhNhanTrongHangDoi(chiSo);
             bacSiManHinh.getActionBar().getBtnPrint().doClick(0);
             var cacThe = bacSiManHinh.getClinicalTabs();
             assertEquals("BA Điện Tử", cacThe.getTitleAt(cacThe.getSelectedIndex()));
@@ -261,7 +261,7 @@ final class BacSiBenhAnDienTuSqlServerTest {
             var kham = new KhamBenhManHinh(KhamBenhCompositionRoot.createProduction(vongDoiThanhVien),
                     new TiepDonCompositionRoot(vongDoiThanhVien).getPrintSlipHandler(), BenhAnDienTuGhepNoi.create(vongDoiThanhVien));
             manHinh.set(kham);
-            kham.openVisit(daChonLuotKhamThanhVien, ngayThanhVien, KhamBenhManHinh.MucLuotKham.XU_TRI);
+            kham.openKhamBenhLuotKham(daChonLuotKhamThanhVien, ngayThanhVien, KhamBenhManHinh.MucLuotKham.XU_TRI);
         });
         var kham = manHinh.get();
         await(() -> kham.getClinicalTabs().getTitleAt(kham.getClinicalTabs().getSelectedIndex()).equals("Xử Trí"));
@@ -287,7 +287,7 @@ final class BacSiBenhAnDienTuSqlServerTest {
 
     private static void setPrintGrant(boolean allow) throws Exception {
         try (var c = SqlConnection.getConnection()) {
-            assertEquals(1, write(c, "UPDATE MaTranPhanQuyen SET duocPhep=? WHERE maVaiTro=? AND phanHe='EMR' AND hanhDong='IN' AND isDeleted=0",
+            assertEquals(1, write(c, "UPDATE MaTranPhanQuyen SET duocPhep=? WHERE maVaiTro=? AND phanHe='BENH_AN_DIEN_TU' AND hanhDong='IN' AND isDeleted=0",
                     allow, bacSiThanhVien.roleId));
         }
     }

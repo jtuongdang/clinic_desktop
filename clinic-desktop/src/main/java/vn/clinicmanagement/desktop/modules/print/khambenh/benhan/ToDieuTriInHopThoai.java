@@ -47,7 +47,7 @@ public class ToDieuTriInHopThoai extends JDialog {
     }
     // Hiển thị document
     @Override public void setVisible(boolean visible) {if(visible)fitToMonitor();super.setVisible(visible);}
-    public static void moHopThoaiInToDieuTri(Window owner,Supplier<ToDieuTriXemTruocKhung.TreatmentSheetData> source) {
+    public static void openHopThoaiInToDieuTri(Window owner,Supplier<ToDieuTriXemTruocKhung.TreatmentSheetData> source) {
         ToDieuTriInHopThoai hopThoai=new ToDieuTriInHopThoai(owner,null);
         hopThoai.boTai=new SwingWorker<>() {
             @Override protected ToDieuTriXemTruocKhung.TreatmentSheetData doInBackground(){return source.get();}

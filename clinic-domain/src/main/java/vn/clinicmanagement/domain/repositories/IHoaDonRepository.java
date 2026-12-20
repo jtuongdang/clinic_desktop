@@ -9,19 +9,19 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IHoaDonRepository extends IRepository<HoaDon> {
-    Optional<HoaDon> getBySoHoaDon(String soHoaDon);
-    Optional<HoaDon> getByLuotKham(int maLuotKham);
-    List<HoaDon> getByBenhNhan(int maBenhNhan);
-    HoaDon save(HoaDon hoaDon);
+    Optional<HoaDon> findTheoSoHoaDon(String soHoaDon);
+    Optional<HoaDon> getHoaDonTheoLuotKham(int maLuotKham);
+    List<HoaDon> getHoaDonTheoBenhNhan(int maBenhNhan);
+    HoaDon luu(HoaDon hoaDon);
     void savePhieuThu(PhieuThu phieuThu);
-    List<PhieuThu> getPhieuThuByHoaDon(int maHoaDon);
+    List<PhieuThu> getPhieuThuTheoHoaDon(int maHoaDon);
     default void savePhieuHoanTra(PhieuHoanTra phieuHoanTra) {
         throw new UnsupportedOperationException("savePhieuHoanTra");
     }
-    default List<PhieuHoanTra> getPhieuHoanTraByHoaDon(int maHoaDon) {
+    default List<PhieuHoanTra> getPhieuHoanTraTheoHoaDon(int maHoaDon) {
         return List.of();
     }
     void saveCongNo(CongNoBenhNhan congNo);
-    Optional<CongNoBenhNhan> getCongNoByHoaDon(int maHoaDon);
-    List<CongNoBenhNhan> getCongNoByBenhNhan(int maBenhNhan);
+    Optional<CongNoBenhNhan> findCongNoTheoHoaDon(int maHoaDon);
+    List<CongNoBenhNhan> getCongNoTheoBenhNhan(int maBenhNhan);
 }

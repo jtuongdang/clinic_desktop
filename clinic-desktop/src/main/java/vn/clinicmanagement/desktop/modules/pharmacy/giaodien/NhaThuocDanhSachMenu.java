@@ -4,7 +4,7 @@ import javax.swing.*;
 import javax.swing.border.*;
 import java.awt.*;
 import java.util.function.Consumer;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository.DanhSach;
 /** Danh sách nhà thuốc theo thứ tự và kích thước tham chiếu trong ảnh. */
 public final class NhaThuocDanhSachMenu extends JPopupMenu {
  public NhaThuocDanhSachMenu(Consumer<DanhSach> selected){

@@ -114,7 +114,7 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
         cmpHeThongQuanLyHeThongDanhMuc = new JList<>(cacDanhMuc);
         cmpHeThongQuanLyHeThongDieuHuongCay = new HeThongCayDieuHuongKhung(
                 DanhMucQuanTriDieuKhien.DU_LIEU_QUAN_LY_THO.length,
-                this::chonHeThongDanhMucCay);
+                this::selectHeThongDanhMucCay);
         JScrollPane scrHeThongQuanLyHeThongBaoLai = new JScrollPane(cmpHeThongQuanLyHeThongDieuHuongCay);
         scrHeThongQuanLyHeThongBaoLai.setBorder(BorderFactory.createEmptyBorder());
         scrHeThongQuanLyHeThongBaoLai.getViewport().setBackground(Color.WHITE);
@@ -213,10 +213,10 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
                 case 6 -> "CAT_6";
                 default -> "CAT_1_ALL";
             };
-            chonHeThongDanhMucCay(khoa, idx, List.of());
+            selectHeThongDanhMucCay(khoa, idx, List.of());
         });
 
-        cmpHeThongQuanLyHeThongDanhMuc.setSelectedIndex(1);
+        cmpHeThongQuanLyHeThongDanhMuc.setSelectedIndex(coQuyenHeThong() ? 1 : 3);
     }
 
     // Khởi tạo phụ views
@@ -267,7 +267,7 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
         btnHeThongQuanLyHeThongLamMoiThamSo.addActionListener(e -> refreshData());
 
         btnHeThongQuanLyHeThongMoDaChon = toolbarButton(BaoCaoBieuTuong.Kind.LIST, "Mở Chi Tiết", 86);
-        btnHeThongQuanLyHeThongMoDaChon.addActionListener(e -> moHeThongMucDangChon());
+        btnHeThongQuanLyHeThongMoDaChon.addActionListener(e -> openHeThongMucDangChon());
 
         btnHeThongQuanLyHeThongThuGonChiTiet = toolbarButton(BaoCaoBieuTuong.Kind.UP, "Thu Gọn", 74);
         btnHeThongQuanLyHeThongThuGonChiTiet.setVisible(false);
@@ -293,9 +293,9 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
         btnHeThongQuanLyHeThongLuuThamSo = flatParamButton(LayMauBieuTuong.Kind.SAVE, "Lưu Cấu Hình", true);
         btnHeThongQuanLyHeThongLuuThamSo.addActionListener(e -> {
             if (cmpHeThongQuanLyHeThongDanhMuc != null && cmpHeThongQuanLyHeThongDanhMuc.getSelectedIndex() == 6) {
-                bangLuongChinhSachKhungHienThi.luuHeThongThamSoLuongDaChon();
+                bangLuongChinhSachKhungHienThi.saveHeThongThamSoLuongDaChon();
             } else {
-                thamSoKhungHienThi.luuHeThongThamSoDaChon();
+                thamSoKhungHienThi.saveHeThongThamSoDaChon();
             }
         });
 
@@ -446,7 +446,7 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
                     return;
                 }
                 if (e.getClickCount() == 2) {
-                    moHeThongMucDangChon();
+                    openHeThongMucDangChon();
                 }
             }
         });
@@ -456,22 +456,22 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
             // Xử lý khi người dùng bấm nút
             @Override
             public void actionPerformed(ActionEvent e) {
-                moHeThongMucDangChon();
+                openHeThongMucDangChon();
             }
         });
     }
 
     // Mở hiện tại vùng chọn
-    private void moHeThongMucDangChon() {
+    private void openHeThongMucDangChon() {
         int dongDangChon = tblHeThongQuanLyHeThongCauHinh.getSelectedRow();
         if (dongDangChon < 0 || dongDangChon >= moHinhBang.getRowCount()) return;
         int catIdx = cmpHeThongQuanLyHeThongDanhMuc != null ? cmpHeThongQuanLyHeThongDanhMuc.getSelectedIndex() : -1;
         if (catIdx == 3 || catIdx == 4 || catIdx == 5) {
-            boGiamSatKhungHienThi.moHeThongGiamSatChiTietDong(dongDangChon);
+            boGiamSatKhungHienThi.openHeThongGiamSatChiTietDong(dongDangChon);
             return;
         }
         String tenMatHang = Objects.toString(tblHeThongQuanLyHeThongCauHinh.getValueAt(dongDangChon, 0), "");
-        if (moHeThongMucQuanLy(tenMatHang)) return;
+        if (openHeThongMucQuanLy(tenMatHang)) return;
         if (catIdx == 0) {
             thamSoKhungHienThi.suaHeThongThamSoDaChon();
         } else if (catIdx == 6) {
@@ -480,7 +480,7 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
     }
 
     // Chọn cây danh mục nhóm danh mục
-    private void chonHeThongDanhMucCay(String treeKey, int categoryIndex, List<String> itemFilter) {
+    private void selectHeThongDanhMucCay(String treeKey, int categoryIndex, List<String> itemFilter) {
         if (cmpHeThongQuanLyHeThongDieuHuongCay != null) cmpHeThongQuanLyHeThongDieuHuongCay.highlightKey(treeKey);
         dangDongBoChonDanhMuc = true;
         try {
@@ -488,16 +488,16 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
             if (cmpHeThongQuanLyHeThongDanhMuc != null && cmpHeThongQuanLyHeThongDanhMuc.getSelectedIndex() != categoryIndex) {
                 cmpHeThongQuanLyHeThongDanhMuc.setSelectedIndex(categoryIndex);
             }
-            taiHeThongDanhMucDangMo(categoryIndex);
+            loadHeThongDanhMucDangMo(categoryIndex);
         } finally {
             dangDongBoChonDanhMuc = false;
         }
     }
 
     /** Opens the selected management screen using the visible item name, including after filtering. */
-    public boolean moHeThongMucQuanLy(String name) {
+    public boolean openHeThongMucQuanLy(String name) {
         if (cmpHeThongQuanLyHeThongDanhMuc.getSelectedIndex() != 1) return false;
-        return khungQuanLy.moHeThongDanhMucQuanTriMucDaChon(name);
+        return khungQuanLy.openHeThongDanhMucQuanTriMucDaChon(name);
     }
 
     // Lọc danh sách theo điều kiện đang chọn
@@ -519,7 +519,25 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
     /**
      * Tải giao diện tương ứng theo danh mục được chọn.
      */
-    public void taiHeThongDanhMucDangMo(int index) {
+    private boolean coQuyenHeThong() {
+        return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(
+                vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current(),
+                "HE_THONG", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
+    }
+
+    private boolean coQuyenKiemToan() {
+        return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(
+                vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current(),
+                "KIEM_TOAN", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.AUDIT_READ);
+    }
+
+    public void loadHeThongDanhMucDangMo(int index) {
+        if ((index == 3 || index == 4) ? !coQuyenKiemToan() : !coQuyenHeThong()) {
+            hideInlineDetail();
+            if (lblHeThongQuanLyHeThongChanTrangTrangThai != null)
+                lblHeThongQuanLyHeThongChanTrangTrangThai.setText("Không có quyền xem mục này.");
+            return;
+        }
         hideInlineDetail();
         ListModel<String> cacMuc = cmpHeThongQuanLyHeThongDanhMuc.getModel();
         lblHeThongQuanLyHeThongTieuDeMuc.setText(index >= 0 && index < cacMuc.getSize() ? cacMuc.getElementAt(index) : HeThongTieuDe.DANH_MUC);
@@ -532,33 +550,33 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
         tblHeThongQuanLyHeThongCauHinh.setRowHeight(laBoGiamSat ? 28 : 24);
         if (index == 0) {
             setParameterButtonsVisible(true, true);
-            thamSoKhungHienThi.taiHeThongThamSoHeThong();
+            thamSoKhungHienThi.loadHeThongThamSoHeThong();
             if (lblHeThongQuanLyHeThongChanTrangTrangThai != null) lblHeThongQuanLyHeThongChanTrangTrangThai.setText(HeThongTieuDe.THAM_SO + " — Nhấp đúp hoặc chọn Sửa Giá Trị để cập nhật");
         } else if (index == 6) {
             setParameterButtonsVisible(true, true);
-            bangLuongChinhSachKhungHienThi.taiHeThongCauHinhThamSoLuong();
+            bangLuongChinhSachKhungHienThi.loadHeThongCauHinhThamSoLuong();
         } else if (index == 2) {
             setParameterButtonsVisible(false, true);
-            quyenKhungHienThi.taiHeThongMaTranPhanQuyen();
+            quyenKhungHienThi.loadHeThongMaTranPhanQuyen();
             if (lblHeThongQuanLyHeThongChanTrangTrangThai != null) lblHeThongQuanLyHeThongChanTrangTrangThai.setText(HeThongTieuDe.MA_TRAN_QUYEN + " — Nhấp vào nhóm phân hệ để thu gọn / mở rộng");
         } else if (index == 3) {
             setParameterButtonsVisible(false, true);
             boGiamSatKhungHienThi.resetPage();
-            boGiamSatKhungHienThi.taiHeThongGiamSatNhatKy("AUTH_%", "Phiên Đăng Nhập");
+            boGiamSatKhungHienThi.loadHeThongGiamSatNhatKy("AUTH_%", "Phiên Đăng Nhập");
             if (lblHeThongQuanLyHeThongChanTrangTrangThai != null) lblHeThongQuanLyHeThongChanTrangTrangThai.setText(HeThongTieuDe.PHIEN_DANG_NHAP + " — Nhấp đúp dòng để xem chi tiết");
         } else if (index == 4) {
             setParameterButtonsVisible(false, true);
             boGiamSatKhungHienThi.resetPage();
-            boGiamSatKhungHienThi.taiHeThongGiamSatNhatKy(null, "Phiên Thao Tác");
+            boGiamSatKhungHienThi.loadHeThongGiamSatNhatKy(null, "Phiên Thao Tác");
             if (lblHeThongQuanLyHeThongChanTrangTrangThai != null) lblHeThongQuanLyHeThongChanTrangTrangThai.setText(HeThongTieuDe.PHIEN_THAO_TAC + " — Nhấp đúp dòng để xem chi tiết & đối tượng liên quan");
         } else if (index == 5) {
             setParameterButtonsVisible(false, true);
             boGiamSatKhungHienThi.resetPage();
-            boGiamSatKhungHienThi.taiHeThongGiamSatPhienLamViec();
+            boGiamSatKhungHienThi.loadHeThongGiamSatPhienLamViec();
             if (lblHeThongQuanLyHeThongChanTrangTrangThai != null) lblHeThongQuanLyHeThongChanTrangTrangThai.setText(HeThongTieuDe.PHIEN_LAM_VIEC + " — Nhấp đúp dòng để xem chi tiết");
         } else {
             setParameterButtonsVisible(false, true);
-            khungQuanLy.taiHeThongDanhMucQuanTri(hoatDongCayPhanTuBoLoc);
+            khungQuanLy.loadHeThongDanhMucQuanTri(hoatDongCayPhanTuBoLoc);
             if (lblHeThongQuanLyHeThongChanTrangTrangThai != null) lblHeThongQuanLyHeThongChanTrangTrangThai.setText(HeThongTieuDe.DANH_MUC + " — Nhấp đúp hoặc nhấn Enter để mở danh mục");
         }
     }
@@ -598,8 +616,8 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
     /**
      * Cập nhật tham số hệ thống qua Clean Architecture repository và cập nhật giao diện.
      */
-    public void luuHeThongThamSoDangChon(String key, String newValue) {
-        thamSoKhungHienThi.luuHeThongThamSoCauHinh(key, newValue);
+    public void saveHeThongThamSoDangChon(String key, String newValue) {
+        thamSoKhungHienThi.saveHeThongThamSoCauHinh(key, newValue);
     }
 
     // Xử lý sự kiện hiện
@@ -612,7 +630,7 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
     @Override
     public void refreshData() {
         if (cmpHeThongQuanLyHeThongDanhMuc != null) {
-            taiHeThongDanhMucDangMo(cmpHeThongQuanLyHeThongDanhMuc.getSelectedIndex());
+            loadHeThongDanhMucDangMo(cmpHeThongQuanLyHeThongDanhMuc.getSelectedIndex());
         }
     }
 

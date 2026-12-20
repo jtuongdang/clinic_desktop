@@ -5,7 +5,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
@@ -14,7 +14,7 @@ import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import java.time.Instant;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 
 /** Dùng chung cơ chế mặc định từ chối, kiểm tra tác nhân cho từng thao tác và ghi kiểm toán độc lập khi đọc. */
 public final class TiepDonReadKiemToan {
@@ -29,21 +29,31 @@ public final class TiepDonReadKiemToan {
                 context.idCoSo(), context.idKhoa()));
     }
 
+    public static boolean toanCoSo(PhanQuyenNguCanh context, PhanQuyenDichVu authorization) {
+        return context != null && authorization != null && (authorization.getPhamViDuLieu(context, "TIEP_DON", HanhDongQuyen.TAO)
+                .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isPresent()
+                || authorization.getPhamViDuLieu(context, "TIEP_DON", HanhDongQuyen.XEM)
+                .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isPresent()
+                || authorization.evaluate(new PhanQuyenYeuCau(
+                context, "TIEP_DON", HanhDongQuyen.TIEP_DON_TOAN_CO_SO,
+                context.idCoSo(), context.idKhoa())).duocPhep());
+    }
+
     public static boolean sameActor(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.isSameActor(context, actor);
+        return KiemTraQuyen.isSameActor(context, actor);
     }
 
-    public static void success(KiemToanWriteConnection audit, KiemToanTacNhanNguCanh actor, KiemToanHanhDongMa action) {
-        audit.ghiDocLap(entry(actor, action, KiemToanKetQua.SUCCESS, null));
+    public static void success(IKiemToanWriteRepository audit, KiemToanTacNhanNguCanh actor, KiemToanHanhDongMa action) {
+        audit.recordDocLap(entry(actor, action, KiemToanKetQua.SUCCESS, null));
     }
 
-    public static void denied(KiemToanWriteConnection audit, KiemToanTacNhanNguCanh actor, PhanQuyenQuyetDinh decision) {
+    public static void denied(IKiemToanWriteRepository audit, KiemToanTacNhanNguCanh actor, PhanQuyenQuyetDinh decision) {
         if (audit == null || actor == null) return;
         KiemToanLyDoMa lyDo = decision != null && (decision.maLyDo() == PhanQuyenQuyetDinh.ReasonCode.SCOPE_INVALID
                 || decision.maLyDo() == PhanQuyenQuyetDinh.ReasonCode.TARGET_MISMATCH)
                 ? KiemToanLyDoMa.SCOPE_MISMATCH : KiemToanLyDoMa.AUTH_FORBIDDEN;
         try {
-            audit.ghiDocLap(entry(actor, KiemToanHanhDongMa.AUTH_ACCESS_DENIED, KiemToanKetQua.DENIED, lyDo));
+            audit.recordDocLap(entry(actor, KiemToanHanhDongMa.AUTH_ACCESS_DENIED, KiemToanKetQua.DENIED, lyDo));
         } catch (RuntimeException ignored) {
             // Khi kho kiểm toán độc lập không khả dụng, yêu cầu bị từ chối an toàn.
         }

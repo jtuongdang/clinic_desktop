@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.baocao;
 
+import vn.clinicmanagement.application.inventory.handler.BaoCaoNhaThuocHandler;
 
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.BaoCaoKetQua;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.XuatNhapTonOptions;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.BaoCaoKetQua;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.LoaiBaoCao;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.XuatNhapTonOptions;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 
@@ -34,7 +35,7 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
     private static final DateTimeFormatter KHOANG_DINH_DANG = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
     private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "PHARMACIST", "WAREHOUSE_MANAGER");
 
-    private final NhaThuocBaoCaoReadPort baoCaoDoc;
+    private final INhaThuocBaoCaoRepository baoCaoDoc;
     private final LoaiBaoCao loaiBaoCao;
     private final Integer maKhoThanhVien;
     private final LocalDateTime tuThanhVien;
@@ -47,7 +48,7 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
     private final JLabel lblNhaThuocBaoCaoKhoThuocTrangThai;
 
     public BaoCaoKhoThuocKhung(
-            NhaThuocBaoCaoReadPort reportRead,
+            INhaThuocBaoCaoRepository reportRead,
             LoaiBaoCao reportType,
             Integer warehouseId,
             LocalDateTime from,
@@ -57,7 +58,7 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
     }
 
     public BaoCaoKhoThuocKhung(
-            NhaThuocBaoCaoReadPort reportRead,
+            INhaThuocBaoCaoRepository reportRead,
             LoaiBaoCao reportType,
             Integer warehouseId,
             LocalDateTime from,
@@ -100,9 +101,9 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
         JButton btnNhaThuocBaoCaoKhoThuocTaiLai = createActionButton("Tải lại");
         JButton btnNhaThuocBaoCaoKhoThuocInBaoCao = createActionButton("In Báo Cáo");
         JButton btnNhaThuocBaoCaoKhoThuocXuatCSV = createActionButton("Xuất CSV");
-        btnNhaThuocBaoCaoKhoThuocTaiLai.addActionListener(e -> taiNhaThuocBaoCaoKho());
-        btnNhaThuocBaoCaoKhoThuocInBaoCao.addActionListener(e -> inNhaThuocBaoCaoKho());
-        btnNhaThuocBaoCaoKhoThuocXuatCSV.addActionListener(e -> xuatNhaThuocBaoCaoKhoCsv());
+        btnNhaThuocBaoCaoKhoThuocTaiLai.addActionListener(e -> loadNhaThuocBaoCaoKho());
+        btnNhaThuocBaoCaoKhoThuocInBaoCao.addActionListener(e -> printNhaThuocBaoCaoKho());
+        btnNhaThuocBaoCaoKhoThuocXuatCSV.addActionListener(e -> issueNhaThuocBaoCaoKhoCsv());
         pnlNhaThuocBaoCaoKhoThuocHanhDong.add(btnNhaThuocBaoCaoKhoThuocTaiLai);
         pnlNhaThuocBaoCaoKhoThuocHanhDong.add(btnNhaThuocBaoCaoKhoThuocInBaoCao);
         pnlNhaThuocBaoCaoKhoThuocHanhDong.add(btnNhaThuocBaoCaoKhoThuocXuatCSV);
@@ -147,7 +148,7 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
         pnlNhaThuocBaoCaoKhoThuocChanTrang.add(lblNhaThuocBaoCaoKhoThuocTongHop, BorderLayout.EAST);
         add(pnlNhaThuocBaoCaoKhoThuocChanTrang, BorderLayout.SOUTH);
 
-        taiNhaThuocBaoCaoKho();
+        loadNhaThuocBaoCaoKho();
     }
 
     // Lấy bảng
@@ -161,7 +162,7 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
     }
 
     // Tải dữ liệu từ hệ thống lên giao diện
-    public void taiNhaThuocBaoCaoKho() {
+    public void loadNhaThuocBaoCaoKho() {
         var auth = KhamBenhPhienNguCanh.current();
         if (baoCaoDoc == null || auth == null || !DUOC_PHEP_CAC_VAI_TRO.contains(auth.maVaiTro())) {
             lblNhaThuocBaoCaoKhoThuocTrangThai.setText("Cần phiên đăng nhập có quyền kho để tải dữ liệu báo cáo.");
@@ -174,9 +175,9 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
             @Override
             protected BaoCaoKetQua doInBackground() {
                 if (loaiBaoCao == LoaiBaoCao.XUAT_NHAP_TON && tuyChonXuatNhapTon != null) {
-                    return baoCaoDoc.layBaoCaoXuatNhapTon(auth.idCoSo(), maKhoThanhVien, tuThanhVien, denThanhVien, tuyChonXuatNhapTon);
+                    return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(baoCaoDoc)).getBaoCaoXuatNhapTon(auth.idCoSo(), maKhoThanhVien, tuThanhVien, denThanhVien, tuyChonXuatNhapTon);
                 }
-                return baoCaoDoc.layBaoCaoNhaThuoc(loaiBaoCao, auth.idCoSo(), maKhoThanhVien, tuThanhVien, denThanhVien);
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(baoCaoDoc)).getBaoCaoNhaThuoc(loaiBaoCao, auth.idCoSo(), maKhoThanhVien, tuThanhVien, denThanhVien);
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -204,12 +205,12 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
     }
 
     // In báo cáo
-    private void inNhaThuocBaoCaoKho() {
+    private void printNhaThuocBaoCaoKho() {
         if (GraphicsEnvironment.isHeadless()) {
             return;
         }
         try {
-            boolean daXong = vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.InBangKhoNhaThuoc.inBangKhoNhaThuoc(
+            boolean daXong = vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.InBangKhoNhaThuoc.printBangKhoNhaThuoc(
                     tblNhaThuocBaoCaoKhoThuoc, loaiBaoCao.title(), "Trang {0}");
             lblNhaThuocBaoCaoKhoThuocTrangThai.setText(daXong ? "Đã gửi lệnh in." : "Đã hủy lệnh in.");
         } catch (PrinterException ex) {
@@ -218,7 +219,7 @@ public final class BaoCaoKhoThuocKhung extends JPanel {
     }
 
     // Xuất file CSV
-    private void xuatNhaThuocBaoCaoKhoCsv() {
+    private void issueNhaThuocBaoCaoKhoCsv() {
         if (GraphicsEnvironment.isHeadless()) {
             return;
         }

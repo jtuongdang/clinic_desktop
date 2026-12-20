@@ -8,15 +8,15 @@ import vn.clinicmanagement.desktop.modules.reports.components.*;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.reports.print.BaoCaoPhieuTaiChinhDichVu;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.Loai;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.TruyVan;
-import vn.clinicmanagement.infrastructure.persistence.reports.PhieuBaoCaoRepository;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.TruyVan;
+import vn.clinicmanagement.infrastructure.persistence.baocao.PhieuBaoCaoRepository;
 import javax.swing.*;
 import java.awt.*;
 import java.nio.file.*;
@@ -42,33 +42,33 @@ public final class DanhSachBaoCaoManHinh extends CoSoManHinhDesktop {
                 new NhanVienRepository(nguonKetNoi), new HeThongRepository(nguonKetNoi));
         var cacBaoCao = new PhieuBaoCaoRepository();
         return new DanhSachBaoCaoManHinh(new BaoCaoDanhMucLuuTru(), cacBaoCao,
-                new BaoCaoPhieuTaiChinhDichVu(cacBaoCao, truyCap::evaluate),
+                new BaoCaoPhieuTaiChinhDichVu(cacBaoCao, truyCap),
                 () -> lifecycle.currentAuthorizationContext().orElse(null));
     }
 
-    public DanhSachBaoCaoManHinh(BaoCaoDanhMucLuuTru store, PhieuBaoCaoReadConnection source,
+    public DanhSachBaoCaoManHinh(BaoCaoDanhMucLuuTru store, IPhieuBaoCaoRepository source,
                                BaoCaoPhieuTaiChinhDichVu financialReports,
                                Supplier<PhanQuyenNguCanh> authorization) {
         super("reports", TIEU_DE,"");
-        cmpBaoCaoDanhSachBaoCaoDanhMuc2=new DanhMucMauBaoCaoManHinh(store,this::moBaoCaoThongKeTaiCho);
+        cmpBaoCaoDanhSachBaoCaoDanhMuc2=new DanhMucMauBaoCaoManHinh(store,this::openBaoCaoThongKeTaiCho);
         cmpBaoCaoDanhSachBaoCaoDuLieu=new DuLieuBaoCaoKhung(source,financialReports,authorization,this::thuGonBaoCaoDanhSachDuLieu);
-        cmpBaoCaoDanhSachBaoCaoDanhMuc2.setReportOpener(this::moBaoCaoDanhSachBaoCaoDaChon);add(cmpBaoCaoDanhSachBaoCaoDanhMuc2,BorderLayout.CENTER);
+        cmpBaoCaoDanhSachBaoCaoDanhMuc2.setReportOpener(this::openBaoCaoDanhSachBaoCaoDaChon);add(cmpBaoCaoDanhSachBaoCaoDanhMuc2,BorderLayout.CENTER);
     }
     // Mở báo cáo
-    public void moBaoCaoDanhSachBaoCaoDaChon(BaoCaoMau report){
+    public void openBaoCaoDanhSachBaoCaoDaChon(BaoCaoMau report){
         if(cmpBaoCaoDanhSachBaoCaoThongKe!=null){cmpBaoCaoDanhSachBaoCaoThongKe.onHide();cmpBaoCaoDanhSachBaoCaoThongKe=null;}
         cmpBaoCaoDanhSachBaoCaoDanhMuc2.getCatalogUi().showDetails(cmpBaoCaoDanhSachBaoCaoDuLieu);
-        cmpBaoCaoDanhSachBaoCaoDuLieu.moBaoCaoDuLieuTheoMau(report);
+        cmpBaoCaoDanhSachBaoCaoDuLieu.openBaoCaoDuLieuTheoMau(report);
     }
     // Xử lý thu gọn dữ liệu
     public void thuGonBaoCaoDanhSachDuLieu(){cmpBaoCaoDanhSachBaoCaoDuLieu.cancelLoading();if(cmpBaoCaoDanhSachBaoCaoThongKe!=null){cmpBaoCaoDanhSachBaoCaoThongKe.onHide();cmpBaoCaoDanhSachBaoCaoThongKe=null;}cmpBaoCaoDanhSachBaoCaoDanhMuc2.getCatalogUi().hideDetails();}
     // Hiển thị statistics nội tuyến
-    public void moBaoCaoThongKeTaiCho(){
+    public void openBaoCaoThongKeTaiCho(){
         cmpBaoCaoDanhSachBaoCaoDuLieu.cancelLoading();if(cmpBaoCaoDanhSachBaoCaoThongKe==null)cmpBaoCaoDanhSachBaoCaoThongKe=BaoCaoThongKeManHinh.createLive();
-        cmpBaoCaoDanhSachBaoCaoDanhMuc2.getCatalogUi().showDetails(cmpBaoCaoDanhSachBaoCaoThongKe.createInlinePreview(this::thuGonBaoCaoDanhSachDuLieu));cmpBaoCaoDanhSachBaoCaoThongKe.taiBaoCaoThongKeTheoDieuKien();
+        cmpBaoCaoDanhSachBaoCaoDanhMuc2.getCatalogUi().showDetails(cmpBaoCaoDanhSachBaoCaoThongKe.createInlinePreview(this::thuGonBaoCaoDanhSachDuLieu));cmpBaoCaoDanhSachBaoCaoThongKe.loadBaoCaoThongKeTheoDieuKien();
     }
     // Lấy danh mục giao diện
-    @Override public void refreshData(){if(cmpBaoCaoDanhSachBaoCaoDanhMuc2.getCatalogUi().isDetailsVisible()){if(cmpBaoCaoDanhSachBaoCaoThongKe!=null)cmpBaoCaoDanhSachBaoCaoThongKe.refreshData();else cmpBaoCaoDanhSachBaoCaoDuLieu.taiLaiBaoCaoDuLieuTheoKhoangNgay();}else cmpBaoCaoDanhSachBaoCaoDanhMuc2.refreshData();}
+    @Override public void refreshData(){if(cmpBaoCaoDanhSachBaoCaoDanhMuc2.getCatalogUi().isDetailsVisible()){if(cmpBaoCaoDanhSachBaoCaoThongKe!=null)cmpBaoCaoDanhSachBaoCaoThongKe.refreshData();else cmpBaoCaoDanhSachBaoCaoDuLieu.loadLaiBaoCaoDuLieuTheoKhoangNgay();}else cmpBaoCaoDanhSachBaoCaoDanhMuc2.refreshData();}
     @Override public void onShow(){} // Catalog is loaded once; preserve scroll, selection, filters and open detail on tab activation.
     @Override public void onHide(){cmpBaoCaoDanhSachBaoCaoDuLieu.cancelLoading();if(cmpBaoCaoDanhSachBaoCaoThongKe!=null)cmpBaoCaoDanhSachBaoCaoThongKe.onHide();}
     @Override public boolean canClose(){return cmpBaoCaoDanhSachBaoCaoDanhMuc2.canClose();}
@@ -88,10 +88,9 @@ public final class DanhSachBaoCaoManHinh extends CoSoManHinhDesktop {
     public static TruyVan parseRange(String from, String to, PhanQuyenNguCanh auth, Loai type) {
         boolean taiChinh = BaoCaoPhieuTaiChinhDichVu.hoTro(type);
         if(auth==null||!auth.isValid())throw new IllegalArgumentException("Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.");
-        if(!taiChinh&&!Set.of("ADMIN","DIRECTOR","DOCTOR").contains(auth.maVaiTro()))throw new IllegalArgumentException("Tài khoản không có quyền xem báo cáo phiếu.");
         LocalDateTime batDau,ketThuc;try{batDau=LocalDateTime.parse(from.strip(),NGAY_THANH_VIEN2);ketThuc=LocalDateTime.parse(to.strip(),NGAY_THANH_VIEN2);}catch(DateTimeException ex){throw new IllegalArgumentException("Nhập ngày theo định dạng HH:mm dd/MM/yyyy.");}
         if(ketThuc.isBefore(batDau))throw new IllegalArgumentException("Đến ngày không được trước từ ngày.");
-        return new TruyVan(batDau,ketThuc.plusMinutes(1),auth.idCoSo(),taiChinh||"DOCTOR".equals(auth.maVaiTro())?auth.idKhoa():null);
+        return new TruyVan(batDau,ketThuc.plusMinutes(1),auth.idCoSo(),auth.idKhoa());
     }
     public record VisibleCsv(List<String> columns, List<List<String>> rows) {
         // Ghi

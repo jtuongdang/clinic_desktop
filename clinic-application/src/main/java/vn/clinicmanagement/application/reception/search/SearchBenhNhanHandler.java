@@ -3,11 +3,11 @@ package vn.clinicmanagement.application.reception.search;
 import vn.clinicmanagement.application.reception.audit.TiepDonReadKiemToan;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.repositories.IBaoHiemRepository;
 import vn.clinicmanagement.domain.repositories.IBenhNhanRepository;
@@ -15,15 +15,15 @@ import vn.clinicmanagement.domain.repositories.IBenhNhanRepository;
 import java.util.List;
 
 /** Tìm bệnh nhân trong phạm vi được cấp quyền; ghi kiểm toán và commit trước khi trả kết quả. */
-public final class SearchBenhNhanHandler implements QueryHandler<SearchBenhNhanQuery, List<BenhNhanSearchMatHang>> {
+public final class SearchBenhNhanHandler implements IQueryHandler<SearchBenhNhanQuery, List<BenhNhanSearchMatHang>> {
     private static final String THONG_BAO_LOI = "Không thể tìm hồ sơ lúc này. Hãy kiểm tra kết nối cơ sở dữ liệu.";
     private final IBenhNhanRepository cacBenhNhanThanhVien;
     private final IBaoHiemRepository baoHiemCacTheThanhVien;
     private final PhanQuyenDichVu phanQuyenThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
     public SearchBenhNhanHandler(IBenhNhanRepository patients, IBaoHiemRepository insuranceCards,
-                                 PhanQuyenDichVu authorization, KiemToanWriteConnection audit) {
+                                 PhanQuyenDichVu authorization, IKiemToanWriteRepository audit) {
         this.cacBenhNhanThanhVien = patients;
         this.baoHiemCacTheThanhVien = insuranceCards;
         this.phanQuyenThanhVien = authorization;
@@ -42,19 +42,26 @@ public final class SearchBenhNhanHandler implements QueryHandler<SearchBenhNhanQ
             return KetQua.failure("SEARCH_KEYWORD_REQUIRED",
                     "Nhập mã bệnh nhân, CCCD, số điện thoại hoặc họ tên để tìm.");
         }
-        PhanQuyenQuyetDinh quyetDinh = TiepDonReadKiemToan.evaluate(query.nguCanhPhanQuyen(),
-                query.nguCanhTacNhanKiemToan(), phanQuyenThanhVien, "PATIENT");
-        if (!quyetDinh.duocPhep()) {
-            TiepDonReadKiemToan.denied(kiemToanThanhVien, query.nguCanhTacNhanKiemToan(), quyetDinh);
+        var context = query.nguCanhPhanQuyen();
+        var scope = phanQuyenThanhVien == null ? java.util.Optional.<vn.clinicmanagement.domain.common.enums.PhamViDuLieu>empty()
+                : phanQuyenThanhVien.getPhamViDuLieu(context, "BENH_NHAN", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM_HANH_CHINH);
+        if (scope.isEmpty() || !TiepDonReadKiemToan.sameActor(context, query.nguCanhTacNhanKiemToan())) {
+            TiepDonReadKiemToan.denied(kiemToanThanhVien, query.nguCanhTacNhanKiemToan(), null);
             return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép xem hồ sơ trong phiên hiện tại.");
         }
         try {
             String keyword = query.tuKhoa() == null ? "" : query.tuKhoa().trim();
-            List<BenhNhanSearchMatHang> matches = cacBenhNhanThanhVien.searchInScope(keyword,
-                            query.nguCanhPhanQuyen().idCoSo(), query.nguCanhPhanQuyen().idKhoa(), 50)
+            var patients = switch (scope.get()) {
+                case CO_SO -> cacBenhNhanThanhVien.findBenhNhanTrongCoSo(keyword, context.idCoSo(), 50);
+                case PHAN_CONG -> cacBenhNhanThanhVien.findBenhNhanTheoPhanCong(keyword,
+                        context.idCoSo(), context.idKhoa(), context.idNhanVien(), context.maVaiTro(), 50);
+                case KHOA_PHONG -> cacBenhNhanThanhVien.findBenhNhanTrongPhamVi(keyword, context.idCoSo(), context.idKhoa(), 50);
+                default -> java.util.List.<vn.clinicmanagement.domain.patient.BenhNhan>of();
+            };
+            List<BenhNhanSearchMatHang> matches = patients
                     .stream().limit(50)
                     .map(patient -> new BenhNhanSearchMatHang(patient,
-                            baoHiemCacTheThanhVien.getLatestByPatientId(patient.getId()).orElse(null)))
+                            baoHiemCacTheThanhVien.findBaoHiemMoiNhatTheoBenhNhan(patient.getId()).orElse(null)))
                     .toList();
             TiepDonReadKiemToan.success(kiemToanThanhVien, query.nguCanhTacNhanKiemToan(), KiemToanHanhDongMa.PATIENT_SEARCH);
             return KetQua.success(matches);

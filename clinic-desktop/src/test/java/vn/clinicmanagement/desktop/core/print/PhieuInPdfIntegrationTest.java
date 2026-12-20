@@ -38,7 +38,7 @@ class PhieuInPdfIntegrationTest {
 
         Path pdfPath = tempDir.resolve("preview.pdf");
         SwingUtilities.invokeAndWait(() -> assertDoesNotThrow(
-                () -> PhieuInKhungHoTro.writePagesPdf(java.util.List.of(giay), true, true, pdfPath)));
+                () -> PhieuInUi.writePagesPdf(java.util.List.of(giay), true, true, pdfPath)));
 
         try (var pdf = Loader.loadPDF(pdfPath.toFile())) {
             assertEquals(1, pdf.getNumberOfPages());
@@ -64,7 +64,7 @@ class PhieuInPdfIntegrationTest {
             matVe.fillRect(10, 10, 30, 30);
             return Printable.PAGE_EXISTS;
         };
-        XuatPdfDichVu.ghiTrangIn(taiLieu, 3, pdfPath, new int[]{2, 0}, dinhDang);
+        XuatPdfDichVu.recordTrangIn(taiLieu, 3, pdfPath, new int[]{2, 0}, dinhDang);
 
         try (var pdf = Loader.loadPDF(pdfPath.toFile())) {
             assertEquals(2, pdf.getNumberOfPages());
@@ -75,7 +75,7 @@ class PhieuInPdfIntegrationTest {
 
         byte[] banGoc = Files.readAllBytes(pdfPath);
         Printable trangHong = (matVe, format, pageIndex) -> Printable.NO_SUCH_PAGE;
-        assertThrows(IOException.class, () -> XuatPdfDichVu.ghiTrangIn(trangHong, 1, pdfPath, new int[]{0}, dinhDang));
+        assertThrows(IOException.class, () -> XuatPdfDichVu.recordTrangIn(trangHong, 1, pdfPath, new int[]{0}, dinhDang));
         assertArrayEquals(banGoc, Files.readAllBytes(pdfPath));
     }
 
@@ -97,7 +97,7 @@ class PhieuInPdfIntegrationTest {
             sheet.add(scroll, BorderLayout.CENTER);
             sheet.add(footer, BorderLayout.SOUTH);
 
-            assertDoesNotThrow(() -> XuatPdfDichVu.ghiBaoCaoCoBang(sheet, scroll, table, true, false, pdfPath));
+            assertDoesNotThrow(() -> XuatPdfDichVu.recordBaoCaoCoBang(sheet, scroll, table, true, false, pdfPath));
         });
 
         try (var pdf = Loader.loadPDF(pdfPath.toFile())) {

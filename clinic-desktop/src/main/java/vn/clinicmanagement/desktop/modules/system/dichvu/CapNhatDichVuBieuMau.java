@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.system.dichvu;
 
 import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhGiaoDien;
-import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhHoTro;
+import vn.clinicmanagement.desktop.modules.system.dichvu.DieuKhienTruongCauHinhDichVu;
 
 import vn.clinicmanagement.desktop.modules.system.vattu.VatTuHaoPhiHopThoai;
 
@@ -56,7 +56,7 @@ public final class CapNhatDichVuBieuMau extends JPanel {
         };
         setName("serviceConfiguration");setBackground(DichVuCauHinhGiaoDien.NEN);buildForm();
         cmpHeThongCapNhatDichVuXetNghiemKetQua=new CauHinhKetQuaCanLamSangKhung(cacTruongThanhVien);
-        cmpHeThongCapNhatDichVuHoaChatXetNghiem=new CauHinhHoaChatXetNghiemKhung(this::moHopThoaiSuaVatTuHaoPhiDichVu);
+        cmpHeThongCapNhatDichVuHoaChatXetNghiem=new CauHinhHoaChatXetNghiemKhung(this::openHopThoaiSuaVatTuHaoPhiDichVu);
         cmpHeThongCapNhatDichVuMucGia=CapNhatDichVuTheBieuMau.prices(cacTruongThanhVien);cmpHeThongCapNhatDichVuKhacThongTin=CapNhatDichVuTheBieuMau.otherInformation(cacTruongThanhVien);
         tabHeThongCapNhatDichVuThe.setUI(new ReferenceTabs());tabHeThongCapNhatDichVuThe.setFont(UngDungPhongChu.THAN_DAM);
         scrHeThongCapNhatDichVuBieuMauKhungCuon=DichVuCauHinhGiaoDien.scrollPane(cmpHeThongCapNhatDichVuBieuMau);
@@ -68,14 +68,14 @@ public final class CapNhatDichVuBieuMau extends JPanel {
         lblHeThongCapNhatDichVuDangTaiThongTinDich.setFont(UngDungPhongChu.THAN);lblHeThongCapNhatDichVuDangTaiThongTinDich.setForeground(new Color(170,45,25));lblHeThongCapNhatDichVuDangTaiThongTinDich.setBorder(new EmptyBorder(4,14,4,10));pnlHeThongCapNhatDichVuChanTrang.add(lblHeThongCapNhatDichVuDangTaiThongTinDich,BorderLayout.CENTER);
         btnHeThongCapNhatDichVuLuu.setName("saveServiceConfiguration");btnHeThongCapNhatDichVuLuu.setFont(UngDungPhongChu.THAN_DAM);btnHeThongCapNhatDichVuLuu.setContentAreaFilled(false);
         btnHeThongCapNhatDichVuLuu.setBorder(new EmptyBorder(4,12,4,20));btnHeThongCapNhatDichVuLuu.setIconTextGap(8);btnHeThongCapNhatDichVuLuu.setPreferredSize(new Dimension(112,46));btnHeThongCapNhatDichVuLuu.setFocusPainted(false);btnHeThongCapNhatDichVuLuu.setEnabled(false);
-        btnHeThongCapNhatDichVuLuu.addActionListener(e->luuCauHinhDichVuKyThuat());pnlHeThongCapNhatDichVuChanTrang.add(btnHeThongCapNhatDichVuLuu,BorderLayout.EAST);add(pnlHeThongCapNhatDichVuChanTrang,BorderLayout.SOUTH);
+        btnHeThongCapNhatDichVuLuu.addActionListener(e->saveCauHinhDichVuKyThuat());pnlHeThongCapNhatDichVuChanTrang.add(btnHeThongCapNhatDichVuLuu,BorderLayout.EAST);add(pnlHeThongCapNhatDichVuChanTrang,BorderLayout.SOUTH);
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("control S"),"saveService");
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("meta S"),"saveService");
-        getActionMap().put("saveService",new AbstractAction(){public void actionPerformed(ActionEvent e){luuCauHinhDichVuKyThuat();}});
+        getActionMap().put("saveService",new AbstractAction(){public void actionPerformed(ActionEvent e){saveCauHinhDichVuKyThuat();}});
         setControlsEnabled(false);load();
     }
 
-    // Giữ bố cục đầy đủ; các trường chưa có nghiệp vụ được khóa bởi DichVuCauHinhHoTro.
+    // Giữ bố cục đầy đủ; các trường chưa có nghiệp vụ được khóa bởi DieuKhienTruongCauHinhDichVu.
     private void buildForm(){
         cacTruongThanhVien.put("consumedMaterialsDefinition",new JTextField());cacTruongThanhVien.put("consumedMaterialsLegacy",new JTextField());
         int dong=0;
@@ -158,7 +158,7 @@ public final class CapNhatDichVuBieuMau extends JPanel {
         btnHeThongCapNhatDichVuThem.setPreferredSize(new Dimension(DichVuCauHinhGiaoDien.CHIEU_RONG_BO_CHON,DichVuCauHinhGiaoDien.CHIEU_CAO_DAU_VAO));
         btnHeThongCapNhatDichVuThem.setMinimumSize(new Dimension(DichVuCauHinhGiaoDien.CHIEU_RONG_BO_CHON,DichVuCauHinhGiaoDien.CHIEU_CAO_DAU_VAO));
         btnHeThongCapNhatDichVuThem.setToolTipText("Chỉnh sửa "+title.toLowerCase(Locale.ROOT));
-        if("consumedMaterials".equals(key))btnHeThongCapNhatDichVuThem.addActionListener(e->moHopThoaiSuaVatTuHaoPhiDichVu());
+        if("consumedMaterials".equals(key))btnHeThongCapNhatDichVuThem.addActionListener(e->openHopThoaiSuaVatTuHaoPhiDichVu());
         txtHeThongCapNhatDichVuDauVao4.setEditable(false);
         var pnlHeThongCapNhatDichVuBoNoiDung2=new JPanel(new BorderLayout(2,0));pnlHeThongCapNhatDichVuBoNoiDung2.setOpaque(false);
         pnlHeThongCapNhatDichVuBoNoiDung2.add(txtHeThongCapNhatDichVuDauVao4,BorderLayout.CENTER);pnlHeThongCapNhatDichVuBoNoiDung2.add(btnHeThongCapNhatDichVuThem,BorderLayout.EAST);
@@ -171,7 +171,7 @@ public final class CapNhatDichVuBieuMau extends JPanel {
     private record RowCell(JComponent cmpHeThongCapNhatDichVuThanhPhan2,double weight){}
 
     // Mở material bộ sửa ô
-    private void moHopThoaiSuaVatTuHaoPhiDichVu() {
+    private void openHopThoaiSuaVatTuHaoPhiDichVu() {
         if (dangTaiThanhVien || dangLuu || daGiaiPhong || !nguonThanhVien.canSaveDetail()) return;
         var txtHeThongCapNhatDichVuDinhNghia = (JTextField) cacTruongThanhVien.get("consumedMaterialsDefinition");
         var txtHeThongCapNhatDichVuCu = (JTextField) cacTruongThanhVien.get("consumedMaterialsLegacy");
@@ -228,7 +228,7 @@ public final class CapNhatDichVuBieuMau extends JPanel {
             else if(cmpHeThongCapNhatDichVuPhan instanceof JCheckBox chkHeThongCapNhatDichVuDauVao2)chkHeThongCapNhatDichVuDauVao2.setSelected(Boolean.parseBoolean(vanBan));
         }
         if(!value.value("consumedMaterialsDefinition").isBlank()){
-            var hienThi=vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(value.value("consumedMaterialsDefinition")).displaySummary();
+            var hienThi=vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.readCauHinhVatTuHaoPhi(value.value("consumedMaterialsDefinition")).displaySummary();
             var txtHeThongCapNhatDichVuTongHop2=(JTextField)cacTruongThanhVien.get("consumedMaterials");txtHeThongCapNhatDichVuTongHop2.setText(hienThi);txtHeThongCapNhatDichVuTongHop2.setToolTipText(hienThi);txtHeThongCapNhatDichVuTongHop2.setCaretPosition(0);
         }
         lamMoiDanhSachHoaChatDichVu();
@@ -238,20 +238,20 @@ public final class CapNhatDichVuBieuMau extends JPanel {
     Map<String,String> snapshotValues(){
         Map<String,String> cacGiaTri=new LinkedHashMap<>(daTaiThanhVien==null?Map.of():daTaiThanhVien.cacGiaTri());
         cacTruongThanhVien.forEach((key,cmpHeThongCapNhatDichVuThanhPhan3)->{
-            if(!DichVuCauHinhHoTro.supports(key))return;
+            if(!DieuKhienTruongCauHinhDichVu.supports(key))return;
             String vanBan=cmpHeThongCapNhatDichVuThanhPhan3 instanceof JTextComponent txtHeThongCapNhatDichVuDauVao6?txtHeThongCapNhatDichVuDauVao6.getText():cmpHeThongCapNhatDichVuThanhPhan3 instanceof JCheckBox chkHeThongCapNhatDichVuKiemTra?String.valueOf(chkHeThongCapNhatDichVuKiemTra.isSelected()):Objects.toString(((JComboBox<?>)cmpHeThongCapNhatDichVuThanhPhan3).isEditable()?((JComboBox<?>)cmpHeThongCapNhatDichVuThanhPhan3).getEditor().getItem():((JComboBox<?>)cmpHeThongCapNhatDichVuThanhPhan3).getSelectedItem(),"");
             if (!(cmpHeThongCapNhatDichVuThanhPhan3 instanceof JTextArea) || !vanBan.isBlank() || cacGiaTri.containsKey(key)) cacGiaTri.put(key,vanBan.trim());
         });
         cmpHeThongCapNhatDichVuXetNghiemChiSo.copyValuesTo(cacGiaTri);
         String dinhNghia=cacGiaTri.getOrDefault("consumedMaterialsDefinition","");
-        if(!dinhNghia.isBlank())cacGiaTri.put("consumedMaterials",vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(dinhNghia).tomTatCauHinhVatTuHaoPhi());
+        if(!dinhNghia.isBlank())cacGiaTri.put("consumedMaterials",vn.clinicmanagement.application.catalog.config.VatTuHaoPhiCauHinh.readCauHinhVatTuHaoPhi(dinhNghia).tomTatCauHinhVatTuHaoPhi());
         return cacGiaTri;
     }
     // Lưu dữ liệu giao diện
-    public void luuCauHinhDichVuKyThuat(){
+    public void saveCauHinhDichVuKyThuat(){
         if(dangTaiThanhVien||dangLuu||daGiaiPhong||daTaiThanhVien==null||!nguonThanhVien.canSaveDetail())return;
         DichVuCauHinh giaTri=new DichVuCauHinh(daTaiThanhVien.id(),daTaiThanhVien.phienBan(),snapshotValues());
-        try{giaTri.kiemTraCauHinhDichVu();}catch(IllegalArgumentException ex){lblHeThongCapNhatDichVuDangTaiThongTinDich.setText(ex.getMessage());return;}
+        try{giaTri.checkCauHinhDichVu();}catch(IllegalArgumentException ex){lblHeThongCapNhatDichVuDangTaiThongTinDich.setText(ex.getMessage());return;}
         var nguoiThucHien=KhamBenhPhienNguCanh.current();dangLuu=true;btnHeThongCapNhatDichVuLuu.setEnabled(false);setControlsEnabled(false);lblHeThongCapNhatDichVuDangTaiThongTinDich.setText("Đang lưu cấu hình…");
         new SwingWorker<vn.clinicmanagement.application.common.KetQua<DichVuCauHinh>,Void>(){
             // Chạy tác vụ tải dữ liệu ở luồng nền
@@ -267,8 +267,8 @@ public final class CapNhatDichVuBieuMau extends JPanel {
     // Gán controls cho phép thao tác
     private void setControlsEnabled(boolean enabled){
         boolean coTheGhi=enabled&&nguonThanhVien.canSaveDetail();
-        cacTruongThanhVien.forEach((key,cmpHeThongCapNhatDichVuThanhPhan4)->DichVuCauHinhHoTro.setEditable(cmpHeThongCapNhatDichVuThanhPhan4,key,coTheGhi));
-        cacBoChon.forEach((key,btnHeThongCapNhatDichVuThaoTac)->DichVuCauHinhHoTro.setEditable(btnHeThongCapNhatDichVuThaoTac,key,coTheGhi));
+        cacTruongThanhVien.forEach((key,cmpHeThongCapNhatDichVuThanhPhan4)->DieuKhienTruongCauHinhDichVu.setEditable(cmpHeThongCapNhatDichVuThanhPhan4,key,coTheGhi));
+        cacBoChon.forEach((key,btnHeThongCapNhatDichVuThaoTac)->DieuKhienTruongCauHinhDichVu.setEditable(btnHeThongCapNhatDichVuThaoTac,key,coTheGhi));
         cmpHeThongCapNhatDichVuMucGia.setEditable(coTheGhi);cmpHeThongCapNhatDichVuKhacThongTin.setEditable(coTheGhi);cmpHeThongCapNhatDichVuXetNghiemChiSo.setEditable(coTheGhi);
         cmpHeThongCapNhatDichVuXetNghiemKetQua.setEditable(coTheGhi);
         cmpHeThongCapNhatDichVuHoaChatXetNghiem.setEditable(coTheGhi);

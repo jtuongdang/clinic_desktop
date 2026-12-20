@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reception.manhinh;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
 import vn.clinicmanagement.desktop.modules.reception.TiepDonKiemThuDuLieu;
 
 import vn.clinicmanagement.desktop.modules.reception.dangky.DangKyKhamNhapLieuNgoaiLe;
@@ -10,19 +12,19 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.reception.queue.PhongKhamPhongHangDoiTongHop;
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiHandler;
 import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
-import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiRepository;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 import vn.clinicmanagement.application.reception.register.DangKyBienNhan;
@@ -69,6 +71,7 @@ import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class TiepDonManHinhHoatDongPhongGanKetTest {
 
     private static final int KIEM_THU_MA_CO_SO = 1;
@@ -82,14 +85,14 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
     private final AtomicBoolean thatBaiPhongDanhMuc = new AtomicBoolean();
     private final List<PhongKham> khaDungCacPhong = new ArrayList<>();
 
-    private TiepDonHangDoiConnection congHangDoiThanhVien;
-    private KiemToanWriteConnection congKiemToanThanhVien;
+    private ITiepDonHangDoiRepository congHangDoiThanhVien;
+    private IKiemToanWriteRepository congKiemToanThanhVien;
     private PhanQuyenDichVu phanQuyenDichVu;
     private IPhongKhamRepository cacPhongKhoLuuTru;
     private IBenhNhanRepository benhNhanKhoLuuTruThanhVien;
     private IBenhNhanCoSoRepository benhNhanCoSoKhoLuuTruThanhVien;
     private IBaoHiemRepository baoHiemKhoLuuTruThanhVien;
-    private TransactionBoundary giaoDichRanhGioiThanhVien;
+    private ITransactionBoundary giaoDichRanhGioiThanhVien;
 
     private GetTiepDonHangDoiHandler boXuLyHangDoiThanhVien;
     private GetHoatDongTiepDonPhongHandler boXuLyCacPhongThanhVien;
@@ -105,15 +108,15 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        NguoiDungPhien.getInstance().clearSession();
+        vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("RECEPTIONIST");
         daGiuMaPhong.set(-1);
         soLuongLuotKhamLanGoi.set(0);
         thatBaiPhongDanhMuc.set(false);
         khaDungCacPhong.clear();
 
-        congHangDoiThanhVien = new TiepDonHangDoiConnection() {
+        congHangDoiThanhVien = new ITiepDonHangDoiRepository() {
             @Override
-            public LuotKham registerVisit(int patientId, int facilityId, int departmentId, int roomId,
+            public LuotKham dangKyLuotKham(int patientId, int facilityId, int departmentId, int roomId,
                                           String registrationType, String reason, DoiTuongKham payerType,
                                           boolean priority, int createdBy) {
                 soLuongLuotKhamLanGoi.incrementAndGet();
@@ -125,24 +128,24 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
             }
 
             @Override
-            public List<TiepDonHangDoiMatHang> getQueue(LocalDate date, int facilityId, int departmentId) {
+            public List<TiepDonHangDoiMatHang> getHangDoiTiepDon(LocalDate date, int facilityId, int departmentId) {
                 return Collections.emptyList();
             }
 
             @Override
-            public List<PhongKhamPhongHangDoiTongHop> getRoomSummaries(LocalDate date, int facilityId, int departmentId) {
+            public List<PhongKhamPhongHangDoiTongHop> getTongHopPhongKhamTheoNgay(LocalDate date, int facilityId, int departmentId) {
                 return Collections.emptyList();
             }
         };
 
-        congKiemToanThanhVien = new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        congKiemToanThanhVien = new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
 
-        HoatDongPhienConnection congPhien = sessionId -> Optional.of(new HoatDongPhienConnection.ActiveSession(
+        ITraCuuPhienHoatDong congPhien = sessionId -> Optional.of(new ITraCuuPhienHoatDong.ActiveSession(
                 sessionId, KIEM_THU_MA_NGUOI_DUNG, KIEM_THU_MA_VAI_TRO, KIEM_THU_MA_VAI_TRO_THANH_VIEN,
                 KIEM_THU_MA_CO_SO, KIEM_THU_MA_KHOA, true, true, true));
 
@@ -154,9 +157,9 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         vaiTro.setTenVaiTro(KIEM_THU_MA_VAI_TRO_THANH_VIEN);
 
         INhanVienRepository nhanVienKhoLuuTru = mockInterface(INhanVienRepository.class, (proxy, method, args) -> switch (method.getName()) {
-            case "getById" -> Optional.of(nhanVien);
-            case "getAssignedRoles" -> List.of(vaiTro);
-            case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(
+            case "findTheoId" -> Optional.of(nhanVien);
+            case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+            case "getPhamViLamViecDaPhanCong" -> List.of(new NhanVienWorkPhamVi(
                     KIEM_THU_MA_CO_SO, "Facility", KIEM_THU_MA_KHOA, "Department"));
             default -> defaultValue(method);
         });
@@ -171,25 +174,25 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         );
 
         IHeThongRepository heThongKhoLuuTru = new IHeThongRepository() {
-            @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return cacQuyenCap; }
-            @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
+            @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) { return cacQuyenCap; }
+            @Override public Optional<String> getGiaTriThamSoHeThong(String key) { return Optional.empty(); }
         };
 
         phanQuyenDichVu = new PhanQuyenDichVu(congPhien, nhanVienKhoLuuTru, heThongKhoLuuTru);
 
         cacPhongKhoLuuTru = new IPhongKhamRepository() {
             @Override
-            public Optional<PhongKham> getById(int id) {
+            public Optional<PhongKham> findTheoId(int id) {
                 return khaDungCacPhong.stream().filter(r -> r.getId() != null && r.getId() == id).findFirst();
             }
 
             @Override
-            public List<PhongKham> getActiveRooms() {
+            public List<PhongKham> getPhongDangHoatDong() {
                 return new ArrayList<>(khaDungCacPhong);
             }
 
             @Override
-            public List<PhongKham> getActiveRoomsInScope(int facilityId, int departmentId) {
+            public List<PhongKham> getPhongDangHoatDongTrongPhamVi(int facilityId, int departmentId) {
                 if (thatBaiPhongDanhMuc.get()) {
                     throw new IllegalStateException("Synthetic room catalog failure");
                 }
@@ -198,28 +201,28 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         };
 
         benhNhanKhoLuuTruThanhVien = mockInterface(IBenhNhanRepository.class, (proxy, method, args) -> switch (method.getName()) {
-            case "getByIdInScope" -> Optional.of(createSyntheticPatient((Integer) args[0], "Nguyen Van Test", "0901234567", "001090000001"));
-            case "getByCCCD", "getByCCCDInScope", "getByPhone" -> Optional.empty();
-            case "search", "searchInScope" -> Collections.emptyList();
-            case "add" -> {
+            case "findTheoIdTrongPhamVi" -> Optional.of(createSyntheticPatient((Integer) args[0], "Nguyen Van Test", "0901234567", "001090000001"));
+            case "findTheoCCCD", "findTheoCCCDTrongPhamVi", "findTheoSoDienThoai" -> Optional.empty();
+            case "findKiem", "findBenhNhanTrongPhamVi" -> Collections.emptyList();
+            case "them" -> {
                 BenhNhan p = (BenhNhan) args[0];
                 if (p.getId() == null) p.setId(42);
                 yield null;
             }
-            case "update" -> null;
+            case "capNhat" -> null;
             default -> defaultValue(method);
         });
 
         benhNhanCoSoKhoLuuTruThanhVien = mockInterface(IBenhNhanCoSoRepository.class, (proxy, method, args) ->
-                method.getName().equals("ensureActiveLink") ? true : defaultValue(method));
+                method.getName().equals("ensureLienKetConHieuLuc") ? true : defaultValue(method));
 
         baoHiemKhoLuuTruThanhVien = mockInterface(IBaoHiemRepository.class, (proxy, method, args) -> switch (method.getName()) {
-            case "getLatestByPatientId" -> Optional.empty();
-            case "add", "update" -> null;
+            case "findBaoHiemMoiNhatTheoBenhNhan" -> Optional.empty();
+            case "them", "capNhat" -> null;
             default -> defaultValue(method);
         });
 
-        giaoDichRanhGioiThanhVien = new TransactionBoundary() {
+        giaoDichRanhGioiThanhVien = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 return operation.get();
@@ -264,10 +267,10 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         bangDieuKhienThanhVien.setCommandConsumerForTest(daGiuLenh::set);
 
         SwingUtilities.invokeAndWait(() -> {
-            bangDieuKhienThanhVien.updateActiveRooms(List.of(phong));
+            bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of(phong));
             BenhNhan benhNhan = createSyntheticPatient(10, "Nguyen Van Test", "0901234567", "001090000001");
-            bangDieuKhienThanhVien.getFormPanel().selectPatient(benhNhan, null);
-            bangDieuKhienThanhVien.saveRegistration();
+            bangDieuKhienThanhVien.getFormPanel().selectTiepDonBieuMauBenhNhan(benhNhan, null);
+            bangDieuKhienThanhVien.saveTiepDonDangKyKhamHoSo();
         });
 
         waitForWorkers(bangDieuKhienThanhVien);
@@ -292,13 +295,13 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         bangDieuKhienThanhVien.setCommandConsumerForTest(daGiuLenh::set);
 
         SwingUtilities.invokeAndWait(() -> {
-            bangDieuKhienThanhVien.updateActiveRooms(List.of(duyNhatPhong));
+            bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of(duyNhatPhong));
             JTextField truongBoChon = findTextField(bangDieuKhienThanhVien.getFormPanel(), duyNhatPhong.getTenPhong());
             assertNotNull(truongBoChon);
             assertEquals(duyNhatPhong.getTenPhong(), truongBoChon.getText(),
                     "Unique room names should keep their unchanged chooser label");
 
-            bangDieuKhienThanhVien.updateActiveRooms(List.of(dauTienTrung, thuHaiTrung));
+            bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of(dauTienTrung, thuHaiTrung));
             String nhanDauTien = "Phòng Khám Nội (#101)";
             String nhanThuHai = "Phòng Khám Nội (#202)";
             truongBoChon = findTextField(bangDieuKhienThanhVien.getFormPanel(), nhanDauTien);
@@ -306,8 +309,8 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
             truongBoChon.setText(nhanThuHai);
 
             BenhNhan benhNhan = createSyntheticPatient(14, "Nguyen Van Test", "0901234567", "001094000005");
-            bangDieuKhienThanhVien.getFormPanel().selectPatient(benhNhan, null);
-            bangDieuKhienThanhVien.saveRegistration();
+            bangDieuKhienThanhVien.getFormPanel().selectTiepDonBieuMauBenhNhan(benhNhan, null);
+            bangDieuKhienThanhVien.saveTiepDonDangKyKhamHoSo();
         });
 
         waitForWorkers(bangDieuKhienThanhVien);
@@ -325,13 +328,13 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         khaDungCacPhong.add(banDauPhong);
 
         SwingUtilities.invokeAndWait(() -> {
-            bangDieuKhienThanhVien.updateActiveRooms(List.of(banDauPhong));
+            bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of(banDauPhong));
             BenhNhan benhNhan = createSyntheticPatient(11, "Tran Thi Test", "0912345678", "001091000002");
-            bangDieuKhienThanhVien.getFormPanel().selectPatient(benhNhan, null);
+            bangDieuKhienThanhVien.getFormPanel().selectTiepDonBieuMauBenhNhan(benhNhan, null);
         });
 
         // Kiểm tra phòng hiện được chọn và có thể tạo lệnh.
-        PhanQuyenNguCanh phanQuyenNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh phanQuyenNguCanh = PhanQuyenDesktopFixture.nguCanh(
                 KIEM_THU_MA_NGUOI_DUNG, KIEM_THU_MA_VAI_TRO, KIEM_THU_MA_VAI_TRO_THANH_VIEN, KIEM_THU_MA_CO_SO, KIEM_THU_MA_KHOA, UUID.randomUUID());
         KiemToanTacNhanNguCanh kiemToanNguCanh = new KiemToanTacNhanNguCanh(
                 KIEM_THU_MA_NGUOI_DUNG, KIEM_THU_MA_VAI_TRO, KIEM_THU_MA_VAI_TRO_THANH_VIEN, KIEM_THU_MA_CO_SO, KIEM_THU_MA_KHOA, "RECEPTION-01", UUID.randomUUID());
@@ -343,7 +346,7 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
 
         // Truyền danh sách phòng đang hoạt động rỗng.
         SwingUtilities.invokeAndWait(() -> {
-            bangDieuKhienThanhVien.updateActiveRooms(List.of());
+            bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of());
         });
 
         // Kiểm tra định danh phòng cũ đã bị xóa và `toRegisterCommand` ném `IllegalStateException`.
@@ -359,9 +362,9 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
     void saveWithoutSelectedActiveRoomProducesSafeValidationResultWithoutUncaughtException() throws Exception {
         // Biểu mẫu không có phòng đang hoạt động.
         SwingUtilities.invokeAndWait(() -> {
-            bangDieuKhienThanhVien.updateActiveRooms(List.of());
+            bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of());
             BenhNhan benhNhan = createSyntheticPatient(12, "Le Van Test", "0987654321", "001092000003");
-            bangDieuKhienThanhVien.getFormPanel().selectPatient(benhNhan, null);
+            bangDieuKhienThanhVien.getFormPanel().selectTiepDonBieuMauBenhNhan(benhNhan, null);
             bangDieuKhienThanhVien.clearLastMessagesForTest();
         });
 
@@ -370,7 +373,7 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
 
         // Lưu trên EDT.
         SwingUtilities.invokeAndWait(() -> {
-            assertDoesNotThrow(() -> bangDieuKhienThanhVien.saveRegistration(),
+            assertDoesNotThrow(() -> bangDieuKhienThanhVien.saveTiepDonDangKyKhamHoSo(),
                     "saveRegistration without an active room must not throw uncaught EDT exception");
         });
 
@@ -390,9 +393,9 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         khaDungCacPhong.add(banDauPhong);
 
         SwingUtilities.invokeAndWait(() -> {
-            bangDieuKhienThanhVien.updateActiveRooms(List.of(banDauPhong));
+            bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of(banDauPhong));
             BenhNhan benhNhan = createSyntheticPatient(13, "Pham Thi Test", "0976543210", "001093000004");
-            bangDieuKhienThanhVien.getFormPanel().selectPatient(benhNhan, null);
+            bangDieuKhienThanhVien.getFormPanel().selectTiepDonBieuMauBenhNhan(benhNhan, null);
         });
 
         // Xóa danh sách phòng khả dụng để truy vấn trả về danh sách rỗng.
@@ -401,7 +404,7 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         SwingUtilities.invokeAndWait(bangDieuKhienThanhVien::refreshData);
         waitForWorkers(bangDieuKhienThanhVien);
 
-        PhanQuyenNguCanh phanQuyenNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh phanQuyenNguCanh = PhanQuyenDesktopFixture.nguCanh(
                 KIEM_THU_MA_NGUOI_DUNG, KIEM_THU_MA_VAI_TRO, KIEM_THU_MA_VAI_TRO_THANH_VIEN, KIEM_THU_MA_CO_SO, KIEM_THU_MA_KHOA, UUID.randomUUID());
         KiemToanTacNhanNguCanh kiemToanNguCanh = new KiemToanTacNhanNguCanh(
                 KIEM_THU_MA_NGUOI_DUNG, KIEM_THU_MA_VAI_TRO, KIEM_THU_MA_VAI_TRO_THANH_VIEN, KIEM_THU_MA_CO_SO, KIEM_THU_MA_KHOA, "RECEPTION-01", UUID.randomUUID());
@@ -419,9 +422,9 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         khaDungCacPhong.add(banDauPhong);
 
         SwingUtilities.invokeAndWait(() -> {
-            bangDieuKhienThanhVien.updateActiveRooms(List.of(banDauPhong));
+            bangDieuKhienThanhVien.updateTiepDonDangKyKhamPhongDangHoatDong(List.of(banDauPhong));
             BenhNhan benhNhan = createSyntheticPatient(15, "Le Thi Test", "0965432109", "001095000006");
-            bangDieuKhienThanhVien.getFormPanel().selectPatient(benhNhan, null);
+            bangDieuKhienThanhVien.getFormPanel().selectTiepDonBieuMauBenhNhan(benhNhan, null);
             bangDieuKhienThanhVien.clearLastMessagesForTest();
         });
 
@@ -435,7 +438,7 @@ class TiepDonManHinhHoatDongPhongGanKetTest {
         assertEquals(TiepDonManHinhThongBaoChinhSach.THONG_BAO_PHONG_DANH_MUC_THAT_BAI, bangDieuKhienThanhVien.getLastErrorMessage());
         assertEquals(TiepDonManHinhThongBaoChinhSach.THONG_BAO_PHONG_DANH_MUC_THAT_BAI, loiDaNhan.get());
 
-        PhanQuyenNguCanh phanQuyenNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh phanQuyenNguCanh = PhanQuyenDesktopFixture.nguCanh(
                 KIEM_THU_MA_NGUOI_DUNG, KIEM_THU_MA_VAI_TRO, KIEM_THU_MA_VAI_TRO_THANH_VIEN, KIEM_THU_MA_CO_SO, KIEM_THU_MA_KHOA, UUID.randomUUID());
         KiemToanTacNhanNguCanh kiemToanNguCanh = new KiemToanTacNhanNguCanh(
                 KIEM_THU_MA_NGUOI_DUNG, KIEM_THU_MA_VAI_TRO, KIEM_THU_MA_VAI_TRO_THANH_VIEN, KIEM_THU_MA_CO_SO, KIEM_THU_MA_KHOA, "RECEPTION-01", UUID.randomUUID());

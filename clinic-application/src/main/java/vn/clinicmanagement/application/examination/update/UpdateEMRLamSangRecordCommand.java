@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.examination.update;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.util.UUID;
 
@@ -19,7 +19,7 @@ public record UpdateEMRLamSangRecordCommand(
         String loiDanBacSi,
         PhanQuyenNguCanh nguCanhPhanQuyen,
         KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
-) implements Command<UpdateEMRLamSangRecordBienNhan> {
+) implements ICommand<UpdateEMRLamSangRecordBienNhan> {
 
     public UpdateEMRLamSangRecordCommand(
             int visitId,
@@ -36,10 +36,10 @@ public record UpdateEMRLamSangRecordCommand(
     ) {
         this(visitId, doctorId, quaTrinhBenhLy, tienSuBanThan, tienSuGiaDinh,
                 khamToanThan, khamBoPhan, tomTatBenhAn, huongDieuTri, loiDanBacSi,
-                authorizationContext, taoTacNhanKiemToan(authorizationContext));
+                authorizationContext, createTacNhanKiemToan(authorizationContext));
     }
 
-    private static KiemToanTacNhanNguCanh taoTacNhanKiemToan(PhanQuyenNguCanh context) {
+    private static KiemToanTacNhanNguCanh createTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(
                         context.idNhanVien(),

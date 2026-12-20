@@ -94,7 +94,7 @@ class NhaThuocDispenseKetNoiTest {
         assertNotNull(phuThanhCongCu.getSearchPresetMenu());
         var homNay = java.time.LocalDate.now();
         var fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        phuThanhCongCu.applyDatePreset("7 Ngày Gần Đây");
+        phuThanhCongCu.datNhaThuocKhoangNgayTheoMoc("7 Ngày Gần Đây");
         assertEquals("00:00 " + homNay.minusDays(6).format(fmt), phuThanhCongCu.getTxtFromDate().getText());
         assertEquals("23:59 " + homNay.format(fmt), phuThanhCongCu.getTxtToDate().getText());
     }

@@ -3,21 +3,21 @@ package vn.clinicmanagement.desktop.modules.print.thungan.thanhtoan;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong.ActiveSession;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.reports.print.BaoCaoMau;
 import vn.clinicmanagement.application.reports.print.BaoCaoPhieuTaiChinhDichVu;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository;
 import vn.clinicmanagement.desktop.modules.reports.components.DuLieuBaoCaoKhung;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.PhieuTaiChinhIn;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.reports.PhieuBaoCaoRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.Loai;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.PhieuTaiChinhIn;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.baocao.PhieuBaoCaoRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
 
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
@@ -39,8 +39,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai.PHIEU_HOAN_TRA;
-import static vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai.PHIEU_THU;
+import static vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.Loai.PHIEU_HOAN_TRA;
+import static vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.Loai.PHIEU_THU;
 
 @EnabledIfSystemProperty(named = "clinic.qa.sql.enabled", matches = "true")
 class PhieuTaiChinhInSqlServerTest {
@@ -81,9 +81,9 @@ class PhieuTaiChinhInSqlServerTest {
             assign(c, 2, coSoThanhVien, khoaThanhVien);
             execute(c, """
                     INSERT MaTranPhanQuyen (maVaiTro, phanHe, hanhDong, phamViDuLieu, duocPhep)
-                    SELECT 2, 'REPORT', 'XEM', 'KHOA_PHONG', 1
+                    SELECT 2, 'BAO_CAO', 'XEM', 'KHOA_PHONG', 1
                     WHERE NOT EXISTS (SELECT 1 FROM MaTranPhanQuyen
-                        WHERE maVaiTro=2 AND phanHe='REPORT' AND hanhDong='XEM' AND isDeleted=0)
+                        WHERE maVaiTro=2 AND phanHe='BAO_CAO' AND hanhDong='XEM' AND isDeleted=0)
                     """);
 
             int benhNhan = insert(c, """
@@ -134,7 +134,7 @@ class PhieuTaiChinhInSqlServerTest {
     void receiptPrintUsesEveryFieldFromTheSelectedSqlVoucher() throws IOException {
         var nguoiThucHien = admin(coSoThanhVien, khoaThanhVien);
         var cacBaoCao = service(nguoiThucHien);
-        var chiTiet = cacBaoCao.chuanBiInPhieu(nguoiThucHien, PHIEU_THU, phieuThuThanhVien);
+        var chiTiet = cacBaoCao.prepareInPhieu(nguoiThucHien, PHIEU_THU, phieuThuThanhVien);
         assertEquals(cacBaoCao.xemPhieu(nguoiThucHien, PHIEU_THU, phieuThuThanhVien), chiTiet);
         assertCommon(chiTiet, phieuThuThanhVien, THOI_GIAN_PHIEU_THU, "CHUYEN_KHOAN", new BigDecimal("325000.75"));
         var tuoiBenhNhan = new PhieuTaiChinhTrangIn(chiTiet);
@@ -145,7 +145,7 @@ class PhieuTaiChinhInSqlServerTest {
         assertEquals("Ba trăm hai mươi lăm nghìn đồng và bảy mươi lăm xu", tuoiBenhNhan.amountInWords());
         assertEquals(fields("Người thu tiền"), tuoiBenhNhan.fields());
         assertEquals(new PhieuTaiChinhTrangIn.Field("Ghi chú", GHI_CHU_PHIEU_THU), tuoiBenhNhan.note());
-        var thuHai = cacBaoCao.chuanBiInPhieu(nguoiThucHien, PHIEU_THU, thuHaiPhieuThu);
+        var thuHai = cacBaoCao.prepareInPhieu(nguoiThucHien, PHIEU_THU, thuHaiPhieuThu);
         assertCommon(thuHai, thuHaiPhieuThu, THOI_GIAN_PHIEU_THU.plusMinutes(10), "TIEN_MAT", new BigDecimal("175000.25"));
         assertEquals("Thu đợt 2.", thuHai.phieu().chiTiet().get("Ghi chú"));
         verifyPage(tuoiBenhNhan, "mau-phieu-thu-qa.png");
@@ -155,7 +155,7 @@ class PhieuTaiChinhInSqlServerTest {
     void refundPrintUsesTheSelectedRefundAndWrapsLongReasons() throws IOException {
         var nguoiThucHien = admin(coSoThanhVien, khoaThanhVien);
         var cacBaoCao = service(nguoiThucHien);
-        var chiTiet = cacBaoCao.chuanBiInPhieu(nguoiThucHien, PHIEU_HOAN_TRA, hoanTraThanhVien);
+        var chiTiet = cacBaoCao.prepareInPhieu(nguoiThucHien, PHIEU_HOAN_TRA, hoanTraThanhVien);
         assertEquals(cacBaoCao.xemPhieu(nguoiThucHien, PHIEU_HOAN_TRA, hoanTraThanhVien), chiTiet);
         assertCommon(chiTiet, hoanTraThanhVien, THOI_GIAN_HOAN_TRA, "CHUYEN_KHOAN", new BigDecimal("45000.50"));
         var tuoiBenhNhan = new PhieuTaiChinhTrangIn(chiTiet);
@@ -166,7 +166,7 @@ class PhieuTaiChinhInSqlServerTest {
         assertEquals("Bốn mươi lăm nghìn đồng và năm mươi xu", tuoiBenhNhan.amountInWords());
         assertEquals(fields("Người hoàn tiền"), tuoiBenhNhan.fields());
         assertEquals(new PhieuTaiChinhTrangIn.Field("Lý do hoàn", GHI_CHU_HOAN_TRA), tuoiBenhNhan.note());
-        var thuHai = cacBaoCao.chuanBiInPhieu(nguoiThucHien, PHIEU_HOAN_TRA, thuHaiHoanTra);
+        var thuHai = cacBaoCao.prepareInPhieu(nguoiThucHien, PHIEU_HOAN_TRA, thuHaiHoanTra);
         assertCommon(thuHai, thuHaiHoanTra, THOI_GIAN_HOAN_TRA.plusMinutes(10), "TIEN_MAT", new BigDecimal("10000.25"));
         var daiTuoiBenhNhan = new PhieuTaiChinhTrangIn(thuHai);
         assertTrue(daiTuoiBenhNhan.note().value().endsWith("Kết thúc ghi chú."));
@@ -178,11 +178,11 @@ class PhieuTaiChinhInSqlServerTest {
     void administratorCanOnlyViewAndPrintTheExactIdInTheSelectedScope() {
         for (var nguoiThucHien : List.of(admin(coSoThanhVien, khacKhoaThanhVien), admin(khacCoSoThanhVien, benNgoaiKhoaThanhVien))) {
             var cacBaoCao = service(nguoiThucHien);
-            assertDoesNotThrow(() -> cacBaoCao.kiemTraIn(nguoiThucHien));
+            assertDoesNotThrow(() -> cacBaoCao.checkIn(nguoiThucHien));
             for (Loai loai : PHIEU_CAC_LOAI) {
                 int id = idFor(loai);
                 assertThrows(NoSuchElementException.class, () -> cacBaoCao.xemPhieu(nguoiThucHien, loai, id));
-                assertThrows(NoSuchElementException.class, () -> cacBaoCao.chuanBiInPhieu(nguoiThucHien, loai, id));
+                assertThrows(NoSuchElementException.class, () -> cacBaoCao.prepareInPhieu(nguoiThucHien, loai, id));
             }
         }
     }
@@ -194,7 +194,7 @@ class PhieuTaiChinhInSqlServerTest {
         for (Loai loai : PHIEU_CAC_LOAI) {
             int id = idFor(loai);
             assertEquals(id, cacBaoCao.xemPhieu(nguoiThucHien, loai, id).phieu().id());
-            assertThrows(SecurityException.class, () -> cacBaoCao.chuanBiInPhieu(nguoiThucHien, loai, id));
+            assertThrows(SecurityException.class, () -> cacBaoCao.prepareInPhieu(nguoiThucHien, loai, id));
         }
     }
 
@@ -205,16 +205,16 @@ class PhieuTaiChinhInSqlServerTest {
         var phienKhac = admin(coSoThanhVien, khoaThanhVien);
         for (Loai loai : PHIEU_CAC_LOAI) {
             assertEquals(idFor(loai), cacBaoCao.xemPhieu(nguoiThucHien, loai, idFor(loai)).phieu().id());
-            assertThrows(SecurityException.class, () -> cacBaoCao.chuanBiInPhieu(phienKhac, loai, idFor(loai)));
+            assertThrows(SecurityException.class, () -> cacBaoCao.prepareInPhieu(phienKhac, loai, idFor(loai)));
         }
         try (Connection c = SqlConnection.getConnection()) {
             String chinhSua = "UPDATE MaTranPhanQuyen SET duocPhep=? "
-                    + "WHERE maVaiTro=1 AND phanHe='REPORT' AND hanhDong='IN' AND isDeleted=0";
+                    + "WHERE maVaiTro=1 AND phanHe='BAO_CAO' AND hanhDong='IN' AND isDeleted=0";
             execute(c, chinhSua, false);
             try {
                 for (Loai loai : PHIEU_CAC_LOAI) {
                     assertEquals(idFor(loai), cacBaoCao.xemPhieu(nguoiThucHien, loai, idFor(loai)).phieu().id());
-                    assertThrows(SecurityException.class, () -> cacBaoCao.chuanBiInPhieu(nguoiThucHien, loai, idFor(loai)));
+                    assertThrows(SecurityException.class, () -> cacBaoCao.prepareInPhieu(nguoiThucHien, loai, idFor(loai)));
                 }
             } finally {
                 execute(c, chinhSua, true);
@@ -227,11 +227,11 @@ class PhieuTaiChinhInSqlServerTest {
         var nguoiThucHien = admin(coSoThanhVien, khoaThanhVien);
         var cacBaoCao = service(nguoiThucHien);
         assertThrows(NoSuchElementException.class, () -> cacBaoCao.xemPhieu(nguoiThucHien, PHIEU_THU, daXoaPhieuThu));
-        assertThrows(NoSuchElementException.class, () -> cacBaoCao.chuanBiInPhieu(nguoiThucHien, PHIEU_THU, daXoaPhieuThu));
+        assertThrows(NoSuchElementException.class, () -> cacBaoCao.prepareInPhieu(nguoiThucHien, PHIEU_THU, daXoaPhieuThu));
         assertThrows(NoSuchElementException.class, () -> cacBaoCao.xemPhieu(nguoiThucHien, PHIEU_HOAN_TRA, hongHoanTra));
-        assertThrows(NoSuchElementException.class, () -> cacBaoCao.chuanBiInPhieu(nguoiThucHien, PHIEU_HOAN_TRA, hongHoanTra));
-        assertThrows(NoSuchElementException.class, () -> cacBaoCao.chuanBiInPhieu(nguoiThucHien, PHIEU_THU, Integer.MAX_VALUE));
-        assertThrows(IllegalArgumentException.class, () -> cacBaoCao.chuanBiInPhieu(nguoiThucHien, Loai.HOA_DON, phieuThuThanhVien));
+        assertThrows(NoSuchElementException.class, () -> cacBaoCao.prepareInPhieu(nguoiThucHien, PHIEU_HOAN_TRA, hongHoanTra));
+        assertThrows(NoSuchElementException.class, () -> cacBaoCao.prepareInPhieu(nguoiThucHien, PHIEU_THU, Integer.MAX_VALUE));
+        assertThrows(IllegalArgumentException.class, () -> cacBaoCao.prepareInPhieu(nguoiThucHien, Loai.HOA_DON, phieuThuThanhVien));
     }
 
     @Test
@@ -239,19 +239,19 @@ class PhieuTaiChinhInSqlServerTest {
         var nguoiThucHien = admin(coSoThanhVien, khoaThanhVien);
         var opened = new AtomicReference<PhieuTaiChinhIn>();
         var khoLuuTru = new PhieuBaoCaoRepository();
-        PhieuBaoCaoReadConnection observed = new PhieuBaoCaoReadConnection() {
-            @Override public List<Phieu> load(TruyVan query) {
-                return khoLuuTru.load(query);
+        IPhieuBaoCaoRepository observed = new IPhieuBaoCaoRepository() {
+            @Override public List<Phieu> loadDuLieuBaoCao(TruyVan query) {
+                return khoLuuTru.loadDuLieuBaoCao(query);
             }
 
-            @Override public List<Phieu> load(TruyVan query, Loai type) {
-                return khoLuuTru.load(query, type);
+            @Override public List<Phieu> loadDuLieuBaoCao(TruyVan query, Loai type) {
+                return khoLuuTru.loadDuLieuBaoCao(query, type);
             }
 
             @Override
-            public Optional<PhieuTaiChinhIn> findFinancialVoucher(Loai type, int id, int facilityId, Integer departmentId) {
+            public Optional<PhieuTaiChinhIn> findPhieuTaiChinhTheoLoai(Loai type, int id, int facilityId, Integer departmentId) {
                 assertFalse(SwingUtilities.isEventDispatchThread());
-                var chiTiet = khoLuuTru.findFinancialVoucher(type, id, facilityId, departmentId);
+                var chiTiet = khoLuuTru.findPhieuTaiChinhTheoLoai(type, id, facilityId, departmentId);
                 chiTiet.ifPresent(opened::set);
                 return chiTiet;
             }
@@ -267,7 +267,7 @@ class PhieuTaiChinhInSqlServerTest {
             SwingUtilities.invokeAndWait(() -> {
                 bangDieuKhien.getFromDate().setText("12/12/2026");
                 bangDieuKhien.getToDate().setText("12/12/2026");
-                bangDieuKhien.openReport(baoCao);
+                bangDieuKhien.openBaoCaoDuLieuTheoMau(baoCao);
             });
             await(bangDieuKhien);
             int expectedId = loai == PHIEU_THU ? thuHaiPhieuThu : thuHaiHoanTra;
@@ -374,7 +374,7 @@ class PhieuTaiChinhInSqlServerTest {
         return service(actor, new PhieuBaoCaoRepository());
     }
 
-    private static BaoCaoPhieuTaiChinhDichVu service(PhanQuyenNguCanh actor, PhieuBaoCaoReadConnection repository) {
+    private static BaoCaoPhieuTaiChinhDichVu service(PhanQuyenNguCanh actor, IPhieuBaoCaoRepository repository) {
         var phien = new ActiveSession(actor.idPhien(), actor.idNhanVien(), actor.idVaiTro(),
                 actor.maVaiTro(), actor.idCoSo(), actor.idKhoa(), true, true, true);
         var nguonKetNoi = new JdbcConnectionProvider(new JdbcGiaoDichQuanLy());

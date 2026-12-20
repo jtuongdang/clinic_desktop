@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -18,6 +20,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("PrescriptionOrderPanel Behavior Tests")
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class DonThuocYeuCauManHinhTest {
 
     @Test
@@ -41,7 +44,7 @@ class DonThuocYeuCauManHinhTest {
         tk.setSoLuongTon(new BigDecimal("1000"));
         tk.setHanSuDung(LocalDate.of(2028, 12, 31));
         gastro.setTonKhos(List.of(tk));
-        cacDichVu.inventoryRepository().saveItem(gastro);
+        cacDichVu.inventoryRepository().saveMatHang(gastro);
 
         ChiDinhThuocBieuMau bangDieuKhien = new ChiDinhThuocBieuMau(() -> {}, cacDichVu);
         bangDieuKhien.setVisitContext(15, 2, 1);
@@ -54,7 +57,7 @@ class DonThuocYeuCauManHinhTest {
         bangDieuKhien.showSelectedMedicineDemoState("THUOC004");
         bangDieuKhien.showPrescribedAfterOkDemoState();
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenDesktopFixture.nguCanh(
                 2, 1, "DOCTOR", 1, 1, UUID.randomUUID());
         PrescribeThuocCommand cmd = bangDieuKhien.buildPrescribeCommand(auth);
 
@@ -89,7 +92,7 @@ class DonThuocYeuCauManHinhTest {
         assertNotNull(boChon);
         assertFalse(boChon.getIcdCatalog().isEmpty(), "Phải nạp danh mục ICD từ CSDL / examQueue");
 
-        boChon.applyIcd("J02", "Viêm họng cấp");
+        boChon.applyKhamBenhChonChanDoanIcd("J02", "Viêm họng cấp");
         assertNotNull(boChon.getSelectedIcdId());
         assertEquals("Viêm họng cấp", boChon.getDiagnosisTextOnly());
         assertEquals("J02 - Viêm họng cấp", boChon.getDiagnosisDisplay());

@@ -1,47 +1,99 @@
 package vn.clinicmanagement.application.billing.get;
 
-import vn.clinicmanagement.application.billing.dto.BienNhanDTO;
-import vn.clinicmanagement.application.billing.dto.BienNhanHoanTraDTO;
-import vn.clinicmanagement.application.billing.dto.HoaDonDongDTO;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.billing.dto.HoaDonDTO;
+import vn.clinicmanagement.application.billing.dto.AnhXaHoaDonDTO;
+import vn.clinicmanagement.application.billing.interfaces.IThongTinVienPhiTheoLuotKhamRepository;
+import vn.clinicmanagement.application.billing.interfaces.IThongTinVienPhiTheoLuotKhamRepository.HoaDonDaTai;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.HoaDon;
-import vn.clinicmanagement.domain.billing.PhieuHoanTra;
-import vn.clinicmanagement.domain.billing.PhieuThu;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
+import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
+import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
-public final class GetHoaDonTheoLuotKhamHandler implements QueryHandler<GetHoaDonTheoLuotKhamQuery, HoaDonDTO> {
+public final class GetHoaDonTheoLuotKhamHandler extends BoXuLyCoPhanQuyen implements IQueryHandler<GetHoaDonTheoLuotKhamQuery, HoaDonDTO> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("CASHIER", "ADMIN", "DOCTOR", "RECEPTIONIST");
 
     private final IHoaDonRepository hoaDonKhoLuuTruThanhVien2;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
+    private final ILuotKhamRepository luotKham;
 
-    public GetHoaDonTheoLuotKhamHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort) {
+    public GetHoaDonTheoLuotKhamHandler(IHoaDonRepository invoiceRepository, ILuotKhamRepository visits,
+                                       IKiemToanWriteRepository auditWritePort) {
+        this.luotKham = Objects.requireNonNull(visits);
         this.hoaDonKhoLuuTruThanhVien2 = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
+    }
+
+    private boolean trongPhamVi(int idLuotKham, PhanQuyenNguCanh auth, PhamViDuLieu phamVi) {
+        return luotKham.findTheoId(idLuotKham).filter(luot -> !luot.isDeleted()
+                && luot.getMaCoSo() == auth.idCoSo()
+                && switch (phamVi) {
+                    case CO_SO -> true;
+                    case KHOA_PHONG -> luot.getMaKhoa() == auth.idKhoa();
+                    case PHAN_CONG -> Objects.equals(luot.getMaBacSi(), auth.idNhanVien());
+                    default -> false;
+                }).isPresent();
+    }
+
+    public boolean coQuyenXemLuotKham(int idLuotKham, PhanQuyenNguCanh auth) {
+        return phamViDuLieu(auth, "VIEN_PHI", HanhDongQuyen.XEM_HOA_DON)
+                .filter(phamVi -> trongPhamVi(idLuotKham, auth, phamVi)).isPresent();
+    }
+
+    /** Tai toi da 100 luot sau mot lan kiem tra quyen, giu nhat ky tung hoa don. */
+    public KetQua<Optional<List<HoaDonDaTai>>>
+            taiDanhSach(List<Integer> cacMaLuotKham, PhanQuyenNguCanh auth,
+                        KiemToanTacNhanNguCanh actor,
+                        IThongTinVienPhiTheoLuotKhamRepository khoDoc) {
+        if (cacMaLuotKham == null || cacMaLuotKham.size() > 100
+                || cacMaLuotKham.stream().anyMatch(id -> id == null || id <= 0)) {
+            return KetQua.failure("INVALID_VISIT", "Danh sách lượt khám không hợp lệ.");
+        }
+        var phamVi = phamViDuLieu(auth, "VIEN_PHI", HanhDongQuyen.XEM_HOA_DON);
+        if (phamVi.isEmpty() || !Set.of(PhamViDuLieu.CO_SO, PhamViDuLieu.KHOA_PHONG,
+                PhamViDuLieu.PHAN_CONG).contains(phamVi.get())) {
+            GhiNhatKyKiemToan.appendIndependentOptional(congGhiKiemToanThanhVien, actor,
+                    KiemToanHanhDongMa.CATALOG_VIEW, KiemToanTaiNguyenLoai.INVOICE, 0,
+                    KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
+            return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền xem thông tin hóa đơn.");
+        }
+        if (khoDoc == null) return KetQua.success(Optional.empty());
+        var cacMa = cacMaLuotKham.stream().distinct().toList();
+        var ketQua = khoDoc.taiNhieuHoaDon(cacMa, auth.idCoSo(),
+                phamVi.get() == PhamViDuLieu.KHOA_PHONG ? auth.idKhoa() : null,
+                phamVi.get() == PhamViDuLieu.PHAN_CONG ? auth.idNhanVien() : null);
+        if (ketQua.isEmpty()) return KetQua.success(Optional.empty());
+        var cacHoaDon = List.copyOf(ketQua.get());
+        if (cacHoaDon.stream().anyMatch(row -> row.hoaDon() == null
+                || row.hoaDon().idCoSo() != auth.idCoSo()
+                || !cacMa.contains(row.hoaDon().idLuotKham()))) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Hóa đơn nằm ngoài phạm vi được yêu cầu.");
+        }
+        if (actor != null) {
+            congGhiKiemToanThanhVien.recordNhieuDocLap(cacHoaDon.stream().map(row ->
+                    GhiNhatKyKiemToan.buildEntry(null, actor, KiemToanHanhDongMa.CATALOG_VIEW,
+                            KiemToanTaiNguyenLoai.INVOICE, row.hoaDon().id(), KiemToanKetQua.SUCCESS, null))
+                    .toList());
+        }
+        return KetQua.success(Optional.of(cacHoaDon));
     }
 
     @Override
@@ -52,8 +104,9 @@ public final class GetHoaDonTheoLuotKhamHandler implements QueryHandler<GetHoaDo
 
         // 1. Phân quyền
         PhanQuyenNguCanh auth = query.nguCanhPhanQuyen();
-        if (auth == null || !HandlerQuyenHoTro.isRoleAllowed(auth.maVaiTro(), DUOC_PHEP_CAC_VAI_TRO)) {
-            HandlerKiemToanHoTro.appendIndependentOptional(congGhiKiemToanThanhVien, query.nguCanhTacNhanKiemToan(),
+        var phamVi = phamViDuLieu(auth, "VIEN_PHI", HanhDongQuyen.XEM_HOA_DON);
+        if (phamVi.isEmpty() || (phamVi.get() != PhamViDuLieu.CO_SO && !trongPhamVi(query.idLuotKham(), auth, phamVi.get()))) {
+            GhiNhatKyKiemToan.appendIndependentOptional(congGhiKiemToanThanhVien, query.nguCanhTacNhanKiemToan(),
                     KiemToanHanhDongMa.CATALOG_VIEW, KiemToanTaiNguyenLoai.INVOICE, 0,
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền xem thông tin hóa đơn.");
@@ -64,101 +117,22 @@ public final class GetHoaDonTheoLuotKhamHandler implements QueryHandler<GetHoaDo
         }
 
         // 2. Tra cứu hóa đơn
-        Optional<HoaDon> hoaDonTuyChon = hoaDonKhoLuuTruThanhVien2.getByLuotKham(query.idLuotKham());
+        Optional<HoaDon> hoaDonTuyChon = hoaDonKhoLuuTruThanhVien2.getHoaDonTheoLuotKham(query.idLuotKham());
         if (hoaDonTuyChon.isEmpty()) {
             return KetQua.failure("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn cho lượt khám: " + query.idLuotKham());
         }
 
         HoaDon hoaDon = hoaDonTuyChon.get();
+        if (hoaDon.getMaCoSo() != auth.idCoSo()) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Hóa đơn không thuộc cơ sở hiện tại.");
+        }
         int maHoaDon = hoaDon.getId() != null ? hoaDon.getId() : 0;
 
-        // 3. Tra cứu danh sách phiếu thu
-        List<PhieuThu> cacPhieuThu = hoaDonKhoLuuTruThanhVien2.getPhieuThuByHoaDon(maHoaDon);
-        List<BienNhanDTO> phieuThuCacDto = new ArrayList<>();
-        if (cacPhieuThu != null) {
-            for (PhieuThu pt : cacPhieuThu) {
-                phieuThuCacDto.add(new BienNhanDTO(
-                        pt.getId() != null ? pt.getId() : 0,
-                        pt.getMaHoaDon(),
-                        pt.getSoTien(),
-                        pt.getNgayThu(),
-                        pt.getPhuongThuc(),
-                        pt.getNguoiThu(),
-                        pt.getGhiChu()
-                ));
-            }
-        }
+        HoaDonDTO dto = AnhXaHoaDonDTO.chuyen(
+                hoaDon, hoaDonKhoLuuTruThanhVien2.getPhieuThuTheoHoaDon(maHoaDon),
+                hoaDonKhoLuuTruThanhVien2.getPhieuHoanTraTheoHoaDon(maHoaDon));
 
-        // 4. Tra cứu danh sách phiếu hoàn trả
-        List<PhieuHoanTra> cacPhieuHoanTra = hoaDonKhoLuuTruThanhVien2.getPhieuHoanTraByHoaDon(maHoaDon);
-        List<BienNhanHoanTraDTO> hoanTraCacDto = new ArrayList<>();
-        if (cacPhieuHoanTra != null) {
-            for (PhieuHoanTra pht : cacPhieuHoanTra) {
-                hoanTraCacDto.add(new BienNhanHoanTraDTO(
-                        pht.getId() != null ? pht.getId() : 0,
-                        pht.getMaHoaDon(),
-                        pht.getSoTien(),
-                        pht.getNgayHoan(),
-                        pht.getPhuongThuc(),
-                        pht.getNguoiHoan(),
-                        pht.getLyDo()
-                ));
-            }
-        }
-
-        // 5. Chi tiết các dòng hóa đơn
-        List<HoaDonDongDTO> dongChiTietCacDto = new ArrayList<>();
-        if (hoaDon.getChiTietHoaDons() != null) {
-            for (ChiTietHoaDon ct : hoaDon.getChiTietHoaDons()) {
-                BigDecimal tong = ct.getThanhTien();
-                dongChiTietCacDto.add(new HoaDonDongDTO(
-                        ct.getId() != null ? ct.getId() : 0,
-                        ct.getLoaiDoiTuong(),
-                        ct.getMaDoiTuong(),
-                        ct.getMoTa(),
-                        ct.getSoLuong(),
-                        ct.getDonGia(),
-                        tong,
-                        ct.getDoiTuongThanhToan(),
-                        ct.getGiaBHYT(),
-                        ct.getTyLeHuong(),
-                        ct.getSoTienBHYT(),
-                        ct.getSoTienMienGiam(),
-                        ct.getSoTienBenhNhan()
-                ));
-            }
-        }
-
-        BigDecimal remaining = hoaDon.getRemainingAmount();
-        BigDecimal dangChoHoanTra = hoaDon.getPendingRefundAmount();
-
-        HoaDonDTO dto = new HoaDonDTO(
-                maHoaDon,
-                hoaDon.getSoHoaDon(),
-                hoaDon.getMaLuotKham(),
-                hoaDon.getMaBenhNhan(),
-                hoaDon.getMaCoSo(),
-                hoaDon.getNgayLap(),
-                hoaDon.getTongTien(),
-                hoaDon.getSoTienBaoHiemChiTra(),
-                hoaDon.getSoTienTamUng(),
-                hoaDon.getSoTienGiamGia(),
-                hoaDon.getChietKhauPhanTram(),
-                hoaDon.getLyDoGiamGia(),
-                hoaDon.getSoTienBenhNhanChiTra(),
-                hoaDon.getDaThanhToan(),
-                remaining,
-                hoaDon.getTrangThai(),
-                hoaDon.getGhiChu(),
-                dongChiTietCacDto,
-                phieuThuCacDto,
-                hoaDon.getTotalServiceDiscountAmount(),
-                hoaDon.getSoTienHoanTra() != null ? hoaDon.getSoTienHoanTra() : BigDecimal.ZERO,
-                dangChoHoanTra,
-                hoanTraCacDto
-        );
-
-        HandlerKiemToanHoTro.appendIndependentOptional(congGhiKiemToanThanhVien, query.nguCanhTacNhanKiemToan(),
+        GhiNhatKyKiemToan.appendIndependentOptional(congGhiKiemToanThanhVien, query.nguCanhTacNhanKiemToan(),
                 KiemToanHanhDongMa.CATALOG_VIEW, KiemToanTaiNguyenLoai.INVOICE, maHoaDon,
                 KiemToanKetQua.SUCCESS, null);
         return KetQua.success(dto);

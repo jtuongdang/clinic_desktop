@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.hr;
 
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,10 +16,10 @@ import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.modules.hr.components.KyLuongVaBangLuongKhung;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
 
 import javax.swing.JComboBox;
 import javax.swing.SwingUtilities;
@@ -55,7 +57,7 @@ final class TienLuongSqlServerQaTest {
     @BeforeEach
     void openSession() {
         var nguonKetNoi = new JdbcConnectionProvider(new JdbcGiaoDichQuanLy());
-        var phienKiemToan = new JdbcKiemToanRepository(nguonKetNoi, SqlConnection::getConnection);
+        var phienKiemToan = new KiemToanWriteRepository(nguonKetNoi, SqlConnection::getConnection);
         vongDoiThanhVien = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
                 Clock.systemUTC(), phienKiemToan, Runnable::run);
@@ -112,14 +114,14 @@ final class TienLuongSqlServerQaTest {
         assertEquals(ky, period(dauTien));
         money(30000, line(ky).hoaHongKham());
         money(5630000, line(ky).luongThucLanh());
-        var chamCong = nhanSu.readPort().listAttendance(coSoThanhVien, dauTien.getMonthValue(), dauTien.getYear());
+        var chamCong = nhanSu.readPort().getBangChamCongTheoThang(coSoThanhVien, dauTien.getMonthValue(), dauTien.getYear());
         assertEquals(1, chamCong.size());
-        money(8, chamCong.get(0).hoursWorked());
-        nhanSu.readPort().adjustAttendance(maChamCong, dauTien.atTime(8, 0), dauTien.atTime(14, 0),
+        money(8, chamCong.get(0).soGioLam());
+        nhanSu.readPort().adjustBanGhiChamCong(maChamCong, dauTien.atTime(8, 0), dauTien.atTime(14, 0),
                 "VE_SOM", quanTriThanhVien);
         calculate(dauTien, nguoiThucHien);
         money(5630000, line(ky).luongThucLanh());
-        money(6, nhanSu.readPort().listAttendance(coSoThanhVien, dauTien.getMonthValue(), dauTien.getYear()).get(0).hoursWorked());
+        money(6, nhanSu.readPort().getBangChamCongTheoThang(coSoThanhVien, dauTien.getMonthValue(), dauTien.getYear()).get(0).soGioLam());
         try (var c = SqlConnection.getConnection()) {
             visit(c, dauTien.plusDays(2).atTime(9, 0), false);
         }
@@ -204,13 +206,13 @@ final class TienLuongSqlServerQaTest {
             }, ignored -> {}, total -> {
                 if (!"0đ".equals(total)) daTai.countDown();
             }, (month, year) -> {}));
-            bangDieuKhien.get().loadPayrollPeriods("");
+            bangDieuKhien.get().loadNhanSuKyLuongDanhSachKyLuong("");
         });
         assertTrue(daTai.await(8, TimeUnit.SECONDS));
         SwingUtilities.invokeAndWait(() -> {
             assertTrue(bangDieuKhien.get().getTblPayrollPeriods().getRowCount() > 0);
             assertTrue(bangDieuKhien.get().getTblPayroll().getRowCount() > 0);
-            bangDieuKhien.get().calculatePayroll(dauTien.getMonthValue(), dauTien.getYear());
+            bangDieuKhien.get().calculateNhanSuKyLuongDangChon(dauTien.getMonthValue(), dauTien.getYear());
         });
         assertTrue(canhBao.await(8, TimeUnit.SECONDS));
         assertTrue(trangThai.get().contains("đã chốt"), trangThai::get);
@@ -218,7 +220,7 @@ final class TienLuongSqlServerQaTest {
 
         signIn(nhanVienThanhVien, vaiTroBacSi, "DOCTOR");
         SwingUtilities.invokeAndWait(() -> {
-            bangDieuKhien.get().showPayrollPeriodsOverview("");
+            bangDieuKhien.get().hienThiNhanSuTongQuanKyLuong("");
             assertEquals(0, bangDieuKhien.get().getTblPayrollPeriods().getRowCount());
             assertEquals(0, bangDieuKhien.get().getTblPayroll().getRowCount());
             assertFalse(bangDieuKhien.get().ownsLoadedPayroll());
@@ -253,12 +255,12 @@ final class TienLuongSqlServerQaTest {
         int ky = calculate(dauTien, nguoiThucHien);
         int maDongChiTiet = line(ky).id();
         closeConfirmed(ky, nguoiThucHien).valueOrThrow();
-        assertTrue(nhanSu.readPort().listPayrollPeriods().stream().anyMatch(row -> row.id() == ky && row.closed()));
+        assertTrue(nhanSu.readPort().getDanhSachKyLuong().stream().anyMatch(row -> row.id() == ky && row.daChot()));
         rejects("PAYROLL_PERIOD_LOCKED", nhanSu.payroll().calculate(dauTien.getMonthValue(), dauTien.getYear(), nguoiThucHien));
         rejects("PAYROLL_PERIOD_LOCKED", nhanSu.payroll().adjust(maDongChiTiet, amount(9), null, amount(0), nguoiThucHien));
         rejects("PAYROLL_PERIOD_STATE_UNCHANGED", nhanSu.payroll().setClosed(ky, true, nguoiThucHien));
         nhanSu.payroll().setClosed(ky, false, nguoiThucHien).valueOrThrow();
-        assertTrue(nhanSu.readPort().listPayrollPeriods().stream().anyMatch(row -> row.id() == ky && !row.closed()));
+        assertTrue(nhanSu.readPort().getDanhSachKyLuong().stream().anyMatch(row -> row.id() == ky && !row.daChot()));
         rejects("PAYROLL_PERIOD_STATE_UNCHANGED", nhanSu.payroll().setClosed(ky, false, nguoiThucHien));
         nhanSu.payroll().adjust(maDongChiTiet, amount(9), null, amount(0), nguoiThucHien).valueOrThrow();
         assertEquals(1, auditCount(ky, "PAYROLL_CALCULATED"));
@@ -425,8 +427,8 @@ final class TienLuongSqlServerQaTest {
         }
     }
 
-    private static vn.clinicmanagement.application.hr.ports.NhanSuReadPort.PayrollRow line(int period) {
-        return NhanSuCompositionRoot.createProduction().readPort().listPayroll(period).stream()
+    private static INhanSuRepository.PayrollRow line(int period) {
+        return NhanSuCompositionRoot.createProduction().readPort().getBangLuongTheoKy(period).stream()
                 .filter(row -> row.maNhanVien().equals(NHAN + "-DR")).findFirst().orElseThrow();
     }
 

@@ -18,14 +18,14 @@ class XetNghiemKetQuaBoCucTest {
             for (int[] kichThuoc : new int[][]{{1586,888},{1366,680},{1440,760}}) {
                 khungHienThi.setSize(kichThuoc[0],kichThuoc[1]); layout(khungHienThi);
                 int mongDoiVachNgan = Math.max(265, Math.min(310, (int) Math.round(kichThuoc[0] * 0.215)));
-                assertEquals(mongDoiVachNgan, ui.tachThanhVien.getDividerLocation(), 2);
-                assertEquals(58, ui.thanhCongCuThanhVien.getHeight(), 2);
-                assertEquals(114, ui.sieuDuLieuThanhVien.getHeight(), 2);
-                assertEquals(8, ui.cacKetQuaThanhVien.getColumnCount());
-                assertTrue(ui.thucThi.getWidth() >= 70);
-                assertTrue(ui.thucThi.getX()+ui.thucThi.getWidth() <= ui.cacDieuKhienThanhVien.getWidth());
-                assertTrue(ui.sieuDuLieuThanhVien.getY()+ui.sieuDuLieuThanhVien.getHeight() < ui.cacDieuKhienThanhVien.getY());
-                assertEquals(JTable.AUTO_RESIZE_OFF,ui.cacKetQuaThanhVien.getAutoResizeMode());
+                assertEquals(mongDoiVachNgan, ui.splCanLamSangXetNghiemKetQuaTach.getDividerLocation(), 2);
+                assertEquals(58, ui.pnlCanLamSangXetNghiemKetQuaCongCu.getHeight(), 2);
+                assertEquals(114, ui.pnlCanLamSangXetNghiemKetQuaSieuDuLieu.getHeight(), 2);
+                assertEquals(8, ui.tblCanLamSangXetNghiemKetQuaKetQua.getColumnCount());
+                assertTrue(ui.btnCanLamSangXetNghiemKetQuaThucHien.getWidth() >= 70);
+                assertTrue(ui.btnCanLamSangXetNghiemKetQuaThucHien.getX()+ui.btnCanLamSangXetNghiemKetQuaThucHien.getWidth() <= ui.pnlCanLamSangXetNghiemKetQuaDieuKhien.getWidth());
+                assertTrue(ui.pnlCanLamSangXetNghiemKetQuaSieuDuLieu.getY()+ui.pnlCanLamSangXetNghiemKetQuaSieuDuLieu.getHeight() < ui.pnlCanLamSangXetNghiemKetQuaDieuKhien.getY());
+                assertEquals(JTable.AUTO_RESIZE_OFF,ui.tblCanLamSangXetNghiemKetQuaKetQua.getAutoResizeMode());
             }
             assertEquals("lab",khungHienThi.getViewKey());
             assertEquals("specimen",new LayMauBenhPhamManHinh().getViewKey());
@@ -41,19 +41,19 @@ class XetNghiemKetQuaBoCucTest {
             cacChiDinh.add(order(2,"BỆNH NHÂN TỔNG HỢP B","DA_HUY"));
             cacChiDinh.add(order(3,"BỆNH NHÂN TỔNG HỢP C","DANG_THUC_HIEN"));
             cacChiDinh.add(order(4,"BỆNH NHÂN TỔNG HỢP D","DA_DUYET_KET_QUA"));
-            ui.tuKhoaThanhVien.setText("TỔNG HỢP A");
-            assertEquals(1,ui.moHinhHangDoiThanhVien.getRowCount()); assertEquals("XN1",ui.maChiDinhThanhVien2.getText());
-            assertEquals(2,ui.moHinhKetQua.getRowCount()); assertTrue(ui.thucThi.isEnabled()); assertFalse(ui.luuThanhVien.isEnabled());
-            ui.tuKhoaThanhVien.setText("TỔNG HỢP C");
-            assertEquals("XN3",ui.maChiDinhThanhVien2.getText()); assertFalse(ui.thucThi.isEnabled());
-            assertFalse(ui.luuThanhVien.isEnabled(), "Wait for the selected order's results and settings before saving");
-            ui.tuKhoaThanhVien.setText("TỔNG HỢP D");
-            assertEquals("XN4",ui.maChiDinhThanhVien2.getText()); assertFalse(ui.thucThi.isEnabled()); assertFalse(ui.luuThanhVien.isEnabled()); assertTrue(ui.ketQuaGiaiPhong.isEnabled());
-            ui.tuKhoaThanhVien.setText("KHÔNG KHỚP");
-            assertEquals(0,ui.moHinhHangDoiThanhVien.getRowCount()); assertFalse(ui.thucThi.isEnabled()); assertFalse(ui.luuThanhVien.isEnabled());
-            ui.xoaThanhVien.doClick(); assertEquals(4,ui.moHinhHangDoiThanhVien.getRowCount());
-            ui.tuKhoaThanhVien.setText("TỔNG HỢP B");
-            assertEquals("XN2",ui.maChiDinhThanhVien2.getText()); assertFalse(ui.thucThi.isEnabled()); assertFalse(ui.luuThanhVien.isEnabled());
+            ui.txtCanLamSangXetNghiemKetQuaTuKhoa.setText("TỔNG HỢP A");
+            assertEquals(1,ui.moHinhHangDoiThanhVien.getRowCount()); assertEquals("XN1",ui.lblCanLamSangXetNghiemKetQuaMaChiDinhVien2.getText());
+            assertEquals(2,ui.moHinhKetQua.getRowCount()); assertTrue(ui.btnCanLamSangXetNghiemKetQuaThucHien.isEnabled()); assertFalse(ui.btnCanLamSangXetNghiemKetQuaLuu.isEnabled());
+            ui.txtCanLamSangXetNghiemKetQuaTuKhoa.setText("TỔNG HỢP C");
+            assertEquals("XN3",ui.lblCanLamSangXetNghiemKetQuaMaChiDinhVien2.getText()); assertFalse(ui.btnCanLamSangXetNghiemKetQuaThucHien.isEnabled());
+            assertFalse(ui.btnCanLamSangXetNghiemKetQuaLuu.isEnabled(), "Wait for the selected order's results and settings before saving");
+            ui.txtCanLamSangXetNghiemKetQuaTuKhoa.setText("TỔNG HỢP D");
+            assertEquals("XN4",ui.lblCanLamSangXetNghiemKetQuaMaChiDinhVien2.getText()); assertFalse(ui.btnCanLamSangXetNghiemKetQuaThucHien.isEnabled()); assertFalse(ui.btnCanLamSangXetNghiemKetQuaLuu.isEnabled()); assertTrue(ui.btnCanLamSangXetNghiemKetQuaTraKetQua.isEnabled());
+            ui.txtCanLamSangXetNghiemKetQuaTuKhoa.setText("KHÔNG KHỚP");
+            assertEquals(0,ui.moHinhHangDoiThanhVien.getRowCount()); assertFalse(ui.btnCanLamSangXetNghiemKetQuaThucHien.isEnabled()); assertFalse(ui.btnCanLamSangXetNghiemKetQuaLuu.isEnabled());
+            ui.btnCanLamSangXetNghiemKetQuaXoa.doClick(); assertEquals(4,ui.moHinhHangDoiThanhVien.getRowCount());
+            ui.txtCanLamSangXetNghiemKetQuaTuKhoa.setText("TỔNG HỢP B");
+            assertEquals("XN2",ui.lblCanLamSangXetNghiemKetQuaMaChiDinhVien2.getText()); assertFalse(ui.btnCanLamSangXetNghiemKetQuaThucHien.isEnabled()); assertFalse(ui.btnCanLamSangXetNghiemKetQuaLuu.isEnabled());
             khungHienThi.onHide();
         });
     }

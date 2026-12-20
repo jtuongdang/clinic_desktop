@@ -27,16 +27,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("ParaclinicalResultEntryDialog Tests (HD-INTEG-03)")
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class CanLamSangKetQuaNhapLieuHopThoaiTest {
 
     @BeforeEach
     void setUp() {
-        NguoiDungPhien.getInstance().clearSession();
     }
 
     @AfterEach
     void tearDown() {
-        NguoiDungPhien.getInstance().clearSession();
     }
 
     @Test
@@ -126,7 +125,7 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         chiDinh.setId(205);
         chiDinh.setMaLuotKham(1);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        cacDichVu.serviceRepository().save(chiDinh);
+        cacDichVu.serviceRepository().saveChiDinh(chiDinh);
 
         CountDownLatch chotDongBo = new CountDownLatch(1);
         AtomicBoolean daGoiHamPhanHoi = new AtomicBoolean(false);
@@ -143,20 +142,20 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         hopThoai.getTxtConclusion().setText("Kết quả trong giới hạn an toàn.");
 
         for (int r=0;r<((javax.swing.table.DefaultTableModel) hopThoai.getTable().getModel()).getRowCount();r++) ((javax.swing.table.DefaultTableModel) hopThoai.getTable().getModel()).setValueAt("test",r,1);
-        assertDoesNotThrow(hopThoai::saveResult);
+        assertDoesNotThrow(hopThoai::saveCanLamSangKetQua);
 
         boolean daXong = chotDongBo.await(3, TimeUnit.SECONDS);
         assertTrue(daXong, "Save callback should trigger within timeout");
         assertTrue(daGoiHamPhanHoi.get(), "Callback must be invoked upon successful save");
 
-        Optional<ChiDinhDichVu> updatedOpt = cacDichVu.serviceRepository().getById(205);
+        Optional<ChiDinhDichVu> updatedOpt = cacDichVu.serviceRepository().findTheoId(205);
         assertTrue(updatedOpt.isPresent());
         ChiDinhDichVu updated = updatedOpt.get();
         assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA, updated.getTrangThai());
         assertEquals("Chỉ số đường huyết bình thường.", updated.getKetQua());
         assertEquals("Kết quả trong giới hạn an toàn.", updated.getKetLuan());
 
-        List<ChiTietKetQuaXetNghiem> cacKetQua = cacDichVu.serviceRepository().getKetQuaByChiDinh(205);
+        List<ChiTietKetQuaXetNghiem> cacKetQua = cacDichVu.serviceRepository().getKetQuaTheoChiDinh(205);
         assertTrue(cacKetQua.size() >= 3);
 
         hopThoai.dispose();
@@ -174,7 +173,7 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         chiDinh.setId(301);
         chiDinh.setMaLuotKham(2);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.CHO_KET_QUA);
-        cacDichVu.serviceRepository().save(chiDinh);
+        cacDichVu.serviceRepository().saveChiDinh(chiDinh);
 
         CountDownLatch chotDongBo = new CountDownLatch(1);
         AtomicBoolean daGoiHamPhanHoi = new AtomicBoolean(false);
@@ -201,7 +200,7 @@ class CanLamSangKetQuaNhapLieuHopThoaiTest {
         chiDinh.setId(id);
         chiDinh.setMaLuotKham(1);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.CHO_KET_QUA);
-        services.serviceRepository().save(chiDinh);
+        services.serviceRepository().saveChiDinh(chiDinh);
     }
 
     private static void awaitInitialLoad(KetQuaCanLamSangHopThoai dialog) throws Exception {

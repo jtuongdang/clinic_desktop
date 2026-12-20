@@ -1,29 +1,31 @@
 package vn.clinicmanagement.application.examination.cancel;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
 
 import java.time.Instant;
 
-public final class CancelLuotKhamHandler implements CommandHandler<CancelLuotKhamCommand, CancelLuotKhamBienNhan> {
+public final class CancelLuotKhamHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<CancelLuotKhamCommand, CancelLuotKhamBienNhan> {
     private final ILuotKhamRepository cacLuotKhamThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
-    public CancelLuotKhamHandler(ILuotKhamRepository visits, TransactionBoundary transactions, KiemToanWriteConnection audit) {
+    public CancelLuotKhamHandler(ILuotKhamRepository visits, ITransactionBoundary transactions, IKiemToanWriteRepository audit) {
         this.cacLuotKhamThanhVien = visits;
         this.quanLyGiaoDichThanhVien = transactions;
         this.kiemToanThanhVien = audit;
@@ -36,12 +38,10 @@ public final class CancelLuotKhamHandler implements CommandHandler<CancelLuotKha
         }
 
         PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
-        if (nguCanh == null || !("RECEPTIONIST".equals(nguCanh.maVaiTro())
-                || "DOCTOR".equals(nguCanh.maVaiTro())
-                || "ADMIN".equals(nguCanh.maVaiTro()))) {
+        if (!duocPhep(nguCanh, "TIEP_DON", HanhDongQuyen.HUY_LUOT)) {
             return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
-        if (command.lyDoHuy() == null || command.lyDoHuy().isBlank()) {
+        if (command.lyDoHuy() == null || command.lyDoHuy().isBlank() || command.lyDoHuy().length() > 500) {
             return KetQua.failure("VALIDATION_ERROR", "Lý do hủy không được để trống.");
         }
         if (command.idLuotKham() <= 0) {
@@ -49,13 +49,13 @@ public final class CancelLuotKhamHandler implements CommandHandler<CancelLuotKha
         }
 
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            var ketQuaLuotKham = cacLuotKhamThanhVien.getById(command.idLuotKham());
+            var ketQuaLuotKham = cacLuotKhamThanhVien.findTheoId(command.idLuotKham());
             if (ketQuaLuotKham.isEmpty()) {
                 return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
             }
 
             LuotKham luotKham = ketQuaLuotKham.get();
-            if (!HandlerQuyenHoTro.isVisitInScope(nguCanh, luotKham)) {
+            if (!isVisitInScope(nguCanh, luotKham, "TIEP_DON", HanhDongQuyen.HUY_LUOT)) {
                 return deny(nguCanh, command.nguCanhTacNhanKiemToan());
             }
             TrangThaiLuotKham trangThaiHienTai = luotKham.getTrangThai();
@@ -66,9 +66,11 @@ public final class CancelLuotKhamHandler implements CommandHandler<CancelLuotKha
                 return KetQua.failure("INVALID_STATE", "Không thể hủy lượt khám đã hoàn thành.");
             }
 
-            luotKham.setTrangThai(TrangThaiLuotKham.DA_HUY);
-            luotKham.markAsUpdated(nguCanh.idNhanVien());
-            cacLuotKhamThanhVien.update(luotKham);
+            if (trangThaiHienTai != TrangThaiLuotKham.CHO_KHAM
+                    || !cacLuotKhamThanhVien.huyLuotChuaPhatSinh(command.idLuotKham(), nguCanh.idCoSo(),
+                            luotKham.getVersion(), nguCanh.idNhanVien(), command.lyDoHuy())) {
+                return KetQua.failure("INVALID_STATE", "Chỉ được hủy lượt chờ chưa phát sinh khám, chỉ định, đơn thuốc hoặc thu tiền.");
+            }
             appendSuccessAudit(command.nguCanhTacNhanKiemToan(), nguCanh, command.idLuotKham());
             return KetQua.success(new CancelLuotKhamBienNhan(command.idLuotKham()));
         });
@@ -76,13 +78,13 @@ public final class CancelLuotKhamHandler implements CommandHandler<CancelLuotKha
 
     private KetQua<CancelLuotKhamBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
         if (context != null && actor != null) {
-            HandlerKiemToanHoTro.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+            GhiNhatKyKiemToan.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
         }
         return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép hủy lượt khám trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int visitId) {
-        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, context, actor,
+        GhiNhatKyKiemToan.appendSuccess(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.VISIT_TRANSFERRED, KiemToanTaiNguyenLoai.VISIT, visitId);
     }
 }

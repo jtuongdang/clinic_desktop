@@ -1,12 +1,19 @@
 package vn.clinicmanagement.desktop.modules.hr;
+
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLuongRepository;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
 import vn.clinicmanagement.desktop.modules.hr.dialogs.HoSoNhanVienBieuMau;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.DepartmentOption;
+import vn.clinicmanagement.application.hr.handler.HoSoNhanSuHandler;
+import vn.clinicmanagement.application.hr.handler.BangLuongNhanSuHandler;
+import vn.clinicmanagement.application.hr.handler.QuyenVaiTroNhanSuHandler;
+import vn.clinicmanagement.application.hr.handler.LichLamViecChamCongHandler;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.DepartmentOption;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.hr.components.*;
-import vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.ViewSection;
+import vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.ViewSection;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -18,7 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.exportTableCsv;
+import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.exportTableCsv;
 
 /**
  * Màn hình Quản Lý Nhân Sự, Chấm Công & Tiền Lương (theo kiến trúc điều phối các panel con).
@@ -55,8 +62,9 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
         super("user", resolveViewTitle(), "👥");
         Objects.requireNonNull(rawServices, "services");
         var auth = KhamBenhPhienNguCanh.current();
-        this.banThanDuyNhatCheDo = auth != null && !"ADMIN".equalsIgnoreCase(auth.maVaiTro());
-        this.banThanMaNhanVien = this.banThanDuyNhatCheDo ? auth.idNhanVien() : 0;
+        this.banThanDuyNhatCheDo = !vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(
+                auth, "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
+        this.banThanMaNhanVien = this.banThanDuyNhatCheDo && auth != null ? auth.idNhanVien() : 0;
         this.cacDichVuThanhVien = this.banThanDuyNhatCheDo ? wrapSelfOnlyServices(rawServices, this.banThanMaNhanVien) : rawServices;
         setLayout(new BorderLayout());
         setBackground(Color.WHITE);
@@ -70,9 +78,9 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
                     cmpNhanSuChinhCay.setTotalEmployees(total);
                     cmpNhanSuChinhCay.setActiveEmployees(active);
                 },
-                () -> guarded("THEM", this::moNhanSuLichLamViecNhanVienDaChon),
+                () -> guarded("QUAN_LY_LICH_TRUC", this::openNhanSuLichLamViecNhanVienDaChon),
                 (empId, checkOut) -> recordAttendanceFor(empId, checkOut),
-                this::taiLaiNhanSuDanhSachNhanVien
+                this::loadLaiNhanSuDanhSachNhanVien
         );
 
         this.bangLichChamCong = new LichLamViecVaChamCongDieuKhien(
@@ -84,20 +92,20 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
         );
 
         this.cmpNhanSuChinhCongCu = new NhanSuThanhCongCu(new NhanSuThanhCongCu.Actions(
-                () -> guarded("THEM", () -> cmpNhanSuChinhHoSo.moNhanSuTaoHoSoNhanVien(this::taiLaiNhanSuDanhSachNhanVien)),
+                () -> guarded("TAO", () -> cmpNhanSuChinhHoSo.openNhanSuTaoHoSoNhanVien(this::loadLaiNhanSuDanhSachNhanVien)),
                 () -> guarded("SUA", cmpNhanSuChinhHoSo::editSelectedEmployee),
-                () -> guarded("SUA", cmpNhanSuChinhHoSo::moNhanSuPhanCongVaiTroNhanVien),
-                () -> guarded("SUA", cmpNhanSuChinhHoSo::moNhanSuDatLaiMatKhauNhanVien),
-                () -> guarded("DUYET", cmpNhanSuChinhHoSo::moNhanSuMaTranPhanQuyenNhanVien),
+                () -> guarded("SUA", cmpNhanSuChinhHoSo::openNhanSuPhanCongVaiTroNhanVien),
+                () -> guarded("SUA", cmpNhanSuChinhHoSo::openNhanSuDatLaiMatKhauNhanVien),
+                cmpNhanSuChinhHoSo::openNhanSuMaTranPhanQuyenNhanVien,
                 () -> guarded("SUA", cmpNhanSuChinhHoSo::toggleSelectedEmployeeStatus),
-                () -> guarded("THEM", this::moNhanSuLichLamViecNhanVienDaChon),
-                () -> guarded("SUA", bangLichChamCong::moNhanSuDanhMucCaTruc),
+                () -> guarded("QUAN_LY_LICH_TRUC", this::openNhanSuLichLamViecNhanVienDaChon),
+                () -> guarded("QUAN_LY_LICH_TRUC", bangLichChamCong::openNhanSuDanhMucCaTruc),
                 () -> recordAttendanceFor(null, false),
                 () -> recordAttendanceFor(null, true),
-                () -> guarded("SUA", bangLichChamCong::moNhanSuHopThoaiDieuChinhChamCong),
-                () -> guarded("IN_XUAT", () -> bangLichChamCong.inNhanSuLichLamViecVaCaTruc(hoatDongMuc == ViewSection.ATTENDANCE)),
+                () -> guarded("QUAN_LY_CHAM_CONG", bangLichChamCong::openNhanSuHopThoaiDieuChinhChamCong),
+                () -> guarded("IN", () -> bangLichChamCong.printNhanSuLichLamViecVaCaTruc(hoatDongMuc == ViewSection.ATTENDANCE)),
                 () -> cmpNhanSuChinhTienLuong.buildPayrollMenu(hoatDongMuc == ViewSection.PAYROLL),
-                () -> guarded("IN_XUAT", this::xuatNhanSuBangDangMoCsv),
+                () -> guarded("XUAT_TEP", this::issueNhanSuBangDangMoCsv),
                 this::switchSection,
                 this::locNhanSuManHinhTheoBoLoc,
                 this::xuLyNhanSuThayDoiThangNam,
@@ -106,11 +114,14 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
                     txtNhanSuChinhTimKiem.setText(kw);
                     locNhanSuManHinhTheoBoLoc();
                 },
-                this::taiLaiNhanSuManHinhToanBo
+                this::loadLaiNhanSuManHinhToanBo
         ));
 
+        var dichVuLuong = auth != null && !vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(
+                auth, "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM_LUONG)
+                ? wrapSelfOnlyServices(rawServices, auth.idNhanVien()) : this.cacDichVuThanhVien;
         this.cmpNhanSuChinhTienLuong = new KyLuongVaBangLuongKhung(
-                this.cacDichVuThanhVien.readPort(),
+                dichVuLuong.readPort(),
                 this.cacDichVuThanhVien.payroll(),
                 this.cacDichVuThanhVien.payrollPolicy(),
                 cmpNhanSuChinhCongCu.getCboPeriod(),
@@ -143,7 +154,7 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
             }
         });
 
-        taiLaiNhanSuManHinhToanBo();
+        loadLaiNhanSuManHinhToanBo();
     }
 
     // Lấy tbl employees
@@ -228,26 +239,26 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
         switch (section) {
             case ALL_EMPLOYEES, ACTIVE_EMPLOYEES, LOCKED_EMPLOYEES -> {
                 bangCacThe.show(pnlNhanSuChinhBangThe, "EMPLOYEES");
-                cmpNhanSuChinhHoSo.locNhanSuDanhSachNhanVien(hoatDongMuc, timNhanSuManHinhTheoTuKhoa(), selectedDept());
+                cmpNhanSuChinhHoSo.locNhanSuDanhSachNhanVien(hoatDongMuc, findNhanSuManHinhTheoTuKhoa(), selectedDept());
             }
             case SCHEDULES -> {
                 bangCacThe.show(pnlNhanSuChinhBangThe, "SCHEDULES");
-                bangLichChamCong.renderSchedules(cmpNhanSuChinhCongCu.selectedMonth(), cmpNhanSuChinhCongCu.selectedYear(), timNhanSuManHinhTheoTuKhoa(), selectedDept());
+                bangLichChamCong.renderSchedules(cmpNhanSuChinhCongCu.selectedMonth(), cmpNhanSuChinhCongCu.selectedYear(), findNhanSuManHinhTheoTuKhoa(), selectedDept());
             }
             case ATTENDANCE -> {
                 bangCacThe.show(pnlNhanSuChinhBangThe, "ATTENDANCE");
-                bangLichChamCong.renderAttendance(cmpNhanSuChinhCongCu.selectedMonth(), cmpNhanSuChinhCongCu.selectedYear(), timNhanSuManHinhTheoTuKhoa(), selectedDept());
+                bangLichChamCong.renderAttendance(cmpNhanSuChinhCongCu.selectedMonth(), cmpNhanSuChinhCongCu.selectedYear(), findNhanSuManHinhTheoTuKhoa(), selectedDept());
             }
             case PAYROLL -> {
                 bangCacThe.show(pnlNhanSuChinhBangThe, "PAYROLL");
-                cmpNhanSuChinhTienLuong.hienThiNhanSuTongQuanKyLuong(timNhanSuManHinhTheoTuKhoa());
+                cmpNhanSuChinhTienLuong.hienThiNhanSuTongQuanKyLuong(findNhanSuManHinhTheoTuKhoa());
             }
         }
     }
 
     // Lọc danh sách theo điều kiện đang chọn
     private void locNhanSuManHinhTheoBoLoc() {
-        String kw = timNhanSuManHinhTheoTuKhoa();
+        String kw = findNhanSuManHinhTheoTuKhoa();
         String dept = selectedDept();
         switch (hoatDongMuc) {
             case ALL_EMPLOYEES, ACTIVE_EMPLOYEES, LOCKED_EMPLOYEES -> cmpNhanSuChinhHoSo.locNhanSuDanhSachNhanVien(hoatDongMuc, kw, dept);
@@ -258,7 +269,7 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
     }
 
     // Tìm kiếm từ khóa
-    private String timNhanSuManHinhTheoTuKhoa() {
+    private String findNhanSuManHinhTheoTuKhoa() {
         String s = txtNhanSuChinhTimKiem.getText().trim();
         return TIM_KIEM_CHO_TRONG.equals(s) ? "" : s.toLowerCase(Locale.ROOT);
     }
@@ -268,36 +279,36 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
         return Objects.toString(cmpNhanSuChinhCongCu.getCboDeptFilter().getSelectedItem(), "Tất cả khoa");
     }
 
-    @Override public void onShow() { taiLaiNhanSuManHinhToanBo(); }
-    @Override public void refreshData() { taiLaiNhanSuManHinhToanBo(); }
+    @Override public void onShow() { loadLaiNhanSuManHinhToanBo(); }
+    @Override public void refreshData() { loadLaiNhanSuManHinhToanBo(); }
 
     // Tải lại tất cả
-    public void taiLaiNhanSuManHinhToanBo() {
-        taiNhanSuDanhSachKhoaBoLoc();
-        taiLaiNhanSuDanhSachNhanVien();
+    public void loadLaiNhanSuManHinhToanBo() {
+        loadNhanSuDanhSachKhoaBoLoc();
+        loadLaiNhanSuDanhSachNhanVien();
         xuLyNhanSuThayDoiThangNam();
-        cmpNhanSuChinhTienLuong.taiNhanSuKyLuongDanhSachKyLuong(timNhanSuManHinhTheoTuKhoa());
+        cmpNhanSuChinhTienLuong.loadNhanSuKyLuongDanhSachKyLuong(findNhanSuManHinhTheoTuKhoa());
     }
 
     // Tải lại employees chỉ
-    private void taiLaiNhanSuDanhSachNhanVien() {
-        cmpNhanSuChinhHoSo.taiNhanSuDanhSachNhanVien(hoatDongMuc, timNhanSuManHinhTheoTuKhoa(), selectedDept());
+    private void loadLaiNhanSuDanhSachNhanVien() {
+        cmpNhanSuChinhHoSo.loadNhanSuDanhSachNhanVien(hoatDongMuc, findNhanSuManHinhTheoTuKhoa(), selectedDept());
     }
 
     // Xử lý sự kiện tháng năm thay đổi
     private void xuLyNhanSuThayDoiThangNam() {
         int m = cmpNhanSuChinhCongCu.selectedMonth();
         int y = cmpNhanSuChinhCongCu.selectedYear();
-        bangLichChamCong.taiNhanSuLichLamViecTheoThang(m, y, timNhanSuManHinhTheoTuKhoa(), selectedDept());
-        bangLichChamCong.taiNhanSuBangChamCongTheoThang(m, y, timNhanSuManHinhTheoTuKhoa(), selectedDept());
+        bangLichChamCong.loadNhanSuLichLamViecTheoThang(m, y, findNhanSuManHinhTheoTuKhoa(), selectedDept());
+        bangLichChamCong.loadNhanSuBangChamCongTheoThang(m, y, findNhanSuManHinhTheoTuKhoa(), selectedDept());
     }
 
     // Tải departments bộ lọc
-    private void taiNhanSuDanhSachKhoaBoLoc() {
+    private void loadNhanSuDanhSachKhoaBoLoc() {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
         new SwingWorker<List<DepartmentOption>, Void>() {
-            @Override protected List<DepartmentOption> doInBackground() { return cacDichVuThanhVien.readPort().layDanhSachKhoaPhong(auth.idCoSo()); }
+            @Override protected List<DepartmentOption> doInBackground() { return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HoSoNhanSuHandler(cacDichVuThanhVien.readPort())).getDanhSachKhoaPhong(auth.idCoSo()); }
             @Override protected void done() {
                 try {
                     JComboBox<String> cmpNhanSuChinhDieuKhien = cmpNhanSuChinhCongCu.getCboDeptFilter();
@@ -312,9 +323,9 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
     }
 
     // Mở lịch làm việc cho đang chọn
-    private void moNhanSuLichLamViecNhanVienDaChon() {
+    private void openNhanSuLichLamViecNhanVienDaChon() {
         ViewSection yeuCauMuc = hoatDongMuc;
-        bangLichChamCong.moNhanSuLichTrucChinhSua(cmpNhanSuChinhHoSo.getSelectedEmployeeId(), LocalDate.now(),
+        bangLichChamCong.openNhanSuLichTrucChinhSua(cmpNhanSuChinhHoSo.getSelectedEmployeeId(), LocalDate.now(),
                 () -> isShowing() && hoatDongMuc == yeuCauMuc);
     }
 
@@ -331,7 +342,9 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
     }
 
     public static String tieuDeTheoVaiTro(String roleCode) {
-        return roleCode != null && !"ADMIN".equalsIgnoreCase(roleCode) ? TIEU_DE_CA_NHAN : TIEU_DE_QUAN_LY;
+        return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(
+                KhamBenhPhienNguCanh.current(), "NHAN_SU",
+                vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM) ? TIEU_DE_QUAN_LY : TIEU_DE_CA_NHAN;
     }
 
     // Bọc cổng đọc nhân sự chỉ cho phép xem dữ liệu và tự chấm công của chính nhân viên đang đăng nhập
@@ -339,72 +352,97 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
             NhanSuCompositionRoot.Services base, int selfEmpId) {
         var doiTuongUyQuyen = base.readPort();
         final String[] banThanMaBoChua = new String[]{null};
-        var congDaBao = (vn.clinicmanagement.application.hr.ports.NhanSuReadPort) java.lang.reflect.Proxy.newProxyInstance(
-                vn.clinicmanagement.application.hr.ports.NhanSuReadPort.class.getClassLoader(),
-                new Class<?>[]{vn.clinicmanagement.application.hr.ports.NhanSuReadPort.class},
+        var congDaBao = (INhanSuRepository) java.lang.reflect.Proxy.newProxyInstance(
+                INhanSuRepository.class.getClassLoader(),
+                new Class<?>[]{vn.clinicmanagement.application.hr.interfaces.INhanSuCaNhanRepository.class},
                 (proxy, method, args) -> {
                     String ten = method.getName();
-                    if ("hasPermission".equals(ten)) {
+                    var session = KhamBenhPhienNguCanh.current();
+                    if (session == null || session.idNhanVien() != selfEmpId)
+                        throw new SecurityException("Phiên cá nhân không hợp lệ.");
+                    if (java.util.Set.of("getDanhSachNhanVien", "getDanhSachLichLamViec", "getBangChamCongTheoThang",
+                            "getDanhSachKhoaPhong", "getDanhSachPhongKham").contains(ten)
+                            && (args == null || (int) args[0] != session.idCoSo()))
+                        throw new SecurityException("Cơ sở ngoài phạm vi phiên.");
+                    if ("recordVaoCaHoacRaCa".equals(ten) && (args == null || (int) args[1] != session.idCoSo()))
+                        throw new SecurityException("Cơ sở ngoài phạm vi phiên.");
+                    if ("hasQuyenTrenChucNang".equals(ten)) {
                         String hanhDong = args != null && args.length >= 3 ? String.valueOf(args[2]) : "";
-                        return "XEM".equalsIgnoreCase(hanhDong) || "IN_XUAT".equalsIgnoreCase(hanhDong);
+                        return "XEM".equalsIgnoreCase(hanhDong) || "IN".equalsIgnoreCase(hanhDong)
+                                || "XUAT_TEP".equalsIgnoreCase(hanhDong);
                     }
-                    if ("recordCheckInOrOut".equals(ten) && args != null && args.length >= 4) {
-                        doiTuongUyQuyen.ghiNhanVaoCaHoacRaCa(selfEmpId, (int) args[1], (boolean) args[2], selfEmpId);
+                    if ("getCaCoTheChamCong".equals(ten) && args != null && args.length >= 3) {
+                        if ((int) args[1] != session.idCoSo()) throw new SecurityException("Cơ sở ngoài phạm vi phiên.");
+                        return doiTuongUyQuyen.getCaCoTheChamCong(selfEmpId, (int) args[1], (boolean) args[2]);
+                    }
+                    if ("recordVaoCaHoacRaCa".equals(ten) && args != null && args.length >= 4) {
+                        if (args.length >= 5) doiTuongUyQuyen.recordVaoCaHoacRaCa(selfEmpId, (int) args[1],
+                                (boolean) args[2], selfEmpId, (Integer) args[4]);
+                        else doiTuongUyQuyen.recordVaoCaHoacRaCa(selfEmpId, (int) args[1], (boolean) args[2], selfEmpId);
                         return null;
                     }
-                    if (java.util.Set.of("createSchedule", "createScheduleBatch", "deleteSchedule",
-                            "adjustAttendance", "saveShift").contains(ten)) {
+                    if (java.util.Set.of("createLichLamViec", "createLichLamViecHangLoat", "deleteLichLamViec",
+                            "adjustBanGhiChamCong", "saveCaTruc").contains(ten)) {
                         throw new SecurityException("Chế độ cá nhân không có quyền sửa lịch trực hoặc điều chỉnh giờ công.");
                     }
-                    if ("listEmployees".equals(ten) && args != null && args.length == 1) {
-                        var tatCa = doiTuongUyQuyen.layDanhSachNhanVien((int) args[0]);
+                    if ("getDanhSachNhanVien".equals(ten) && args != null && args.length == 1) {
+                        var tatCa = doiTuongUyQuyen.getDanhSachNhanVien((int) args[0]);
                         var cuaToi = tatCa.stream().filter(e -> e.id() == selfEmpId).toList();
                         if (!cuaToi.isEmpty()) banThanMaBoChua[0] = cuaToi.get(0).maNhanVien();
                         return cuaToi;
                     }
-                    if ("getEmployeeDetail".equals(ten) && args != null && args.length == 1) {
+                    if ("getChiTietHoSoNhanVien".equals(ten) && args != null && args.length == 1) {
                         int reqId = (int) args[0];
                         if (reqId != selfEmpId) return null;
-                        var chiTiet = doiTuongUyQuyen.layChiTietHoSoNhanVien(selfEmpId);
+                        var chiTiet = doiTuongUyQuyen.getChiTietHoSoNhanVien(selfEmpId);
                         if (chiTiet != null) banThanMaBoChua[0] = chiTiet.maNhanVien();
                         return chiTiet;
                     }
-                    if ("listSchedules".equals(ten) && args != null && args.length == 3) {
-                        return doiTuongUyQuyen.layDanhSachLichLamViec((int) args[0], (int) args[1], (int) args[2]).stream()
+                    if ("getDanhSachLichLamViec".equals(ten) && args != null && args.length == 3) {
+                        return doiTuongUyQuyen.getDanhSachLichLamViec((int) args[0], (int) args[1], (int) args[2]).stream()
                                 .filter(s -> s.idNhanVien() == selfEmpId)
                                 .toList();
                     }
-                    if ("listAttendance".equals(ten) && args != null && args.length == 3) {
+                    if ("getBangChamCongTheoThang".equals(ten) && args != null && args.length == 3) {
                         String maCuaToi = resolveSelfCode(doiTuongUyQuyen, selfEmpId, (int) args[0], banThanMaBoChua);
                         if (maCuaToi == null) return List.of();
-                        return doiTuongUyQuyen.layBangChamCongTheoThang((int) args[0], (int) args[1], (int) args[2]).stream()
+                        return doiTuongUyQuyen.getBangChamCongTheoThang((int) args[0], (int) args[1], (int) args[2]).stream()
                                 .filter(a -> maCuaToi.equalsIgnoreCase(a.maNhanVien()))
                                 .toList();
                     }
-                    if ("listPayroll".equals(ten) && args != null && args.length == 1) {
-                        String maCuaToi = resolveSelfCode(doiTuongUyQuyen, selfEmpId, 1, banThanMaBoChua);
+                    if ("getBangLuongTheoKy".equals(ten) && args != null && args.length == 1) {
+                        String maCuaToi = resolveSelfCode(doiTuongUyQuyen, selfEmpId, session.idCoSo(), banThanMaBoChua);
                         if (maCuaToi == null) return List.of();
-                        return doiTuongUyQuyen.layBangLuongTheoKy((int) args[0]).stream()
+                        return doiTuongUyQuyen.getBangLuongTheoKy((int) args[0]).stream()
                                 .filter(p -> maCuaToi.equalsIgnoreCase(p.maNhanVien()))
                                 .toList();
                     }
-                    if ("listPayrollPeriodSummaries".equals(ten)) {
-                        String maCuaToi = resolveSelfCode(doiTuongUyQuyen, selfEmpId, 1, banThanMaBoChua);
-                        var cacTongHop = doiTuongUyQuyen.layTongHopCacKyLuong();
+                    if ("getTongHopCacKyLuong".equals(ten)) {
+                        String maCuaToi = resolveSelfCode(doiTuongUyQuyen, selfEmpId, session.idCoSo(), banThanMaBoChua);
+                        var cacTongHop = doiTuongUyQuyen.getTongHopCacKyLuong();
                         return cacTongHop.stream().map(s -> {
-                            var cacDongChiTietCuaToi = maCuaToi == null ? List.<vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollRow>of()
-                                    : doiTuongUyQuyen.layBangLuongTheoKy(s.id()).stream()
+                            var cacDongChiTietCuaToi = maCuaToi == null ? List.<INhanSuLuongRepository.PayrollRow>of()
+                                    : doiTuongUyQuyen.getBangLuongTheoKy(s.id()).stream()
                                     .filter(p -> maCuaToi.equalsIgnoreCase(p.maNhanVien())).toList();
                             java.math.BigDecimal cuaToiThucLinh = cacDongChiTietCuaToi.stream()
-                                    .map(vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollRow::luongThucLanh)
+                                    .map(INhanSuLuongRepository.PayrollRow::luongThucLanh)
                                     .filter(Objects::nonNull)
                                     .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
-                            return new vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollPeriodSummary(
+                            return new INhanSuLuongRepository.PayrollPeriodSummary(
                                     s.id(), s.ten(), s.thang(), s.nam(), s.ngayBatDau(), s.ngayKetThuc(),
                                     s.daChot(), cacDongChiTietCuaToi.size(), cuaToiThucLinh);
                         }).toList();
                     }
-                    return method.invoke(doiTuongUyQuyen, args);
+                    var current = KhamBenhPhienNguCanh.current();
+                    if (current == null || current.idNhanVien() != selfEmpId)
+                        throw new SecurityException("Phiên cá nhân không hợp lệ.");
+                    if (java.util.Set.of("getDanhSachKhoaPhong", "getDanhSachPhongKham").contains(ten)
+                            && (args == null || (int) args[0] != current.idCoSo()))
+                        throw new SecurityException("Cơ sở ngoài phạm vi phiên.");
+                    if (java.util.Set.of("getDanhSachChucVu", "getDanhSachVaiTro", "getDanhSachKhoaPhong",
+                            "getDanhSachCaTruc", "getDanhSachLoaiCaTruc", "getDanhSachPhongKham", "getToanBoCaTruc").contains(ten))
+                        return method.invoke(doiTuongUyQuyen, args);
+                    throw new SecurityException("Thao tác không thuộc phạm vi cá nhân.");
                 });
         return new NhanSuCompositionRoot.Services(
                 base.createEmployee(), base.assignRoles(), base.updateStatus(),
@@ -412,15 +450,15 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
     }
 
     // Lấy mã nhân viên của tài khoản đang đăng nhập để lọc chấm công và tiền lương cá nhân
-    private static String resolveSelfCode(vn.clinicmanagement.application.hr.ports.NhanSuReadPort delegate,
+    private static String resolveSelfCode(INhanSuRepository delegate,
                                           int selfEmpId, int facilityId, String[] holder) {
         if (holder[0] != null && !holder[0].isBlank()) return holder[0];
-        var chiTiet = delegate.layChiTietHoSoNhanVien(selfEmpId);
+        var chiTiet = delegate.getChiTietHoSoNhanVien(selfEmpId);
         if (chiTiet != null && chiTiet.maNhanVien() != null && !chiTiet.maNhanVien().isBlank()) {
             holder[0] = chiTiet.maNhanVien();
             return holder[0];
         }
-        var emps = delegate.layDanhSachNhanVien(facilityId);
+        var emps = delegate.getDanhSachNhanVien(facilityId);
         for (var e : emps) {
             if (e.id() == selfEmpId) {
                 holder[0] = e.maNhanVien();
@@ -433,10 +471,17 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
     // Xử lý guarded
     private void guarded(String actionCode, Runnable task) {
         var auth = KhamBenhPhienNguCanh.current();
-        if (auth != null && !cacDichVuThanhVien.readPort().coQuyenTrenChucNang(auth.maVaiTro(), "NHAN_SU", actionCode)) {
+        boolean allowed;
+        try {
+            allowed = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.coQuyenTheoPhamVi(auth, "NHAN_SU",
+                    vn.clinicmanagement.domain.common.enums.HanhDongQuyen.tuMa(actionCode));
+        } catch (IllegalArgumentException ex) {
+            allowed = false;
+        }
+        if (!allowed) {
             if (!GraphicsEnvironment.isHeadless()) {
                 JOptionPane.showMessageDialog(this,
-                        "Vai trò [" + auth.maVaiTro() + "] không được cấp quyền [" + actionCode + "] trên phân hệ Nhân Sự.",
+                        "Tài khoản không được cấp quyền [" + actionCode + "] trên phân hệ Nhân Sự.",
                         "Không có quyền truy cập", JOptionPane.WARNING_MESSAGE);
             }
             return;
@@ -445,7 +490,7 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
     }
 
     // Xuất đang hoạt động bảng file CSV
-    private void xuatNhanSuBangDangMoCsv() {
+    private void issueNhanSuBangDangMoCsv() {
         if (hoatDongMuc == ViewSection.PAYROLL && !cmpNhanSuChinhTienLuong.ownsLoadedPayroll()) return;
         JTable tblNhanSuChinhDich = switch (hoatDongMuc) {
             case SCHEDULES -> bangLichChamCong.getTblSchedules();

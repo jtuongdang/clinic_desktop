@@ -1,10 +1,10 @@
 package vn.clinicmanagement.desktop.modules.system.dichvu;
 
 import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhGiaoDien;
-import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhHoTro;
+import vn.clinicmanagement.desktop.modules.system.dichvu.DieuKhienTruongCauHinhDichVu;
 
 import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhGiaoDien;
-import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhHoTro;
+import vn.clinicmanagement.desktop.modules.system.dichvu.DieuKhienTruongCauHinhDichVu;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -160,7 +160,7 @@ final class CauHinhChiSoCanLamSangKhung extends JPanel {
 
     // Sao chép các giá trị đến
     void copyValuesTo(Map<String, String> values) {
-        cacDauVaoThanhVien.forEach((key, txtHeThongCauHinhChiSoNhapLieu) -> {if(DichVuCauHinhHoTro.supports(key))putIfPresent(values, key, txtHeThongCauHinhChiSoNhapLieu.getText().strip());});
+        cacDauVaoThanhVien.forEach((key, txtHeThongCauHinhChiSoNhapLieu) -> {if(DieuKhienTruongCauHinhDichVu.supports(key))putIfPresent(values, key, txtHeThongCauHinhChiSoNhapLieu.getText().strip());});
     }
 
     // Đưa vào nếu present
@@ -171,8 +171,8 @@ final class CauHinhChiSoCanLamSangKhung extends JPanel {
 
     // Gán cho phép sửa
     void setEditable(boolean editable) {
-        cacDauVaoThanhVien.forEach((key,txtHeThongCauHinhChiSoNhapLieu3) -> DichVuCauHinhHoTro.setEditable(txtHeThongCauHinhChiSoNhapLieu3,key,editable));
-        tuyChonThanhVien.forEach((key,chkHeThongCauHinhChiSoTuyChon3) -> DichVuCauHinhHoTro.setEditable(chkHeThongCauHinhChiSoTuyChon3,key,editable));
+        cacDauVaoThanhVien.forEach((key,txtHeThongCauHinhChiSoNhapLieu3) -> DieuKhienTruongCauHinhDichVu.setEditable(txtHeThongCauHinhChiSoNhapLieu3,key,editable));
+        tuyChonThanhVien.forEach((key,chkHeThongCauHinhChiSoTuyChon3) -> DieuKhienTruongCauHinhDichVu.setEditable(chkHeThongCauHinhChiSoTuyChon3,key,editable));
         cacLuoi.values().forEach(cmpHeThongCauHinhChiSoLuoi -> cmpHeThongCauHinhChiSoLuoi.setEditable(false));
     }
 

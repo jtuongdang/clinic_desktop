@@ -12,11 +12,11 @@ public record NguongTonKho(BigDecimal tonToiThieu, BigDecimal tonToiDa) implemen
         if (tonToiDa.compareTo(tonToiThieu) < 0) throw new IllegalArgumentException("Tồn tối đa không thể nhỏ hơn tồn tối thiểu.");
     }
 
-    public boolean laDuoiNguongToiThieu(BigDecimal soLuongHienTai) {
+    public boolean isDuoiNguongToiThieu(BigDecimal soLuongHienTai) {
         return soLuongHienTai != null && tonToiThieu.signum() > 0 && soLuongHienTai.compareTo(tonToiThieu) <= 0;
     }
 
-    public boolean laVuotNguongToiDa(BigDecimal soLuongHienTai) {
+    public boolean isVuotNguongToiDa(BigDecimal soLuongHienTai) {
         return soLuongHienTai != null && soLuongHienTai.compareTo(tonToiDa) > 0;
     }
 }

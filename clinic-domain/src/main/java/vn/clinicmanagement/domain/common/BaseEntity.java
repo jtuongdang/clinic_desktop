@@ -1,6 +1,6 @@
 package vn.clinicmanagement.domain.common;
 
-import vn.clinicmanagement.domain.common.events.IMienNghiepVuSuKien;
+import vn.clinicmanagement.domain.common.events.ISuKienMienNghiepVu;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ public abstract class BaseEntity<TId> {
     private LocalDateTime thoiDiemXoa;
     private Integer nguoiXoa;
 
-    private transient List<IMienNghiepVuSuKien> nghiepVuCacSuKien = new ArrayList<>();
+    private transient List<ISuKienMienNghiepVu> nghiepVuCacSuKien = new ArrayList<>();
 
     protected BaseEntity() {
         this.thoiDiemTao = LocalDateTime.now();
@@ -100,22 +100,22 @@ public abstract class BaseEntity<TId> {
         if (actorId <= 0) throw new IllegalArgumentException(message);
     }
 
-    public void registerDomainEvent(IMienNghiepVuSuKien event) {
+    public void registerDomainEvent(ISuKienMienNghiepVu event) {
         Objects.requireNonNull(event, "event must not be null");
         if (this.nghiepVuCacSuKien == null) this.nghiepVuCacSuKien = new ArrayList<>();
         this.nghiepVuCacSuKien.add(event);
     }
 
-    public List<IMienNghiepVuSuKien> getDomainEvents() {
+    public List<ISuKienMienNghiepVu> getDomainEvents() {
         if (this.nghiepVuCacSuKien == null) return Collections.emptyList();
         return Collections.unmodifiableList(new ArrayList<>(this.nghiepVuCacSuKien));
     }
 
-    public List<IMienNghiepVuSuKien> pullDomainEvents() {
+    public List<ISuKienMienNghiepVu> pullDomainEvents() {
         if (this.nghiepVuCacSuKien == null || this.nghiepVuCacSuKien.isEmpty()) {
             return Collections.emptyList();
         }
-        List<IMienNghiepVuSuKien> cacSuKien = new ArrayList<>(this.nghiepVuCacSuKien);
+        List<ISuKienMienNghiepVu> cacSuKien = new ArrayList<>(this.nghiepVuCacSuKien);
         this.nghiepVuCacSuKien.clear();
         return Collections.unmodifiableList(cacSuKien);
     }

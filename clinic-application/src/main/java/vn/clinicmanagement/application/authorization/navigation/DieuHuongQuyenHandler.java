@@ -5,13 +5,13 @@ import vn.clinicmanagement.application.authorization.model.DaDuyetVaiTroMa;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+import vn.clinicmanagement.domain.common.enums.MaPhanHeQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
 import vn.clinicmanagement.domain.repositories.IHeThongRepository;
 import vn.clinicmanagement.domain.system.MaTranPhanQuyen;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -21,8 +21,9 @@ import java.util.UUID;
  */
 public final class DieuHuongQuyenHandler {
     private static final Set<String> DA_DUYET_PHAN_HE_CAC_MA = Set.of(
-            "HOME", "PATIENT", "RECEPTION", "APPOINTMENT", "EMR", "CLS",
-            "PRESCRIPTION", "INVENTORY", "BILLING", "CATALOG", "SYSTEM");
+            "TRANG_CHU", "BENH_NHAN", "TIEP_DON", "LICH_HEN", "BENH_AN_DIEN_TU", "CAN_LAM_SANG",
+            "DON_THUOC", "KHO", "VIEN_PHI", "DANH_MUC", "HE_THONG", "BAO_CAO",
+            "NHAN_SU", "TIEN_SU_BENH", "KIEM_TOAN");
 
     private final IHeThongRepository heThongKhoLuuTruThanhVien;
 
@@ -37,7 +38,7 @@ public final class DieuHuongQuyenHandler {
 
         final List<MaTranPhanQuyen> cacQuyen;
         try {
-            cacQuyen = heThongKhoLuuTruThanhVien.getMatrixByRoleId(roleId);
+            cacQuyen = heThongKhoLuuTruThanhVien.getMaTranQuyenTheoVaiTro(roleId);
         } catch (RuntimeException ex) {
             UngDungThatBaiChanDoanLoi.logUnexpectedFailure(
                     "NAVIGATION_LOAD_PERMISSIONS", "NAVIGATION_PERMISSIONS_UNAVAILABLE",
@@ -47,34 +48,16 @@ public final class DieuHuongQuyenHandler {
         if (cacQuyen == null) {
             return KetQua.failure("NAVIGATION_PERMISSIONS_UNAVAILABLE", "Không thể tải quyền điều hướng.");
         }
-
-        List<MaTranPhanQuyen> cacDongHoatDongKhungHienThi = cacQuyen.stream()
-                .filter(Objects::nonNull)
-                .filter(permission -> !permission.isDeleted())
-                .filter(permission -> permission.getMaVaiTro() == roleId)
-                .filter(permission -> permission.getHanhDong() == HanhDongQuyen.XEM)
-                .filter(permission -> {
-                    String maPhanHe = normalize(permission.getPhanHe());
-                    return maPhanHe != null && DA_DUYET_PHAN_HE_CAC_MA.contains(maPhanHe);
-                })
-                .toList();
-
-        List<String> phanHeCacMa = cacDongHoatDongKhungHienThi.stream()
-                .map(permission -> normalize(permission.getPhanHe()))
-                .distinct()
-                .toList();
         Set<String> cacPhanHeDuocCap = new java.util.LinkedHashSet<>();
-        for (String maPhanHe : phanHeCacMa) {
-            List<MaTranPhanQuyen> cacDongKhop = new ArrayList<>();
-            for (MaTranPhanQuyen quyen : cacDongHoatDongKhungHienThi) {
-                if (maPhanHe.equals(normalize(quyen.getPhanHe()))) cacDongKhop.add(quyen);
-            }
-            if (cacDongKhop.size() != 1) continue;
-
-            MaTranPhanQuyen capQuyen = cacDongKhop.get(0);
-            if (capQuyen.isDuocPhep() && capQuyen.getPhamViDuLieu() == PhamViDuLieu.KHOA_PHONG) {
-                cacPhanHeDuocCap.add(maPhanHe);
-            }
+        var candidates = cacQuyen.stream().filter(Objects::nonNull).filter(p -> !p.isDeleted() && p.getMaVaiTro()==roleId)
+                .filter(p -> laQuyenDieuHuong(MaPhanHeQuyen.chuanHoa(p.getPhanHe()),p.getHanhDong())).toList();
+        for (var permission : candidates) {
+            String module=MaPhanHeQuyen.chuanHoa(permission.getPhanHe());
+            long matches=candidates.stream().filter(p -> Objects.equals(module,MaPhanHeQuyen.chuanHoa(p.getPhanHe()))
+                    && p.getHanhDong()==permission.getHanhDong()).count();
+            if (matches==1 && permission.isDuocPhep()
+                    && permission.getHanhDong().hoTroPhamVi(module,permission.getPhamViDuLieu()))
+                cacPhanHeDuocCap.add(module);
         }
         if (cacPhanHeDuocCap.isEmpty()) {
             return KetQua.failure("NAVIGATION_GRANTS_MISSING", "Vai trò hiện tại không có phân hệ được phép xem.");
@@ -82,7 +65,16 @@ public final class DieuHuongQuyenHandler {
         return KetQua.success(Set.copyOf(cacPhanHeDuocCap));
     }
 
-    private static String normalize(String value) {
-        return value == null || value.isBlank() ? null : value.trim().toUpperCase(Locale.ROOT);
+    private static boolean laQuyenDieuHuong(String module,HanhDongQuyen action) {
+        if (module==null || action==null || !DA_DUYET_PHAN_HE_CAC_MA.contains(module)) return false;
+        if (action==HanhDongQuyen.XEM && !module.equals("KIEM_TOAN")) return true;
+        return switch(module) {
+            case "BENH_NHAN" -> action==HanhDongQuyen.XEM_HANH_CHINH;
+            case "NHAN_SU" -> action==HanhDongQuyen.XEM_DU_LIEU_CA_NHAN;
+            case "VIEN_PHI" -> Set.of(HanhDongQuyen.XEM_HANG_DOI,HanhDongQuyen.XEM_HOA_DON,HanhDongQuyen.XEM_CONG_NO).contains(action);
+            case "BAO_CAO" -> Set.of(HanhDongQuyen.XEM_BAO_CAO_LUOT_KHAM,HanhDongQuyen.XEM_BAO_CAO_DOANH_THU,HanhDongQuyen.XEM_BAO_CAO_KHO).contains(action);
+            case "KIEM_TOAN" -> action==HanhDongQuyen.AUDIT_READ;
+            default -> false;
+        };
     }
 }

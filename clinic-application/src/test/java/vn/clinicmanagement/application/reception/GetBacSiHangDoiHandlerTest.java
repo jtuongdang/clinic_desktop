@@ -1,16 +1,16 @@
 package vn.clinicmanagement.application.reception;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 
-import vn.clinicmanagement.application.reception.queue.BacSiHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiBacSiRepository;
 import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.reception.get.GetBacSiHangDoiHandler;
@@ -47,7 +47,7 @@ class GetBacSiHangDoiHandlerTest {
     @Test
     void requiresValidCurrentContextsAndExistingReceptionViewGrant() {
         Fixture duLieuKiemThu = new Fixture();
-        duLieuKiemThu.cacQuyenThanhVien = List.of(grant("PATIENT"));
+        duLieuKiemThu.cacQuyenThanhVien = List.of(grant("BENH_NHAN"));
 
         KetQua<List<TiepDonHangDoiMatHang>> denied = duLieuKiemThu.handler().handle(duLieuKiemThu.query());
 
@@ -144,7 +144,7 @@ class GetBacSiHangDoiHandlerTest {
                 "synthetic-workstation", UUID.randomUUID());
         final List<String> chiDinhThanhVien = new ArrayList<>();
         final TestAudit kiemToanThanhVien = new TestAudit(chiDinhThanhVien);
-        List<MaTranPhanQuyen> cacQuyenThanhVien = List.of(grant("RECEPTION"));
+        List<MaTranPhanQuyen> cacQuyenThanhVien = List.of(grant("TIEP_DON"));
         List<TiepDonHangDoiMatHang> cacPhanTuThanhVien = List.of();
         RuntimeException hangDoiThatBai;
         int hangDoiCacTruyVan;
@@ -152,7 +152,7 @@ class GetBacSiHangDoiHandlerTest {
         int daYeuCauKhoa;
         LocalDate ngayDaYeuCauThanhVien;
 
-        final BacSiHangDoiConnection hangDoiThanhVien = (date, facilityId, departmentId) -> {
+        final ITiepDonHangDoiBacSiRepository hangDoiThanhVien = (date, facilityId, departmentId) -> {
             chiDinhThanhVien.add("queue");
             hangDoiCacTruyVan++;
             ngayDaYeuCauThanhVien = date;
@@ -172,18 +172,18 @@ class GetBacSiHangDoiHandlerTest {
             INhanVienRepository cacNhanVien = (INhanVienRepository) Proxy.newProxyInstance(
                     INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "getById" -> Optional.of(nhanVien);
-                        case "getAssignedRoles" -> List.of(vaiTro);
-                        case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(
+                        case "findTheoId" -> Optional.of(nhanVien);
+                        case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+                        case "getPhamViLamViecDaPhanCong" -> List.of(new NhanVienWorkPhamVi(
                                 CO_SO_THANH_VIEN, "Synthetic facility", KHOA_THANH_VIEN, "Synthetic department"));
                         default -> defaultValue(method.getReturnType());
                     });
             IHeThongRepository heThong = new IHeThongRepository() {
-                @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return cacQuyenThanhVien; }
-                @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
+                @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) { return cacQuyenThanhVien; }
+                @Override public Optional<String> getGiaTriThamSoHeThong(String key) { return Optional.empty(); }
             };
             phanQuyenThanhVien = new PhanQuyenDichVu(
-                    sessionId -> Optional.of(new HoatDongPhienConnection.ActiveSession(
+                    sessionId -> Optional.of(new ITraCuuPhienHoatDong.ActiveSession(
                             PHIEN, NHAN_VIEN, VAI_TRO, MA_VAI_TRO, CO_SO_THANH_VIEN, KHOA_THANH_VIEN, true, true, true)),
                     cacNhanVien, heThong);
         }
@@ -200,23 +200,23 @@ class GetBacSiHangDoiHandlerTest {
         }
     }
 
-    private static final class TestAudit implements KiemToanWriteConnection {
+    private static final class TestAudit implements IKiemToanWriteRepository {
         final List<String> chiDinhThanhVien;
         final List<HeThongKiemToanNhapLieu> cacBanGhiThanhVien = new ArrayList<>();
         RuntimeException thatBaiThanhVien;
 
         TestAudit(List<String> order) { this.chiDinhThanhVien = order; }
 
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             chiDinhThanhVien.add("audit");
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             cacBanGhiThanhVien.add(entry);
         }
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { throw new UnsupportedOperationException(); }
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) { throw new UnsupportedOperationException(); }
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
     }

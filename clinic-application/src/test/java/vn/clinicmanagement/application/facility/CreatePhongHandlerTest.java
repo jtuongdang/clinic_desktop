@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.facility;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.facility.create.CreatePhongBienNhan;
 import vn.clinicmanagement.application.facility.create.CreatePhongCommand;
 import vn.clinicmanagement.application.facility.create.CreatePhongHandler;
@@ -8,7 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.facility.PhongKham;
 import vn.clinicmanagement.domain.repositories.IPhongKhamRepository;
 
@@ -27,13 +29,13 @@ class CreatePhongHandlerTest {
     @BeforeEach
     void setUp() {
         phongKhamKhoLuuTru = new InMemoryPhongKhamRepository();
-        boXuLyThanhVien = new CreatePhongHandler(phongKhamKhoLuuTru);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new CreatePhongHandler(phongKhamKhoLuuTru));
     }
 
     @Test
     @DisplayName("Tạo phòng khám thành công khi thông tin hợp lệ và quyền ADMIN")
     void shouldCreateRoomSuccessfullyWhenDataIsValid() {
-        CreatePhongCommand lenh = new CreatePhongCommand(
+        CreatePhongCommand lenh = PhanQuyenTestFixture.coPhien(new CreatePhongCommand(
                 "ADMIN",
                 "PK-NOI-01",
                 "Phòng Khám Nội 01",
@@ -41,7 +43,7 @@ class CreatePhongHandlerTest {
                 10,
                 "KHAM_BENH",
                 "Tầng 1 - Khu A"
-        );
+        ));
 
         KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
@@ -67,14 +69,14 @@ class CreatePhongHandlerTest {
         // Chuẩn bị dữ liệu mẫu đã có mã phòng PK-RHM-01
         phongKhamKhoLuuTru.hienCoCacMa.add("PK-RHM-01");
 
-        CreatePhongCommand lenh = new CreatePhongCommand(
+        CreatePhongCommand lenh = PhanQuyenTestFixture.coPhien(new CreatePhongCommand(
                 "ADMIN",
                 "PK-RHM-01",
                 "Phòng Khám Răng Hàm Mặt",
                 2,
                 10,
                 "CHUYEN_KHOA"
-        );
+        ));
 
         KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
 
@@ -87,14 +89,14 @@ class CreatePhongHandlerTest {
     @Test
     @DisplayName("Từ chối khi mã phòng trống hoặc chỉ có khoảng trắng")
     void shouldFailWhenRoomCodeIsEmpty() {
-        CreatePhongCommand rongMaLenh = new CreatePhongCommand(
+        CreatePhongCommand rongMaLenh = PhanQuyenTestFixture.coPhien(new CreatePhongCommand(
                 "ADMIN",
                 "   ",
                 "Phòng Cấp Cứu",
                 1,
                 10,
                 "CAP_CUU"
-        );
+        ));
 
         KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(rongMaLenh);
 
@@ -105,14 +107,14 @@ class CreatePhongHandlerTest {
     @Test
     @DisplayName("Từ chối khi tên phòng trống hoặc chỉ có khoảng trắng")
     void shouldFailWhenRoomNameIsEmpty() {
-        CreatePhongCommand rongTenLenh = new CreatePhongCommand(
+        CreatePhongCommand rongTenLenh = PhanQuyenTestFixture.coPhien(new CreatePhongCommand(
                 "ADMIN",
                 "PK-XQ-01",
                 "   ",
                 3,
                 10,
                 "CAN_LAM_SANG"
-        );
+        ));
 
         KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(rongTenLenh);
 
@@ -123,14 +125,14 @@ class CreatePhongHandlerTest {
     @Test
     @DisplayName("Từ chối khi vai trò không phải ADMIN")
     void shouldFailWhenUserIsNotAdmin() {
-        CreatePhongCommand bacSiLenh = new CreatePhongCommand(
+        CreatePhongCommand bacSiLenh = PhanQuyenTestFixture.coPhien(new CreatePhongCommand(
                 "DOCTOR",
                 "PK-001",
                 "Phòng Khám Tim Mạch",
                 1,
                 10,
                 "KHAM_BENH"
-        );
+        ));
 
         KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(bacSiLenh);
 
@@ -141,14 +143,14 @@ class CreatePhongHandlerTest {
     @Test
     @DisplayName("Từ chối khi vai trò bị null hoặc rỗng")
     void shouldFailWhenRoleIsNull() {
-        CreatePhongCommand rongVaiTroLenh = new CreatePhongCommand(
+        CreatePhongCommand rongVaiTroLenh = PhanQuyenTestFixture.coPhien(new CreatePhongCommand(
                 null,
                 "PK-001",
                 "Phòng Khám Da Liễu",
                 1,
                 10,
                 "KHAM_BENH"
-        );
+        ));
 
         KetQua<CreatePhongBienNhan> ketQua = boXuLyThanhVien.handle(rongVaiTroLenh);
 
@@ -159,22 +161,22 @@ class CreatePhongHandlerTest {
     @Test
     @DisplayName("Từ chối khi mã khoa hoặc mã cơ sở không hợp lệ (<= 0)")
     void shouldFailWhenDepartmentOrFacilityIsInvalid() {
-        CreatePhongCommand khongHopLeKhoa = new CreatePhongCommand("ADMIN", "PK-01", "Phòng 1", 0, 10, "KHAM");
+        CreatePhongCommand khongHopLeKhoa = PhanQuyenTestFixture.coPhien(new CreatePhongCommand("ADMIN", "PK-01", "Phòng 1", 0, 10, "KHAM"));
         KetQua<CreatePhongBienNhan> resDept = boXuLyThanhVien.handle(khongHopLeKhoa);
         assertTrue(resDept.isFailure());
-        assertEquals("ROOM_DEPARTMENT_INVALID", resDept.getError().orElseThrow().ma());
+        assertEquals("AUTHZ_DENIED", resDept.getError().orElseThrow().ma());
 
-        CreatePhongCommand khongHopLeCoSo = new CreatePhongCommand("ADMIN", "PK-02", "Phòng 2", 1, -1, "KHAM");
+        CreatePhongCommand khongHopLeCoSo = PhanQuyenTestFixture.coPhien(new CreatePhongCommand("ADMIN", "PK-02", "Phòng 2", 1, -1, "KHAM"));
         KetQua<CreatePhongBienNhan> resFac = boXuLyThanhVien.handle(khongHopLeCoSo);
         assertTrue(resFac.isFailure());
-        assertEquals("ROOM_FACILITY_INVALID", resFac.getError().orElseThrow().ma());
+        assertEquals("AUTHZ_DENIED", resFac.getError().orElseThrow().ma());
     }
 
     @Test
-    @DisplayName("Hỗ trợ TransactionBoundary khi được cấu hình")
+    @DisplayName("Hỗ trợ ITransactionBoundary khi được cấu hình")
     void shouldExecuteWithinTransactionWhenTransactionBoundaryProvided() {
         AtomicInteger soLuongGiaoDich = new AtomicInteger(0);
-        TransactionBoundary giaoDichRanhGioi = new TransactionBoundary() {
+        ITransactionBoundary giaoDichRanhGioi = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 soLuongGiaoDich.incrementAndGet();
@@ -182,16 +184,16 @@ class CreatePhongHandlerTest {
             }
         };
 
-        CreatePhongHandler boXuLyGiaoDich = new CreatePhongHandler(phongKhamKhoLuuTru, giaoDichRanhGioi);
+        CreatePhongHandler boXuLyGiaoDich = PhanQuyenTestFixture.gan(new CreatePhongHandler(phongKhamKhoLuuTru, giaoDichRanhGioi));
 
-        CreatePhongCommand lenh = new CreatePhongCommand(
+        CreatePhongCommand lenh = PhanQuyenTestFixture.coPhien(new CreatePhongCommand(
                 "ADMIN",
                 "PK-TX-01",
                 "Phòng Giao Dịch",
                 1,
                 1,
                 "HANH_CHINH"
-        );
+        ));
 
         KetQua<CreatePhongBienNhan> ketQua = boXuLyGiaoDich.handle(lenh);
 
@@ -215,7 +217,7 @@ class CreatePhongHandlerTest {
         int boDemMa = 1;
 
         @Override
-        public Optional<PhongKham> getById(int id) {
+        public Optional<PhongKham> findTheoId(int id) {
             return Optional.ofNullable(khoThanhVien.get(id));
         }
 

@@ -39,7 +39,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
             DangKyKhamBenhBieuMau bangDieuKhien = createPanelWithRoom();
             BenhNhan benhNhan = syntheticPatient();
             BaoHiem baoHiem = syntheticInsurance();
-            bangDieuKhien.selectPatient(benhNhan, baoHiem);
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(benhNhan, baoHiem);
             return bangDieuKhien.toRegisterCommand(PHAN_QUYEN, KIEM_TOAN);
         });
 
@@ -81,7 +81,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
     void rejectsImpossibleInsuranceStartAndEndDates() throws Exception {
         onEdt(() -> {
             DangKyKhamBenhBieuMau bangDieuKhien = createPanelWithRoom();
-            bangDieuKhien.selectPatient(syntheticPatient(), syntheticInsurance());
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(syntheticPatient(), syntheticInsurance());
 
             editInsuranceDate(bangDieuKhien, 0, "31", "04", "2026");
             assertThrows(IllegalArgumentException.class,
@@ -110,7 +110,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
             BaoHiem baoHiem = syntheticInsurance();
             baoHiem.setLoaiBaoHiem(LoaiBaoHiem.BAO_HIEM_TAI_NAN);
             baoHiem.setMaNoiSong("K-legacy");
-            bangDieuKhien.selectPatient(benhNhan, baoHiem);
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(benhNhan, baoHiem);
 
             JComboBox<?> gioiTinh = comboStartingWith(bangDieuKhien, "Nữ");
             JComboBox<?> ethnicity = comboStartingWith(bangDieuKhien, "Kinh");
@@ -157,13 +157,13 @@ class BenhNhanDangKyBieuMauManHinhTest {
             dauTien.setGioiTinh(GioiTinh.O);
             dauTien.setDanToc("Legacy ethnicity");
             dauTien.setQuocTich("Legacy nationality");
-            bangDieuKhien.selectPatient(dauTien, syntheticInsurance());
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(dauTien, syntheticInsurance());
 
             BenhNhan thuHai = syntheticPatient();
             thuHai.setId(52);
             thuHai.setDanToc(null);
             thuHai.setQuocTich("");
-            bangDieuKhien.selectPatient(thuHai, null);
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(thuHai, null);
 
             RegisterBenhNhanCommand lenh = bangDieuKhien.toRegisterCommand(PHAN_QUYEN, KIEM_TOAN);
             assertEquals(52, lenh.benhNhan().getId());
@@ -174,7 +174,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
             assertEquals(5, comboStartingWith(bangDieuKhien, "Kinh").getItemCount());
             assertEquals(3, comboStartingWith(bangDieuKhien, "Việt nam").getItemCount());
 
-            bangDieuKhien.clearForm();
+            bangDieuKhien.deleteTiepDonBieuMau();
             assertThrows(DangKyKhamNhapLieuNgoaiLe.class, () -> bangDieuKhien.toRegisterCommand(PHAN_QUYEN, KIEM_TOAN));
             assertEquals("Kinh", comboStartingWith(bangDieuKhien, "Kinh").getSelectedItem());
             assertEquals("Việt nam", comboStartingWith(bangDieuKhien, "Việt nam").getSelectedItem());
@@ -203,8 +203,8 @@ class BenhNhanDangKyBieuMauManHinhTest {
     @Test
     void clearFormResetsPatientStateAndSetsCurrentRegistrationTime() throws Exception {
         onEdt(() -> {
-            var bangDieuKhien = createPanelWithRoom(); bangDieuKhien.selectPatient(syntheticPatient(), syntheticInsurance());
-            bangDieuKhien.clearForm();
+            var bangDieuKhien = createPanelWithRoom(); bangDieuKhien.selectTiepDonBieuMauBenhNhan(syntheticPatient(), syntheticInsurance());
+            bangDieuKhien.deleteTiepDonBieuMau();
             var loi = assertThrows(DangKyKhamNhapLieuNgoaiLe.class, () -> bangDieuKhien.toRegisterCommand(PHAN_QUYEN, KIEM_TOAN));
             assertTrue(loi.getMessage().contains("họ và tên"));
             List<String> cacGiaTri = findTextFields(bangDieuKhien).stream().map(JTextField::getText).toList();
@@ -224,7 +224,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
             BaoHiem baoHiemVoiCu = syntheticInsurance();
             baoHiemVoiCu.setMaNoiSong("K9-LEGACY");
 
-            bangDieuKhien.selectPatient(benhNhanVoiCu, baoHiemVoiCu);
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(benhNhanVoiCu, baoHiemVoiCu);
 
             JComboBox<?> hopChonNoiCuTru = findResidenceCombo(bangDieuKhien);
             assertEquals("K9-LEGACY", hopChonNoiCuTru.getSelectedItem(),
@@ -235,7 +235,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
             // Switch to a patient with no insurance card
             BenhNhan benhNhanKhongCoBaoHiem = syntheticPatient();
             benhNhanKhongCoBaoHiem.setId(99);
-            bangDieuKhien.selectPatient(benhNhanKhongCoBaoHiem, null);
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(benhNhanKhongCoBaoHiem, null);
 
             assertFalse(comboContains(hopChonNoiCuTru, "K9-LEGACY"),
                     "Legacy residence option should be removed when switching to patient with no insurance");
@@ -243,11 +243,11 @@ class BenhNhanDangKyBieuMauManHinhTest {
                     "Residence combo should reset to default empty option");
 
             // Select legacy again, then verify clearForm removes it as well
-            bangDieuKhien.selectPatient(benhNhanVoiCu, baoHiemVoiCu);
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(benhNhanVoiCu, baoHiemVoiCu);
             assertTrue(comboContains(hopChonNoiCuTru, "K9-LEGACY"),
                     "Legacy residence code should be present after reselection");
 
-            bangDieuKhien.clearForm();
+            bangDieuKhien.deleteTiepDonBieuMau();
             assertFalse(comboContains(hopChonNoiCuTru, "K9-LEGACY"),
                     "Legacy residence option should be removed when calling clearForm");
             assertTrue(hopChonNoiCuTru.getSelectedItem() == null || "".equals(hopChonNoiCuTru.getSelectedItem()),
@@ -275,7 +275,7 @@ class BenhNhanDangKyBieuMauManHinhTest {
             dv2.setLoaiDichVu(LoaiDichVu.KHAM);
 
             bangDieuKhien.setClinicalServices(List.of(dv1, dv2));
-            bangDieuKhien.selectPatient(syntheticPatient(), null);
+            bangDieuKhien.selectTiepDonBieuMauBenhNhan(syntheticPatient(), null);
 
             assertEquals(2, bangDieuKhien.getClinicalServices().size());
             assertArrayEquals(new String[]{"Khám Nhi chuyên khoa", "Khám Nội tổng quát"},

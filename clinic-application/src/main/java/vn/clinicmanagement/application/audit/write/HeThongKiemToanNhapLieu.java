@@ -39,7 +39,7 @@ public record HeThongKiemToanNhapLieu(
 
     // Kiem tra tinh hop le cua cac truong kiem toan.
     public HeThongKiemToanNhapLieu {
-        KiemToanSieuDuLieuKiemTra.kiemTraSieuDuLieuKiemToan(idNhanVienTacDong, idVaiTro, maVaiTro, idCoSo, idKhoa, maHanhDong,
+        KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(idNhanVienTacDong, idVaiTro, maVaiTro, idCoSo, idKhoa, maHanhDong,
                 loaiTaiNguyen, idTaiNguyen, ketQua, thoiDiemPhatSinhUTC, idMayTram, maTuongQuan);
     }
 }

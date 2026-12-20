@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.baocao;
 
 
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.LoaiBaoCao;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -22,9 +22,8 @@ public final class NhaThuocBaoCaoMenu extends JPopupMenu {
         setFocusable(true);
         getAccessibleContext().setAccessibleName("Báo cáo nhà thuốc");
 
-        addGroup("Phiếu");
         addGroup("Báo Cáo");
-        for (LoaiBaoCao loai : LoaiBaoCao.values()) {
+        for (LoaiBaoCao loai : LoaiBaoCao.cacNhomChinh()) {
             addItem(loai, onSelect);
         }
     }

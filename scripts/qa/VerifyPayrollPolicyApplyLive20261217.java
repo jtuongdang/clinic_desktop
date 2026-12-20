@@ -1,5 +1,14 @@
 package vn.clinicmanagement.desktop.core.session;
 
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanSuQueryRepository;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.tienluong.CauHinhThamSoLuongRepository;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.tienluong.GhiKyLuongRepository;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 
 import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
@@ -7,7 +16,7 @@ import vn.clinicmanagement.application.payroll.period.GhiKyLuongHandler;
 import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
 
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
@@ -15,9 +24,6 @@ import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.hr.NhanSuCompositionRoot;
 import vn.clinicmanagement.desktop.modules.system.views.CauHinhThamSoLuongDieuKhien;
-import vn.clinicmanagement.infrastructure.persistence.*;
-import vn.clinicmanagement.infrastructure.persistence.identity.*;
-import vn.clinicmanagement.infrastructure.persistence.system.*;
 
 import javax.swing.*;
 import javax.swing.table.*;
@@ -61,20 +67,20 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
         var cp = new JdbcConnectionProvider(giaoDich);
         var cacNhanVien = new NhanVienRepository(cp);
         var doc = new NhanSuQueryRepository(cp);
-        var chinhSachKhoLuuTru = new CauHinhThamSoLuongJdbcRepository(cp);
-        var thucKiemToan = new JdbcKiemToanRepository(cp, SqlConnection::getConnection);
-        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
-            public void appendInCurrentTransaction(HeThongKiemToanNhapLieu e) { thucKiemToan.appendInCurrentTransaction(e); kiemToanCacSuKien.add(e); }
-            public void appendIndependently(HeThongKiemToanNhapLieu e) { throw new AssertionError("Independent write forbidden"); }
-            public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu e) { throw new AssertionError("Medical write forbidden"); }
-            public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu e) { throw new AssertionError("Medical write forbidden"); }
+        var chinhSachKhoLuuTru = new CauHinhThamSoLuongRepository(cp);
+        var thucKiemToan = new KiemToanRepository(cp, SqlConnection::getConnection);
+        IKiemToanRepository kiemToan = new IKiemToanRepository() {
+            public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu e) { thucKiemToan.recordTrongGiaoDichHienTai(e); kiemToanCacSuKien.add(e); }
+            public void recordDocLap(HeThongKiemToanNhapLieu e) { throw new AssertionError("Independent write forbidden"); }
+            public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu e) { throw new AssertionError("Medical write forbidden"); }
+            public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu e) { throw new AssertionError("Medical write forbidden"); }
         };
         var auth = new PhanQuyenDichVu(KhamBenhPhienNguCanh::findActiveSession, cacNhanVien, new HeThongRepository(cp));
         var chinhSach = new CauHinhThamSoLuongHandler(chinhSachKhoLuuTru, auth, kiemToan, giaoDich);
-        var bangLuong = new GhiKyLuongHandler(new GhiKyLuongJdbcRepository(cp), auth, kiemToan, giaoDich);
-        var nguoi = cacNhanVien.getByUsername("admin").orElseThrow();
-        var vaiTro = cacNhanVien.getAssignedRoles(nguoi.getId()).stream().filter(r -> "ADMIN".equals(r.getTenVaiTro())).findFirst().orElseThrow();
-        var phamVi = cacNhanVien.getAssignedWorkScopes(nguoi.getId()).get(0);
+        var bangLuong = new GhiKyLuongHandler(new GhiKyLuongRepository(cp), auth, kiemToan, giaoDich);
+        var nguoi = cacNhanVien.findTheoTenDangNhap("admin").orElseThrow();
+        var vaiTro = cacNhanVien.getVaiTroDaPhanCong(nguoi.getId()).stream().filter(r -> "ADMIN".equals(r.getTenVaiTro())).findFirst().orElseThrow();
+        var phamVi = cacNhanVien.getPhamViLamViecDaPhanCong(nguoi.getId()).get(0);
         SwingUtilities.invokeAndWait(() -> {
             var hienTai = Instant.now(); var phien = NguoiDungPhien.getInstance();
             phien.setSession(nguoi.getId(), nguoi.getUsername(), nguoi.getHoTen(),
@@ -90,7 +96,7 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
                 khungHienThiThanhVien = hamKhoiTao.newInstance(new JPanel(), bangThanhVien, bangThanhVien.getTableHeader(), cacTacVuNenThanhVien,
                         (BiConsumer<DefaultTableModel, TableRowSorter<DefaultTableModel>>)(m, s) -> {},
                         (Consumer<CauHinhThamSoLuongDieuKhien.LoadState>)trangThaiThanhVien::set, boTao);
-                khungHienThiThanhVien.loadView();
+                khungHienThiThanhVien.loadHeThongCauHinhThamSoLuong();
             } catch (Exception ex) { throw new RuntimeException(ex); }
         });
         waitWorkers();
@@ -105,14 +111,14 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
                 var nguoiThucHien = Objects.requireNonNull(KhamBenhPhienNguCanh.current());
                 require(chinhSach.canManage(nguoiThucHien) && bangLuong.canAccess(nguoiThucHien), "Real admin assignment rejected");
                 var cacChinhSach = chinhSach.listAll();
-                require(cacChinhSach.size() == 1 && cacChinhSach.get(0).roleId() == null && cacChinhSach.get(0).departmentId() == null,
+                require(cacChinhSach.size() == 1 && cacChinhSach.get(0).idVaiTro() == null && cacChinhSach.get(0).idKhoa() == null,
                         "This acceptance scenario requires the actual single default policy");
                 var banGoc = cacChinhSach.get(0);
-                var cacKy = doc.listPayrollPeriodSummaries();
-                var mo = cacKy.stream().filter(p -> !p.closed()).max(Comparator.comparingInt(p -> p.year() * 12 + p.month())).orElseThrow();
-                var thang = YearMonth.of(mo.year(), mo.month());
-                cacGhiChuThanhVien.add("Kỳ thử: " + mo.month() + "/" + mo.year() + " (ID " + mo.id() + "), ban đầu " + mo.employeeCount() + " dòng lương.");
-                require(success(bangLuong.calculate(mo.month(), mo.year(), nguoiThucHien)) == mo.id(), "Wrong payroll period");
+                var cacKy = doc.getTongHopCacKyLuong();
+                var mo = cacKy.stream().filter(p -> !p.daChot()).max(Comparator.comparingInt(p -> p.nam() * 12 + p.thang())).orElseThrow();
+                var thang = YearMonth.of(mo.nam(), mo.thang());
+                cacGhiChuThanhVien.add("Kỳ thử: " + mo.thang() + "/" + mo.nam() + " (ID " + mo.id() + "), ban đầu " + mo.soNhanVien() + " dòng lương.");
+                require(success(bangLuong.calculate(mo.thang(), mo.nam(), nguoiThucHien)) == mo.id(), "Wrong payroll period");
                 verifyAmounts(c, mo.id(), thang, banGoc);
                 pass("Tính lại kỳ đang mở trên dữ liệu hiện có, đối chiếu độc lập phụ cấp/thù lao/khấu trừ/thực lĩnh");
 
@@ -120,27 +126,27 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
                 // The adjustment UI deliberately treats a supplied deduction as manual. Clear flags only as a rollback test fixture.
                 update(c, "UPDATE dbo.BangLuong SET phuCapThuCong=0,thuLaoKhamThuCong=0,khauTruThuCong=0 WHERE maKyLuong=? AND isDeleted=0", mo.id());
                 createAttendanceCases(c, thang);
-                success(bangLuong.calculate(mo.month(), mo.year(), nguoiThucHien));
+                success(bangLuong.calculate(mo.thang(), mo.nam(), nguoiThucHien));
                 verifyAmounts(c, mo.id(), thang, banGoc);
                 pass("Dữ liệu thử trong giao dịch bao phủ vắng mặt, muộn/sớm, OT, trực đêm và chuyên cần; không tạo hồ sơ khám");
-                var changed = new CauHinhThamSoLuongDTO(banGoc.id(), null, banGoc.roleName(), null, banGoc.departmentName(),
+                var changed = new CauHinhThamSoLuongDTO(banGoc.id(), null, banGoc.tenVaiTro(), null, banGoc.tenKhoa(),
                         n("45000"), n("20"), n("80"), n("2"), n("120000"), n("250000"), n("0.0875"), true);
                 String cacKhoanLuongTruocLuu = digest(c, "SELECT * FROM dbo.BangLuong ORDER BY id");
                 int daChon = -1;
-                for (int r = 0; r < bangThanhVien.getRowCount(); r++) if (Objects.equals(bangThanhVien.getValueAt(r, 0), banGoc.roleName())) daChon = r;
+                for (int r = 0; r < bangThanhVien.getRowCount(); r++) if (Objects.equals(bangThanhVien.getValueAt(r, 0), banGoc.tenVaiTro())) daChon = r;
                 require(daChon >= 0, "No policy selected in actual UI");
                 bangThanhVien.setRowSelectionInterval(daChon, daChon);
                 String[] entered = {"45,000", "20", "80", "2", "120,000", "250,000", "8.75"};
                 for (int col = 2; col <= 8; col++) bangThanhVien.setValueAt(entered[col - 2], daChon, col);
-                khungHienThiThanhVien.onSaveClicked();
+                khungHienThiThanhVien.saveHeThongThamSoLuongDaChon();
                 var daLuu = chinhSach.listAll().get(0);
                 equalPolicy(changed, daLuu);
                 pass("Sửa 7 ô rồi gọi nút Lưu Cấu Hình của màn hình thật: CSDL lưu đúng toàn bộ giá trị");
-                require(daLuu.socialInsuranceRate().compareTo(n("0.0875")) == 0, "UI insurance percent conversion failed");
+                require(daLuu.tyLeBaoHiemXaHoi().compareTo(n("0.0875")) == 0, "UI insurance percent conversion failed");
                 pass("BHXH nhập 8,75% trên giao diện được lưu thành 0,0875 trong CSDL");
                 require(cacKhoanLuongTruocLuu.equals(digest(c, "SELECT * FROM dbo.BangLuong ORDER BY id")), "Saving policy changed wages without recalculation");
                 pass("Lưu cấu hình chưa tự sửa bảng lương; phải tính lại kỳ đang mở");
-                require(success(bangLuong.calculate(mo.month(), mo.year(), nguoiThucHien)) == mo.id(), "Recalculation changed period");
+                require(success(bangLuong.calculate(mo.thang(), mo.nam(), nguoiThucHien)) == mo.id(), "Recalculation changed period");
                 var baseline = verifyAmounts(c, mo.id(), thang, changed);
                 int hoatDong2 = scalar(c, "SELECT COUNT(*) FROM dbo.NhanVien WHERE isDeleted=0 AND hoatDong=1");
                 require(baseline.size() == hoatDong2, "Missing active staff");
@@ -153,7 +159,7 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
                     var bienThe = variant(changed, i, cacBienThe[i]);
                     success(chinhSach.save(bienThe, nguoiThucHien));
                     equalPolicy(bienThe, chinhSach.listAll().get(0));
-                    success(bangLuong.calculate(mo.month(), mo.year(), nguoiThucHien));
+                    success(bangLuong.calculate(mo.thang(), mo.nam(), nguoiThucHien));
                     var thucTe = verifyAmounts(c, mo.id(), thang, bienThe);
                     int truong = i == 0 ? 1 : (i == 1 || i == 6 ? 2 : 0);
                     boolean soTienDaDoi = thucTe.entrySet().stream().anyMatch(e ->
@@ -162,14 +168,14 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
                     pass(cacNhan[i] + ": đổi riêng tham số, lưu/đọc lại/tính lại; khoản tiền thay đổi đúng công thức");
                     cacGhiChuThanhVien.add("- " + cacNhan[i] + ": " + policyValues(changed)[i].toPlainString() + " → " + cacBienThe[i] + " (giá trị trong CSDL), PASS.");
                 }
-                for (var p : cacKy) if (p.closed()) {
+                for (var p : cacKy) if (p.daChot()) {
                     String daDongBang = digest(c, "SELECT * FROM dbo.BangLuong WHERE maKyLuong=" + p.id() + " ORDER BY id");
-                    var denied = bangLuong.calculate(p.month(), p.year(), nguoiThucHien);
+                    var denied = bangLuong.calculate(p.thang(), p.nam(), nguoiThucHien);
                     require(denied.isFailure() && "PAYROLL_PERIOD_LOCKED".equals(denied.getErrorCode().orElse("")), "Closed period recalculated");
                     require(daDongBang.equals(digest(c, "SELECT * FROM dbo.BangLuong WHERE maKyLuong=" + p.id() + " ORDER BY id")), "Closed period changed");
                 }
                 pass("Các kỳ đã chốt không bị áp dụng lại cấu hình mới");
-                for (var e : kiemToanCacSuKien) require(scalar(c, "SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE correlationId=?", e.correlationId().toString()) == 1, "Missing transaction audit");
+                for (var e : kiemToanCacSuKien) require(scalar(c, "SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE correlationId=?", e.maTuongQuan().toString()) == 1, "Missing transaction audit");
                 pass("Lưu tham số và tính lại ghi nhật ký thật trong cùng giao dịch");
                 return KetQua.failure("LIVE_TEST_ROLLBACK", "Mandatory rollback");
             } catch (Throwable ex) {
@@ -181,7 +187,7 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
         waitWorkers();
         try (var c = SqlConnection.getConnection()) {
             require(truoc.equals(fingerprint(c)), "Original data changed after rollback");
-            for (var e : kiemToanCacSuKien) require(scalar(c, "SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE correlationId=?", e.correlationId().toString()) == 0, "Test audit committed");
+            for (var e : kiemToanCacSuKien) require(scalar(c, "SELECT COUNT(*) FROM dbo.NhatKyHeThong WHERE correlationId=?", e.maTuongQuan().toString()) == 0, "Test audit committed");
         }
         pass("Kết nối mới xác nhận rollback: tham số, bảng lương, lịch/chấm công, nhân sự và lượt khám giữ nguyên");
         SwingUtilities.invokeAndWait(() -> NguoiDungPhien.getInstance().clearSession());
@@ -226,16 +232,16 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
                     BigDecimal coSo = coalesce(r.getBigDecimal("employeeBase"), r.getBigDecimal("luongCoBan"), BigDecimal.ZERO);
                     BigDecimal heSo = coalesce(r.getBigDecimal("employeeFactor"), r.getBigDecimal("heSoLuong"), BigDecimal.ONE);
                     Attendance a = attendance(c, nhanVien, month);
-                    BigDecimal tangCa = a.soGioThanhVien.subtract(rule.standardWorkHours()).max(BigDecimal.ZERO);
-                    BigDecimal theoGio = coSo.divide(rule.standardWorkHours(), 15, RoundingMode.HALF_UP);
+                    BigDecimal tangCa = a.soGioThanhVien.subtract(rule.soGioCongChuan()).max(BigDecimal.ZERO);
+                    BigDecimal theoGio = coSo.divide(rule.soGioCongChuan(), 15, RoundingMode.HALF_UP);
                     BigDecimal phuCap2 = nz(r.getBigDecimal("employeeAllowance"))
-                            .add(round(tangCa.multiply(theoGio).multiply(rule.overtimeMultiplier())))
-                            .add(rule.onCallShiftAllowance().multiply(BigDecimal.valueOf(a.soCaDem)))
-                            .add(a.soLuongThanhVien > 0 && a.vang == 0 && a.muonThanhVien.signum() == 0 ? rule.perfectAttendanceBonus() : BigDecimal.ZERO);
-                    BigDecimal hoaHong = rule.examVisitRate().multiply(BigDecimal.valueOf(visits(c, nhanVien, month)));
+                            .add(round(tangCa.multiply(theoGio).multiply(rule.heSoTangCa())))
+                            .add(rule.phuCapCaTruc().multiply(BigDecimal.valueOf(a.soCaDem)))
+                            .add(a.soLuongThanhVien > 0 && a.vang == 0 && a.muonThanhVien.signum() == 0 ? rule.thuongChuyenCan() : BigDecimal.ZERO);
+                    BigDecimal hoaHong = rule.tyLeKhamLuot().multiply(BigDecimal.valueOf(visits(c, nhanVien, month)));
                     BigDecimal khauTru = round(theoGio.multiply(a.muonThanhVien)
-                            .add(coSo.divide(rule.standardWorkDays(), 15, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(a.vang)))
-                            .add(coSo.multiply(rule.socialInsuranceRate())));
+                            .add(coSo.divide(rule.soNgayCongChuan(), 15, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(a.vang)))
+                            .add(coSo.multiply(rule.tyLeBaoHiemXaHoi())));
                     if (r.getBoolean("phuCapThuCong")) phuCap2 = r.getBigDecimal("tongPhuCap");
                     if (r.getBoolean("thuLaoKhamThuCong")) hoaHong = r.getBigDecimal("tongThuLaoKham");
                     if (r.getBoolean("khauTruThuCong")) khauTru = r.getBigDecimal("tongKhauTru");
@@ -274,10 +280,10 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
             bindMonth(p,month); try(var r=p.executeQuery()){r.next();return r.getInt(1);}
         }
     }
-    private static BigDecimal[] policyValues(CauHinhThamSoLuongDTO p) { return new BigDecimal[]{p.examVisitRate(),p.standardWorkDays(),p.standardWorkHours(),p.overtimeMultiplier(),p.onCallShiftAllowance(),p.perfectAttendanceBonus(),p.socialInsuranceRate()}; }
+    private static BigDecimal[] policyValues(CauHinhThamSoLuongDTO p) { return new BigDecimal[]{p.tyLeKhamLuot(),p.soNgayCongChuan(),p.soGioCongChuan(),p.heSoTangCa(),p.phuCapCaTruc(),p.thuongChuyenCan(),p.tyLeBaoHiemXaHoi()}; }
     private static CauHinhThamSoLuongDTO variant(CauHinhThamSoLuongDTO p,int field,String value) {
         var v=policyValues(p);v[field]=n(value);
-        return new CauHinhThamSoLuongDTO(p.id(),p.roleId(),p.roleName(),p.departmentId(),p.departmentName(),v[0],v[1],v[2],v[3],v[4],v[5],v[6],p.active());
+        return new CauHinhThamSoLuongDTO(p.id(),p.idVaiTro(),p.tenVaiTro(),p.idKhoa(),p.tenKhoa(),v[0],v[1],v[2],v[3],v[4],v[5],v[6],p.dangHoatDong());
     }
     private static void equalPolicy(CauHinhThamSoLuongDTO expected,CauHinhThamSoLuongDTO actual) {
         var a=policyValues(expected);var b=policyValues(actual);for(int i=0;i<a.length;i++)equal(a[i],b[i],"Saved policy mismatch field "+i);
@@ -287,7 +293,7 @@ public final class VerifyPayrollPolicyApplyLive20261217 {
     private static void bindMonth(PreparedStatement p,YearMonth m)throws SQLException{p.setDate(1,java.sql.Date.valueOf(m.atDay(1)));p.setDate(2,java.sql.Date.valueOf(m.plusMonths(1).atDay(1)));}
     private static int update(Connection c,String sql,Object...args)throws SQLException{try(var p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setObject(i+1,args[i]);return p.executeUpdate();}}
     private static int scalar(Connection c,String sql,Object...args)throws SQLException{try(var p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setObject(i+1,args[i]);try(var r=p.executeQuery()){require(r.next(),"Missing scalar");return r.getInt(1);}}}
-    private static int success(KetQua<Integer> r){require(r.isSuccess(),"Operation failed: "+r.getError().map(e->e.code()+": "+e.message()).orElse("unknown"));return r.valueOrThrow();}
+    private static int success(KetQua<Integer> r){require(r.isSuccess(),"Operation failed: "+r.getError().map(e->e.ma()+": "+e.thongDiep()).orElse("unknown"));return r.valueOrThrow();}
     private static void equal(BigDecimal a,BigDecimal b,String message){require(a!=null&&b!=null&&a.compareTo(b)==0,message+" expected="+a+" actual="+b);}
     private static BigDecimal n(String s){return new BigDecimal(s);}
     private static BigDecimal nz(BigDecimal a){return a==null?BigDecimal.ZERO:a;}

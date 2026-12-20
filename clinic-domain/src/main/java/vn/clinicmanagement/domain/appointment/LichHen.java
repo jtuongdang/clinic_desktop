@@ -49,7 +49,7 @@ public class LichHen extends BaseEntity<Integer> implements IAggregateRoot {
         registerDomainEvent(new LichHenDaDatSuKien(getId() != null ? getId() : 0, maBenhNhan, maBacSi, thoiGianBatDau));
     }
 
-    public void xacNhanThuTienMat(String soPhieuThu, int nguoiThu) {
+    public void confirmThuTienMat(String soPhieuThu, int nguoiThu) {
         if (this.trangThai == TrangThaiLichHen.DA_HUY) throw new IllegalStateException("Lịch hẹn đã bị hủy.");
         this.daThanhToanGiuCho = true;
         this.soPhieuThu = soPhieuThu;
@@ -58,7 +58,7 @@ public class LichHen extends BaseEntity<Integer> implements IAggregateRoot {
         this.trangThai = TrangThaiLichHen.DA_XAC_NHAN;
     }
 
-    public void huyLichHen(String lyDoHuy) {
+    public void cancelLichHen(String lyDoHuy) {
         if (this.trangThai == TrangThaiLichHen.DA_DEN || this.trangThai == TrangThaiLichHen.HOAN_THANH) {
             throw new IllegalStateException("Không thể hủy lịch hẹn đã tiếp nhận hoặc hoàn thành.");
         }
@@ -106,8 +106,8 @@ public class LichHen extends BaseEntity<Integer> implements IAggregateRoot {
         return new KhungGioHen(thoiGianBatDau, thoiGianKetThuc);
     }
 
-    public boolean trungKhungGioVoi(LichHen other) {
-        return other != null && getKhungGioHen().trungVoi(other.getKhungGioHen());
+    public boolean hasTrungKhungGioVoi(LichHen other) {
+        return other != null && getKhungGioHen().hasTrungVoi(other.getKhungGioHen());
     }
 
     public Tien getChiPhiGiuChoVO() {

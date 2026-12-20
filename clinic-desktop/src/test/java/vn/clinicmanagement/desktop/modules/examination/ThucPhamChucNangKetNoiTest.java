@@ -2,7 +2,7 @@ package vn.clinicmanagement.desktop.modules.examination;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
 import vn.clinicmanagement.desktop.modules.examination.components.dialogs.ChiDinhThucPhamChucNangBieuMau;
@@ -14,6 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class ThucPhamChucNangKetNoiTest {
     static {
         System.setProperty("java.awt.headless", "true");
@@ -27,14 +28,14 @@ class ThucPhamChucNangKetNoiTest {
     @Test
     void loadsFunctionalFoodCatalogAndReportViaPort() throws Exception {
         PhienThuNganKiemThu.login("DOCTOR");
-        NhaThuocBaoCaoReadPort congGiaLap = new NhaThuocBaoCaoReadPort() {
+        INhaThuocBaoCaoRepository congGiaLap = new INhaThuocBaoCaoRepository() {
             @Override
-            public BaoCaoKetQua getReport(LoaiBaoCao type, int facilityId, Integer warehouseId, LocalDateTime from, LocalDateTime to) {
+            public BaoCaoKetQua getBaoCaoNhaThuoc(LoaiBaoCao type, int facilityId, Integer warehouseId, LocalDateTime from, LocalDateTime to) {
                 return new BaoCaoKetQua(type.title(), List.of(), List.of(), "");
             }
 
             @Override
-            public List<FunctionalFoodItem> listFunctionalFoodItems(int facilityId) {
+            public List<FunctionalFoodItem> getDanhSachThucPhamChucNang(int facilityId) {
                 assertEquals(1, facilityId);
                 return List.of(
                         new FunctionalFoodItem(901, "TPCN001", "Viên uống Bổ Mắt Lutein Gold", "Hộp", "Hộp 30 viên",

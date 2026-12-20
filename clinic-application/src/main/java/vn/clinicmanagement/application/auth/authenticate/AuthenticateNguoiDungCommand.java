@@ -2,12 +2,12 @@ package vn.clinicmanagement.application.auth.authenticate;
 
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.util.Arrays;
 
 /** Giữ bản sao mật khẩu dạng char[] và xóa sau khi xử lý. */
-public final class AuthenticateNguoiDungCommand implements Command<DaXacThucNguoiDung>, AutoCloseable {
+public final class AuthenticateNguoiDungCommand implements ICommand<DaXacThucNguoiDung>, AutoCloseable {
     private final String tenNguoiDungThanhVien;
     private final char[] matKhauThanhVien;
 

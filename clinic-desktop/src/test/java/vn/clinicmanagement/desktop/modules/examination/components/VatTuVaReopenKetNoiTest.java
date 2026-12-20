@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("Integration Tests: Supplies & Reopen Record Wiring")
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class VatTuVaReopenKetNoiTest {
 
     @BeforeAll
@@ -147,6 +148,7 @@ class VatTuVaReopenKetNoiTest {
     @Test
     @DisplayName("ChiDinhVatTuYTeBieuMau: Nạp danh mục VAT_TU từ IKhoRepository, thêm nháp và tạo PrescribeThuocCommand")
     void testMedicalSuppliesOrderPanelCatalogDraftAndCommand() {
+        vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("DOCTOR");
         KhamBenhCompositionRoot.Services cacDichVu = KhamBenhCompositionRoot.createDefault();
         MatHang ongTiem = new MatHang();
         ongTiem.setId(16);
@@ -164,7 +166,7 @@ class VatTuVaReopenKetNoiTest {
         tk.setSoLuongTon(new BigDecimal("1000"));
         tk.setHanSuDung(LocalDate.of(2028, 12, 31));
         ongTiem.setTonKhos(List.of(tk));
-        cacDichVu.inventoryRepository().saveItem(ongTiem);
+        cacDichVu.inventoryRepository().saveMatHang(ongTiem);
 
         // Thuốc không được hiển thị trong danh mục Vật Tư
         MatHang thuoc = new MatHang();
@@ -175,7 +177,7 @@ class VatTuVaReopenKetNoiTest {
         thuoc.setDonViCoBan("Viên");
         thuoc.setGiaBanMacDinh(new BigDecimal("1000"));
         thuoc.setHoatDong(true);
-        cacDichVu.inventoryRepository().saveItem(thuoc);
+        cacDichVu.inventoryRepository().saveMatHang(thuoc);
 
         AdminPatientItem benhNhan = createTestPatient();
         ChiDinhVatTuYTeBieuMau bangDieuKhienChiDinh = new ChiDinhVatTuYTeBieuMau(() -> {}, cacDichVu);
@@ -188,7 +190,7 @@ class VatTuVaReopenKetNoiTest {
         assertFalse(bangDieuKhienChiDinh.getTxtStore().getText().equals("Cái"), "Ô Tên kho không được hiển thị nhầm đơn vị Cái");
 
         bangDieuKhienChiDinh.getTxtQty().setText("3");
-        bangDieuKhienChiDinh.confirmSupplyDraft(bangDieuKhienChiDinh.getAllSupplies().get(0), new BigDecimal("3"));
+        bangDieuKhienChiDinh.confirmKhamBenhChiDinhVatTuNhap(bangDieuKhienChiDinh.getAllSupplies().get(0), new BigDecimal("3"));
 
         assertEquals(1, bangDieuKhienChiDinh.getDraftSupplyItems().size());
         assertEquals("2,205", bangDieuKhienChiDinh.getLblTotalCostVal().getText());
@@ -228,7 +230,7 @@ class VatTuVaReopenKetNoiTest {
                         4, "Kho Vật Tư Y Tế", new BigDecimal("1000"), new BigDecimal("735"))));
         bangDieuKhienChiDinh.setOnSuppliesSavedCallback(bangDieuKhienThe::setSupplies);
 
-        bangDieuKhienChiDinh.confirmSupplyDraft(bangDieuKhienChiDinh.getAllSupplies().get(0), new BigDecimal("2"));
+        bangDieuKhienChiDinh.confirmKhamBenhChiDinhVatTuNhap(bangDieuKhienChiDinh.getAllSupplies().get(0), new BigDecimal("2"));
         bangDieuKhienChiDinh.executeSave();
 
         assertFalse(bangDieuKhienThe.isCancelled());

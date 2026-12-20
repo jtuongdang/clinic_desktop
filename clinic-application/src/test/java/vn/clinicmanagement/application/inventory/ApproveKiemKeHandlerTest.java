@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.inventory.dto.KiemKeDieuChinhDongDTO;
 
 import vn.clinicmanagement.application.inventory.approve.ApproveKiemKeBienNhan;
@@ -13,12 +15,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiKiemKe;
 import vn.clinicmanagement.domain.inventory.KiemKe;
 import vn.clinicmanagement.domain.inventory.KiemKeDem;
@@ -55,11 +57,11 @@ class ApproveKiemKeHandlerTest {
     private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     private static final PhanQuyenNguCanh QUAN_TRI_NGU_CANH =
-            new PhanQuyenNguCanh(MA_NGUOI_DUYET, 1, "ADMIN", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(MA_NGUOI_DUYET, 1, "ADMIN", MA_CO_SO, MA_KHOA, MA_PHIEN);
     private static final PhanQuyenNguCanh DUOC_SI_NGU_CANH =
-            new PhanQuyenNguCanh(MA_NGUOI_DUYET, 2, "PHARMACIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(MA_NGUOI_DUYET, 2, "PHARMACIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
     private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
-            new PhanQuyenNguCanh(MA_NGUOI_DUYET, 3, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(MA_NGUOI_DUYET, 3, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
     private final List<HeThongKiemToanNhapLieu> docLapCacKiemToan = new ArrayList<>();
     private final List<HeThongKiemToanNhapLieu> kiemToanTrongGiaoDich = new ArrayList<>();
@@ -120,14 +122,14 @@ class ApproveKiemKeHandlerTest {
         kiemKe.setCounts(new ArrayList<>(List.of(soLuong1, soLuong2)));
 
         IKhoRepository khoLuuTru = proxy(IKhoRepository.class, (method, args) -> switch (method) {
-            case "getStocktakeById" -> kiemKe != null && kiemKe.getId() == (int) args[0]
+            case "findPhieuKiemKeTheoId" -> kiemKe != null && kiemKe.getId() == (int) args[0]
                     ? Optional.of(kiemKe)
                     : Optional.empty();
-            case "saveStocktake" -> {
+            case "savePhieuKiemKe" -> {
                 daLuuKiemKe = (KiemKe) args[0];
                 yield daLuuKiemKe;
             }
-            case "getBatchById" -> Optional.ofNullable(cacLoThanhVien.get((int) args[0]));
+            case "findLoTheoId" -> Optional.ofNullable(cacLoThanhVien.get((int) args[0]));
             case "saveTonKho" -> {
                 TonKho t = (TonKho) args[0];
                 daLuuCacLo.add(t);
@@ -136,7 +138,7 @@ class ApproveKiemKeHandlerTest {
             default -> null;
         });
 
-        TransactionBoundary quanLyGiaoDich = new TransactionBoundary() {
+        ITransactionBoundary quanLyGiaoDich = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 giaoDichCacLanGoi.incrementAndGet();
@@ -144,27 +146,27 @@ class ApproveKiemKeHandlerTest {
             }
         };
 
-        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
+        IKiemToanWriteRepository kiemToan = new IKiemToanWriteRepository() {
             @Override
-            public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+            public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
                 kiemToanTrongGiaoDich.add(entry);
             }
 
             @Override
-            public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+            public void recordDocLap(HeThongKiemToanNhapLieu entry) {
                 docLapCacKiemToan.add(entry);
             }
 
             @Override
-            public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+            public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             }
 
             @Override
-            public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+            public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             }
         };
 
-        boXuLyThanhVien = new ApproveKiemKeHandler(khoLuuTru, quanLyGiaoDich, kiemToan);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new ApproveKiemKeHandler(khoLuuTru, quanLyGiaoDich, kiemToan));
     }
 
     @Test
@@ -301,7 +303,7 @@ class ApproveKiemKeHandlerTest {
         ApproveKiemKeCommand rongNguCanh =
                 new ApproveKiemKeCommand(MA_KIEM_KE, MA_NGUOI_DUYET, null, null);
         PhanQuyenNguCanh khongHopLeNguCanh =
-                new PhanQuyenNguCanh(0, 0, "", 0, 0, null);
+                PhanQuyenTestFixture.nguCanh(0, 0, "", 0, 0, null);
         ApproveKiemKeCommand khongHopLeLenh =
                 new ApproveKiemKeCommand(MA_KIEM_KE, MA_NGUOI_DUYET, khongHopLeNguCanh, null);
 

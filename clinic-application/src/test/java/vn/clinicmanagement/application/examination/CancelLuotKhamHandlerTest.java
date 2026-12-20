@@ -1,12 +1,14 @@
 package vn.clinicmanagement.application.examination;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.examination.cancel.CancelLuotKhamBienNhan;
@@ -16,7 +18,7 @@ import vn.clinicmanagement.application.examination.cancel.CancelLuotKhamHandler;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
@@ -58,14 +60,14 @@ class CancelLuotKhamHandlerTest {
     }
 
     @Test
-    void allowsDoctorAndAdminAndDeniesOtherRolesWithIndependentForbiddenAudit() {
-        for (String maVaiTro : new String[]{"DOCTOR", "ADMIN"}) {
+    void allowsReceptionistAndAdminAndDeniesOtherRolesWithIndependentForbiddenAudit() {
+        for (String maVaiTro : new String[]{"RECEPTIONIST", "ADMIN"}) {
             Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.CHO_KHAM);
             KetQua<CancelLuotKhamBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("Synthetic reason", maVaiTro));
             assertTrue(ketQua.isSuccess(), maVaiTro);
             assertEquals(TrangThaiLuotKham.DA_HUY, duLieuKiemThu.luotKhamThanhVien.getTrangThai());
         }
-        for (String maVaiTro : new String[]{"CASHIER", "LAB_TECH", "PHARMACIST"}) {
+        for (String maVaiTro : new String[]{"DOCTOR", "CASHIER", "LAB_TECH", "PHARMACIST"}) {
             Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.CHO_KHAM);
 
             KetQua<CancelLuotKhamBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("Synthetic reason", maVaiTro));
@@ -93,16 +95,12 @@ class CancelLuotKhamHandlerTest {
     }
 
     @Test
-    void allowsCancellingInProgressAndWaitingClsVisitsWhenPatientLeaves() {
-        for (TrangThaiLuotKham trangThai : new TrangThaiLuotKham[]{
-                TrangThaiLuotKham.CHO_KHAM, TrangThaiLuotKham.DANG_KHAM, TrangThaiLuotKham.CHO_CLS}) {
-            Fixture duLieuKiemThu = new Fixture(trangThai);
-
-            KetQua<CancelLuotKhamBienNhan> ketQua = duLieuKiemThu.handler().handle(duLieuKiemThu.command("Bệnh nhân bỏ về"));
-
-            assertTrue(ketQua.isSuccess(), trangThai.name());
-            assertEquals(TrangThaiLuotKham.DA_HUY, duLieuKiemThu.luotKhamThanhVien.getTrangThai());
-            assertSame(duLieuKiemThu.luotKhamThanhVien, duLieuKiemThu.daCapNhat);
+    void refusesCancellingInProgressOrWaitingClsVisits() {
+        for (TrangThaiLuotKham state : new TrangThaiLuotKham[]{TrangThaiLuotKham.DANG_KHAM, TrangThaiLuotKham.CHO_CLS}) {
+            Fixture f=new Fixture(state);
+            assertTrue(f.handler().handle(f.command("Người bệnh yêu cầu")).isFailure());
+            assertNull(f.daCapNhat);
+            assertEquals(state, f.luotKhamThanhVien.getTrangThai());
         }
     }
 
@@ -141,7 +139,7 @@ class CancelLuotKhamHandlerTest {
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        return PhanQuyenTestFixture.nguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
@@ -170,11 +168,17 @@ class CancelLuotKhamHandlerTest {
             cacLuotKhamThanhVien = (ILuotKhamRepository) Proxy.newProxyInstance(
                     ILuotKhamRepository.class.getClassLoader(), new Class<?>[]{ILuotKhamRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "getById" -> {
+                        case "findTheoId" -> {
                             khoLuuTruCacLanDoc++;
                             yield Optional.ofNullable(luotKhamThanhVien);
                         }
-                        case "update" -> {
+                        case "huyLuotChuaPhatSinh" -> {
+                            daCapNhat = luotKhamThanhVien;
+                            luotKhamThanhVien.setTrangThai(TrangThaiLuotKham.DA_HUY);
+                            quanLyGiaoDichThanhVien.thayDoiDaDuocChuanBi = true;
+                            yield true;
+                        }
+                        case "capNhat" -> {
                             daCapNhat = (LuotKham) args[0];
                             quanLyGiaoDichThanhVien.thayDoiDaDuocChuanBi = true;
                             yield null;
@@ -184,7 +188,7 @@ class CancelLuotKhamHandlerTest {
         }
 
         CancelLuotKhamHandler handler() {
-            return new CancelLuotKhamHandler(cacLuotKhamThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
+            return PhanQuyenTestFixture.gan(new CancelLuotKhamHandler(cacLuotKhamThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien));
         }
 
         CancelLuotKhamCommand command(String reason) {
@@ -196,7 +200,7 @@ class CancelLuotKhamHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements TransactionBoundary {
+    private static final class TransactionFixture implements ITransactionBoundary {
         boolean hienTaiThanhVien2;
         boolean thayDoiDaDuocChuanBi;
         int cacLanGoiThanhVien;
@@ -213,7 +217,7 @@ class CancelLuotKhamHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteConnection {
+    private static final class AuditFixture implements IKiemToanWriteRepository {
         private final TransactionFixture quanLyGiaoDichThanhVien;
         boolean inGiaoDich;
         int docLapCacLanGhi;
@@ -224,24 +228,24 @@ class CancelLuotKhamHandlerTest {
         }
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu auditEntry) {
             inGiaoDich = quanLyGiaoDichThanhVien.hienTaiThanhVien2;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu auditEntry) {
             docLapCacLanGhi++;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
     }

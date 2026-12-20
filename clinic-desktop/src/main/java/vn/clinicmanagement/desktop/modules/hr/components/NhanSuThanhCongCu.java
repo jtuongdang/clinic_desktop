@@ -6,9 +6,9 @@ import vn.clinicmanagement.desktop.modules.hr.dialogs.MaTranPhanQuyenVaiTroBieuM
 
 import vn.clinicmanagement.desktop.modules.hr.dialogs.DanhMucCaTrucBieuMau;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuLuongPort.PayrollPeriodOption;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLuongRepository.PayrollPeriodOption;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.ViewSection;
+import vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.ViewSection;
 import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
 
 import javax.swing.*;
@@ -18,7 +18,7 @@ import java.time.LocalDate;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.addMenuItem;
+import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.addMenuItem;
 
 /**
  * Thanh công cụ trên cùng của phân hệ Quản Lý Nhân Sự với 4 nhóm menu xổ xuống và bộ lọc nhanh.

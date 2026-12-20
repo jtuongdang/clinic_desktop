@@ -1,6 +1,6 @@
 package vn.clinicmanagement.domain.common.events;
 
-public class HoaDonDaTaoSuKien extends TruuTuongMienNghiepVuSuKien {
+public class HoaDonDaTaoSuKien extends SuKienMienNghiepVuCoSo {
     private final int maHoaDonThanhVien2;
     private final int maLuotKhamThanhVien;
     private final java.math.BigDecimal soTienTongThanhVien;

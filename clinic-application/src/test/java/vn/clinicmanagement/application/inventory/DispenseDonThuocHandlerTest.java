@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.inventory.dto.DaCapPhatMatHangPhanBoDTO;
 
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocBienNhan;
@@ -12,12 +14,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.LoaiXuatKho;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.inventory.FEFOPhanBoDichVu;
@@ -210,6 +212,7 @@ class DispenseDonThuocHandlerTest {
             Fixture duLieuKiemThu = new Fixture();
             DonThuoc donThuoc = new DonThuoc();
             donThuoc.setId(MA_DON_THUOC);
+            donThuoc.setMaCoSo(MA_CO_SO);
             donThuoc.setTrangThai(trangThai);
             duLieuKiemThu.donThuocThanhVien = donThuoc;
 
@@ -224,6 +227,22 @@ class DispenseDonThuocHandlerTest {
             assertEquals(0, duLieuKiemThu.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
             assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
         }
+    }
+
+    @Test
+    void adminCannotDispensePrescriptionFromAnotherFacility() {
+        Fixture fixture = new Fixture();
+        DonThuoc donThuoc = createApprovedPrescription(MA_DON_THUOC);
+        donThuoc.setMaCoSo(MA_CO_SO + 1);
+        fixture.donThuocThanhVien = donThuoc;
+
+        KetQua<DispenseDonThuocBienNhan> result = fixture.handler().handle(new DispenseDonThuocCommand(
+                MA_DON_THUOC, MA_DUOC_SI, MA_KHO, context("ADMIN"), actor("ADMIN")));
+
+        assertFalse(result.isSuccess());
+        assertEquals("AUTH_ACCESS_DENIED", result.getError().orElseThrow().ma());
+        assertEquals(0, fixture.quanLyGiaoDichThanhVien.cacLanGoiThanhVien);
+        assertTrue(fixture.kiemToanThanhVien.docLapCacBanGhi.size() > 0);
     }
 
     @Test
@@ -358,7 +377,7 @@ class DispenseDonThuocHandlerTest {
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        return PhanQuyenTestFixture.nguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
@@ -368,6 +387,7 @@ class DispenseDonThuocHandlerTest {
     private static DonThuoc createApprovedPrescription(int id) {
         DonThuoc donThuoc = new DonThuoc();
         donThuoc.setId(id);
+        donThuoc.setMaCoSo(MA_CO_SO);
         donThuoc.setTrangThai(TrangThaiDonThuoc.DA_DUYET);
         return donThuoc;
     }
@@ -405,12 +425,16 @@ class DispenseDonThuocHandlerTest {
         final List<TonKho> cacTonKhoDaLuu = new ArrayList<>();
         PhieuXuatKho daLuuPhieuXuatKho;
 
+        Fixture() {
+            khoThanhVien2.setMaCoSo(MA_CO_SO);
+        }
+
         final IDonThuocRepository donThuocKhoLuuTruThanhVien2 = (IDonThuocRepository) Proxy.newProxyInstance(
                 IDonThuocRepository.class.getClassLoader(),
                 new Class<?>[]{IDonThuocRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getById" -> Optional.ofNullable(donThuocThanhVien);
-                    case "update" -> {
+                    case "findTheoId" -> Optional.ofNullable(donThuocThanhVien);
+                    case "capNhat" -> {
                         daCapNhatDonThuoc = (DonThuoc) args[0];
                         yield null;
                     }
@@ -421,8 +445,8 @@ class DispenseDonThuocHandlerTest {
                 IKhoRepository.class.getClassLoader(),
                 new Class<?>[]{IKhoRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getKhoById" -> Optional.ofNullable(khoThanhVien2);
-                    case "getAvailableBatches" -> cacLoTheoPhanTu.getOrDefault((Integer) args[1], List.of());
+                    case "findKhoTheoId" -> Optional.ofNullable(khoThanhVien2);
+                    case "getDanhSachLoConTon" -> cacLoTheoPhanTu.getOrDefault((Integer) args[1], List.of());
                     case "saveTonKho" -> {
                         TonKho tk = (TonKho) args[0];
                         cacTonKhoDaLuu.add(tk);
@@ -440,11 +464,11 @@ class DispenseDonThuocHandlerTest {
                 });
 
         DispenseDonThuocHandler handler() {
-            return new DispenseDonThuocHandler(donThuocKhoLuuTruThanhVien2, tonKhoKhoLuuTruThanhVien2, fefoDichVuThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
+            return PhanQuyenTestFixture.gan(new DispenseDonThuocHandler(donThuocKhoLuuTruThanhVien2, tonKhoKhoLuuTruThanhVien2, fefoDichVuThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien));
         }
     }
 
-    private static final class TransactionFixture implements TransactionBoundary {
+    private static final class TransactionFixture implements ITransactionBoundary {
         int cacLanGoiThanhVien;
 
         @Override
@@ -454,26 +478,26 @@ class DispenseDonThuocHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteConnection {
+    private static final class AuditFixture implements IKiemToanWriteRepository {
         final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             docLapCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
     }

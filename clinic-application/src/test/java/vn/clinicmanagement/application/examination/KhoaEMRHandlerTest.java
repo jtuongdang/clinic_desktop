@@ -1,12 +1,14 @@
 package vn.clinicmanagement.application.examination;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.examination.lock.KhoaEMRBienNhan;
@@ -16,7 +18,7 @@ import vn.clinicmanagement.application.examination.lock.KhoaEMRHandler;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
@@ -142,7 +144,7 @@ class KhoaEMRHandlerTest {
     @Test
     void deniesDoctorWithoutValidSessionContext() {
         Fixture duLieuKiemThu = new Fixture(TrangThaiLuotKham.HOAN_THANH);
-        PhanQuyenNguCanh khongHopLeNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh khongHopLeNguCanh = PhanQuyenTestFixture.nguCanh(
                 MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "DOCTOR", MA_CO_SO, MA_KHOA, null);
         KhoaEMRCommand lenh = new KhoaEMRCommand(
                 MA_LUOT_KHAM, MA_BAC_SI, CHU_KY, khongHopLeNguCanh, actor("DOCTOR"));
@@ -173,7 +175,7 @@ class KhoaEMRHandlerTest {
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
+        return PhanQuyenTestFixture.nguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
@@ -202,11 +204,11 @@ class KhoaEMRHandlerTest {
             cacLuotKhamThanhVien = (ILuotKhamRepository) Proxy.newProxyInstance(
                     ILuotKhamRepository.class.getClassLoader(), new Class<?>[]{ILuotKhamRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "getById" -> {
+                        case "findTheoId" -> {
                             khoLuuTruCacLanDoc++;
                             yield Optional.ofNullable(luotKhamThanhVien);
                         }
-                        case "update" -> {
+                        case "capNhat" -> {
                             daCapNhat = (LuotKham) args[0];
                             yield null;
                         }
@@ -215,7 +217,7 @@ class KhoaEMRHandlerTest {
         }
 
         KhoaEMRHandler handler() {
-            return new KhoaEMRHandler(cacLuotKhamThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
+            return PhanQuyenTestFixture.gan(new KhoaEMRHandler(cacLuotKhamThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien));
         }
 
         KhoaEMRCommand command(String roleCode, String signature) {
@@ -224,7 +226,7 @@ class KhoaEMRHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements TransactionBoundary {
+    private static final class TransactionFixture implements ITransactionBoundary {
         boolean hienTaiThanhVien2;
         int cacLanGoiThanhVien;
 
@@ -240,7 +242,7 @@ class KhoaEMRHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteConnection {
+    private static final class AuditFixture implements IKiemToanWriteRepository {
         private final TransactionFixture quanLyGiaoDichThanhVien;
         boolean inGiaoDich;
         int docLapCacLanGhi;
@@ -251,24 +253,24 @@ class KhoaEMRHandlerTest {
         }
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu auditEntry) {
             inGiaoDich = quanLyGiaoDichThanhVien.hienTaiThanhVien2;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu auditEntry) {
             docLapCacLanGhi++;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
     }

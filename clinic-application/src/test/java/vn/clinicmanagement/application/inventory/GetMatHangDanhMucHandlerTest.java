@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.inventory.dto.MatHangTongHopDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
@@ -7,7 +9,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.inventory.get.GetMatHangDanhMucHandler;
@@ -102,7 +104,7 @@ class GetMatHangDanhMucHandlerTest {
     }
 
     private static PhanQuyenNguCanh context(String role) {
-        return new PhanQuyenNguCanh(17, 4, role, 3, 8, MA_PHIEN);
+        return PhanQuyenTestFixture.nguCanh(17, 4, role, 3, 8, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String role) {
@@ -122,7 +124,7 @@ class GetMatHangDanhMucHandlerTest {
             tonKhoThanhVien = (IKhoRepository) Proxy.newProxyInstance(
                     IKhoRepository.class.getClassLoader(), new Class<?>[]{IKhoRepository.class},
                     (proxy, method, args) -> {
-                        if ("searchItems".equals(method.getName())) {
+                        if ("findMatHang".equals(method.getName())) {
                             timKiemCacLanGoi++;
                             tuKhoaThanhVien = (String) args[0];
                             hoatDongDuyNhat = (Boolean) args[1];
@@ -133,7 +135,7 @@ class GetMatHangDanhMucHandlerTest {
         }
 
         GetMatHangDanhMucHandler handler() {
-            return new GetMatHangDanhMucHandler(tonKhoThanhVien, kiemToanThanhVien);
+            return PhanQuyenTestFixture.gan(new GetMatHangDanhMucHandler(tonKhoThanhVien, kiemToanThanhVien));
         }
 
         GetMatHangDanhMucQuery query(String role) {
@@ -141,28 +143,28 @@ class GetMatHangDanhMucHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteConnection {
+    private static final class AuditFixture implements IKiemToanWriteRepository {
         int docLapCacLanGhi;
         HeThongKiemToanNhapLieu banGhiThanhVien2;
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu auditEntry) {
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu auditEntry) {
             docLapCacLanGhi++;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
     }

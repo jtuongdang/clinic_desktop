@@ -1,11 +1,14 @@
 package vn.clinicmanagement.application.attendance.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.attendance.dto.ChamCongRecordDTO;
-import vn.clinicmanagement.application.attendance.ports.ChamCongRepository;
+import vn.clinicmanagement.domain.attendance.repository.IChamCongRepository;
 import vn.clinicmanagement.application.attendance.dto.ChamCongTongHopDTO;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.attendance.CaTruc;
 import vn.clinicmanagement.domain.attendance.ChamCong;
@@ -28,15 +31,11 @@ import java.util.stream.Collectors;
 /**
  * Xử lý truy vấn tổng hợp và chi tiết chấm công của nhân viên theo khoảng thời gian hoặc kỳ làm việc.
  */
-public final class GetChamCongTheoKyHandler implements QueryHandler<GetChamCongTheoKyQuery, ChamCongTongHopDTO> {
+public final class GetChamCongTheoKyHandler extends BoXuLyCoPhanQuyen implements IQueryHandler<GetChamCongTheoKyQuery, ChamCongTongHopDTO> {
 
-    private static final Set<String> CAC_VAI_TRO_QUAN_LY_DUOC_PHEP = Set.of(
-            "ADMIN", "HR_ADMIN", "MANAGER", "ACCOUNTANT", "DIRECTOR"
-    );
+    private final IChamCongRepository khoLuuTruThanhVien;
 
-    private final ChamCongRepository khoLuuTruThanhVien;
-
-    public GetChamCongTheoKyHandler(ChamCongRepository repository) {
+    public GetChamCongTheoKyHandler(IChamCongRepository repository) {
         this.khoLuuTruThanhVien = Objects.requireNonNull(repository, "repository");
     }
 
@@ -52,11 +51,14 @@ public final class GetChamCongTheoKyHandler implements QueryHandler<GetChamCongT
 
         // 1. Phân quyền: Nhân viên được xem chấm công của chính mình, quản lý được xem toàn bộ
         PhanQuyenNguCanh auth = query.nguCanhPhanQuyen();
+        if (!phienHopLe(auth)) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Phiên làm việc không hợp lệ.");
+        }
         if (auth != null) {
             boolean laBanThan = auth.idNhanVien() == query.idNhanVien();
-            boolean laBoQuanLy = auth.maVaiTro() != null
-                    && CAC_VAI_TRO_QUAN_LY_DUOC_PHEP.contains(auth.maVaiTro().trim().toUpperCase(Locale.ROOT));
-            if (!laBanThan && !laBoQuanLy) {
+            boolean coQuyenCaNhan = laBanThan && phamViDuLieu(auth, "NHAN_SU", HanhDongQuyen.XEM_DU_LIEU_CA_NHAN).isPresent();
+            boolean coQuyenQuanLy = phamViDuLieu(auth, "NHAN_SU", HanhDongQuyen.QUAN_LY_CHAM_CONG).isPresent();
+            if (!coQuyenCaNhan && !coQuyenQuanLy) {
                 return KetQua.failure("AUTHORIZATION_DENIED", "Không có quyền tra cứu chấm công của nhân viên khác.");
             }
         }
@@ -69,14 +71,15 @@ public final class GetChamCongTheoKyHandler implements QueryHandler<GetChamCongT
         }
 
         // 3. Tải danh sách lịch làm việc và danh sách chấm công
-        List<LichLamViec> cacLichLamViec = khoLuuTruThanhVien.layLichLamViecCuaNhanVienTheoKhoangNgay(query.idNhanVien(), tuNgay, denNgay);
-        List<ChamCong> cacLuotChamCong = khoLuuTruThanhVien.layChamCongCuaNhanVienTheoKhoangNgay(query.idNhanVien(), tuNgay, denNgay);
+        List<LichLamViec> cacLichLamViec = khoLuuTruThanhVien.getLichLamViecCuaNhanVienTheoKhoangNgay(query.idNhanVien(), tuNgay, denNgay);
+        List<ChamCong> cacLuotChamCong = khoLuuTruThanhVien.getChamCongCuaNhanVienTheoKhoangNgay(query.idNhanVien(), tuNgay, denNgay);
 
         Map<Integer, LichLamViec> anhXaLichLamViec = cacLichLamViec.stream()
-                .filter(s -> s.getId() != null)
+                .filter(s -> s.getId() != null && !s.isDeleted()
+                        && s.getMaCoSo() == auth.idCoSo() && s.getMaNhanVien() == query.idNhanVien())
                 .collect(Collectors.toMap(LichLamViec::getId, Function.identity(), (a, b) -> a));
 
-        int tongDaXepLichCacCaTruc = cacLichLamViec.size();
+        int tongDaXepLichCacCaTruc = anhXaLichLamViec.size();
         int cacCaDaChamCong = 0;
         BigDecimal soGioTongLamViec = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal tongSoGioDiMuon = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
@@ -87,6 +90,9 @@ public final class GetChamCongTheoKyHandler implements QueryHandler<GetChamCongT
         List<ChamCongRecordDTO> cacBanGhi = new ArrayList<>();
 
         for (ChamCong att : cacLuotChamCong) {
+            if (att == null || att.isDeleted()) continue;
+            LichLamViec sch = anhXaLichLamViec.get(att.getMaLichLamViec());
+            if (sch == null) continue;
             if (att.getThoiGianCheckIn() != null) {
                 cacCaDaChamCong++;
             }
@@ -105,11 +111,6 @@ public final class GetChamCongTheoKyHandler implements QueryHandler<GetChamCongT
                 soLuongSomRoi++;
             }
 
-            LichLamViec sch = anhXaLichLamViec.get(att.getMaLichLamViec());
-            if (sch == null) {
-                sch = khoLuuTruThanhVien.layLichLamViecTheoMa(att.getMaLichLamViec()).orElse(null);
-            }
-
             int maCaTruc = 0;
             String tenCaTruc = "";
             LocalDate ngayLamViec = null;
@@ -117,7 +118,7 @@ public final class GetChamCongTheoKyHandler implements QueryHandler<GetChamCongT
             if (sch != null) {
                 maCaTruc = sch.getMaCaTruc();
                 ngayLamViec = sch.getNgayLamViec();
-                Optional<CaTruc> caTrucTuyChon = khoLuuTruThanhVien.layCaTrucTheoMa(sch.getMaCaTruc());
+                Optional<CaTruc> caTrucTuyChon = khoLuuTruThanhVien.getCaTrucTheoMa(sch.getMaCaTruc());
                 if (caTrucTuyChon.isPresent()) {
                     tenCaTruc = caTrucTuyChon.get().getTenCa();
                 }

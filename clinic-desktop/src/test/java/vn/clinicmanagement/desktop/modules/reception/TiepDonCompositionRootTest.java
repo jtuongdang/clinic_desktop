@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.reception;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
@@ -11,11 +11,11 @@ import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuer
 import vn.clinicmanagement.application.reception.get.GetTiepDonHangDoiQuery;
 import vn.clinicmanagement.application.reception.search.SearchBenhNhanQuery;
 import vn.clinicmanagement.domain.facility.PhongKham;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -35,11 +35,11 @@ class TiepDonCompositionRootTest {
     void constructsAllHandlersWithSharedInfrastructure() {
         JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
         JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(giaoDich);
-        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(nguonKetNoi, () -> {
+        KiemToanWriteRepository kiemToan = new KiemToanWriteRepository(nguonKetNoi, () -> {
             throw new UnsupportedOperationException("Synthetic in-memory test; clinicDb connection forbidden");
         });
 
-        HoatDongPhienConnection congPhien = sessionId -> Optional.empty();
+        ITraCuuPhienHoatDong congPhien = sessionId -> Optional.empty();
         NhanVienRepository cacNhanVien = new NhanVienRepository(nguonKetNoi);
         HeThongRepository heThong = new HeThongRepository(nguonKetNoi);
         PhanQuyenDichVu authz = new PhanQuyenDichVu(congPhien, cacNhanVien, heThong);
@@ -84,7 +84,7 @@ class TiepDonCompositionRootTest {
 
     @Test
     void factoryMethodsAssembleAllHandlers() {
-        HoatDongPhienConnection congPhien = sessionId -> Optional.empty();
+        ITraCuuPhienHoatDong congPhien = sessionId -> Optional.empty();
         TiepDonCompositionRoot goc = new TiepDonCompositionRoot(congPhien);
 
         assertNotNull(goc.registerPatientHandler());
@@ -97,12 +97,12 @@ class TiepDonCompositionRootTest {
     void handlersEnforceDefaultDenyAuthorizationWithoutSession() {
         JdbcGiaoDichQuanLy giaoDich = new JdbcGiaoDichQuanLy();
         JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(giaoDich);
-        JdbcKiemToanRepository kiemToan = new JdbcKiemToanRepository(nguonKetNoi, () -> {
+        KiemToanWriteRepository kiemToan = new KiemToanWriteRepository(nguonKetNoi, () -> {
             throw new UnsupportedOperationException("Synthetic in-memory test; clinicDb connection forbidden");
         });
 
         // Cổng phiên mặc định từ chối (không tìm thấy phiên đang hoạt động).
-        HoatDongPhienConnection congPhien = sessionId -> Optional.empty();
+        ITraCuuPhienHoatDong congPhien = sessionId -> Optional.empty();
         NhanVienRepository cacNhanVien = new NhanVienRepository(nguonKetNoi);
         HeThongRepository heThong = new HeThongRepository(nguonKetNoi);
         PhanQuyenDichVu authz = new PhanQuyenDichVu(congPhien, cacNhanVien, heThong);

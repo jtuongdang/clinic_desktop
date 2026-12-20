@@ -2,14 +2,14 @@ package vn.clinicmanagement.desktop.core.session;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice;
@@ -188,18 +188,18 @@ class PhienVongDoiDichVuTest {
         start();
         java.util.UUID maHoatDong = java.util.UUID.fromString(phienThanhVien.getSessionId());
 
-        var anhChup = vongDoiThanhVien.findActiveSession(maHoatDong).orElseThrow();
+        var anhChup = vongDoiThanhVien.findPhienDangHoatDong(maHoatDong).orElseThrow();
 
-        assertEquals(maHoatDong, anhChup.sessionId());
-        assertEquals(701, anhChup.employeeId());
-        assertEquals(42, anhChup.roleId());
-        assertEquals("DOCTOR", anhChup.roleCode());
-        assertEquals(11, anhChup.facilityId());
-        assertEquals(21, anhChup.departmentId());
-        assertTrue(anhChup.active());
-        assertTrue(anhChup.unlocked());
-        assertTrue(anhChup.notExpired());
-        assertTrue(vongDoiThanhVien.findActiveSession(java.util.UUID.randomUUID()).isEmpty());
+        assertEquals(maHoatDong, anhChup.idPhien());
+        assertEquals(701, anhChup.idNhanVien());
+        assertEquals(42, anhChup.idVaiTro());
+        assertEquals("DOCTOR", anhChup.maVaiTro());
+        assertEquals(11, anhChup.idCoSo());
+        assertEquals(21, anhChup.idKhoa());
+        assertTrue(anhChup.dangHoatDong());
+        assertTrue(anhChup.daMoKhoa());
+        assertTrue(anhChup.chuaHetHan());
+        assertTrue(vongDoiThanhVien.findPhienDangHoatDong(java.util.UUID.randomUUID()).isEmpty());
     }
 
     @Test void activeSessionPortReportsLockedAndExpiredSessionsAsInactive() {
@@ -207,13 +207,13 @@ class PhienVongDoiDichVuTest {
         java.util.UUID maHoatDong = java.util.UUID.fromString(phienThanhVien.getSessionId());
         dongHoThanhVien.advance(Duration.ofMinutes(15));
 
-        HoatDongPhienConnection.ActiveSession daKhoa = vongDoiThanhVien.findActiveSession(maHoatDong).orElseThrow();
+        ITraCuuPhienHoatDong.ActiveSession daKhoa = vongDoiThanhVien.findPhienDangHoatDong(maHoatDong).orElseThrow();
         assertFalse(daKhoa.dangHoatDong());
         assertFalse(daKhoa.daMoKhoa());
         assertTrue(daKhoa.chuaHetHan());
 
         dongHoThanhVien.advance(Duration.ofHours(12).minusMinutes(15));
-        HoatDongPhienConnection.ActiveSession expired = vongDoiThanhVien.findActiveSession(maHoatDong).orElseThrow();
+        ITraCuuPhienHoatDong.ActiveSession expired = vongDoiThanhVien.findPhienDangHoatDong(maHoatDong).orElseThrow();
         assertFalse(expired.dangHoatDong());
         assertFalse(expired.daMoKhoa());
         assertFalse(expired.chuaHetHan());
@@ -256,14 +256,14 @@ class PhienVongDoiDichVuTest {
         AtomicBoolean kiemToanChayTrenEdt = new AtomicBoolean(true);
         AtomicReference<HeThongKiemToanNhapLieu> daGiuBanGhi = new AtomicReference<>();
 
-        KiemToanWriteConnection congKiemToanChan = new KiemToanWriteConnection() {
+        IKiemToanWriteRepository congKiemToanChan = new IKiemToanWriteRepository() {
             @Override
-            public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+            public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
                 throw new AssertionError("Session transitions must use appendIndependently");
             }
 
             @Override
-            public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+            public void recordDocLap(HeThongKiemToanNhapLieu entry) {
                 kiemToanChayTrenEdt.set(SwingUtilities.isEventDispatchThread());
                 try {
                     choPhepKiemToanToTiepTuc.await(2, TimeUnit.SECONDS);
@@ -274,11 +274,11 @@ class PhienVongDoiDichVuTest {
                 kiemToanDaHoanTat.countDown();
             }
 
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
                 throw new AssertionError("Session transitions must not write medical-record audit events");
             }
 
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
                 throw new AssertionError("Session transitions must not write medical-record audit events");
             }
         };
@@ -413,7 +413,7 @@ class PhienVongDoiDichVuTest {
         CountDownLatch kiemToanDaBatDau = new CountDownLatch(1);
         CountDownLatch hoanTatKiemToan = new CountDownLatch(1);
         AuditRecorder biChan = new AuditRecorder() {
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {
                 if (entry.maHanhDong() != KiemToanHanhDongMa.AUTH_REAUTH_SUCCESS) return;
                 kiemToanDaBatDau.countDown();
                 try { assertTrue(hoanTatKiemToan.await(2, TimeUnit.SECONDS)); }
@@ -452,7 +452,7 @@ class PhienVongDoiDichVuTest {
     @Test void reauthenticationAuditCannotCarryIdleUnlockAcrossAbsoluteBoundary() {
         var vuotQua = new PhienVongDoiDichVu(phienThanhVien,
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), dongHoThanhVien, new AuditRecorder() {
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {
                 if (entry.maHanhDong() == KiemToanHanhDongMa.AUTH_REAUTH_SUCCESS) dongHoThanhVien.advance(Duration.ofSeconds(1));
             }
         }, Runnable::run);
@@ -480,26 +480,26 @@ class PhienVongDoiDichVuTest {
         return new DaXacThucNguoiDung(id, "synthetic." + id, "Nhân viên mẫu", roles, scopes);
     }
 
-    private static class AuditRecorder implements KiemToanWriteConnection {
+    private static class AuditRecorder implements IKiemToanWriteRepository {
         private final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
         private RuntimeException thatBaiThanhVien;
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             throw new AssertionError("Session transitions must use appendIndependently");
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             docLapCacBanGhi.add(entry);
         }
 
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             throw new AssertionError("Session transitions must not write medical-record audit events");
         }
 
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             throw new AssertionError("Session transitions must not write medical-record audit events");
         }
     }

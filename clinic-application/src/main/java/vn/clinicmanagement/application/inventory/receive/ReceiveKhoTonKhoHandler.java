@@ -1,17 +1,19 @@
 package vn.clinicmanagement.application.inventory.receive;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiPhieuNhap;
 import vn.clinicmanagement.domain.inventory.ChiTietNhapKho;
 import vn.clinicmanagement.domain.inventory.Kho;
@@ -29,17 +31,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class ReceiveKhoTonKhoHandler
-        implements CommandHandler<ReceiveKhoTonKhoCommand, ReceiveKhoTonKhoBienNhan> {
+public final class ReceiveKhoTonKhoHandler extends BoXuLyCoPhanQuyen
+        implements ICommandHandler<ReceiveKhoTonKhoCommand, ReceiveKhoTonKhoBienNhan> {
 
     private final IKhoRepository tonKhoKhoLuuTruThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
     public ReceiveKhoTonKhoHandler(
             IKhoRepository inventoryRepository,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection audit) {
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository audit) {
         this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
         this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
@@ -56,14 +58,25 @@ public final class ReceiveKhoTonKhoHandler
             return deny(command, KiemToanLyDoMa.AUTH_FORBIDDEN);
         }
 
-        Optional<Kho> kho2 = tonKhoKhoLuuTruThanhVien.getKhoById(command.idKho());
+        Optional<Kho> kho2 = tonKhoKhoLuuTruThanhVien.findKhoTheoId(command.idKho());
         if (kho2.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy kho hàng.");
         }
 
+        if (phamViDuLieu(command.nguCanhPhanQuyen(), "KHO", HanhDongQuyen.NHAN_KHO)
+                .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHOA_PHONG::equals).isEmpty()
+                && !isWarehouseInScope(command.nguCanhPhanQuyen(), tonKhoKhoLuuTruThanhVien, command.idKho(), "KHO", HanhDongQuyen.NHAN_KHO)) {
+            return deny(command, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        }
         KetQua<ReceiveKhoTonKhoBienNhan> ketQuaGiaoDich;
         try {
             ketQuaGiaoDich = quanLyGiaoDichThanhVien.inTransaction(() -> {
+                if (!isAuthorized(command.nguCanhPhanQuyen())) return deny(command, KiemToanLyDoMa.AUTH_FORBIDDEN);
+                if (phamViDuLieu(command.nguCanhPhanQuyen(), "KHO", HanhDongQuyen.NHAN_KHO)
+                        .filter(scope -> scope != vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHOA_PHONG).isPresent()
+                        && !isWarehouseInScope(command.nguCanhPhanQuyen(), tonKhoKhoLuuTruThanhVien,
+                                command.idKho(), "KHO", HanhDongQuyen.NHAN_KHO))
+                    return deny(command, KiemToanLyDoMa.SCOPE_MISMATCH);
                 List<ChiTietNhapKho> chiTiets = new ArrayList<>();
                 BigDecimal tongTien = BigDecimal.ZERO;
 
@@ -183,12 +196,8 @@ public final class ReceiveKhoTonKhoHandler
         return null;
     }
 
-    private static boolean isAuthorized(PhanQuyenNguCanh context) {
-        if (context == null || context.maVaiTro() == null) {
-            return false;
-        }
-        String vaiTro = context.maVaiTro().trim();
-        return "PHARMACIST".equalsIgnoreCase(vaiTro) || "ADMIN".equalsIgnoreCase(vaiTro);
+    private boolean isAuthorized(PhanQuyenNguCanh context) {
+        return phamViDuLieu(context, "KHO", HanhDongQuyen.NHAN_KHO).isPresent();
     }
 
     private KetQua<ReceiveKhoTonKhoBienNhan> deny(
@@ -217,7 +226,7 @@ public final class ReceiveKhoTonKhoHandler
                 : (nguCanh != null && nguCanh.idPhien() != null ? nguCanh.idPhien() : UUID.randomUUID());
 
         try {
-            kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+            kiemToanThanhVien.recordDocLap(new HeThongKiemToanNhapLieu(
                     nguoiThucHienMaNhanVien,
                     maVaiTro,
                     maVaiTro2,
@@ -238,7 +247,7 @@ public final class ReceiveKhoTonKhoHandler
     }
 
     private void logSuccessAudit(ReceiveKhoTonKhoCommand command, int receiptId) {
-        HandlerKiemToanHoTro.appendIndependent(kiemToanThanhVien, command.nguCanhPhanQuyen(), command.nguCanhTacNhanKiemToan(),
+        GhiNhatKyKiemToan.appendIndependent(kiemToanThanhVien, command.nguCanhPhanQuyen(), command.nguCanhTacNhanKiemToan(),
                 KiemToanHanhDongMa.INV_RECEIPT_CREATED, KiemToanTaiNguyenLoai.INVENTORY_RECEIPT,
                 receiptId > 0 ? receiptId : 1, KiemToanKetQua.SUCCESS, null);
     }

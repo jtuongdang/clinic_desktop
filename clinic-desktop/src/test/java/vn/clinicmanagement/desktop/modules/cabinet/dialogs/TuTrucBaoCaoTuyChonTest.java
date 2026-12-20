@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.cabinet.dialogs;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.TonTheoLo;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.TonTheoLo;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

@@ -1,11 +1,16 @@
 package vn.clinicmanagement.desktop.modules.billing;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
+import vn.clinicmanagement.application.billing.interfaces.IThongTinVienPhiTheoLuotKhamRepository;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiRepository;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -44,6 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * HD26-0002, HD26-0003, HD26-0004.
  * 100% in-memory, tuân thủ Hợp đồng Cách ly 18847587.
  */
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class VienPhiHoaDonManHinhKetNoiTest {
 
     private VienPhiCompositionRoot.InMemoryInvoiceRepository hoaDonKhoLuuTruThanhVien;
@@ -58,10 +64,10 @@ class VienPhiHoaDonManHinhKetNoiTest {
         luotKhamKhoLuuTruThanhVien = new VienPhiCompositionRoot.InMemoryVisitRepository();
         congKiemToanThanhVien = new RecordingAuditPort();
 
-        CreateHoaDonHandler taoHoaDon = new CreateHoaDonHandler(hoaDonKhoLuuTruThanhVien, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien);
-        GetHoaDonTheoLuotKhamHandler layHoaDonTheoLuotKham = new GetHoaDonTheoLuotKhamHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
-        RecordThanhToanHandler banGhiThanhToan = new RecordThanhToanHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
-        GetBenhNhanCongNoHandler benhNhanCongNo = new GetBenhNhanCongNoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
+        CreateHoaDonHandler taoHoaDon = PhanQuyenDesktopFixture.gan(new CreateHoaDonHandler(hoaDonKhoLuuTruThanhVien, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien));
+        GetHoaDonTheoLuotKhamHandler layHoaDonTheoLuotKham = PhanQuyenDesktopFixture.gan(new GetHoaDonTheoLuotKhamHandler(hoaDonKhoLuuTruThanhVien, new VienPhiCompositionRoot.InMemoryVisitRepository(), congKiemToanThanhVien));
+        RecordThanhToanHandler banGhiThanhToan = PhanQuyenDesktopFixture.gan(new RecordThanhToanHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien));
+        GetBenhNhanCongNoHandler benhNhanCongNo = PhanQuyenDesktopFixture.gan(new GetBenhNhanCongNoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien));
 
         cacDichVuThanhVien = new VienPhiCompositionRoot.Services(taoHoaDon, layHoaDonTheoLuotKham, banGhiThanhToan, benhNhanCongNo);
     }
@@ -69,6 +75,81 @@ class VienPhiHoaDonManHinhKetNoiTest {
     @AfterEach
     void tearDown() {
         NguoiDungPhien.getInstance().clearSession();
+    }
+
+    @Test
+    void loadsCompleteInvoicesInBoundedGroupsWithoutSingleInvoiceReads() throws Exception {
+        var groups = new java.util.concurrent.CopyOnWriteArrayList<Integer>();
+        var reader = new IThongTinVienPhiTheoLuotKhamRepository() {
+            public java.util.Optional<ThongTin> getHoaDonTheoLuotKham(int id, int facility) {
+                throw new AssertionError("Unexpected single metadata read");
+            }
+            public java.util.Optional<List<HoaDonDaTai>> taiNhieuHoaDon(List<Integer> ids, int facility,
+                                                                        Integer department, Integer doctor) {
+                groups.add(ids.size());
+                return java.util.Optional.of(ids.stream().map(id -> {
+                    var invoice = new HoaDon(); invoice.setId(id); invoice.setSoHoaDon("BATCH-" + id);
+                    invoice.setMaLuotKham(id); invoice.setMaBenhNhan(id); invoice.setMaCoSo(facility);
+                    invoice.setNgayLap(LocalDateTime.now()); invoice.setTongTien(BigDecimal.TEN);
+                    invoice.setSoTienBenhNhanChiTra(BigDecimal.TEN); invoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+                    var line = new ChiTietHoaDon(); line.setId(id); line.setSoLuong(BigDecimal.ONE);
+                    line.setDonGia(BigDecimal.TEN); line.setMoTa("Khám bệnh"); invoice.addChiTiet(line);
+                    var info = new ThongTin("BN" + id, "Bệnh nhân " + id, LocalDate.of(1990, 1, 1),
+                            "M", "", "", "Khoa Khám", "Phòng 1", "THU_PHI", "DANG_KHAM",
+                            LocalDateTime.now(), null, java.util.Map.of());
+                    return new HoaDonDaTai(vn.clinicmanagement.application.billing.dto.AnhXaHoaDonDTO.chuyen(
+                            invoice, List.of(), List.of()), info);
+                }).toList());
+            }
+        };
+        var panel = new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(() -> {
+            panel[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien.withScreenRead(reader));
+            panel[0].setVisitIds(java.util.stream.IntStream.rangeClosed(1, 130).boxed().toList());
+        });
+        waitForSwingWorkers(panel[0], 5000);
+        runOnEdtAndWait(() -> {
+            assertEquals(List.of(25, 100, 5), groups);
+            assertEquals(130, panel[0].getInvoiceTableModel().getRowCount());
+            assertEquals(1, panel[0].getDetailTableModel().getRowCount());
+            assertEquals(BigDecimal.TEN, panel[0].getDisplayedInvoices().get(0).soTienConLai());
+        });
+    }
+
+    @Test
+    void displaysTheFirstInvoiceWhileLaterInvoicesAreStillLoading() throws Exception {
+        for(int id:List.of(1,2)) {
+            var invoice=new HoaDon();invoice.setId(id);invoice.setSoHoaDon("LOAD-"+id);
+            invoice.setMaLuotKham(id);invoice.setMaBenhNhan(id);invoice.setMaCoSo(1);
+            invoice.setTongTien(BigDecimal.TEN);invoice.setSoTienBenhNhanChiTra(BigDecimal.TEN);
+            invoice.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
+            hoaDonKhoLuuTruThanhVien.luu(invoice);
+        }
+        var waiting=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var slow=(vn.clinicmanagement.domain.repositories.IHoaDonRepository)java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),new Class[]{vn.clinicmanagement.domain.repositories.IHoaDonRepository.class},(proxy,method,args)->{
+                    if(method.getName().equals("getHoaDonTheoLuotKham") && java.util.Objects.equals(args[0],2)) {
+                        waiting.countDown();
+                        if(!release.await(5,java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("Test timed out");
+                    }
+                    return method.invoke(hoaDonKhoLuuTruThanhVien,args);
+                });
+        var handler=PhanQuyenDesktopFixture.gan(new GetHoaDonTheoLuotKhamHandler(slow,luotKhamKhoLuuTruThanhVien,congKiemToanThanhVien));
+        var services=new VienPhiCompositionRoot.Services(cacDichVuThanhVien.createInvoice(),handler,
+                cacDichVuThanhVien.recordPayment(),cacDichVuThanhVien.patientDebt());
+        var panel=new DanhSachVienPhiManHinh[1];
+        runOnEdtAndWait(()->{panel[0]=new DanhSachVienPhiManHinh(services);panel[0].setVisitIds(List.of(1,2));});
+        try {
+            assertTrue(waiting.await(2,java.util.concurrent.TimeUnit.SECONDS));
+            for(int i=0;i<50 && panel[0].getDisplayedInvoices().isEmpty();i++){Thread.sleep(20);runOnEdtAndWait(()->{});}
+            runOnEdtAndWait(()->{
+                assertEquals(1,panel[0].getInvoiceTableModel().getRowCount());
+                assertTrue(panel[0].getInFlightWorkersCount()>0);
+            });
+        } finally {release.countDown();}
+        waitForSwingWorkers(panel[0],2000);
+        runOnEdtAndWait(()->assertEquals(2,panel[0].getInvoiceTableModel().getRowCount()));
     }
 
     @Test
@@ -83,11 +164,11 @@ class VienPhiHoaDonManHinhKetNoiTest {
             hoaDon.setTongTien(BigDecimal.TEN);
             hoaDon.setSoTienBenhNhanChiTra(BigDecimal.TEN);
             hoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
-            hoaDonKhoLuuTruThanhVien.save(hoaDon);
+            hoaDonKhoLuuTruThanhVien.luu(hoaDon);
         }
         var manHinhCacDichVu = cacDichVuThanhVien.withScreenRead((visitId, facilityId) -> {
             if (visitId == 3) return java.util.Optional.empty();
-            return java.util.Optional.of(new vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection.ThongTin(
+            return java.util.Optional.of(new IThongTinVienPhiTheoLuotKhamRepository.ThongTin(
                     "BN" + visitId, visitId == 1 ? "NGUYỄN AN" : "TRẦN BÌNH", LocalDate.of(1990, 1, 1),
                     "M", "", "", visitId == 1 ? "Khoa Dược" : "Khoa Khám Bệnh", "Phòng 1",
                     "THU_PHI", "DANG_KHAM", LocalDateTime.now(), null, java.util.Map.of()));
@@ -101,14 +182,14 @@ class VienPhiHoaDonManHinhKetNoiTest {
         waitForSwingWorkers(bangDieuKhien, 1000);
         runOnEdtAndWait(() -> {
             assertEquals(3, bangDieuKhien.getDisplayedInvoices().size());
-            bangDieuKhien.setDepartmentFilter("Khoa Dược");
+            bangDieuKhien.locThuNganDanhSachVienPhiTheoKhoa("Khoa Dược");
             assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
             assertEquals(1, bangDieuKhien.getDisplayedInvoices().get(0).idLuotKham());
             bangDieuKhien.getTxtSearch().setText("NGUYỄN AN");
-            bangDieuKhien.setDepartmentFilter("Khoa Khám Bệnh");
+            bangDieuKhien.locThuNganDanhSachVienPhiTheoKhoa("Khoa Khám Bệnh");
             assertEquals("NGUYỄN AN", bangDieuKhien.getTxtSearch().getText());
             assertTrue(bangDieuKhien.getDisplayedInvoices().isEmpty());
-            bangDieuKhien.setDepartmentFilter("Khoa Dược");
+            bangDieuKhien.locThuNganDanhSachVienPhiTheoKhoa("Khoa Dược");
             assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
             bangDieuKhien.setVisitIds(List.of(1, 2, 3));
         });
@@ -116,10 +197,10 @@ class VienPhiHoaDonManHinhKetNoiTest {
         runOnEdtAndWait(() -> {
             assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
             bangDieuKhien.getTxtSearch().setText("");
-            bangDieuKhien.setDepartmentFilter("Khoa Khám Bệnh");
+            bangDieuKhien.locThuNganDanhSachVienPhiTheoKhoa("Khoa Khám Bệnh");
             assertEquals(1, bangDieuKhien.getDisplayedInvoices().size());
             assertEquals(2, bangDieuKhien.getDisplayedInvoices().get(0).idLuotKham());
-            bangDieuKhien.setDepartmentFilter("");
+            bangDieuKhien.locThuNganDanhSachVienPhiTheoKhoa("");
             assertEquals(3, bangDieuKhien.getDisplayedInvoices().size());
         });
     }
@@ -237,7 +318,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         dongChiTiet3.setDonGia(new BigDecimal("25000"));
         hoaDon.addChiTiet(dongChiTiet3);
 
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
         DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
         runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien));
@@ -297,7 +378,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         dongChiTiet.setDonGia(new BigDecimal("300000"));
         hoaDon.addChiTiet(dongChiTiet);
 
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
         DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
         runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien));
@@ -313,7 +394,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         // Chọn dòng và thực hiện thu tiền (F2)
         runOnEdtAndWait(() -> {
             bangDieuKhien.getInvoiceTable().setRowSelectionInterval(0, 0);
-            bangDieuKhien.handleCollectPayment();
+            bangDieuKhien.xuLyThuNganDanhSachVienPhiThuTien();
         });
         waitForSwingWorkers(bangDieuKhien, 1000);
 
@@ -357,7 +438,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         dongChiTiet.setDonGia(new BigDecimal("300000"));
         hoaDon.addChiTiet(dongChiTiet);
 
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
         DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
         runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien) {
@@ -377,19 +458,19 @@ class VienPhiHoaDonManHinhKetNoiTest {
         // Chọn dòng và thực hiện thu tiền (F2)
         runOnEdtAndWait(() -> {
             bangDieuKhien.getInvoiceTable().setRowSelectionInterval(0, 0);
-            bangDieuKhien.handleCollectPayment();
-            bangDieuKhien.handleCollectPayment();
+            bangDieuKhien.xuLyThuNganDanhSachVienPhiThuTien();
+            bangDieuKhien.xuLyThuNganDanhSachVienPhiThuTien();
         });
         waitForSwingWorkers(bangDieuKhien, 1000);
 
         assertEquals("150,000 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 10));
         assertEquals(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN, bangDieuKhien.getDisplayedInvoices().get(0).trangThai());
-        assertEquals(1, hoaDonKhoLuuTruThanhVien.getPhieuThuByHoaDon(2).size());
-        runOnEdtAndWait(bangDieuKhien::handleCollectPayment);
+        assertEquals(1, hoaDonKhoLuuTruThanhVien.getPhieuThuTheoHoaDon(2).size());
+        runOnEdtAndWait(bangDieuKhien::xuLyThuNganDanhSachVienPhiThuTien);
         waitForSwingWorkers(bangDieuKhien, 1000);
         assertEquals("0 VNĐ", bangDieuKhien.getInvoiceTableModel().getValueAt(0, 10));
         assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, bangDieuKhien.getDisplayedInvoices().get(0).trangThai());
-        assertEquals(2, hoaDonKhoLuuTruThanhVien.getPhieuThuByHoaDon(2).size());
+        assertEquals(2, hoaDonKhoLuuTruThanhVien.getPhieuThuTheoHoaDon(2).size());
     }
 
     @Test
@@ -405,13 +486,15 @@ class VienPhiHoaDonManHinhKetNoiTest {
         congNo.setSoTienDaTra(BigDecimal.ZERO);
         congNo.setHanThanhToan(LocalDate.of(2026, 12, 1));
         congNo.setTrangThai(TrangThaiCongNo.DANG_NO);
+        HoaDon invoice = new HoaDon(); invoice.setId(10); invoice.setMaBenhNhan(maBenhNhan); invoice.setMaCoSo(1);
+        hoaDonKhoLuuTruThanhVien.luu(invoice);
         hoaDonKhoLuuTruThanhVien.saveCongNo(congNo);
 
         DanhSachVienPhiManHinh[] bangDieuKhienBoChua = new DanhSachVienPhiManHinh[1];
         runOnEdtAndWait(() -> bangDieuKhienBoChua[0] = new DanhSachVienPhiManHinh(cacDichVuThanhVien));
         DanhSachVienPhiManHinh bangDieuKhien = bangDieuKhienBoChua[0];
 
-        runOnEdtAndWait(() -> bangDieuKhien.loadPatientDebt(maBenhNhan));
+        runOnEdtAndWait(() -> bangDieuKhien.loadThuNganDanhSachVienPhiCongNoBenhNhanDaChon(maBenhNhan));
         waitForSwingWorkers(bangDieuKhien, 1000);
 
         assertNotNull(bangDieuKhien.getLatestPatientDebts());
@@ -460,7 +543,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         dongChiTiet.setSoLuong(BigDecimal.ONE);
         dongChiTiet.setDonGia(new BigDecimal("150000"));
         hoaDon.addChiTiet(dongChiTiet);
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
         var vongDoi = new vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu(
                 NguoiDungPhien.getInstance(),
@@ -478,22 +561,22 @@ class VienPhiHoaDonManHinhKetNoiTest {
                 UUID.randomUUID(),
                 java.time.Instant.now()));
 
-        vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection congCoSoHangDoi =
-                new vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection() {
+        ITiepDonHangDoiRepository congCoSoHangDoi =
+                new ITiepDonHangDoiRepository() {
                     @Override
-                    public LuotKham registerVisit(int pId, int fId, int dId, int rId, String rt, String rs,
+                    public LuotKham dangKyLuotKham(int pId, int fId, int dId, int rId, String rt, String rs,
                                                   vn.clinicmanagement.domain.common.enums.DoiTuongKham pt, boolean pr, int cb) {
                         return null;
                     }
 
                     @Override
-                    public List<vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang> getQueue(
+                    public List<vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang> getHangDoiTiepDon(
                             LocalDate date, int facilityId, int departmentId) {
                         return List.of(); // Phòng tài chính (dept 9) không có lượt khám trực tiếp
                     }
 
                     @Override
-                    public List<vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang> getFacilityBillingQueue(
+                    public List<vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang> getHangDoiVienPhiToanCoSo(
                             LocalDate date, int facilityId) {
                         assertEquals(1, facilityId);
                         return List.of(new vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang(
@@ -502,7 +585,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
                     }
 
                     @Override
-                    public List<vn.clinicmanagement.application.reception.queue.PhongKhamPhongHangDoiTongHop> getRoomSummaries(
+                    public List<vn.clinicmanagement.application.reception.queue.PhongKhamPhongHangDoiTongHop> getTongHopPhongKhamTheoNgay(
                             LocalDate date, int facilityId, int departmentId) {
                         return List.of();
                     }
@@ -548,7 +631,7 @@ class VienPhiHoaDonManHinhKetNoiTest {
         clsDongChiTiet.setSoLuong(BigDecimal.ONE);
         clsDongChiTiet.setDonGia(new BigDecimal("85000"));
         phiHoaDon.addChiTiet(clsDongChiTiet);
-        hoaDonKhoLuuTruThanhVien.save(phiHoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(phiHoaDon);
 
         HoaDon bhytHoaDon = new HoaDon();
         bhytHoaDon.setId(22);
@@ -567,11 +650,11 @@ class VienPhiHoaDonManHinhKetNoiTest {
         bhytDongChiTiet.setSoLuong(BigDecimal.ONE);
         bhytDongChiTiet.setDonGia(new BigDecimal("100000"));
         bhytHoaDon.addChiTiet(bhytDongChiTiet);
-        hoaDonKhoLuuTruThanhVien.save(bhytHoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(bhytHoaDon);
 
         var cacDichVuVoiManHinhDoc = cacDichVuThanhVien.withScreenRead((visitId, facilityId) -> {
             if (visitId == 501) {
-                return java.util.Optional.of(new vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection.ThongTin(
+                return java.util.Optional.of(new IThongTinVienPhiTheoLuotKhamRepository.ThongTin(
                         "BN501", "NGUYỄN VĂN A", LocalDate.of(1995, 1, 1), "M", "Bắc Ninh", "0900000001",
                         "Khoa Khám Bệnh", "PK 1", "THU_PHI", "DANG_KHAM", LocalDateTime.now(), null, java.util.Map.of()));
             }
@@ -644,23 +727,23 @@ class VienPhiHoaDonManHinhKetNoiTest {
         return matches;
     }
 
-    private static class RecordingAuditPort implements KiemToanWriteConnection {
+    private static class RecordingAuditPort implements IKiemToanWriteRepository {
         final List<HeThongKiemToanNhapLieu> heThongCacBanGhi = new ArrayList<>();
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             heThongCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             heThongCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     }
 }

@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.examination;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.examination.update.UpdateEMRLamSangRecordBienNhan;
 import vn.clinicmanagement.application.examination.update.UpdateEMRLamSangRecordCommand;
 import vn.clinicmanagement.application.examination.update.UpdateEMRLamSangRecordHandler;
@@ -11,12 +13,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
@@ -44,9 +46,9 @@ class UpdateEMRLamSangRecordHandlerTest {
     private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
-            new PhanQuyenNguCanh(2, MA_BAC_SI, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(2, MA_BAC_SI, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
     private static final PhanQuyenNguCanh TIEP_DON_NGU_CANH =
-            new PhanQuyenNguCanh(1, 33, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(1, 33, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
     private LuotKham luotKhamThanhVien;
     private final AtomicInteger luotKhamCacLanDoc = new AtomicInteger();
@@ -68,19 +70,19 @@ class UpdateEMRLamSangRecordHandlerTest {
         docLapCacKiemToan.clear();
 
         luotKhamKhoLuuTruThanhVien2 = proxy(ILuotKhamRepository.class, (method, args) -> {
-            if ("getById".equals(method)) {
+            if ("findTheoId".equals(method)) {
                 luotKhamCacLanDoc.incrementAndGet();
                 return luotKhamThanhVien != null && luotKhamThanhVien.getId() == (int) args[0]
                         ? Optional.of(luotKhamThanhVien)
                         : Optional.empty();
             }
-            if ("update".equals(method)) {
+            if ("capNhat".equals(method)) {
                 luotKhamCacCapNhat.incrementAndGet();
             }
             return null;
         });
 
-        TransactionBoundary giaoDichRanhGioi = new TransactionBoundary() {
+        ITransactionBoundary giaoDichRanhGioi = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 giaoDichCacLanGoi.incrementAndGet();
@@ -88,25 +90,25 @@ class UpdateEMRLamSangRecordHandlerTest {
             }
         };
 
-        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
+        IKiemToanWriteRepository kiemToan = new IKiemToanWriteRepository() {
             @Override
-            public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+            public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
                 kiemToanTrongGiaoDich.add(entry);
             }
 
             @Override
-            public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+            public void recordDocLap(HeThongKiemToanNhapLieu entry) {
                 docLapCacKiemToan.add(entry);
             }
 
             @Override
-            public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
+            public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
 
             @Override
-            public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+            public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
 
-        boXuLyThanhVien = new UpdateEMRLamSangRecordHandler(luotKhamKhoLuuTruThanhVien2, giaoDichRanhGioi, kiemToan);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new UpdateEMRLamSangRecordHandler(luotKhamKhoLuuTruThanhVien2, giaoDichRanhGioi, kiemToan));
     }
 
     @Test

@@ -1,7 +1,8 @@
 package vn.clinicmanagement.desktop.modules.system.dichvu;
 
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 
-import vn.clinicmanagement.infrastructure.persistence.service.DichVuThuTuRepository;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.DichVuThuTuRepository;
 
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
@@ -25,7 +26,7 @@ public final class DichVuThuTuLuuTru {
 
     // Áp dụng
     public List<DichVuHang> apply(List<DichVuHang> items) throws IOException {
-        var chiDinh = khoLuuTruThanhVien.load();
+        var chiDinh = UngDungHandlerFactory.createDichVuThuTuHandler(khoLuuTruThanhVien).getThuTuDichVu();
         if (chiDinh.isEmpty()) return List.copyOf(items);
         var daSapXep = new ArrayList<>(items);
         daSapXep.sort(Comparator.comparingInt(item -> chiDinh.getOrDefault(item.id(), Integer.MAX_VALUE)));
@@ -34,6 +35,6 @@ public final class DichVuThuTuLuuTru {
 
     // Lưu dữ liệu giao diện
     public void save(List<DichVuHang> items) throws IOException {
-        khoLuuTruThanhVien.save(items.stream().map(DichVuHang::id).toList());
+        UngDungHandlerFactory.createDichVuThuTuHandler(khoLuuTruThanhVien).saveThuTuDichVu(items.stream().map(DichVuHang::id).toList());
     }
 }

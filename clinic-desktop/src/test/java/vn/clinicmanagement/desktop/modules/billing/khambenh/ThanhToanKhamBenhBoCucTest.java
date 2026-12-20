@@ -75,13 +75,13 @@ class ThanhToanKhamBenhBoCucTest {
             var bangDieuKhien=new ThanhToanVienPhiBieuMau(sample());
             bangDieuKhien.getServiceTable().setRowSelectionInterval(0,0);
             assertEquals("Thu phí",bangDieuKhien.getServiceTable().getValueAt(0,5));
-            bangDieuKhien.changeSelectedLinePayer("BHYT","Chuyển đối tượng BHYT");
+            bangDieuKhien.doiThuNganThanhToanDoiTuongDongDaChon("BHYT","Chuyển đối tượng BHYT");
             assertEquals("BHYT",bangDieuKhien.getServiceTable().getValueAt(0,5));
             bangDieuKhien.getServiceTable().setRowSelectionInterval(0,0);
-            bangDieuKhien.changeSelectedLinePayer("MIEN_PHI","Miễn phí dịch vụ");
+            bangDieuKhien.doiThuNganThanhToanDoiTuongDongDaChon("MIEN_PHI","Miễn phí dịch vụ");
             assertEquals("Miễn phí",bangDieuKhien.getServiceTable().getValueAt(0,5));
             bangDieuKhien.getServiceTable().setRowSelectionInterval(0,0);
-            bangDieuKhien.changeSelectedLinePayer("THU_PHI","Thu phí dịch vụ");
+            bangDieuKhien.doiThuNganThanhToanDoiTuongDongDaChon("THU_PHI","Thu phí dịch vụ");
             assertEquals("Thu phí",bangDieuKhien.getServiceTable().getValueAt(0,5));
         });
     }

@@ -1,5 +1,9 @@
 package vn.clinicmanagement.application.attendance;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+
 import vn.clinicmanagement.application.attendance.audit.ChamCongKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.attendance.adjust.AdjustChamCongBienNhan;
@@ -41,7 +45,7 @@ class AdjustChamCongHandlerTest {
     void setUp() {
         khoLuuTruThanhVien = new InBoNhoChamCongRepository();
         congKiemToanThanhVien = new GhiNhanChamCongKiemToanConnection();
-        boXuLyThanhVien = new AdjustChamCongHandler(khoLuuTruThanhVien, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new AdjustChamCongHandler(khoLuuTruThanhVien, congKiemToanThanhVien));
 
         // Tạo ca và lịch
         CaTruc caTruc = new CaTruc();
@@ -49,14 +53,15 @@ class AdjustChamCongHandlerTest {
         caTruc.setTenCa("Ca Sáng");
         caTruc.setGioBatDau(LocalTime.of(8, 0));
         caTruc.setGioKetThuc(LocalTime.of(12, 0));
-        khoLuuTruThanhVien.saveShift(caTruc);
+        khoLuuTruThanhVien.saveCaTruc(caTruc);
 
         LichLamViec lichLamViec = new LichLamViec();
+        lichLamViec.setMaCoSo(1);
         lichLamViec.setId(10);
         lichLamViec.setMaNhanVien(101);
         lichLamViec.setMaCaTruc(1);
         lichLamViec.setNgayLamViec(LocalDate.of(2026, 11, 7));
-        khoLuuTruThanhVien.saveSchedule(lichLamViec);
+        khoLuuTruThanhVien.saveLichLamViec(lichLamViec);
 
         // Tạo bản ghi chấm công ban đầu: check-in 08:30 (muộn 30p), check-out 11:30 (về sớm 30p)
         hienCoChamCong = new ChamCong();
@@ -68,13 +73,38 @@ class AdjustChamCongHandlerTest {
         hienCoChamCong.setSoGioDiMuon(new BigDecimal("0.50"));
         hienCoChamCong.setSoGioVeSom(new BigDecimal("0.50"));
         hienCoChamCong.setTrangThai(TrangThaiChamCong.DI_MUON_VE_SOM);
-        khoLuuTruThanhVien.saveAttendance(hienCoChamCong);
+        khoLuuTruThanhVien.saveBanGhiChamCong(hienCoChamCong);
+    }
+
+    @Test
+    void systemAuditAdapterRecordsAttendanceChange() {
+        var recorded = new java.util.concurrent.atomic.AtomicReference<
+                vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu>();
+        var audit = (IKiemToanWriteRepository)
+                java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                        new Class[]{IKiemToanWriteRepository.class},
+                        (proxy, method, args) -> {
+                            assertEquals("recordDocLap", method.getName());
+                            recorded.set((vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu) args[0]);
+                            return null;
+                        });
+        var handler = PhanQuyenTestFixture.gan(new AdjustChamCongHandler(khoLuuTruThanhVien, audit));
+        var auth = PhanQuyenTestFixture.nguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
+        var command = new AdjustChamCongCommand(50, null, null, new BigDecimal("4.00"),
+                "Bổ sung giờ công", auth);
+        assertTrue(handler.handle(command).isSuccess());
+        assertEquals(1, recorded.get().idNhanVienTacDong());
+        assertEquals(50, recorded.get().idTaiNguyen());
+        assertEquals(vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.ATTENDANCE_ADJUSTED,
+                recorded.get().maHanhDong());
+        assertEquals(vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.ATTENDANCE,
+                recorded.get().loaiTaiNguyen());
     }
 
     @Test
     @DisplayName("ADMIN điều chỉnh giờ check-in/out thành công và ghi nhật ký ATTENDANCE_ADJUSTED")
     void adminAdjustsAttendanceTimes_successAndAuditRecorded() {
-        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucQuanTri = PhanQuyenTestFixture.nguCanh(
                 1, 1, "ADMIN", 1, 1, UUID.randomUUID()
         );
 
@@ -112,7 +142,7 @@ class AdjustChamCongHandlerTest {
         assertEquals("Nhân viên quên quẹt thẻ do cấp cứu đột xuất", kiemToan.lyDo());
 
         // Kiểm tra bản ghi phiếu điều chỉnh được lưu trong CSDL
-        List<DieuChinhChamCong> cacDieuChinh = khoLuuTruThanhVien.getAdjustmentsByAttendanceId(50);
+        List<DieuChinhChamCong> cacDieuChinh = khoLuuTruThanhVien.getDieuChinhTheoBanGhiChamCong(50);
         assertEquals(1, cacDieuChinh.size());
         DieuChinhChamCong adj = cacDieuChinh.get(0);
         assertEquals(moiIn, adj.getGioCheckInDeXuat());
@@ -124,7 +154,7 @@ class AdjustChamCongHandlerTest {
     @Test
     @DisplayName("HR_ADMIN điều chỉnh số giờ công làm việc trực tiếp thành công")
     void hrAdminAdjustsWorkHours_success() {
-        PhanQuyenNguCanh hrAuth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh hrAuth = PhanQuyenTestFixture.nguCanh(
                 2, 2, "HR_ADMIN", 1, 1, UUID.randomUUID()
         );
 
@@ -152,7 +182,7 @@ class AdjustChamCongHandlerTest {
     @Test
     @DisplayName("Từ chối người dùng không có vai trò ADMIN hoặc HR_ADMIN")
     void nonPrivilegedUser_denied() {
-        PhanQuyenNguCanh bacSiXacThuc = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh bacSiXacThuc = PhanQuyenTestFixture.nguCanh(
                 101, 5, "DOCTOR", 1, 1, UUID.randomUUID()
         );
 
@@ -174,7 +204,7 @@ class AdjustChamCongHandlerTest {
     @Test
     @DisplayName("Báo lỗi khi lý do điều chỉnh để trống")
     void missingReason_validationError() {
-        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucQuanTri = PhanQuyenTestFixture.nguCanh(
                 1, 1, "ADMIN", 1, 1, UUID.randomUUID()
         );
 
@@ -195,7 +225,7 @@ class AdjustChamCongHandlerTest {
     @Test
     @DisplayName("Báo lỗi khi mã chấm công không tồn tại")
     void attendanceNotFound_error() {
-        PhanQuyenNguCanh xacThucQuanTri = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucQuanTri = PhanQuyenTestFixture.nguCanh(
                 1, 1, "ADMIN", 1, 1, UUID.randomUUID()
         );
 

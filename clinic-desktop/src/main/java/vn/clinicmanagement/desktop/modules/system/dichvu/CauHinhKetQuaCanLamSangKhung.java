@@ -1,10 +1,10 @@
 package vn.clinicmanagement.desktop.modules.system.dichvu;
 
 import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhGiaoDien;
-import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhHoTro;
+import vn.clinicmanagement.desktop.modules.system.dichvu.DieuKhienTruongCauHinhDichVu;
 
 import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhGiaoDien;
-import vn.clinicmanagement.desktop.modules.system.giaodien.DichVuCauHinhHoTro;
+import vn.clinicmanagement.desktop.modules.system.dichvu.DieuKhienTruongCauHinhDichVu;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -44,7 +44,7 @@ final class CauHinhKetQuaCanLamSangKhung extends JPanel {
         var scrHeThongCauHinhKetQuaCuon=new JScrollPane(txaHeThongCauHinhKetQuaDauVao);scrHeThongCauHinhKetQuaCuon.setPreferredSize(new Dimension(240,140));return DichVuCauHinhGiaoDien.labeled(title,txaHeThongCauHinhKetQuaDauVao,scrHeThongCauHinhKetQuaCuon);
     }
     void setEditable(boolean editable){
-        cacDauVaoThanhVien.forEach((key,txtHeThongCauHinhKetQuaNhapLieu)->DichVuCauHinhHoTro.setEditable(txtHeThongCauHinhKetQuaNhapLieu,key,editable));
-        tuyChonThanhVien.forEach((key,chkHeThongCauHinhKetQuaTuyChon)->DichVuCauHinhHoTro.setEditable(chkHeThongCauHinhKetQuaTuyChon,key,editable));
+        cacDauVaoThanhVien.forEach((key,txtHeThongCauHinhKetQuaNhapLieu)->DieuKhienTruongCauHinhDichVu.setEditable(txtHeThongCauHinhKetQuaNhapLieu,key,editable));
+        tuyChonThanhVien.forEach((key,chkHeThongCauHinhKetQuaTuyChon)->DieuKhienTruongCauHinhDichVu.setEditable(chkHeThongCauHinhKetQuaTuyChon,key,editable));
     }
 }

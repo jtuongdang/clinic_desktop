@@ -264,12 +264,12 @@ public class KetQuaXetNghiemXemTruocKhung extends JPanel {
         cmpInKhamBenhKetQuaXetNghiemTrai.place(label("In & Xuất phiếu", UngDungPhongChu.TO_DIEU_TRI_BANG_THONG_BAO), 8, 7, 182, 24);
         JButton btnInKhamBenhKetQuaXetNghiemInPhieu = button("In Phiếu", PRINT, true);
         btnInKhamBenhKetQuaXetNghiemInPhieu.setEnabled(khaDung);
-        btnInKhamBenhKetQuaXetNghiemInPhieu.addActionListener(e -> inKetQuaXetNghiem());
+        btnInKhamBenhKetQuaXetNghiemInPhieu.addActionListener(e -> printKetQuaXetNghiem());
         cmpInKhamBenhKetQuaXetNghiemTrai.place(btnInKhamBenhKetQuaXetNghiemInPhieu, 9, 40, 178, 78);
 
         JButton btnInKhamBenhKetQuaXetNghiemXuatPDF2 = button("Xuất PDF", PDF, true);
         btnInKhamBenhKetQuaXetNghiemXuatPDF2.setEnabled(khaDung);
-        btnInKhamBenhKetQuaXetNghiemXuatPDF2.addActionListener(e -> xuatPdfKetQuaXetNghiem());
+        btnInKhamBenhKetQuaXetNghiemXuatPDF2.addActionListener(e -> issuePdfKetQuaXetNghiem());
         cmpInKhamBenhKetQuaXetNghiemTrai.place(btnInKhamBenhKetQuaXetNghiemXuatPDF2, 9, 128, 178, 78);
 
         JButton btnInKhamBenhKetQuaXetNghiemDong = button("Đóng", CANCEL, true);
@@ -331,13 +331,13 @@ public class KetQuaXetNghiemXemTruocKhung extends JPanel {
 
         boolean khaDung = gioiHanDuLieu != null && gioiHanDuLieu.rows() != null && !gioiHanDuLieu.rows().isEmpty();
         JButton btnInKhamBenhKetQuaXetNghiemInTaiLieu = button("In Tài Liệu", PRINT, false);
-        btnInKhamBenhKetQuaXetNghiemInTaiLieu.addActionListener(e -> inKetQuaXetNghiem());
+        btnInKhamBenhKetQuaXetNghiemInTaiLieu.addActionListener(e -> printKetQuaXetNghiem());
         btnInKhamBenhKetQuaXetNghiemInTaiLieu.setEnabled(khaDung);
         cmpInKhamBenhKetQuaXetNghiemDieuKhien.place(btnInKhamBenhKetQuaXetNghiemInTaiLieu, 1, 0, 96, 67);
         cmpInKhamBenhKetQuaXetNghiemDieuKhien.place(divider(), 97, 0, 1, 68);
 
         JButton btnInKhamBenhKetQuaXetNghiemXuatPDF = button("Xuất PDF", PDF, false);
-        btnInKhamBenhKetQuaXetNghiemXuatPDF.addActionListener(e -> xuatPdfKetQuaXetNghiem());
+        btnInKhamBenhKetQuaXetNghiemXuatPDF.addActionListener(e -> issuePdfKetQuaXetNghiem());
         btnInKhamBenhKetQuaXetNghiemXuatPDF.setEnabled(khaDung);
         cmpInKhamBenhKetQuaXetNghiemDieuKhien.place(btnInKhamBenhKetQuaXetNghiemXuatPDF, 99, 0, 96, 67);
         cmpInKhamBenhKetQuaXetNghiemDieuKhien.place(divider(), 196, 0, 1, 68);
@@ -433,7 +433,7 @@ public class KetQuaXetNghiemXemTruocKhung extends JPanel {
     }
 
     // In document
-    public void inKetQuaXetNghiem() {
+    public void printKetQuaXetNghiem() {
         if (gioiHanDuLieu == null || gioiHanDuLieu.rows() == null || gioiHanDuLieu.rows().isEmpty() || GraphicsEnvironment.isHeadless()) return;
         PrinterJob congViec = PrinterJob.getPrinterJob();
         congViec.setJobName("PhieuKetQuaXetNghiem_" + safeStr(gioiHanDuLieu.orderCode()));
@@ -449,7 +449,7 @@ public class KetQuaXetNghiemXemTruocKhung extends JPanel {
     }
 
     // Xuất file PDF
-    private void xuatPdfKetQuaXetNghiem() {
+    private void issuePdfKetQuaXetNghiem() {
         if (gioiHanDuLieu == null || gioiHanDuLieu.rows() == null || gioiHanDuLieu.rows().isEmpty() || GraphicsEnvironment.isHeadless()) return;
         JFileChooser fchInKhamBenhKetQuaXetNghiemBoChon = new JFileChooser();
         fchInKhamBenhKetQuaXetNghiemBoChon.setDialogTitle("Xuất phiếu kết quả xét nghiệm ra PDF");

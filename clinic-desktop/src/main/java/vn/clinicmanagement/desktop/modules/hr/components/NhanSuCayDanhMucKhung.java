@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.ViewSection;
+import vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.ViewSection;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;

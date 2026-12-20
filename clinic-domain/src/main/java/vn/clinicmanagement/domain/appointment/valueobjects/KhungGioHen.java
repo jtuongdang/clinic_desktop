@@ -17,7 +17,7 @@ public record KhungGioHen(LocalDateTime batDau, LocalDateTime ketThuc) implement
         return Duration.between(batDau, ketThuc).toMinutes();
     }
 
-    public boolean trungVoi(KhungGioHen other) {
+    public boolean hasTrungVoi(KhungGioHen other) {
         if (other == null || batDau == null || ketThuc == null || other.batDau == null || other.ketThuc == null) {
             return false;
         }

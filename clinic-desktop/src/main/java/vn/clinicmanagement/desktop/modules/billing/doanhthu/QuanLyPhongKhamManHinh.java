@@ -1,13 +1,14 @@
 package vn.clinicmanagement.desktop.modules.billing.doanhthu;
 
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort;
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.ClinicSummaryStats;
+import vn.clinicmanagement.application.billing.handler.BaoCaoDoanhThuHandler;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository.ClinicSummaryStats;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.billing.QuanLyDoanhThuRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.doanhthu.BaoCaoDoanhThuVienPhiRepository;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -28,7 +29,7 @@ import java.util.List;
 
 /**
  * Màn hình "Quản Lý Phòng Khám" (mở từ Quản Lý -> Quản Lý Phòng Khám).
- * Hiển thị 9 thẻ KPI tổng hợp doanh thu & biểu đồ trực tiếp từ clinicDb qua QuanLyDoanhThuReadPort.
+ * Hiển thị 9 thẻ KPI tổng hợp doanh thu & biểu đồ trực tiếp từ clinicDb qua IBaoCaoDoanhThuVienPhiRepository.
  */
 public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
     public static final String TIEU_DE = "Quản Lý Phòng Khám";
@@ -39,7 +40,7 @@ public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
     private static final DecimalFormat TIEN_DINH_DANG = new DecimalFormat("#,##0");
 
     // Dịch vụ đọc dữ liệu doanh thu từ cơ sở dữ liệu
-    private final QuanLyDoanhThuReadPort congDoc;
+    private final IBaoCaoDoanhThuVienPhiRepository congDoc;
     private final JTextField txtThuNganQuanLyPhongKhamTuTruong = new JTextField();
     private final JTextField txtThuNganQuanLyPhongKhamDenTruong = new JTextField();
     private final CardLayout noiDungCacThe = new CardLayout();
@@ -64,8 +65,8 @@ public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
         super("clinic-management", TIEU_DE, "🏥");
         // Khởi tạo kết nối đọc dữ liệu doanh thu từ cơ sở dữ liệu
         var giaoDich = new JdbcGiaoDichQuanLy();
-        // Sử dụng QuanLyDoanhThuRepository để đọc dữ liệu doanh thu từ cơ sở dữ liệu
-        this.congDoc = new QuanLyDoanhThuRepository(new JdbcConnectionProvider(giaoDich));
+        // Sử dụng BaoCaoDoanhThuVienPhiRepository để đọc dữ liệu doanh thu từ cơ sở dữ liệu
+        this.congDoc = new BaoCaoDoanhThuVienPhiRepository(new JdbcConnectionProvider(giaoDich));
 
         LocalDate homNay = LocalDate.now();
         txtThuNganQuanLyPhongKhamTuTruong.setText("00:00 " + homNay.minusDays(30).format(NGAY_DINH_DANG));
@@ -85,7 +86,7 @@ public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
     // Làm mới dữ liệu hiển thị trên giao diện
     @Override
     public void refreshData() {
-        taiThuNganTongQuanPhongKham();
+        loadThuNganTongQuanPhongKham();
     }
 
     // Dựng thanh công cụ
@@ -108,7 +109,7 @@ public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
         btnThuNganQuanLyPhongKhamThaoTac.addActionListener(e -> noiDungCacThe.show(pnlThuNganQuanLyPhongKhamNoiDung, "KPI"));
 
         JButton btnThuNganQuanLyPhongKhamBaoCao = toolbarBtn("Báo Cáo ▾", reportIcon(20));
-        btnThuNganQuanLyPhongKhamBaoCao.addActionListener(e -> xuatThuNganTongQuanPhongKhamCsv());
+        btnThuNganQuanLyPhongKhamBaoCao.addActionListener(e -> issueThuNganTongQuanPhongKhamCsv());
 
         JButton btnThuNganQuanLyPhongKhamDoanhThu = toolbarBtn("Doanh Thu", revIcon(20));
         btnThuNganQuanLyPhongKhamDoanhThu.addActionListener(e -> noiDungCacThe.show(pnlThuNganQuanLyPhongKhamNoiDung, "KPI"));
@@ -139,7 +140,7 @@ public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
         txtThuNganQuanLyPhongKhamDenTruong.setPreferredSize(new Dimension(136, 26));
 
         JButton btnThuNganQuanLyPhongKhamTimKiem = toolbarBtn("Tìm Kiếm ▾", searchIcon(20));
-        btnThuNganQuanLyPhongKhamTimKiem.addActionListener(e -> taiThuNganTongQuanPhongKham());
+        btnThuNganQuanLyPhongKhamTimKiem.addActionListener(e -> loadThuNganTongQuanPhongKham());
 
         pnlThuNganQuanLyPhongKhamPhai.add(lblThuNganQuanLyPhongKhamTuNgay);
         pnlThuNganQuanLyPhongKhamPhai.add(txtThuNganQuanLyPhongKhamTuTruong);
@@ -235,7 +236,7 @@ public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
     }
 
     // Tải thống kê
-    private void taiThuNganTongQuanPhongKham() {
+    private void loadThuNganTongQuanPhongKham() {
         int theHe = ++taiTheHe;
         LocalDateTime tu = parseDt(txtThuNganQuanLyPhongKhamTuTruong.getText(), LocalDate.now().minusDays(30).atStartOfDay());
         LocalDateTime to = parseDt(txtThuNganQuanLyPhongKhamDenTruong.getText(), LocalDate.now().atTime(23, 59, 59));
@@ -244,7 +245,7 @@ public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
 
         new SwingWorker<ClinicSummaryStats, Void>() {
             @Override protected ClinicSummaryStats doInBackground() {
-                return congDoc.layTongHopKhamBenhVien(maCoSo, tu, to);
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoDoanhThuHandler(congDoc)).getTongHopKhamBenhVien(maCoSo, tu, to);
             }
 
             @Override protected void done() {
@@ -271,7 +272,7 @@ public final class QuanLyPhongKhamManHinh extends CoSoManHinhDesktop {
     }
 
     // Xuất tóm tắt file CSV
-    private void xuatThuNganTongQuanPhongKhamCsv() {
+    private void issueThuNganTongQuanPhongKhamCsv() {
         JFileChooser fchThuNganQuanLyPhongKhamBoChon = new JFileChooser();
         fchThuNganQuanLyPhongKhamBoChon.setSelectedFile(new File("quan-ly-phong-kham.csv"));
         if (fchThuNganQuanLyPhongKhamBoChon.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;

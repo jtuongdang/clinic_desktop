@@ -1,22 +1,22 @@
 package vn.clinicmanagement.application.reception.register;
 
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
-import vn.clinicmanagement.application.common.CommandHandler;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
-import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiRepository;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.facility.PhongKham;
@@ -33,14 +33,14 @@ import vn.clinicmanagement.domain.service.DanhMucDichVu;
 
 import java.time.Instant;
 
-public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBenhNhanCommand, DangKyBienNhan> {
+public final class RegisterBenhNhanHandler implements ICommandHandler<RegisterBenhNhanCommand, DangKyBienNhan> {
     private final IBenhNhanRepository cacBenhNhanThanhVien;
     private final IBenhNhanCoSoRepository benhNhanCacCoSoThanhVien;
     private final IBaoHiemRepository baoHiemCacTheThanhVien;
     private final IPhongKhamRepository cacPhongThanhVien;
-    private final TiepDonHangDoiConnection tiepDonHangDoi;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITiepDonHangDoiRepository tiepDonHangDoi;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
     private final PhanQuyenDichVu phanQuyenThanhVien;
     private final IChiDinhDichVuRepository dichVuKhoLuuTruThanhVien;
     /** Kho hóa đơn được dùng để lập khoản phí đăng ký trong cùng giao dịch tiếp đón. */
@@ -48,8 +48,8 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
 
     public RegisterBenhNhanHandler(IBenhNhanRepository patients, IBenhNhanCoSoRepository patientFacilities,
                                    IBaoHiemRepository insuranceCards,
-                                   IPhongKhamRepository rooms, TiepDonHangDoiConnection receptionQueue,
-                                   TransactionBoundary transactions, KiemToanWriteConnection audit,
+                                   IPhongKhamRepository rooms, ITiepDonHangDoiRepository receptionQueue,
+                                   ITransactionBoundary transactions, IKiemToanWriteRepository audit,
                                    PhanQuyenDichVu authorization) {
         this(patients, patientFacilities, insuranceCards, rooms, receptionQueue,
                 transactions, audit, authorization, null, null);
@@ -57,8 +57,8 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
 
     public RegisterBenhNhanHandler(IBenhNhanRepository patients, IBenhNhanCoSoRepository patientFacilities,
                                    IBaoHiemRepository insuranceCards,
-                                   IPhongKhamRepository rooms, TiepDonHangDoiConnection receptionQueue,
-                                   TransactionBoundary transactions, KiemToanWriteConnection audit,
+                                   IPhongKhamRepository rooms, ITiepDonHangDoiRepository receptionQueue,
+                                   ITransactionBoundary transactions, IKiemToanWriteRepository audit,
                                    PhanQuyenDichVu authorization, IChiDinhDichVuRepository serviceRepository) {
         this(patients, patientFacilities, insuranceCards, rooms, receptionQueue, transactions,
                 audit, authorization, serviceRepository, null);
@@ -66,8 +66,8 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
 
     public RegisterBenhNhanHandler(IBenhNhanRepository patients, IBenhNhanCoSoRepository patientFacilities,
                                    IBaoHiemRepository insuranceCards, IPhongKhamRepository rooms,
-                                   TiepDonHangDoiConnection receptionQueue, TransactionBoundary transactions,
-                                   KiemToanWriteConnection audit, PhanQuyenDichVu authorization,
+                                   ITiepDonHangDoiRepository receptionQueue, ITransactionBoundary transactions,
+                                   IKiemToanWriteRepository audit, PhanQuyenDichVu authorization,
                                    IChiDinhDichVuRepository serviceRepository, IHoaDonRepository invoiceRepository) {
         this.cacBenhNhanThanhVien = patients;
         this.benhNhanCacCoSoThanhVien = patientFacilities;
@@ -83,27 +83,26 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
 
     @Override
     public KetQua<DangKyBienNhan> handle(RegisterBenhNhanCommand command) {
-        String loiKiemTra = RegisterBenhNhanValidator.kiemTraThongTinDangKyBenhNhan(command);
+        String loiKiemTra = RegisterBenhNhanValidator.checkThongTinDangKyBenhNhan(command);
         if (loiKiemTra != null) return KetQua.failure("PATIENT_VALIDATION", loiKiemTra);
 
         PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
-        boolean existing = RegisterBenhNhanValidator.laBenhNhanDaTonTai(command.benhNhan());
+        boolean existing = RegisterBenhNhanValidator.isBenhNhanDaTonTai(command.benhNhan());
         HanhDongQuyen benhNhanHanhDong = existing ? HanhDongQuyen.SUA : HanhDongQuyen.TAO;
-        if (!isAuthorized(nguCanh, "PATIENT", benhNhanHanhDong)
-                || !isAuthorized(nguCanh, "RECEPTION", HanhDongQuyen.TAO)) {
+        if (!isAuthorized(nguCanh, "BENH_NHAN", benhNhanHanhDong)
+                || !isAuthorized(nguCanh, "TIEP_DON", HanhDongQuyen.TAO)) {
             return deny(nguCanh, command.nguCanhTacNhanKiemToan(), KiemToanLyDoMa.AUTH_FORBIDDEN);
         }
 
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
             try {
                 BenhNhan benhNhan = command.benhNhan();
-                PhongKham phong = cacPhongThanhVien.getById(command.idPhong()).orElse(null);
+                PhongKham phong = cacPhongThanhVien.findTheoId(command.idPhong()).orElse(null);
                 if (phong == null || !phong.isHoatDong() || phong.getKhoa() == null || phong.getKhoa().getId() == null
                         || phong.getKhoa().getCoSo() == null || phong.getKhoa().getCoSo().getId() == null) {
                     return KetQua.failure("ROOM_UNAVAILABLE", "Phòng khám không hoạt động hoặc chưa gắn với cơ sở/khoa.");
                 }
-                boolean toanCoSoTiepDon = "RECEPTIONIST".equals(nguCanh.maVaiTro())
-                        || "ADMIN".equals(nguCanh.maVaiTro());
+                boolean toanCoSoTiepDon = vn.clinicmanagement.application.reception.audit.TiepDonReadKiemToan.toanCoSo(nguCanh, phanQuyenThanhVien);
                 if (phong.getKhoa().getCoSo().getId() != nguCanh.idCoSo()
                         || (!toanCoSoTiepDon && (phong.getKhoa().getId() != nguCanh.idKhoa()
                         || phong.getMaKhoa() != nguCanh.idKhoa()))) {
@@ -115,7 +114,7 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                 if (dichVuKhoLuuTruThanhVien == null) return KetQua.failure("SERVICE_UNAVAILABLE", "Chưa kết nối được danh mục dịch vụ khám. Vui lòng thử tải lại.");
                 DanhMucDichVu daXacDinhDichVu = null;
                 if (maDichVu != null) {
-                    try { daXacDinhDichVu = dichVuKhoLuuTruThanhVien.getDichVuById(maDichVu).orElse(null); }
+                    try { daXacDinhDichVu = dichVuKhoLuuTruThanhVien.findDichVuTheoId(maDichVu).orElse(null); }
                     catch (RuntimeException error) {
                         UngDungThatBaiChanDoanLoi.logUnexpectedFailure("RECEPTION_VALIDATE_SERVICE", "SERVICE_CATALOG_FAILED",
                                 command.nguCanhTacNhanKiemToan().maTuongQuan().toString(), error);
@@ -128,19 +127,22 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                 }
 
                 if (existing) {
-                    var theoPhamViBenhNhan = cacBenhNhanThanhVien.getByIdInScope(benhNhan.getId(), nguCanh.idCoSo(), nguCanh.idKhoa());
+                    var theoPhamViBenhNhan = phanQuyenThanhVien.getPhamViDuLieu(nguCanh, "BENH_NHAN", benhNhanHanhDong)
+                            .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isPresent()
+                            ? cacBenhNhanThanhVien.findTheoIdTrongCoSo(benhNhan.getId(), nguCanh.idCoSo())
+                            : cacBenhNhanThanhVien.findTheoIdTrongPhamVi(benhNhan.getId(), nguCanh.idCoSo(), nguCanh.idKhoa());
                     if (theoPhamViBenhNhan.isEmpty()) {
                         return deny(nguCanh, command.nguCanhTacNhanKiemToan(), KiemToanLyDoMa.SCOPE_MISMATCH);
                     }
                     benhNhan = theoPhamViBenhNhan.get();
                     RegisterBenhNhanValidator.applyPatientForm(benhNhan, command.benhNhan());
                     benhNhan.setUpdatedBy(command.nguoiTao());
-                    cacBenhNhanThanhVien.update(benhNhan);
+                    cacBenhNhanThanhVien.capNhat(benhNhan);
                 } else {
-                    benhNhan.setDienThoai(RegisterBenhNhanValidator.chuanHoaSoDienThoaiTuyChon(benhNhan.getDienThoai()));
-                    benhNhan.setNguoiLienHeDienThoai(RegisterBenhNhanValidator.chuanHoaSoDienThoaiTuyChon(benhNhan.getNguoiLienHeDienThoai()));
+                    benhNhan.setDienThoai(RegisterBenhNhanValidator.normalizeSoDienThoaiTuyChon(benhNhan.getDienThoai()));
+                    benhNhan.setNguoiLienHeDienThoai(RegisterBenhNhanValidator.normalizeSoDienThoaiTuyChon(benhNhan.getNguoiLienHeDienThoai()));
                     benhNhan.setCreatedBy(command.nguoiTao());
-                    cacBenhNhanThanhVien.add(benhNhan);
+                    cacBenhNhanThanhVien.them(benhNhan);
                 }
 
                 if (!hasPositiveId(benhNhan.getId())) return invalidStoredId("hồ sơ người bệnh");
@@ -149,37 +151,37 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                         KiemToanTaiNguyenLoai.PATIENT, benhNhan.getId());
 
                 BaoHiem theDaGui = command.baoHiem();
-                if (RegisterBenhNhanValidator.coMaTheBaoHiem(theDaGui)) {
-                    var hienTaiThe = baoHiemCacTheThanhVien.getLatestByPatientId(benhNhan.getId());
+                if (RegisterBenhNhanValidator.hasMaTheBaoHiem(theDaGui)) {
+                    var hienTaiThe = baoHiemCacTheThanhVien.findBaoHiemMoiNhatTheoBenhNhan(benhNhan.getId());
                     if (hienTaiThe.isPresent()) {
                         BaoHiem the = hienTaiThe.get();
                         if (!hasPositiveId(the.getId())) return invalidStoredId("thẻ BHYT");
                         RegisterBenhNhanValidator.applyInsuranceForm(the, theDaGui);
                         the.setUpdatedBy(command.nguoiTao());
-                        baoHiemCacTheThanhVien.update(the);
+                        baoHiemCacTheThanhVien.capNhat(the);
                         appendAudit(command.nguCanhTacNhanKiemToan(), nguCanh, KiemToanHanhDongMa.INSURANCE_UPDATED,
                                 KiemToanTaiNguyenLoai.INSURANCE, the.getId());
                     } else {
                         theDaGui.setMaBenhNhan(benhNhan.getId());
                         theDaGui.setCreatedBy(command.nguoiTao());
-                        baoHiemCacTheThanhVien.add(theDaGui);
+                        baoHiemCacTheThanhVien.them(theDaGui);
                         if (!hasPositiveId(theDaGui.getId())) return invalidStoredId("thẻ BHYT");
                         appendAudit(command.nguCanhTacNhanKiemToan(), nguCanh, KiemToanHanhDongMa.INSURANCE_CREATED,
                                 KiemToanTaiNguyenLoai.INSURANCE, theDaGui.getId());
                     }
                 }
 
-                var luotKham = tiepDonHangDoi.registerVisit(benhNhan.getId(), nguCanh.idCoSo(), dichMaKhoa,
+                var luotKham = tiepDonHangDoi.dangKyLuotKham(benhNhan.getId(), nguCanh.idCoSo(), dichMaKhoa,
                         command.idPhong(), maDichVu, command.loaiDangKy(), command.lyDo(), command.loaiBenTra(),
                         command.uuTien(), command.nguoiTao());
                 if (!hasPositiveId(luotKham.getId())) return invalidStoredId("lượt khám");
                 appendAudit(command.nguCanhTacNhanKiemToan(), nguCanh, KiemToanHanhDongMa.VISIT_REGISTERED,
                         KiemToanTaiNguyenLoai.VISIT, luotKham.getId());
 
-                benhNhanCacCoSoThanhVien.ensureActiveLink(benhNhan.getId(), nguCanh.idCoSo(), nguCanh.idNhanVien());
+                benhNhanCacCoSoThanhVien.ensureLienKetConHieuLuc(benhNhan.getId(), nguCanh.idCoSo(), nguCanh.idNhanVien());
 
                 if (hoaDonKhoLuuTruThanhVien2 != null) {
-                    var anhChup = tiepDonHangDoi.layGiaDichVuTiepDon(luotKham.getId(), maDichVu)
+                    var anhChup = tiepDonHangDoi.getGiaDichVuTiepDon(luotKham.getId(), maDichVu)
                             .orElseThrow(() -> new IllegalStateException("Không tìm thấy giá dịch vụ đã chốt."));
                     if (anhChup.donGia() == null || anhChup.donGia().signum() < 0
                             || anhChup.tenDichVu() == null || anhChup.tenDichVu().isBlank()) {
@@ -191,7 +193,7 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                         if (theDaGui != null && theDaGui.getMucHuong() > 0) {
                             tyLeBhyt = theDaGui.getMucHuong();
                         } else {
-                            tyLeBhyt = baoHiemCacTheThanhVien.getLatestByPatientId(benhNhan.getId())
+                            tyLeBhyt = baoHiemCacTheThanhVien.findBaoHiemMoiNhatTheoBenhNhan(benhNhan.getId())
                                     .map(BaoHiem::getMucHuong)
                                     .filter(r -> r > 0)
                                     .orElse(0);
@@ -199,7 +201,7 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
                     }
                     java.math.BigDecimal giaDanhMucBhyt = (daXacDinhDichVu != null && daXacDinhDichVu.getGiaBHYT() != null)
                             ? daXacDinhDichVu.getGiaBHYT() : java.math.BigDecimal.ZERO;
-                    RegisterBenhNhanVienPhiHelper.taoHoaDonDangKyKham(
+                    RegisterBenhNhanVienPhiHelper.createHoaDonDangKyKham(
                             hoaDonKhoLuuTruThanhVien2, kiemToanThanhVien, luotKham.getId(), benhNhan.getId(), nguCanh.idCoSo(),
                             anhChup.idDichVu(), anhChup.tenDichVu(), anhChup.donGia(),
                             giaDanhMucBhyt, luotKhamCoBhyt, tyLeBhyt, command.nguoiTao(),
@@ -227,14 +229,14 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
     private static boolean hasPositiveId(Integer id) { return id != null && id > 0; }
 
     private boolean isAuthorized(PhanQuyenNguCanh context, String module, HanhDongQuyen action) {
-        return HandlerQuyenHoTro.isAuthorized(phanQuyenThanhVien, context, module, action);
+        return KiemTraQuyen.isAuthorized(phanQuyenThanhVien, context, module, action);
     }
 
     private KetQua<DangKyBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh auditActor,
                                         KiemToanLyDoMa reasonCode) {
         String ma = reasonCode == KiemToanLyDoMa.SCOPE_MISMATCH
                 ? "AUTH_SCOPE_MISMATCH" : "AUTHORIZATION_DENIED";
-        return HandlerQuyenHoTro.deny(kiemToanThanhVien, context, auditActor, null, null, reasonCode,
+        return KiemTraQuyen.deny(kiemToanThanhVien, context, auditActor, null, null, reasonCode,
                 ma, "Không được phép thực hiện đăng ký trong phiên hiện tại.");
     }
 
@@ -245,6 +247,6 @@ public final class RegisterBenhNhanHandler implements CommandHandler<RegisterBen
 
     private void appendAudit(KiemToanTacNhanNguCanh auditActor, PhanQuyenNguCanh actor,
                              KiemToanHanhDongMa actionCode, KiemToanTaiNguyenLoai resourceType, Integer resourceId) {
-        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, actor, auditActor, actionCode, resourceType, resourceId);
+        GhiNhatKyKiemToan.appendSuccess(kiemToanThanhVien, actor, auditActor, actionCode, resourceType, resourceId);
     }
 }

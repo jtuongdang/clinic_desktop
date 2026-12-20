@@ -157,9 +157,9 @@ public class PhieuChiDinhCanLamSangXemTruocKhung extends JPanel {
         pnlInKhamBenhPhieuChiDinhCanBen.setBorder(new MatteBorder(0,0,0,1,new Color(160,160,160)));pnlInKhamBenhPhieuChiDinhCanBen.setName("cls.sidebar");
         ReferencePanel cmpInKhamBenhPhieuChiDinhCanTrai=new ReferencePanel(198,210);pnlInKhamBenhPhieuChiDinhCanHanhDong=cmpInKhamBenhPhieuChiDinhCanTrai;
         cmpInKhamBenhPhieuChiDinhCanTrai.place(label("Xuất file...",UngDungPhongChu.TO_DIEU_TRI_BANG_THONG_BAO),8,14,180,24);
-        JButton btnInKhamBenhPhieuChiDinhCanPDF=button("PDF",PDF,true);btnInKhamBenhPhieuChiDinhCanPDF.addActionListener(e->xuatPdfPhieuChiDinhCanLamSang());cmpInKhamBenhPhieuChiDinhCanTrai.place(btnInKhamBenhPhieuChiDinhCanPDF,9,45,178,77);
+        JButton btnInKhamBenhPhieuChiDinhCanPDF=button("PDF",PDF,true);btnInKhamBenhPhieuChiDinhCanPDF.addActionListener(e->issuePdfPhieuChiDinhCanLamSang());cmpInKhamBenhPhieuChiDinhCanTrai.place(btnInKhamBenhPhieuChiDinhCanPDF,9,45,178,77);
         JButton btnInKhamBenhPhieuChiDinhCanTrinhDon=button("",MENU,false);cmpInKhamBenhPhieuChiDinhCanTrai.place(btnInKhamBenhPhieuChiDinhCanTrinhDon,68,132,62,39);
-        JPopupMenu pumInKhamBenhPhieuChiDinhCanCuaSoBatLen=new JPopupMenu();JMenuItem mniInKhamBenhPhieuChiDinhCanInTaiLieu=new JMenuItem("In tài liệu");mniInKhamBenhPhieuChiDinhCanInTaiLieu.addActionListener(e->inPhieuChiDinhCanLamSang());pumInKhamBenhPhieuChiDinhCanCuaSoBatLen.add(mniInKhamBenhPhieuChiDinhCanInTaiLieu);
+        JPopupMenu pumInKhamBenhPhieuChiDinhCanCuaSoBatLen=new JPopupMenu();JMenuItem mniInKhamBenhPhieuChiDinhCanInTaiLieu=new JMenuItem("In tài liệu");mniInKhamBenhPhieuChiDinhCanInTaiLieu.addActionListener(e->printPhieuChiDinhCanLamSang());pumInKhamBenhPhieuChiDinhCanCuaSoBatLen.add(mniInKhamBenhPhieuChiDinhCanInTaiLieu);
         JMenuItem mniInKhamBenhPhieuChiDinhCanDong=new JMenuItem("Đóng");mniInKhamBenhPhieuChiDinhCanDong.addActionListener(e->{Window w=SwingUtilities.getWindowAncestor(this);if(w instanceof PhieuChiDinhCanLamSangInHopThoai)w.dispose();});pumInKhamBenhPhieuChiDinhCanCuaSoBatLen.add(mniInKhamBenhPhieuChiDinhCanDong);
         btnInKhamBenhPhieuChiDinhCanTrinhDon.addActionListener(e->pumInKhamBenhPhieuChiDinhCanCuaSoBatLen.show(btnInKhamBenhPhieuChiDinhCanTrinhDon,0,btnInKhamBenhPhieuChiDinhCanTrinhDon.getHeight()));pnlInKhamBenhPhieuChiDinhCanBen.add(cmpInKhamBenhPhieuChiDinhCanTrai,BorderLayout.NORTH);
         add(pnlInKhamBenhPhieuChiDinhCanBen,BorderLayout.WEST);
@@ -182,7 +182,7 @@ public class PhieuChiDinhCanLamSangXemTruocKhung extends JPanel {
     private JPanel buildToolbar() {
         ReferencePanel cmpInKhamBenhPhieuChiDinhCanDieuKhien=new ReferencePanel(1388,68);cmpInKhamBenhPhieuChiDinhCanDieuKhien.setOpaque(true);cmpInKhamBenhPhieuChiDinhCanDieuKhien.setBackground(new Color(250,250,250));
         cmpInKhamBenhPhieuChiDinhCanDieuKhien.setBorder(new MatteBorder(0,0,1,0,Color.GRAY));
-        JButton btnInKhamBenhPhieuChiDinhCanInTaiLieu=button("In Tài Liệu",PRINT,false);btnInKhamBenhPhieuChiDinhCanInTaiLieu.addActionListener(e->inPhieuChiDinhCanLamSang());btnInKhamBenhPhieuChiDinhCanInTaiLieu.setEnabled(gioiHanDuLieu!=null&&!gioiHanDuLieu.cacMatHang().isEmpty());cmpInKhamBenhPhieuChiDinhCanDieuKhien.place(btnInKhamBenhPhieuChiDinhCanInTaiLieu,1,0,96,67);
+        JButton btnInKhamBenhPhieuChiDinhCanInTaiLieu=button("In Tài Liệu",PRINT,false);btnInKhamBenhPhieuChiDinhCanInTaiLieu.addActionListener(e->printPhieuChiDinhCanLamSang());btnInKhamBenhPhieuChiDinhCanInTaiLieu.setEnabled(gioiHanDuLieu!=null&&!gioiHanDuLieu.cacMatHang().isEmpty());cmpInKhamBenhPhieuChiDinhCanDieuKhien.place(btnInKhamBenhPhieuChiDinhCanInTaiLieu,1,0,96,67);
         cmpInKhamBenhPhieuChiDinhCanDieuKhien.place(divider(),97,0,1,68);
         ClinicalOrderData d=gioiHanDuLieu;
         String benhNhan=d==null?"":safeStr(d.tenBenhNhan())+" | "+safeStr(d.maBenhNhan())+" | "+safeStr(d.namSinhBenhNhan())+" ("+safeStr(d.tuoiBenhNhan())+" tuổi) | "+safeStr(d.gioiTinhBenhNhan());
@@ -223,13 +223,13 @@ public class PhieuChiDinhCanLamSangXemTruocKhung extends JPanel {
     // Xử lý bên phải
     private static JLabel right(String text,boolean bold){JLabel lblInKhamBenhPhieuChiDinhCanThongTin=label(text,bold?UngDungPhongChu.TO_DIEU_TRI_BANG_THONG_BAO:UngDungPhongChu.TO_DIEU_TRI_CONG_CU);lblInKhamBenhPhieuChiDinhCanThongTin.setForeground(new Color(135,0,0));lblInKhamBenhPhieuChiDinhCanThongTin.setHorizontalAlignment(SwingConstants.RIGHT);return lblInKhamBenhPhieuChiDinhCanThongTin;}
     // In document
-    private void inPhieuChiDinhCanLamSang(){
+    private void printPhieuChiDinhCanLamSang(){
         if(gioiHanDuLieu==null||gioiHanDuLieu.cacMatHang().isEmpty()||GraphicsEnvironment.isHeadless())return;
         PrinterJob congViec=PrinterJob.getPrinterJob();congViec.setJobName("PhieuChiDinhCLS_"+safeStr(gioiHanDuLieu.maBenhNhan()));congViec.setPrintable(cmpInKhamBenhPhieuChiDinhCanTaiLieu,cmpInKhamBenhPhieuChiDinhCanTaiLieu.pageFormat());
         if(congViec.printDialog())try{congViec.print();}catch(PrinterException ex){JOptionPane.showMessageDialog(this,"Không thể in phiếu chỉ định: "+ex.getMessage(),"Lỗi in",JOptionPane.ERROR_MESSAGE);}
     }
     // Xuất file PDF
-    private void xuatPdfPhieuChiDinhCanLamSang(){
+    private void issuePdfPhieuChiDinhCanLamSang(){
         if(gioiHanDuLieu==null||gioiHanDuLieu.cacMatHang().isEmpty()||GraphicsEnvironment.isHeadless())return;
         JFileChooser fchInKhamBenhPhieuChiDinhCanBoChon=new JFileChooser();fchInKhamBenhPhieuChiDinhCanBoChon.setDialogTitle("Xuất phiếu chỉ định CLS ra PDF");fchInKhamBenhPhieuChiDinhCanBoChon.setSelectedFile(new java.io.File("PhieuChiDinhCLS_"+safeStr(gioiHanDuLieu.maBenhNhan()).replaceAll("[^a-zA-Z0-9_-]","_")+".pdf"));
         if(fchInKhamBenhPhieuChiDinhCanBoChon.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;

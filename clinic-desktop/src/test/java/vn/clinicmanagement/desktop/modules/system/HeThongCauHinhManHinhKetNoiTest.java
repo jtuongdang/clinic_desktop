@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("SystemConfigPanel Wiring & Integration Tests (HD-INTEG-04)")
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class HeThongCauHinhManHinhKetNoiTest {
 
     @BeforeEach
@@ -97,9 +98,9 @@ class HeThongCauHinhManHinhKetNoiTest {
         bangDieuKhien.getCategoryList().setSelectedIndex(0);
         waitForWorkers(bangDieuKhien);
 
-        assertDoesNotThrow(() -> bangDieuKhien.saveParameter("MAX_QUEUE_PER_DAY", "250"));
+        assertDoesNotThrow(() -> bangDieuKhien.saveHeThongThamSoDangChon("MAX_QUEUE_PER_DAY", "250"));
 
-        assertEquals("250", khoLuuTru.getSystemParameterValue("MAX_QUEUE_PER_DAY").orElse(""));
+        assertEquals("250", khoLuuTru.getGiaTriThamSoHeThong("MAX_QUEUE_PER_DAY").orElse(""));
 
         DefaultTableModel moHinh = bangDieuKhien.getTableModel();
         boolean updatedInUi = false;

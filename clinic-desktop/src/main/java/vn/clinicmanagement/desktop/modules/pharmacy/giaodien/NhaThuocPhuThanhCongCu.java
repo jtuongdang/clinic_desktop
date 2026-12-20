@@ -1,5 +1,8 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.giaodien;
 
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
+
 import vn.clinicmanagement.desktop.modules.pharmacy.baocao.NhaThuocBaoCaoMenu;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -40,20 +43,20 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
     private Consumer<String> taoPhieuBoLangNghe;
     private final NhaThuocTaoPhieuMenu cmpNhaThuocPhuTaoPhieu;
     private final NhaThuocDanhSachMenu cmpNhaThuocPhuDanhSach;
-    private Consumer<vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach> danhSachBoLangNghe;
+    private Consumer<INhaThuocDanhSachRepository.DanhSach> danhSachBoLangNghe;
     private Runnable vatTuDanhSachBoLangNghe;
     private final NhaThuocBaoCaoMenu cmpNhaThuocPhuBaoCao;
-    private Consumer<vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao> baoCaoBoLangNghe;
+    private Consumer<INhaThuocBaoCaoRepository.LoaiBaoCao> baoCaoBoLangNghe;
     // Lấy danh sách menu
     public NhaThuocDanhSachMenu getListMenu(){return cmpNhaThuocPhuDanhSach;}
     // Gán khi danh sách đang chọn
-    public void setOnListSelected(Consumer<vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DanhSach> listener){danhSachBoLangNghe=listener;}
+    public void setOnListSelected(Consumer<INhaThuocDanhSachRepository.DanhSach> listener){danhSachBoLangNghe=listener;}
     // Gán khi vật tư danh sách đang chọn
     public void setOnSupplyListSelected(Runnable listener){vatTuDanhSachBoLangNghe=listener;}
     // Lấy báo cáo menu
     public NhaThuocBaoCaoMenu getReportMenu(){return cmpNhaThuocPhuBaoCao;}
     // Gán khi báo cáo đang chọn
-    public void setOnReportSelected(Consumer<vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.LoaiBaoCao> listener){baoCaoBoLangNghe=listener;}
+    public void setOnReportSelected(Consumer<INhaThuocBaoCaoRepository.LoaiBaoCao> listener){baoCaoBoLangNghe=listener;}
 
 
     public NhaThuocPhuThanhCongCu() {
@@ -188,13 +191,15 @@ public class NhaThuocPhuThanhCongCu extends JPanel {
         lblNhaThuocPhuTuNgay.setFont(UngDungPhongChu.THAN);
         lblNhaThuocPhuTuNgay.setForeground(new Color(30, 30, 30));
 
-        txtNhaThuocPhuTuNgay = createDateTimeBox("00:00 " + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        var ngayHienTai=java.time.LocalDate.now();
+        var dinhDangNgay=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        txtNhaThuocPhuTuNgay = createDateTimeBox("00:00 " + ngayHienTai.minusDays(29).format(dinhDangNgay));
 
         JLabel lblNhaThuocPhuDenNgay = new JLabel("Đến ngày:");
         lblNhaThuocPhuDenNgay.setFont(UngDungPhongChu.THAN);
         lblNhaThuocPhuDenNgay.setForeground(new Color(30, 30, 30));
 
-        txtNhaThuocPhuDenNgay = createDateTimeBox("23:59 " + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        txtNhaThuocPhuDenNgay = createDateTimeBox("23:59 " + ngayHienTai.format(dinhDangNgay));
 
         pumNhaThuocPhuMauTimKiem = buildSearchPresetMenu();
         btnNhaThuocPhuTimKiem2 = createSearchButton();

@@ -1,6 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.thungan.bangke;
 
-import vn.clinicmanagement.infrastructure.persistence.billing.PhieuInVienPhiRepository;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.thanhtoan.PhieuInVienPhiRepository;
 
 import vn.clinicmanagement.application.reports.print.PhieuInVienPhiDTO;
 
@@ -12,7 +13,7 @@ import vn.clinicmanagement.application.reports.print.PhieuInVienPhiDTO.BillingSl
 import vn.clinicmanagement.desktop.modules.print.reception.PhieuDangKyKhamPdf;
 import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
 import vn.clinicmanagement.application.billing.dto.HoaDonDTO;
-import vn.clinicmanagement.application.billing.ports.VienPhiManHinhReadConnection;
+import vn.clinicmanagement.application.billing.interfaces.IThongTinVienPhiTheoLuotKhamRepository;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 
 import javax.swing.*;
@@ -82,11 +83,11 @@ public class BangKeChiPhiKhamChuaBenhXemTruocKhung extends JPanel {
         if (visitId <= 0 || GraphicsEnvironment.isHeadless() || System.getProperty("surefire.test.class.path") != null) {
             return null;
         }
-        return PhieuInVienPhiRepository.load(visitId);
+        return UngDungHandlerFactory.getPhieuInVienPhiHandler().getDuLieuInPhieuVienPhi(visitId);
     }
 
     /** Tạo BillingSlipData trực tiếp từ `HoaDonDTO` tại màn hình Thu Ngân (nếu DB trả thêm chi tiết thì tự bổ sung). */
-    public static BillingSlipData fromInvoice(HoaDonDTO invoice, VienPhiManHinhReadConnection.ThongTin info) {
+    public static BillingSlipData fromInvoice(HoaDonDTO invoice, IThongTinVienPhiTheoLuotKhamRepository.ThongTin info) {
         if (invoice == null) return null;
         BillingSlipData dbDuLieu = loadFromDatabase(invoice.idLuotKham());
         if (dbDuLieu != null && !dbDuLieu.cacDongChiPhi().isEmpty()) {
@@ -159,12 +160,12 @@ public class BangKeChiPhiKhamChuaBenhXemTruocKhung extends JPanel {
         JButton btnInThuNganBangKeChiPhiInBangKe = createToolbarActionButton(
                 "In Bảng Kê", new ToolbarActionIcon(ToolbarActionIcon.Kind.PRINT), "In bảng kê chi phí (01/KCCB)");
         btnInThuNganBangKeChiPhiInBangKe.setName("billingSlip.print");
-        btnInThuNganBangKeChiPhiInBangKe.addActionListener(e -> inBangKeChiPhiKhamChuaBenh());
+        btnInThuNganBangKeChiPhiInBangKe.addActionListener(e -> printBangKeChiPhiKhamChuaBenh());
 
         JButton btnInThuNganBangKeChiPhiXuatPDF = createToolbarActionButton(
                 "Xuất PDF", new ToolbarActionIcon(ToolbarActionIcon.Kind.PDF), "Lưu bảng kê chi phí ra tệp PDF");
         btnInThuNganBangKeChiPhiXuatPDF.setName("billingSlip.exportPdf");
-        btnInThuNganBangKeChiPhiXuatPDF.addActionListener(e -> xuatPdfBangKeChiPhiKhamChuaBenh());
+        btnInThuNganBangKeChiPhiXuatPDF.addActionListener(e -> issuePdfBangKeChiPhiKhamChuaBenh());
 
 
         pnlInThuNganBangKeChiPhiTrai2.add(btnInThuNganBangKeChiPhiInBangKe);
@@ -261,7 +262,7 @@ public class BangKeChiPhiKhamChuaBenhXemTruocKhung extends JPanel {
     }
 
     // In các trang
-    private void inBangKeChiPhiKhamChuaBenh() {
+    private void printBangKeChiPhiKhamChuaBenh() {
         if (GraphicsEnvironment.isHeadless()) return;
         List<JPanel> cacTrang = currentPages();
         if (cacTrang.isEmpty()) return;
@@ -277,7 +278,7 @@ public class BangKeChiPhiKhamChuaBenhXemTruocKhung extends JPanel {
     }
 
     // Xuất bảng kê chi phí ra file PDF
-    private void xuatPdfBangKeChiPhiKhamChuaBenh() {
+    private void issuePdfBangKeChiPhiKhamChuaBenh() {
         if (GraphicsEnvironment.isHeadless()) return;
         List<JPanel> cacTrang = currentPages();
         if (cacTrang.isEmpty()) return;

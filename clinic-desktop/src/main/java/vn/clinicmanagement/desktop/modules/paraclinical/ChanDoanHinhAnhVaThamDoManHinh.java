@@ -1,7 +1,15 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
 import vn.clinicmanagement.desktop.modules.paraclinical.dialogs.KetQuaCanLamSangHopThoai;
 
-import vn.clinicmanagement.infrastructure.persistence.service.DichVuChiDinhDocRepository;
+import vn.clinicmanagement.application.cls.handler.ChiDinhCanLamSangHandler;
+import vn.clinicmanagement.application.common.KetQua;
+import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
+import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaCommand;
+import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaBienNhan;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.chidinh.ChiDinhChanDoanHinhAnhRepository;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.chidinh.ThongTinChanDoanHinhAnhRepository;
+import vn.clinicmanagement.application.cls.interfaces.IThongTinChanDoanHinhAnhRepository.ThongTinChanDoanHinhAnhRecord;
 
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.components.CoKieuBang;
@@ -61,11 +69,27 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         }
     }
 
+    private final vn.clinicmanagement.application.cls.handler.DanhSachChanDoanHinhAnhHandler boTaiDanhSach;
+    private SwingWorker<?, ?> tacVuTai, tacVuLichSu;
+    private long lanTaiLichSu;
+    private boolean dangDienBang, dangTai;
+    private vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh phienDaTai;
     private final CanLamSangCompositionRoot.Services cacDichVuThanhVien;
     private final List<ParaclinicalOrderRow> tatCaCacChiDinhThanhVien = new ArrayList<>();
     private final List<ParaclinicalOrderRow> daHienThiCacChiDinh = new ArrayList<>();
 
-    private DefaultTableModel moHinhBang;
+    private static final class BangDanhSach extends DefaultTableModel {
+        BangDanhSach(String[] cot) { super(cot, 0); }
+        @Override public boolean isCellEditable(int row, int column) { return false; }
+        @SuppressWarnings({"rawtypes", "unchecked"})
+        void thayDong(List<Object[]> dong) {
+            java.util.Vector<java.util.Vector> duLieu = new java.util.Vector<>();
+            for (Object[] hang : dong) duLieu.add(new java.util.Vector<>(java.util.Arrays.asList(hang)));
+            dataVector = duLieu;
+            fireTableDataChanged();
+        }
+    }
+    private BangDanhSach moHinhBang;
     private CoKieuBang cmpCanLamSangChanDoanHinhAnhDieuKhien;
     private JTextField txtCanLamSangChanDoanHinhAnhTimKiem;
     private JComboBox<String> cmpCanLamSangChanDoanHinhAnhTrangThaiBoLoc;
@@ -78,7 +102,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
     private JLabel lblCanLamSangChanDoanHinhAnhGiaTriTrangThai;
     private JLabel lblCanLamSangChanDoanHinhAnhGiaTriToan;
     private DefaultTableModel moHinhChiTietThanhVien;
-    private java.util.Map<Integer, DichVuChiDinhDocRepository.ImagingInfo> thongTinChanDoanHinhAnh = java.util.Map.of();
+    private java.util.Map<Integer, ThongTinChanDoanHinhAnhRecord> thongTinChanDoanHinhAnh = java.util.Map.of();
     private JLabel lblCanLamSangChanDoanHinhAnhBenhNhanBangThongBao, lblCanLamSangChanDoanHinhAnhGiaTriChanDoan, lblCanLamSangChanDoanHinhAnhGiaTriMaVach, lblCanLamSangChanDoanHinhAnhGiaTriDaThucHien, lblCanLamSangChanDoanHinhAnhGiaTriDaTra;
     private JTextArea txaCanLamSangChanDoanHinhAnhTongHop;
     private JTextField txtCanLamSangChanDoanHinhAnhKetLuan;
@@ -101,7 +125,15 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
     }
 
     public ChanDoanHinhAnhVaThamDoManHinh(CanLamSangCompositionRoot.Services services) {
+        this(services, GraphicsEnvironment.isHeadless() || System.getProperty("surefire.test.class.path") != null
+                ? null : vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(
+                        UngDungHandlerFactory.createDanhSachChanDoanHinhAnhHandler()));
+    }
+
+    ChanDoanHinhAnhVaThamDoManHinh(CanLamSangCompositionRoot.Services services,
+            vn.clinicmanagement.application.cls.handler.DanhSachChanDoanHinhAnhHandler boTaiDanhSach) {
         super("paraclinical", TIEU_DE, "🔬");
+        this.boTaiDanhSach = boTaiDanhSach;
         this.cacDichVuThanhVien = services != null ? services : CanLamSangCompositionRoot.createDefault();
         initUI();
     }
@@ -130,7 +162,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         btnCanLamSangChanDoanHinhAnhNhapKetQua = new JButton("Nhập Kết Quả / Trả Kết Quả");
         btnCanLamSangChanDoanHinhAnhNhapKetQua.setFont(UngDungPhongChu.THAN_DAM);
         btnCanLamSangChanDoanHinhAnhNhapKetQua.setForeground(new Color(18, 92, 166));
-        btnCanLamSangChanDoanHinhAnhNhapKetQua.addActionListener(e -> moCDHANhapKetQuaChiDinhDaChon());
+        btnCanLamSangChanDoanHinhAnhNhapKetQua.addActionListener(e -> openCDHANhapKetQuaChiDinhDaChon());
         JButton btnCanLamSangChanDoanHinhAnhTrinhDon = tool("Menu", "MENU", true);
         JPopupMenu pumCanLamSangChanDoanHinhAnhTuyChon = new JPopupMenu();
         JMenuItem mniCanLamSangChanDoanHinhAnhTatCaPhieu = new JMenuItem("Tất cả phiếu");
@@ -143,7 +175,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         pnlCanLamSangChanDoanHinhAnhCongCu.add(btnCanLamSangChanDoanHinhAnhTrinhDon);
         cmpCanLamSangChanDoanHinhAnhLoaiNgay = new JComboBox<>(new String[]{"Ngày y lệnh", "Ngày trả kết quả"});
         cmpCanLamSangChanDoanHinhAnhLoaiNgay.setFont(UngDungPhongChu.THAN);
-        cmpCanLamSangChanDoanHinhAnhLoaiNgay.addActionListener(e -> locCDHATheoBoLoc());
+        cmpCanLamSangChanDoanHinhAnhLoaiNgay.addActionListener(e -> doiKhoangTai());
         JPanel pnlCanLamSangChanDoanHinhAnhBoLoc = new JPanel(new GridLayout(2, 1, 0, 3)); pnlCanLamSangChanDoanHinhAnhBoLoc.setOpaque(false);
         pnlCanLamSangChanDoanHinhAnhBoLoc.add(cmpCanLamSangChanDoanHinhAnhLoaiNgay); pnlCanLamSangChanDoanHinhAnhBoLoc.add(cmpCanLamSangChanDoanHinhAnhTrangThaiBoLoc);
         pnlCanLamSangChanDoanHinhAnhCongCu.add(pnlCanLamSangChanDoanHinhAnhBoLoc);
@@ -162,13 +194,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
 
         // Hàng đợi bên trái, thông tin và dịch vụ của phiếu đang chọn bên phải.
         String[] cols = {"Mã phiếu", "Bệnh nhân", "Dịch vụ", "Trạng thái"};
-        moHinhBang = new DefaultTableModel(cols, 0) {
-            // Kiểm tra ô trong bảng có cho phép sửa không
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+        moHinhBang = new BangDanhSach(cols);
 
         cmpCanLamSangChanDoanHinhAnhDieuKhien = new CoKieuBang(moHinhBang);
         cmpCanLamSangChanDoanHinhAnhDieuKhien.setRowHeight(28);
@@ -181,7 +207,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         // Renderer cho cột Trạng Thái với badge màu
         cmpCanLamSangChanDoanHinhAnhDieuKhien.getColumnModel().getColumn(3).setCellRenderer(new ParaclinicalStatusCellRenderer());
         cmpCanLamSangChanDoanHinhAnhDieuKhien.getSelectionModel().addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting()) moCDHAChiDinhDangChon();
+            if (!event.getValueIsAdjusting() && !dangDienBang && !dangTai) openCDHAChiDinhDangChon();
         });
 
         // Xử lý Double Click và Context Menu
@@ -190,7 +216,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    moCDHANhapKetQuaChiDinhDaChon();
+                    openCDHANhapKetQuaChiDinhDaChon();
                 }
             }
 
@@ -217,7 +243,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         JPanel pnlCanLamSangChanDoanHinhAnhTieuDeHangDoi = new JPanel(new BorderLayout());
         pnlCanLamSangChanDoanHinhAnhTieuDeHangDoi.add(lblCanLamSangChanDoanHinhAnhSoLuongHangDoi, BorderLayout.NORTH);
         txtCanLamSangChanDoanHinhAnhTimKiem.setBackground(new Color(255, 255, 216));
-        lblCanLamSangChanDoanHinhAnhKhoangNgay = new JLabel(); capNhatCDHAKhoangNgay();
+        lblCanLamSangChanDoanHinhAnhKhoangNgay = new JLabel(); updateCDHAKhoangNgay();
         lblCanLamSangChanDoanHinhAnhKhoangNgay.setOpaque(true); lblCanLamSangChanDoanHinhAnhKhoangNgay.setBackground(new Color(255, 255, 207));
         lblCanLamSangChanDoanHinhAnhKhoangNgay.setFont(UngDungPhongChu.THAN);
         lblCanLamSangChanDoanHinhAnhKhoangNgay.setBorder(new EmptyBorder(5, 6, 5, 6));
@@ -299,7 +325,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         JPanel pnlCanLamSangChanDoanHinhAnhHanhDong = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 2));
         pnlCanLamSangChanDoanHinhAnhHanhDong.setOpaque(false);
         btnCanLamSangChanDoanHinhAnhLichSu = tool("Lịch Sử", "HISTORY", false);
-        btnCanLamSangChanDoanHinhAnhLichSu.addActionListener(e -> moCDHALichSuChiDinh());
+        btnCanLamSangChanDoanHinhAnhLichSu.addActionListener(e -> openCDHALichSuChiDinh());
         JButton btnCanLamSangChanDoanHinhAnhPhongDen = tool("Phóng To", "EXPAND", false);
         btnCanLamSangChanDoanHinhAnhPhongDen.addActionListener(e -> {
             boolean hienThi = splCanLamSangChanDoanHinhAnhKhongGianLamViec.getLeftComponent().isVisible();
@@ -309,17 +335,17 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
             revalidate();
         });
         btnCanLamSangChanDoanHinhAnhLuuBanNhap = tool("Lưu", "SAVE", false);
-        btnCanLamSangChanDoanHinhAnhLuuBanNhap.addActionListener(e -> luuCDHABanNhapKetQua());
+        btnCanLamSangChanDoanHinhAnhLuuBanNhap.addActionListener(e -> saveCDHABanNhapKetQua());
         btnCanLamSangChanDoanHinhAnhNhapKetQua.setIcon(icon("COLLECT", 28));
         btnCanLamSangChanDoanHinhAnhKetQuaIn = tool("In Kết Quả (F3)", "PRINT", false);
-        btnCanLamSangChanDoanHinhAnhKetQuaIn.addActionListener(e -> inCDHAChiDinhDangChon());
+        btnCanLamSangChanDoanHinhAnhKetQuaIn.addActionListener(e -> printCDHAChiDinhDangChon());
         for (JButton btnCanLamSangChanDoanHinhAnhThaoTac2 : List.of(btnCanLamSangChanDoanHinhAnhLichSu, btnCanLamSangChanDoanHinhAnhPhongDen, btnCanLamSangChanDoanHinhAnhLuuBanNhap, btnCanLamSangChanDoanHinhAnhNhapKetQua, btnCanLamSangChanDoanHinhAnhKetQuaIn)) pnlCanLamSangChanDoanHinhAnhHanhDong.add(btnCanLamSangChanDoanHinhAnhThaoTac2);
         pnlCanLamSangChanDoanHinhAnhChanTrang.add(pnlCanLamSangChanDoanHinhAnhHanhDong, BorderLayout.SOUTH);
         pnlCanLamSangChanDoanHinhAnhNoiDung.add(pnlCanLamSangChanDoanHinhAnhChanTrang, BorderLayout.SOUTH);
         shortcut("F5", this::refreshData);
-        shortcut("F2", this::luuCDHABanNhapKetQua);
-        shortcut("F3", this::inCDHAChiDinhDangChon);
-        xoaCDHAChiDinhDangChon();
+        shortcut("F2", this::saveCDHABanNhapKetQua);
+        shortcut("F3", this::printCDHAChiDinhDangChon);
+        deleteCDHAChiDinhDangChon();
         return pnlCanLamSangChanDoanHinhAnhNoiDung;
     }
 
@@ -339,15 +365,27 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         return lblCanLamSangChanDoanHinhAnhThongTin2;
     }
 
-    private void moCDHAChiDinhDangChon() {
+    private void doiKhoangTai() {
+        if (boTaiDanhSach != null) refreshData();
+        else locCDHATheoBoLoc();
+    }
+
+    private boolean coPhienDaTai() {
+        return boTaiDanhSach == null || phienDaTai != null && Objects.equals(phienDaTai,
+                vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current());
+    }
+
+    private void openCDHAChiDinhDangChon() {
         if (dangBanThanhVien) return;
+        if (!coPhienDaTai()) { deleteCDHAChiDinhDangChon(); return; }
         rememberDraft();
         int dong = cmpCanLamSangChanDoanHinhAnhDieuKhien.getSelectedRow();
         if (dong < 0 || dong >= daHienThiCacChiDinh.size()) {
-            xoaCDHAChiDinhDangChon();
+            deleteCDHAChiDinhDangChon();
             return;
         }
         ParaclinicalOrderRow chiDinh = daHienThiCacChiDinh.get(cmpCanLamSangChanDoanHinhAnhDieuKhien.convertRowIndexToModel(dong));
+        if (!Objects.equals(maChiDinhDangSua, chiDinh.id)) huyLichSu();
         var info = thongTinChanDoanHinhAnh.get(chiDinh.id);
         lblCanLamSangChanDoanHinhAnhGiaTriBenhNhan.setText(chiDinh.tenBenhNhanThanhVien + (info == null ? "" : " | " + text(info.patientCode())
                 + " | " + text(info.gender()) + " | " + (info.birthDate() == null ? "" : info.birthDate())
@@ -385,7 +423,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
             cacBanNhap.put(maChiDinhDangSua, new EditorDraft(txaCanLamSangChanDoanHinhAnhTongHop.getText(), txtCanLamSangChanDoanHinhAnhKetLuan.getText()));
         else cacBanNhap.remove(maChiDinhDangSua);
     }
-    private void xoaCDHAChiDinhDangChon() {
+    private void deleteCDHAChiDinhDangChon() {
         if (lblCanLamSangChanDoanHinhAnhGiaTriBenhNhan == null) return;
         rememberDraft(); maChiDinhDangSua = null;
         for (JLabel lblCanLamSangChanDoanHinhAnhThongTin3 : List.of(lblCanLamSangChanDoanHinhAnhGiaTriBenhNhan, lblCanLamSangChanDoanHinhAnhGiaTriDichVu, lblCanLamSangChanDoanHinhAnhGiaTriBacSi, lblCanLamSangChanDoanHinhAnhGiaTriTrangThai, lblCanLamSangChanDoanHinhAnhGiaTriToan,
@@ -417,9 +455,11 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
     }
     private ParaclinicalOrderRow selectedOrder() {
         int chiSo = cmpCanLamSangChanDoanHinhAnhDieuKhien.getSelectedRow();
-        return chiSo < 0 ? null : daHienThiCacChiDinh.get(cmpCanLamSangChanDoanHinhAnhDieuKhien.convertRowIndexToModel(chiSo));
+        if (chiSo < 0) return null;
+        int chiSoMoHinh = cmpCanLamSangChanDoanHinhAnhDieuKhien.convertRowIndexToModel(chiSo);
+        return chiSoMoHinh < 0 || chiSoMoHinh >= daHienThiCacChiDinh.size() ? null : daHienThiCacChiDinh.get(chiSoMoHinh);
     }
-    private void capNhatCDHAKhoangNgay() {
+    private void updateCDHAKhoangNgay() {
         var dinhDang = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yy");
         lblCanLamSangChanDoanHinhAnhKhoangNgay.setText(tuNgayThanhVien.format(dinhDang) + " >> " + denNgayThanhVien.format(dinhDang) + "  ▾");
     }
@@ -438,25 +478,69 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         var batDau = ((java.util.Date) spnCanLamSangChanDoanHinhAnhTu.getValue()).toInstant().atZone(muiGio).toLocalDate();
         var ketThuc = ((java.util.Date) spnCanLamSangChanDoanHinhAnhDen.getValue()).toInstant().atZone(muiGio).toLocalDate();
         if (batDau.isAfter(ketThuc)) { JOptionPane.showMessageDialog(this, "Từ ngày phải trước hoặc bằng đến ngày."); return; }
-        tuNgayThanhVien = batDau; denNgayThanhVien = ketThuc; capNhatCDHAKhoangNgay(); locCDHATheoBoLoc();
+        tuNgayThanhVien = batDau; denNgayThanhVien = ketThuc; updateCDHAKhoangNgay(); doiKhoangTai();
     }
-    private void moCDHALichSuChiDinh() {
+    private void openCDHALichSuChiDinh() {
         var daChon = selectedOrder();
-        if (daChon == null) return;
-        String ma = thongTinChanDoanHinhAnh.containsKey(daChon.id) ? thongTinChanDoanHinhAnh.get(daChon.id).patientCode() : null;
+        if (daChon == null || dangTai) return;
+        var info = thongTinChanDoanHinhAnh.get(daChon.id);
+        String ma = info == null ? null : info.patientCode();
+        if (boTaiDanhSach == null) {
+            hienThiLichSu(daChon, ma, tatCaCacChiDinhThanhVien, thongTinChanDoanHinhAnh);
+            return;
+        }
+        var auth = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
+        if (ma == null || ma.isBlank() || !Objects.equals(auth, phienDaTai)) return;
+        huyLichSu();
+        long lanTai = lanTaiLichSu;
+        tacVuLichSu = new SwingWorker<List<vn.clinicmanagement.application.cls.interfaces.IDanhSachChanDoanHinhAnhRepository.Dong>, Void>() {
+            @Override protected List<vn.clinicmanagement.application.cls.interfaces.IDanhSachChanDoanHinhAnhRepository.Dong> doInBackground() throws Exception {
+                return boTaiDanhSach.docDanhSach(auth, null, null, false, ma);
+            }
+            @Override protected void done() {
+                if (isCancelled() || lanTai != lanTaiLichSu || selectedOrder() == null
+                        || selectedOrder().id != daChon.id
+                        || !Objects.equals(auth, vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current())) return;
+                try {
+                    var cacDong = get();
+                    var cacChiDinh = new ArrayList<ParaclinicalOrderRow>();
+                    var cacThongTin = new java.util.HashMap<Integer, ThongTinChanDoanHinhAnhRecord>();
+                    for (var dong : cacDong) {
+                        var cd = dong.chiDinh();
+                        cacChiDinh.add(new ParaclinicalOrderRow(cd.id(), cd.patient(), cd.service(), cd.doctor(),
+                                cd.status(), formatStatus(cd.status())));
+                        if (dong.thongTin() != null) cacThongTin.put(cd.id(), dong.thongTin());
+                    }
+                    hienThiLichSu(daChon, ma, cacChiDinh, cacThongTin);
+                } catch (java.util.concurrent.CancellationException ex) {
+                    // Da thay bang yeu cau moi.
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    if (isModalDialogAllowed()) JOptionPane.showMessageDialog(ChanDoanHinhAnhVaThamDoManHinh.this,
+                            "Không tải được lịch sử CĐHA.", "Lỗi tải dữ liệu", JOptionPane.ERROR_MESSAGE);
+                } finally { if (tacVuLichSu == this) tacVuLichSu = null; }
+            }
+        };
+        tacVuLichSu.execute();
+    }
+
+    private void hienThiLichSu(ParaclinicalOrderRow daChon, String ma, List<ParaclinicalOrderRow> cacChiDinh,
+                               java.util.Map<Integer, ThongTinChanDoanHinhAnhRecord> cacThongTin) {
+        if (!isModalDialogAllowed()) return;
         DefaultTableModel moHinh = new DefaultTableModel(new String[]{"Mã phiếu", "Dịch vụ", "Ngày chỉ định", "Kết luận", "Trạng thái"}, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
-        for (var chiDinh : tatCaCacChiDinhThanhVien) {
-            var info = thongTinChanDoanHinhAnh.get(chiDinh.id);
+        for (var chiDinh : cacChiDinh) {
+            var info = cacThongTin.get(chiDinh.id);
             if (info != null && ma != null && ma.equals(info.patientCode()))
                 moHinh.addRow(new Object[]{info.orderCode(), chiDinh.tenDichVuThanhVien, time(info.orderedAt()), info.conclusion(), chiDinh.trangThaiHienThiThanhVien});
         }
         JOptionPane.showMessageDialog(this, new JScrollPane(new JTable(moHinh)), "Lịch sử CĐHA — " + daChon.tenBenhNhanThanhVien, JOptionPane.PLAIN_MESSAGE);
     }
-    private void inCDHAChiDinhDangChon() {
+    private void printCDHAChiDinhDangChon() {
         var chiDinh = selectedOrder();
-        if (chiDinh == null || !btnCanLamSangChanDoanHinhAnhKetQuaIn.isEnabled()) return;
+        if (dangTai || !coPhienDaTai() || chiDinh == null || !btnCanLamSangChanDoanHinhAnhKetQuaIn.isEnabled()) return;
         JTextArea txaCanLamSangChanDoanHinhAnhBaoCao = new JTextArea("KẾT QUẢ CHẨN ĐOÁN HÌNH ẢNH\n\n" + lblCanLamSangChanDoanHinhAnhBenhNhanBangThongBao.getText()
                 + "\nMã phiếu: " + lblCanLamSangChanDoanHinhAnhGiaTriDichVu.getText() + "\nChẩn đoán: " + lblCanLamSangChanDoanHinhAnhGiaTriChanDoan.getText()
                 + "\nDịch vụ: " + chiDinh.tenDichVuThanhVien + "\n\nMô tả:\n" + txaCanLamSangChanDoanHinhAnhTongHop.getText()
@@ -464,19 +548,19 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         txaCanLamSangChanDoanHinhAnhBaoCao.setLineWrap(true); txaCanLamSangChanDoanHinhAnhBaoCao.setWrapStyleWord(true);
         try { txaCanLamSangChanDoanHinhAnhBaoCao.print(); } catch (java.awt.print.PrinterException ex) { JOptionPane.showMessageDialog(this, "Không in được kết quả: " + ex.getMessage()); }
     }
-    private void luuCDHABanNhapKetQua() { luuCDHABanNhapKetQua(null); }
-    private void luuCDHABanNhapKetQua(Runnable afterSaved) {
+    private void saveCDHABanNhapKetQua() { saveCDHABanNhapKetQua(null); }
+    private void saveCDHABanNhapKetQua(Runnable afterSaved) {
         var chiDinh = selectedOrder();
         var auth = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
-        if (chiDinh == null || auth == null || !btnCanLamSangChanDoanHinhAnhLuuBanNhap.isEnabled()) return;
+        if (dangTai || !coPhienDaTai() || chiDinh == null || auth == null || !btnCanLamSangChanDoanHinhAnhLuuBanNhap.isEnabled()) return;
         String moTa = txaCanLamSangChanDoanHinhAnhTongHop.getText().trim(), noiDungKetQua = txtCanLamSangChanDoanHinhAnhKetLuan.getText().trim();
         dangBanThanhVien = true; btnCanLamSangChanDoanHinhAnhLuuBanNhap.setEnabled(false); btnCanLamSangChanDoanHinhAnhNhapKetQua.setEnabled(false);
         cmpCanLamSangChanDoanHinhAnhDieuKhien.setEnabled(false); txaCanLamSangChanDoanHinhAnhTongHop.setEditable(false); txtCanLamSangChanDoanHinhAnhKetLuan.setEditable(false);
-        var nguoiThucHien = new vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh(auth.idNhanVien(), auth.idVaiTro(), auth.maVaiTro(), auth.idCoSo(), auth.idKhoa(), "DESKTOP", java.util.UUID.randomUUID());
-        new SwingWorker<vn.clinicmanagement.application.common.KetQua<vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaBienNhan>, Void>() {
-            @Override protected vn.clinicmanagement.application.common.KetQua<vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaBienNhan> doInBackground() {
-                var truoc = cacDichVuThanhVien.serviceRepository().getById(chiDinh.id).orElseThrow();
-                return cacDichVuThanhVien.recordResult().handle(new vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaCommand(chiDinh.id, moTa, noiDungKetQua,
+        var nguoiThucHien = new KiemToanTacNhanNguCanh(auth.idNhanVien(), auth.idVaiTro(), auth.maVaiTro(), auth.idCoSo(), auth.idKhoa(), "DESKTOP", java.util.UUID.randomUUID());
+        new SwingWorker<KetQua<RecordDichVuKetQuaBienNhan>, Void>() {
+            @Override protected KetQua<RecordDichVuKetQuaBienNhan> doInBackground() {
+                var truoc = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new ChiDinhCanLamSangHandler(cacDichVuThanhVien.serviceRepository())).findChiDinhTheoId(chiDinh.id).orElseThrow();
+                return cacDichVuThanhVien.recordResult().handle(new RecordDichVuKetQuaCommand(chiDinh.id, moTa, noiDungKetQua,
                         truoc.getDanhSachHinhAnhUrl(), List.of(), auth, nguoiThucHien, List.of(), java.util.UUID.randomUUID(), false));
             }
             @Override protected void done() {
@@ -562,7 +646,8 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
     }
 
     // Mở kết quả entry hộp thoại cho đang chọn
-    public void moCDHANhapKetQuaChiDinhDaChon() {
+    public void openCDHANhapKetQuaChiDinhDaChon() {
+        if (dangTai || !coPhienDaTai()) return;
         int daChon = cmpCanLamSangChanDoanHinhAnhDieuKhien.getSelectedRow();
         if (daChon >= 0) daChon = cmpCanLamSangChanDoanHinhAnhDieuKhien.convertRowIndexToModel(daChon);
         if (daChon < 0 || daChon >= daHienThiCacChiDinh.size()) {
@@ -588,13 +673,13 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         var info = thongTinChanDoanHinhAnh.get(dong.id);
         if (btnCanLamSangChanDoanHinhAnhLuuBanNhap.isEnabled() && (!txaCanLamSangChanDoanHinhAnhTongHop.getText().equals(info == null ? "" : text(info.summary()))
                 || !txtCanLamSangChanDoanHinhAnhKetLuan.getText().equals(info == null ? "" : text(info.conclusion())))) {
-            luuCDHABanNhapKetQua(() -> moCDHAKetQuaChiDinh(dong));
+            saveCDHABanNhapKetQua(() -> openCDHAKetQuaChiDinh(dong));
             return;
         }
-        moCDHAKetQuaChiDinh(dong);
+        openCDHAKetQuaChiDinh(dong);
     }
 
-    private void moCDHAKetQuaChiDinh(ParaclinicalOrderRow row) {
+    private void openCDHAKetQuaChiDinh(ParaclinicalOrderRow row) {
         if (!isModalDialogAllowed()) return;
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
         KetQuaCanLamSangHopThoai hopThoai = new KetQuaCanLamSangHopThoai(
@@ -613,7 +698,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
 
     // Thực hiện nếu đủ điều kiện hiện ngữ cảnh menu
     private void maybeShowContextMenu(MouseEvent e) {
-        if (!e.isPopupTrigger()) return;
+        if (dangTai || !coPhienDaTai() || !e.isPopupTrigger()) return;
         int dong = cmpCanLamSangChanDoanHinhAnhDieuKhien.rowAtPoint(e.getPoint());
         if (dong >= 0 && dong < daHienThiCacChiDinh.size()) {
             cmpCanLamSangChanDoanHinhAnhDieuKhien.setRowSelectionInterval(dong, dong);
@@ -624,7 +709,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
             boolean isCancelled = "DA_HUY".equalsIgnoreCase(chiDinh.trangThaiThanhVien2);
             JMenuItem mniCanLamSangChanDoanHinhAnhXemKetQua = new JMenuItem((isCompleted ? "🔍 Xem Kết Quả (CLS-" : "🔬 Nhập Kết Quả (CLS-") + chiDinh.id + ")");
             mniCanLamSangChanDoanHinhAnhXemKetQua.setEnabled(!isCancelled);
-            mniCanLamSangChanDoanHinhAnhXemKetQua.addActionListener(ev -> moCDHANhapKetQuaChiDinhDaChon());
+            mniCanLamSangChanDoanHinhAnhXemKetQua.addActionListener(ev -> openCDHANhapKetQuaChiDinhDaChon());
             pumCanLamSangChanDoanHinhAnhTrinhDon.add(mniCanLamSangChanDoanHinhAnhXemKetQua);
 
             JMenuItem mniCanLamSangChanDoanHinhAnhXemThongTin = new JMenuItem("📄 Xem Thông Tin");
@@ -647,10 +732,12 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
     private void locCDHATheoBoLoc() {
         if (dangBanThanhVien) return;
         var truoc = selectedOrder();
-        moHinhBang.setRowCount(0);
+        dangDienBang = true;
+        try {
+        var cacDong = new ArrayList<Object[]>();
         daHienThiCacChiDinh.clear();
 
-        String kw = txtCanLamSangChanDoanHinhAnhTimKiem != null ? txtCanLamSangChanDoanHinhAnhTimKiem.getText().trim().toLowerCase() : "";
+        String kw = txtCanLamSangChanDoanHinhAnhTimKiem != null ? txtCanLamSangChanDoanHinhAnhTimKiem.getText().trim().toLowerCase(java.util.Locale.ROOT) : "";
         String trangThaiBoLoc = cmpCanLamSangChanDoanHinhAnhTrangThaiBoLoc != null ? (String) cmpCanLamSangChanDoanHinhAnhTrangThaiBoLoc.getSelectedItem() : "Tất cả phiếu";
 
         for (ParaclinicalOrderRow r : tatCaCacChiDinhThanhVien) {
@@ -674,38 +761,46 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
                         || sieuDuLieu != null && (text(sieuDuLieu.patientCode()).toLowerCase(java.util.Locale.ROOT).contains(kw)
                         || text(sieuDuLieu.barcode()).toLowerCase(java.util.Locale.ROOT).contains(kw)
                         || text(sieuDuLieu.orderCode()).toLowerCase(java.util.Locale.ROOT).contains(kw))
-                        || (r.tenBenhNhanThanhVien != null && r.tenBenhNhanThanhVien.toLowerCase().contains(kw))
-                        || (r.tenDichVuThanhVien != null && r.tenDichVuThanhVien.toLowerCase().contains(kw))
-                        || (r.tenBacSiThanhVien != null && r.tenBacSiThanhVien.toLowerCase().contains(kw));
+                        || (r.tenBenhNhanThanhVien != null && r.tenBenhNhanThanhVien.toLowerCase(java.util.Locale.ROOT).contains(kw))
+                        || (r.tenDichVuThanhVien != null && r.tenDichVuThanhVien.toLowerCase(java.util.Locale.ROOT).contains(kw))
+                        || (r.tenBacSiThanhVien != null && r.tenBacSiThanhVien.toLowerCase(java.util.Locale.ROOT).contains(kw));
                 if (!ketQuaKhop) continue;
             }
 
             daHienThiCacChiDinh.add(r);
-            moHinhBang.addRow(new Object[]{
+            cacDong.add(new Object[]{
                     "CLS-" + r.id,
                     r.tenBenhNhanThanhVien,
                     r.tenDichVuThanhVien,
                     r.trangThaiHienThiThanhVien
             });
         }
+        moHinhBang.thayDong(cacDong);
         if (lblCanLamSangChanDoanHinhAnhSoLuongHangDoi != null) lblCanLamSangChanDoanHinhAnhSoLuongHangDoi.setText(trangThaiBoLoc + " (" + daHienThiCacChiDinh.size() + ")");
         if (!daHienThiCacChiDinh.isEmpty()) {
             int chiSo = 0;
             for (int i = 0; i < daHienThiCacChiDinh.size(); i++) if (truoc != null && daHienThiCacChiDinh.get(i).id == truoc.id) chiSo = i;
             cmpCanLamSangChanDoanHinhAnhDieuKhien.setRowSelectionInterval(chiSo, chiSo);
         }
-        else xoaCDHAChiDinhDangChon();
+        else deleteCDHAChiDinhDangChon();
+        } finally { dangDienBang = false; }
+        if (!dangTai && !daHienThiCacChiDinh.isEmpty()) {
+            var dangChon = selectedOrder();
+            if (boTaiDanhSach == null || dangChon == null || !Objects.equals(maChiDinhDangSua, dangChon.id))
+                openCDHAChiDinhDangChon();
+        }
     }
 
     // Làm mới dữ liệu hiển thị trên giao diện
     @Override
     public void refreshData() {
         if (dangBanThanhVien) return;
+        if (boTaiDanhSach != null) { taiDanhSachToiUu(); return; }
         long theHe = ++taiTheHeThanhVien;
         var phien = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
         SwingWorker<List<ParaclinicalOrderRow>, Void> tacVuNen = new SwingWorker<>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
-            private java.util.Map<Integer, DichVuChiDinhDocRepository.ImagingInfo> daTaiThongTin = java.util.Map.of();
+            private java.util.Map<Integer, ThongTinChanDoanHinhAnhRecord> daTaiThongTin = java.util.Map.of();
             protected List<ParaclinicalOrderRow> doInBackground() {
                 List<ParaclinicalOrderRow> danhSach = new ArrayList<>();
 
@@ -713,8 +808,8 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
                     var nguCanh = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
                     if (nguCanh == null) return danhSach;
                     try {
-                        daTaiThongTin = DichVuChiDinhDocRepository.loadImagingInfo(nguCanh.idCoSo());
-                        for (var dong : DichVuChiDinhDocRepository.loadOrders(nguCanh.idCoSo())) {
+                        daTaiThongTin = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getThongTinChanDoanHinhAnhHandler()).getThongTinChanDoanHinhAnh(nguCanh.idCoSo());
+                        for (var dong : vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getChiDinhChanDoanHinhAnhHandler()).getDanhSachChiDinh(nguCanh.idCoSo())) {
                             String trangThaiTho = dong.status();
                             danhSach.add(new ParaclinicalOrderRow(dong.id(), dong.patient(), dong.service(), dong.doctor(),
                                     trangThaiTho != null ? trangThaiTho : "CHO_THUC_HIEN", formatStatus(trangThaiTho),
@@ -728,11 +823,11 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
 
                 // Chỉ nạp dữ liệu từ repository nếu đang chạy test/in-memory (không tạo bệnh nhân ảo)
                 if (danhSach.isEmpty() && cacDichVuThanhVien != null && cacDichVuThanhVien.serviceRepository() != null) {
-                    List<ChiDinhDichVu> cacChiDinh = cacDichVuThanhVien.serviceRepository().getAll();
+                    List<ChiDinhDichVu> cacChiDinh = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new ChiDinhCanLamSangHandler(cacDichVuThanhVien.serviceRepository())).getTatCaChiDinh();
                     daTaiThongTin = new java.util.HashMap<>();
                     for (ChiDinhDichVu cd : cacChiDinh) {
                         String maTrangThaiGoc = cd.getTrangThai() != null ? cd.getTrangThai().name() : "CHO_THUC_HIEN";
-                        daTaiThongTin.put(cd.getId(), new DichVuChiDinhDocRepository.ImagingInfo(null, null, null,
+                        daTaiThongTin.put(cd.getId(), new ThongTinChanDoanHinhAnhRecord(null, null, null,
                                 null, null, null, null, null, cd.getThoiGianChiDinh(), cd.getThoiGianThucHien(),
                                 cd.getThoiGianTraKetQua(), null, null, cd.getBacSiThucHien() == null ? "" : cd.getBacSiThucHien().toString(),
                                 cd.getSoLuong(), cd.getKetQua(), cd.getKetLuan()));
@@ -768,6 +863,81 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
             }
         };
         tacVuNen.execute();
+    }
+
+    private void taiDanhSachToiUu() {
+        long theHe = ++taiTheHeThanhVien;
+        if (tacVuTai != null) tacVuTai.cancel(true);
+        huyLichSu();
+        rememberDraft();
+        var auth = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
+        // Khong cho thao tac tren du lieu cua phien truoc trong luc tai.
+        dangTai = true;
+        deleteCDHAChiDinhDangChon();
+        if (!Objects.equals(phienDaTai, auth)) {
+            cacBanNhap.clear();
+            thongTinChanDoanHinhAnh = java.util.Map.of();
+            tatCaCacChiDinhThanhVien.clear();
+            locCDHATheoBoLoc();
+        }
+        if (auth == null || !auth.isValid()) {
+            dangTai = false; phienDaTai = null; tacVuTai = null;
+            tatCaCacChiDinhThanhVien.clear(); thongTinChanDoanHinhAnh = java.util.Map.of();
+            locCDHATheoBoLoc(); return;
+        }
+        var tu = tuNgayThanhVien;
+        var den = denNgayThanhVien;
+        boolean tra = cmpCanLamSangChanDoanHinhAnhLoaiNgay.getSelectedIndex() == 1;
+        lblCanLamSangChanDoanHinhAnhSoLuongHangDoi.setText("Đang tải phiếu CĐHA...");
+        tacVuTai = new SwingWorker<List<vn.clinicmanagement.application.cls.interfaces.IDanhSachChanDoanHinhAnhRepository.Dong>, Void>() {
+            @Override protected List<vn.clinicmanagement.application.cls.interfaces.IDanhSachChanDoanHinhAnhRepository.Dong> doInBackground() throws Exception {
+                return boTaiDanhSach.docDanhSach(auth, tu, den, tra, null);
+            }
+            @Override protected void done() {
+                if (isCancelled() || theHe != taiTheHeThanhVien) return;
+                try {
+                    var ketQua = get();
+                    tatCaCacChiDinhThanhVien.clear();
+                    var thongTin = new java.util.HashMap<Integer, ThongTinChanDoanHinhAnhRecord>();
+                    if (Objects.equals(auth, vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current())) {
+                        for (var dong : ketQua) {
+                            var cd = dong.chiDinh();
+                            tatCaCacChiDinhThanhVien.add(new ParaclinicalOrderRow(cd.id(), cd.patient(), cd.service(), cd.doctor(),
+                                    cd.status() == null ? "CHO_THUC_HIEN" : cd.status(), formatStatus(cd.status()),
+                                    formatPaymentStatus(cd.hasInvoice(), cd.invoiceStatus(), cd.remaining())));
+                            if (dong.thongTin() != null) thongTin.put(cd.id(), dong.thongTin());
+                        }
+                        phienDaTai = auth;
+                    } else { phienDaTai = null; cacBanNhap.clear(); }
+                    thongTinChanDoanHinhAnh = thongTin;
+                    dangTai = false;
+                    locCDHATheoBoLoc();
+                } catch (java.util.concurrent.CancellationException ex) {
+                    // Da thay bang lan tai moi.
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    tatCaCacChiDinhThanhVien.clear(); thongTinChanDoanHinhAnh = java.util.Map.of();
+                    dangTai = false; locCDHATheoBoLoc();
+                    lblCanLamSangChanDoanHinhAnhSoLuongHangDoi.setText("Không tải được phiếu CĐHA. Bấm Làm Mới để thử lại.");
+                } finally {
+                    if (tacVuTai == this) { tacVuTai = null; dangTai = false; }
+                }
+            }
+        };
+        tacVuTai.execute();
+    }
+
+    private void huyLichSu() {
+        lanTaiLichSu++;
+        if (tacVuLichSu != null) tacVuLichSu.cancel(true);
+        tacVuLichSu = null;
+    }
+
+    @Override public void onHide() {
+        taiTheHeThanhVien++;
+        if (tacVuTai != null) tacVuTai.cancel(true);
+        tacVuTai = null; huyLichSu(); dangTai = false;
     }
 
     // Định dạng thanh toán trạng thái

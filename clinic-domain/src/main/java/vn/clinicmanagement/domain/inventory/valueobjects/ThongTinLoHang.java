@@ -10,12 +10,12 @@ public record ThongTinLoHang(String soLo, LocalDate hanSuDung) implements Serial
         soLo = soLo != null ? soLo.trim() : "";
     }
 
-    public boolean daHetHanTai(LocalDate date) {
+    public boolean isDaHetHanTai(LocalDate date) {
         return date != null && hanSuDung != null && hanSuDung.isBefore(date);
     }
 
     public boolean sapHetHanTrongSoNgay(LocalDate date, int thresholdDays) {
-        if (date == null || hanSuDung == null || daHetHanTai(date)) return false;
+        if (date == null || hanSuDung == null || isDaHetHanTai(date)) return false;
         return ChronoUnit.DAYS.between(date, hanSuDung) <= thresholdDays;
     }
 }

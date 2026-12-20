@@ -1,10 +1,13 @@
 package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 
-import vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository.KetQuaMoLai;
+import static vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.VISIT;
+import static vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.EMR_REOPENED;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.application.examination.interfaces.IMoLaiBenhAnRepository.KetQuaMoLai;
 
-import vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository.CheDo;
+import vn.clinicmanagement.application.examination.interfaces.IMoLaiBenhAnRepository.CheDo;
 
-import vn.clinicmanagement.infrastructure.persistence.examination.MoLaiBenhAnRepository;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.MoLaiBenhAnRepository;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
@@ -414,7 +417,7 @@ public class MoLaiBenhAnBieuMau extends JPanel {
                 default -> CheDo.MO_TAM;
             };
             try {
-                var ketQua = MoLaiBenhAnRepository.reopen(maLuotKham, nguCanh, cheDo);
+                var ketQua = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getMoLaiBenhAnHandler()).reopenBenhAn(maLuotKham, nguCanh, cheDo);
                 if (ketQua != KetQuaMoLai.DA_MO) {
                     String thongBao = switch (ketQua) {
                         case KHONG_HOP_LE -> "Không xác định được lượt khám hoặc quyền mở lại bệnh án.";
@@ -424,9 +427,9 @@ public class MoLaiBenhAnBieuMau extends JPanel {
                     JOptionPane.showMessageDialog(this, thongBao, "Không thể mở bệnh án", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
-                vn.clinicmanagement.desktop.core.session.KiemToanHoTro.logAction(
-                        vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa.EMR_REOPENED,
-                        vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai.VISIT,
+                vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop.logAction(
+                        EMR_REOPENED,
+                        VISIT,
                         maLuotKham);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "Không thể cập nhật trạng thái bệnh án trong CSDL.",

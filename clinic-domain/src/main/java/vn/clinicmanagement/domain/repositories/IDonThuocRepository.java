@@ -3,5 +3,5 @@ import vn.clinicmanagement.domain.prescription.DonThuoc;
 import java.util.List;
 
 public interface IDonThuocRepository extends IRepository<DonThuoc> {
-    List<DonThuoc> getByLuotKhamId(int maLuotKham);
+    List<DonThuoc> getDanhSachDonThuocTheoLuotKham(int maLuotKham);
 }

@@ -24,6 +24,6 @@ public final class PhieuDangKyKhamPdf {
     // Ghi
     public static void write(java.awt.print.Printable document, int pageCount, Path destination, int[] pages,
                              java.awt.print.PageFormat format) throws IOException {
-        XuatPdfDichVu.ghiTrangIn(document, pageCount, destination, pages, format);
+        XuatPdfDichVu.recordTrangIn(document, pageCount, destination, pages, format);
     }
 }

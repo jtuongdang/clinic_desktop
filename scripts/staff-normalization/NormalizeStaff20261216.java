@@ -1,9 +1,11 @@
-package vn.clinicmanagement.infrastructure.persistence;
+package vn.clinicmanagement.infrastructure.persistence.ketnoi;
 
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanRepository;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
 import vn.clinicmanagement.application.authorization.navigation.DieuHuongQuyenHandler;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.IHoatDongPhien;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
@@ -14,9 +16,10 @@ import java.sql.*;
 import java.util.*;
 import java.util.concurrent.atomic.*;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.*;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+import vn.clinicmanagement.domain.common.enums.MaPhanHeQuyen;
 
 /** One-off, reviewed data normalization. Defaults to a rollback-only preview. */
 public class NormalizeStaff20261216 {
@@ -44,7 +47,7 @@ public class NormalizeStaff20261216 {
         require(Files.exists(DAU_RA.resolve("before.json")),"Before snapshot is required");
         DriverManager.setLoginTimeout(8);Files.createDirectories(DAU_RA);
         var giaoDich=new JdbcGiaoDichQuanLy(SqlConnection::getConnection);var nhaCungCap=new JdbcConnectionProvider(giaoDich);
-        var kiemToan=new JdbcKiemToanRepository(nhaCungCap,SqlConnection::getConnection);
+        var kiemToan=new KiemToanRepository(nhaCungCap,SqlConnection::getConnection);
         UUID lienKet=UUID.randomUUID();var nguoiThucHien=new PhanQuyenNguCanh(9,1,"ADMIN",1,1,lienKet);
         var baoCao=new ArrayList<Map<String,Object>>();var thatBai=new AtomicReference<Throwable>();var daDoiCacVaiTro=new LinkedHashSet<Integer>();
         AtomicInteger daCapNhatCacNhanVien=new AtomicInteger(),daDoiCacQuyen=new AtomicInteger();
@@ -69,9 +72,9 @@ public class NormalizeStaff20261216 {
                         p.setString(1,dich.family());p.setString(2,dich.name());p.setInt(3,viTri);p.setInt(4,dich.id());p.setString(5,dich.username());p.setLong(6,dich.oldVersion());
                         require(p.executeUpdate()==1,"Concurrent update: "+dich.username());
                     }
-                    HandlerKiemToanHoTro.appendSuccess(kiemToan,nguoiThucHien,null,KiemToanHanhDongMa.USER_UPDATED,KiemToanTaiNguyenLoai.EMPLOYEE,dich.id());daCapNhatCacNhanVien.incrementAndGet();
+                    GhiNhatKyKiemToan.appendSuccess(kiemToan,nguoiThucHien,null,KiemToanHanhDongMa.USER_UPDATED,KiemToanTaiNguyenLoai.EMPLOYEE,dich.id());daCapNhatCacNhanVien.incrementAndGet();
                 }
-                for(Grant capQuyen:CAC_QUYEN_CAP){
+                for(Grant capQuyen:quyenTheoPhienBan(c)){
                     int vaiTro=roleId(c,capQuyen.role());Integer existing=null;boolean hopLe=false;
                     try(var p=c.prepareStatement("SELECT id,duocPhep,phamViDuLieu FROM dbo.MaTranPhanQuyen WITH(UPDLOCK,HOLDLOCK) WHERE maVaiTro=? AND phanHe=? AND hanhDong=? AND isDeleted=0")){
                         p.setInt(1,vaiTro);p.setString(2,capQuyen.module());p.setString(3,capQuyen.action());try(var r=p.executeQuery()){
@@ -90,13 +93,13 @@ public class NormalizeStaff20261216 {
                     }
                     daDoiCacQuyen.incrementAndGet();daDoiCacVaiTro.add(vaiTro);
                 }
-                for(int vaiTro:daDoiCacVaiTro)HandlerKiemToanHoTro.appendSuccess(kiemToan,nguoiThucHien,null,KiemToanHanhDongMa.PERMISSION_MATRIX_UPDATED,KiemToanTaiNguyenLoai.PERMISSION_MATRIX,vaiTro);
+                for(int vaiTro:daDoiCacVaiTro)GhiNhatKyKiemToan.appendSuccess(kiemToan,nguoiThucHien,null,KiemToanHanhDongMa.PERMISSION_MATRIX_UPDATED,KiemToanTaiNguyenLoai.PERMISSION_MATRIX,vaiTro);
                 verify(c,baoCao);
                 // Exercise the same role/scope readers and navigation loader used by a fresh sign-in.
                 var cacNhanVien=new NhanVienRepository(nhaCungCap);var dieuHuong=new DieuHuongQuyenHandler(new HeThongRepository(nhaCungCap));
                 for(Target dich:CAC_DICH){
-                    var cacVaiTro=cacNhanVien.getAssignedRoles(dich.id());require(cacVaiTro.size()==1,"Role assignment not unique");
-                    require(cacNhanVien.getAssignedWorkScopes(dich.id()).size()==1,"Work scope changed unexpectedly");
+                    var cacVaiTro=cacNhanVien.getVaiTroDaPhanCong(dich.id());require(cacVaiTro.size()==1,"Role assignment not unique");
+                    require(cacNhanVien.getPhamViLamViecDaPhanCong(dich.id()).size()==1,"Work scope changed unexpectedly");
                     require(dieuHuong.handle(cacVaiTro.get(0).getId(),dich.role()).isSuccess(),"Navigation denied: "+dich.username());
                 }
                 verifyAccess(nhaCungCap);
@@ -115,20 +118,30 @@ public class NormalizeStaff20261216 {
         var cacNhanVien=new NhanVienRepository(provider);var heThong=new HeThongRepository(provider);
         Map<UUID,PhanQuyenNguCanh> cacPhien=new HashMap<>();Map<String,PhanQuyenNguCanh> vaiTroTheo=new HashMap<>();
         for(Target dich:CAC_DICH){
-            var vaiTro=cacNhanVien.getAssignedRoles(dich.id()).get(0);var phamVi=cacNhanVien.getAssignedWorkScopes(dich.id()).get(0);
+            var vaiTro=cacNhanVien.getVaiTroDaPhanCong(dich.id()).get(0);var phamVi=cacNhanVien.getPhamViLamViecDaPhanCong(dich.id()).get(0);
             var nguCanh=new PhanQuyenNguCanh(dich.id(),vaiTro.getId(),dich.role(),phamVi.maCoSo(),phamVi.maKhoa(),UUID.randomUUID());
-            cacPhien.put(nguCanh.sessionId(),nguCanh);vaiTroTheo.putIfAbsent(dich.role(),nguCanh);
+            cacPhien.put(nguCanh.idPhien(),nguCanh);vaiTroTheo.putIfAbsent(dich.role(),nguCanh);
         }
-        var congKiemTra=new PhanQuyenDichVu(id->{var a=cacPhien.get(id);return a==null?Optional.empty():Optional.of(new HoatDongPhienConnection.ActiveSession(id,a.employeeId(),a.roleId(),a.roleCode(),a.facilityId(),a.departmentId(),true,true,true));},cacNhanVien,heThong);
+        var congKiemTra=new PhanQuyenDichVu(id->{var a=cacPhien.get(id);return a==null?Optional.empty():Optional.of(new IHoatDongPhien.ActiveSession(id,a.idNhanVien(),a.idVaiTro(),a.maVaiTro(),a.idCoSo(),a.idKhoa(),true,true,true));},cacNhanVien,heThong);
         for(Grant capQuyen:CAC_QUYEN_CAP){
-            var nguoiThucHien=vaiTroTheo.get(capQuyen.role());var hanhDong2=vn.clinicmanagement.domain.common.enums.HanhDongQuyen.valueOf(capQuyen.action());
-            require(congKiemTra.evaluate(new PhanQuyenYeuCau(nguoiThucHien,capQuyen.module(),hanhDong2,nguoiThucHien.facilityId(),nguoiThucHien.departmentId())).allowed(),"Runtime permission denied: "+capQuyen);
+            var nguoiThucHien=vaiTroTheo.get(capQuyen.role());var hanhDong2=HanhDongQuyen.tuMa(capQuyen.action());
+            require(congKiemTra.evaluate(new PhanQuyenYeuCau(nguoiThucHien,MaPhanHeQuyen.chuanHoa(capQuyen.module()),hanhDong2,nguoiThucHien.idCoSo(),nguoiThucHien.idKhoa())).duocPhep(),"Runtime permission denied: "+capQuyen);
         }
-        for(var banGhi:Map.of("DOCTOR","REPORT","RECEPTIONIST","INVENTORY","CASHIER","SYSTEM").entrySet()){
+        for(var banGhi:Map.of("DOCTOR","BAO_CAO","RECEPTIONIST","KHO","CASHIER","HE_THONG").entrySet()){
             var nguoiThucHien=vaiTroTheo.get(banGhi.getKey());
             var hanhDong2=banGhi.getKey().equals("DOCTOR")?vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM:vn.clinicmanagement.domain.common.enums.HanhDongQuyen.DUYET;
-            require(!congKiemTra.evaluate(new PhanQuyenYeuCau(nguoiThucHien,banGhi.getValue(),hanhDong2,nguoiThucHien.facilityId(),nguoiThucHien.departmentId())).allowed(),"Unrequested permission escalation: "+banGhi.getKey());
+            require(!congKiemTra.evaluate(new PhanQuyenYeuCau(nguoiThucHien,banGhi.getValue(),hanhDong2,nguoiThucHien.idCoSo(),nguoiThucHien.idKhoa())).duocPhep(),"Unrequested permission escalation: "+banGhi.getKey());
         }
+    }
+    private static List<Grant> quyenTheoPhienBan(Connection c) throws SQLException {
+        try (var lenh = c.createStatement();
+             var ketQua = lenh.executeQuery("SELECT 1 FROM dbo.__schema_migrations WHERE script_name LIKE 'V52[_][_]%' AND success=1")) {
+            if (!ketQua.next()) return CAC_QUYEN_CAP;
+        }
+        return CAC_QUYEN_CAP.stream()
+                .map(quyen -> new Grant(quyen.role(), MaPhanHeQuyen.chuanHoa(quyen.module()),
+                        HanhDongQuyen.tuMa(quyen.action()).ma()))
+                .toList();
     }
     static void assertRoleAndDepartment(Connection c,Target target)throws Exception{
         try(var p=c.prepareStatement("SELECT r.tenVaiTro FROM dbo.NhanVienVaiTro nr JOIN dbo.VaiTro r ON r.id=nr.maVaiTro AND r.isDeleted=0 WHERE nr.maNhanVien=? AND nr.isDeleted=0")){
@@ -169,7 +182,7 @@ public class NormalizeStaff20261216 {
         try(var p=c.prepareStatement("SELECT k.id,COUNT(DISTINCT nv.id) FROM dbo.Khoa k LEFT JOIN dbo.NhanVienKhoa nk ON nk.maKhoa=k.id AND nk.isDeleted=0 LEFT JOIN dbo.NhanVien nv ON nv.id=nk.maNhanVien AND nv.isDeleted=0 AND nv.hoatDong=1 LEFT JOIN dbo.ChucVu cv ON cv.id=nv.maChucVu AND cv.isDeleted=0 WHERE k.isDeleted=0 AND k.hoatDong=1 AND cv.tenChucVu=N'Trưởng khoa' GROUP BY k.id");var r=p.executeQuery()){
             int soLuong=0;while(r.next()){require(r.getInt(2)==1,"Department has multiple heads");soLuong++;}require(soLuong==5,"Some department has no head");
         }
-        for(Grant capQuyen:CAC_QUYEN_CAP)try(var p=c.prepareStatement("SELECT COUNT(*) FROM dbo.MaTranPhanQuyen m JOIN dbo.VaiTro r ON r.id=m.maVaiTro WHERE r.tenVaiTro=? AND r.isDeleted=0 AND m.isDeleted=0 AND m.phanHe=? AND m.hanhDong=? AND m.duocPhep=1 AND m.phamViDuLieu='KHOA_PHONG'")){
+        for(Grant capQuyen:quyenTheoPhienBan(c))try(var p=c.prepareStatement("SELECT COUNT(*) FROM dbo.MaTranPhanQuyen m JOIN dbo.VaiTro r ON r.id=m.maVaiTro WHERE r.tenVaiTro=? AND r.isDeleted=0 AND m.isDeleted=0 AND m.phanHe=? AND m.hanhDong=? AND m.duocPhep=1 AND m.phamViDuLieu='KHOA_PHONG'")){
             p.setString(1,capQuyen.role());p.setString(2,capQuyen.module());p.setString(3,capQuyen.action());try(var r=p.executeQuery()){r.next();require(r.getInt(1)==1,"Missing normalized permission");}
         }
     }

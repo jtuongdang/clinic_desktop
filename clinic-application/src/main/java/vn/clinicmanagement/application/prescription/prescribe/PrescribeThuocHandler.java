@@ -1,4 +1,6 @@
 package vn.clinicmanagement.application.prescription.prescribe;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 
@@ -7,14 +9,14 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.billing.sync.DonThuocVienPhiDongBo;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -39,8 +41,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public final class PrescribeThuocHandler
-        implements CommandHandler<PrescribeThuocCommand, PrescribeThuocBienNhan> {
+public final class PrescribeThuocHandler extends BoXuLyCoPhanQuyen
+        implements ICommandHandler<PrescribeThuocCommand, PrescribeThuocBienNhan> {
     private static final AtomicInteger MA_TONG_HOP_DON_THUOC = new AtomicInteger(Integer.MAX_VALUE);
 
     private final IDonThuocRepository donThuocKhoLuuTruThanhVien;
@@ -48,8 +50,8 @@ public final class PrescribeThuocHandler
     private final IBenhNhanRepository benhNhanKhoLuuTruThanhVien2;
     private final IKhoRepository tonKhoKhoLuuTruThanhVien;
     private final LamSangThuocAnToanDichVu anToanThuocDichVu;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
     private final DonThuocVienPhiDongBo vienPhiDongBo;
 
     public PrescribeThuocHandler(
@@ -58,8 +60,8 @@ public final class PrescribeThuocHandler
             IBenhNhanRepository patientRepository,
             IKhoRepository inventoryRepository,
             LamSangThuocAnToanDichVu drugSafetyService,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection audit) {
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository audit) {
         this(prescriptionRepository, visitRepository, patientRepository, inventoryRepository,
                 drugSafetyService, transactions, audit, null);
     }
@@ -70,8 +72,8 @@ public final class PrescribeThuocHandler
             IBenhNhanRepository patientRepository,
             IKhoRepository inventoryRepository,
             LamSangThuocAnToanDichVu drugSafetyService,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection audit,
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository audit,
             DonThuocVienPhiDongBo billingSync) {
         this.donThuocKhoLuuTruThanhVien = Objects.requireNonNull(prescriptionRepository, "prescriptionRepository");
         this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
@@ -99,21 +101,20 @@ public final class PrescribeThuocHandler
         }
 
         PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
-        if (nguCanh == null || !nguCanh.isValid()
-                || !("DOCTOR".equals(nguCanh.maVaiTro()) || "ADMIN".equals(nguCanh.maVaiTro()))) {
+        if (phamViDuLieu(nguCanh, "DON_THUOC", HanhDongQuyen.TAO).isEmpty()) {
             return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
-        Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(command.idLuotKham());
+        Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.findTheoId(command.idLuotKham());
         if (ketQuaLuotKham.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
         }
 
         LuotKham luotKham = ketQuaLuotKham.get();
-        if (!HandlerQuyenHoTro.isVisitInScope(nguCanh, luotKham)) {
+        if (!isVisitInScope(nguCanh, luotKham, "DON_THUOC", HanhDongQuyen.TAO)) {
             return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
-        if ("DOCTOR".equals(nguCanh.maVaiTro())
+        if (!duocPhep(nguCanh, "BENH_AN_DIEN_TU", HanhDongQuyen.THAO_TAC_LUOT_TOAN_KHOA)
                 && luotKham.getMaBacSi() != null && luotKham.getMaBacSi() != command.idBacSi()) {
             return KetQua.failure("DOCTOR_MISMATCH", "Chỉ bác sĩ phụ trách mới có quyền kê đơn thuốc.");
         }
@@ -124,7 +125,7 @@ public final class PrescribeThuocHandler
             return KetQua.failure("INVALID_STATE", "Chỉ có thể kê đơn khi lượt khám đang diễn ra.");
         }
 
-        Optional<BenhNhan> ketQuaBenhNhan = benhNhanKhoLuuTruThanhVien2.getById(luotKham.getMaBenhNhan());
+        Optional<BenhNhan> ketQuaBenhNhan = benhNhanKhoLuuTruThanhVien2.findTheoId(luotKham.getMaBenhNhan());
         if (ketQuaBenhNhan.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy bệnh nhân.");
         }
@@ -132,7 +133,7 @@ public final class PrescribeThuocHandler
 
         List<MatHang> cacPhanTuDaXacDinh = new ArrayList<>(command.cacMatHang().size());
         for (DonThuocMatHangDauVao phanTuDauVao : command.cacMatHang()) {
-            Optional<MatHang> ketQuaPhanTu = tonKhoKhoLuuTruThanhVien.getItemById(phanTuDauVao.idMatHang());
+            Optional<MatHang> ketQuaPhanTu = tonKhoKhoLuuTruThanhVien.findMatHangTheoId(phanTuDauVao.idMatHang());
             if (ketQuaPhanTu.isEmpty()) {
                 return KetQua.failure("NOT_FOUND", "Không tìm thấy thuốc.");
             }
@@ -172,7 +173,7 @@ public final class PrescribeThuocHandler
             chiTiet.setMaItem(phanTuDauVao.idMatHang());
             chiTiet.setSoLuongKe(phanTuDauVao.soLuongKe());
             chiTiet.setDonGiaKe(donGia);
-            chiTiet.capNhatLieuDung(new LieuDungThuoc(
+            chiTiet.updateLieuDung(new LieuDungThuoc(
                     phanTuDauVao.duongDung(), phanTuDauVao.lieuDung(), phanTuDauVao.tanSuat(), phanTuDauVao.soNgay(),
                     phanTuDauVao.sang(), phanTuDauVao.trua(), phanTuDauVao.chieu(), phanTuDauVao.toi(), phanTuDauVao.huongDan()));
             chiTiet.setDonThuoc(donThuoc);
@@ -182,7 +183,7 @@ public final class PrescribeThuocHandler
         }
         donThuoc.setChiTietDonThuocs(cacChiTiet);
 
-        donThuocKhoLuuTruThanhVien.add(donThuoc);
+        donThuocKhoLuuTruThanhVien.them(donThuoc);
         if (donThuoc.getId() == null) {
             donThuoc.setId(MA_TONG_HOP_DON_THUOC.getAndUpdate(
                     current -> current > 1 ? current - 1 : Integer.MAX_VALUE));
@@ -198,7 +199,7 @@ public final class PrescribeThuocHandler
             }
         }
 
-        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, context, command.nguCanhTacNhanKiemToan(),
+        GhiNhatKyKiemToan.appendSuccess(kiemToanThanhVien, context, command.nguCanhTacNhanKiemToan(),
                 KiemToanHanhDongMa.RX_CREATED, KiemToanTaiNguyenLoai.PRESCRIPTION, donThuoc.getId());
 
         return KetQua.success(new PrescribeThuocBienNhan(
@@ -211,7 +212,7 @@ public final class PrescribeThuocHandler
     }
 
     private KetQua<PrescribeThuocBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.deny(kiemToanThanhVien, context, actor,
+        return KiemTraQuyen.deny(kiemToanThanhVien, context, actor,
                 "AUTH_ACCESS_DENIED", "Không được phép kê đơn thuốc trong phiên hiện tại.");
     }
 }

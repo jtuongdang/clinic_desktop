@@ -1,8 +1,11 @@
 package vn.clinicmanagement.application.catalog.service;
 
-import vn.clinicmanagement.application.catalog.ports.DanhMucConnection;
+import vn.clinicmanagement.application.catalog.interfaces.IDanhMucRepository;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+import java.util.function.Supplier;
+import java.util.function.BiPredicate;
 import vn.clinicmanagement.application.facility.create.CreatePhongCommand;
 import vn.clinicmanagement.application.inventory.create.CreateMatHangCommand;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
@@ -48,14 +51,25 @@ public final class DanhMucDuLieuDichVu {
     private final CreateMatHangHandler taoPhanTuThanhVien;
     private final CreatePhongHandler taoPhongThanhVien;
     private final Consumer<DanhMucDichVu> themCucBoDichVuThanhVien;
-    private final DanhMucConnection congDanhMuc;
+    private final IDanhMucRepository congDanhMuc;
+    private final Supplier<PhanQuyenNguCanh> nguCanhHienTai;
+    private final BiPredicate<PhanQuyenNguCanh, HanhDongQuyen> kiemTraQuyen;
     private final DecimalFormat tienTeBoDinhDang = new DecimalFormat("#,###");
     private final Map<String, IcdRecord> inBoNhoIcdKho = new ConcurrentHashMap<>();
 
     public DanhMucDuLieuDichVu(IChiDinhDichVuRepository services, IKhoRepository inventory,
                               IPhongKhamRepository rooms, CreateMatHangHandler createItem,
-                              CreatePhongHandler createRoom, DanhMucConnection catalogPort,
+                              CreatePhongHandler createRoom, IDanhMucRepository catalogPort,
                               Consumer<DanhMucDichVu> addLocalService) {
+        this(services, inventory, rooms, createItem, createRoom, catalogPort, addLocalService,
+                () -> null, (context, action) -> false);
+    }
+
+    public DanhMucDuLieuDichVu(IChiDinhDichVuRepository services, IKhoRepository inventory,
+                              IPhongKhamRepository rooms, CreateMatHangHandler createItem,
+                              CreatePhongHandler createRoom, IDanhMucRepository catalogPort,
+                              Consumer<DanhMucDichVu> addLocalService, Supplier<PhanQuyenNguCanh> context,
+                              BiPredicate<PhanQuyenNguCanh, HanhDongQuyen> authorize) {
         this.cacDichVuThanhVien = services;
         this.tonKhoThanhVien = inventory;
         this.cacPhongThanhVien = rooms;
@@ -63,17 +77,24 @@ public final class DanhMucDuLieuDichVu {
         this.taoPhongThanhVien = createRoom;
         this.congDanhMuc = catalogPort;
         this.themCucBoDichVuThanhVien = addLocalService;
+        this.nguCanhHienTai = Objects.requireNonNull(context);
+        this.kiemTraQuyen = Objects.requireNonNull(authorize);
     }
 
-    public List<Object[]> layDongDanhMucTheoLoai(int category, String keyword, boolean dbAllowed) {
+    public boolean coQuyen(HanhDongQuyen action) {
+        return kiemTraQuyen.test(nguCanhHienTai.get(), action);
+    }
+
+    public List<Object[]> getDongDanhMucTheoLoai(int category, String keyword, boolean dbAllowed) {
+        if (!coQuyen(HanhDongQuyen.XEM)) return List.of();
         String kw = keyword != null ? keyword.trim().toLowerCase() : "";
         if (dbAllowed && congDanhMuc != null) {
-            return congDanhMuc.layDongDanhMucTuCoSoDuLieu(category, kw);
+            return congDanhMuc.getDongDanhMucTuCoSoDuLieu(category, kw);
         }
-        return layDongDanhMucTuBoNho(category, kw);
+        return getDongDanhMucTuBoNho(category, kw);
     }
 
-    private List<Object[]> layDongDanhMucTuBoNho(int category, String kw) {
+    private List<Object[]> getDongDanhMucTuBoNho(int category, String kw) {
         List<Object[]> cacDong = new ArrayList<>();
         switch (category) {
             case 0 -> {
@@ -84,7 +105,7 @@ public final class DanhMucDuLieuDichVu {
                 }
             }
             case 1 -> {
-                List<DanhMucDichVu> danhSach = cacDichVuThanhVien.searchDichVu(kw, null);
+                List<DanhMucDichVu> danhSach = cacDichVuThanhVien.findDichVu(kw, null);
                 for (DanhMucDichVu dv : danhSach) {
                     cacDong.add(new Object[]{
                             dv.getMaDichVu() != null ? dv.getMaDichVu() : ("DV-" + dv.getId()),
@@ -97,7 +118,7 @@ public final class DanhMucDuLieuDichVu {
                 }
             }
             case 2 -> {
-                List<MatHang> cacPhanTu = tonKhoThanhVien.searchItems(kw, null);
+                List<MatHang> cacPhanTu = tonKhoThanhVien.findMatHang(kw, null);
                 for (MatHang it : cacPhanTu) {
                     cacDong.add(new Object[]{
                             it.getMaItem(),
@@ -129,7 +150,8 @@ public final class DanhMucDuLieuDichVu {
         return cacDong;
     }
 
-    public boolean themBanGhiDanhMuc(int category, boolean useDatabase, String... params) {
+    public boolean addBanGhiDanhMuc(int category, boolean useDatabase, String... params) {
+        if (!coQuyen(HanhDongQuyen.TAO)) return false;
         if (params == null || params.length == 0) return false;
         switch (category) {
             case 0 -> {
@@ -138,7 +160,7 @@ public final class DanhMucDuLieuDichVu {
                 String desc = params.length > 2 ? params[2].trim() : "";
                 inBoNhoIcdKho.put(ma, new IcdRecord(ma, ten, desc, true));
                 if (useDatabase && congDanhMuc != null) {
-                    try { congDanhMuc.themMaChanDoanIcd(ma, ten, desc); } catch (Exception ignored) {}
+                    try { congDanhMuc.addMaChanDoanIcd(ma, ten, desc); } catch (Exception ignored) {}
                 }
                 return true;
             }
@@ -153,14 +175,14 @@ public final class DanhMucDuLieuDichVu {
                 if (themCucBoDichVuThanhVien != null) themCucBoDichVuThanhVien.accept(dv);
                 if (useDatabase && congDanhMuc != null) {
                     try {
-                        congDanhMuc.themDichVuKyThuat(dv.getMaDichVu(), dv.getTenDichVu(),
+                        congDanhMuc.addDichVuKyThuat(dv.getMaDichVu(), dv.getTenDichVu(),
                                 dv.getLoaiDichVu().name(), dv.getDonGia(), dv.getGiaBHYT());
                     } catch (Exception ignored) {}
                 }
                 return true;
             }
             case 2 -> {
-                PhanQuyenNguCanh auth = new PhanQuyenNguCanh(1, 1, "ADMIN", 1, 1, UUID.randomUUID());
+                PhanQuyenNguCanh auth = nguCanhHienTai.get();
                 CreateMatHangCommand cmd = new CreateMatHangCommand(
                         params[0].trim(),
                         params.length > 1 ? params[1].trim() : params[0],
@@ -180,37 +202,35 @@ public final class DanhMucDuLieuDichVu {
                         auth
                 );
                 var res = taoPhanTuThanhVien.handle(cmd);
-                if (useDatabase && congDanhMuc != null) {
-                    try {
-                        congDanhMuc.themThuocHoacVatTuYTe(cmd.maMatHang(), cmd.tenMatHang(), cmd.loaiMatHang().name(),
-                                cmd.hoatChat(), cmd.hamLuong(), cmd.donViCoBan(), cmd.giaBanMacDinh());
-                    } catch (Exception ignored) {}
-                }
-                return res.isSuccess() || useDatabase;
+                return res.isSuccess();
             }
             case 3 -> {
+                PhanQuyenNguCanh auth = nguCanhHienTai.get();
+                if (auth == null) return false;
                 CreatePhongCommand cmd = new CreatePhongCommand(
-                        "ADMIN",
+                        auth,
                         params[0].trim(),
                         params.length > 1 ? params[1].trim() : params[0],
-                        params.length > 2 ? Integer.parseInt(params[2]) : 1,
-                        1,
+                        params.length > 2 ? Integer.parseInt(params[2]) : auth.idKhoa(),
+                        auth.idCoSo(),
                         "KHAM_BENH",
                         params.length > 3 ? params[3].trim() : "Tầng 1"
                 );
                 var res = taoPhongThanhVien.handle(cmd);
-                if (useDatabase && congDanhMuc != null) {
-                    try {
-                        congDanhMuc.themPhongKhamChuyenKhoa(cmd.getTenPhong(), cmd.getMaKhoa(), cmd.getViTri());
-                    } catch (Exception ignored) {}
-                }
-                return res.isSuccess() || useDatabase;
+                return res.isSuccess();
             }
         }
         return false;
     }
 
-    public void capNhatTrangThaiBanGhiDanhMuc(int category, String code, boolean active, boolean useDatabase) {
+    public boolean updateTrangThaiBanGhiDanhMuc(int category, String code, boolean active, boolean useDatabase) {
+        if (!coQuyen(HanhDongQuyen.SUA)) return false;
+        if (category == 3) {
+            var auth = nguCanhHienTai.get();
+            var room = cacPhongThanhVien.getByMaPhong(code);
+            if (auth == null || room.isEmpty() || !cacPhongThanhVien.isKhoaTrongCoSo(room.get().getMaKhoa(), auth.idCoSo())
+                    || (!"ADMIN".equals(auth.maVaiTro()) && room.get().getMaKhoa() != auth.idKhoa())) return false;
+        }
         switch (category) {
             case 0 -> {
                 IcdRecord r = inBoNhoIcdKho.get(code);
@@ -218,7 +238,7 @@ public final class DanhMucDuLieuDichVu {
             }
             case 1 -> {
                 if (themCucBoDichVuThanhVien != null) {
-                    for (DanhMucDichVu dv : cacDichVuThanhVien.searchDichVu(null, null)) {
+                    for (DanhMucDichVu dv : cacDichVuThanhVien.findDichVu(null, null)) {
                         if (Objects.equals(dv.getMaDichVu(), code)) {
                             dv.setHoatDong(active);
                             break;
@@ -226,9 +246,9 @@ public final class DanhMucDuLieuDichVu {
                     }
                 }
             }
-            case 2 -> tonKhoThanhVien.getItemByCode(code).ifPresent(it -> {
+            case 2 -> tonKhoThanhVien.findMatHangTheoMa(code).ifPresent(it -> {
                 it.setHoatDong(active);
-                tonKhoThanhVien.saveItem(it);
+                tonKhoThanhVien.saveMatHang(it);
             });
             case 3 -> cacPhongThanhVien.getByMaPhong(code).ifPresent(r -> {
                 r.setHoatDong(active);
@@ -236,7 +256,8 @@ public final class DanhMucDuLieuDichVu {
             });
         }
         if (useDatabase && congDanhMuc != null) {
-            try { congDanhMuc.capNhatTrangThaiBanGhiDanhMucTuCoSoDuLieu(category, code, active); } catch (Exception ignored) {}
+            try { congDanhMuc.updateTrangThaiBanGhiDanhMucTuCoSoDuLieu(category, code, active); } catch (Exception ignored) {}
         }
+        return true;
     }
 }

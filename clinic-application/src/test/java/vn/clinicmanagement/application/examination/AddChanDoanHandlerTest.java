@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.examination;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.examination.add.AddChanDoanBienNhan;
 import vn.clinicmanagement.application.examination.add.AddChanDoanCommand;
 import vn.clinicmanagement.application.examination.add.AddChanDoanHandler;
@@ -11,12 +13,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.ChanDoan;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -69,44 +71,44 @@ class AddChanDoanHandlerTest {
         docLapCacKiemToan.clear();
 
         luotKhamKhoLuuTruThanhVien2 = proxy(ILuotKhamRepository.class, (method, args) -> {
-            if ("getById".equals(method)) {
+            if ("findTheoId".equals(method)) {
                 luotKhamCacLanDoc.incrementAndGet();
                 return luotKhamThanhVien != null && luotKhamThanhVien.getId() == (int) args[0]
                         ? Optional.of(luotKhamThanhVien)
                         : Optional.empty();
             }
-            if ("update".equals(method)) {
+            if ("capNhat".equals(method)) {
                 luotKhamCacCapNhat.incrementAndGet();
             }
             return null;
         });
-        TransactionBoundary giaoDichRanhGioi = new TransactionBoundary() {
+        ITransactionBoundary giaoDichRanhGioi = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 giaoDichCacLanGoi.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
+        IKiemToanWriteRepository kiemToan = new IKiemToanWriteRepository() {
             @Override
-            public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+            public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
                 kiemToanTrongGiaoDich.add(entry);
             }
 
             @Override
-            public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+            public void recordDocLap(HeThongKiemToanNhapLieu entry) {
                 docLapCacKiemToan.add(entry);
             }
 
             @Override
-            public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+            public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             }
 
             @Override
-            public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+            public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             }
         };
-        boXuLyThanhVien = new AddChanDoanHandler(luotKhamKhoLuuTruThanhVien2, giaoDichRanhGioi, kiemToan);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new AddChanDoanHandler(luotKhamKhoLuuTruThanhVien2, giaoDichRanhGioi, kiemToan));
     }
 
     @Test
@@ -224,7 +226,7 @@ class AddChanDoanHandlerTest {
     @Test
     void allowsAdminToAddDiagnosisEvenForAnotherDoctor() {
         luotKhamThanhVien.setMaBacSi(MA_BAC_SI + 1);
-        PhanQuyenNguCanh quanTriNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh quanTriNguCanh = PhanQuyenTestFixture.nguCanh(
                 1, 1, "ADMIN", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
         KetQua<AddChanDoanBienNhan> ketQua = boXuLyThanhVien.handle(new AddChanDoanCommand(
@@ -283,7 +285,7 @@ class AddChanDoanHandlerTest {
 
     @Test
     void deniesUnauthorizedCallerAndWritesForbiddenAudit() {
-        PhanQuyenNguCanh tiepDon = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh tiepDon = PhanQuyenTestFixture.nguCanh(
                 1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
         KetQua<AddChanDoanBienNhan> ketQua = boXuLyThanhVien.handle(command(tiepDon));
@@ -347,7 +349,7 @@ class AddChanDoanHandlerTest {
     }
 
     private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
-            new PhanQuyenNguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
     @FunctionalInterface
     private interface Invocation {

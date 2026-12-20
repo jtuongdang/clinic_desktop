@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.billing.khambenh;
 
+import vn.clinicmanagement.application.reports.print.PhieuInVienPhiDTO.BillingSlipData;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 import vn.clinicmanagement.desktop.modules.print.thungan.bangke.BangKeChiPhiKhamChuaBenhInHopThoai;
 import vn.clinicmanagement.desktop.modules.print.thungan.bangke.BangKeChiPhiKhamChuaBenhXemTruocKhung;
 
@@ -7,7 +9,7 @@ import vn.clinicmanagement.desktop.modules.print.thungan.bangke.BangKeChiPhiKham
 import vn.clinicmanagement.application.billing.dto.HoaDonDTO;
 import vn.clinicmanagement.application.billing.dto.HoaDonDongDTO;
 
-import vn.clinicmanagement.infrastructure.persistence.billing.HoaDonDieuChinhRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.hoadon.HoaDonDieuChinhRepository;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.application.billing.payer.ChangeChiTietHoaDonDoiTuongBienNhan;
@@ -31,7 +33,7 @@ import java.util.function.*;
 import static vn.clinicmanagement.desktop.modules.billing.khambenh.ThanhToanKhamBenhDuLieu.*;
 import static vn.clinicmanagement.desktop.modules.billing.khambenh.ThanhToanBieuTuong.Kind.*;
 
-/** Selected-visit billing window, based on the 1586 x 962 reference content area. */
+//
 public final class ThanhToanVienPhiBieuMau extends JPanel {
     @FunctionalInterface
     public interface PayerChangeHandler {
@@ -70,10 +72,10 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
         pnlThuNganThanhToanVienPhiCongCu.setPreferredSize(new Dimension(0,62));
         pnlThuNganThanhToanVienPhiCongCuTrai.setOpaque(false);
         JButton btnThuNganThanhToanVienPhiTrinhDon=tool("",MENU,40);btnThuNganThanhToanVienPhiTrinhDon.setToolTipText("Menu");
-        JButton btnThuNganThanhToanVienPhiTrong=tool("In",PRINT,56);btnThuNganThanhToanVienPhiTrong.addActionListener(e->inThuNganThanhToanDanhSachDichVu());
+        JButton btnThuNganThanhToanVienPhiTrong=tool("In",PRINT,56);btnThuNganThanhToanVienPhiTrong.addActionListener(e->printThuNganThanhToanDanhSachDichVu());
         btnThuNganThanhToanVienPhiLamMoi=tool("Làm Mới",REFRESH,72);btnThuNganThanhToanVienPhiLamMoi.addActionListener(e->lamMoiHanhDong.run());
-        JButton btnThuNganThanhToanVienPhiDotThanhToan=tool("Đợt Thanh Toán",DOCUMENT,112);btnThuNganThanhToanVienPhiDotThanhToan.addActionListener(e->moThuNganThanhToanLichSuPhieuThu());
-        JButton btnThuNganThanhToanVienPhi4210=tool("XML 4210",XML,76);btnThuNganThanhToanVienPhi4210.addActionListener(e->xuatThuNganThanhToanXml4210());
+        JButton btnThuNganThanhToanVienPhiDotThanhToan=tool("Đợt Thanh Toán",DOCUMENT,112);btnThuNganThanhToanVienPhiDotThanhToan.addActionListener(e->openThuNganThanhToanLichSuPhieuThu());
+        JButton btnThuNganThanhToanVienPhi4210=tool("XML 4210",XML,76);btnThuNganThanhToanVienPhi4210.addActionListener(e->issueThuNganThanhToanXml4210());
         JButton btnThuNganThanhToanVienPhiKiemTraTheBh=tool("Kiểm Tra Thẻ BH",INSURANCE,116);btnThuNganThanhToanVienPhiKiemTraTheBh.addActionListener(e->checkInsuranceCard());
         pnlThuNganThanhToanVienPhiCongCu.add(pnlThuNganThanhToanVienPhiCongCuTrai,BorderLayout.WEST);
 
@@ -87,7 +89,7 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
         pnlThuNganThanhToanVienPhiCongCu.add(pnlThuNganThanhToanVienPhiCongCuPhai,BorderLayout.EAST);
         add(pnlThuNganThanhToanVienPhiCongCu,BorderLayout.NORTH);
 
-        JPopupMenu pumThuNganThanhToanVienPhiChinh=new JPopupMenu();JMenuItem mniThuNganThanhToanVienPhiTrongDanhSachDichVu=new JMenuItem("In danh sách dịch vụ");mniThuNganThanhToanVienPhiTrongDanhSachDichVu.addActionListener(e->inThuNganThanhToanDanhSachDichVu());pumThuNganThanhToanVienPhiChinh.add(mniThuNganThanhToanVienPhiTrongDanhSachDichVu);
+        JPopupMenu pumThuNganThanhToanVienPhiChinh=new JPopupMenu();JMenuItem mniThuNganThanhToanVienPhiTrongDanhSachDichVu=new JMenuItem("In danh sách dịch vụ");mniThuNganThanhToanVienPhiTrongDanhSachDichVu.addActionListener(e->printThuNganThanhToanDanhSachDichVu());pumThuNganThanhToanVienPhiChinh.add(mniThuNganThanhToanVienPhiTrongDanhSachDichVu);
         JMenuItem mniThuNganThanhToanVienPhiLamMoi=new JMenuItem("Làm mới");mniThuNganThanhToanVienPhiLamMoi.addActionListener(e->lamMoiHanhDong.run());pumThuNganThanhToanVienPhiChinh.add(mniThuNganThanhToanVienPhiLamMoi);
         JMenuItem mniThuNganThanhToanVienPhiDong=new JMenuItem("Đóng");mniThuNganThanhToanVienPhiDong.addActionListener(e->{Window w=SwingUtilities.getWindowAncestor(this);if(w instanceof ThanhToanVienPhiHopThoai)w.dispose();});pumThuNganThanhToanVienPhiChinh.add(mniThuNganThanhToanVienPhiDong);btnThuNganThanhToanVienPhiTrinhDon.addActionListener(e->pumThuNganThanhToanVienPhiChinh.show(btnThuNganThanhToanVienPhiTrinhDon,0,btnThuNganThanhToanVienPhiTrinhDon.getHeight()));
 
@@ -148,14 +150,14 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
                 new PayerOption("Áp dụng đối tượng BHYT","BHYT"));
         payerSubmenu("Viện Phí (Thu Phí)",COINS,
                 new PayerOption("Áp dụng đối tượng Viện phí","THU_PHI"));
-        actionItem("Hủy Dịch Vụ",CANCEL,this::huyThuNganThanhToanDongDichVuDaChon);
+        actionItem("Hủy Dịch Vụ",CANCEL,this::cancelThuNganThanhToanDongDichVuDaChon);
         pumThuNganThanhToanVienPhiCuaSoBatLen.addSeparator();
         discountSubmenu();
         actionItem("Thay Đổi Giá",TAG,this::doiThuNganThanhToanDonGiaDongDaChon);
         actionItem("Cập Nhật Lại Chi Phí",CALCULATOR,this::recalculateSelectedInvoice);
         pumThuNganThanhToanVienPhiCuaSoBatLen.addSeparator();
         historySubmenu();
-        mniThuNganThanhToanVienPhiThongTin=new JMenuItem("Thông Tin Dịch Vụ",new ThanhToanBieuTuong(INFO,18));mniThuNganThanhToanVienPhiThongTin.addActionListener(e->moThuNganThanhToanThongTinDichVu());pumThuNganThanhToanVienPhiCuaSoBatLen.add(mniThuNganThanhToanVienPhiThongTin);
+        mniThuNganThanhToanVienPhiThongTin=new JMenuItem("Thông Tin Dịch Vụ",new ThanhToanBieuTuong(INFO,18));mniThuNganThanhToanVienPhiThongTin.addActionListener(e->openThuNganThanhToanThongTinDichVu());pumThuNganThanhToanVienPhiCuaSoBatLen.add(mniThuNganThanhToanVienPhiThongTin);
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_F,InputEvent.CTRL_DOWN_MASK),"find");getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_F,InputEvent.META_DOWN_MASK),"find");getActionMap().put("find",new AbstractAction(){public void actionPerformed(ActionEvent e){txtThuNganThanhToanVienPhiTimKiem.requestFocusInWindow();txtThuNganThanhToanVienPhiTimKiem.selectAll();}});
         for(Component c:pumThuNganThanhToanVienPhiCuaSoBatLen.getComponents())if(c instanceof JMenuItem mniThuNganThanhToanVienPhiPhanTu3){mniThuNganThanhToanVienPhiPhanTu3.setFont(UngDungPhongChu.THAN);mniThuNganThanhToanVienPhiPhanTu3.setDisabledIcon(mniThuNganThanhToanVienPhiPhanTu3.getIcon());}
         applyDefaultColumnWidths();
@@ -193,7 +195,7 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
     // Xử lý lịch sử submenu
     private void historySubmenu(){
         JMenu mnuThuNganThanhToanVienPhiLichSuDichVu=new JMenu("Lịch Sử Dịch Vụ");mnuThuNganThanhToanVienPhiLichSuDichVu.setIcon(new ThanhToanBieuTuong(HISTORY,20));
-        JMenuItem mniThuNganThanhToanVienPhiXemNhatKyThayDoi=new JMenuItem("Xem nhật ký thay đổi");mniThuNganThanhToanVienPhiXemNhatKyThayDoi.addActionListener(e->moThuNganThanhToanLichSuHoaDon());mnuThuNganThanhToanVienPhiLichSuDichVu.add(mniThuNganThanhToanVienPhiXemNhatKyThayDoi);
+        JMenuItem mniThuNganThanhToanVienPhiXemNhatKyThayDoi=new JMenuItem("Xem nhật ký thay đổi");mniThuNganThanhToanVienPhiXemNhatKyThayDoi.addActionListener(e->openThuNganThanhToanLichSuHoaDon());mnuThuNganThanhToanVienPhiLichSuDichVu.add(mniThuNganThanhToanVienPhiXemNhatKyThayDoi);
         pumThuNganThanhToanVienPhiCuaSoBatLen.add(mnuThuNganThanhToanVienPhiLichSuDichVu);
     }
     // Xử lý payer submenu
@@ -446,9 +448,9 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
     // Xử lý dòng tại
     private Dong rowAt(int viewRow){return duLieuThanhVien==null||viewRow<0?null:duLieuThanhVien.rows().get(tblThuNganThanhToanVienPhi.convertRowIndexToModel(viewRow));}
     // Hiển thị dịch vụ thông tin
-    private void moThuNganThanhToanThongTinDichVu(){Dong dong2=rowAt(tblThuNganThanhToanVienPhi.getSelectedRow());if(dong2==null)return;JTextArea txaThuNganThanhToanVienPhiVanBan=new JTextArea("Dịch vụ: "+safe(dong2.description())+"\nNhóm: "+safe(dong2.category())+"\nĐối tượng: "+safe(dong2.subject())+"\nNguồn chi trả: "+safe(dong2.paymentSource())+"\nSố lượng: "+(dong2.quantity()==null?"":dong2.quantity().stripTrailingZeros().toPlainString())+"\nĐơn giá hóa đơn: "+money(dong2.unitPrice())+"\nGiá BHYT danh mục: "+money(dong2.insurancePrice())+"\nThành tiền: "+money(dong2.amount())+"\nQuỹ BHYT trả: "+money(dong2.insuranceAmount())+"\nMiễn giảm: "+money(dong2.discountAmount())+"\nBệnh nhân trả: "+money(dong2.patientAmount())+"\nKhoa chỉ định: "+safe(dong2.department())+"\nNgười chỉ định: "+safe(dong2.doctor()));txaThuNganThanhToanVienPhiVanBan.setEditable(false);txaThuNganThanhToanVienPhiVanBan.setFont(UngDungPhongChu.THAN);JOptionPane.showMessageDialog(this,txaThuNganThanhToanVienPhiVanBan,"Thông tin dịch vụ",JOptionPane.INFORMATION_MESSAGE);}
+    private void openThuNganThanhToanThongTinDichVu(){Dong dong2=rowAt(tblThuNganThanhToanVienPhi.getSelectedRow());if(dong2==null)return;JTextArea txaThuNganThanhToanVienPhiVanBan=new JTextArea("Dịch vụ: "+safe(dong2.description())+"\nNhóm: "+safe(dong2.category())+"\nĐối tượng: "+safe(dong2.subject())+"\nNguồn chi trả: "+safe(dong2.paymentSource())+"\nSố lượng: "+(dong2.quantity()==null?"":dong2.quantity().stripTrailingZeros().toPlainString())+"\nĐơn giá hóa đơn: "+money(dong2.unitPrice())+"\nGiá BHYT danh mục: "+money(dong2.insurancePrice())+"\nThành tiền: "+money(dong2.amount())+"\nQuỹ BHYT trả: "+money(dong2.insuranceAmount())+"\nMiễn giảm: "+money(dong2.discountAmount())+"\nBệnh nhân trả: "+money(dong2.patientAmount())+"\nKhoa chỉ định: "+safe(dong2.department())+"\nNgười chỉ định: "+safe(dong2.doctor()));txaThuNganThanhToanVienPhiVanBan.setEditable(false);txaThuNganThanhToanVienPhiVanBan.setFont(UngDungPhongChu.THAN);JOptionPane.showMessageDialog(this,txaThuNganThanhToanVienPhiVanBan,"Thông tin dịch vụ",JOptionPane.INFORMATION_MESSAGE);}
     // Hiển thị danh sách phiếu thu
-    private void moThuNganThanhToanLichSuPhieuThu(){
+    private void openThuNganThanhToanLichSuPhieuThu(){
         DefaultTableModel cacPhieuThu=new DefaultTableModel(new String[]{"Chứng từ","Loại","Ngày giờ","Người thực hiện","Số tiền","Ghi chú / Lý do"},0){@Override public boolean isCellEditable(int r,int c){return false;}};
         if(duLieuThanhVien!=null&&duLieuThanhVien.invoice()!=null){
             if(duLieuThanhVien.invoice().cacPhieuThu()!=null)for(var phieuThu:duLieuThanhVien.invoice().cacPhieuThu())cacPhieuThu.addRow(new Object[]{"PT-"+phieuThu.id(),"Phiếu thu (+)",phieuThu.thoiDiemThanhToan()==null?"":phieuThu.thoiDiemThanhToan().format(THOI_GIAN),duLieuThanhVien.collectors().getOrDefault(phieuThu.idThuNgan(),""),"+"+money(phieuThu.soTien()),phieuThu.ghiChu()});
@@ -457,13 +459,13 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
         JTable tblThuNganThanhToanVienPhiHienThi=new JTable(cacPhieuThu);tblThuNganThanhToanVienPhiHienThi.setFont(UngDungPhongChu.THAN);JScrollPane scrThuNganThanhToanVienPhiCuon=new JScrollPane(tblThuNganThanhToanVienPhiHienThi);scrThuNganThanhToanVienPhiCuon.setPreferredSize(new Dimension(850,320));JOptionPane.showMessageDialog(this,cacPhieuThu.getRowCount()==0?"Chưa có phiếu thu/hoàn trả cho hóa đơn này.":scrThuNganThanhToanVienPhiCuon,"Chứng từ thanh toán & hoàn trả",JOptionPane.PLAIN_MESSAGE);
     }
     // In các dịch vụ
-    private void inThuNganThanhToanDanhSachDichVu(){
+    private void printThuNganThanhToanDanhSachDichVu(){
         if(duLieuThanhVien==null||duLieuThanhVien.rows().isEmpty()||GraphicsEnvironment.isHeadless())return;
         if(duLieuThanhVien.invoice()!=null && duLieuThanhVien.invoice().idLuotKham()>0){
             Window chuSoHuu=SwingUtilities.getWindowAncestor(this);
             int vid=duLieuThanhVien.invoice().idLuotKham();
-            new SwingWorker<vn.clinicmanagement.application.reports.print.PhieuInVienPhiDTO.BillingSlipData,Void>(){
-                @Override protected vn.clinicmanagement.application.reports.print.PhieuInVienPhiDTO.BillingSlipData doInBackground(){
+            new SwingWorker<BillingSlipData,Void>(){
+                @Override protected BillingSlipData doInBackground(){
                     return vn.clinicmanagement.desktop.modules.print.thungan.bangke.BangKeChiPhiKhamChuaBenhXemTruocKhung.loadFromDatabase(vid);
                 }
                 @Override protected void done(){
@@ -497,7 +499,7 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
     // Chuẩn hóa
     private static String normalize(String text){return Normalizer.normalize(safe(text),Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('đ','d').replace('Đ','D').toLowerCase(Locale.ROOT);}
     // Xuất dữ liệu XML 4210
-    private void xuatThuNganThanhToanXml4210(){
+    private void issueThuNganThanhToanXml4210(){
         if(duLieuThanhVien==null){JOptionPane.showMessageDialog(this,"Chưa có dữ liệu lượt khám để xuất XML 4210.");return;}
         JFileChooser fchThuNganThanhToanVienPhiFc=new JFileChooser();
         fchThuNganThanhToanVienPhiFc.setDialogTitle("Xuất hồ sơ XML 4210");
@@ -514,7 +516,7 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
     private void checkInsuranceCard(){
         if(duLieuThanhVien==null||duLieuThanhVien.invoice()==null){JOptionPane.showMessageDialog(this,"Chưa có thông tin bệnh nhân để kiểm tra thẻ BHYT.");return;}
         try{
-            String msg=HoaDonDieuChinhRepository.checkInsuranceCard(duLieuThanhVien.invoice().idBenhNhan());
+            String msg=UngDungHandlerFactory.getHoaDonDieuChinhHandler().checkTheBaoHiem(duLieuThanhVien.invoice().idBenhNhan());
             JOptionPane.showMessageDialog(this,msg,"Kiểm Tra Thẻ BHYT",JOptionPane.INFORMATION_MESSAGE);
         }catch(Exception ex){
             JOptionPane.showMessageDialog(this,ex.getMessage(),"Lỗi kiểm tra thẻ",JOptionPane.ERROR_MESSAGE);
@@ -526,13 +528,13 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
         return auth!=null?auth.idNhanVien():1;
     }
     // Hủy đang chọn dòng
-    private void huyThuNganThanhToanDongDichVuDaChon(){
+    private void cancelThuNganThanhToanDongDichVuDaChon(){
         Dong dong2=rowAt(tblThuNganThanhToanVienPhi.getSelectedRow());
         if(dong2==null||duLieuThanhVien==null||duLieuThanhVien.invoice()==null){JOptionPane.showMessageDialog(this,"Chọn một dòng dịch vụ cần hủy.");return;}
         int ok=JOptionPane.showConfirmDialog(this,"Xác nhận hủy dòng dịch vụ \""+dong2.description()+"\" khỏi hóa đơn?","Hủy Dịch Vụ",JOptionPane.YES_NO_OPTION);
         if(ok!=JOptionPane.YES_OPTION)return;
         try{
-            HoaDonDieuChinhRepository.cancelInvoiceLine(duLieuThanhVien.invoice().id(),dong2.id(),currentEmployeeId());
+            UngDungHandlerFactory.getHoaDonDieuChinhHandler().cancelDongHoaDon(duLieuThanhVien.invoice().id(),dong2.id(),currentEmployeeId());
             lamMoiHanhDong.run();
         }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Lỗi hủy dịch vụ",JOptionPane.ERROR_MESSAGE);}
     }
@@ -546,7 +548,7 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
             BigDecimal val=new BigDecimal(dauVao.trim().replace(",",""));
             BigDecimal coSo=dong2.amount()!=null?dong2.amount():BigDecimal.ZERO;
             BigDecimal giamGia=byPercent?coSo.multiply(val).divide(BigDecimal.valueOf(100),0,java.math.RoundingMode.HALF_UP):val;
-            HoaDonDieuChinhRepository.applyLineDiscount(duLieuThanhVien.invoice().id(),dong2.id(),giamGia,currentEmployeeId());
+            UngDungHandlerFactory.getHoaDonDieuChinhHandler().applyGiamGiaDongHoaDon(duLieuThanhVien.invoice().id(),dong2.id(),giamGia,currentEmployeeId());
             lamMoiHanhDong.run();
         }catch(Exception ex){JOptionPane.showMessageDialog(this,"Giá trị giảm giá không hợp lệ: "+ex.getMessage(),"Lỗi giảm giá",JOptionPane.ERROR_MESSAGE);}
     }
@@ -558,7 +560,7 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
         if(dauVao==null||dauVao.isBlank())return;
         try{
             BigDecimal giaMoi=new BigDecimal(dauVao.trim().replace(",",""));
-            HoaDonDieuChinhRepository.updateLinePrice(duLieuThanhVien.invoice().id(),dong2.id(),giaMoi,currentEmployeeId());
+            UngDungHandlerFactory.getHoaDonDieuChinhHandler().updateGiaDongHoaDon(duLieuThanhVien.invoice().id(),dong2.id(),giaMoi,currentEmployeeId());
             lamMoiHanhDong.run();
         }catch(Exception ex){JOptionPane.showMessageDialog(this,"Đơn giá không hợp lệ: "+ex.getMessage(),"Lỗi đổi giá",JOptionPane.ERROR_MESSAGE);}
     }
@@ -566,16 +568,16 @@ public final class ThanhToanVienPhiBieuMau extends JPanel {
     private void recalculateSelectedInvoice(){
         if(duLieuThanhVien==null||duLieuThanhVien.invoice()==null){JOptionPane.showMessageDialog(this,"Chưa có hóa đơn để tính lại chi phí.");return;}
         try{
-            HoaDonDieuChinhRepository.recalculateInvoice(duLieuThanhVien.invoice().id(),currentEmployeeId());
+            UngDungHandlerFactory.getHoaDonDieuChinhHandler().recalculateHoaDon(duLieuThanhVien.invoice().id(),currentEmployeeId());
             lamMoiHanhDong.run();
             JOptionPane.showMessageDialog(this,"Đã đồng bộ và tính lại toàn bộ chi phí hóa đơn từ CSDL.","Cập Nhật Chi Phí",JOptionPane.INFORMATION_MESSAGE);
         }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Lỗi cập nhật chi phí",JOptionPane.ERROR_MESSAGE);}
     }
     // Hiển thị hóa đơn lịch sử
-    private void moThuNganThanhToanLichSuHoaDon(){
+    private void openThuNganThanhToanLichSuHoaDon(){
         if(duLieuThanhVien==null||duLieuThanhVien.invoice()==null){JOptionPane.showMessageDialog(this,"Chưa có hóa đơn để xem lịch sử.");return;}
         try{
-            var cacDong=HoaDonDieuChinhRepository.loadInvoiceHistory(duLieuThanhVien.invoice().id());
+            var cacDong=UngDungHandlerFactory.getHoaDonDieuChinhHandler().getLichSuHoaDon(duLieuThanhVien.invoice().id());
             DefaultTableModel m=new DefaultTableModel(new String[]{"Thời Gian","Hành Động","Nội Dung","Kết Quả"},0){
                 @Override public boolean isCellEditable(int r,int c){return false;}
             };

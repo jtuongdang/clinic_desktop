@@ -1,16 +1,16 @@
 package vn.clinicmanagement.application.payroll.period;
 
 import vn.clinicmanagement.application.payroll.dto.KyLuongChotKiemTra;
-import vn.clinicmanagement.application.payroll.ports.GhiKyLuongRepository;
+import vn.clinicmanagement.application.payroll.interfaces.IQuanLyKyLuongRepository;
 
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 
@@ -24,13 +24,13 @@ import java.util.function.Supplier;
 public final class GhiKyLuongHandler {
     private static final BigDecimal SO_TIEN_TOI_DA = new BigDecimal("9999999999999999.99");
 
-    private final GhiKyLuongRepository khoLuuTruThanhVien;
+    private final IQuanLyKyLuongRepository khoLuuTruThanhVien;
     private final PhanQuyenDichVu phanQuyenThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
 
-    public GhiKyLuongHandler(GhiKyLuongRepository repository, PhanQuyenDichVu authorization,
-                            KiemToanWriteConnection audit, TransactionBoundary transactions) {
+    public GhiKyLuongHandler(IQuanLyKyLuongRepository repository, PhanQuyenDichVu authorization,
+                            IKiemToanWriteRepository audit, ITransactionBoundary transactions) {
         this.khoLuuTruThanhVien = repository;
         this.phanQuyenThanhVien = authorization;
         this.kiemToanThanhVien = audit;
@@ -42,7 +42,7 @@ public final class GhiKyLuongHandler {
             return KetQua.failure("INVALID_PAYROLL_PERIOD", "Tháng hoặc năm của kỳ lương không hợp lệ.");
         }
         return execute(actor, KiemToanHanhDongMa.PAYROLL_CALCULATED, KiemToanTaiNguyenLoai.PAYROLL_PERIOD,
-                () -> khoLuuTruThanhVien.tinhKyLuong(YearMonth.of(year, month), actor.idNhanVien()));
+                () -> khoLuuTruThanhVien.calculateKyLuong(YearMonth.of(year, month), actor.idNhanVien()));
     }
 
     public KetQua<Integer> create(int month, int year, PhanQuyenNguCanh actor) {
@@ -50,22 +50,22 @@ public final class GhiKyLuongHandler {
             return KetQua.failure("INVALID_PAYROLL_PERIOD", "Tháng hoặc năm của kỳ lương không hợp lệ.");
         }
         return execute(actor, KiemToanHanhDongMa.PAYROLL_CALCULATED, KiemToanTaiNguyenLoai.PAYROLL_PERIOD,
-                () -> khoLuuTruThanhVien.taoKyLuong(YearMonth.of(year, month), actor.idNhanVien()));
+                () -> khoLuuTruThanhVien.createKyLuong(YearMonth.of(year, month), actor.idNhanVien()));
     }
 
     public KetQua<KyLuongChotKiemTra> inspectClosing(int periodId, PhanQuyenNguCanh actor) {
         if (periodId <= 0) return KetQua.failure("INVALID_PAYROLL_PERIOD", "Mã kỳ lương không hợp lệ.");
-        if (!isAdministrator(actor)) return KetQua.failure("AUTHORIZATION_DENIED", "Không có quyền kiểm tra chốt kỳ lương.");
+        if (!canClose(actor)) return KetQua.failure("AUTHORIZATION_DENIED", "Không có quyền kiểm tra chốt kỳ lương.");
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            if (!canAccess(actor)) return KetQua.failure("AUTHORIZATION_DENIED", "Phiên quản trị không còn hợp lệ.");
-            return khoLuuTruThanhVien.inspectClosing(periodId);
+            if (!canClose(actor)) return KetQua.failure("AUTHORIZATION_DENIED", "Phiên quản trị không còn hợp lệ.");
+            return khoLuuTruThanhVien.checkDieuKienChotLuong(periodId);
         });
     }
 
     public KetQua<Integer> closeConfirmed(int periodId, String confirmationToken, PhanQuyenNguCanh actor) {
         if (periodId <= 0) return KetQua.failure("INVALID_PAYROLL_PERIOD", "Mã kỳ lương không hợp lệ.");
         return execute(actor, KiemToanHanhDongMa.PAYROLL_PERIOD_LOCKED, KiemToanTaiNguyenLoai.PAYROLL_PERIOD,
-                () -> khoLuuTruThanhVien.chotKyLuongDaXacNhan(periodId, confirmationToken, actor.idNhanVien()));
+                () -> khoLuuTruThanhVien.closeKyLuongDaXacNhan(periodId, confirmationToken, actor.idNhanVien()));
     }
 
     public KetQua<Integer> setClosed(int periodId, boolean closed, PhanQuyenNguCanh actor) {
@@ -74,7 +74,7 @@ public final class GhiKyLuongHandler {
         }
         var hanhDong = closed ? KiemToanHanhDongMa.PAYROLL_PERIOD_LOCKED : KiemToanHanhDongMa.PAYROLL_PERIOD_REOPENED;
         return execute(actor, hanhDong, KiemToanTaiNguyenLoai.PAYROLL_PERIOD,
-                () -> khoLuuTruThanhVien.capNhatTrangThaiKhoaKyLuong(periodId, closed, actor.idNhanVien()));
+                () -> khoLuuTruThanhVien.updateTrangThaiKhoaKyLuong(periodId, closed, actor.idNhanVien()));
     }
 
     /** Phụ cấp và thù lao để trống sẽ lấy giá trị tự động theo dữ liệu nguồn. */
@@ -85,31 +85,43 @@ public final class GhiKyLuongHandler {
             return KetQua.failure("INVALID_PAYROLL_AMOUNT", "Số tiền phải không âm và có tối đa hai chữ số thập phân.");
         }
         return execute(actor, KiemToanHanhDongMa.PAYROLL_LINE_ADJUSTED, KiemToanTaiNguyenLoai.PAYROLL_LINE,
-                () -> khoLuuTruThanhVien.dieuChinhDongLuong(lineId, allowance, commission, deduction, actor.idNhanVien()));
+                () -> khoLuuTruThanhVien.adjustDongLuong(lineId, allowance, commission, deduction, actor.idNhanVien()));
     }
 
     public boolean canAccess(PhanQuyenNguCanh actor) {
-        return isAdministrator(actor) && phanQuyenThanhVien.evaluateActiveAssignment(actor).duocPhep();
+        return vn.clinicmanagement.application.authorization.KiemTraQuyen.isAuthorized(phanQuyenThanhVien, actor,
+                "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM_LUONG);
     }
 
-    public static boolean isAdministrator(PhanQuyenNguCanh actor) {
-        return actor != null && "ADMIN".equalsIgnoreCase(actor.maVaiTro());
+    public boolean canManage(PhanQuyenNguCanh actor) {
+        return vn.clinicmanagement.application.authorization.KiemTraQuyen.isAuthorized(phanQuyenThanhVien, actor,
+                "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.QUAN_LY_LUONG);
+    }
+
+    public boolean canClose(PhanQuyenNguCanh actor) {
+        return vn.clinicmanagement.application.authorization.KiemTraQuyen.isAuthorized(phanQuyenThanhVien, actor,
+                "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.CHOT_KY_LUONG);
+    }
+
+    private boolean coQuyenGhi(PhanQuyenNguCanh actor, KiemToanHanhDongMa action) {
+        return action == KiemToanHanhDongMa.PAYROLL_PERIOD_LOCKED
+                || action == KiemToanHanhDongMa.PAYROLL_PERIOD_REOPENED ? canClose(actor) : canManage(actor);
     }
 
     private KetQua<Integer> execute(PhanQuyenNguCanh actor, KiemToanHanhDongMa action,
                                     KiemToanTaiNguyenLoai resource, Supplier<KetQua<Integer>> operation) {
-        if (!isAdministrator(actor)) {
+        if (!coQuyenGhi(actor, action)) {
             return denied();
         }
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            if (!canAccess(actor)) {
+            if (!coQuyenGhi(actor, action)) {
                 return denied();
             }
             UUID lienKet = UUID.randomUUID();
             try {
                 var ketQua = operation.get();
                 if (ketQua.isSuccess()) {
-                    kiemToanThanhVien.ghiTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
+                    kiemToanThanhVien.recordTrongGiaoDichHienTai(new HeThongKiemToanNhapLieu(
                             actor.idNhanVien(), actor.idVaiTro(), actor.maVaiTro(), actor.idCoSo(), actor.idKhoa(),
                             action, resource, ketQua.valueOrThrow(), KiemToanKetQua.SUCCESS, null,
                             Instant.now(), "DESKTOP", lienKet));

@@ -6,7 +6,7 @@ import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler;
 import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler.Action;
 import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler.View;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.modules.print.khambenh.benhan.BenhAnNgoaiTruTrangIn;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 
@@ -55,7 +55,7 @@ public final class KhamBenhBenhAnDienTuThe extends JPanel {
         pnlKhamBenhBenhAnDienTuCongCu.add(pnlKhamBenhBenhAnDienTuHanhDong, BorderLayout.EAST);
         add(pnlKhamBenhBenhAnDienTuCongCu, BorderLayout.NORTH);
         pnlKhamBenhBenhAnDienTuTrangTinh.setLayout(new BoxLayout(pnlKhamBenhBenhAnDienTuTrangTinh, BoxLayout.Y_AXIS));
-        pnlKhamBenhBenhAnDienTuTrangTinh.setBackground(PhieuInKhungHoTro.XEM_TRUOC_MAU_NEN);
+        pnlKhamBenhBenhAnDienTuTrangTinh.setBackground(PhieuInUi.XEM_TRUOC_MAU_NEN);
         pnlKhamBenhBenhAnDienTuTrangTinh.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
         add(new JScrollPane(pnlKhamBenhBenhAnDienTuTrangTinh), BorderLayout.CENTER);
         clear();
@@ -117,7 +117,7 @@ public final class KhamBenhBenhAnDienTuThe extends JPanel {
             lblKhamBenhBenhAnDienTuTrangThaiVien2.setText(banGhi.chungTu().soBenhAn() + "  ·  " + label(banGhi.trangThaiLuotKham())
                     + (banGhi.daKhoa() ? "  ·  Đã khóa" : "  ·  Chưa khóa") + truyCap);
             if (action == Action.PRINT) {
-                PhieuInKhungHoTro.printPages(this, cacTrang, banGhi.chungTu().soBenhAn(),
+                PhieuInUi.printPages(this, cacTrang, banGhi.chungTu().soBenhAn(),
                         () -> current(daYeuCauLanSua, phien));
             }
         }, error -> {

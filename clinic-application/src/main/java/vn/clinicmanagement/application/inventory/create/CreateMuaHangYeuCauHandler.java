@@ -1,16 +1,19 @@
 package vn.clinicmanagement.application.inventory.create;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonDatHang;
 import vn.clinicmanagement.domain.inventory.ChiTietDonDatHang;
 import vn.clinicmanagement.domain.inventory.DonDatHang;
@@ -23,19 +26,18 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-public final class CreateMuaHangYeuCauHandler
-        implements CommandHandler<CreateMuaHangYeuCauCommand, CreateMuaHangYeuCauBienNhan> {
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("PHARMACIST", "ADMIN");
+public final class CreateMuaHangYeuCauHandler extends BoXuLyCoPhanQuyen
+        implements ICommandHandler<CreateMuaHangYeuCauCommand, CreateMuaHangYeuCauBienNhan> {
     private static final String THONG_BAO_KIEM_TRA = "Thông tin đơn đặt hàng không hợp lệ.";
 
     private final IKhoRepository tonKhoKhoLuuTruThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
     public CreateMuaHangYeuCauHandler(
             IKhoRepository inventoryRepository,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection audit) {
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository audit) {
         this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
         this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
@@ -77,7 +79,7 @@ public final class CreateMuaHangYeuCauHandler
         muaHangChiDinh.setTongTien(tong);
 
         KetQua<DonDatHang> ketQuaDaLuu =
-                quanLyGiaoDichThanhVien.inTransaction(() -> KetQua.success(tonKhoKhoLuuTruThanhVien.savePurchaseOrder(muaHangChiDinh)));
+                quanLyGiaoDichThanhVien.inTransaction(() -> KetQua.success(tonKhoKhoLuuTruThanhVien.saveYeuCauMuaHang(muaHangChiDinh)));
         if (ketQuaDaLuu.isFailure()) {
             KetQua.ApplicationError loi = ketQuaDaLuu.getError().orElseThrow();
             return KetQua.failure(loi.ma(), loi.thongDiep());
@@ -89,13 +91,11 @@ public final class CreateMuaHangYeuCauHandler
                 daLuuChiDinh.getId(), daLuuChiDinh.getSoDonDatHang(), daLuuChiDinh.getTongTien()));
     }
 
-    private static boolean isAuthorized(PhanQuyenNguCanh context) {
-        return context != null && context.isValid() && DUOC_PHEP_CAC_VAI_TRO.contains(context.maVaiTro());
-    }
+    private boolean isAuthorized(PhanQuyenNguCanh context) { return duocPhep(context, "KHO", HanhDongQuyen.TAO); }
 
     private void deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
         boolean hopLeNguCanh = context != null && context.isValid();
-        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+        kiemToanThanhVien.recordDocLap(new HeThongKiemToanNhapLieu(
                 hopLeNguCanh ? context.idNhanVien() : actor == null ? null : actor.idNhanVien(),
                 hopLeNguCanh ? context.idVaiTro() : actor == null ? null : actor.idVaiTro(),
                 hopLeNguCanh ? context.maVaiTro() : actor == null ? null : actor.maVaiTro(),
@@ -112,7 +112,7 @@ public final class CreateMuaHangYeuCauHandler
     }
 
     private void appendSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int purchaseOrderId) {
-        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+        kiemToanThanhVien.recordDocLap(new HeThongKiemToanNhapLieu(
                 context.idNhanVien(),
                 context.idVaiTro(),
                 context.maVaiTro(),

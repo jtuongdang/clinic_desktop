@@ -41,10 +41,10 @@ class DomainValueObjectsTest {
     @Test
     void benhNhanRoundTripsSharedAndPatientValueObjects() {
         BenhNhan bn = new BenhNhan();
-        bn.capNhatHoTen(new HoTen("  Nguyễn ", " Văn An  "));
-        bn.capNhatDiaChi(new DiaChi("120 Đường 30/4", "001", "120 Đường 30/4, Cần Thơ"));
-        bn.capNhatCccd(new GiayToCccd(" 092082001425 ", LocalDate.of(2021, 6, 10), " Cục CS QLHC "));
-        bn.capNhatLienHeKhanCap(new LienHeKhanCap("Nguyễn Thị Hoa", "0918223344"));
+        bn.updateHoTen(new HoTen("  Nguyễn ", " Văn An  "));
+        bn.updateDiaChi(new DiaChi("120 Đường 30/4", "001", "120 Đường 30/4, Cần Thơ"));
+        bn.updateCccd(new GiayToCccd(" 092082001425 ", LocalDate.of(2021, 6, 10), " Cục CS QLHC "));
+        bn.updateLienHeKhanCap(new LienHeKhanCap("Nguyễn Thị Hoa", "0918223344"));
         bn.setDienThoai("0901234501");
 
         assertEquals("Nguyễn Văn An", bn.getHoTen());
@@ -60,11 +60,11 @@ class DomainValueObjectsTest {
     @Test
     void baoHiemHieuLucValidatesNgayKhoangAndExpiry() {
         BaoHiem bh = new BaoHiem();
-        bh.capNhatHieuLuc(new HieuLucTheBHYT(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+        bh.updateHieuLuc(new HieuLucTheBHYT(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
 
         assertTrue(bh.conHieuLucTai(LocalDate.of(2026, 6, 15)));
-        assertFalse(bh.daHetHanTai(LocalDate.of(2026, 12, 31)));
-        assertTrue(bh.daHetHanTai(LocalDate.of(2027, 1, 1)));
+        assertFalse(bh.isDaHetHanTai(LocalDate.of(2026, 12, 31)));
+        assertTrue(bh.isDaHetHanTai(LocalDate.of(2027, 1, 1)));
         assertThrows(IllegalArgumentException.class,
                 () -> new HieuLucTheBHYT(LocalDate.of(2026, 12, 31), LocalDate.of(2026, 1, 1)));
     }
@@ -75,12 +75,12 @@ class DomainValueObjectsTest {
         lk.setId(42);
         BenhAnLamSang ba = new BenhAnLamSang("Đau đầu", "3 ngày", "Không", "Không",
                 "Tỉnh táo", "Bình thường", "Đau đầu căng thẳng", "Uống thuốc", "Nghỉ ngơi");
-        lk.capNhatBenhAnLamSang(ba);
+        lk.updateBenhAnLamSang(ba);
         assertEquals(ba, lk.getBenhAnLamSang());
         assertFalse(lk.getTrangThaiKhoaEMR().locked());
 
         lk.setEmrLocked(true);
-        assertThrows(EMRDaKhoaNgoaiLe.class, () -> lk.capNhatBenhAnLamSang(BenhAnLamSang.RONG));
+        assertThrows(EMRDaKhoaNgoaiLe.class, () -> lk.updateBenhAnLamSang(BenhAnLamSang.RONG));
         assertThrows(IllegalArgumentException.class, () -> TrangThaiKhoaEMR.lock(0, "SIG", null));
     }
 
@@ -88,14 +88,14 @@ class DomainValueObjectsTest {
     void hoaDonAndChiTietDonThuocValueObjectsComputeCorrectly() {
         HoaDon hd = new HoaDon();
         hd.setTongTien(new BigDecimal("250000"));
-        hd.capNhatThongTinHddt(new ThongTinHoaDonDienTu("HDDT-001", "TC-999"));
-        assertTrue(hd.getThongTinHddt().daPhatHanh());
+        hd.updateThongTinHddt(new ThongTinHoaDonDienTu("HDDT-001", "TC-999"));
+        assertTrue(hd.getThongTinHddt().isDaPhatHanh());
         assertEquals(0, new BigDecimal("250000").compareTo(hd.getTongTienVO().getAmount()));
 
         ChiTietDonThuoc ct = new ChiTietDonThuoc();
         ct.setSoLuongKe(new BigDecimal("10"));
         ct.setDonGiaKe(new BigDecimal("5000"));
-        ct.capNhatLieuDung(new LieuDungThuoc("Uống", "1 viên/lần", "2 lần/ngày", 5,
+        ct.updateLieuDung(new LieuDungThuoc("Uống", "1 viên/lần", "2 lần/ngày", 5,
                 BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE, BigDecimal.ZERO, "Sau ăn"));
         assertTrue(ct.getLieuDungVO().hasChiDanLieu());
         assertEquals(new BigDecimal("2"), ct.getLieuDungVO().tongLieuMotNgay());
@@ -105,20 +105,20 @@ class DomainValueObjectsTest {
     @Test
     void nhanVienInventoryAndServiceValueObjectsWorkCorrectly() {
         NhanVien nv = new NhanVien();
-        nv.capNhatHoTen(new HoTen("Lê", "Bác Sĩ"));
-        nv.capNhatThongTinLuong(new ThongTinLuongNhanVien(new BigDecimal("10000000"), new BigDecimal("1.5"), new BigDecimal("2000000")));
-        nv.khoaTaiKhoan();
+        nv.updateHoTen(new HoTen("Lê", "Bác Sĩ"));
+        nv.updateThongTinLuong(new ThongTinLuongNhanVien(new BigDecimal("10000000"), new BigDecimal("1.5"), new BigDecimal("2000000")));
+        nv.lockTaiKhoan();
         assertFalse(nv.isHoatDong());
-        nv.moKhoaTaiKhoan();
+        nv.openKhoaTaiKhoan();
         assertTrue(nv.isHoatDong());
         assertEquals(0, new BigDecimal("17000000").compareTo(nv.getThongTinLuong().tongThuNhapCoDinh().getAmount()));
 
         MatHang mh = new MatHang();
-        mh.capNhatGiaMacDinh(new GiaMatHang(new BigDecimal("8000"), new BigDecimal("12000")));
-        mh.capNhatNguongTonKho(new NguongTonKho(new BigDecimal("10"), new BigDecimal("500")));
-        mh.capNhatThongTinDuocLy(new ThongTinDuocLy("Paracetamol", "500mg", "Viên nén", "Hộp 10 vỉ", "VD-123", "DHG", "Việt Nam"));
+        mh.updateGiaMacDinh(new GiaMatHang(new BigDecimal("8000"), new BigDecimal("12000")));
+        mh.updateNguongTonKho(new NguongTonKho(new BigDecimal("10"), new BigDecimal("500")));
+        mh.updateThongTinDuocLy(new ThongTinDuocLy("Paracetamol", "500mg", "Viên nén", "Hộp 10 vỉ", "VD-123", "DHG", "Việt Nam"));
         assertEquals(new BigDecimal("4000"), mh.getGiaMacDinhVO().bienLoiNhuan());
-        assertTrue(mh.getNguongTonKho().laDuoiNguongToiThieu(new BigDecimal("5")));
+        assertTrue(mh.getNguongTonKho().isDuoiNguongToiThieu(new BigDecimal("5")));
         assertEquals("Paracetamol", mh.getThongTinDuocLy().hoatChat());
 
         TonKho tk = new TonKho();
@@ -127,30 +127,30 @@ class DomainValueObjectsTest {
         tk.setSoLuongTon(new BigDecimal("25"));
         assertTrue(tk.conDuTon(new BigDecimal("20")));
         assertTrue(tk.getThongTinLoHang().sapHetHanTrongSoNgay(LocalDate.of(2026, 12, 13), 30));
-        assertTrue(tk.daHetHanTai(LocalDate.of(2026, 12, 25)));
+        assertTrue(tk.isDaHetHanTai(LocalDate.of(2026, 12, 25)));
 
         ChiDinhDichVu cd = new ChiDinhDichVu();
         cd.setSoLuong(new BigDecimal("2"));
         cd.setDonGia(new BigDecimal("150000"));
-        cd.capNhatKetQuaCanLamSang(new KetQuaCanLamSang("Bình thường", "Không phát hiện bất thường", "pacs://img1"));
-        assertTrue(cd.getKetQuaCanLamSang().coKetQua());
+        cd.updateKetQuaCanLamSang(new KetQuaCanLamSang("Bình thường", "Không phát hiện bất thường", "pacs://img1"));
+        assertTrue(cd.getKetQuaCanLamSang().hasKetQua());
         assertEquals(0, new BigDecimal("300000").compareTo(cd.getThanhTienVO().getAmount()));
-        assertTrue(cd.coTheHuy());
+        assertTrue(cd.hasTheHuy());
         cd.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
-        assertTrue(cd.daHoanThanh());
-        assertFalse(cd.coTheHuy());
+        assertTrue(cd.isDaHoanThanh());
+        assertFalse(cd.hasTheHuy());
     }
 
     @Test
     void sinhHieuLichHenAndPayrollValueObjectsWorkCorrectly() {
         SinhHieu sh = new SinhHieu();
-        sh.capNhatChiSoSinhHieu(new ChiSoSinhHieu(
+        sh.updateChiSoSinhHieu(new ChiSoSinhHieu(
                 82, new BigDecimal("38.2"), 145, 92, 20,
                 new BigDecimal("70"), new BigDecimal("170"), null, new BigDecimal("93")));
         assertEquals(new BigDecimal("24.22"), sh.getBmi());
-        assertTrue(sh.getChiSoSinhHieu().laSot());
-        assertTrue(sh.getChiSoSinhHieu().laHaOxyMau());
-        assertTrue(sh.getChiSoSinhHieu().laTangHuyetAp());
+        assertTrue(sh.getChiSoSinhHieu().isSot());
+        assertTrue(sh.getChiSoSinhHieu().isHaOxyMau());
+        assertTrue(sh.getChiSoSinhHieu().isTangHuyetAp());
 
         LocalDateTime t1 = LocalDateTime.of(2026, 12, 14, 9, 0);
         LocalDateTime t2 = LocalDateTime.of(2026, 12, 14, 9, 30);
@@ -163,7 +163,7 @@ class DomainValueObjectsTest {
         lh2.setThoiGianBatDau(t3);
         lh2.setThoiGianKetThuc(t4);
         assertEquals(30L, lh1.getKhungGioHen().thoiLuongPhut());
-        assertTrue(lh1.trungKhungGioVoi(lh2));
+        assertTrue(lh1.hasTrungKhungGioVoi(lh2));
         assertThrows(IllegalArgumentException.class, () -> new KhungGioHen(t2, t1));
 
         BangLuong bl = new BangLuong();
@@ -181,9 +181,9 @@ class DomainValueObjectsTest {
         kl.setTuNgay(LocalDate.of(2026, 12, 1));
         kl.setDenNgay(LocalDate.of(2026, 12, 31));
         assertEquals("2026-12", kl.getKyThangNam().maKy());
-        kl.chotKy();
+        kl.closeKy();
         assertTrue(kl.isDaChot());
-        kl.moLaiKy();
+        kl.reopenKy();
         assertFalse(kl.isDaChot());
     }
 }

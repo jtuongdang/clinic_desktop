@@ -1,10 +1,17 @@
 package vn.clinicmanagement.desktop.modules.pharmacy;
+
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.ThongTinThuocBieuMau;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import static org.junit.jupiter.api.Assertions.*;
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class ThemThuocManHinhTest {
  static {System.setProperty("java.awt.headless","true");}
  @Test void allFieldsAndSaveAreVisibleOnLaptopAndCollectValues()throws Exception{
@@ -85,15 +92,15 @@ class ThemThuocManHinhTest {
   volatile java.util.Map<String,String> daLuuCacTruong;boolean thatBaiLuu;
   final vn.clinicmanagement.domain.inventory.MatHang phanTuThanhVien=new vn.clinicmanagement.domain.inventory.MatHang();
   final vn.clinicmanagement.domain.repositories.IKhoRepository tonKhoThanhVien=(vn.clinicmanagement.domain.repositories.IKhoRepository)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{vn.clinicmanagement.domain.repositories.IKhoRepository.class},(p,m,a)->switch(m.getName()){
-   case "getItemById"->java.util.Optional.of(phanTuThanhVien);case "getItemByCode"->java.util.Optional.empty();case "saveItem"->{phanTuThanhVien.setId(37);yield phanTuThanhVien;}default->throw new UnsupportedOperationException(m.getName());});
-  final vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection cacChiTietThanhVien=new vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection(){
-   public java.util.List<Phieu> getTickets(int f,java.time.LocalDateTime a,java.time.LocalDateTime b){return java.util.List.of();}
-   public Bang getList(DanhSach d,int f,Integer w,java.time.LocalDateTime a,java.time.LocalDateTime b){return new Bang(java.util.List.of(),java.util.List.of());}
-   public void saveDrugForm(Thuoc drug,java.util.Map<String,String> fields,int f,int e){daLuuCacTruong=fields;if(thatBaiLuu)throw new IllegalStateException("Synthetic failure");}
+   case "findMatHangTheoId"->java.util.Optional.of(phanTuThanhVien);case "findMatHangTheoMa"->java.util.Optional.empty();case "saveMatHang"->{phanTuThanhVien.setId(37);yield phanTuThanhVien;}default->throw new UnsupportedOperationException(m.getName());});
+  final INhaThuocDanhSachRepository cacChiTietThanhVien=new INhaThuocDanhSachRepository(){
+   public java.util.List<Phieu> getDanhSachPhieu(int f,java.time.LocalDateTime a,java.time.LocalDateTime b){return java.util.List.of();}
+   public Bang getDanhSachGiaoDichThuocVatTu(DanhSach d,int f,Integer w,java.time.LocalDateTime a,java.time.LocalDateTime b){return new Bang(java.util.List.of(),java.util.List.of());}
+   public void saveBieuMauThuoc(Thuoc drug,java.util.Map<String,String> fields,int f,int e){daLuuCacTruong=fields;if(thatBaiLuu)throw new IllegalStateException("Synthetic failure");}
   };
-  final vn.clinicmanagement.application.common.TransactionBoundary giaoDichThanhVien=new vn.clinicmanagement.application.common.TransactionBoundary(){public <T>vn.clinicmanagement.application.common.KetQua<T> inTransaction(java.util.function.Supplier<vn.clinicmanagement.application.common.KetQua<T>> op){return op.get();}};
-  final vn.clinicmanagement.application.audit.write.KiemToanWriteConnection kiemToanThanhVien=(vn.clinicmanagement.application.audit.write.KiemToanWriteConnection)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{vn.clinicmanagement.application.audit.write.KiemToanWriteConnection.class},(p,m,a)->null);
-  final vn.clinicmanagement.application.inventory.create.CreateThuocDayDuHandler boXuLyThanhVien=new vn.clinicmanagement.application.inventory.create.CreateThuocDayDuHandler(tonKhoThanhVien,cacChiTietThanhVien,giaoDichThanhVien,kiemToanThanhVien);
+  final ITransactionBoundary giaoDichThanhVien=new ITransactionBoundary(){public <T>vn.clinicmanagement.application.common.KetQua<T> inTransaction(java.util.function.Supplier<vn.clinicmanagement.application.common.KetQua<T>> op){return op.get();}};
+  final IKiemToanWriteRepository kiemToanThanhVien=(IKiemToanWriteRepository)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{IKiemToanWriteRepository.class},(p,m,a)->null);
+  final vn.clinicmanagement.application.inventory.create.CreateThuocDayDuHandler boXuLyThanhVien=PhanQuyenDesktopFixture.gan(new vn.clinicmanagement.application.inventory.create.CreateThuocDayDuHandler(tonKhoThanhVien,cacChiTietThanhVien,giaoDichThanhVien,kiemToanThanhVien));
  }
  static void layout(Container c){c.doLayout();for(var con:c.getComponents())if(con instanceof Container box)layout(box);}
  static <T>T find(Container c,Class<T> type){for(var con:c.getComponents()){if(type.isInstance(con))return type.cast(con);if(con instanceof Container box){var timThay=find(box,type);if(timThay!=null)return timThay;}}return null;}

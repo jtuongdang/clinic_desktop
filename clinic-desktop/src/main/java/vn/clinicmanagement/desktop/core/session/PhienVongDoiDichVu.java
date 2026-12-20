@@ -1,13 +1,14 @@
 package vn.clinicmanagement.desktop.core.session;
 
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.audit.handler.GhiNhatKyKiemToanHandler;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
@@ -31,7 +32,7 @@ import java.util.regex.Pattern;
 /**
  * Chuyển trạng thái phiên desktop theo thời gian nhàn rỗi và thời hạn tuyệt đối do đồng hồ điều khiển.
  */
-public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
+public final class PhienVongDoiDichVu implements ITraCuuPhienHoatDong {
     public enum State { ACTIVE, LOCKED_IDLE, LOCKED_ABSOLUTE, LOGGED_OUT }
 
     @FunctionalInterface
@@ -40,6 +41,13 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
     }
 
     private static final Logger BO_GHI_NHAT_KY = Logger.getLogger(PhienVongDoiDichVu.class.getName());
+    private static volatile PhienVongDoiDichVu phienHienTai;
+
+    /** Tra cứu qua bộ quản lý đã khởi tạo phiên để áp dụng đúng chính sách hết hạn. */
+    public static Optional<ActiveSession> findCurrentActiveSession(UUID sessionId) {
+        PhienVongDoiDichVu lifecycle = phienHienTai;
+        return lifecycle == null ? Optional.empty() : lifecycle.findPhienDangHoatDong(sessionId);
+    }
     private static final Pattern MA_VAI_TRO_MAU = Pattern.compile("[A-Z][A-Z0-9_]{0,49}");
     private static final Pattern MAY_TRAM_ID_MAU = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}");
     private static final Executor MAC_DINH_KIEM_TOAN_BO_THUC_THI = Executors.newSingleThreadExecutor(runnable -> {
@@ -51,7 +59,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
     private final NguoiDungPhien phienThanhVien;
     private final PhienHetGioChinhSach chinhSachThanhVien;
     private final Clock dongHoThanhVien;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
     private final Executor kiemToanBoThucThi;
     private final Consumer<String> chanDoanBoTiepNhan;
     private final java.util.concurrent.CopyOnWriteArrayList<SessionListener> cacBoLangNghe =
@@ -62,7 +70,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
             NguoiDungPhien session,
             PhienHetGioChinhSach policy,
             Clock clock,
-            KiemToanWriteConnection auditWritePort) {
+            IKiemToanWriteRepository auditWritePort) {
         this(session, policy, clock, auditWritePort, MAC_DINH_KIEM_TOAN_BO_THUC_THI, null);
     }
 
@@ -70,7 +78,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
             NguoiDungPhien session,
             PhienHetGioChinhSach policy,
             Clock clock,
-            KiemToanWriteConnection auditWritePort,
+            IKiemToanWriteRepository auditWritePort,
             Executor auditExecutor) {
         this(session, policy, clock, auditWritePort, auditExecutor, null);
     }
@@ -79,7 +87,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
             NguoiDungPhien session,
             PhienHetGioChinhSach policy,
             Clock clock,
-            KiemToanWriteConnection auditWritePort,
+            IKiemToanWriteRepository auditWritePort,
             Executor auditExecutor,
             Consumer<String> diagnosticConsumer) {
         this.phienThanhVien = Objects.requireNonNull(session, "session");
@@ -93,7 +101,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
     // Xử lý cho hiện tại phiên làm việc
     public static PhienVongDoiDichVu forCurrentSession(
             PhienHetGioChinhSach policy,
-            KiemToanWriteConnection auditWritePort) {
+            IKiemToanWriteRepository auditWritePort) {
         return new PhienVongDoiDichVu(
                 NguoiDungPhien.getInstance(), policy, Clock.systemUTC(), auditWritePort);
     }
@@ -139,6 +147,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
                     completed.vaiTro(), completed.phamViLamViec());
             maPhienSoHuu = completed.maTuongQuan().toString();
             phienThanhVien.setLifecycleMetadata(maPhienSoHuu, issued, issued, issued.plus(chinhSachThanhVien.thoiGianPhienToiDa()));
+            phienHienTai = this;
         }
         notifyListeners();
         evaluate();
@@ -263,7 +272,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
 
         // Ghi cơ sở dữ liệu bên ngoài monitor của dịch vụ để bộ hẹn giờ Swing không chặn EDT.
         try {
-            congGhiKiemToanThanhVien.ghiDocLap(thanhCongBanGhi);
+            new GhiNhatKyKiemToanHandler(congGhiKiemToanThanhVien).recordDocLap(thanhCongBanGhi);
         } catch (RuntimeException ex) {
             reportAuditFailure(KiemToanHanhDongMa.AUTH_REAUTH_SUCCESS);
             return false;
@@ -334,7 +343,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
 
     // Tìm đang hoạt động phiên làm việc
     @Override
-    public Optional<ActiveSession> timPhienDangHoatDong(UUID requestedSessionId) {
+    public Optional<ActiveSession> findPhienDangHoatDong(UUID requestedSessionId) {
         synchronized (phienThanhVien) {
             State hienTaiTrangThai = evaluate();
             if (!ownsSession()) return Optional.empty();
@@ -453,7 +462,7 @@ public final class PhienVongDoiDichVu implements HoatDongPhienConnection {
         dangChoCacKiemToan.add(dangCho);
         Runnable ghiTacVu = () -> {
             try {
-                congGhiKiemToanThanhVien.ghiDocLap(entry);
+                new GhiNhatKyKiemToanHandler(congGhiKiemToanThanhVien).recordDocLap(entry);
             } catch (RuntimeException ex) {
                 reportAuditFailure(entry.maHanhDong());
             } finally {

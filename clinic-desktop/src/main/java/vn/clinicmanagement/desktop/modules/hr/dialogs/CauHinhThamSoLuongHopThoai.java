@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.hr.dialogs;
 
+import vn.clinicmanagement.application.hr.handler.HoSoNhanSuHandler;
 import vn.clinicmanagement.desktop.modules.system.HeThongTieuDe;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.DepartmentOption;
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.RoleOption;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.DepartmentOption;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.RoleOption;
 import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
 import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
@@ -27,7 +28,7 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
     private static final NumberFormat TIEN_DINH_DANG = NumberFormat.getNumberInstance(Locale.US);
 
     private final CauHinhThamSoLuongHandler boXuLyThanhVien;
-    private final NhanSuReadPort congDoc;
+    private final INhanSuRepository congDoc;
 
     private final DefaultTableModel moHinhThanhVien = new DefaultTableModel(new String[]{
             "ID", "Vai trò", "Khoa", "Đơn giá khám", "Công chuẩn", "Giờ chuẩn",
@@ -56,14 +57,14 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
         @Override public String toString() { return label; }
     }
 
-    public CauHinhThamSoLuongHopThoai(Window owner, CauHinhThamSoLuongHandler handler, NhanSuReadPort readPort) {
+    public CauHinhThamSoLuongHopThoai(Window owner, CauHinhThamSoLuongHandler handler, INhanSuRepository readPort) {
         super(owner, HeThongTieuDe.THAM_SO_LUONG, ModalityType.APPLICATION_MODAL);
         this.boXuLyThanhVien = Objects.requireNonNull(handler, "handler");
         this.congDoc = Objects.requireNonNull(readPort, "readPort");
         setSize(980, 560);
         setLocationRelativeTo(owner);
         buildUi();
-        taiNhanSuCauHinhLuongDuLieuBanDau();
+        loadNhanSuCauHinhLuongDuLieuBanDau();
     }
 
     // Dựng các thành phần hiển thị trên giao diện
@@ -168,9 +169,9 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
         btnNhanSuCauHinhThamSoThemMoi.addActionListener(e -> resetForm());
         JButton btnNhanSuCauHinhThamSoLuuCauHinh = new JButton("Lưu cấu hình");
         btnNhanSuCauHinhThamSoLuuCauHinh.setFont(UngDungPhongChu.THAN_DAM);
-        btnNhanSuCauHinhThamSoLuuCauHinh.addActionListener(e -> luuNhanSuCauHinhLuongThamSo());
+        btnNhanSuCauHinhThamSoLuuCauHinh.addActionListener(e -> saveNhanSuCauHinhLuongThamSo());
         JButton btnNhanSuCauHinhThamSoXoaDong = new JButton("Xóa dòng");
-        btnNhanSuCauHinhThamSoXoaDong.addActionListener(e -> xoaNhanSuCauHinhLuongThamSoDaChon());
+        btnNhanSuCauHinhThamSoXoaDong.addActionListener(e -> deleteNhanSuCauHinhLuongThamSoDaChon());
         JButton btnNhanSuCauHinhThamSoDong = new JButton("Đóng");
         btnNhanSuCauHinhThamSoDong.addActionListener(e -> dispose());
         pnlNhanSuCauHinhThamSoNut.add(btnNhanSuCauHinhThamSoThemMoi);
@@ -182,13 +183,13 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
     }
 
     // Tải ban đầu dữ liệu
-    private void taiNhanSuCauHinhLuongDuLieuBanDau() {
+    private void loadNhanSuCauHinhLuongDuLieuBanDau() {
         var auth = KhamBenhPhienNguCanh.current();
         int maCoSo = auth != null ? auth.idCoSo() : 1;
         DocDuLieuNen.load(() -> new LoadedState(
-                congDoc.layDanhSachVaiTro(),
-                congDoc.layDanhSachKhoaPhong(maCoSo),
-                boXuLyThanhVien.listAll()
+                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HoSoNhanSuHandler(congDoc)).getDanhSachVaiTro(),
+                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HoSoNhanSuHandler(congDoc)).getDanhSachKhoaPhong(maCoSo),
+                boXuLyThanhVien.listAll(vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current())
         ), state -> {
             cmpNhanSuCauHinhThamSoVaiTro.removeAllItems();
             cmpNhanSuCauHinhThamSoVaiTro.addItem(new ScopeChoice(null, "Tất cả vai trò"));
@@ -205,8 +206,8 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
     }
 
     // Tải lại policies
-    private void taiLaiNhanSuCauHinhLuongThamSo() {
-        DocDuLieuNen.load(boXuLyThanhVien::listAll, this::renderPolicies,
+    private void loadLaiNhanSuCauHinhLuongThamSo() {
+        DocDuLieuNen.load(() -> boXuLyThanhVien.listAll(vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current()), this::renderPolicies,
                 ex -> lblNhanSuCauHinhThamSoChonMotDongDeSua.setText("Không tải lại được danh sách cấu hình."));
     }
 
@@ -234,8 +235,8 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
     // Đổ dữ liệu vào biểu mẫu
     private void populateForm(CauHinhThamSoLuongDTO p) {
         maDangSua = p.id();
-        chonNhanSuCauHinhLuongGiaTri(cmpNhanSuCauHinhThamSoVaiTro, p.idVaiTro());
-        chonNhanSuCauHinhLuongGiaTri(cmpNhanSuCauHinhThamSoKhoa, p.idKhoa());
+        selectNhanSuCauHinhLuongGiaTri(cmpNhanSuCauHinhThamSoVaiTro, p.idVaiTro());
+        selectNhanSuCauHinhLuongGiaTri(cmpNhanSuCauHinhThamSoKhoa, p.idKhoa());
         txtNhanSuCauHinhThamSoLuotKhamTyLe.setText(p.tyLeKhamLuot().stripTrailingZeros().toPlainString());
         txtNhanSuCauHinhThamSoWorkDays.setText(p.soNgayCongChuan().stripTrailingZeros().toPlainString());
         txtNhanSuCauHinhThamSoWorkHours.setText(p.soGioCongChuan().stripTrailingZeros().toPlainString());
@@ -264,7 +265,7 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
     }
 
     // Lưu biểu mẫu
-    private void luuNhanSuCauHinhLuongThamSo() {
+    private void saveNhanSuCauHinhLuongThamSo() {
         var nguoiThucHien = KhamBenhPhienNguCanh.current();
         try {
             var vaiTro = (ScopeChoice) cmpNhanSuCauHinhThamSoVaiTro.getSelectedItem();
@@ -293,7 +294,7 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
                 }
                 maDangSua = result.valueOrThrow();
                 lblNhanSuCauHinhThamSoChonMotDongDeSua.setText("Đã lưu cấu hình tham số lương thành công.");
-                taiLaiNhanSuCauHinhLuongThamSo();
+                loadLaiNhanSuCauHinhLuongThamSo();
             }, ex -> JOptionPane.showMessageDialog(this, "Lỗi khi lưu cấu hình: " + ex.getMessage(),
                     "Lỗi hệ thống", JOptionPane.ERROR_MESSAGE));
         } catch (IllegalArgumentException ex) {
@@ -302,7 +303,7 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
     }
 
     // Xóa đang chọn
-    private void xoaNhanSuCauHinhLuongThamSoDaChon() {
+    private void deleteNhanSuCauHinhLuongThamSoDaChon() {
         int dong = tblNhanSuCauHinhThamSo.getSelectedRow();
         if (dong < 0 || dong >= cacChinhSachThanhVien.size()) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn dòng cấu hình cần xóa.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
@@ -321,13 +322,13 @@ public final class CauHinhThamSoLuongHopThoai extends JDialog {
                 return;
             }
             resetForm();
-            taiLaiNhanSuCauHinhLuongThamSo();
+            loadLaiNhanSuCauHinhLuongThamSo();
         }, ex -> JOptionPane.showMessageDialog(this, "Lỗi khi xóa cấu hình: " + ex.getMessage(),
                 "Lỗi hệ thống", JOptionPane.ERROR_MESSAGE));
     }
 
     // Chọn choice
-    private static void chonNhanSuCauHinhLuongGiaTri(JComboBox<ScopeChoice> cmpNhanSuCauHinhThamSoDieuKhien, Integer targetId) {
+    private static void selectNhanSuCauHinhLuongGiaTri(JComboBox<ScopeChoice> cmpNhanSuCauHinhThamSoDieuKhien, Integer targetId) {
         for (int i = 0; i < cmpNhanSuCauHinhThamSoDieuKhien.getItemCount(); i++) {
             ScopeChoice phanTu = cmpNhanSuCauHinhThamSoDieuKhien.getItemAt(i);
             if (Objects.equals(phanTu.id(), targetId)) {

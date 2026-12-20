@@ -36,6 +36,8 @@ public enum KiemToanTaiNguyenLoai {
     SERVICE_CATALOG,
     // Giao dich vat tu tieu hao dich vu
     SERVICE_CONSUMPTION,
+    // Ban ghi cham cong
+    ATTENDANCE,
     // Ky luong
     PAYROLL_PERIOD,
     // Dong chi tiet bang luong

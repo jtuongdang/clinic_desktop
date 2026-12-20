@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.io.TempDir;
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
 import vn.clinicmanagement.desktop.modules.print.khambenh.benhan.PhieuKhamVaoVienXemTruocKhung.AdmissionFormData;
 
@@ -69,7 +69,7 @@ class PhieuKhamVaoVienBoCucTest {
             }
             try {
                 var dich = thuMucThanhVien.resolve("phieu-vao-vien.pdf");
-                PhieuInKhungHoTro.writePagesPdf(cacTrang, false, false, dich);
+                PhieuInUi.writePagesPdf(cacTrang, false, false, dich);
                 try (var pdf = Loader.loadPDF(dich.toFile())) {
                     assertEquals(cacTrang.size(), pdf.getNumberOfPages());
                     assertEquals(595.28f, pdf.getPage(0).getMediaBox().getWidth(), 0.1f);

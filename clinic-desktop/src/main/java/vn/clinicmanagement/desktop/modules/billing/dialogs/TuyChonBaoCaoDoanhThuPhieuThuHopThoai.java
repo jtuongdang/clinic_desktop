@@ -1,7 +1,8 @@
 package vn.clinicmanagement.desktop.modules.billing.dialogs;
 
+import vn.clinicmanagement.application.billing.handler.BaoCaoDoanhThuHandler;
 import vn.clinicmanagement.desktop.modules.print.thungan.doanhthu.BaoCaoDoanhThuPhieuThuInHopThoai;
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -28,7 +29,7 @@ public final class TuyChonBaoCaoDoanhThuPhieuThuHopThoai extends JDialog {
     private static final DateTimeFormatter DINH_DANG_NGAY_GIO = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
     private static final Color LIEN_KET_XANH_DUONG = new Color(0, 78, 178);
 
-    private final QuanLyDoanhThuReadPort congDoc;
+    private final IBaoCaoDoanhThuVienPhiRepository congDoc;
     private final String tieuDeBaoCao;
 
     // Thời gian lấy báo cáo
@@ -91,7 +92,7 @@ public final class TuyChonBaoCaoDoanhThuPhieuThuHopThoai extends JDialog {
 
     private final Map<String, Set<String>> daChonLienKetCacBoLoc = new LinkedHashMap<>();
 
-    public TuyChonBaoCaoDoanhThuPhieuThuHopThoai(Window owner, QuanLyDoanhThuReadPort readPort, String reportTitle,
+    public TuyChonBaoCaoDoanhThuPhieuThuHopThoai(Window owner, IBaoCaoDoanhThuVienPhiRepository readPort, String reportTitle,
                                          String initialFrom, String initialTo) {
         super(owner, buildWindowTitle(), ModalityType.APPLICATION_MODAL);
         this.congDoc = readPort;
@@ -410,9 +411,9 @@ public final class TuyChonBaoCaoDoanhThuPhieuThuHopThoai extends JDialog {
         int thoiGianCheDoChiSo = "Ngày lập hóa đơn".equals(cmpThuNganTuyChonBaoCaoThoiGianCheDoHopChon.getSelectedItem()) ? 2 : 1;
         int sapXepCheDoChiSo = rdoThuNganTuyChonBaoCaoSapXepTheoLoaiPhieu.isSelected() ? 1 : rdoThuNganTuyChonBaoCaoSapXepTheoKyHieu.isSelected() ? 2 : 0;
 
-        List<QuanLyDoanhThuReadPort.ReceiptReportRow> cacDongTho;
+        List<IBaoCaoDoanhThuVienPhiRepository.ReceiptReportRow> cacDongTho;
         try {
-            cacDongTho = congDoc.layBaoCaoPhieuThu(maCoSo, ngayBoLocTheo, thoiGianCheDoChiSo, khoang[0], khoang[1], sapXepCheDoChiSo);
+            cacDongTho = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoDoanhThuHandler(congDoc)).getBaoCaoPhieuThu(maCoSo, ngayBoLocTheo, thoiGianCheDoChiSo, khoang[0], khoang[1], sapXepCheDoChiSo);
         } catch (RuntimeException ex) {
             JOptionPane.showMessageDialog(this, "Không tải được dữ liệu báo cáo: " + ex.getMessage(),
                     tieuDeBaoCao, JOptionPane.ERROR_MESSAGE);
@@ -578,7 +579,7 @@ public final class TuyChonBaoCaoDoanhThuPhieuThuHopThoai extends JDialog {
     }
 
     // Xử lý matches link các bộ lọc
-    private boolean matchesLinkFilters(QuanLyDoanhThuReadPort.ReceiptReportRow r) {
+    private boolean matchesLinkFilters(IBaoCaoDoanhThuVienPhiRepository.ReceiptReportRow r) {
         for (var boLoc : daChonLienKetCacBoLoc.entrySet()) {
             String giaTri = switch (boLoc.getKey()) {
                 case "account", "detailAccount" -> r.loaiDoiTuong();
@@ -706,7 +707,7 @@ public final class TuyChonBaoCaoDoanhThuPhieuThuHopThoai extends JDialog {
 
         var nguCanh = KhamBenhPhienNguCanh.current();
         try {
-            return congDoc.layGiaTriLocPhieuThu(nguCanh == null ? 1 : nguCanh.idCoSo(), key);
+            return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoDoanhThuHandler(congDoc)).getGiaTriLocPhieuThu(nguCanh == null ? 1 : nguCanh.idCoSo(), key);
         } catch (RuntimeException ex) {
             JOptionPane.showMessageDialog(this, "Không tải được danh sách lọc: " + ex.getMessage(),
                     tieuDeBaoCao, JOptionPane.ERROR_MESSAGE);

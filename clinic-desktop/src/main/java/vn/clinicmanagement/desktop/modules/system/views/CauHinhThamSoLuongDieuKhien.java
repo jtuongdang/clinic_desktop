@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.system.views;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
 import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
 import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -56,7 +56,7 @@ public final class CauHinhThamSoLuongDieuKhien {
     private DefaultTableModel moHinhHienTai;
     private List<CauHinhThamSoLuongDTO> cacChinhSachThanhVien = List.of();
     private CauHinhThamSoLuongHandler boXuLyThanhVien;
-    private NhanSuReadPort congDoc;
+    private INhanSuRepository congDoc;
 
     public CauHinhThamSoLuongDieuKhien(
             Component parent,
@@ -90,7 +90,7 @@ public final class CauHinhThamSoLuongDieuKhien {
         pnlHeThongCauHinhThamSoTrangThai.add(lblHeThongCauHinhThamSoTrangThaiVien2, BorderLayout.CENTER);
         pnlHeThongCauHinhThamSoTrangThai.add(btnHeThongCauHinhThamSoThuLai, BorderLayout.EAST);
         pnlHeThongCauHinhThamSoTrangThai.setVisible(false);
-        btnHeThongCauHinhThamSoThuLai.addActionListener(e -> taiHeThongCauHinhThamSoLuong());
+        btnHeThongCauHinhThamSoThuLai.addActionListener(e -> loadHeThongCauHinhThamSoLuong());
     }
 
     public JPanel getStatusPanel() { return pnlHeThongCauHinhThamSoTrangThai; }
@@ -130,7 +130,7 @@ public final class CauHinhThamSoLuongDieuKhien {
     }
 
     // Tải khung hiển thị
-    public void taiHeThongCauHinhThamSoLuong() {
+    public void loadHeThongCauHinhThamSoLuong() {
         final long theHe = ++taiTheHeThanhVien;
         final String maPhien = NguoiDungPhien.getInstance().getSessionId();
         daTaiThanhVien = false;
@@ -172,7 +172,7 @@ public final class CauHinhThamSoLuongDieuKhien {
                 var cacDichVu = Objects.requireNonNull(dichVuBoTao.get(), "Không khởi tạo được dịch vụ nhân sự");
                 Objects.requireNonNull(cacDichVu.payrollPolicy(), "Thiếu dịch vụ cấu hình lương");
                 Objects.requireNonNull(cacDichVu.readPort(), "Thiếu dịch vụ danh mục nhân sự");
-                return new LoadedPolicies(cacDichVu, List.copyOf(cacDichVu.payrollPolicy().listAll()));
+                return new LoadedPolicies(cacDichVu, List.copyOf(cacDichVu.payrollPolicy().listAll(vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current())));
             }
 
             @Override
@@ -225,11 +225,11 @@ public final class CauHinhThamSoLuongDieuKhien {
         if (!daTaiThanhVien || tblHeThongCauHinhThamSoCauHinh.getModel() != moHinhHienTai || boXuLyThanhVien == null || congDoc == null || GraphicsEnvironment.isHeadless()) return;
         Window chuSoHuu = SwingUtilities.getWindowAncestor(chaThanhVien);
         new CauHinhThamSoLuongHopThoai(chuSoHuu, boXuLyThanhVien, congDoc).setVisible(true);
-        taiHeThongCauHinhThamSoLuong();
+        loadHeThongCauHinhThamSoLuong();
     }
 
     // Xử lý sự kiện lưu được bấm
-    public void luuHeThongThamSoLuongDaChon() {
+    public void saveHeThongThamSoLuongDaChon() {
         if (!daTaiThanhVien || moHinhHienTai == null || tblHeThongCauHinhThamSoCauHinh.getModel() != moHinhHienTai || boXuLyThanhVien == null) return;
         if (tblHeThongCauHinhThamSoCauHinh.isEditing()) {
             if (!tblHeThongCauHinhThamSoCauHinh.getCellEditor().stopCellEditing()) return;
@@ -274,7 +274,7 @@ public final class CauHinhThamSoLuongDieuKhien {
                 JOptionPane.showMessageDialog(chaThanhVien, "Đã lưu cấu hình tham số lương thành công!",
                         "Thành Công", JOptionPane.INFORMATION_MESSAGE);
             }
-            taiHeThongCauHinhThamSoLuong();
+            loadHeThongCauHinhThamSoLuong();
         } catch (IllegalArgumentException ex) {
             showState(LoadStatus.READY, "Không thể lưu: " + ex.getMessage());
             if (!GraphicsEnvironment.isHeadless()) {

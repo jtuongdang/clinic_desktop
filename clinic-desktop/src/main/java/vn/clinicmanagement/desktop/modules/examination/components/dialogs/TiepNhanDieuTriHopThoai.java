@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 
+import vn.clinicmanagement.application.examination.handler.HangDoiKhamBenhHandler;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.examination.queue.KhamBenhHangDoiConnection;
-import vn.clinicmanagement.application.examination.treatment.TiepNhanDieuTriConnection.ChiDinh;
-import vn.clinicmanagement.application.examination.treatment.TiepNhanDieuTriConnection.DaTiepNhan;
+import vn.clinicmanagement.application.examination.interfaces.IKhamBenhHangDoiRepository;
+import vn.clinicmanagement.application.examination.interfaces.ITiepNhanDieuTriRepository.ChiDinh;
+import vn.clinicmanagement.application.examination.interfaces.ITiepNhanDieuTriRepository.DaTiepNhan;
 import vn.clinicmanagement.application.examination.treatment.TiepNhanDieuTriDichVu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.domain.common.enums.HinhThucDieuTri;
@@ -22,7 +23,7 @@ import java.util.function.Consumer;
 public final class TiepNhanDieuTriHopThoai extends JDialog {
     private static final DateTimeFormatter THOI_GIAN = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
     private final TiepNhanDieuTriDichVu tiepNhanThanhVien;
-    private final KhamBenhHangDoiConnection hangDoiThanhVien;
+    private final IKhamBenhHangDoiRepository hangDoiThanhVien;
     private final PhanQuyenNguCanh phamViThanhVien;
     private final Consumer<DaTiepNhan> moLuotKham;
     private final IntakeModel moHinhThanhVien = new IntakeModel();
@@ -32,14 +33,16 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
     private final JButton btnKhamBenhTiepNhanDieuTriTiepNhan = new JButton("Tiếp nhận");
     private final JLabel lblKhamBenhTiepNhanDieuTriTrangThaiVien2 = new JLabel(" ");
     private boolean dangBanThanhVien;
+    private List<RoomChoice> cacPhong = List.of();
 
-    record RoomChoice(Integer id, String name) {
+    record RoomChoice(Integer id, String name, Integer departmentId) {
+        RoomChoice(Integer id, String name) { this(id, name, null); }
         @Override public String toString() { return name; }
     }
 
     private record Data(KetQua<List<ChiDinh>> result, List<RoomChoice> rooms) {}
 
-    public TiepNhanDieuTriHopThoai(Window owner, TiepNhanDieuTriDichVu intake, KhamBenhHangDoiConnection queue,
+    public TiepNhanDieuTriHopThoai(Window owner, TiepNhanDieuTriDichVu intake, IKhamBenhHangDoiRepository queue,
             PhanQuyenNguCanh scope, Consumer<DaTiepNhan> openVisit) {
         super(owner, "Tiếp nhận điều trị", ModalityType.APPLICATION_MODAL);
         this.tiepNhanThanhVien = intake;
@@ -75,20 +78,21 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
         pnlKhamBenhTiepNhanDieuTriThan.add(pnlKhamBenhTiepNhanDieuTriChanTrang, BorderLayout.SOUTH);
         setContentPane(pnlKhamBenhTiepNhanDieuTriThan);
         btnKhamBenhTiepNhanDieuTriDong.addActionListener(e -> dispose());
-        btnKhamBenhTiepNhanDieuTriLamMoi.addActionListener(e -> taiLaiKhamBenhTiepNhanDieuTri());
-        tblKhamBenhTiepNhanDieuTri.getSelectionModel().addListSelectionListener(e -> updateActions());
+        btnKhamBenhTiepNhanDieuTriLamMoi.addActionListener(e -> loadLaiKhamBenhTiepNhanDieuTri());
+        tblKhamBenhTiepNhanDieuTri.getSelectionModel().addListSelectionListener(e -> { locPhongTheoChiDinh(); updateActions(); });
         btnKhamBenhTiepNhanDieuTriTiepNhan.addActionListener(e -> receiveSelected());
-        taiLaiKhamBenhTiepNhanDieuTri();
+        loadLaiKhamBenhTiepNhanDieuTri();
     }
 
-    private void taiLaiKhamBenhTiepNhanDieuTri() {
+    private void loadLaiKhamBenhTiepNhanDieuTri() {
         setBusy(true);
-        lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText("Đang tải chỉ định của khoa…");
+        lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText("Đang tải chỉ định tiếp nhận…");
         new SwingWorker<Data, Void>() {
             @Override protected Data doInBackground() {
-                var ketQua = tiepNhanThanhVien.layDanhSachTiepNhanDieuTri(phamViThanhVien);
-                var hoatDongCacPhong = ketQua.isSuccess() ? hangDoiThanhVien.layDanhSachPhongKhamDangHoatDong(phamViThanhVien.idCoSo(), phamViThanhVien.idKhoa())
-                        .stream().map(room -> new RoomChoice(room.getId(), room.getTenPhong())).toList() : List.<RoomChoice>of();
+                var ketQua = tiepNhanThanhVien.getDanhSachTiepNhanDieuTri(phamViThanhVien);
+                var hoatDongCacPhong = ketQua.isSuccess() ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HangDoiKhamBenhHandler(hangDoiThanhVien)).getDanhSachPhongKhamDangHoatDong(phamViThanhVien.idCoSo(),
+                        vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.coQuyenToanCoSo(phamViThanhVien, "BENH_AN_DIEN_TU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM) ? 0 : phamViThanhVien.idKhoa())
+                        .stream().map(room -> new RoomChoice(room.getId(), room.getTenPhong(), room.getMaKhoa())).toList() : List.<RoomChoice>of();
                 return new Data(ketQua, hoatDongCacPhong);
             }
 
@@ -103,10 +107,11 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
                     }
                     cmpKhamBenhTiepNhanDieuTriPhong.removeAllItems();
                     cmpKhamBenhTiepNhanDieuTriPhong.addItem(new RoomChoice(null, "Chưa phân phòng"));
-                    duLieu.rooms().forEach(cmpKhamBenhTiepNhanDieuTriPhong::addItem);
+                    cacPhong = duLieu.rooms();
+                    locPhongTheoChiDinh();
                     var cacDong = duLieu.result().valueOrThrow();
                     moHinhThanhVien.replace(cacDong);
-                    lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText(cacDong.isEmpty() ? "Khoa hiện chưa có chỉ định tiếp nhận." : cacDong.size() + " chỉ định");
+                    lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText(cacDong.isEmpty() ? "Chưa có chỉ định tiếp nhận trong phạm vi đã chọn." : cacDong.size() + " chỉ định");
                 } catch (Exception ex) {
                     lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText("Không thể tải chỉ định. Vui lòng thử lại.");
                     moHinhThanhVien.replace(List.of());
@@ -122,7 +127,7 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
         if (daChon == null || dangBanThanhVien || !isCurrent()) return;
         if (daChon.idLuotKhamDichDen() != null) {
             if (daChon.ngayKhamDichDen() != null)
-                moKhamBenhHopThoaiTiepNhanDieuTri(new DaTiepNhan(daChon.idLuotKhamDichDen(), daChon.ngayKhamDichDen()));
+                openKhamBenhHopThoaiTiepNhanDieuTri(new DaTiepNhan(daChon.idLuotKhamDichDen(), daChon.ngayKhamDichDen()));
             return;
         }
         var phong = (RoomChoice) cmpKhamBenhTiepNhanDieuTriPhong.getSelectedItem();
@@ -143,7 +148,7 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
                     if (!isCurrent()) return;
                     var ketQua = get();
                     if (ketQua.isSuccess()) {
-                        moKhamBenhHopThoaiTiepNhanDieuTri(ketQua.valueOrThrow());
+                        openKhamBenhHopThoaiTiepNhanDieuTri(ketQua.valueOrThrow());
                     } else {
                         lblKhamBenhTiepNhanDieuTriTrangThaiVien2.setText(message(ketQua, "Không thể tiếp nhận."));
                     }
@@ -156,7 +161,7 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
         }.execute();
     }
 
-    private void moKhamBenhHopThoaiTiepNhanDieuTri(DaTiepNhan visit) {
+    private void openKhamBenhHopThoaiTiepNhanDieuTri(DaTiepNhan visit) {
         dispose();
         moLuotKham.accept(visit);
     }
@@ -178,6 +183,18 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
         updateActions();
     }
 
+    private void locPhongTheoChiDinh() {
+        var selected = selected();
+        var previous = (RoomChoice) cmpKhamBenhTiepNhanDieuTriPhong.getSelectedItem();
+        cmpKhamBenhTiepNhanDieuTriPhong.removeAllItems();
+        cmpKhamBenhTiepNhanDieuTriPhong.addItem(new RoomChoice(null, "Chưa phân phòng"));
+        for (var room : cacPhong) {
+            if (selected != null && selected.idKhoaDich() != null && !selected.idKhoaDich().equals(room.departmentId())) continue;
+            cmpKhamBenhTiepNhanDieuTriPhong.addItem(room);
+            if (room.equals(previous)) cmpKhamBenhTiepNhanDieuTriPhong.setSelectedItem(room);
+        }
+    }
+
     private void updateActions() {
         var dong2 = selected();
         boolean dangCho = dong2 != null && dong2.idLuotKhamDichDen() == null;
@@ -196,7 +213,7 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
 
     private static final class IntakeModel extends AbstractTableModel {
         private static final String[] CAC_COT = {"Giờ chỉ định", "Mã BN", "Người bệnh", "Khoa gửi",
-                "Loại điều trị", "Chẩn đoán", "Lượt gửi", "Trạng thái"};
+                "Loại điều trị", "Chẩn đoán", "Lượt gửi", "Trạng thái", "Khoa tiếp nhận"};
         private List<ChiDinh> cacDongThanhVien = List.of();
 
         void replace(List<ChiDinh> newRows) {
@@ -217,6 +234,7 @@ public final class TiepNhanDieuTriHopThoai extends JDialog {
                 case 5 -> phanTu.chanDoan();
                 case 6 -> "#" + phanTu.idLuotKhamNguon();
                 case 7 -> phanTu.idLuotKhamDichDen() == null ? "Chờ tiếp nhận" : "Đã nhận #" + phanTu.idLuotKhamDichDen();
+                case 8 -> phanTu.tenKhoaDich();
                 default -> null;
             };
         }

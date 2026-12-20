@@ -36,9 +36,9 @@ public record VatTuHaoPhiCauHinh(Stage giaiDoan,boolean lamTron,List<Line> cacDo
         if(cacDong.size()>100||cacDong.stream().map(l->l.idMatHang()+":"+l.idKho()).distinct().count()!=cacDong.size())throw new IllegalArgumentException("Danh sách có vật tư trùng hoặc quá 100 dòng.");
     }
     /** Warehouse 0 denotes a system definition; the execution department resolves stock later. */
-    public boolean laCauHinhCapHeThong(){return cacDong.stream().allMatch(l->l.idKho()==0);}
+    public boolean isCauHinhCapHeThong(){return cacDong.stream().allMatch(l->l.idKho()==0);}
     public static VatTuHaoPhiCauHinh empty(){return new VatTuHaoPhiCauHinh(Stage.NONE,false,List.of());}
-    public void kiemTraCauHinhVatTuHaoPhi(){if(!cacDong.isEmpty()&&giaiDoan==Stage.NONE)throw new IllegalArgumentException("Chọn thời điểm kê vật tư hao phí.");}
+    public void checkCauHinhVatTuHaoPhi(){if(!cacDong.isEmpty()&&giaiDoan==Stage.NONE)throw new IllegalArgumentException("Chọn thời điểm kê vật tư hao phí.");}
     public String chuyenCauHinhSangChuoi(){
         Properties p=new Properties();p.setProperty("version","2");p.setProperty("stage",giaiDoan.name());p.setProperty("rounding",String.valueOf(lamTron));p.setProperty("count",String.valueOf(cacDong.size()));
         for(int i=0;i<cacDong.size();i++){var l=cacDong.get(i);String khoa="line."+i+".";
@@ -48,7 +48,7 @@ public record VatTuHaoPhiCauHinh(Stage giaiDoan,boolean lamTron,List<Line> cacDo
         try(var bytes=new ByteArrayOutputStream()){p.storeToXML(bytes,"Vật tư hao phí",StandardCharsets.UTF_8);return bytes.toString(StandardCharsets.UTF_8);}
         catch(IOException ex){throw new IllegalStateException("Không tạo được cấu hình hao phí.",ex);}
     }
-    public static VatTuHaoPhiCauHinh docCauHinhVatTuHaoPhi(String value){
+    public static VatTuHaoPhiCauHinh readCauHinhVatTuHaoPhi(String value){
         if(value==null||value.isBlank())return empty();Properties p=new Properties();
         try(var bytes=new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_8))){p.loadFromXML(bytes);
             String phienBan=p.getProperty("version");if(!"1".equals(phienBan)&&!"2".equals(phienBan))throw new IllegalArgumentException("Phiên bản cấu hình chưa hỗ trợ.");

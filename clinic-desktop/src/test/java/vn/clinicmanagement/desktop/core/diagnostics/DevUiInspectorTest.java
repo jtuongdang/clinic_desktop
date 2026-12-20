@@ -52,8 +52,8 @@ class DevUiInspectorTest {
                 "clinic-domain/src/main/java/vn/clinicmanagement/domain/billing/HoaDon.java",
                 DevUiInspector.toSourceRelativePath("vn.clinicmanagement.domain.billing.HoaDon"));
         assertEquals(
-                "clinic-infrastructure/src/main/java/vn/clinicmanagement/infrastructure/persistence/billing/HoaDonRepository.java",
-                DevUiInspector.toSourceRelativePath("vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository"));
+                "clinic-infrastructure/src/main/java/vn/clinicmanagement/infrastructure/persistence/vienphi/hoadon/HoaDonRepository.java",
+                DevUiInspector.toSourceRelativePath("vn.clinicmanagement.infrastructure.persistence.vienphi.hoadon.HoaDonRepository"));
     }
 
     @Test

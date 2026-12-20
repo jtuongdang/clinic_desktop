@@ -1,8 +1,10 @@
 package vn.clinicmanagement.application.cls.record;
 
+import vn.clinicmanagement.application.inventory.interfaces.ITieuHaoDichVuRepository;
+
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.util.List;
 import java.util.UUID;
@@ -15,10 +17,10 @@ public record RecordDichVuKetQuaCommand(
         List<XetNghiemKetQuaMatHangDauVao> cacKetQua,
         PhanQuyenNguCanh nguCanhPhien,
         KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan,
-        List<vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.SoLuongThucTe> soLuongTieuHaoThucTe,
+        List<ITieuHaoDichVuRepository.SoLuongThucTe> soLuongTieuHaoThucTe,
         UUID maThaoTacTieuHao,
         boolean duyetCuoi
-) implements Command<RecordDichVuKetQuaBienNhan> {
+) implements ICommand<RecordDichVuKetQuaBienNhan> {
     public RecordDichVuKetQuaCommand(int orderId,String resultSummary,String conclusion,String imageAttachmentUrls,
                                      List<XetNghiemKetQuaMatHangDauVao> resultItems,PhanQuyenNguCanh sessionContext,
                                      KiemToanTacNhanNguCanh auditActorContext){
@@ -27,7 +29,7 @@ public record RecordDichVuKetQuaCommand(
     public RecordDichVuKetQuaCommand(int orderId,String resultSummary,String conclusion,String imageAttachmentUrls,
                                      List<XetNghiemKetQuaMatHangDauVao> resultItems,PhanQuyenNguCanh sessionContext,
                                      KiemToanTacNhanNguCanh auditActorContext,
-                                     List<vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.SoLuongThucTe> actualConsumption,
+                                     List<ITieuHaoDichVuRepository.SoLuongThucTe> actualConsumption,
                                      UUID consumptionOperationKey){
         this(orderId,resultSummary,conclusion,imageAttachmentUrls,resultItems,sessionContext,auditActorContext,actualConsumption,consumptionOperationKey,true);
     }

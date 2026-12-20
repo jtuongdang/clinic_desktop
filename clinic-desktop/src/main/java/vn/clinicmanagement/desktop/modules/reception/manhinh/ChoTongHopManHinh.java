@@ -1,8 +1,9 @@
 package vn.clinicmanagement.desktop.modules.reception.manhinh;
 
-import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonBangTheoDoiRepository.RoomQueueInfo;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonBangTheoDoiRepository.RoomQueueInfo;
 
-import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonBangTheoDoiRepository;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.hangdoi.TiepDonBangTheoDoiRepository;
 
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -60,7 +61,7 @@ public final class ChoTongHopManHinh extends CoSoManHinhDesktop {
 
         JButton btnTiepDonChoTongHopLamMoi = new JButton("Làm Mới");
         btnTiepDonChoTongHopLamMoi.setFont(UngDungPhongChu.THAN_DAM);
-        btnTiepDonChoTongHopLamMoi.addActionListener(e -> taiTiepDonChoTongHopHangDoi());
+        btnTiepDonChoTongHopLamMoi.addActionListener(e -> loadTiepDonChoTongHopHangDoi());
 
         pnlTiepDonChoTongHopTieuDePhai.add(lblTiepDonChoTongHopDongHo);
         pnlTiepDonChoTongHopTieuDePhai.add(chkTiepDonChoTongHopTuDongCapNhat10);
@@ -89,18 +90,18 @@ public final class ChoTongHopManHinh extends CoSoManHinhDesktop {
         lamMoiBoDemGio = new Timer(10_000, e -> {
             lblTiepDonChoTongHopDongHo.setText(LocalDateTime.now().format(DONG_HO_DINH_DANG));
             if (chkTiepDonChoTongHopTuDongCapNhat10.isSelected() && isShowing()) {
-                taiTiepDonChoTongHopHangDoi();
+                loadTiepDonChoTongHopHangDoi();
             }
         });
         lamMoiBoDemGio.start();
-        taiTiepDonChoTongHopHangDoi();
+        loadTiepDonChoTongHopHangDoi();
     }
 
     // Xử lý sự kiện hiện
     @Override
     public void onShow() {
         if (!lamMoiBoDemGio.isRunning()) lamMoiBoDemGio.start();
-        taiTiepDonChoTongHopHangDoi();
+        loadTiepDonChoTongHopHangDoi();
     }
 
     // Xử lý sự kiện ẩn
@@ -112,11 +113,11 @@ public final class ChoTongHopManHinh extends CoSoManHinhDesktop {
     // Làm mới dữ liệu hiển thị trên giao diện
     @Override
     public void refreshData() {
-        taiTiepDonChoTongHopHangDoi();
+        loadTiepDonChoTongHopHangDoi();
     }
 
     // Tải board bất đồng bộ
-    private void taiTiepDonChoTongHopHangDoi() {
+    private void loadTiepDonChoTongHopHangDoi() {
         lblTiepDonChoTongHopDongHo.setText(LocalDateTime.now().format(DONG_HO_DINH_DANG));
         final int maCoSo = Math.max(1, NguoiDungPhien.getInstance().getFacilityId());
 
@@ -124,7 +125,7 @@ public final class ChoTongHopManHinh extends CoSoManHinhDesktop {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<RoomQueueInfo> doInBackground() throws Exception {
-                return TiepDonBangTheoDoiRepository.loadBoard(maCoSo);
+                return UngDungHandlerFactory.getTiepDonBangTheoDoiHandler().getBangTheoDoiTiepDon(maCoSo);
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất

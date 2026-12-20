@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.billing.create;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -20,4 +20,4 @@ public record CreateHoaDonCommand(
         List<HoaDonMatHangDauVao> cacMatHang,
         PhanQuyenNguCanh nguCanhPhanQuyen,
         KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
-) implements Command<CreateHoaDonBienNhan> {}
+) implements ICommand<CreateHoaDonBienNhan> {}

@@ -114,12 +114,12 @@ public final class PhieuThanhToanThuocXemTruocKhung extends JPanel {
         add(scrInThuNganPhieuThanhToanThuocCuon, BorderLayout.CENTER);
         add(buildBottomBar(), BorderLayout.SOUTH);
 
-        btnInThuNganPhieuThanhToanThuocIn.addActionListener(e -> inPhieuThanhToanThuoc());
-        btnInThuNganPhieuThanhToanThuocPDF.addActionListener(e -> xuatPdfPhieuThanhToanThuoc());
-        sldInThuNganPhieuThanhToanThuocThuPhong.addChangeListener(e -> capNhatXemTruocPhieuThanhToanThuoc());
-        cmpInThuNganPhieuThanhToanThuocGiay.addActionListener(e -> { dinhDangDaChon = null; capNhatXemTruocPhieuThanhToanThuoc(); });
-        cmpInThuNganPhieuThanhToanThuocHuongGiay.addActionListener(e -> { dinhDangDaChon = null; capNhatXemTruocPhieuThanhToanThuoc(); });
-        chkInThuNganPhieuThanhToanThuocIn5VaoKhayGiay.addActionListener(e -> { dinhDangDaChon = null; capNhatXemTruocPhieuThanhToanThuoc(); });
+        btnInThuNganPhieuThanhToanThuocIn.addActionListener(e -> printPhieuThanhToanThuoc());
+        btnInThuNganPhieuThanhToanThuocPDF.addActionListener(e -> issuePdfPhieuThanhToanThuoc());
+        sldInThuNganPhieuThanhToanThuocThuPhong.addChangeListener(e -> updateXemTruocPhieuThanhToanThuoc());
+        cmpInThuNganPhieuThanhToanThuocGiay.addActionListener(e -> { dinhDangDaChon = null; updateXemTruocPhieuThanhToanThuoc(); });
+        cmpInThuNganPhieuThanhToanThuocHuongGiay.addActionListener(e -> { dinhDangDaChon = null; updateXemTruocPhieuThanhToanThuoc(); });
+        chkInThuNganPhieuThanhToanThuocIn5VaoKhayGiay.addActionListener(e -> { dinhDangDaChon = null; updateXemTruocPhieuThanhToanThuoc(); });
         cmpInThuNganPhieuThanhToanThuocPhamVi.addActionListener(e -> txtInThuNganPhieuThanhToanThuocTuoiBenhNhanKhoang.setEnabled(cmpInThuNganPhieuThanhToanThuocPhamVi.getSelectedIndex() == 2));
         txtInThuNganPhieuThanhToanThuocTuoiBenhNhanKhoang.setEnabled(false);
         cmpInThuNganPhieuThanhToanThuocMayIn.addActionListener(e -> updatePrinterOptions());
@@ -131,15 +131,15 @@ public final class PhieuThanhToanThuocXemTruocKhung extends JPanel {
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("control P"), "print");
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("meta P"), "print");
         getActionMap().put("print", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent e) { inPhieuThanhToanThuoc(); }
+            @Override public void actionPerformed(ActionEvent e) { printPhieuThanhToanThuoc(); }
         });
 
         loadPrinters();
-        capNhatXemTruocPhieuThanhToanThuoc();
+        updateXemTruocPhieuThanhToanThuoc();
     }
 
     // Hiển thị xem trước hộp thoại
-    public static void moXemTruocPhieuThanhToanThuoc(Component parent, DrugBillData data) {
+    public static void openXemTruocPhieuThanhToanThuoc(Component parent, DrugBillData data) {
         if (GraphicsEnvironment.isHeadless() || data == null) return;
         Window chuSoHuu = parent != null ? SwingUtilities.getWindowAncestor(parent) : null;
         PhieuThanhToanThuocXemTruocKhung cmpInThuNganPhieuThanhToanThuocDieuKhien = new PhieuThanhToanThuocXemTruocKhung(data);
@@ -159,7 +159,7 @@ public final class PhieuThanhToanThuocXemTruocKhung extends JPanel {
         }
         hopThoai.setBounds(manHinh);
         hopThoai.setVisible(true);
-        SwingUtilities.invokeLater(cmpInThuNganPhieuThanhToanThuocDieuKhien::capNhatXemTruocPhieuThanhToanThuoc);
+        SwingUtilities.invokeLater(cmpInThuNganPhieuThanhToanThuocDieuKhien::updateXemTruocPhieuThanhToanThuoc);
     }
 
     // Dựng thanh bên
@@ -299,7 +299,7 @@ public final class PhieuThanhToanThuocXemTruocKhung extends JPanel {
                     btnInThuNganPhieuThanhToanThuocIn.setEnabled(cmpInThuNganPhieuThanhToanThuocMayIn.getItemCount() > 0);
                     updatePrinterOptions();
                     if (chkInThuNganPhieuThanhToanThuocInTuDong.isSelected() && isShowing() && !daDongThanhVien && cmpInThuNganPhieuThanhToanThuocMayIn.getItemCount() > 0) {
-                        inPhieuThanhToanThuoc();
+                        printPhieuThanhToanThuoc();
                     }
                 } catch (Exception ignored) {
                     btnInThuNganPhieuThanhToanThuocIn.setEnabled(false);
@@ -355,12 +355,12 @@ public final class PhieuThanhToanThuocXemTruocKhung extends JPanel {
         PageFormat keTiep = congViec.pageDialog(pageFormat());
         if (keTiep != null) {
             dinhDangDaChon = keTiep;
-            capNhatXemTruocPhieuThanhToanThuoc();
+            updateXemTruocPhieuThanhToanThuoc();
         }
     }
 
     // Cập nhật xem trước
-    private void capNhatXemTruocPhieuThanhToanThuoc() {
+    private void updateXemTruocPhieuThanhToanThuoc() {
         lblInThuNganPhieuThanhToanThuoc100.setText(sldInThuNganPhieuThanhToanThuocThuPhong.getValue() + "%");
         double[] d = dimensions();
         double tyLe = previewScale(d);
@@ -387,7 +387,7 @@ public final class PhieuThanhToanThuocXemTruocKhung extends JPanel {
     }
 
     // In document
-    private void inPhieuThanhToanThuoc() {
+    private void printPhieuThanhToanThuoc() {
         if (dangBanThanhVien) return;
         PrintService svc = (PrintService) cmpInThuNganPhieuThanhToanThuocMayIn.getSelectedItem();
         if (svc == null) {
@@ -429,7 +429,7 @@ public final class PhieuThanhToanThuocXemTruocKhung extends JPanel {
     }
 
     // Xuất file PDF
-    private void xuatPdfPhieuThanhToanThuoc() {
+    private void issuePdfPhieuThanhToanThuoc() {
         if (dangBanThanhVien) return;
         JFileChooser fchInThuNganPhieuThanhToanThuocBoChon = new JFileChooser();
         fchInThuNganPhieuThanhToanThuocBoChon.setSelectedFile(new java.io.File("NT_029_PhieuThanhToanThuoc_" + safeFileCode(duLieuThanhVien.patientCode()) + ".pdf"));
@@ -732,7 +732,7 @@ public final class PhieuThanhToanThuocXemTruocKhung extends JPanel {
 
     // Ghi file PDF
     private static void writePdf(Printable doc, Path dest, PageFormat fmt) throws IOException {
-        XuatPdfDichVu.ghiTrangIn(doc, 1, dest, new int[]{0}, fmt);
+        XuatPdfDichVu.recordTrangIn(doc, 1, dest, new int[]{0}, fmt);
     }
 
     // Lấy giá trị an toàn

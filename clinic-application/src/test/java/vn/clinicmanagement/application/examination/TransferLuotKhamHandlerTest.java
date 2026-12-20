@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.examination;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.examination.transfer.TransferLuotKhamBienNhan;
 import vn.clinicmanagement.application.examination.transfer.TransferLuotKhamCommand;
 import vn.clinicmanagement.application.examination.transfer.TransferLuotKhamHandler;
@@ -11,12 +13,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.examination.TransferLyDoMa;
@@ -51,10 +53,10 @@ class TransferLuotKhamHandlerTest {
     private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     private static final PhanQuyenNguCanh TIEP_DON_NGU_CANH =
-            new PhanQuyenNguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
     private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
-            new PhanQuyenNguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
     private static final KiemToanTacNhanNguCanh KIEM_TOAN_NGUOI_THUC_HIEN =
             new KiemToanTacNhanNguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, "WS-01", MA_LIEN_KET);
@@ -68,8 +70,8 @@ class TransferLuotKhamHandlerTest {
 
     private ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
     private IPhongKhamRepository phongKhoLuuTruThanhVien;
-    private TransactionBoundary giaoDichRanhGioiThanhVien2;
-    private KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private ITransactionBoundary giaoDichRanhGioiThanhVien2;
+    private IKiemToanWriteRepository congGhiKiemToanThanhVien;
     private TransferLuotKhamHandler boXuLyThanhVien;
 
     @BeforeEach
@@ -83,14 +85,14 @@ class TransferLuotKhamHandlerTest {
         dichPhongThanhVien2 = createRoom(DICH_MA_PHONG, MA_CO_SO, MA_KHOA, true);
 
         luotKhamKhoLuuTruThanhVien2 = proxy(ILuotKhamRepository.class, (method, args) -> {
-            if ("getById".equals(method)) {
+            if ("findTheoId".equals(method)) {
                 int id = (int) args[0];
                 if (luotKhamThanhVien != null && luotKhamThanhVien.getId() != null && luotKhamThanhVien.getId() == id) {
                     return Optional.of(luotKhamThanhVien);
                 }
                 return Optional.empty();
             }
-            if ("update".equals(method)) {
+            if ("capNhat".equals(method)) {
                 luotKhamCacCapNhat.incrementAndGet();
                 return null;
             }
@@ -98,7 +100,7 @@ class TransferLuotKhamHandlerTest {
         });
 
         phongKhoLuuTruThanhVien = proxy(IPhongKhamRepository.class, (method, args) -> {
-            if ("getById".equals(method)) {
+            if ("findTheoId".equals(method)) {
                 int id = (int) args[0];
                 if (dichPhongThanhVien2 != null && dichPhongThanhVien2.getId() != null && dichPhongThanhVien2.getId() == id) {
                     return Optional.of(dichPhongThanhVien2);
@@ -108,7 +110,7 @@ class TransferLuotKhamHandlerTest {
             return null;
         });
 
-        giaoDichRanhGioiThanhVien2 = new TransactionBoundary() {
+        giaoDichRanhGioiThanhVien2 = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 giaoDichCacLanGoi.incrementAndGet();
@@ -116,27 +118,27 @@ class TransferLuotKhamHandlerTest {
             }
         };
 
-        congGhiKiemToanThanhVien = new KiemToanWriteConnection() {
+        congGhiKiemToanThanhVien = new IKiemToanWriteRepository() {
             @Override
-            public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+            public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
                 kiemToanTrongGiaoDich.add(entry);
             }
 
             @Override
-            public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+            public void recordDocLap(HeThongKiemToanNhapLieu entry) {
                 docLapCacKiemToan.add(entry);
             }
 
             @Override
-            public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+            public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             }
 
             @Override
-            public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+            public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             }
         };
 
-        boXuLyThanhVien = new TransferLuotKhamHandler(luotKhamKhoLuuTruThanhVien2, phongKhoLuuTruThanhVien, giaoDichRanhGioiThanhVien2, congGhiKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new TransferLuotKhamHandler(luotKhamKhoLuuTruThanhVien2, phongKhoLuuTruThanhVien, giaoDichRanhGioiThanhVien2, congGhiKiemToanThanhVien));
     }
 
     @Test
@@ -439,11 +441,11 @@ class TransferLuotKhamHandlerTest {
         dichPhongThanhVien2 = createRoom(DICH_MA_PHONG, MA_CO_SO, MA_KHOA + 1, true);
         Khoa cuKhoa = luotKhamThanhVien.getKhoa();PhongKham cuPhong = luotKhamThanhVien.getPhongKham();luotKhamThanhVien.setLyDoChuyenTuyen("Ghi chú cũ");
         ILuotKhamRepository dangLoi = proxy(ILuotKhamRepository.class, (method,args) -> {
-            if ("getById".equals(method)) return Optional.of(luotKhamThanhVien);
-            if ("update".equals(method)) throw new IllegalStateException("Version conflict");
+            if ("findTheoId".equals(method)) return Optional.of(luotKhamThanhVien);
+            if ("capNhat".equals(method)) throw new IllegalStateException("Version conflict");
             return null;
         });
-        var ketQua = new TransferLuotKhamHandler(dangLoi,phongKhoLuuTruThanhVien,giaoDichRanhGioiThanhVien2,congGhiKiemToanThanhVien)
+        var ketQua = PhanQuyenTestFixture.gan(new TransferLuotKhamHandler(dangLoi,phongKhoLuuTruThanhVien,giaoDichRanhGioiThanhVien2,congGhiKiemToanThanhVien))
                 .handle(new TransferLuotKhamCommand(MA_LUOT_KHAM,DICH_MA_PHONG,TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,"Mới",BAC_SI_NGU_CANH));
         assertTrue(ketQua.isFailure());assertEquals(MA_KHOA,luotKhamThanhVien.getMaKhoa());assertEquals(HIEN_TAI_MA_PHONG,luotKhamThanhVien.getMaPhongKham());
         org.junit.jupiter.api.Assertions.assertSame(cuKhoa,luotKhamThanhVien.getKhoa());org.junit.jupiter.api.Assertions.assertSame(cuPhong,luotKhamThanhVien.getPhongKham());
@@ -453,12 +455,12 @@ class TransferLuotKhamHandlerTest {
     @Test
     void failedCommitAlsoRestoresTheLoadedEntity() {
         dichPhongThanhVien2 = createRoom(DICH_MA_PHONG, MA_CO_SO, MA_KHOA + 1, true);
-        TransactionBoundary thatBaiXacNhanGiaoDich = new TransactionBoundary() {
+        ITransactionBoundary thatBaiXacNhanGiaoDich = new ITransactionBoundary() {
             @Override public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 operation.get();return KetQua.failure("COMMIT_FAILED","Rollback");
             }
         };
-        var ketQua = new TransferLuotKhamHandler(luotKhamKhoLuuTruThanhVien2,phongKhoLuuTruThanhVien,thatBaiXacNhanGiaoDich,congGhiKiemToanThanhVien)
+        var ketQua = PhanQuyenTestFixture.gan(new TransferLuotKhamHandler(luotKhamKhoLuuTruThanhVien2,phongKhoLuuTruThanhVien,thatBaiXacNhanGiaoDich,congGhiKiemToanThanhVien))
                 .handle(new TransferLuotKhamCommand(MA_LUOT_KHAM,DICH_MA_PHONG,TransferLyDoMa.CLINICAL_SPECIALTY_REFERRAL,BAC_SI_NGU_CANH));
         assertTrue(ketQua.isFailure());assertEquals(MA_KHOA,luotKhamThanhVien.getMaKhoa());assertEquals(HIEN_TAI_MA_PHONG,luotKhamThanhVien.getMaPhongKham());
         assertEquals("",luotKhamThanhVien.getLyDoChuyenTuyen());

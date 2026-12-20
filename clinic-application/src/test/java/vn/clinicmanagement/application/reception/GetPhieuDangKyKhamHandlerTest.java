@@ -1,13 +1,13 @@
 package vn.clinicmanagement.application.reception;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 
 import vn.clinicmanagement.application.reception.print.PhieuDangKyKhamDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 
 import vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamHandler;
 import vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamQuery;
@@ -52,10 +52,10 @@ class GetPhieuDangKyKhamHandlerTest {
         GetPhieuDangKyKhamHandler handler() {
             var nhanVien=new NhanVien();nhanVien.setId(1);var vaiTro=new VaiTro();vaiTro.setId(2);vaiTro.setTenVaiTro("RECEPTIONIST");
             var cacNhanVien=(INhanVienRepository)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{INhanVienRepository.class},(p,m,a)->switch(m.getName()){
-                case "getById"->Optional.of(nhanVien);case "getAssignedRoles"->List.of(vaiTro);case "getAssignedWorkScopes"->List.of(new NhanVienWorkPhamVi(3,"TEST",4,"TEST"));default->throw new UnsupportedOperationException();});
-            IHeThongRepository heThong=new IHeThongRepository(){public List<MaTranPhanQuyen> getMatrixByRoleId(int id){return cacQuyenCapThanhVien;}public Optional<String> getSystemParameterValue(String key){return Optional.empty();}};
-            var auth=new PhanQuyenDichVu(id->Optional.of(new HoatDongPhienConnection.ActiveSession(phienThanhVien,1,2,"RECEPTIONIST",3,4,hoatDongThanhVien,true,true)),cacNhanVien,heThong);
-            var kiemToan=(KiemToanWriteConnection)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{KiemToanWriteConnection.class},(p,m,a)->{if(kiemToanCacThatBai)throw new IllegalStateException("synthetic audit failure");return null;});
+                case "findTheoId"->Optional.of(nhanVien);case "getVaiTroDaPhanCong"->List.of(vaiTro);case "getPhamViLamViecDaPhanCong"->List.of(new NhanVienWorkPhamVi(3,"TEST",4,"TEST"));default->throw new UnsupportedOperationException();});
+            IHeThongRepository heThong=new IHeThongRepository(){public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int id){return cacQuyenCapThanhVien;}public Optional<String> getGiaTriThamSoHeThong(String key){return Optional.empty();}};
+            var auth=new PhanQuyenDichVu(id->Optional.of(new ITraCuuPhienHoatDong.ActiveSession(phienThanhVien,1,2,"RECEPTIONIST",3,4,hoatDongThanhVien,true,true)),cacNhanVien,heThong);
+            var kiemToan=(IKiemToanWriteRepository)Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{IKiemToanWriteRepository.class},(p,m,a)->{if(kiemToanCacThatBai)throw new IllegalStateException("synthetic audit failure");return null;});
             return new GetPhieuDangKyKhamHandler((visit,facility,dept)->{cacLanDocThanhVien++;yeuCauThanhVien=List.of(visit,facility,dept);return coDuLieu?Optional.of(new PhieuDangKyKhamDTO(visit,"TEST","","","","",null,"","","",null,null,null,List.of())):Optional.empty();},auth,kiemToan);
         }
     }

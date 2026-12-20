@@ -1,30 +1,21 @@
 package vn.clinicmanagement.application.hr;
-
-import vn.clinicmanagement.application.hr.authorization.KhoDuLieuNhanSuPhanQuyen;
-
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
+import vn.clinicmanagement.application.hr.authorization.KhoDuLieuNhanSuPhanQuyen;
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
-
 class KhoDuLieuNhanSuPhanQuyenTest extends NhanSuHandlerTestHoTro {
-    @Test
-    void allowsOnlyActiveAdminAndHrAdminAssignments() {
-        cacNhanVienThanhVien.add(employee(1, "NV-1", "admin", true));
-        cacNhanVienThanhVien.add(employee(2, "NV-2", "hr", true));
-        cacNhanVienThanhVien.add(employee(3, "NV-3", "staff", true));
-        cacNhanVienThanhVien.add(employee(4, "NV-4", "inactive", false));
-        cacNhanVienThanhVien.setRoleNames(1, List.of("admin"));
-        cacNhanVienThanhVien.setRoleNames(2, List.of("HR_ADMIN"));
-        cacNhanVienThanhVien.setRoleNames(3, List.of("DOCTOR"));
-        cacNhanVienThanhVien.setRoleNames(4, List.of("ADMIN"));
-        KhoDuLieuNhanSuPhanQuyen phanQuyen = new KhoDuLieuNhanSuPhanQuyen(cacNhanVienThanhVien);
-
-        assertTrue(phanQuyen.canManageEmployees(1));
-        assertTrue(phanQuyen.canManageEmployees(2));
-        assertFalse(phanQuyen.canManageEmployees(3));
-        assertFalse(phanQuyen.canManageEmployees(4));
-        assertFalse(phanQuyen.canManageEmployees(0));
-    }
+ @Test void requiresCurrentSessionAndExplicitPersonnelGrant() {
+  var current=new java.util.concurrent.atomic.AtomicReference<vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh>();
+  var authorization=new KhoDuLieuNhanSuPhanQuyen(cacNhanVienThanhVien,PhanQuyenTestFixture.dichVu(),current::get);
+  assertFalse(authorization.hasQuyenQuanLyNhanSu(1));
+  current.set(PhanQuyenTestFixture.nguCanh(1,1,"ADMIN",1,1,UUID.randomUUID()));
+  assertTrue(authorization.hasQuyenQuanLyNhanSu(1));
+  assertFalse(authorization.hasQuyenQuanLyNhanSu(2));
+  current.set(PhanQuyenTestFixture.nguCanh(2,2,"HR_ADMIN",1,1,UUID.randomUUID()));
+  assertTrue(authorization.hasQuyenQuanLyNhanSu(2));
+  current.set(PhanQuyenTestFixture.nguCanh(3,3,"DOCTOR",1,1,UUID.randomUUID()));
+  assertFalse(authorization.hasQuyenQuanLyNhanSu(3));
+  assertFalse(new KhoDuLieuNhanSuPhanQuyen(cacNhanVienThanhVien).hasQuyenQuanLyNhanSu(1));
+ }
 }

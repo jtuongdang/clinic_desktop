@@ -20,19 +20,19 @@ class DanhSachBaoCaoBoCucTest {
             for(int[] kichThuoc:new int[][]{{1586,960},{1366,680},{1440,760}}){
                 bangDieuKhien.setSize(kichThuoc[0],kichThuoc[1]);layout(bangDieuKhien);
                 int mongDoiVachNgan=Math.max(220,Math.min(280,(int)Math.round(kichThuoc[0]*0.1875)));
-                assertEquals(mongDoiVachNgan,ui.tachThanhVien.getDividerLocation(),2);
-                assertEquals(58,ui.thanhCongCuThanhVien.getHeight(),2);assertEquals(24,ui.chanTrangThanhVien.getHeight(),2);
-                assertEquals(3,ui.bangThanhVien.getColumnCount());assertEquals("Tên Báo Cáo",ui.bangThanhVien.getColumnName(0));
-                assertEquals("Tên Tập Tin",ui.bangThanhVien.getColumnName(1));assertEquals("ID",ui.bangThanhVien.getColumnName(2));
-                assertTrue(ui.luuThanhVien.getX()+ui.luuThanhVien.getWidth()<=ui.thanhCongCuThanhVien.getWidth());
-                Rectangle vanBan=new Rectangle(),bieuTuong=new Rectangle(),gioiHan=new Rectangle(0,0,ui.luuThanhVien.getWidth(),ui.luuThanhVien.getHeight());
-                String chuThich=SwingUtilities.layoutCompoundLabel(ui.luuThanhVien,ui.luuThanhVien.getFontMetrics(ui.luuThanhVien.getFont()),ui.luuThanhVien.getText(),ui.luuThanhVien.getIcon(),
-                        ui.luuThanhVien.getVerticalAlignment(),ui.luuThanhVien.getHorizontalAlignment(),ui.luuThanhVien.getVerticalTextPosition(),ui.luuThanhVien.getHorizontalTextPosition(),gioiHan,bieuTuong,vanBan,ui.luuThanhVien.getIconTextGap());
-                assertEquals(ui.luuThanhVien.getText(),chuThich);
-                assertTrue(ui.tuKhoaThanhVien.getWidth()>500);assertTrue(ui.cayThanhVien.getRowCount()>20);
+                assertEquals(mongDoiVachNgan,ui.splBaoCaoDanhMucTach.getDividerLocation(),2);
+                assertEquals(58,ui.pnlBaoCaoDanhMucCongCu.getHeight(),2);assertEquals(24,ui.pnlBaoCaoDanhMucChanTrang.getHeight(),2);
+                assertEquals(3,ui.tblBaoCaoDanhMuc.getColumnCount());assertEquals("Tên Báo Cáo",ui.tblBaoCaoDanhMuc.getColumnName(0));
+                assertEquals("Tên Tập Tin",ui.tblBaoCaoDanhMuc.getColumnName(1));assertEquals("ID",ui.tblBaoCaoDanhMuc.getColumnName(2));
+                assertTrue(ui.btnBaoCaoDanhMucLuuThuTuSapXep.getX()+ui.btnBaoCaoDanhMucLuuThuTuSapXep.getWidth()<=ui.pnlBaoCaoDanhMucCongCu.getWidth());
+                Rectangle vanBan=new Rectangle(),bieuTuong=new Rectangle(),gioiHan=new Rectangle(0,0,ui.btnBaoCaoDanhMucLuuThuTuSapXep.getWidth(),ui.btnBaoCaoDanhMucLuuThuTuSapXep.getHeight());
+                String chuThich=SwingUtilities.layoutCompoundLabel(ui.btnBaoCaoDanhMucLuuThuTuSapXep,ui.btnBaoCaoDanhMucLuuThuTuSapXep.getFontMetrics(ui.btnBaoCaoDanhMucLuuThuTuSapXep.getFont()),ui.btnBaoCaoDanhMucLuuThuTuSapXep.getText(),ui.btnBaoCaoDanhMucLuuThuTuSapXep.getIcon(),
+                        ui.btnBaoCaoDanhMucLuuThuTuSapXep.getVerticalAlignment(),ui.btnBaoCaoDanhMucLuuThuTuSapXep.getHorizontalAlignment(),ui.btnBaoCaoDanhMucLuuThuTuSapXep.getVerticalTextPosition(),ui.btnBaoCaoDanhMucLuuThuTuSapXep.getHorizontalTextPosition(),gioiHan,bieuTuong,vanBan,ui.btnBaoCaoDanhMucLuuThuTuSapXep.getIconTextGap());
+                assertEquals(ui.btnBaoCaoDanhMucLuuThuTuSapXep.getText(),chuThich);
+                assertTrue(ui.txtBaoCaoDanhMucTuKhoa.getWidth()>500);assertTrue(ui.treBaoCaoDanhMuc.getRowCount()>20);
             }
             assertEquals("report-templates",bangDieuKhien.getViewKey());
-            assertTrue(ui.cayThanhVien.getPathForRow(0).toString().contains("("+bangDieuKhien.getCatalogModel().entries().size()+")"));
+            assertTrue(ui.treBaoCaoDanhMuc.getPathForRow(0).toString().contains("("+bangDieuKhien.getCatalogModel().entries().size()+")"));
         });
     }
     @Test void searchRetainsAncestorsAndMatchesVietnameseWithoutAccents() {

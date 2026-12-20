@@ -9,7 +9,7 @@ import java.util.Objects;
 public final class InBangKhoNhaThuoc {
     private InBangKhoNhaThuoc() {}
 
-    public static boolean inBangKhoNhaThuoc(JTable tblInKhoBangKhoNhaThuocBang, String tieuDe, String chanTrang) throws PrinterException {
+    public static boolean printBangKhoNhaThuoc(JTable tblInKhoBangKhoNhaThuocBang, String tieuDe, String chanTrang) throws PrinterException {
         Objects.requireNonNull(tblInKhoBangKhoNhaThuocBang, "bang");
         MessageFormat tieuDeIn = tieuDe == null ? null : new MessageFormat(tieuDe);
         MessageFormat chanTrangIn = chanTrang == null ? null : new MessageFormat("'" + chanTrang.replace("'", "''") + "'");

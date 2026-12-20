@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.examination.record;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -18,7 +18,7 @@ public record RecordSinhHieuDauHieuCommand(
         BigDecimal chieuCao,
         BigDecimal spo2,
         PhanQuyenNguCanh nguCanhPhanQuyen,
-        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<RecordSinhHieuDauHieuBienNhan> {
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements ICommand<RecordSinhHieuDauHieuBienNhan> {
 
     public RecordSinhHieuDauHieuCommand(
             int visitId,

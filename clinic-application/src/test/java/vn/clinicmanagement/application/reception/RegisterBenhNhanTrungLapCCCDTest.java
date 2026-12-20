@@ -1,19 +1,19 @@
 package vn.clinicmanagement.application.reception;
 
-import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiRepository;
 import vn.clinicmanagement.application.reception.register.DangKyBienNhan;
 
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanCommand;
 import vn.clinicmanagement.application.reception.register.RegisterBenhNhanHandler;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
@@ -58,8 +58,8 @@ class RegisterBenhNhanTrungLapCCCDTest {
         AtomicInteger benhNhanChenCacLanGoi = new AtomicInteger();
 
         IBenhNhanRepository cacBenhNhan = proxy(IBenhNhanRepository.class, (method, args) -> {
-            if (method.equals("getByCCCDInScope")) return Optional.empty();
-            if (method.equals("add")) {
+            if (method.equals("findTheoCCCDTrongPhamVi")) return Optional.empty();
+            if (method.equals("them")) {
                 benhNhanChenCacLanGoi.incrementAndGet();
                 throw new BenhNhanDinhDanhXungDotNgoaiLe();
             }
@@ -70,15 +70,15 @@ class RegisterBenhNhanTrungLapCCCDTest {
             return defaultValue(method);
         });
         IPhongKhamRepository cacPhong = proxy(IPhongKhamRepository.class, (method, args) -> {
-            if (method.equals("getById")) return Optional.of(activeRoom());
+            if (method.equals("findTheoId")) return Optional.of(activeRoom());
             return defaultValue(method);
         });
-        TiepDonHangDoiConnection hangDoi = proxy(TiepDonHangDoiConnection.class, (method, args) -> {
-            if (method.equals("registerVisit")) luotKhamCacLanGoi.incrementAndGet();
-            return method.equals("getQueue") || method.equals("getRoomSummaries") ? List.of() : defaultValue(method);
+        ITiepDonHangDoiRepository hangDoi = proxy(ITiepDonHangDoiRepository.class, (method, args) -> {
+            if (method.equals("dangKyLuotKham")) luotKhamCacLanGoi.incrementAndGet();
+            return method.equals("getHangDoiTiepDon") || method.equals("getTongHopPhongKhamTheoNgay") ? List.of() : defaultValue(method);
         });
         AtomicInteger hoanTacCacLanGoi = new AtomicInteger();
-        TransactionBoundary quanLyGiaoDich = new TransactionBoundary() {
+        ITransactionBoundary quanLyGiaoDich = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(java.util.function.Supplier<KetQua<T>> operation) {
                 KetQua<T> ketQua = operation.get();
@@ -87,13 +87,13 @@ class RegisterBenhNhanTrungLapCCCDTest {
             }
         };
         IBenhNhanCoSoRepository benhNhanCacCoSo = proxy(IBenhNhanCoSoRepository.class,
-                (method, args) -> method.equals("ensureActiveLink") ? true : defaultValue(method));
+                (method, args) -> method.equals("ensureLienKetConHieuLuc") ? true : defaultValue(method));
         RegisterBenhNhanHandler boXuLy = new RegisterBenhNhanHandler(cacBenhNhan, benhNhanCacCoSo, baoHiem, cacPhong,
                 hangDoi, quanLyGiaoDich, noOpAudit(), authorizationService(),
                 proxy(vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository.class, (method, args) -> {
                     var dichVu = new vn.clinicmanagement.domain.service.DanhMucDichVu(); dichVu.setId(11);
                     dichVu.setLoaiDichVu(vn.clinicmanagement.domain.common.enums.LoaiDichVu.KHAM); dichVu.setHoatDong(true);
-                    return method.equals("getDichVuById") ? Optional.of(dichVu) : defaultValue(method);
+                    return method.equals("findDichVuTheoId") ? Optional.of(dichVu) : defaultValue(method);
                 }));
 
         BenhNhan benhNhan = new BenhNhan();
@@ -127,33 +127,33 @@ class RegisterBenhNhanTrungLapCCCDTest {
         vaiTro.setId(NGU_CANH.idVaiTro());
         vaiTro.setTenVaiTro(NGU_CANH.maVaiTro());
         INhanVienRepository nhanVienKhoLuuTru = proxy(INhanVienRepository.class, (method, args) -> switch (method) {
-            case "getById" -> Optional.of(nhanVien);
-            case "getAssignedRoles" -> List.of(vaiTro);
-            case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(
+            case "findTheoId" -> Optional.of(nhanVien);
+            case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+            case "getPhamViLamViecDaPhanCong" -> List.of(new NhanVienWorkPhamVi(
                     1, "Synthetic facility", 2, "Synthetic department"));
             default -> defaultValue(method);
         });
         IHeThongRepository heThongKhoLuuTru = new IHeThongRepository() {
             @Override
-            public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+            public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                 return List.of(permission("PATIENT", HanhDongQuyen.TAO),
                         permission("RECEPTION", HanhDongQuyen.TAO));
             }
-            @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
+            @Override public Optional<String> getGiaTriThamSoHeThong(String key) { return Optional.empty(); }
         };
-        HoatDongPhienConnection congHoatDongPhien = id -> Optional.of(new HoatDongPhienConnection.ActiveSession(
+        ITraCuuPhienHoatDong congHoatDongPhien = id -> Optional.of(new ITraCuuPhienHoatDong.ActiveSession(
                 id, NGU_CANH.idNhanVien(), NGU_CANH.idVaiTro(), NGU_CANH.maVaiTro(),
                 NGU_CANH.idCoSo(), NGU_CANH.idKhoa(), true, true, true));
         return new PhanQuyenDichVu(congHoatDongPhien, nhanVienKhoLuuTru, heThongKhoLuuTru);
     }
 
-    private static KiemToanWriteConnection noOpAudit() {
-        return new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(
+    private static IKiemToanWriteRepository noOpAudit() {
+        return new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(
                     vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(
+            @Override public void recordBenhAnDocLap(
                     vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu entry) {}
         };
     }
@@ -199,7 +199,7 @@ class RegisterBenhNhanTrungLapCCCDTest {
 
     private static Object defaultValue(String method) {
         return switch (method) {
-            case "getById", "getLatestByPatientId", "getByCCCD", "getByCCCDInScope", "getByPhone" -> Optional.empty();
+            case "findTheoId", "findBaoHiemMoiNhatTheoBenhNhan", "findTheoCCCD", "findTheoCCCDTrongPhamVi", "findTheoSoDienThoai" -> Optional.empty();
             default -> null;
         };
     }

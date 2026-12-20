@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.system.views;
 
+import vn.clinicmanagement.application.system.handler.CauHinhHeThongHandler;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
-import vn.clinicmanagement.desktop.core.session.KiemToanHoTro;
+import vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.domain.repositories.IHeThongRepository;
 import vn.clinicmanagement.domain.system.ThamSoHeThong;
@@ -51,7 +52,7 @@ public final class ThamSoHeThongDieuKhien {
     }
 
     // Tải khung hiển thị
-    public void taiHeThongThamSoHeThong() {
+    public void loadHeThongThamSoHeThong() {
         tblHeThongThamSoHeThongCauHinh.setTableHeader(thdHeThongThamSoHeThongTieuDeMacDinh);
         tblHeThongThamSoHeThongCauHinh.setShowGrid(true);
         tblHeThongThamSoHeThongCauHinh.setGridColor(new Color(230, 235, 240));
@@ -79,9 +80,9 @@ public final class ThamSoHeThongDieuKhien {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<ThamSoHeThong> doInBackground() {
-                List<ThamSoHeThong> cacThamSo = new ArrayList<>(heThongKhoLuuTruThanhVien.getAllSystemParameters());
+                List<ThamSoHeThong> cacThamSo = new ArrayList<>(vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new CauHinhHeThongHandler(heThongKhoLuuTruThanhVien)).getTatCaThamSoHeThong());
                 int maCoSo = NguoiDungPhien.getInstance().getFacilityId();
-                heThongKhoLuuTruThanhVien.getFacilityName(maCoSo).ifPresent(name -> {
+                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new CauHinhHeThongHandler(heThongKhoLuuTruThanhVien)).getTenCoSo(maCoSo).ifPresent(name -> {
                     ThamSoHeThong tenPhongKham = cacThamSo.stream()
                             .filter(parameter -> "CLINIC_NAME".equals(parameter.getMaThamSo()))
                             .findFirst().orElseGet(() -> {
@@ -140,13 +141,13 @@ public final class ThamSoHeThongDieuKhien {
         if (!GraphicsEnvironment.isHeadless()) {
             String moiGiaTri = JOptionPane.showInputDialog(chaThanhVien, "Nhập giá trị mới cho tham số " + khoa + ":", hienTaiGiaTri);
             if (moiGiaTri != null) {
-                luuHeThongThamSoCauHinh(khoa, moiGiaTri.trim());
+                saveHeThongThamSoCauHinh(khoa, moiGiaTri.trim());
             }
         }
     }
 
     // Xử lý sự kiện lưu được bấm
-    public void luuHeThongThamSoDaChon() {
+    public void saveHeThongThamSoDaChon() {
         if (moHinhHienTai == null) return;
         if (tblHeThongThamSoHeThongCauHinh.isEditing()) {
             tblHeThongThamSoHeThongCauHinh.getCellEditor().stopCellEditing();
@@ -155,18 +156,18 @@ public final class ThamSoHeThongDieuKhien {
         if (dong >= 0 && dong < moHinhHienTai.getRowCount()) {
             String khoa = Objects.toString(tblHeThongThamSoHeThongCauHinh.getValueAt(dong, 0), "");
             String val = Objects.toString(tblHeThongThamSoHeThongCauHinh.getValueAt(dong, 2), "");
-            luuHeThongThamSoCauHinh(khoa, val);
+            saveHeThongThamSoCauHinh(khoa, val);
         } else {
             for (int r = 0; r < moHinhHienTai.getRowCount(); r++) {
                 String k = Objects.toString(moHinhHienTai.getValueAt(r, 0), "");
                 String v = Objects.toString(moHinhHienTai.getValueAt(r, 2), "");
-                luuHeThongThamSoCauHinh(k, v);
+                saveHeThongThamSoCauHinh(k, v);
             }
         }
     }
 
     // Lưu parameter
-    public void luuHeThongThamSoCauHinh(String key, String newValue) {
+    public void saveHeThongThamSoCauHinh(String key, String newValue) {
         if (key == null || key.isBlank()) return;
         int updatedBy = 1;
         try {
@@ -180,12 +181,12 @@ public final class ThamSoHeThongDieuKhien {
             if ("CLINIC_NAME".equals(key)) {
                 int maCoSo = NguoiDungPhien.getInstance().getFacilityId();
                 if (maCoSo <= 0) throw new IllegalStateException("Không xác định được cơ sở đang đăng nhập.");
-                heThongKhoLuuTruThanhVien.updateFacilityName(maCoSo, newValue, updatedBy);
+                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new CauHinhHeThongHandler(heThongKhoLuuTruThanhVien)).updateTenCoSo(maCoSo, newValue, updatedBy);
             } else {
-                heThongKhoLuuTruThanhVien.updateSystemParameter(key, newValue, updatedBy);
+                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new CauHinhHeThongHandler(heThongKhoLuuTruThanhVien)).updateThamSoHeThong(key, newValue, updatedBy);
             }
             ThongTinCoSoIn.clearCache();
-            KiemToanHoTro.logAction(
+            NhatKyKiemToanDesktop.logAction(
                     KiemToanHanhDongMa.SYSTEM_PARAM_UPDATED,
                     KiemToanTaiNguyenLoai.SYSTEM_PARAMETER,
                     null);

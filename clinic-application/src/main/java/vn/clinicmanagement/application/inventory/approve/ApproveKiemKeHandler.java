@@ -1,4 +1,6 @@
 package vn.clinicmanagement.application.inventory.approve;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import vn.clinicmanagement.application.inventory.dto.KiemKeDieuChinhDongDTO;
 
@@ -7,12 +9,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiKiemKe;
 import vn.clinicmanagement.domain.inventory.KiemKe;
 import vn.clinicmanagement.domain.inventory.KiemKeDem;
@@ -26,16 +28,16 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class ApproveKiemKeHandler
-        implements CommandHandler<ApproveKiemKeCommand, ApproveKiemKeBienNhan> {
+public final class ApproveKiemKeHandler extends BoXuLyCoPhanQuyen
+        implements ICommandHandler<ApproveKiemKeCommand, ApproveKiemKeBienNhan> {
     private final IKhoRepository tonKhoKhoLuuTruThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
     public ApproveKiemKeHandler(
             IKhoRepository inventoryRepository,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection audit) {
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository audit) {
         this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
         this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
@@ -48,12 +50,13 @@ public final class ApproveKiemKeHandler
         }
 
         PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
-        if (nguCanh == null || !nguCanh.isValid()
-                || !("ADMIN".equals(nguCanh.maVaiTro()) || "PHARMACIST".equals(nguCanh.maVaiTro()))) {
+        if (!duocPhep(nguCanh, "KHO", HanhDongQuyen.DUYET_KIEM_KE)
+                || !duocPhep(nguCanh, "KHO", HanhDongQuyen.DIEU_CHINH_TON)
+                || command.idNguoiDuyet() != nguCanh.idNhanVien()) {
             return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
-        Optional<KiemKe> stocktakeOpt = tonKhoKhoLuuTruThanhVien.getStocktakeById(command.idKiemKe());
+        Optional<KiemKe> stocktakeOpt = tonKhoKhoLuuTruThanhVien.findPhieuKiemKeTheoId(command.idKiemKe());
         if (stocktakeOpt.isEmpty()) {
             return KetQua.failure("NOT_FOUND", "Không tìm thấy phiếu kiểm kê.");
         }
@@ -70,7 +73,7 @@ public final class ApproveKiemKeHandler
             if (stocktake.getCounts() != null) {
                 for (KiemKeDem soLuong : stocktake.getCounts()) {
                     if (soLuong == null) continue;
-                    Optional<TonKho> loTuyChon = tonKhoKhoLuuTruThanhVien.getBatchById(soLuong.getMaTonKho());
+                    Optional<TonKho> loTuyChon = tonKhoKhoLuuTruThanhVien.findLoTheoId(soLuong.getMaTonKho());
                     if (loTuyChon.isPresent()) {
                         TonKho lo = loTuyChon.get();
                         lo.setSoLuongTon(soLuong.getSoLuongThucTe());
@@ -84,7 +87,7 @@ public final class ApproveKiemKeHandler
                     }
                 }
             }
-            tonKhoKhoLuuTruThanhVien.saveStocktake(stocktake);
+            tonKhoKhoLuuTruThanhVien.savePhieuKiemKe(stocktake);
             return KetQua.success(new ApproveKiemKeBienNhan(
                     stocktake.getId() == null ? command.idKiemKe() : stocktake.getId(),
                     cacDieuChinh.size(),
@@ -95,7 +98,7 @@ public final class ApproveKiemKeHandler
             return ketQuaGiaoDich;
         }
 
-        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+        kiemToanThanhVien.recordDocLap(new HeThongKiemToanNhapLieu(
                 nguCanh.idNhanVien(),
                 nguCanh.idVaiTro(),
                 nguCanh.maVaiTro(),
@@ -117,7 +120,7 @@ public final class ApproveKiemKeHandler
 
     private KetQua<ApproveKiemKeBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
         boolean hopLeNguCanh = context != null && context.isValid();
-        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+        kiemToanThanhVien.recordDocLap(new HeThongKiemToanNhapLieu(
                 hopLeNguCanh ? context.idNhanVien() : null,
                 hopLeNguCanh ? context.idVaiTro() : null,
                 hopLeNguCanh ? context.maVaiTro() : null,

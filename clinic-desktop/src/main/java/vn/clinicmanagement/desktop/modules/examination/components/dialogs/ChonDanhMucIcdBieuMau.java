@@ -256,7 +256,7 @@ public class ChonDanhMucIcdBieuMau extends JPanel {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    xacNhanKhamBenhChonDanhMucIcd();
+                    confirmKhamBenhChonDanhMucIcd();
                 }
             }
         });
@@ -266,7 +266,7 @@ public class ChonDanhMucIcdBieuMau extends JPanel {
             @Override
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-                    xacNhanKhamBenhChonDanhMucIcd();
+                    confirmKhamBenhChonDanhMucIcd();
                     e.consume();
                 }
             }
@@ -280,7 +280,7 @@ public class ChonDanhMucIcdBieuMau extends JPanel {
                     tblKhamBenhChonDanhMucICDICD.requestFocusInWindow();
                     tblKhamBenhChonDanhMucICDICD.setRowSelectionInterval(0, 0);
                 } else if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-                    xacNhanKhamBenhChonDanhMucIcd();
+                    confirmKhamBenhChonDanhMucIcd();
                 }
             }
         });
@@ -306,7 +306,7 @@ public class ChonDanhMucIcdBieuMau extends JPanel {
                 new LineBorder(new Color(185, 195, 210), 1),
                 new EmptyBorder(3, 10, 3, 10)
         ));
-        btnKhamBenhChonDanhMucICDLuu.addActionListener(e -> xacNhanKhamBenhChonDanhMucIcd());
+        btnKhamBenhChonDanhMucICDLuu.addActionListener(e -> confirmKhamBenhChonDanhMucIcd());
 
         pnlKhamBenhChonDanhMucICDChanTrang.add(btnKhamBenhChonDanhMucICDLuu);
         add(pnlKhamBenhChonDanhMucICDChanTrang, BorderLayout.SOUTH);
@@ -337,7 +337,7 @@ public class ChonDanhMucIcdBieuMau extends JPanel {
     }
 
     // Xác nhận vùng chọn
-    private void xacNhanKhamBenhChonDanhMucIcd() {
+    private void confirmKhamBenhChonDanhMucIcd() {
         int r = tblKhamBenhChonDanhMucICDICD.getSelectedRow();
         if (r >= 0) {
             String ma = tblKhamBenhChonDanhMucICDICD.getValueAt(r, 0).toString();

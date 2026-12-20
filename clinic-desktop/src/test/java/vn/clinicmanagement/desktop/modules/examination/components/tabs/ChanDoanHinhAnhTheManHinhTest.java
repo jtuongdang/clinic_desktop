@@ -19,9 +19,9 @@ class ChanDoanHinhAnhTheManHinhTest {
                 order(4, "XET_NGHIEM", "CHO_THUC_HIEN"),
                 order(5, "CHUYEN_KHOA", "CHO_THUC_HIEN"));
 
-        assertEquals(List.of(1, 2), KhamBenhChanDoanHinhAnhThe.filterImagingOrders(cacBanGhi).stream()
+        assertEquals(List.of(1, 2), KhamBenhChanDoanHinhAnhThe.locKhamBenhChanDoanHinhAnhTheoTuKhoa(cacBanGhi).stream()
                 .map(DichVuYeuCauDTO::idChiDinh).toList());
-        assertEquals(List.of(5), KhamBenhChanDoanHinhAnhThe.filterSpecialtyOrders(cacBanGhi).stream()
+        assertEquals(List.of(5), KhamBenhChanDoanHinhAnhThe.locKhamBenhChanDoanHinhAnhTheoChuyenKhoa(cacBanGhi).stream()
                 .map(DichVuYeuCauDTO::idChiDinh).toList());
     }
 

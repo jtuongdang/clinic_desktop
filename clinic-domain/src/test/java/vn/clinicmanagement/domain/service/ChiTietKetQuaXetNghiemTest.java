@@ -4,8 +4,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import vn.clinicmanagement.domain.common.events.TruuTuongMienNghiepVuSuKien;
-import vn.clinicmanagement.domain.common.events.IMienNghiepVuSuKien;
+import vn.clinicmanagement.domain.common.events.SuKienMienNghiepVuCoSo;
+import vn.clinicmanagement.domain.common.events.ISuKienMienNghiepVu;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -130,18 +130,18 @@ class ChiTietKetQuaXetNghiemTest {
     @DisplayName("Should manage domain events through the BaseEntity domain event hub")
     void managesDomainEventsHub() {
         ChiTietKetQuaXetNghiem phanTu = new ChiTietKetQuaXetNghiem();
-        IMienNghiepVuSuKien suKien = new TestDomainEvent();
+        ISuKienMienNghiepVu suKien = new TestDomainEvent();
 
         phanTu.registerDomainEvent(suKien);
-        List<IMienNghiepVuSuKien> cacSuKien = phanTu.getDomainEvents();
+        List<ISuKienMienNghiepVu> cacSuKien = phanTu.getDomainEvents();
         assertEquals(1, cacSuKien.size());
 
-        List<IMienNghiepVuSuKien> pulled = phanTu.pullDomainEvents();
+        List<ISuKienMienNghiepVu> pulled = phanTu.pullDomainEvents();
         assertEquals(1, pulled.size());
         assertTrue(phanTu.getDomainEvents().isEmpty());
     }
 
-    private static class TestDomainEvent extends TruuTuongMienNghiepVuSuKien {}
+    private static class TestDomainEvent extends SuKienMienNghiepVuCoSo {}
 
     @Test
     @DisplayName("Should respect identity-based equality and hash code contracts")

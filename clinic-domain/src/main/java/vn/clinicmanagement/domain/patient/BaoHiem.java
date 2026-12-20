@@ -67,7 +67,7 @@ public class BaoHiem extends BaseEntity<Integer> {
         return new HieuLucTheBHYT(ngayBatDau, ngayHetHan);
     }
 
-    public void capNhatHieuLuc(HieuLucTheBHYT hieuLuc) {
+    public void updateHieuLuc(HieuLucTheBHYT hieuLuc) {
         if (hieuLuc == null) {
             this.ngayBatDau = null;
             this.ngayHetHan = null;
@@ -79,7 +79,7 @@ public class BaoHiem extends BaseEntity<Integer> {
 
     public boolean conHieuLucTai(LocalDate date) { return getHieuLuc().conHieuLucTai(date); }
 
-    public boolean daHetHanTai(LocalDate date) { return getHieuLuc().daHetHanTai(date); }
+    public boolean isDaHetHanTai(LocalDate date) { return getHieuLuc().isDaHetHanTai(date); }
 
     public BenhNhan getBenhNhan() { return benhNhan; }
     public void setBenhNhan(BenhNhan benhNhan) { this.benhNhan = benhNhan; }

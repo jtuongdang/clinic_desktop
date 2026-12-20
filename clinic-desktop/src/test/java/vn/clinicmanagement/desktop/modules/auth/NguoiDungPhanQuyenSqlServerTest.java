@@ -1,14 +1,25 @@
 package vn.clinicmanagement.desktop.modules.auth;
 
+import vn.clinicmanagement.infrastructure.persistence.dichvu.chidinh.ChiDinhDichVuRepository;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.chidinh.KiemTraPhamViGhiCanLamSang;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.xetnghiem.XetNghiemRepository;
+import vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.LuotKhamRepository;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.hangdoi.KhamBenhHangDoiRepository;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 
 import vn.clinicmanagement.application.billing.create.HoaDonMatHangDauVao;
 
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository;
 import vn.clinicmanagement.application.reports.print.BaoCaoPhieuTaiChinhDichVu;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
@@ -19,7 +30,7 @@ import vn.clinicmanagement.application.auth.authenticate.*;
 import vn.clinicmanagement.application.auth.complete.*;
 import vn.clinicmanagement.application.billing.create.*;
 import vn.clinicmanagement.application.billing.record.*;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.*;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.*;
 import vn.clinicmanagement.application.cls.record.*;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.examination.start.*;
@@ -29,15 +40,11 @@ import vn.clinicmanagement.desktop.modules.examination.KhamBenhCompositionRoot;
 import vn.clinicmanagement.desktop.modules.reception.TiepDonCompositionRoot;
 import vn.clinicmanagement.domain.common.enums.*;
 import vn.clinicmanagement.domain.patient.BenhNhan;
-import vn.clinicmanagement.infrastructure.persistence.*;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.*;
-import vn.clinicmanagement.infrastructure.persistence.examination.*;
-import vn.clinicmanagement.infrastructure.persistence.billing.HoaDonRepository;
-import vn.clinicmanagement.infrastructure.persistence.cabinet.TuTrucRepository;
-import vn.clinicmanagement.infrastructure.persistence.inventory.VatTuHoaChatCauHinhRepository;
-import vn.clinicmanagement.infrastructure.persistence.service.*;
-import vn.clinicmanagement.infrastructure.persistence.reports.PhieuBaoCaoRepository;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.hoadon.HoaDonRepository;
+import vn.clinicmanagement.infrastructure.persistence.tutruc.TuTrucRepository;
+import vn.clinicmanagement.infrastructure.persistence.kho.nhathuoc.VatTuHoaChatCauHinhRepository;
+import vn.clinicmanagement.infrastructure.persistence.baocao.PhieuBaoCaoRepository;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -66,15 +73,15 @@ class NguoiDungPhanQuyenSqlServerTest {
     private record User(int id,String username,int roleId,String role,int department){}
     private static final Map<String,DaXacThucNguoiDung> DA_XAC_THUC=new LinkedHashMap<>();
     private static final Map<String,PhanQuyenNguCanh> CAC_NGUOI_THUC_HIEN=new LinkedHashMap<>();
-    private static final Map<UUID,HoatDongPhienConnection.ActiveSession> CAC_PHIEN=new HashMap<>();
+    private static final Map<UUID,ITraCuuPhienHoatDong.ActiveSession> CAC_PHIEN=new HashMap<>();
     private static final Map<Integer,Integer> CAC_TU_TRUC=new HashMap<>(), CAC_LO=new HashMap<>(), CAC_PHONG=new HashMap<>(), CAC_LUOT_KHAM=new HashMap<>();
     private static final List<String> BANG_CHUNG=new ArrayList<>();
     private static final JdbcGiaoDichQuanLy GIAO_DICH=new JdbcGiaoDichQuanLy();
     private static final JdbcConnectionProvider NGUON_KET_NOI=new JdbcConnectionProvider(GIAO_DICH);
     private static final NhanVienRepository CAC_NHAN_VIEN=new NhanVienRepository(NGUON_KET_NOI);
     private static final HeThongRepository HE_THONG_THANH_VIEN=new HeThongRepository(NGUON_KET_NOI);
-    private static final JdbcKiemToanRepository KIEM_TOAN=new JdbcKiemToanRepository(NGUON_KET_NOI,SqlConnection::getConnection);
-    private static final HoatDongPhienConnection CONG_PHIEN=id->Optional.ofNullable(CAC_PHIEN.get(id));
+    private static final KiemToanWriteRepository KIEM_TOAN=new KiemToanWriteRepository(NGUON_KET_NOI,SqlConnection::getConnection);
+    private static final ITraCuuPhienHoatDong CONG_PHIEN=id->Optional.ofNullable(CAC_PHIEN.get(id));
     private static final PhanQuyenDichVu TRUY_CAP=new PhanQuyenDichVu(CONG_PHIEN,CAC_NHAN_VIEN,HE_THONG_THANH_VIEN);
     private static final TuTrucRepository TU_TRUC_THANH_VIEN=new TuTrucRepository(NGUON_KET_NOI,GIAO_DICH,KIEM_TOAN,TRUY_CAP);
     private static int phanTuThanhVien, benNgoaiCoSo, benNgoaiKhoaThanhVien, benNgoaiLuotKham, benNgoaiPhieu;
@@ -167,7 +174,7 @@ class NguoiDungPhanQuyenSqlServerTest {
         var completed=XacThucCompositionRoot.createCompleteLoginSessionHandler().handle(new CompleteDangNhapPhienCommand(authenticated,authenticated.cacVaiTro().get(0),daChon));
         assertTrue(completed.isSuccess(),completed.toString());var daXong=completed.valueOrThrow();
         var nguoiThucHien=new PhanQuyenNguCanh(user.id,user.roleId,user.role,daChon.idCoSo(),daChon.idKhoa(),daXong.maTuongQuan());
-        CAC_NGUOI_THUC_HIEN.put(user.username,nguoiThucHien);CAC_PHIEN.put(nguoiThucHien.idPhien(),new HoatDongPhienConnection.ActiveSession(nguoiThucHien.idPhien(),nguoiThucHien.idNhanVien(),nguoiThucHien.idVaiTro(),nguoiThucHien.maVaiTro(),nguoiThucHien.idCoSo(),nguoiThucHien.idKhoa(),true,true,true));
+        CAC_NGUOI_THUC_HIEN.put(user.username,nguoiThucHien);CAC_PHIEN.put(nguoiThucHien.idPhien(),new ITraCuuPhienHoatDong.ActiveSession(nguoiThucHien.idPhien(),nguoiThucHien.idNhanVien(),nguoiThucHien.idVaiTro(),nguoiThucHien.maVaiTro(),nguoiThucHien.idCoSo(),nguoiThucHien.idKhoa(),true,true,true));
         assertTrue(TRUY_CAP.evaluateActiveAssignment(nguoiThucHien).duocPhep());
         try(var c=SqlConnection.getConnection()){
             assertEquals(1,number(c,"SELECT COUNT(*) FROM NhatKyHeThong WHERE correlationId=? AND hanhDong='AUTH_LOGIN_SUCCESS'",daXong.maTuongQuan().toString()));
@@ -179,7 +186,7 @@ class NguoiDungPhanQuyenSqlServerTest {
     @TestFactory @Order(2) Stream<DynamicTest> everyPermissionAndDeniedOperation(){return CAC_NGUOI_DUNG.stream().map(user->DynamicTest.dynamicTest("matrix-"+user.username,()->{
         var nguoiThucHien=CAC_NGUOI_THUC_HIEN.get(user.username);assertNotNull(nguoiThucHien);
         List<String> cacDong=new ArrayList<>();cacDong.add("module,action,expected,actual");
-        var cacQuyenCap=HE_THONG_THANH_VIEN.getMatrixByRoleId(user.roleId);
+        var cacQuyenCap=HE_THONG_THANH_VIEN.getMaTranQuyenTheoVaiTro(user.roleId);
         Set<String> approved;
         try(var dauVao=getClass().getResourceAsStream("/qa/user-access-approved-grants-20261216.csv")){
             assertNotNull(dauVao);approved=new HashSet<>(new String(dauVao.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).lines().skip(1).toList());
@@ -187,7 +194,7 @@ class NguoiDungPhanQuyenSqlServerTest {
         var thucTeCacQuyenCap=cacQuyenCap.stream().filter(g->!g.isDeleted()&&g.isDuocPhep()).map(g->user.role+","+g.getPhanHe()+","+g.getHanhDong()).collect(java.util.stream.Collectors.toSet());
         assertEquals(approved.stream().filter(g->g.startsWith(user.role+",")).collect(java.util.stream.Collectors.toSet()),thucTeCacQuyenCap);
         var daKiemTra=GIAO_DICH.inTransaction(()->{
-        for(String phanHe2:List.of("HOME","PATIENT","RECEPTION","APPOINTMENT","EMR","CLS","PRESCRIPTION","INVENTORY","BILLING","CATALOG","REPORT","SYSTEM")){
+        for(String phanHe2:List.of("TRANG_CHU","BENH_NHAN","TIEP_DON","LICH_HEN","BENH_AN_DIEN_TU","CAN_LAM_SANG","DON_THUOC","KHO","VIEN_PHI","DANH_MUC","BAO_CAO","HE_THONG","TIEN_SU_BENH")){
             for(HanhDongQuyen hanhDong2:HanhDongQuyen.values()){
                 if(hanhDong2==HanhDongQuyen.AUDIT_READ)continue; // Audit viewing has its own dedicated authorization handler.
                 boolean expected=cacQuyenCap.stream().anyMatch(g->!g.isDeleted()&&g.isDuocPhep()&&phanHe2.equals(g.getPhanHe())&&hanhDong2==g.getHanhDong()&&g.getPhamViDuLieu()==PhamViDuLieu.KHOA_PHONG);
@@ -214,21 +221,21 @@ class NguoiDungPhanQuyenSqlServerTest {
         var nguoiDung=DA_XAC_THUC.get("jtuong");assertEquals(Set.of(1,2,3,4,5),nguoiDung.cacPhamViLamViec().stream().map(DaXacThucNguoiDung.WorkScopeChoice::idKhoa).collect(java.util.stream.Collectors.toSet()));
         var nguoiThucHien=CAC_NGUOI_THUC_HIEN.get("jtuong");
         var hangDoi=new KhamBenhHangDoiRepository(NGUON_KET_NOI);
-        assertEquals(Set.of(1,2,3,4,5),hangDoi.getAuthorizedDepartments(1,9).stream().map(k->k.getId()).collect(java.util.stream.Collectors.toSet()));
-        for(int dept=1;dept<=5;dept++){int mongDoiLuotKham=CAC_LUOT_KHAM.get(dept);assertTrue(hangDoi.getQueue(1,9,"ADMIN",dept,0,LocalDate.now(),LocalDate.now()).stream().anyMatch(v->v.visitId()==mongDoiLuotKham));}
+        assertEquals(Set.of(1,2,3,4,5),hangDoi.getDanhSachKhoaDuocQuyen(1,9).stream().map(k->k.getId()).collect(java.util.stream.Collectors.toSet()));
+        for(int dept=1;dept<=5;dept++){int mongDoiLuotKham=CAC_LUOT_KHAM.get(dept);assertTrue(hangDoi.getHangDoiKhamBenhTheoTieuChi(1,9,"ADMIN",dept,0,LocalDate.now(),LocalDate.now()).stream().anyMatch(v->v.idLuotKham()==mongDoiLuotKham));}
         var cacBaoCao=new BaoCaoPhieuTaiChinhDichVu(new PhieuBaoCaoRepository(),TRUY_CAP::evaluate);
-        var cacPhieu=cacBaoCao.xem(nguoiThucHien,LocalDateTime.now().minusDays(1),LocalDateTime.now().plusDays(1),PhieuBaoCaoReadConnection.Loai.PHIEU_THU);
+        var cacPhieu=cacBaoCao.xem(nguoiThucHien,LocalDateTime.now().minusDays(1),LocalDateTime.now().plusDays(1),IPhieuBaoCaoRepository.Loai.PHIEU_THU);
         assertEquals(5,cacPhieu.stream().filter(v->v.maBenhNhan().startsWith(NHAN)).count());
-        for(var phieu2:cacPhieu)assertEquals(phieu2.id(),cacBaoCao.chuanBiInPhieu(nguoiThucHien,phieu2.loai(),phieu2.id()).phieu().id());
-        assertThrows(NoSuchElementException.class,()->cacBaoCao.chuanBiInPhieu(nguoiThucHien,PhieuBaoCaoReadConnection.Loai.PHIEU_THU,benNgoaiPhieu));
-        for(int dept=1;dept<=5;dept++)assertTrue(TU_TRUC_THANH_VIEN.getStock(nguoiThucHien,CAC_TU_TRUC.get(dept)).stream().anyMatch(l->l.itemId()==phanTuThanhVien));
-        assertTrue(hangDoi.getQueue(benNgoaiCoSo,9,"ADMIN",benNgoaiKhoaThanhVien,0,LocalDate.now(),LocalDate.now()).isEmpty());
+        for(var phieu2:cacPhieu)assertEquals(phieu2.id(),cacBaoCao.prepareInPhieu(nguoiThucHien,phieu2.loai(),phieu2.id()).phieu().id());
+        assertThrows(NoSuchElementException.class,()->cacBaoCao.prepareInPhieu(nguoiThucHien,IPhieuBaoCaoRepository.Loai.PHIEU_THU,benNgoaiPhieu));
+        for(int dept=1;dept<=5;dept++)assertTrue(TU_TRUC_THANH_VIEN.getDanhSachLoTonKho(nguoiThucHien,CAC_TU_TRUC.get(dept)).stream().anyMatch(l->l.idMatHang()==phanTuThanhVien));
+        assertTrue(hangDoi.getHangDoiKhamBenhTheoTieuChi(benNgoaiCoSo,9,"ADMIN",benNgoaiKhoaThanhVien,0,LocalDate.now(),LocalDate.now()).isEmpty());
         BANG_CHUNG.add("jtuong,READ_ALL,clinical-finance-stock-five-departments,PASS");
     }
 
     @TestFactory @Order(4) Stream<DynamicTest> clinicalHeadsWriteOnlyTheirDepartment(){return CAC_NGUOI_DUNG.stream().filter(u->u.role.equals("DOCTOR")).map(user->DynamicTest.dynamicTest("clinical-scope-"+user.username,()->{
         var nguoiThucHien=CAC_NGUOI_THUC_HIEN.get(user.username);var cacDichVu=KhamBenhCompositionRoot.createProduction(CONG_PHIEN);
-        assertEquals(List.of(user.department),cacDichVu.examQueue().getAuthorizedDepartments(1,user.id).stream().map(k->k.getId()).toList());
+        assertEquals(List.of(user.department),cacDichVu.examQueue().getDanhSachKhoaDuocQuyen(1,user.id).stream().map(k->k.getId()).toList());
         int caNhan,khac;
         try(var c=SqlConnection.getConnection()){
             caNhan=newVisit(c,1,user.department,CAC_PHONG.get(user.department),user.id,"CHO_KHAM");
@@ -251,11 +258,11 @@ class NguoiDungPhanQuyenSqlServerTest {
 
     @Test @Order(5) void pharmacyHeadManagesOwnCabinetAndCannotBrowseOtherDepartments() throws Exception {
         var nguoiThucHien=CAC_NGUOI_THUC_HIEN.get("baonq");
-        assertFalse(TU_TRUC_THANH_VIEN.getStock(nguoiThucHien,CAC_TU_TRUC.get(5)).isEmpty());
-        assertTrue(TU_TRUC_THANH_VIEN.getCabinets(nguoiThucHien,1).isEmpty(),"Approval is not permission to browse all departments");
-        assertTrue(TU_TRUC_THANH_VIEN.getStock(nguoiThucHien,CAC_TU_TRUC.get(1)).isEmpty());
-        assertTrue(TU_TRUC_THANH_VIEN.adjustStock(new DieuChinhTon(nguoiThucHien,LoaiDieuChinh.XUAT_HUY,CAC_TU_TRUC.get(5),CAC_LO.get(5),null,BigDecimal.ONE,"QA damaged item")).isSuccess());
-        assertFalse(TU_TRUC_THANH_VIEN.adjustStock(new DieuChinhTon(nguoiThucHien,LoaiDieuChinh.XUAT_HUY,CAC_TU_TRUC.get(1),CAC_LO.get(1),null,BigDecimal.ONE,"QA forbidden")).isSuccess());
+        assertFalse(TU_TRUC_THANH_VIEN.getDanhSachLoTonKho(nguoiThucHien,CAC_TU_TRUC.get(5)).isEmpty());
+        assertTrue(TU_TRUC_THANH_VIEN.getDanhSachTuTruc(nguoiThucHien,1).isEmpty(),"Approval is not permission to browse all departments");
+        assertTrue(TU_TRUC_THANH_VIEN.getDanhSachLoTonKho(nguoiThucHien,CAC_TU_TRUC.get(1)).isEmpty());
+        assertTrue(TU_TRUC_THANH_VIEN.adjustTonKhoTuTruc(new DieuChinhTon(nguoiThucHien,LoaiDieuChinh.XUAT_HUY,CAC_TU_TRUC.get(5),CAC_LO.get(5),null,BigDecimal.ONE,"QA damaged item")).isSuccess());
+        assertFalse(TU_TRUC_THANH_VIEN.adjustTonKhoTuTruc(new DieuChinhTon(nguoiThucHien,LoaiDieuChinh.XUAT_HUY,CAC_TU_TRUC.get(1),CAC_LO.get(1),null,BigDecimal.ONE,"QA forbidden")).isSuccess());
         try(var c=SqlConnection.getConnection()){
             assertEquals(99,number(c,"SELECT soLuongTon FROM TonKho WHERE id=?",CAC_LO.get(5)));
             assertEquals(100,number(c,"SELECT soLuongTon FROM TonKho WHERE id=?",CAC_LO.get(1)));
@@ -271,24 +278,24 @@ class NguoiDungPhanQuyenSqlServerTest {
             caNhanChiDinh=order(c,CAC_LUOT_KHAM.get(1),dichVu,CAC_PHONG.get(4)); // Originating clinic differs; performing department determines lab scope.
             khacChiDinh=order(c,CAC_LUOT_KHAM.get(1),dichVu,CAC_PHONG.get(2));
         }
-        var phamVi=new PhamViGhiClsRepository(NGUON_KET_NOI,TRUY_CAP);
+        var phamVi=new KiemTraPhamViGhiCanLamSang(NGUON_KET_NOI,TRUY_CAP);
         var boXuLy=new RecordDichVuKetQuaHandler(new ChiDinhDichVuRepository(NGUON_KET_NOI),new LuotKhamRepository(NGUON_KET_NOI),GIAO_DICH,KIEM_TOAN,null,phamVi);
         var xetNghiem=new XetNghiemRepository(true,NGUON_KET_NOI,GIAO_DICH,phamVi);
         String barcode="QA-"+UUID.randomUUID().toString().substring(0,20);
         try(var c=SqlConnection.getConnection()){execute(c,"UPDATE ChiDinhDichVu SET trangThai='DA_CHI_DINH',soBarcode=? WHERE id IN (?,?)",barcode,caNhanChiDinh,khacChiDinh);}
-        var hienThi=xetNghiem.load(nguoiThucHien,LocalDate.now(),LocalDate.now(),0).stream().flatMap(v->v.xetNghiem().stream()).map(v->v.idChiDinh()).toList();
+        var hienThi=xetNghiem.getDanhSachPhieuXetNghiem(nguoiThucHien,LocalDate.now(),LocalDate.now(),0).stream().flatMap(v->v.xetNghiem().stream()).map(v->v.idChiDinh()).toList();
         assertTrue(hienThi.contains(caNhanChiDinh));assertFalse(hienThi.contains(khacChiDinh));
-        assertTrue(xetNghiem.markSampleCollected(CAC_LUOT_KHAM.get(1),barcode,caNhanChiDinh,nguoiThucHien));
-        assertFalse(xetNghiem.markSampleCollected(CAC_LUOT_KHAM.get(1),barcode,khacChiDinh,nguoiThucHien));
+        assertTrue(xetNghiem.markDaLayMau(CAC_LUOT_KHAM.get(1),barcode,caNhanChiDinh,nguoiThucHien));
+        assertFalse(xetNghiem.markDaLayMau(CAC_LUOT_KHAM.get(1),barcode,khacChiDinh,nguoiThucHien));
         try(var c=SqlConnection.getConnection()){assertEquals(1,number(c,"SELECT COUNT(*) FROM ChiDinhDichVu WHERE id=? AND trangThai='DA_CHI_DINH'",khacChiDinh));}
-        assertTrue(xetNghiem.markExecuting(CAC_LUOT_KHAM.get(1),barcode,caNhanChiDinh,nguoiThucHien));
+        assertTrue(xetNghiem.markDangXetNghiem(CAC_LUOT_KHAM.get(1),barcode,caNhanChiDinh,nguoiThucHien));
         assertTrue(boXuLy.handle(new RecordDichVuKetQuaCommand(caNhanChiDinh,"QA result","QA normal",null,List.of(),nguoiThucHien,auditActor(nguoiThucHien))).isSuccess());
         assertFalse(boXuLy.handle(new RecordDichVuKetQuaCommand(khacChiDinh,"QA forbidden","QA forbidden",null,List.of(),nguoiThucHien,auditActor(nguoiThucHien))).isSuccess());
         try(var c=SqlConnection.getConnection()){
             assertEquals(1,number(c,"SELECT COUNT(*) FROM ChiDinhDichVu WHERE id=? AND ketQua='QA result'",caNhanChiDinh));
             assertEquals(0,number(c,"SELECT COUNT(*) FROM ChiDinhDichVu WHERE id=? AND ketQua='QA forbidden'",khacChiDinh));
         }
-        assertTrue(TU_TRUC_THANH_VIEN.getStock(nguoiThucHien,CAC_TU_TRUC.get(1)).isEmpty());
+        assertTrue(TU_TRUC_THANH_VIEN.getDanhSachLoTonKho(nguoiThucHien,CAC_TU_TRUC.get(1)).isEmpty());
         BANG_CHUNG.add("huyhg,CLS,own-performing-department-saved-foreign-denied,PASS");
     }
 
@@ -298,7 +305,7 @@ class NguoiDungPhanQuyenSqlServerTest {
         var ketQua2=goc.getRegisterPatientHandler().handle(new RegisterBenhNhanCommand(benhNhan,null,CAC_PHONG.get(1),numberFrom("SELECT TOP 1 id FROM DanhMucDichVu WHERE loaiDichVu IN ('KHAM','KHAM_BENH') AND hoatDong=1 AND isDeleted=0"),"KHAM_MOI","QA registration",DoiTuongKham.THU_PHI,false,5,nguoiThucHien,auditActor(nguoiThucHien)));
         assertTrue(ketQua2.isSuccess(),ketQua2.getError().map(Object::toString).orElse("success"));
         assertFalse(KhamBenhCompositionRoot.createProduction(CONG_PHIEN).startExam().handle(new StartKhamCommand(CAC_LUOT_KHAM.get(1),5,nguoiThucHien)).isSuccess());
-        assertFalse(TU_TRUC_THANH_VIEN.adjustStock(new DieuChinhTon(nguoiThucHien,LoaiDieuChinh.XUAT_HUY,CAC_TU_TRUC.get(1),CAC_LO.get(1),null,BigDecimal.ONE,"QA forbidden")).isSuccess());
+        assertFalse(TU_TRUC_THANH_VIEN.adjustTonKhoTuTruc(new DieuChinhTon(nguoiThucHien,LoaiDieuChinh.XUAT_HUY,CAC_TU_TRUC.get(1),CAC_LO.get(1),null,BigDecimal.ONE,"QA forbidden")).isSuccess());
         try(var c=SqlConnection.getConnection()){assertEquals(1,number(c,"SELECT COUNT(*) FROM BenhNhan WHERE maBenhNhanFormat=?",NHAN+"-REGISTER"));}
         BANG_CHUNG.add("hapt,RECEPTION,patient-visit-invoice-created-clinical-stock-denied,PASS");
     }
@@ -314,8 +321,8 @@ class NguoiDungPhanQuyenSqlServerTest {
         assertTrue(thanhToan.isSuccess(),thanhToan.getError().map(Object::toString).orElse("success"));
         try(var c=SqlConnection.getConnection()){assertEquals(15000,number(c,"SELECT daThanhToan FROM HoaDon WHERE id=?",hoaDon));assertEquals(1,number(c,"SELECT COUNT(*) FROM PhieuThu WHERE maHoaDon=?",hoaDon));}
         var cacBaoCao=new BaoCaoPhieuTaiChinhDichVu(new PhieuBaoCaoRepository(),TRUY_CAP::evaluate);
-        assertFalse(cacBaoCao.xem(nguoiThucHien,LocalDateTime.now().minusDays(1),LocalDateTime.now().plusDays(1),PhieuBaoCaoReadConnection.Loai.PHIEU_THU).isEmpty());
-        assertDoesNotThrow(()->cacBaoCao.kiemTraIn(nguoiThucHien));assertDoesNotThrow(()->cacBaoCao.kiemTraXuat(nguoiThucHien));
+        assertFalse(cacBaoCao.xem(nguoiThucHien,LocalDateTime.now().minusDays(1),LocalDateTime.now().plusDays(1),IPhieuBaoCaoRepository.Loai.PHIEU_THU).isEmpty());
+        assertDoesNotThrow(()->cacBaoCao.checkIn(nguoiThucHien));assertDoesNotThrow(()->cacBaoCao.checkXuat(nguoiThucHien));
         assertFalse(KhamBenhCompositionRoot.createProduction(CONG_PHIEN).startExam().handle(new StartKhamCommand(CAC_LUOT_KHAM.get(1),7,nguoiThucHien)).isSuccess());
         BANG_CHUNG.add("lanvn,BILLING,invoice-payment-persisted-report-print-export-permitted-clinical-denied,PASS");
     }
@@ -323,7 +330,7 @@ class NguoiDungPhanQuyenSqlServerTest {
     @TestFactory @Order(9) Stream<DynamicTest> administrationAndDeniedCatalogueWrites(){return CAC_NGUOI_DUNG.stream().map(user->DynamicTest.dynamicTest("catalogue-write-"+user.username,()->{
         var nguoiThucHien=CAC_NGUOI_THUC_HIEN.get(user.username);var khoLuuTru=new VatTuHoaChatCauHinhRepository(NGUON_KET_NOI,GIAO_DICH,KIEM_TOAN);
         var cacTruong=Map.of("loaiItem","VAT_TU","maThuoc",NHAN+"-"+user.username,"tenThuoc","QA catalogue "+user.username,"donViTinh","Cái");
-        var ketQua2=khoLuuTru.save(null,cacTruong,nguoiThucHien);boolean allowed=Set.of("ADMIN","PHARMACIST").contains(user.role);
+        var ketQua2=khoLuuTru.luu(null,cacTruong,nguoiThucHien);boolean allowed=Set.of("ADMIN","PHARMACIST").contains(user.role);
         assertEquals(allowed,ketQua2.isSuccess(),ketQua2.getError().map(Object::toString).orElse("success"));
         try(var c=SqlConnection.getConnection()){assertEquals(allowed?1:0,number(c,"SELECT COUNT(*) FROM Item WHERE maItem=?",NHAN+"-"+user.username));}
         BANG_CHUNG.add(user.username+",CATALOGUE_WRITE,"+(allowed?"saved-and-reloaded":"denied-no-db-write")+",PASS");
@@ -358,12 +365,12 @@ class NguoiDungPhanQuyenSqlServerTest {
         var authenticated=DA_XAC_THUC.get("admin");
         assertEquals(5,authenticated.cacPhamViLamViec().size());
         var hangDoi=new KhamBenhHangDoiRepository(NGUON_KET_NOI);
-        assertEquals(Set.of(1,2,3,4,5),hangDoi.getAuthorizedDepartments(1,1).stream().map(k->k.getId()).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(Set.of(1,2,3,4,5),hangDoi.getDanhSachKhoaDuocQuyen(1,1).stream().map(k->k.getId()).collect(java.util.stream.Collectors.toSet()));
         for(var daChon:authenticated.cacPhamViLamViec()){
             var completed=XacThucCompositionRoot.createCompleteLoginSessionHandler().handle(new CompleteDangNhapPhienCommand(authenticated,authenticated.cacVaiTro().get(0),daChon));
             assertTrue(completed.isSuccess());var daXong=completed.valueOrThrow();
             var nguoiThucHien=new PhanQuyenNguCanh(1,1,"ADMIN",1,daChon.idKhoa(),daXong.maTuongQuan());
-            CAC_PHIEN.put(nguoiThucHien.idPhien(),new HoatDongPhienConnection.ActiveSession(nguoiThucHien.idPhien(),1,1,"ADMIN",1,daChon.idKhoa(),true,true,true));
+            CAC_PHIEN.put(nguoiThucHien.idPhien(),new ITraCuuPhienHoatDong.ActiveSession(nguoiThucHien.idPhien(),1,1,"ADMIN",1,daChon.idKhoa(),true,true,true));
             assertTrue(TRUY_CAP.evaluate(new PhanQuyenYeuCau(nguoiThucHien,"EMR",HanhDongQuyen.MO_KHOA_EMR,1,daChon.idKhoa())).duocPhep());
             int luotKham,benhNhan;
             try(var c=SqlConnection.getConnection()){
@@ -373,8 +380,8 @@ class NguoiDungPhanQuyenSqlServerTest {
             var cacDichVu=KhamBenhCompositionRoot.createProduction(CONG_PHIEN);
             var sinhHieu=cacDichVu.recordVitalSigns().handle(new vn.clinicmanagement.application.examination.record.RecordSinhHieuDauHieuCommand(luotKham,72,new BigDecimal("37"),120,80,16,new BigDecimal("60"),new BigDecimal("170"),new BigDecimal("98"),nguoiThucHien));
             assertTrue(sinhHieu.isSuccess(),sinhHieu.getError().map(Object::toString).orElse("success"));
-            var cacLichSu=new vn.clinicmanagement.infrastructure.persistence.patient.TienSuBenhRepository(NGUON_KET_NOI);
-            var luu=new vn.clinicmanagement.application.patienthistory.save.SaveBenhNhanTienSuHandler(cacLichSu,new vn.clinicmanagement.infrastructure.persistence.patient.BenhNhanRepository(NGUON_KET_NOI),TRUY_CAP,GIAO_DICH,KIEM_TOAN);
+            var cacLichSu=new vn.clinicmanagement.infrastructure.persistence.benhnhan.TienSuBenhRepository(NGUON_KET_NOI);
+            var luu=new vn.clinicmanagement.application.patienthistory.save.SaveBenhNhanTienSuHandler(cacLichSu,new vn.clinicmanagement.infrastructure.persistence.benhnhan.BenhNhanRepository(NGUON_KET_NOI),TRUY_CAP,GIAO_DICH,KIEM_TOAN);
             var daLuu=luu.handle(new vn.clinicmanagement.application.patienthistory.save.SaveBenhNhanTienSuCommand(benhNhan,null,null,LoaiTienSu.DI_UNG,"QA admin allergy",nguoiThucHien,auditActor(nguoiThucHien)));
             assertTrue(daLuu.isSuccess(),daLuu.getError().map(Object::toString).orElse("success"));
             var doc=new vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuHandler(cacLichSu,TRUY_CAP,KIEM_TOAN);

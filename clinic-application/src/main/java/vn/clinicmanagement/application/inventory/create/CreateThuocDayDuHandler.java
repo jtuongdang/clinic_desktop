@@ -1,14 +1,17 @@
 package vn.clinicmanagement.application.inventory.create;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.inventory.MatHang;
 import vn.clinicmanagement.domain.inventory.valueobjects.GiaMatHang;
@@ -28,19 +31,19 @@ import java.util.Objects;
 import java.util.Set;
 
 /** Tạo hoặc cập nhật thuốc, metadata, biểu mẫu và audit cùng một giao dịch. Không tạo tồn kho từ số lô nhập trên danh mục. */
-public final class CreateThuocDayDuHandler {
+public final class CreateThuocDayDuHandler extends BoXuLyCoPhanQuyen {
     private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "PHARMACIST");
     private static final Set<String> TIEN = Set.of("giaBHYT", "giaVienPhi", "giaYeuCau", "giaNuocNgoai", "giaMua", "giaBan");
     private static final Set<String> PHAN_TRAM = Set.of("tyLeDungTuyen", "tyLeTraiTuyen", "vatMua", "vatBan");
     private static final Set<String> CAC_CANH_BAO = Set.of("canhBaoHSD", "canhBaoTon", "canhBaoKhaDung", "canhBaoNgay");
 
     private final IKhoRepository tonKhoThanhVien;
-    private final NhaThuocDanhSachReadConnection cacChiTietThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final INhaThuocDanhSachRepository cacChiTietThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
-    public CreateThuocDayDuHandler(IKhoRepository inventory, NhaThuocDanhSachReadConnection details,
-                                   TransactionBoundary transactions, KiemToanWriteConnection audit) {
+    public CreateThuocDayDuHandler(IKhoRepository inventory, INhaThuocDanhSachRepository details,
+                                   ITransactionBoundary transactions, IKiemToanWriteRepository audit) {
         this.tonKhoThanhVien = Objects.requireNonNull(inventory);
         this.cacChiTietThanhVien = Objects.requireNonNull(details);
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions);
@@ -48,7 +51,7 @@ public final class CreateThuocDayDuHandler {
     }
 
     public KetQua<CreateMatHangBienNhan> handle(Map<String, String> input, PhanQuyenNguCanh auth) {
-        if (!HandlerQuyenHoTro.hasAnyRole(auth, DUOC_PHEP_CAC_VAI_TRO)) {
+        if (!duocPhep(auth, "DANH_MUC", HanhDongQuyen.TAO)) {
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền thêm thuốc trong phiên hiện tại.");
         }
         Map<String, String> cacTruong = normalizeFields(input);
@@ -56,15 +59,15 @@ public final class CreateThuocDayDuHandler {
         if (loiKiemTra != null) return KetQua.failure("VALIDATION_ERROR", loiKiemTra);
 
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            if (tonKhoThanhVien.getItemByCode(cacTruong.get("maThuoc")).isPresent()) {
+            if (tonKhoThanhVien.findMatHangTheoMa(cacTruong.get("maThuoc")).isPresent()) {
                 return KetQua.failure("DUPLICATE_CODE", "Mã thuốc đã tồn tại. Vui lòng đổi mã thuốc.");
             }
             MatHang matHang = new MatHang();
             applyDrugFields(matHang, cacTruong, true);
             matHang.setCreatedBy(auth.idNhanVien());
-            tonKhoThanhVien.saveItem(matHang);
-            cacChiTietThanhVien.luuBieuMauThuoc(buildMetadata(matHang, cacTruong), cacTruong, auth.idCoSo(), auth.idNhanVien());
-            HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, auth, null,
+            tonKhoThanhVien.saveMatHang(matHang);
+            cacChiTietThanhVien.saveBieuMauThuoc(buildMetadata(matHang, cacTruong), cacTruong, auth.idCoSo(), auth.idNhanVien());
+            GhiNhatKyKiemToan.appendSuccess(kiemToanThanhVien, auth, null,
                     KiemToanHanhDongMa.INV_ITEM_CREATED, KiemToanTaiNguyenLoai.ITEM, matHang.getId());
             return KetQua.success(new CreateMatHangBienNhan(matHang.getId(), matHang.getMaItem(), matHang.getTenItem()));
         });
@@ -73,7 +76,7 @@ public final class CreateThuocDayDuHandler {
     /** Cập nhật toàn bộ biểu mẫu thuốc và metadata trong cùng một giao dịch. */
     public KetQua<CreateMatHangBienNhan> handleUpdate(int itemId, Map<String, String> input, PhanQuyenNguCanh auth) {
         if (itemId <= 0) return KetQua.failure("VALIDATION_ERROR", "Mã định danh thuốc không hợp lệ.");
-        if (!HandlerQuyenHoTro.hasAnyRole(auth, DUOC_PHEP_CAC_VAI_TRO)) {
+        if (!duocPhep(auth, "DANH_MUC", HanhDongQuyen.SUA)) {
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền sửa thuốc trong phiên hiện tại.");
         }
         Map<String, String> cacTruong = normalizeFields(input);
@@ -81,19 +84,19 @@ public final class CreateThuocDayDuHandler {
         if (loiKiemTra != null) return KetQua.failure("VALIDATION_ERROR", loiKiemTra);
 
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            var existingOpt = tonKhoThanhVien.getItemById(itemId);
+            var existingOpt = tonKhoThanhVien.findMatHangTheoId(itemId);
             if (existingOpt.isEmpty()) return KetQua.failure("NOT_FOUND", "Không tìm thấy thuốc để cập nhật.");
             MatHang matHang = existingOpt.get();
             if(matHang.getLoaiItem()!=LoaiMatHang.THUOC)return KetQua.failure("INVALID_ITEM_TYPE","Mặt hàng này không phải thuốc. Mở cấu hình vật tư / hóa chất để cập nhật.");
             String maMoi = cacTruong.get("maThuoc");
-            if (!maMoi.equalsIgnoreCase(matHang.getMaItem()) && tonKhoThanhVien.getItemByCode(maMoi).isPresent()) {
+            if (!maMoi.equalsIgnoreCase(matHang.getMaItem()) && tonKhoThanhVien.findMatHangTheoMa(maMoi).isPresent()) {
                 return KetQua.failure("DUPLICATE_CODE", "Mã thuốc đã tồn tại. Vui lòng đổi mã thuốc.");
             }
             applyDrugFields(matHang, cacTruong, false);
             matHang.setUpdatedBy(auth.idNhanVien());
-            tonKhoThanhVien.saveItem(matHang);
-            cacChiTietThanhVien.capNhatBieuMauThuoc(matHang.getId(), buildMetadata(matHang, cacTruong), cacTruong, auth.idCoSo(), auth.idNhanVien());
-            HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, auth, null,
+            tonKhoThanhVien.saveMatHang(matHang);
+            cacChiTietThanhVien.updateBieuMauThuoc(matHang.getId(), buildMetadata(matHang, cacTruong), cacTruong, auth.idCoSo(), auth.idNhanVien());
+            GhiNhatKyKiemToan.appendSuccess(kiemToanThanhVien, auth, null,
                     KiemToanHanhDongMa.INV_ITEM_CREATED, KiemToanTaiNguyenLoai.ITEM, matHang.getId());
             return KetQua.success(new CreateMatHangBienNhan(matHang.getId(), matHang.getMaItem(), matHang.getTenItem()));
         });
@@ -165,10 +168,10 @@ public final class CreateThuocDayDuHandler {
         item.setTenItem(fields.get("tenThuoc"));
         item.setLoaiItem(LoaiMatHang.THUOC);
         item.setDonViCoBan(fields.get("donViTinh"));
-        item.capNhatGiaMacDinh(new GiaMatHang(decimal(fields, "giaMua"), decimal(fields, "giaBan")));
+        item.updateGiaMacDinh(new GiaMatHang(decimal(fields, "giaMua"), decimal(fields, "giaBan")));
         BigDecimal toiDaTonKho = resetMaxStock ? new BigDecimal("1000000") : item.getTonToiDa();
-        item.capNhatNguongTonKho(new NguongTonKho(decimal(fields, "canhBaoTon"), toiDaTonKho));
-        item.capNhatThongTinDuocLy(new ThongTinDuocLy(
+        item.updateNguongTonKho(new NguongTonKho(decimal(fields, "canhBaoTon"), toiDaTonKho));
+        item.updateThongTinDuocLy(new ThongTinDuocLy(
                 fields.getOrDefault("tenHoatChat", ""), fields.getOrDefault("hamLuong", ""),
                 fields.getOrDefault("loaiDichVu", ""), fields.getOrDefault("quyCach", ""),
                 fields.getOrDefault("soDangKy", ""), fields.getOrDefault("hangSanXuat", ""),
@@ -176,11 +179,11 @@ public final class CreateThuocDayDuHandler {
         item.setHoatDong(!Boolean.parseBoolean(fields.getOrDefault("khoa", "false")));
     }
 
-    private static NhaThuocDanhSachReadConnection.Thuoc buildMetadata(MatHang item, Map<String, String> fields) {
+    private static INhaThuocDanhSachRepository.Thuoc buildMetadata(MatHang item, Map<String, String> fields) {
         String baoHiem = fields.getOrDefault("nhomBHYT", "");
         Boolean coBaoHiem = "Trong danh mục BHYT".equals(baoHiem) ? Boolean.TRUE
                 : "Ngoài danh mục BHYT".equals(baoHiem) ? Boolean.FALSE : null;
-        return new NhaThuocDanhSachReadConnection.Thuoc(
+        return new INhaThuocDanhSachRepository.Thuoc(
                 item.getId(), item.getVersion(), item.getMaItem(), fields.getOrDefault("maTuongDuong", ""),
                 item.getTenItem(), item.getHoatChat(), item.getHamLuong(), fields.getOrDefault("nongDo", ""),
                 fields.getOrDefault("theTich", ""), item.getDonViCoBan(), fields.getOrDefault("loaiDichVu", ""),

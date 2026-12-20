@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.reception.print.PhieuDangKyKhamDTO;
 import vn.clinicmanagement.application.reception.get.GetPhieuDangKyKhamQuery;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 
 /** Hiển thị công khám đã chốt ở tiếp đón theo đúng lượt và phạm vi của phiên. */
 public final class KhamBenhCongKhamThe extends JPanel {
-    private final QueryHandler<GetPhieuDangKyKhamQuery, PhieuDangKyKhamDTO> truyVanThanhVien;
+    private final IQueryHandler<GetPhieuDangKyKhamQuery, PhieuDangKyKhamDTO> truyVanThanhVien;
     private final Supplier<PhanQuyenNguCanh> hienTaiPhanQuyen;
     private final JLabel lblKhamBenhCongKhamTrangThaiVien2 = new JLabel();
     private final JLabel lblKhamBenhCongKhamPhong = new JLabel();
@@ -29,7 +29,7 @@ public final class KhamBenhCongKhamThe extends JPanel {
     private SwingWorker<KetQua<PhieuDangKyKhamDTO>, Void> tacVuNenThanhVien;
     private long theHeThanhVien;
 
-    public KhamBenhCongKhamThe(QueryHandler<GetPhieuDangKyKhamQuery, PhieuDangKyKhamDTO> query,
+    public KhamBenhCongKhamThe(IQueryHandler<GetPhieuDangKyKhamQuery, PhieuDangKyKhamDTO> query,
                              Supplier<PhanQuyenNguCanh> currentAuthorization) {
         super(new BorderLayout(0, 6));
         this.truyVanThanhVien = Objects.requireNonNull(query);

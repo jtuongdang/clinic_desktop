@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 
+import vn.clinicmanagement.application.examination.handler.HangDoiKhamBenhHandler;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.domain.facility.PhongKham;
 
@@ -12,7 +14,7 @@ import vn.clinicmanagement.application.cls.request.LuuChiDinhDichVuHandler;
 
 import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO.ClinicalOrderData;
 
-import vn.clinicmanagement.infrastructure.persistence.service.DichVuChiDinhDocRepository;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.chidinh.DanhMucDichVuRepository;
 
 import vn.clinicmanagement.desktop.modules.examination.components.menus.DichVuNguCanhMenu;
 
@@ -261,7 +263,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
         this.hienTaiMaBacSi = doctorId;
         this.hienTaiMaCoSo = facilityId;
         if (luotKhamDaDoi) {
-            xoaKhamBenhChiDinhDichVuDaChon();
+            deleteKhamBenhChiDinhDichVuDaChon();
             resetPerformingRooms();
         }
         refreshOrderedServicesForVisit();
@@ -285,7 +287,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
         cmpKhamBenhChiDinhDichVuDangThucHienPhong.setToolTipText("Đang tải phòng thực hiện…");
         cacPhongBoTai = new SwingWorker<>() {
             @Override protected List<PhongKham> doInBackground() {
-                return cacDichVuThanhVien.examQueue().layDanhSachPhongKhamDangHoatDong(context.idCoSo());
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HangDoiKhamBenhHandler(cacDichVuThanhVien.examQueue())).getDanhSachPhongKhamDangHoatDong(context.idCoSo());
             }
 
             @Override protected void done() {
@@ -322,7 +324,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
         }
         if (patient.maLuotKhamThanhVien > 0 && this.hienTaiMaLuotKham != patient.maLuotKhamThanhVien) {
             this.hienTaiMaLuotKham = patient.maLuotKhamThanhVien;
-            xoaKhamBenhChiDinhDichVuDaChon();
+            deleteKhamBenhChiDinhDichVuDaChon();
             resetPerformingRooms();
             refreshOrderedServicesForVisit();
         }
@@ -679,14 +681,14 @@ public class ChiDinhDichVuBieuMau extends JPanel {
         btnKhamBenhChiDinhDichVuXemTrongPhieuChiDinh.setFont(UngDungPhongChu.NHO_DAM);
         btnKhamBenhChiDinhDichVuXemTrongPhieuChiDinh.setBackground(Color.WHITE);
         btnKhamBenhChiDinhDichVuXemTrongPhieuChiDinh.setFocusPainted(false);
-        btnKhamBenhChiDinhDichVuXemTrongPhieuChiDinh.addActionListener(e -> moKhamBenhChiDinhDichVuXemTruocBanIn());
+        btnKhamBenhChiDinhDichVuXemTrongPhieuChiDinh.addActionListener(e -> openKhamBenhChiDinhDichVuXemTruocBanIn());
 
         JButton btnKhamBenhChiDinhDichVuHuyChiDinhDaChon = new JButton("Hủy Chỉ Định Đã Chọn");
         btnKhamBenhChiDinhDichVuHuyChiDinhDaChon.setFont(UngDungPhongChu.NHO_DAM);
         btnKhamBenhChiDinhDichVuHuyChiDinhDaChon.setForeground(new Color(185, 25, 25));
         btnKhamBenhChiDinhDichVuHuyChiDinhDaChon.setBackground(Color.WHITE);
         btnKhamBenhChiDinhDichVuHuyChiDinhDaChon.setFocusPainted(false);
-        btnKhamBenhChiDinhDichVuHuyChiDinhDaChon.addActionListener(e -> huyKhamBenhChiDinhDichVuDaChon());
+        btnKhamBenhChiDinhDichVuHuyChiDinhDaChon.addActionListener(e -> cancelKhamBenhChiDinhDichVuDaChon());
 
         pnlKhamBenhChiDinhDichVuCongCu.add(btnKhamBenhChiDinhDichVuLamMoiPhieu);
         pnlKhamBenhChiDinhDichVuCongCu.add(btnKhamBenhChiDinhDichVuXemTrongPhieuChiDinh);
@@ -814,7 +816,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     }
 
     // Xử lý hủy đang chọn ordered các dịch vụ
-    private void huyKhamBenhChiDinhDichVuDaChon() {
+    private void cancelKhamBenhChiDinhDichVuDaChon() {
         if (tblKhamBenhChiDinhDichVuDaChiDinhDichVu == null) {
             return;
         }
@@ -903,7 +905,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     }
 
     // Mở ordered các dịch vụ in xem trước
-    private void moKhamBenhChiDinhDichVuXemTruocBanIn() {
+    private void openKhamBenhChiDinhDichVuXemTruocBanIn() {
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
         ClinicalOrderData duLieu =
                 PhieuChiDinhCanLamSangXemTruocKhung.fromVisitOrders(
@@ -946,7 +948,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     private void initMasterServices() {
         List<ServiceItem> daTai = new ArrayList<>();
         try {
-            for (var dong : DichVuChiDinhDocRepository.loadCatalog()) {
+            for (var dong : UngDungHandlerFactory.getDanhMucDichVuHandler().getDanhMuc()) {
                 BigDecimal donGia = dong.price();
                 BigDecimal giaBHYT = dong.insurancePrice();
                 String loaiDichVu = dong.type();
@@ -1507,14 +1509,14 @@ public class ChiDinhDichVuBieuMau extends JPanel {
                 // Xử lý khi người dùng nhấn chuột
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    chonVaSuaKhamBenhChiDinhDichVu(phanTu.maThanhVien, lblKhamBenhChiDinhDichVuThongTin);
+                    selectVaSuaKhamBenhChiDinhDichVu(phanTu.maThanhVien, lblKhamBenhChiDinhDichVuThongTin);
                 }
 
                 // Xử lý khi người dùng giữ chuột
                 @Override
                 public void mousePressed(MouseEvent e) {
                     if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
-                        chonVaSuaKhamBenhChiDinhDichVu(phanTu.maThanhVien, lblKhamBenhChiDinhDichVuThongTin);
+                        selectVaSuaKhamBenhChiDinhDichVu(phanTu.maThanhVien, lblKhamBenhChiDinhDichVuThongTin);
                     }
                 }
 
@@ -1522,7 +1524,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
                 @Override
                 public void mouseReleased(MouseEvent e) {
                     if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
-                        chonVaSuaKhamBenhChiDinhDichVu(phanTu.maThanhVien, lblKhamBenhChiDinhDichVuThongTin);
+                        selectVaSuaKhamBenhChiDinhDichVu(phanTu.maThanhVien, lblKhamBenhChiDinhDichVuThongTin);
                     }
                 }
 
@@ -1559,7 +1561,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
         var cacDongChiTiet = daChonCacDichVu.stream()
                 .map(item -> new ChiPhiChiDinhDichVu.Dong(item.giaTriDonGia, item.giaTriBhytGia, item.soLuongThanhVien2))
                 .toList();
-        var cacTong = ChiPhiChiDinhDichVu.tinhTongChiPhiChiDinhDichVu(cacDongChiTiet, hienTaiBenhNhanCoBhyt, tyLeHienTaiBenhNhanBhyt);
+        var cacTong = ChiPhiChiDinhDichVu.calculateTongChiPhiChiDinhDichVu(cacDongChiTiet, hienTaiBenhNhanCoBhyt, tyLeHienTaiBenhNhanBhyt);
         BigDecimal tongChiPhi = cacTong.chiPhi();
         BigDecimal tongBhytDuocChiTra = cacTong.baoHiem();
         BigDecimal benhNhanPhaiTra = cacTong.benhNhan();
@@ -1677,7 +1679,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
                 new LineBorder(new Color(185, 195, 210), 1),
                 new EmptyBorder(4, 10, 4, 10)
         ));
-        btnKhamBenhChiDinhDichVuLuu.addActionListener(e -> luuVaDongKhamBenhChiDinhDichVu(false));
+        btnKhamBenhChiDinhDichVuLuu.addActionListener(e -> saveVaDongKhamBenhChiDinhDichVu(false));
 
         JButton btnKhamBenhChiDinhDichVuLuuTrong = new JButton(" Lưu + In", new SaveAndPrintIcon());
         btnKhamBenhChiDinhDichVuLuuTrong.setFont(UngDungPhongChu.NHO_DAM);
@@ -1689,7 +1691,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
                 new LineBorder(new Color(185, 195, 210), 1),
                 new EmptyBorder(4, 10, 4, 10)
         ));
-        btnKhamBenhChiDinhDichVuLuuTrong.addActionListener(e -> luuVaDongKhamBenhChiDinhDichVu(true));
+        btnKhamBenhChiDinhDichVuLuuTrong.addActionListener(e -> saveVaDongKhamBenhChiDinhDichVu(true));
 
         pnlKhamBenhChiDinhDichVuPhaiHanhDong.add(chkKhamBenhChiDinhDichVuInCLS);
         pnlKhamBenhChiDinhDichVuPhaiHanhDong.add(btnKhamBenhChiDinhDichVuLuu);
@@ -1702,7 +1704,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     }
 
     // Xử lý lưu và đóng
-    private void luuVaDongKhamBenhChiDinhDichVu(boolean printAfterSave) {
+    private void saveVaDongKhamBenhChiDinhDichVu(boolean printAfterSave) {
         if (dangLuuCacChiDinh || cacPhongBoTai != null) return;
         if (cacDichVuThanhVien == null || cacDichVuThanhVien.orderService() == null || hienTaiMaLuotKham <= 0) {
             JOptionPane.showMessageDialog(this, "Chưa có lượt khám hoặc dịch vụ lưu hợp lệ.",
@@ -1736,7 +1738,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
                                 item.soLuongThanhVien2, item.giaTriDonGia))
                         .toList();
                 return LuuChiDinhDichVuHandler.save(cacDichVuThanhVien.orderService(), cacDichVuThanhVien.getServicesByVisit(),
-                        DichVuChiDinhDocRepository::lookupServiceIdByCode, daLuuMaLuotKham, daLuuMaBacSi,
+                        UngDungHandlerFactory.getDanhMucDichVuHandler()::findIdDichVuTheoMa, daLuuMaLuotKham, daLuuMaBacSi,
                         nguCanh, bacSiCacGhiChu, phong, cacChiDinh);
             }
 
@@ -1755,7 +1757,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
                         return;
                     }
                     SaveOrdersOutcome ketQua3 = ketQua2.getValue().orElseThrow();
-                    xoaKhamBenhChiDinhDichVuDaChon();
+                    deleteKhamBenhChiDinhDichVuDaChon();
                     if (ketQua3.cacChiDinhDaTaiLai() != null) {
                         applyOrderedVisitServices(ketQua3.cacChiDinhDaTaiLai());
                     } else {
@@ -1846,7 +1848,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     }
 
     // Xóa trắng đang chọn các dịch vụ
-    private void xoaKhamBenhChiDinhDichVuDaChon() {
+    private void deleteKhamBenhChiDinhDichVuDaChon() {
         for (ServiceItem phanTu : tatCaCacDichVu) {
             phanTu.laDaChonThanhVien = false;
             phanTu.soLuongThanhVien2 = 0;
@@ -1862,7 +1864,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
 
     // Tính toán payable đơn vị tính đơn giá
     private BigDecimal calculatePayableUnitPrice(ServiceItem item) {
-        return ChiPhiChiDinhDichVu.tinhTienBenhNhanMoiDonViDichVu(
+        return ChiPhiChiDinhDichVu.calculateTienBenhNhanMoiDonViDichVu(
                 item.giaTriDonGia, item.giaTriBhytGia, hienTaiBenhNhanCoBhyt, tyLeHienTaiBenhNhanBhyt);
     }
 
@@ -1987,7 +1989,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     }
 
     // Chọn và sửa dịch vụ
-    public void chonVaSuaKhamBenhChiDinhDichVu(String code, JComponent cmpKhamBenhChiDinhDichVuAnchor) {
+    public void selectVaSuaKhamBenhChiDinhDichVu(String code, JComponent cmpKhamBenhChiDinhDichVuAnchor) {
         this.maHoatDongDaChonDichVu = code;
 
         // Cuộn tới dòng dịch vụ nếu đang hiển thị trên bảng

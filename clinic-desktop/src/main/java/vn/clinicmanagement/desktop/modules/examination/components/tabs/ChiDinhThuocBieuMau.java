@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.examination.components.tabs;
 
+import vn.clinicmanagement.application.examination.handler.HangDoiKhamBenhHandler;
+import vn.clinicmanagement.application.inventory.handler.DanhMucKhoHandler;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocBienNhan;
@@ -11,7 +13,7 @@ import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.examination.components.common.PhieuChiDinhDangKeKhung;
 import vn.clinicmanagement.desktop.modules.examination.components.common.ChiDinhKhamBenhBieuTuong;
 import vn.clinicmanagement.desktop.modules.examination.components.common.KhamBenhThanhPhanGiaoDien;
-import vn.clinicmanagement.desktop.modules.examination.components.common.ChonChanDoanIcdHoTro;
+import vn.clinicmanagement.desktop.modules.examination.components.common.BoChonChanDoanIcd;
 import vn.clinicmanagement.desktop.modules.examination.components.common.ChiDinhThongTinBenhNhanKhung;
 import vn.clinicmanagement.desktop.modules.print.khambenh.donthuoc.DonThuocInHopThoai;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
@@ -39,7 +41,7 @@ import java.util.Locale;
 
 /**
  * Giao diện màn hình: "ĐHC - Chỉ Định Thuốc"
- * Tải danh mục thuốc & tồn kho thật từ CSDL, hỗ trợ autocomplete (`DonThuocGoiYHoTro`)
+ * Tải danh mục thuốc & tồn kho thật từ CSDL, hỗ trợ autocomplete (`GoiYDonThuoc`)
  * và lưu đơn thuốc nháp qua `DonThuocDangKeMoHinh`.
  */
 public class ChiDinhThuocBieuMau extends JPanel {
@@ -152,7 +154,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
     private JComboBox<String> cmpKhamBenhChiDinhThuocPhieuNgay;
     private JComboBox<String> cmpKhamBenhChiDinhThuocICDMa;
     private JComboBox<String> cmpKhamBenhChiDinhThuocICDTen;
-    private ChonChanDoanIcdHoTro icdBoChon;
+    private BoChonChanDoanIcd icdBoChon;
     private JTextField txtKhamBenhChiDinhThuocPhieuBacSi;
     private JTextField txtKhamBenhChiDinhThuocBacSiAdvice;
 
@@ -171,7 +173,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
     private JButton btnKhamBenhChiDinhThuocDongY;
     private JPanel pnlKhamBenhChiDinhThuocChiDinhTrangThai;
     private JLabel lblKhamBenhChiDinhThuocPhieuStar;
-    private DonThuocGoiYHoTro goiYTuDongHoTro;
+    private GoiYDonThuoc goiYTuDongHoTro;
 
     private JLabel lblKhamBenhChiDinhThuocGiaTriTienDon;
     private JLabel lblKhamBenhChiDinhThuocGiaTriTongChiPhi;
@@ -213,7 +215,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
         this.hienTaiMaLuotKham = visitId;
         this.hienTaiMaBacSi = doctorId;
         this.hienTaiMaCoSo = facilityId > 0 ? facilityId : 1;
-        if (luotKhamDaDoi) xoaKhamBenhChiDinhThuocDonNhap();
+        if (luotKhamDaDoi) deleteKhamBenhChiDinhThuocDonNhap();
     }
 
     // Gán bệnh nhân ngữ cảnh
@@ -222,7 +224,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
         if (patient == null) return;
         if (patient.maLuotKhamThanhVien > 0 && this.hienTaiMaLuotKham != patient.maLuotKhamThanhVien) {
             this.hienTaiMaLuotKham = patient.maLuotKhamThanhVien;
-            xoaKhamBenhChiDinhThuocDonNhap();
+            deleteKhamBenhChiDinhThuocDonNhap();
         }
         if (cmpKhamBenhChiDinhThuocBenhNhanBangThongBao != null) cmpKhamBenhChiDinhThuocBenhNhanBangThongBao.bindPatient(patient);
         if (cmpKhamBenhChiDinhThuocPhieuNgay != null) {
@@ -243,7 +245,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
         List<MedicineSearchItem> daTai = new ArrayList<>();
         if (cacDichVuThanhVien != null && cacDichVuThanhVien.inventoryRepository() != null) {
             try {
-                for (MatHang matHang : cacDichVuThanhVien.inventoryRepository().searchItems("", true)) {
+                for (MatHang matHang : vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhMucKhoHandler(cacDichVuThanhVien.inventoryRepository())).findMatHang("", true)) {
                     if (matHang == null) continue;
                     BigDecimal tongTonKho = BigDecimal.ZERO;
                     if (matHang.getTonKhos() != null) {
@@ -264,11 +266,11 @@ public class ChiDinhThuocBieuMau extends JPanel {
             } catch (Exception ignored) {
             }
         }
-        taiKhamBenhChiDinhThuocDanhMucThuoc(daTai);
+        loadKhamBenhChiDinhThuocDanhMucThuoc(daTai);
     }
 
     // Tải thuốc danh mục các mục
-    public void taiKhamBenhChiDinhThuocDanhMucThuoc(List<MedicineSearchItem> items) {
+    public void loadKhamBenhChiDinhThuocDanhMucThuoc(List<MedicineSearchItem> items) {
         tatCaCacThuoc.clear();
         if (items != null) tatCaCacThuoc.addAll(items);
         rebuildCategoryTree();
@@ -331,7 +333,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
         c.gridx = 5; pnlKhamBenhChiDinhThuocKhung.add(cmpKhamBenhChiDinhThuocICDTen, c);
         JButton btnKhamBenhChiDinhThuocDuyetTepICDTen = KhamBenhThanhPhanGiaoDien.createMiniBrowseButton(22, 23);
         c.gridx = 6; pnlKhamBenhChiDinhThuocKhung.add(btnKhamBenhChiDinhThuocDuyetTepICDTen, c);
-        icdBoChon = new ChonChanDoanIcdHoTro(
+        icdBoChon = new BoChonChanDoanIcd(
                 cmpKhamBenhChiDinhThuocICDMa, btnKhamBenhChiDinhThuocDuyetTepICDMa, cmpKhamBenhChiDinhThuocICDTen, btnKhamBenhChiDinhThuocDuyetTepICDTen,
                 this::fetchIcdCatalogFromServices, this);
 
@@ -478,7 +480,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
 
         JButton btnKhamBenhChiDinhThuocDuyetTepThuoc = KhamBenhThanhPhanGiaoDien.createMiniBrowseButton(22, 23);
         pnlKhamBenhChiDinhThuocNoiDungPhai.add(buildEntryPanel(btnKhamBenhChiDinhThuocDuyetTepThuoc), BorderLayout.NORTH);
-        goiYTuDongHoTro = new DonThuocGoiYHoTro(txtKhamBenhChiDinhThuocThuocTen, btnKhamBenhChiDinhThuocDuyetTepThuoc, tatCaCacThuoc, this::chonKhamBenhChiDinhThuocMatHang);
+        goiYTuDongHoTro = new GoiYDonThuoc(txtKhamBenhChiDinhThuocThuocTen, btnKhamBenhChiDinhThuocDuyetTepThuoc, tatCaCacThuoc, this::selectKhamBenhChiDinhThuocMatHang);
 
         String[] cols = {"Tên Thuốc", "Đơn Vị", "Quy Cách", "Tồn kho", "Giá Bán BV", "Đối Tượng"};
         moHinhBang = new DefaultTableModel(cols, 0) {
@@ -495,7 +497,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
             @Override
             public void mouseClicked(MouseEvent e) {
                 int r = tblKhamBenhChiDinhThuocThuoc.getSelectedRow();
-                if (r >= 0 && r < cacThuocDaLoc.size()) chonKhamBenhChiDinhThuocMatHang(cacThuocDaLoc.get(r));
+                if (r >= 0 && r < cacThuocDaLoc.size()) selectKhamBenhChiDinhThuocMatHang(cacThuocDaLoc.get(r));
             }
         });
 
@@ -632,7 +634,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
         btnKhamBenhChiDinhThuocDongY.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnKhamBenhChiDinhThuocDongY.setPreferredSize(new Dimension(115, 24));
         btnKhamBenhChiDinhThuocDongY.setBorder(BorderFactory.createCompoundBorder(new LineBorder(new Color(205, 212, 222), 1), new EmptyBorder(1, 4, 1, 4)));
-        btnKhamBenhChiDinhThuocDongY.addActionListener(e -> xacNhanKhamBenhChiDinhThuoc());
+        btnKhamBenhChiDinhThuocDongY.addActionListener(e -> confirmKhamBenhChiDinhThuoc());
 
         pnlKhamBenhChiDinhThuocNutDongY.add(btnKhamBenhChiDinhThuocDongY);
         c.gridwidth = 3; c.gridx = 7; pnlKhamBenhChiDinhThuocBanGhi.add(pnlKhamBenhChiDinhThuocNutDongY, c);
@@ -640,7 +642,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
     }
 
     // Chọn thuốc mục
-    private void chonKhamBenhChiDinhThuocMatHang(MedicineSearchItem item) {
+    private void selectKhamBenhChiDinhThuocMatHang(MedicineSearchItem item) {
         if (item == null) return;
         this.daChonThuocPhanTu = item;
         goiYTuDongHoTro.setDrugTextProgrammatically(item.tenThanhVien);
@@ -676,7 +678,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
     }
 
     // Xử lý sự kiện xác nhận thuốc chỉ định
-    private void xacNhanKhamBenhChiDinhThuoc() {
+    private void confirmKhamBenhChiDinhThuoc() {
         String ten = txtKhamBenhChiDinhThuocThuocTen.getText().trim();
         if (ten.isEmpty()) return;
         MedicineSearchItem matched = daChonThuocPhanTu;
@@ -756,12 +758,12 @@ public class ChiDinhThuocBieuMau extends JPanel {
     // Hiển thị đang chọn thuốc minh họa trạng thái
     public void showSelectedMedicineDemoState(String code) {
         for (MedicineSearchItem phanTu : tatCaCacThuoc) {
-            if (phanTu.maThanhVien.equals(code)) { chonKhamBenhChiDinhThuocMatHang(phanTu); break; }
+            if (phanTu.maThanhVien.equals(code)) { selectKhamBenhChiDinhThuocMatHang(phanTu); break; }
         }
     }
 
     // Hiển thị prescribed sau khi ok minh họa trạng thái
-    public void showPrescribedAfterOkDemoState() { xacNhanKhamBenhChiDinhThuoc(); }
+    public void showPrescribedAfterOkDemoState() { confirmKhamBenhChiDinhThuoc(); }
     // Lấy suggest bật lên
     public JPopupMenu getSuggestPopup() { return goiYTuDongHoTro.getSuggestPopup(); }
 
@@ -804,13 +806,13 @@ public class ChiDinhThuocBieuMau extends JPanel {
         pnlKhamBenhChiDinhThuocPhaiNut.setOpaque(false);
         JButton btnKhamBenhChiDinhThuocTrong = KhamBenhThanhPhanGiaoDien.createFooterButton(" In (Ctrl + P) ▾",
                 new ChiDinhKhamBenhBieuTuong.SuppliesToolbarIcon("print"), 140, null);
-        btnKhamBenhChiDinhThuocTrong.addActionListener(e -> moKhamBenhChiDinhThuocXemTruocBanIn());
+        btnKhamBenhChiDinhThuocTrong.addActionListener(e -> openKhamBenhChiDinhThuocXemTruocBanIn());
         JButton btnKhamBenhChiDinhThuocLuu = KhamBenhThanhPhanGiaoDien.createFooterButton(" Lưu (Ctrl + S)",
                 new ChiDinhKhamBenhBieuTuong.FloppyDiskIcon(new Color(125, 45, 135)), 135, null);
-        btnKhamBenhChiDinhThuocLuu.addActionListener(e -> luuKhamBenhChiDinhThuocDonThuoc(false));
+        btnKhamBenhChiDinhThuocLuu.addActionListener(e -> saveKhamBenhChiDinhThuocDonThuoc(false));
         JButton btnKhamBenhChiDinhThuocLuuDong = KhamBenhThanhPhanGiaoDien.createFooterButton(" Lưu + Đóng",
                 new ChiDinhKhamBenhBieuTuong.FloppyDiskIcon(new Color(40, 145, 75)), 125, null);
-        btnKhamBenhChiDinhThuocLuuDong.addActionListener(e -> luuKhamBenhChiDinhThuocDonThuoc(true));
+        btnKhamBenhChiDinhThuocLuuDong.addActionListener(e -> saveKhamBenhChiDinhThuocDonThuoc(true));
         JButton btnKhamBenhChiDinhThuocDong = KhamBenhThanhPhanGiaoDien.createFooterButton(" Đóng",
                 new ChiDinhKhamBenhBieuTuong.CloseCrossIcon(), 86, new Color(175, 30, 30));
         btnKhamBenhChiDinhThuocDong.addActionListener(e -> closeWithoutSaving());
@@ -833,12 +835,12 @@ public class ChiDinhThuocBieuMau extends JPanel {
                     "Xác Nhận Đóng", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (ketQua != JOptionPane.YES_OPTION) return;
         }
-        xoaKhamBenhChiDinhThuocDonNhap();
+        deleteKhamBenhChiDinhThuocDonNhap();
         if (batDongHamGoiLai != null) batDongHamGoiLai.run();
     }
 
     // Xử lý lưu đơn thuốc
-    private void luuKhamBenhChiDinhThuocDonThuoc(boolean andClose) {
+    private void saveKhamBenhChiDinhThuocDonThuoc(boolean andClose) {
         if (cacDichVuThanhVien == null || cacDichVuThanhVien.prescribeMedication() == null || hienTaiMaLuotKham <= 0
                 || hienTaiMaBacSi <= 0 || hienTaiMaCoSo <= 0 || KhamBenhPhienNguCanh.current() == null) {
             JOptionPane.showMessageDialog(this,
@@ -846,7 +848,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
                     "Không thể lưu đơn thuốc", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        if (daChonThuocPhanTu != null && !txtKhamBenhChiDinhThuocThuocTen.getText().trim().isEmpty()) xacNhanKhamBenhChiDinhThuoc();
+        if (daChonThuocPhanTu != null && !txtKhamBenhChiDinhThuocThuocTen.getText().trim().isEmpty()) confirmKhamBenhChiDinhThuoc();
         if (moHinhBanNhap.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn thuốc và bấm OK để thêm vào đơn trước khi lưu.",
                     "Đơn thuốc trống", JOptionPane.WARNING_MESSAGE);
@@ -874,7 +876,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
                     if (res != null && res.isSuccess()) {
                         PrescribeThuocBienNhan phieuThu = res.getValue().orElse(null);
                         String ma = phieuThu != null ? "DT-" + phieuThu.idDonThuoc() : "DT-SUCCESS";
-                        xoaKhamBenhChiDinhThuocDonNhap();
+                        deleteKhamBenhChiDinhThuocDonNhap();
                         JOptionPane.showMessageDialog(ChiDinhThuocBieuMau.this,
                                 "Đã lưu đơn thuốc vào CSDL thành công!\n▶ Mã đơn: " + ma,
                                 "Kê Đơn Thuốc Thành Công", JOptionPane.INFORMATION_MESSAGE);
@@ -951,7 +953,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
     }
 
     // Xóa trắng nháp đơn thuốc
-    private void xoaKhamBenhChiDinhThuocDonNhap() {
+    private void deleteKhamBenhChiDinhThuocDonNhap() {
         moHinhBanNhap.clear();
         syncDraftUi();
         resetDrugEntryFields();
@@ -977,7 +979,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
     }
 
     // Mở nháp in xem trước
-    private void moKhamBenhChiDinhThuocXemTruocBanIn() {
+    private void openKhamBenhChiDinhThuocXemTruocBanIn() {
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
         String bacSi = txtKhamBenhChiDinhThuocPhieuBacSi != null ? txtKhamBenhChiDinhThuocPhieuBacSi.getText().trim() : defaultDoctorLabel();
         String diag = icdBoChon != null ? icdBoChon.getDiagnosisDisplay() : "";
@@ -988,7 +990,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
     private List<vn.clinicmanagement.domain.examination.ICD> fetchIcdCatalogFromServices() {
         if (cacDichVuThanhVien == null || cacDichVuThanhVien.examQueue() == null) return List.of();
         try {
-            return cacDichVuThanhVien.examQueue().timDanhMucChanDoanIcd("");
+            return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HangDoiKhamBenhHandler(cacDichVuThanhVien.examQueue())).findDanhMucChanDoanIcd("");
         } catch (Exception ignored) {
             return List.of();
         }
@@ -997,12 +999,12 @@ public class ChiDinhThuocBieuMau extends JPanel {
     // Tải mã bệnh ICD danh mục
     private void loadIcdCatalog() {
         if (icdBoChon != null) {
-            icdBoChon.taiKhamBenhChonChanDoanDanhMucIcd(fetchIcdCatalogFromServices());
+            icdBoChon.loadKhamBenhChonChanDoanDanhMucIcd(fetchIcdCatalogFromServices());
         }
     }
 
     // Lấy mã bệnh ICD selector
-    public ChonChanDoanIcdHoTro getIcdSelector() {
+    public BoChonChanDoanIcd getIcdSelector() {
         return icdBoChon;
     }
 

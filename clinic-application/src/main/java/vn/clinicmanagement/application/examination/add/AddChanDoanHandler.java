@@ -1,17 +1,19 @@
 package vn.clinicmanagement.application.examination.add;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.ChanDoan;
 import vn.clinicmanagement.domain.examination.LuotKham;
@@ -25,16 +27,16 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class AddChanDoanHandler implements CommandHandler<AddChanDoanCommand, AddChanDoanBienNhan> {
+public final class AddChanDoanHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<AddChanDoanCommand, AddChanDoanBienNhan> {
     private static final Set<String> CHAN_DOAN_CAC_LOAI = Set.of("SO_BO", "XAC_DINH", "KEM_THEO", "BIEN_CHUNG");
 
     private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
     public AddChanDoanHandler(ILuotKhamRepository visitRepository,
-                               TransactionBoundary transactions,
-                               KiemToanWriteConnection audit) {
+                               ITransactionBoundary transactions,
+                               IKiemToanWriteRepository audit) {
         this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
         this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
@@ -56,23 +58,22 @@ public final class AddChanDoanHandler implements CommandHandler<AddChanDoanComma
         }
 
         PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
-        if (nguCanh == null || !nguCanh.isValid()
-                || !("DOCTOR".equals(nguCanh.maVaiTro()) || "ADMIN".equals(nguCanh.maVaiTro()))) {
+        if (!phamViDuLieu(nguCanh, "BENH_AN_DIEN_TU", HanhDongQuyen.TAO).isPresent()) {
             return deny(nguCanh, command.nguCanhTacNhanKiemToan());
         }
 
         String loaiCuoiChanDoan = loaiChanDoan2;
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.getById(command.idLuotKham());
+            Optional<LuotKham> ketQuaLuotKham = luotKhamKhoLuuTruThanhVien2.findTheoId(command.idLuotKham());
             if (ketQuaLuotKham.isEmpty()) {
                 return KetQua.failure("NOT_FOUND", "Không tìm thấy lượt khám.");
             }
 
             LuotKham luotKham = ketQuaLuotKham.get();
-            if (!HandlerQuyenHoTro.isVisitInScope(nguCanh, luotKham)) {
+            if (!isVisitInScope(nguCanh, luotKham, "BENH_AN_DIEN_TU", HanhDongQuyen.TAO)) {
                 return deny(nguCanh, command.nguCanhTacNhanKiemToan());
             }
-            if ("DOCTOR".equals(nguCanh.maVaiTro())
+            if (!duocPhep(nguCanh, "BENH_AN_DIEN_TU", HanhDongQuyen.THAO_TAC_LUOT_TOAN_KHOA)
                     && luotKham.getMaBacSi() != null && luotKham.getMaBacSi() != command.idBacSi()) {
                 return KetQua.failure("DOCTOR_MISMATCH", "Chỉ bác sĩ phụ trách mới có quyền thêm chẩn đoán.");
             }
@@ -129,7 +130,7 @@ public final class AddChanDoanHandler implements CommandHandler<AddChanDoanComma
             }
             luotKham.getChanDoans().add(chanDoan);
 
-            luotKhamKhoLuuTruThanhVien2.update(luotKham);
+            luotKhamKhoLuuTruThanhVien2.capNhat(luotKham);
             appendSuccessAudit(command.nguCanhTacNhanKiemToan(), nguCanh, luotKham.getId());
             return KetQua.success(new AddChanDoanBienNhan(
                     luotKham.getId(), chanDoan.getChanDoanText(), chanDoan.isLaChinh(),
@@ -138,12 +139,12 @@ public final class AddChanDoanHandler implements CommandHandler<AddChanDoanComma
     }
 
     private KetQua<AddChanDoanBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        return HandlerQuyenHoTro.deny(kiemToanThanhVien, context, actor,
+        return KiemTraQuyen.deny(kiemToanThanhVien, context, actor,
                 "AUTHORIZATION_DENIED", "Không được phép thêm chẩn đoán trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, int visitId) {
-        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, context, actor,
+        GhiNhatKyKiemToan.appendSuccess(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.EMR_UPDATED, KiemToanTaiNguyenLoai.VISIT, visitId);
     }
 }

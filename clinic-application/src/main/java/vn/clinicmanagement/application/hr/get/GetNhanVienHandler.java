@@ -2,13 +2,13 @@ package vn.clinicmanagement.application.hr.get;
 
 import vn.clinicmanagement.application.hr.dto.NhanVienTongHopDTO;
 
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 
 import java.util.List;
 
-public final class GetNhanVienHandler implements QueryHandler<GetNhanVienQuery, List<NhanVienTongHopDTO>> {
+public final class GetNhanVienHandler implements IQueryHandler<GetNhanVienQuery, List<NhanVienTongHopDTO>> {
 
     private final INhanVienRepository cacNhanVienThanhVien;
 

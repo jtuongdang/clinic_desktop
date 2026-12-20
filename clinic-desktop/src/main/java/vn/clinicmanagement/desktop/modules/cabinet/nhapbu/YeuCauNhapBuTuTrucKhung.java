@@ -1,11 +1,12 @@
 package vn.clinicmanagement.desktop.modules.cabinet.nhapbu;
 
+import vn.clinicmanagement.application.cabinet.handler.TuTrucVatTuHandler;
 import vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuManHinh;
 
 import vn.clinicmanagement.application.cabinet.DeXuatNhapBuTuTruc;
 
-import vn.clinicmanagement.application.cabinet.TuTrucConnection;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.*;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import javax.swing.*;
@@ -23,7 +24,7 @@ import java.util.List;
 /** Nội dung cửa sổ lập yêu cầu nhập bù tủ trực. */
 final class YeuCauNhapBuTuTrucKhung extends JPanel {
     static final String TIEU_DE = "Lập yêu cầu nhập bù tủ trực";
-    private final TuTrucConnection duLieuThanhVien;
+    private final ITuTrucRepository duLieuThanhVien;
     private final Kho tuTrucThanhVien;
     private final Runnable daLuuThanhVien;
     final JComboBox<Kho> cmpTuTrucYeuCauNhapBuNguon=new JComboBox<>();
@@ -50,7 +51,7 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
     private final UUID khoaThaoTac=UUID.randomUUID();
     private final String phienThanhVien;
 
-    static void moTuTrucVatTuKhungYeuCauNhapBu(Window owner, TuTrucConnection data, Kho cabinet, Runnable saved) {
+    static void openTuTrucVatTuKhungYeuCauNhapBu(Window owner, ITuTrucRepository data, Kho cabinet, Runnable saved) {
         if (GraphicsEnvironment.isHeadless()) return;
         JDialog hopThoai = new JDialog(owner, TIEU_DE + " — " + cabinet.ten(), Dialog.ModalityType.DOCUMENT_MODAL);
         var cmpTuTrucYeuCauNhapBuBieuMau = new YeuCauNhapBuTuTrucKhung(data, cabinet, () -> {
@@ -69,7 +70,7 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
         hopThoai.setVisible(true);
     }
 
-    YeuCauNhapBuTuTrucKhung(TuTrucConnection data,Kho cabinet,Runnable saved){
+    YeuCauNhapBuTuTrucKhung(ITuTrucRepository data,Kho cabinet,Runnable saved){
         super(new BorderLayout(0,3));this.duLieuThanhVien=data;this.tuTrucThanhVien=cabinet;this.daLuuThanhVien=saved;
         var nguCanh=KhamBenhPhienNguCanh.current();phienThanhVien=nguCanh==null?"":nguCanh.idPhien().toString();
         JPanel pnlTuTrucYeuCauNhapBuTruong=new JPanel(new BorderLayout(8,0));pnlTuTrucYeuCauNhapBuTruong.setBorder(BorderFactory.createEmptyBorder(4,6,4,6));
@@ -129,17 +130,17 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
             if (e.getColumn() == 7) updateRequestCount();
         });
         btnTuTrucYeuCauNhapBuLuuYeuCau.setEnabled(false);btnTuTrucYeuCauNhapBuGoiYCoSo.setEnabled(false);btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(false);
-        btnTuTrucYeuCauNhapBuLuuYeuCau.addActionListener(e->guiTuTrucVatTuYeuCauNhapBu());btnTuTrucYeuCauNhapBuGoiYCoSo.addActionListener(e->apDungTuTrucVatTuGoiYNhapBu());btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.addActionListener(e->editPar());
-        cmpTuTrucYeuCauNhapBuNguon.addActionListener(e->{if (cmpTuTrucYeuCauNhapBuNguon.isEnabled()) taiTuTrucVatTuLoHangNhapBu();});
+        btnTuTrucYeuCauNhapBuLuuYeuCau.addActionListener(e->sendTuTrucVatTuYeuCauNhapBu());btnTuTrucYeuCauNhapBuGoiYCoSo.addActionListener(e->applyTuTrucVatTuGoiYNhapBu());btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.addActionListener(e->editPar());
+        cmpTuTrucYeuCauNhapBuNguon.addActionListener(e->{if (cmpTuTrucYeuCauNhapBuNguon.isEnabled()) loadTuTrucVatTuLoHangNhapBu();});
         if(nguCanh==null){lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Vui lòng đăng nhập lại.");return;}
         btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(true);
-        TuTrucVatTuManHinh.async(()->data.layDanhSachKhoCapVatTu(nguCanh),warehouses->{if(!active())return;
+        TuTrucVatTuManHinh.async(()->new TuTrucVatTuHandler(data).getDanhSachKhoCapVatTu(nguCanh),warehouses->{if(!active())return;
             cmpTuTrucYeuCauNhapBuNguon.setEnabled(false);
             cmpTuTrucYeuCauNhapBuNguon.setModel(new DefaultComboBoxModel<>(warehouses.toArray(Kho[]::new)));
             warehouses.stream().filter(w -> "KHO_TONG".equals(w.loai())).findFirst().ifPresent(cmpTuTrucYeuCauNhapBuNguon::setSelectedItem);
             cmpTuTrucYeuCauNhapBuNguon.setEnabled(true);
             if(warehouses.isEmpty())lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Chưa có kho cấp đang hoạt động trong cơ sở.");
-            else taiTuTrucVatTuLoHangNhapBu();
+            else loadTuTrucVatTuLoHangNhapBu();
         },error->{if(active())lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Không tải được danh sách kho cấp. Đóng và mở lại Nhập bù để thử lại.");});
     }
     // Xử lý đang hoạt động
@@ -147,21 +148,21 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
     // Đóng cửa sổ và giải phóng tài nguyên
     void dispose(){daGiaiPhong=true;++theHeThanhVien;}
     // Tải batches
-    private void taiTuTrucVatTuLoHangNhapBu(){
+    private void loadTuTrucVatTuLoHangNhapBu(){
         if(!active()||dangLuu)return;var kho2=(Kho)cmpTuTrucYeuCauNhapBuNguon.getSelectedItem();if(kho2==null)return;
         int maXacThuc=++theHeThanhVien;var nguCanh=KhamBenhPhienNguCanh.current();cacLoThanhVien=List.of();moHinhThanhVien.setRowCount(0);btnTuTrucYeuCauNhapBuLuuYeuCau.setEnabled(false);
         updateRequestCount();
         dinhMucTheoMatHang = Map.of(); tuTrucTonKhoTheoPhanTu = Map.of(); nhuCauTheoPhanTu = Map.of();
         btnTuTrucYeuCauNhapBuGoiYCoSo.setEnabled(false);
         lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Đang tải tồn kho cấp…");
-        TuTrucVatTuManHinh.async(()->duLieuThanhVien.layDanhSachLoTonKho(nguCanh,kho2.id()),stock->{if(!active()||maXacThuc!=theHeThanhVien)return;
+        TuTrucVatTuManHinh.async(()->new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachLoTonKho(nguCanh,kho2.id()),stock->{if(!active()||maXacThuc!=theHeThanhVien)return;
             LocalDate homNay = LocalDate.now();
             cacLoThanhVien=stock.stream().filter(b -> b.phanLoaiNhapBu() != null
                     && b.hanSuDung() != null && !b.hanSuDung().isBefore(homNay)).toList();
             for(var b:cacLoThanhVien)moHinhThanhVien.addRow(new Object[]{b.ma(),b.ten(),b.donVi(),b.lo(),b.hanSuDung(),b.soLuong(),BigDecimal.ZERO,BigDecimal.ZERO});
             btnTuTrucYeuCauNhapBuLuuYeuCau.setEnabled(!cacLoThanhVien.isEmpty());btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(true);
             lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText(cacLoThanhVien.isEmpty()?"Kho cấp chưa có hóa chất hoặc vật tư còn hạn.":"Nhập số lượng yêu cầu cho vật tư cần bù.");
-            taiTuTrucVatTuDuLieuParNhapBu(maXacThuc,nguCanh);
+            loadTuTrucVatTuDuLieuParNhapBu(maXacThuc,nguCanh);
         },error->{if(active()&&maXacThuc==theHeThanhVien)lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Không tải được tồn kho cấp. Chọn lại kho để thử lại.");});
     }
 
@@ -187,7 +188,7 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
         btnTuTrucYeuCauNhapBuLuuYeuCau.setText(soLuong == 0 ? "Lưu yêu cầu" : "Lưu yêu cầu (" + soLuong + ")");
     }
     // Gửi
-    private void guiTuTrucVatTuYeuCauNhapBu(){
+    private void sendTuTrucVatTuYeuCauNhapBu(){
         if(!active()||dangLuu)return;
         if(tblTuTrucYeuCauNhapBu.isEditing()&&!tblTuTrucYeuCauNhapBu.getCellEditor().stopCellEditing())return;
         Map<Integer,BigDecimal> daYeuCauTheoPhanTu=new LinkedHashMap<>();
@@ -210,15 +211,15 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
         dangLuu=true;btnTuTrucYeuCauNhapBuLuuYeuCau.setEnabled(false);cmpTuTrucYeuCauNhapBuNguon.setEnabled(false);txtTuTrucYeuCauNhapBuGhiChu.setEnabled(false);tblTuTrucYeuCauNhapBu.setEnabled(false);
         btnTuTrucYeuCauNhapBuDong.setEnabled(false); btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(false); btnTuTrucYeuCauNhapBuGoiYCoSo.setEnabled(false);
         lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Đang lưu yêu cầu…");
-        TuTrucVatTuManHinh.async(()->duLieuThanhVien.taoYeuCauNhapBuTuTruc(yeuCau),result->{if(!active())return;
+        TuTrucVatTuManHinh.async(()->new TuTrucVatTuHandler(duLieuThanhVien).createYeuCauNhapBuTuTruc(yeuCau),result->{if(!active())return;
             if(result.isSuccess()){daLuuThanhVien.run();return;}
-            moKhoaTuTrucVatTuYeuCauNhapBu();lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText(result.getError().map(e->e.thongDiep()).orElse("Không lưu được yêu cầu."));
-        },error->{if(active()){moKhoaTuTrucVatTuYeuCauNhapBu();lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Chưa xác nhận được kết quả lưu. Kiểm tra lại danh sách phiếu trước khi lập tiếp.");}});
+            openKhoaTuTrucVatTuYeuCauNhapBu();lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText(result.getError().map(e->e.thongDiep()).orElse("Không lưu được yêu cầu."));
+        },error->{if(active()){openKhoaTuTrucVatTuYeuCauNhapBu();lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Chưa xác nhận được kết quả lưu. Kiểm tra lại danh sách phiếu trước khi lập tiếp.");}});
     }
     private record ParData(List<DinhMucTuTruc> par,List<Lo> stock,List<NhuCauBu> demands){}
     // Tải định mức tủ trực dữ liệu
-    private void taiTuTrucVatTuDuLieuParNhapBu(int token,vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh context){
-        TuTrucVatTuManHinh.async(()->new ParData(duLieuThanhVien.layDanhSachDinhMucTuTruc(context,tuTrucThanhVien.id()),duLieuThanhVien.layDanhSachLoTonKho(context,tuTrucThanhVien.id()),duLieuThanhVien.layDanhSachNhuCauNhapBuKhaDung(context,tuTrucThanhVien.id())),result->{
+    private void loadTuTrucVatTuDuLieuParNhapBu(int token,vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh context){
+        TuTrucVatTuManHinh.async(()->new ParData(new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachDinhMucTuTruc(context,tuTrucThanhVien.id()),new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachLoTonKho(context,tuTrucThanhVien.id()),new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachNhuCauNhapBuKhaDung(context,tuTrucThanhVien.id())),result->{
             if(!active()||token!=theHeThanhVien)return;
             Map<Integer,DinhMucTuTruc> dinhMucTheoVatTu=new HashMap<>();result.par().forEach(p->dinhMucTheoVatTu.put(p.idMatHang(),p));dinhMucTheoMatHang=Map.copyOf(dinhMucTheoVatTu);
             Map<Integer,List<NhuCauBu>> cacNhuCau=new HashMap<>();result.demands().forEach(d->cacNhuCau.computeIfAbsent(d.idMatHang(),ignored->new ArrayList<>()).add(d));nhuCauTheoPhanTu=Map.copyOf(cacNhuCau);
@@ -228,7 +229,7 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
         },error->{if(active()&&token==theHeThanhVien){dinhMucTheoMatHang=Map.of();tuTrucTonKhoTheoPhanTu=Map.of();btnTuTrucYeuCauNhapBuGoiYCoSo.setEnabled(false);}});
     }
     // Áp dụng suggestions
-    private void apDungTuTrucVatTuGoiYNhapBu(){
+    private void applyTuTrucVatTuGoiYNhapBu(){
         if(!active()||dangLuu||tblTuTrucYeuCauNhapBu.getRowCount()==0)return;
         var cacSoLuong = DeXuatNhapBuTuTruc.suggest(dinhMucTheoMatHang, tuTrucTonKhoTheoPhanTu, cacLoThanhVien);
         for (int dong = 0; dong < tblTuTrucYeuCauNhapBu.getRowCount(); dong++) {
@@ -241,16 +242,16 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
     private void editPar(){
         if(!active())return;var nguCanh=KhamBenhPhienNguCanh.current();if(nguCanh==null)return;
         btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(false);lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Đang tải danh mục vật tư…");
-        TuTrucVatTuManHinh.async(()->duLieuThanhVien.layDanhSachVatTuDangHoatDong(nguCanh),items->{
+        TuTrucVatTuManHinh.async(()->new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachVatTuDangHoatDong(nguCanh),items->{
             if(!active())return;btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(!dangLuu);
             if (!dangLuu) {
                 lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Cấu hình cơ số tủ trực.");
-                moTuTrucVatTuChinhSuaMucPar(items.stream().filter(i -> i.phanLoaiNhapBu() != null).toList(),nguCanh);
+                openTuTrucVatTuChinhSuaMucPar(items.stream().filter(i -> i.phanLoaiNhapBu() != null).toList(),nguCanh);
             }
         },error->{if(active()){btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(true);lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Không tải được danh mục vật tư.");}});
     }
     // Hiển thị định mức tủ trực bộ sửa ô
-    private void moTuTrucVatTuChinhSuaMucPar(List<Lo> items,vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh context){
+    private void openTuTrucVatTuChinhSuaMucPar(List<Lo> items,vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh context){
         if(items.isEmpty()){lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Chưa có vật tư hoạt động trong danh mục.");return;}
         DefaultTableModel moHinhBangDinhMuc=new DefaultTableModel(new String[]{"Mã vật tư","Tên vật tư","Đơn vị","Min","Target","Max"},0){
             @Override public boolean isCellEditable(int row,int column){return column>=3;}
@@ -267,15 +268,15 @@ final class YeuCauNhapBuTuTrucKhung extends JPanel {
             cacLenh.add(new LuuDinhMuc(context,tuTrucThanhVien.id(),maMatHang,min,dich,max,existing==null?0:existing.phienBan()));
         }}catch(NumberFormatException ex){lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Cơ số phải là số hợp lệ, tối đa 4 số lẻ.");return;}
         btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(false);btnTuTrucYeuCauNhapBuGoiYCoSo.setEnabled(false);lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Đang lưu cơ số…");
-        TuTrucVatTuManHinh.async(()->{List<vn.clinicmanagement.application.common.KetQua<DinhMucTuTruc>> daLuu=new ArrayList<>();for(var lenh:cacLenh)daLuu.add(duLieuThanhVien.luuDinhMucTuTruc(lenh));return daLuu;},saved->{
+        TuTrucVatTuManHinh.async(()->{List<vn.clinicmanagement.application.common.KetQua<DinhMucTuTruc>> daLuu=new ArrayList<>();for(var lenh:cacLenh)daLuu.add(new TuTrucVatTuHandler(duLieuThanhVien).saveDinhMucTuTruc(lenh));return daLuu;},saved->{
             if(!active())return;btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(true);boolean ok=saved.stream().allMatch(v->v!=null&&v.isSuccess());
-            if(ok){lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Đã lưu cơ số.");taiTuTrucVatTuDuLieuParNhapBu(theHeThanhVien,context);}else{lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Một số cơ số chưa lưu được. Kiểm tra quyền và tải lại trước khi sửa tiếp.");taiTuTrucVatTuDuLieuParNhapBu(theHeThanhVien,context);}
+            if(ok){lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Đã lưu cơ số.");loadTuTrucVatTuDuLieuParNhapBu(theHeThanhVien,context);}else{lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Một số cơ số chưa lưu được. Kiểm tra quyền và tải lại trước khi sửa tiếp.");loadTuTrucVatTuDuLieuParNhapBu(theHeThanhVien,context);}
         },error->{if(active()){btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(true);lblTuTrucYeuCauNhapBuDangTaiKhoCap.setText("Không xác nhận được kết quả lưu cơ số. Tải lại trước khi thử lại.");}});
     }
     // Xử lý decimal
     private static BigDecimal decimal(Object value){BigDecimal d=new BigDecimal(Objects.toString(value,"").trim().replace(',','.'));if(d.signum()<0||d.scale()>4||d.precision()>18)throw new NumberFormatException();return d;}
     // Mở khóa
-    private void moKhoaTuTrucVatTuYeuCauNhapBu(){
+    private void openKhoaTuTrucVatTuYeuCauNhapBu(){
         dangLuu=false;btnTuTrucYeuCauNhapBuLuuYeuCau.setEnabled(true);cmpTuTrucYeuCauNhapBuNguon.setEnabled(true);txtTuTrucYeuCauNhapBuGhiChu.setEnabled(true);tblTuTrucYeuCauNhapBu.setEnabled(true);
         btnTuTrucYeuCauNhapBuDong.setEnabled(true);btnTuTrucYeuCauNhapBuCauHinhNhoNhatDichLonNhat.setEnabled(true);
         btnTuTrucYeuCauNhapBuGoiYCoSo.setEnabled(!dinhMucTheoMatHang.isEmpty() && tblTuTrucYeuCauNhapBu.getRowCount() > 0);

@@ -31,8 +31,8 @@ public class KyLuong extends BaseEntity<Integer> {
         return new KyThangNam(thang, nam, tuNgay, denNgay);
     }
 
-    public void chotKy() { this.daChot = true; }
-    public void moLaiKy() { this.daChot = false; }
+    public void closeKy() { this.daChot = true; }
+    public void reopenKy() { this.daChot = false; }
 
     public List<BangLuong> getBangLuongs() { return bangLuongs; }
     public void setBangLuongs(List<BangLuong> bangLuongs) { this.bangLuongs = bangLuongs; }

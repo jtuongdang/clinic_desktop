@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.inventory.receive.TonKhoBienNhanMatHangDauVao;
 
 import vn.clinicmanagement.application.inventory.receive.ReceiveKhoTonKhoBienNhan;
@@ -12,12 +14,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.inventory.Kho;
 import vn.clinicmanagement.domain.inventory.PhieuNhapKho;
 import vn.clinicmanagement.domain.inventory.TonKho;
@@ -47,13 +49,13 @@ class ReceiveKhoTonKhoHandlerTest {
     private static final UUID MA_LIEN_KET = UUID.fromString("66666666-7777-8888-9999-aaaaaaaaaaaa");
 
     private static final PhanQuyenNguCanh DUOC_SI_NGU_CANH =
-            new PhanQuyenNguCanh(5, 1, "PHARMACIST", 100, 200, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(5, 1, "PHARMACIST", 100, 200, MA_PHIEN);
 
     private static final PhanQuyenNguCanh QUAN_TRI_NGU_CANH =
-            new PhanQuyenNguCanh(1, 2, "ADMIN", 100, 200, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(1, 2, "ADMIN", 100, 200, MA_PHIEN);
 
     private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
-            new PhanQuyenNguCanh(9, 3, "DOCTOR", 100, 200, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(9, 3, "DOCTOR", 100, 200, MA_PHIEN);
 
     @Test
     void testSuccessfulReceiptByPharmacist() {
@@ -370,12 +372,14 @@ class ReceiveKhoTonKhoHandlerTest {
 
         private Fixture() {
             IKhoRepository khoLuuTru = proxy(IKhoRepository.class, (method, args) -> switch (method) {
-                case "getKhoById" -> {
+                case "findKhoTheoId" -> {
                     int id = (int) args[0];
                     if (khoTonTai && id == MA_KHO) {
                         Kho kho = new Kho();
                         kho.setId(MA_KHO);
                         kho.setTenKho("Kho Chinh");
+                        kho.setMaCoSo(100);
+                        kho.setTrangThai(vn.clinicmanagement.domain.common.enums.TrangThaiKho.HOAT_DONG);
                         yield Optional.of(kho);
                     }
                     yield Optional.empty();
@@ -394,16 +398,16 @@ class ReceiveKhoTonKhoHandlerTest {
                 }
                 default -> defaultValue(method);
             });
-            this.boXuLyThanhVien = new ReceiveKhoTonKhoHandler(khoLuuTru, quanLyGiaoDichThanhVien, kiemToanThanhVien);
+            this.boXuLyThanhVien = PhanQuyenTestFixture.gan(new ReceiveKhoTonKhoHandler(khoLuuTru, quanLyGiaoDichThanhVien, kiemToanThanhVien));
         }
     }
 
     private static Object defaultValue(String method) {
         return switch (method) {
-            case "getItemById", "getItemByCode", "getKhoById", "getBatchById",
-                 "getPhieuNhapKhoById", "getPhieuXuatKhoById", "getPurchaseOrderById",
-                 "getStocktakeById" -> Optional.empty();
-            case "searchItems", "getAvailableBatches", "getBatchesByKho" -> List.of();
+            case "findMatHangTheoId", "findMatHangTheoMa", "findKhoTheoId", "findLoTheoId",
+                 "findPhieuNhapKhoTheoId", "findPhieuXuatKhoTheoId", "findYeuCauMuaHangTheoId",
+                 "findPhieuKiemKeTheoId" -> Optional.empty();
+            case "findMatHang", "getDanhSachLoConTon", "getDanhSachLoTheoKho" -> List.of();
             default -> null;
         };
     }
@@ -424,7 +428,7 @@ class ReceiveKhoTonKhoHandlerTest {
         return type.cast(doiTuongDaiDien);
     }
 
-    private static final class SyntheticTransactionBoundary implements TransactionBoundary {
+    private static final class SyntheticTransactionBoundary implements ITransactionBoundary {
         private int cacLanGoiThanhVien = 0;
 
         @Override
@@ -434,24 +438,24 @@ class ReceiveKhoTonKhoHandlerTest {
         }
     }
 
-    private static final class SyntheticAuditWritePort implements KiemToanWriteConnection {
+    private static final class SyntheticAuditWritePort implements IKiemToanWriteRepository {
         private final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
         private final List<HeThongKiemToanNhapLieu> thuocGiaoDichCacBanGhi = new ArrayList<>();
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             thuocGiaoDichCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             docLapCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     }
 }

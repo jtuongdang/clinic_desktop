@@ -1,6 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reception.manhinh;
 
-import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonThongTinRepository;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.TiepDonThongTinRepository;
 
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -52,7 +53,7 @@ public final class DanhSachBenhNhanManHinh extends CoSoManHinhDesktop {
         pnlTiepDonDanhSachBenhNhanHanhDong.setOpaque(false);
         JButton btnTiepDonDanhSachBenhNhanLamMoi = new JButton("Làm Mới");
         btnTiepDonDanhSachBenhNhanLamMoi.setFont(UngDungPhongChu.THAN_DAM);
-        btnTiepDonDanhSachBenhNhanLamMoi.addActionListener(e -> taiTiepDonDanhSachBenhNhan());
+        btnTiepDonDanhSachBenhNhanLamMoi.addActionListener(e -> loadTiepDonDanhSachBenhNhan());
 
         JButton btnTiepDonDanhSachBenhNhanCapNhatLienHe = new JButton("Cập Nhật Liên Hệ");
         btnTiepDonDanhSachBenhNhanCapNhatLienHe.setFont(UngDungPhongChu.THAN);
@@ -135,13 +136,13 @@ public final class DanhSachBenhNhanManHinh extends CoSoManHinhDesktop {
         pnlTiepDonDanhSachBenhNhanChanTrang.add(lblTiepDonDanhSachBenhNhanDangTaiDanhSachBenh, BorderLayout.CENTER);
         add(pnlTiepDonDanhSachBenhNhanChanTrang, BorderLayout.SOUTH);
 
-        taiTiepDonDanhSachBenhNhan();
+        loadTiepDonDanhSachBenhNhan();
     }
 
     // Làm mới dữ liệu hiển thị trên giao diện
     @Override
     public void refreshData() {
-        taiTiepDonDanhSachBenhNhan();
+        loadTiepDonDanhSachBenhNhan();
     }
 
     // Lọc danh sách theo điều kiện đang chọn
@@ -155,13 +156,13 @@ public final class DanhSachBenhNhanManHinh extends CoSoManHinhDesktop {
     }
 
     // Tải danh sách bệnh nhân bất đồng bộ
-    private void taiTiepDonDanhSachBenhNhan() {
+    private void loadTiepDonDanhSachBenhNhan() {
         lblTiepDonDanhSachBenhNhanDangTaiDanhSachBenh.setText("Đang tải danh bạ bệnh nhân...");
         new SwingWorker<List<Object[]>, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<Object[]> doInBackground() throws Exception {
-                return TiepDonThongTinRepository.loadPatients();
+                return UngDungHandlerFactory.getTiepDonThongTinHandler().getDanhSachBenhNhan();
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -204,7 +205,7 @@ public final class DanhSachBenhNhanManHinh extends CoSoManHinhDesktop {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected Void doInBackground() throws Exception {
-                TiepDonThongTinRepository.saveContact(maBenhNhan, txtTiepDonDanhSachBenhNhanSoDienThoai.getText().trim(), txtTiepDonDanhSachBenhNhanAddr.getText().trim(),
+                UngDungHandlerFactory.getTiepDonThongTinHandler().saveThongTinLienHe(maBenhNhan, txtTiepDonDanhSachBenhNhanSoDienThoai.getText().trim(), txtTiepDonDanhSachBenhNhanAddr.getText().trim(),
                         txtTiepDonDanhSachBenhNhanQuanHeTen.getText().trim(), txtTiepDonDanhSachBenhNhanQuanHeSoDienThoai.getText().trim());
                 return null;
             }
@@ -212,7 +213,7 @@ public final class DanhSachBenhNhanManHinh extends CoSoManHinhDesktop {
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
-                taiTiepDonDanhSachBenhNhan();
+                loadTiepDonDanhSachBenhNhan();
             }
         }.execute();
     }

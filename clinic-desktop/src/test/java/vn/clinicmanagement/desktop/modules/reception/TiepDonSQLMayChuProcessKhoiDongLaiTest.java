@@ -16,8 +16,8 @@ import vn.clinicmanagement.domain.common.enums.LoaiBaoHiem;
 import vn.clinicmanagement.domain.patient.BaoHiem;
 import vn.clinicmanagement.domain.patient.BenhNhan;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuDiCuChay;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay;
 
 import java.io.InputStream;
 import java.io.OutputStream;

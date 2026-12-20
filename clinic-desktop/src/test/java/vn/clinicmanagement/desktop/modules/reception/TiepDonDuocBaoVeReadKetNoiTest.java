@@ -25,8 +25,8 @@ class TiepDonDuocBaoVeReadKetNoiTest {
 
         assertFalse(nguon.contains("services.rooms().getActiveRooms()"));
         assertFalse(nguon.contains("services.patients().search("));
-        assertFalse(nguon.contains("services.queue().getQueue("));
-        assertFalse(nguon.contains("services.queue().getRoomSummaries("));
+        assertFalse(nguon.contains("services.queue().layHangDoiTiepDon("));
+        assertFalse(nguon.contains("services.queue().layTongHopPhongKhamTheoNgay("));
         assertTrue(nguon.contains("boXuLyCacPhongThanhVien.handle("));
         assertTrue(nguon.contains("new GetHoatDongTiepDonPhongQuery("));
         assertTrue(nguon.contains("boXuLyHangDoiThanhVien.handle("));

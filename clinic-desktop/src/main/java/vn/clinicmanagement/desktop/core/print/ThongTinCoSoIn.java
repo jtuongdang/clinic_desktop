@@ -1,6 +1,7 @@
 package vn.clinicmanagement.desktop.core.print;
 
-import vn.clinicmanagement.infrastructure.persistence.facility.ThongTinCoSoInRepository;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.coso.ThongTinCoSoInRepository;
 
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 
@@ -69,7 +70,7 @@ public final class ThongTinCoSoIn {
     public static FacilityInfo forFacility(int facilityId) {
         FacilityInfo ghiDe = kiemThuGhiDe;
         if (ghiDe != null) return ghiDe;
-        var duLieu = ThongTinCoSoInRepository.load(facilityId);
+        var duLieu = UngDungHandlerFactory.getThongTinCoSoInHandler().getThongTinCoSoIn(facilityId);
         return resolveFromValues("", duLieu.name(), duLieu.address(), duLieu.phone(), duLieu.parameters());
     }
 
@@ -98,7 +99,7 @@ public final class ThongTinCoSoIn {
 
     // Tải từ phiên làm việc và database
     private static FacilityInfo loadFromSessionAndDatabase(NguoiDungPhien session) {
-        var duLieu = ThongTinCoSoInRepository.load(session.getFacilityId());
+        var duLieu = UngDungHandlerFactory.getThongTinCoSoInHandler().getThongTinCoSoIn(session.getFacilityId());
         return resolveFromValues(
                 session.getDepartmentName(),
                 duLieu.name(),

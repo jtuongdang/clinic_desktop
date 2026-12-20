@@ -1,5 +1,8 @@
 package vn.clinicmanagement.application.billing.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.billing.dto.BenhNhanCongNoDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
@@ -7,11 +10,11 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
@@ -27,14 +30,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class GetBenhNhanCongNoHandler implements QueryHandler<GetBenhNhanCongNoQuery, List<BenhNhanCongNoDTO>> {
+public final class GetBenhNhanCongNoHandler extends BoXuLyCoPhanQuyen implements IQueryHandler<GetBenhNhanCongNoQuery, List<BenhNhanCongNoDTO>> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("CASHIER", "ADMIN", "RECEPTIONIST");
 
     private final IHoaDonRepository hoaDonKhoLuuTruThanhVien2;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
 
-    public GetBenhNhanCongNoHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort) {
+    public GetBenhNhanCongNoHandler(IHoaDonRepository invoiceRepository, IKiemToanWriteRepository auditWritePort) {
         this.hoaDonKhoLuuTruThanhVien2 = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
     }
@@ -47,8 +49,9 @@ public final class GetBenhNhanCongNoHandler implements QueryHandler<GetBenhNhanC
 
         // 1. Phân quyền
         PhanQuyenNguCanh auth = query.nguCanhPhanQuyen();
-        if (auth == null || !HandlerQuyenHoTro.isRoleAllowed(auth.maVaiTro(), DUOC_PHEP_CAC_VAI_TRO)) {
-            HandlerKiemToanHoTro.appendIndependentOptional(congGhiKiemToanThanhVien, query.nguCanhTacNhanKiemToan(),
+        if (phamViDuLieu(auth, "VIEN_PHI", HanhDongQuyen.XEM_CONG_NO)
+                .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isEmpty()) {
+            GhiNhatKyKiemToan.appendIndependentOptional(congGhiKiemToanThanhVien, query.nguCanhTacNhanKiemToan(),
                     KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.PATIENT, query.idBenhNhan(),
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền tra cứu công nợ bệnh nhân.");
@@ -59,17 +62,18 @@ public final class GetBenhNhanCongNoHandler implements QueryHandler<GetBenhNhanC
         }
 
         // 2. Tra cứu danh sách công nợ
-        List<CongNoBenhNhan> cacKhoanNo = hoaDonKhoLuuTruThanhVien2.getCongNoByBenhNhan(query.idBenhNhan());
+        List<CongNoBenhNhan> cacKhoanNo = hoaDonKhoLuuTruThanhVien2.getCongNoTheoBenhNhan(query.idBenhNhan());
         List<BenhNhanCongNoDTO> cacKetQua = new ArrayList<>();
 
         if (cacKhoanNo != null) {
             for (CongNoBenhNhan cn : cacKhoanNo) {
+                if (cn == null || cn.getMaHoaDon() <= 0) continue;
                 String soHoaDon = "";
                 if (cn.getMaHoaDon() > 0) {
-                    Optional<HoaDon> inv = hoaDonKhoLuuTruThanhVien2.getById(cn.getMaHoaDon());
-                    if (inv.isPresent()) {
-                        soHoaDon = inv.get().getSoHoaDon();
-                    }
+                    Optional<HoaDon> inv = hoaDonKhoLuuTruThanhVien2.findTheoId(cn.getMaHoaDon());
+                    if (inv.isEmpty() || inv.get().getMaCoSo() != auth.idCoSo()
+                            || inv.get().getMaBenhNhan() != query.idBenhNhan()) continue;
+                    soHoaDon = inv.get().getSoHoaDon();
                 }
                 BigDecimal remaining = cn.getSoTienConLai();
                 if (remaining.compareTo(BigDecimal.ZERO) < 0) {
@@ -89,7 +93,7 @@ public final class GetBenhNhanCongNoHandler implements QueryHandler<GetBenhNhanC
             }
         }
 
-        HandlerKiemToanHoTro.appendIndependentOptional(congGhiKiemToanThanhVien, query.nguCanhTacNhanKiemToan(),
+        GhiNhatKyKiemToan.appendIndependentOptional(congGhiKiemToanThanhVien, query.nguCanhTacNhanKiemToan(),
                 KiemToanHanhDongMa.PATIENT_VIEW, KiemToanTaiNguyenLoai.PATIENT, query.idBenhNhan(),
                 KiemToanKetQua.SUCCESS, null);
         return KetQua.success(cacKetQua);

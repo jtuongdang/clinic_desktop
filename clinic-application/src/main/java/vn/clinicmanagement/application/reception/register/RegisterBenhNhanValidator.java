@@ -14,7 +14,7 @@ import java.time.LocalDate;
 final class RegisterBenhNhanValidator {
     private RegisterBenhNhanValidator() {}
 
-    static String kiemTraThongTinDangKyBenhNhan(RegisterBenhNhanCommand command) {
+    static String checkThongTinDangKyBenhNhan(RegisterBenhNhanCommand command) {
         if (command == null || command.benhNhan() == null) return "Thiếu dữ liệu người bệnh.";
         BenhNhan benhNhan = command.benhNhan();
         if (benhNhan.getHo() == null || benhNhan.getHo().isBlank() || benhNhan.getTen() == null || benhNhan.getTen().isBlank())
@@ -25,8 +25,8 @@ final class RegisterBenhNhanValidator {
                 && (benhNhan.getNgayCapCCCD().getYear() < 1900 || benhNhan.getNgayCapCCCD().isAfter(LocalDate.now())))
             return "Ngày cấp CCCD không hợp lệ (vui lòng nhập năm 4 chữ số, không lớn hơn ngày hiện tại).";
         if (benhNhan.getGioiTinh() == null) return "Vui lòng chọn giới tính.";
-        if (!laSoDienThoaiTuyChonHopLe(benhNhan.getDienThoai())
-                || (!laBenhNhanDaTonTai(benhNhan) && !laSoDienThoaiTuyChonHopLe(benhNhan.getNguoiLienHeDienThoai()))) {
+        if (!isSoDienThoaiTuyChonHopLe(benhNhan.getDienThoai())
+                || (!isBenhNhanDaTonTai(benhNhan) && !isSoDienThoaiTuyChonHopLe(benhNhan.getNguoiLienHeDienThoai()))) {
             return "Số điện thoại người bệnh hoặc liên hệ khẩn cấp không hợp lệ.";
         }
         if (command.idPhong() <= 0) return "Vui lòng chọn phòng khám.";
@@ -34,7 +34,7 @@ final class RegisterBenhNhanValidator {
         if (command.idDichVu() <= 0) return "Mã dịch vụ khám không hợp lệ.";
         if (command.loaiDangKy() == null || command.loaiDangKy().isBlank()) return "Vui lòng chọn loại đăng ký khám.";
         if (command.loaiBenTra() == null) return "Vui lòng chọn đối tượng khám.";
-        if (coMaTheBaoHiem(command.baoHiem())) {
+        if (hasMaTheBaoHiem(command.baoHiem())) {
             BaoHiem the = command.baoHiem();
             if (the.getNgayHetHan() == null) return "Vui lòng nhập hạn thẻ BHYT.";
             if (the.getMucHuong() < 0 || the.getMucHuong() > 100) return "Mức hưởng BHYT phải từ 0 đến 100%.";
@@ -61,7 +61,7 @@ final class RegisterBenhNhanValidator {
         patient.setMaXa(form.getMaXa());
         patient.setDiaChi(form.getDiaChi());
         patient.setNgheNghiep(form.getNgheNghiep());
-        patient.setDienThoai(chuanHoaSoDienThoaiTuyChon(form.getDienThoai()));
+        patient.setDienThoai(normalizeSoDienThoaiTuyChon(form.getDienThoai()));
         patient.setEmail(form.getEmail());
         patient.setDanToc(form.getDanToc());
         patient.setQuocTich(form.getQuocTich());
@@ -88,15 +88,15 @@ final class RegisterBenhNhanValidator {
         card.setNgayDu5NamLienTuc(form.getNgayDu5NamLienTuc());
     }
 
-    static boolean laBenhNhanDaTonTai(BenhNhan patient) {
+    static boolean isBenhNhanDaTonTai(BenhNhan patient) {
         return patient.getId() != null && patient.getId() > 0;
     }
 
-    static boolean coMaTheBaoHiem(BaoHiem insurance) {
+    static boolean hasMaTheBaoHiem(BaoHiem insurance) {
         return insurance != null && insurance.getSoBaoHiem() != null && !insurance.getSoBaoHiem().isBlank();
     }
 
-    static boolean laSoDienThoaiTuyChonHopLe(String value) {
+    static boolean isSoDienThoaiTuyChonHopLe(String value) {
         if (value == null || value.isBlank()) return true;
         try {
             new DienThoaiSo(value);
@@ -106,7 +106,7 @@ final class RegisterBenhNhanValidator {
         }
     }
 
-    static String chuanHoaSoDienThoaiTuyChon(String value) {
+    static String normalizeSoDienThoaiTuyChon(String value) {
         return value == null || value.isBlank() ? value : new DienThoaiSo(value).getValue();
     }
 }

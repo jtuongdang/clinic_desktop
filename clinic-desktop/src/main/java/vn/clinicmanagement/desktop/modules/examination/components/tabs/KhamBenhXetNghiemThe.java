@@ -133,7 +133,7 @@ public class KhamBenhXetNghiemThe extends JPanel {
     }
 
     /** Tải toàn bộ chỉ định xét nghiệm từ CSDL cho lượt khám đang chọn. */
-    public void taiKhamBenhXetNghiemTheoLuotKham(int visitId) {
+    public void loadKhamBenhXetNghiemTheoLuotKham(int visitId) {
         this.hienTaiMaLuotKham = visitId;
         this.hienTaiMaChiDinh = 0;
         long seq = taiTrinhTu.incrementAndGet();
@@ -623,7 +623,7 @@ public class KhamBenhXetNghiemThe extends JPanel {
                 new LineBorder(new Color(205, 215, 226), 1),
                 new EmptyBorder(3, 8, 3, 8)
         ));
-        btnKhamBenhXetNghiemLichSu.addActionListener(e -> moKhamBenhXetNghiemLichSuChiDinh());
+        btnKhamBenhXetNghiemLichSu.addActionListener(e -> openKhamBenhXetNghiemLichSuChiDinh());
 
         JButton btnKhamBenhXetNghiemBieuDo = new JButton(" Biểu Đồ", new BarChartIcon());
         btnKhamBenhXetNghiemBieuDo.setFont(UngDungPhongChu.NHO);
@@ -649,7 +649,7 @@ public class KhamBenhXetNghiemThe extends JPanel {
     }
 
     // Hiển thị chỉ định lịch sử hộp thoại
-    private void moKhamBenhXetNghiemLichSuChiDinh() {
+    private void openKhamBenhXetNghiemLichSuChiDinh() {
         if (daTaiXetNghiemCacChiDinh.isEmpty()) {
             JOptionPane.showMessageDialog(this,
                     "Chưa có lịch sử chỉ định xét nghiệm cho lượt khám này.",
@@ -827,19 +827,19 @@ public class KhamBenhXetNghiemThe extends JPanel {
 
         JButton btnKhamBenhXetNghiemPhieuChiDinh2 = new JButton(" Phiếu Chỉ Định (F2)", new PrinterIcon());
         styleButton(btnKhamBenhXetNghiemPhieuChiDinh2);
-        btnKhamBenhXetNghiemPhieuChiDinh2.addActionListener(e -> moKhamBenhXetNghiemHopThoaiInChiDinh());
+        btnKhamBenhXetNghiemPhieuChiDinh2.addActionListener(e -> openKhamBenhXetNghiemHopThoaiInChiDinh());
         pnlKhamBenhXetNghiemPhaiHanhDongHop.add(btnKhamBenhXetNghiemPhieuChiDinh2);
 
         JButton btnKhamBenhXetNghiemPhieuKetQua3 = new JButton(" Phiếu Kết Quả (F3)", new PrinterIcon());
         styleButton(btnKhamBenhXetNghiemPhieuKetQua3);
-        btnKhamBenhXetNghiemPhieuKetQua3.addActionListener(e -> moKhamBenhXetNghiemHopThoaiInKetQua());
+        btnKhamBenhXetNghiemPhieuKetQua3.addActionListener(e -> openKhamBenhXetNghiemHopThoaiInKetQua());
         pnlKhamBenhXetNghiemPhaiHanhDongHop.add(btnKhamBenhXetNghiemPhieuKetQua3);
 
         if (!canceled && hienTaiMaChiDinh > 0) {
             JButton btnKhamBenhXetNghiemHuyGuiPhieu = new JButton(" Hủy Gửi Phiếu", new RedCrossIcon());
             styleButton(btnKhamBenhXetNghiemHuyGuiPhieu);
             lichSuBoBaoVe.protect(btnKhamBenhXetNghiemHuyGuiPhieu);
-        btnKhamBenhXetNghiemHuyGuiPhieu.addActionListener(e -> huyKhamBenhXetNghiemChiDinhHienTai());
+        btnKhamBenhXetNghiemHuyGuiPhieu.addActionListener(e -> cancelKhamBenhXetNghiemChiDinhHienTai());
             pnlKhamBenhXetNghiemPhaiHanhDongHop.add(btnKhamBenhXetNghiemHuyGuiPhieu);
         }
 
@@ -848,7 +848,7 @@ public class KhamBenhXetNghiemThe extends JPanel {
     }
 
     // Xử lý hủy hiện tại chỉ định
-    private void huyKhamBenhXetNghiemChiDinhHienTai() {
+    private void cancelKhamBenhXetNghiemChiDinhHienTai() {
         if (lichSuBoBaoVe.isReadOnly()) return;
         if (hienTaiMaChiDinh <= 0 && hienTaiNhomCacChiDinh.isEmpty()) return;
 
@@ -950,7 +950,7 @@ public class KhamBenhXetNghiemThe extends JPanel {
                                         + String.join("\n", ketQua.errors),
                                 "Thông báo hủy một phần", JOptionPane.WARNING_MESSAGE);
                     }
-                    taiKhamBenhXetNghiemTheoLuotKham(hienTaiMaLuotKham);
+                    loadKhamBenhXetNghiemTheoLuotKham(hienTaiMaLuotKham);
                     if (batCacChiDinhDaDoiHamGoiLai != null) {
                         batCacChiDinhDaDoiHamGoiLai.run();
                     }
@@ -1022,7 +1022,7 @@ public class KhamBenhXetNghiemThe extends JPanel {
     }
 
     // Mở lâm sàng chỉ định in hộp thoại
-    public void moKhamBenhXetNghiemHopThoaiInChiDinh() {
+    public void openKhamBenhXetNghiemHopThoaiInChiDinh() {
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
         new PhieuChiDinhCanLamSangInHopThoai(chuSoHuu, buildClinicalOrderData()).setVisible(true);
     }
@@ -1040,7 +1040,7 @@ public class KhamBenhXetNghiemThe extends JPanel {
     }
 
     // Mở xét nghiệm kết quả in hộp thoại
-    public void moKhamBenhXetNghiemHopThoaiInKetQua() {
+    public void openKhamBenhXetNghiemHopThoaiInKetQua() {
         LabResultSlipData duLieu = buildLabResultSlipData();
         if (duLieu == null || duLieu.rows() == null || duLieu.rows().isEmpty()) {
             JOptionPane.showMessageDialog(this,

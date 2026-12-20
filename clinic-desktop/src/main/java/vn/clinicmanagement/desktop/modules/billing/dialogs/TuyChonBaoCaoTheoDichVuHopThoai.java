@@ -1,7 +1,8 @@
 package vn.clinicmanagement.desktop.modules.billing.dialogs;
 
+import vn.clinicmanagement.application.billing.handler.BaoCaoDoanhThuHandler;
 import vn.clinicmanagement.desktop.modules.print.thungan.doanhthu.BaoCaoTheoDichVu019InHopThoai;
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -28,7 +29,7 @@ public final class TuyChonBaoCaoTheoDichVuHopThoai extends JDialog {
     private static final Color LIEN_KET_XANH_DUONG = new Color(0, 78, 178);
     private static final Color XOA_DO = new Color(176, 40, 40);
 
-    private final QuanLyDoanhThuReadPort congDoc;
+    private final IBaoCaoDoanhThuVienPhiRepository congDoc;
 
     final JComboBox<String> cmpThuNganTuyChonBaoCaoTimKiemTheoHopChon = new JComboBox<>(new String[]{"Ngày tạo phiếu thu", "Ngày tiếp nhận", "Ngày lập hóa đơn"});
     final JComboBox<String> cmpThuNganTuyChonBaoCaoBanGhiHopChon = new JComboBox<>(new String[]{"(Tất cả bệnh án)", "Nội trú", "Ngoại trú", "Khám bệnh"});
@@ -59,7 +60,7 @@ public final class TuyChonBaoCaoTheoDichVuHopThoai extends JDialog {
     private final Map<String, String> hoatDongCacBoLoc = new LinkedHashMap<>();
     private final Map<String, JLabel> boLocGiaTriCacNhan = new LinkedHashMap<>();
 
-    public TuyChonBaoCaoTheoDichVuHopThoai(Window owner, QuanLyDoanhThuReadPort readPort,
+    public TuyChonBaoCaoTheoDichVuHopThoai(Window owner, IBaoCaoDoanhThuVienPhiRepository readPort,
                                             String initialFrom, String initialTo) {
         super(owner, buildWindowTitle(), ModalityType.APPLICATION_MODAL);
         this.congDoc = readPort;
@@ -291,7 +292,7 @@ public final class TuyChonBaoCaoTheoDichVuHopThoai extends JDialog {
         int maCoSo = nguCanh == null ? 1 : nguCanh.idCoSo();
         List<String> tuyChon = new ArrayList<>();
         try {
-            tuyChon.addAll(congDoc.layGiaTriLocDichVu019(maCoSo, key));
+            tuyChon.addAll(vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoDoanhThuHandler(congDoc)).getGiaTriLocDichVu019(maCoSo, key));
         } catch (RuntimeException ex) {
             JOptionPane.showMessageDialog(this, "Không tải được danh sách lọc: " + ex.getMessage(), title, JOptionPane.ERROR_MESSAGE);
             return;
@@ -319,9 +320,9 @@ public final class TuyChonBaoCaoTheoDichVuHopThoai extends JDialog {
         int maCoSo = nguCanh == null ? 1 : nguCanh.idCoSo();
         boolean voiBenhNhan = chkThuNganTuyChonBaoCaoChiTietBenhNhan.isSelected();
 
-        List<QuanLyDoanhThuReadPort.Service019RawRow> tho;
+        List<IBaoCaoDoanhThuVienPhiRepository.Service019RawRow> tho;
         try {
-            tho = congDoc.layBaoCaoDichVu019(maCoSo, cmpThuNganTuyChonBaoCaoTimKiemTheoHopChon.getSelectedIndex(), khoang[0], khoang[1]);
+            tho = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoDoanhThuHandler(congDoc)).getBaoCaoDichVu019(maCoSo, cmpThuNganTuyChonBaoCaoTimKiemTheoHopChon.getSelectedIndex(), khoang[0], khoang[1]);
         } catch (RuntimeException ex) {
             JOptionPane.showMessageDialog(this, "Không tải được báo cáo theo dịch vụ (019): " + ex.getMessage(),
                     "Báo Cáo Theo Dịch Vụ (019)", JOptionPane.ERROR_MESSAGE);

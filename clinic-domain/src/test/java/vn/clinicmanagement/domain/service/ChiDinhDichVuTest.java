@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
-import vn.clinicmanagement.domain.common.events.TruuTuongMienNghiepVuSuKien;
-import vn.clinicmanagement.domain.common.events.IMienNghiepVuSuKien;
+import vn.clinicmanagement.domain.common.events.SuKienMienNghiepVuCoSo;
+import vn.clinicmanagement.domain.common.events.ISuKienMienNghiepVu;
 import vn.clinicmanagement.domain.examination.LuotKham;
 
 import java.math.BigDecimal;
@@ -205,19 +205,19 @@ class ChiDinhDichVuTest {
     @DisplayName("Should manage domain events lifecycle correctly")
     void managesDomainEventsHub() {
         ChiDinhDichVu chiDinh = new ChiDinhDichVu();
-        IMienNghiepVuSuKien suKien1 = new TestDomainEvent();
-        IMienNghiepVuSuKien suKien2 = new TestDomainEvent();
+        ISuKienMienNghiepVu suKien1 = new TestDomainEvent();
+        ISuKienMienNghiepVu suKien2 = new TestDomainEvent();
 
         assertThrows(NullPointerException.class, () -> chiDinh.registerDomainEvent(null));
 
         chiDinh.registerDomainEvent(suKien1);
         chiDinh.registerDomainEvent(suKien2);
 
-        List<IMienNghiepVuSuKien> cacSuKien = chiDinh.getDomainEvents();
+        List<ISuKienMienNghiepVu> cacSuKien = chiDinh.getDomainEvents();
         assertEquals(2, cacSuKien.size());
         assertThrows(UnsupportedOperationException.class, () -> cacSuKien.add(new TestDomainEvent()));
 
-        List<IMienNghiepVuSuKien> pulled = chiDinh.pullDomainEvents();
+        List<ISuKienMienNghiepVu> pulled = chiDinh.pullDomainEvents();
         assertEquals(2, pulled.size());
         assertTrue(chiDinh.getDomainEvents().isEmpty());
 
@@ -226,7 +226,7 @@ class ChiDinhDichVuTest {
         assertTrue(chiDinh.getDomainEvents().isEmpty());
     }
 
-    private static class TestDomainEvent extends TruuTuongMienNghiepVuSuKien {}
+    private static class TestDomainEvent extends SuKienMienNghiepVuCoSo {}
 
     @Test
     @DisplayName("Should satisfy identity-based equality and hash code semantics")

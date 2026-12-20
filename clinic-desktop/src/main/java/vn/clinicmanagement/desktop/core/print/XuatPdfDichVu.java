@@ -43,12 +43,12 @@ public final class XuatPdfDichVu {
 
     private XuatPdfDichVu() {}
 
-    public static void ghiTrangSwing(List<? extends JComponent> cacTrang, boolean namNgang, boolean a5, Path dich)
+    public static void recordTrangSwing(List<? extends JComponent> cacTrang, boolean namNgang, boolean a5, Path dich)
             throws IOException {
-        ghiTrangSwing(cacTrang, namNgang, a5 ? MediaSizeName.ISO_A5 : MediaSizeName.ISO_A4, dich);
+        recordTrangSwing(cacTrang, namNgang, a5 ? MediaSizeName.ISO_A5 : MediaSizeName.ISO_A4, dich);
     }
 
-    static void ghiTrangSwing(List<? extends JComponent> cacTrang, boolean namNgang, MediaSizeName khoGiay, Path dich)
+    static void recordTrangSwing(List<? extends JComponent> cacTrang, boolean namNgang, MediaSizeName khoGiay, Path dich)
             throws IOException {
         if (cacTrang == null || cacTrang.isEmpty()) return;
         float rong = 595.28f;
@@ -69,8 +69,8 @@ public final class XuatPdfDichVu {
                 trang.setSize(rongTrang, caoTrang);
                 boTri(trang);
 
-                BufferedImage anh = taoAnh(rongTrang, caoTrang, TY_LE_SWING);
-                Graphics2D matVe = taoMatVe(anh, TY_LE_SWING);
+                BufferedImage anh = createAnh(rongTrang, caoTrang, TY_LE_SWING);
+                Graphics2D matVe = createMatVe(anh, TY_LE_SWING);
                 try {
                     matVe.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     matVe.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -85,14 +85,14 @@ public final class XuatPdfDichVu {
                         (khungGiay.getHeight() - 2 * LE_SWING) / caoTrang);
                 float rongAnh = rongTrang * tyLeVuaTrang;
                 float caoAnh = caoTrang * tyLeVuaTrang;
-                themTrang(pdf, khungGiay, JPEGFactory.createFromByteArray(pdf, jpeg.toByteArray()),
+                addTrang(pdf, khungGiay, JPEGFactory.createFromByteArray(pdf, jpeg.toByteArray()),
                         (khungGiay.getWidth() - rongAnh) / 2, (khungGiay.getHeight() - caoAnh) / 2, rongAnh, caoAnh);
             }
             luu(pdf, dich);
         }
     }
 
-    public static void ghiTrangIn(Printable taiLieu, int tongTrang, Path dich, int[] cacTrang, PageFormat dinhDang)
+    public static void recordTrangIn(Printable taiLieu, int tongTrang, Path dich, int[] cacTrang, PageFormat dinhDang)
             throws IOException {
         if (cacTrang.length == 0) throw new IllegalArgumentException("Chưa chọn trang để xuất.");
         for (int trang : cacTrang) {
@@ -102,7 +102,7 @@ public final class XuatPdfDichVu {
         PDRectangle khungGiay = khungGiay(dinhDang);
         try (PDDocument pdf = new PDDocument()) {
             for (int trang : cacTrang) {
-                if (!themTrangIn(pdf, taiLieu, trang, dinhDang, khungGiay)) {
+                if (!addTrangIn(pdf, taiLieu, trang, dinhDang, khungGiay)) {
                     throw new IOException("Trang in không tồn tại: " + (trang + 1));
                 }
             }
@@ -111,10 +111,10 @@ public final class XuatPdfDichVu {
     }
 
     /** Dùng cho bảng tự phân trang, kết thúc khi bộ vẽ trả về NO_SUCH_PAGE. */
-    static void ghiToanBoTrangIn(Printable taiLieu, PageFormat dinhDang, Path dich) throws IOException {
+    static void recordToanBoTrangIn(Printable taiLieu, PageFormat dinhDang, Path dich) throws IOException {
         PDRectangle khungGiay = khungGiay(dinhDang);
         try (PDDocument pdf = new PDDocument()) {
-            for (int trang = 0; themTrangIn(pdf, taiLieu, trang, dinhDang, khungGiay); trang++) {
+            for (int trang = 0; addTrangIn(pdf, taiLieu, trang, dinhDang, khungGiay); trang++) {
                 // Bộ vẽ có trạng thái cần được gọi theo thứ tự trang.
             }
             if (pdf.getNumberOfPages() == 0) throw new IOException("Không có trang để xuất.");
@@ -123,7 +123,7 @@ public final class XuatPdfDichVu {
     }
 
     /** Vẽ lại khung báo cáo hiện tại và phân trang riêng nội dung bảng trong vùng cuộn. */
-    static void ghiBaoCaoCoBang(JComponent sheet, JScrollPane scroll, JTable table, boolean landscape,
+    static void recordBaoCaoCoBang(JComponent sheet, JScrollPane scroll, JTable table, boolean landscape,
                                 boolean a5, Path target) throws IOException {
         if (sheet.getWidth() <= 0 || sheet.getHeight() <= 0) {
             sheet.setSize(sheet.getPreferredSize());
@@ -132,7 +132,7 @@ public final class XuatPdfDichVu {
         Dimension vungHienThi = scroll.getViewport().getExtentSize();
         Dimension kichThuocBang = table.getPreferredSize();
         if (kichThuocBang.width <= vungHienThi.width && kichThuocBang.height <= vungHienThi.height) {
-            ghiTrangSwing(List.of(sheet), landscape, a5, target);
+            recordTrangSwing(List.of(sheet), landscape, a5, target);
             return;
         }
 
@@ -152,7 +152,7 @@ public final class XuatPdfDichVu {
         pdfFormat.setPaper(pdfPaper);
         pdfFormat.setOrientation(landscape ? PageFormat.LANDSCAPE : PageFormat.PORTRAIT);
 
-        ghiToanBoTrangIn((graphics, format, pageIndex) -> {
+        recordToanBoTrangIn((graphics, format, pageIndex) -> {
             if (table.getRowCount() == 0 && pageIndex > 0) return Printable.NO_SUCH_PAGE;
             Graphics2D canvas = (Graphics2D) graphics.create();
             try {
@@ -183,10 +183,10 @@ public final class XuatPdfDichVu {
         return new PDRectangle((float) dinhDang.getWidth(), (float) dinhDang.getHeight());
     }
 
-    private static boolean themTrangIn(PDDocument pdf, Printable taiLieu, int trang, PageFormat dinhDang,
+    private static boolean addTrangIn(PDDocument pdf, Printable taiLieu, int trang, PageFormat dinhDang,
                                       PDRectangle khungGiay) throws IOException {
-        BufferedImage anh = taoAnh(dinhDang.getWidth(), dinhDang.getHeight(), TY_LE_IN);
-        Graphics2D matVe = taoMatVe(anh, TY_LE_IN);
+        BufferedImage anh = createAnh(dinhDang.getWidth(), dinhDang.getHeight(), TY_LE_IN);
+        Graphics2D matVe = createMatVe(anh, TY_LE_IN);
         try {
             if (taiLieu.print(matVe, dinhDang, trang) == Printable.NO_SUCH_PAGE) return false;
         } catch (PrinterException loi) {
@@ -194,7 +194,7 @@ public final class XuatPdfDichVu {
         } finally {
             matVe.dispose();
         }
-        themTrang(pdf, khungGiay, LosslessFactory.createFromImage(pdf, anh),
+        addTrang(pdf, khungGiay, LosslessFactory.createFromImage(pdf, anh),
                 0, 0, khungGiay.getWidth(), khungGiay.getHeight());
         return true;
     }
@@ -206,11 +206,11 @@ public final class XuatPdfDichVu {
         }
     }
 
-    private static BufferedImage taoAnh(double rong, double cao, double tyLe) {
+    private static BufferedImage createAnh(double rong, double cao, double tyLe) {
         return new BufferedImage((int) Math.ceil(rong * tyLe), (int) Math.ceil(cao * tyLe), BufferedImage.TYPE_INT_RGB);
     }
 
-    private static Graphics2D taoMatVe(BufferedImage anh, double tyLe) {
+    private static Graphics2D createMatVe(BufferedImage anh, double tyLe) {
         Graphics2D matVe = anh.createGraphics();
         matVe.setColor(Color.WHITE);
         matVe.fillRect(0, 0, anh.getWidth(), anh.getHeight());
@@ -218,7 +218,7 @@ public final class XuatPdfDichVu {
         return matVe;
     }
 
-    private static void themTrang(PDDocument pdf, PDRectangle khungGiay, PDImageXObject anh,
+    private static void addTrang(PDDocument pdf, PDRectangle khungGiay, PDImageXObject anh,
                                  float x, float y, float rong, float cao) throws IOException {
         PDPage trang = new PDPage(khungGiay);
         pdf.addPage(trang);

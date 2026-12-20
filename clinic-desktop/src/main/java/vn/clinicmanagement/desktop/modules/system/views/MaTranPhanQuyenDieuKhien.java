@@ -1,6 +1,7 @@
 package vn.clinicmanagement.desktop.modules.system.views;
 import vn.clinicmanagement.desktop.modules.system.components.HeThongCayDieuHuongKhung;
 
+import vn.clinicmanagement.application.system.handler.CauHinhHeThongHandler;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
@@ -74,7 +75,7 @@ public final class MaTranPhanQuyenDieuKhien {
     }
 
     // Tải khung hiển thị
-    public void taiHeThongMaTranPhanQuyen() {
+    public void loadHeThongMaTranPhanQuyen() {
         tblHeThongMaTranPhanQuyenCauHinh.setTableHeader(thdHeThongMaTranPhanQuyenTieuDeMacDinh);
         tblHeThongMaTranPhanQuyenCauHinh.setShowGrid(true);
         tblHeThongMaTranPhanQuyenCauHinh.setGridColor(new Color(221, 227, 234));
@@ -173,7 +174,7 @@ public final class MaTranPhanQuyenDieuKhien {
                         NguoiDungPhien phien = NguoiDungPhien.getInstance();
                         if (phien != null && phien.getRoleId() > 0) maVaiTro = phien.getRoleId();
                     } catch (Exception ignored) {}
-                    return heThongKhoLuuTruThanhVien.getMatrixByRoleId(maVaiTro);
+                    return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new CauHinhHeThongHandler(heThongKhoLuuTruThanhVien)).getMaTranQuyenTheoVaiTro(maVaiTro);
                 } catch (Exception ex) {
                     return List.of();
                 }
@@ -218,7 +219,7 @@ public final class MaTranPhanQuyenDieuKhien {
                 for (MaTranPhanQuyen m : items) {
                     moHinhHienTai.addRow(new Object[]{
                             module,
-                            m.getHanhDong() != null ? m.getHanhDong().name() : "XEM",
+                            m.getHanhDong() != null ? m.getHanhDong().ma() : "XEM",
                             m.getPhamViDuLieu() != null ? m.getPhamViDuLieu().name() : "KHOA_PHONG",
                             m.isDuocPhep() ? "Được phép" : "Bị cấm"
                     });

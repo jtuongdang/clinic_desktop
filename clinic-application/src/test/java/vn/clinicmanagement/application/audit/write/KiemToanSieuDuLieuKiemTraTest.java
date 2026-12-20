@@ -48,7 +48,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @Test
     @DisplayName("Valid complete metadata passes validation")
     void validate_completeValidMetadata_succeeds() {
-        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.validate(
+        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                 HOP_LE_MA_NGUOI_THUC_HIEN,
                 HOP_LE_MA_VAI_TRO,
                 HOP_LE_MA_VAI_TRO_THANH_VIEN,
@@ -66,7 +66,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @Test
     @DisplayName("Valid anonymous metadata with null actor, role, and resource passes validation")
     void validate_anonymousMetadataWithNullActorRoleAndResource_succeeds() {
-        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.validate(
+        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                 null, // actorEmployeeId
                 null, // roleId
                 null, // roleCode
@@ -84,7 +84,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @Test
     @DisplayName("Valid anonymous metadata with facility and workstation passes validation")
     void validate_anonymousMetadataWithFacilityAndWorkstation_succeeds() {
-        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.validate(
+        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                 null,
                 null,
                 null,
@@ -103,14 +103,14 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Non-positive actorEmployeeId is rejected with IllegalArgumentException")
     void validate_nonPositiveActorEmployeeId_throwsException() {
         IllegalArgumentException ex0 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         0, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
         assertEquals("actorEmployeeId must be positive when present.", ex0.getMessage());
 
         IllegalArgumentException exNeg = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         -1, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -121,14 +121,14 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Non-positive roleId is rejected with IllegalArgumentException")
     void validate_nonPositiveRoleId_throwsException() {
         IllegalArgumentException ex0 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, 0, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
         assertEquals("roleId must be positive when present.", ex0.getMessage());
 
         IllegalArgumentException exNeg = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, -1, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -139,14 +139,14 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Non-positive facilityId is rejected with IllegalArgumentException")
     void validate_nonPositiveFacilityId_throwsException() {
         IllegalArgumentException ex0 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, 0, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
         assertEquals("facilityId must be positive when present.", ex0.getMessage());
 
         IllegalArgumentException exNeg = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, -5, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -157,14 +157,14 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Non-positive departmentId is rejected with IllegalArgumentException")
     void validate_nonPositiveDepartmentId_throwsException() {
         IllegalArgumentException ex0 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, 0,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
         assertEquals("departmentId must be positive when present.", ex0.getMessage());
 
         IllegalArgumentException exNeg = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, -10,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -175,14 +175,14 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Non-positive resourceId is rejected with IllegalArgumentException")
     void validate_nonPositiveResourceId_throwsException() {
         IllegalArgumentException ex0 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, 0, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
         assertEquals("resourceId must be positive when present.", ex0.getMessage());
 
         IllegalArgumentException exNeg = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, -1, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -194,7 +194,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     void validate_mismatchedRoleIdAndRoleCode_throwsException() {
         // Có `roleId` nhưng thiếu `roleCode`.
         IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, null, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -202,7 +202,7 @@ class KiemToanSieuDuLieuKiemTraTest {
 
         // Có `roleCode` nhưng thiếu `roleId`.
         IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, null, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -223,7 +223,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Invalid roleCode pattern is rejected with IllegalArgumentException")
     void validate_invalidRoleCodePattern_throwsException(String invalidRoleCode) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, invalidRoleCode, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -239,7 +239,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     })
     @DisplayName("Valid roleCode pattern passes validation")
     void validate_validRoleCodePattern_succeeds(String validRoleCode) {
-        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.validate(
+        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                 HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, validRoleCode, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                 HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                 THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -250,7 +250,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     void validate_mismatchedResourceTypeAndResourceId_throwsException() {
         // Có `resourceType` nhưng thiếu `resourceId`.
         IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, null, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -258,7 +258,7 @@ class KiemToanSieuDuLieuKiemTraTest {
 
         // Có `resourceId` nhưng thiếu `resourceType`.
         IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, null, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -269,7 +269,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Missing actionCode is rejected with IllegalArgumentException")
     void validate_missingActionCode_throwsException() {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         null, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -280,7 +280,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Missing outcome is rejected with IllegalArgumentException")
     void validate_missingOutcome_throwsException() {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, null,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -291,7 +291,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Missing occurredAtUtc is rejected with IllegalArgumentException")
     void validate_missingOccurredAtUtc_throwsException() {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         null, MA_HOP_LE_MAY_TRAM, HOP_LE_MA_LIEN_KET));
@@ -302,7 +302,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Missing correlationId is rejected with IllegalArgumentException")
     void validate_missingCorrelationId_throwsException() {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, MA_HOP_LE_MAY_TRAM, null));
@@ -324,7 +324,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("Invalid workstationId pattern is rejected with IllegalArgumentException")
     void validate_invalidWorkstationIdPattern_throwsException(String invalidWorkstationId) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, invalidWorkstationId, HOP_LE_MA_LIEN_KET));
@@ -336,7 +336,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     void validate_workstationIdExceedsMaxLength_throwsException() {
         String maMayTramQuaDai = "W" + "x".repeat(100); // 101 characters
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                KiemToanSieuDuLieuKiemTra.validate(
+                KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                         HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                         HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                         THOI_DIEM_XAY_RA_HOP_LE, maMayTramQuaDai, HOP_LE_MA_LIEN_KET));
@@ -353,7 +353,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     })
     @DisplayName("Valid workstationId pattern passes validation")
     void validate_validWorkstationIdPattern_succeeds(String validWorkstationId) {
-        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.validate(
+        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                 HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                 HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                 THOI_DIEM_XAY_RA_HOP_LE, validWorkstationId, HOP_LE_MA_LIEN_KET));
@@ -363,7 +363,7 @@ class KiemToanSieuDuLieuKiemTraTest {
     @DisplayName("WorkstationId of exactly 100 characters passes validation")
     void validate_workstationIdExactlyMaxLength_succeeds() {
         String maToiDaMayTram = "W" + "x".repeat(99); // 100 characters
-        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.validate(
+        assertDoesNotThrow(() -> KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(
                 HOP_LE_MA_NGUOI_THUC_HIEN, HOP_LE_MA_VAI_TRO, HOP_LE_MA_VAI_TRO_THANH_VIEN, HOP_LE_MA_CO_SO, HOP_LE_MA_KHOA,
                 HOP_LE_HANH_DONG, LOAI_HOP_LE_TAI_NGUYEN, MA_HOP_LE_TAI_NGUYEN, HOP_LE_KET_QUA,
                 THOI_DIEM_XAY_RA_HOP_LE, maToiDaMayTram, HOP_LE_MA_LIEN_KET));

@@ -1,6 +1,7 @@
 package vn.clinicmanagement.desktop.modules.system.components;
 
-import vn.clinicmanagement.infrastructure.persistence.inventory.QuyDoiDonViRepository;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.kho.QuyDoiDonViRepository;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -66,11 +67,11 @@ public final class QuyDoiDonViKhung extends JPanel {
         JButton btnHeThongQuyDoiDonViXoa = new JButton("Xóa");
         btnHeThongQuyDoiDonViXoa.setFont(UngDungPhongChu.NHO);
         btnHeThongQuyDoiDonViXoa.setForeground(new Color(175, 30, 20));
-        btnHeThongQuyDoiDonViXoa.addActionListener(e -> xoaHeThongQuyDoiDonViDaChon());
+        btnHeThongQuyDoiDonViXoa.addActionListener(e -> deleteHeThongQuyDoiDonViDaChon());
 
         JButton btnHeThongQuyDoiDonViLamMoi = new JButton("Làm mới");
         btnHeThongQuyDoiDonViLamMoi.setFont(UngDungPhongChu.NHO);
-        btnHeThongQuyDoiDonViLamMoi.addActionListener(e -> taiHeThongQuyDoiDonVi());
+        btnHeThongQuyDoiDonViLamMoi.addActionListener(e -> loadHeThongQuyDoiDonVi());
 
         JButton btnHeThongQuyDoiDonViDong = new JButton("✕ Đóng");
         btnHeThongQuyDoiDonViDong.setFont(UngDungPhongChu.NHO);
@@ -147,7 +148,7 @@ public final class QuyDoiDonViKhung extends JPanel {
         pnlHeThongQuyDoiDonViChanTrang.add(lblHeThongQuyDoiDonViDangTaiQuyDoiDon, BorderLayout.WEST);
         add(pnlHeThongQuyDoiDonViChanTrang, BorderLayout.SOUTH);
 
-        taiHeThongQuyDoiDonVi();
+        loadHeThongQuyDoiDonVi();
     }
 
     // Lọc
@@ -157,14 +158,14 @@ public final class QuyDoiDonViKhung extends JPanel {
     }
 
     // Tải dữ liệu bất đồng bộ
-    private void taiHeThongQuyDoiDonVi() {
+    private void loadHeThongQuyDoiDonVi() {
         lblHeThongQuyDoiDonViDangTaiQuyDoiDon.setText("Đang tải quy đổi đơn vị tính...");
         new SwingWorker<List<Object[]>, Void>() {
             final List<Integer> daTaiCacMa = new ArrayList<>();
             @Override protected List<Object[]> doInBackground() throws Exception {
                 List<Object[]> cacDong = new ArrayList<>();
                 int stt = 1;
-                for (var dong : QuyDoiDonViRepository.load()) {
+                for (var dong : UngDungHandlerFactory.getQuyDoiDonViHandler().getDanhSachQuyDoiDonVi()) {
                     daTaiCacMa.add(dong.id());
                     cacDong.add(new Object[]{stt++, dong.code(), dong.name(), dong.baseUnit(), dong.unit(),
                             dong.ratio() != null ? DINH_DANG_SO.format(dong.ratio()) : "1",
@@ -191,7 +192,7 @@ public final class QuyDoiDonViKhung extends JPanel {
     private void addConversionDialog() {
         List<ItemOption> cacPhanTu;
         try {
-            cacPhanTu = QuyDoiDonViRepository.loadItems().stream()
+            cacPhanTu = UngDungHandlerFactory.getQuyDoiDonViHandler().getDanhSachMatHang().stream()
                     .map(item -> new ItemOption(item.id(), item.code() + " - " + item.name() + " (" + item.baseUnit() + ")"))
                     .toList();
         } catch (Exception ex) {
@@ -223,23 +224,23 @@ public final class QuyDoiDonViKhung extends JPanel {
             var auth = KhamBenhPhienNguCanh.current();
             int empId = auth != null ? auth.idNhanVien() : 1;
 
-            QuyDoiDonViRepository.add(opt.id(), donVi, tyLe, gia, empId);
-            taiHeThongQuyDoiDonVi();
+            UngDungHandlerFactory.getQuyDoiDonViHandler().addQuyDoiDonVi(opt.id(), donVi, tyLe, gia, empId);
+            loadHeThongQuyDoiDonVi();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Không thêm được quy đổi: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
     }
 
     // Xóa đang chọn
-    private void xoaHeThongQuyDoiDonViDaChon() {
+    private void deleteHeThongQuyDoiDonViDaChon() {
         int dongHienThi = tblHeThongQuyDoiDonVi.getSelectedRow();
         if (dongHienThi < 0) { JOptionPane.showMessageDialog(this, "Chọn một dòng quy đổi để xóa."); return; }
         int id = dongCacMa.get(tblHeThongQuyDoiDonVi.convertRowIndexToModel(dongHienThi));
         if (JOptionPane.showConfirmDialog(this, "Xác nhận xóa cấu hình quy đổi này?", "Xóa Quy Đổi", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
             return;
         try {
-            QuyDoiDonViRepository.delete(id);
-            taiHeThongQuyDoiDonVi();
+            UngDungHandlerFactory.getQuyDoiDonViHandler().deleteQuyDoiDonVi(id);
+            loadHeThongQuyDoiDonVi();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Không xóa được quy đổi: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
         }

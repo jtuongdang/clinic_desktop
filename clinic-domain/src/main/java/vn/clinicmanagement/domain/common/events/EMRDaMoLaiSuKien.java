@@ -1,6 +1,6 @@
 package vn.clinicmanagement.domain.common.events;
 
-public class EMRDaMoLaiSuKien extends TruuTuongMienNghiepVuSuKien {
+public class EMRDaMoLaiSuKien extends SuKienMienNghiepVuCoSo {
     private final int maLuotKhamThanhVien;
     private final int maNguoiDuyet;
     private final String lyDoThanhVien;

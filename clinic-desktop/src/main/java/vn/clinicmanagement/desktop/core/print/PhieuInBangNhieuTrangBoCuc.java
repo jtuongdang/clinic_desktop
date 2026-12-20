@@ -33,8 +33,6 @@ import java.util.Set;
 
 /**
  * Khung xem trước và in bảng nhiều trang dùng chung cho mọi mẫu biểu / danh mục / báo cáo:
- * - Tự động phân trang theo khổ giấy (A4/A5) và chiều giấy (Dọc/Ngang), lặp lại tiêu đề bảng ở mỗi trang.
- * - Thanh điều khiển trái đồng bộ với Phiếu Thu (chọn máy in, số bản, tùy chọn trang, 2 mặt, khổ/chiều giấy, PDF).
  * - Hỗ trợ tab Bản In (xem nhiều trang rời) và tab Dữ Liệu (bảng cuộn toàn bộ), kèm thanh Zoom dưới đáy.
  */
 public final class PhieuInBangNhieuTrangBoCuc extends JPanel {
@@ -258,14 +256,14 @@ public final class PhieuInBangNhieuTrangBoCuc extends JPanel {
         tabInPhieuInBangNhieuThe.setFont(UngDungPhongChu.THAN);
 
         pnlInPhieuInBangNhieuTrangMatVe.setLayout(new BoxLayout(pnlInPhieuInBangNhieuTrangMatVe, BoxLayout.Y_AXIS));
-        pnlInPhieuInBangNhieuTrangMatVe.setBackground(PhieuInKhungHoTro.XEM_TRUOC_MAU_NEN);
+        pnlInPhieuInBangNhieuTrangMatVe.setBackground(PhieuInUi.XEM_TRUOC_MAU_NEN);
         pnlInPhieuInBangNhieuTrangMatVe.setBorder(new EmptyBorder(18, 24, 18, 24));
 
         JScrollPane scrInPhieuInBangNhieuXemTruocKhungCuon = new JScrollPane(pnlInPhieuInBangNhieuTrangMatVe,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         scrInPhieuInBangNhieuXemTruocKhungCuon.setBorder(null);
-        scrInPhieuInBangNhieuXemTruocKhungCuon.getViewport().setBackground(PhieuInKhungHoTro.XEM_TRUOC_MAU_NEN);
+        scrInPhieuInBangNhieuXemTruocKhungCuon.getViewport().setBackground(PhieuInUi.XEM_TRUOC_MAU_NEN);
         scrInPhieuInBangNhieuXemTruocKhungCuon.getVerticalScrollBar().setUnitIncrement(28);
         tabInPhieuInBangNhieuThe.addTab("Bản In", scrInPhieuInBangNhieuXemTruocKhungCuon);
 
@@ -706,7 +704,7 @@ public final class PhieuInBangNhieuTrangBoCuc extends JPanel {
         }
         boolean namNgang = cmpInPhieuInBangNhieuHuongGiayHopChon.getSelectedIndex() == 1;
         boolean a5 = cmpInPhieuInBangNhieuGiayHopChon.getSelectedIndex() == 1;
-        PhieuInKhungHoTro.exportPagesAsPdf(this, cacTrang, tieuChuanThanhVien.defaultExportName(), namNgang, a5);
+        PhieuInUi.exportPagesAsPdf(this, cacTrang, tieuChuanThanhVien.defaultExportName(), namNgang, a5);
     }
 
     // Lấy trang số lượng

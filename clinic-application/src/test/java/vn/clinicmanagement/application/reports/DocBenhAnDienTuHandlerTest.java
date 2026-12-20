@@ -4,17 +4,17 @@ import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler;
 import vn.clinicmanagement.application.reports.print.PhieuInLamSangDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong.ActiveSession;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRBienNhan;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRCommand;
 import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler.Action;
-import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler.RecordData;
+import vn.clinicmanagement.application.reports.interfaces.IDocBenhAnDienTu.RecordData;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
 import vn.clinicmanagement.domain.identity.NhanVien;
@@ -101,14 +101,14 @@ final class DocBenhAnDienTuHandlerTest {
         var empRepo = (INhanVienRepository) Proxy.newProxyInstance(
                 INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getById" -> Optional.of(nv);
-                    case "getAssignedRoles" -> List.of(vaiTro);
-                    case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(ctx.idCoSo(), "A", ctx.idKhoa(), "K1"));
+                    case "findTheoId" -> Optional.of(nv);
+                    case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+                    case "getPhamViLamViecDaPhanCong" -> List.of(new NhanVienWorkPhamVi(ctx.idCoSo(), "A", ctx.idKhoa(), "K1"));
                     default -> null;
                 });
         var sysRepo = new IHeThongRepository() {
             @Override
-            public List<MaTranPhanQuyen> getMatrixByRoleId(int id) {
+            public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int id) {
                 MaTranPhanQuyen khungHienThi = new MaTranPhanQuyen();
                 khungHienThi.setMaVaiTro(ctx.idVaiTro());
                 khungHienThi.setPhanHe("EMR");
@@ -121,20 +121,27 @@ final class DocBenhAnDienTuHandlerTest {
                 in.setHanhDong(HanhDongQuyen.IN);
                 in.setDuocPhep(true);
                 in.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
-                return List.of(khungHienThi, in);
+                MaTranPhanQuyen ky = new MaTranPhanQuyen();
+                ky.setMaVaiTro(ctx.idVaiTro()); ky.setPhanHe("BENH_AN_DIEN_TU");
+                ky.setHanhDong(HanhDongQuyen.KY); ky.setDuocPhep(true); ky.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+                MaTranPhanQuyen khoa = new MaTranPhanQuyen();
+                khoa.setMaVaiTro(ctx.idVaiTro()); khoa.setPhanHe("BENH_AN_DIEN_TU");
+                khoa.setHanhDong(HanhDongQuyen.KHOA_BENH_AN); khoa.setDuocPhep(true);
+                khoa.setPhamViDuLieu(PhamViDuLieu.KHOA_PHONG);
+                return List.of(khungHienThi, in, ky, khoa);
             }
 
             @Override
-            public Optional<String> getSystemParameterValue(String key) {
+            public Optional<String> getGiaTriThamSoHeThong(String key) {
                 return Optional.empty();
             }
         };
         return new PhanQuyenDichVu(id -> Optional.of(phien), empRepo, sysRepo);
     }
 
-    private static KiemToanWriteConnection noopAudit() {
-        return (KiemToanWriteConnection) Proxy.newProxyInstance(
-                KiemToanWriteConnection.class.getClassLoader(), new Class<?>[]{KiemToanWriteConnection.class},
+    private static IKiemToanWriteRepository noopAudit() {
+        return (IKiemToanWriteRepository) Proxy.newProxyInstance(
+                IKiemToanWriteRepository.class.getClassLoader(), new Class<?>[]{IKiemToanWriteRepository.class},
                 (proxy, method, args) -> null);
     }
 }

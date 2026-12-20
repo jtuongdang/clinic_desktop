@@ -1,10 +1,12 @@
 package vn.clinicmanagement.desktop.modules.hr.components;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
+import vn.clinicmanagement.application.hr.handler.HoSoNhanSuHandler;
+import vn.clinicmanagement.application.hr.handler.LichLamViecChamCongHandler;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
-import vn.clinicmanagement.application.hr.ports.NhanSuHoSoPort.*;
-import vn.clinicmanagement.application.hr.ports.NhanSuLichChamCongPort.*;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuHoSoRepository.*;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLichChamCongRepository.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.hr.dialogs.DanhMucCaTrucBieuMau;
@@ -24,16 +26,18 @@ import java.util.*;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
-import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuBangHoTro.*;
+import static vn.clinicmanagement.desktop.modules.hr.components.NhanSuTableUi.*;
 
 /**
  * Quản lý ma trận Lịch Làm Việc / Ca Trực và Bảng Chấm Công Tháng theo dạng lưới nhân viên x ngày.
  */
 public final class LichLamViecVaChamCongDieuKhien {
-    private final NhanSuReadPort congDoc;
+    private final INhanSuRepository congDoc;
     private final Supplier<List<EmployeeRow>> cacNhanVienNhaCungCap;
     private final Consumer<String> trangThaiBat;
     private final IntConsumer soLuongBatChamCong;
@@ -54,9 +58,9 @@ public final class LichLamViecVaChamCongDieuKhien {
 
     private List<ScheduleRow> tatCaCacLichLamViec = List.of();
     private List<AttendanceRow> tatCaChamCong = List.of();
-    private final Map<String, ScheduleRow> anhXaLichLamViecO = new HashMap<>();
+    private final Map<String, List<ScheduleRow>> anhXaLichLamViecO = new HashMap<>();
     private final List<Integer> lichLamViecDongNhanVienCacMa = new ArrayList<>();
-    private final Map<String, AttendanceRow> anhXaChamCongO = new HashMap<>();
+    private final Map<String, List<AttendanceRow>> anhXaChamCongO = new HashMap<>();
 
     private int maTranThang = LocalDate.now().getMonthValue();
     private int maTranNam = LocalDate.now().getYear();
@@ -64,7 +68,7 @@ public final class LichLamViecVaChamCongDieuKhien {
     private String cuoiKhoa = "Tất cả khoa";
 
     public LichLamViecVaChamCongDieuKhien(
-            NhanSuReadPort readPort,
+            INhanSuRepository readPort,
             Supplier<List<EmployeeRow>> employeesSupplier,
             Consumer<String> onStatus,
             IntConsumer onAttendanceCount,
@@ -76,9 +80,9 @@ public final class LichLamViecVaChamCongDieuKhien {
         this.batNutChuyenToCacLichLamViec = onSwitchToSchedules;
 
         this.pnlNhanSuLichLamViecChamLichLamViecKhungHienThi = wrapMatrixWithLegend(tblNhanSuLichLamViecChamLichLamViec,
-                "Ký hiệu ca:   [S] Ca sáng   [C] Ca chiều   [HC] Hành chính   [Đ] Trực đêm     • Nhấp đúp ô ngày để xếp hoặc xóa ca trực");
+                "Ký hiệu ca:   [S] Ca sáng   [C] Ca chiều   [HC] Hành chính   [Đ] Trực đêm   [S/C] Sáng và chiều     • Nhấp đúp ô ngày để xếp hoặc xóa ca trực");
         this.pnlNhanSuLichLamViecChamChamCongKhungHienThi = wrapMatrixWithLegend(tblNhanSuLichLamViecChamChamCong,
-                "Ký hiệu công: [✓] Đúng giờ  [M] Muộn  [S] Sớm  [MS] Muộn & Sớm  [P] Phép  [V] Vắng  [!] Thiếu ra  [?] Chờ xác nhận");
+                "Ký hiệu công: [✓] Đúng giờ  [M] Muộn  [S] Sớm  [MS] Muộn & Sớm  [P] Phép  [V] Vắng  [!] Thiếu ra  [?] Chờ xác nhận   • Nhiều ca: S:✓ C:✓; nhấp đúp để chọn ca");
 
         initInteractions();
     }
@@ -96,11 +100,13 @@ public final class LichLamViecVaChamCongDieuKhien {
                         int day = col - 2;
                         int soNgay = YearMonth.of(maTranNam, maTranThang).lengthOfMonth();
                         if (day >= 1 && day <= soNgay) {
-                            ScheduleRow existing = anhXaLichLamViecO.get(dong + ":" + day);
-                            if (existing != null) {
-                                xoaNhanSuLichTrucTheoDong(existing);
+                            List<ScheduleRow> existing = anhXaLichLamViecO.getOrDefault(dong + ":" + day, List.of());
+                            if (!existing.isEmpty()) {
+                                ScheduleRow selected = chooseShift(existing, LichLamViecVaChamCongDieuKhien::scheduleDescription,
+                                        pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, "Chọn ca trực cần xem / xóa");
+                                if (selected != null) deleteNhanSuLichTrucTheoDong(selected);
                             } else if (dong < lichLamViecDongNhanVienCacMa.size()) {
-                                moNhanSuLichTrucChinhSua(lichLamViecDongNhanVienCacMa.get(dong), LocalDate.of(maTranNam, maTranThang, day));
+                                openNhanSuLichTrucChinhSua(lichLamViecDongNhanVienCacMa.get(dong), LocalDate.of(maTranNam, maTranThang, day));
                             }
                         }
                     }
@@ -109,19 +115,20 @@ public final class LichLamViecVaChamCongDieuKhien {
         });
 
         JPopupMenu pumNhanSuLichLamViecChamLichLamViec = new JPopupMenu();
-        addMenuItem(pumNhanSuLichLamViecChamLichLamViec, "Xếp Lịch Làm Việc Mới", () -> moNhanSuLichTrucChinhSua(null, LocalDate.now()));
-        addMenuItem(pumNhanSuLichLamViecChamLichLamViec, "Xóa Lịch Trực Ô Đang Chọn", this::xoaNhanSuLichTrucDangChon);
+        addMenuItem(pumNhanSuLichLamViecChamLichLamViec, "Xếp Lịch Làm Việc Mới", () -> openNhanSuLichTrucChinhSua(null, LocalDate.now()));
+        addMenuItem(pumNhanSuLichLamViecChamLichLamViec, "Xóa Lịch Trực Ô Đang Chọn", this::deleteNhanSuLichTrucDangChon);
         tblNhanSuLichLamViecChamLichLamViec.setComponentPopupMenu(pumNhanSuLichLamViecChamLichLamViec);
 
         JPopupMenu pumNhanSuLichLamViecChamChamCong = new JPopupMenu();
-        addMenuItem(pumNhanSuLichLamViecChamChamCong, "Điều Chỉnh Giờ Check-in / Check-out", this::moNhanSuHopThoaiDieuChinhChamCong);
+        addMenuItem(pumNhanSuLichLamViecChamChamCong, "Điều Chỉnh Giờ Check-in / Check-out", this::openNhanSuHopThoaiDieuChinhChamCong);
+        addMenuItem(pumNhanSuLichLamViecChamChamCong, "Danh sách ca thiếu check-out", this::moDanhSachThieuCheckOut);
         tblNhanSuLichLamViecChamChamCong.setComponentPopupMenu(pumNhanSuLichLamViecChamChamCong);
         tblNhanSuLichLamViecChamChamCong.addMouseListener(new java.awt.event.MouseAdapter() {
             // Xử lý khi người dùng nhấn chuột
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    moNhanSuHopThoaiDieuChinhChamCong();
+                    openNhanSuHopThoaiDieuChinhChamCong();
                 }
             }
         });
@@ -137,7 +144,7 @@ public final class LichLamViecVaChamCongDieuKhien {
     public JTable getTblAttendance() { return tblNhanSuLichLamViecChamChamCong; }
 
     // Tải schedules
-    public void taiNhanSuLichLamViecTheoThang(int month, int year, String kw, String dept) {
+    public void loadNhanSuLichLamViecTheoThang(int month, int year, String kw, String dept) {
         int theHe = ++lichLamViecTaiTheHe;
         this.maTranThang = month;
         this.maTranNam = year;
@@ -146,7 +153,7 @@ public final class LichLamViecVaChamCongDieuKhien {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
         new SwingWorker<List<ScheduleRow>, Void>() {
-            @Override protected List<ScheduleRow> doInBackground() { return congDoc.layDanhSachLichLamViec(auth.idCoSo(), month, year); }
+            @Override protected List<ScheduleRow> doInBackground() { return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).getDanhSachLichLamViec(auth.idCoSo(), month, year); }
             @Override protected void done() {
                 if (theHe != lichLamViecTaiTheHe || month != maTranThang || year != maTranNam
                         || !auth.equals(KhamBenhPhienNguCanh.current())) return;
@@ -161,7 +168,7 @@ public final class LichLamViecVaChamCongDieuKhien {
     }
 
     // Tải chấm công
-    public void taiNhanSuBangChamCongTheoThang(int month, int year, String kw, String dept) {
+    public void loadNhanSuBangChamCongTheoThang(int month, int year, String kw, String dept) {
         int theHe = ++chamCongTaiTheHe;
         this.maTranThang = month;
         this.maTranNam = year;
@@ -170,7 +177,7 @@ public final class LichLamViecVaChamCongDieuKhien {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
         new SwingWorker<List<AttendanceRow>, Void>() {
-            @Override protected List<AttendanceRow> doInBackground() { return congDoc.layBangChamCongTheoThang(auth.idCoSo(), month, year); }
+            @Override protected List<AttendanceRow> doInBackground() { return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).getBangChamCongTheoThang(auth.idCoSo(), month, year); }
             @Override protected void done() {
                 if (theHe != chamCongTaiTheHe || month != maTranThang || year != maTranNam
                         || !auth.equals(KhamBenhPhienNguCanh.current())) return;
@@ -230,7 +237,9 @@ public final class LichLamViecVaChamCongDieuKhien {
         for (var banGhi : byEmp.entrySet()) {
             int empId = banGhi.getKey();
             lichLamViecDongNhanVienCacMa.add(empId);
-            List<ScheduleRow> cacDong = banGhi.getValue();
+            List<ScheduleRow> cacDong = new ArrayList<>(banGhi.getValue());
+            cacDong.sort(Comparator.comparing(ScheduleRow::gioBatDau, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparingInt(ScheduleRow::id));
             Object[] dongDuLieu = new Object[3 + soNgay + 1];
             dongDuLieu[0] = dongChiSo + 1;
             dongDuLieu[1] = anhXaNhanVienMa.getOrDefault(empId, "");
@@ -240,8 +249,9 @@ public final class LichLamViecVaChamCongDieuKhien {
                 if (s.ngayLamViec() == null) continue;
                 int day = s.ngayLamViec().getDayOfMonth();
                 if (day < 1 || day > soNgay) continue;
-                anhXaLichLamViecO.put(dongChiSo + ":" + day, s);
-                dongDuLieu[2 + day] = shiftBadge(s.tenCaTruc());
+                List<ScheduleRow> shifts = anhXaLichLamViecO.computeIfAbsent(dongChiSo + ":" + day, key -> new ArrayList<>());
+                shifts.add(s);
+                dongDuLieu[2 + day] = shifts.stream().map(shift -> shiftBadge(shift.tenCaTruc())).collect(Collectors.joining("/"));
                 soLuong++;
             }
             dongDuLieu[3 + soNgay] = soLuong;
@@ -298,7 +308,10 @@ public final class LichLamViecVaChamCongDieuKhien {
         int dongChiSo = 0;
         for (var banGhi : byEmp.entrySet()) {
             String maNv = banGhi.getKey();
-            List<AttendanceRow> cacDong = banGhi.getValue();
+            List<AttendanceRow> cacDong = new ArrayList<>(banGhi.getValue());
+            cacDong.sort(Comparator.comparingInt((AttendanceRow row) -> shiftOrder(row.tenCaTruc()))
+                    .thenComparing(AttendanceRow::gioVao, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparingInt(AttendanceRow::id));
             String hoTen = cacDong.isEmpty()
                     ? tatCaCacNhanVien.stream().filter(e -> e.maNhanVien().equals(maNv)).map(EmployeeRow::hoTen).findFirst().orElse(maNv)
                     : cacDong.get(0).hoTen();
@@ -312,8 +325,11 @@ public final class LichLamViecVaChamCongDieuKhien {
                 if (r.ngayLamViec() == null) continue;
                 int day = r.ngayLamViec().getDayOfMonth();
                 if (day < 1 || day > soNgay) continue;
-                anhXaChamCongO.put(dongChiSo + ":" + day, r);
-                dongDuLieu[2 + day] = attendanceBadge(r.trangThai());
+                List<AttendanceRow> shifts = anhXaChamCongO.computeIfAbsent(dongChiSo + ":" + day, key -> new ArrayList<>());
+                shifts.add(r);
+                dongDuLieu[2 + day] = shifts.size() == 1 ? attendanceBadge(r.trangThai())
+                        : shifts.stream().map(shift -> shiftBadge(shift.tenCaTruc()) + ":" + attendanceBadge(shift.trangThai()))
+                                .collect(Collectors.joining(" "));
                 if ("DUNG_GIO".equals(r.trangThai()) || "DI_DUNG_GIO".equals(r.trangThai())) thoiGianBat++;
                 else if ("DI_MUON".equals(r.trangThai()) || "VE_SOM".equals(r.trangThai()) || "DI_MUON_VE_SOM".equals(r.trangThai())) muonHoacSom++;
                 if (r.soGioLam() != null) soGioTong = soGioTong.add(r.soGioLam());
@@ -327,41 +343,75 @@ public final class LichLamViecVaChamCongDieuKhien {
         configureMatrixTable(tblNhanSuLichLamViecChamChamCong, soNgay, 3, true);
     }
 
-    // Ghi nhận chấm công
+    // Chọn ca phù hợp trước khi ghi nhận giờ vào hoặc ra.
     public void recordAttendance(Integer targetEmployeeId, boolean checkOut) {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
         int empId = targetEmployeeId != null ? targetEmployeeId : auth.idNhanVien();
-        new SwingWorker<String, Void>() {
-            @Override protected String doInBackground() {
-                try { congDoc.ghiNhanVaoCaHoacRaCa(empId, auth.idCoSo(), checkOut, auth.idNhanVien()); return null; }
-                catch (Exception ex) { return ex.getMessage(); }
+        new SwingWorker<List<vn.clinicmanagement.application.hr.interfaces.INhanSuLichChamCongRepository.CaChamCong>, Void>() {
+            @Override protected List<vn.clinicmanagement.application.hr.interfaces.INhanSuLichChamCongRepository.CaChamCong> doInBackground() {
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc))
+                        .getCaCoTheChamCong(empId, auth.idCoSo(), checkOut, auth.idNhanVien());
             }
             @Override protected void done() {
                 try {
-                    String err = get();
-                    if (err != null) {
-                        if (trangThaiBat != null) trangThaiBat.accept("Không thể chấm công: " + err);
-                        if (!GraphicsEnvironment.isHeadless()) {
-                            JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamChamCongKhungHienThi, err, "Chấm công", JOptionPane.ERROR_MESSAGE);
-                        }
-                    } else {
-                        taiNhanSuBangChamCongTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa);
-                        taiNhanSuLichLamViecTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa);
-                        if (trangThaiBat != null) trangThaiBat.accept(checkOut ? "Đã ghi nhận Check-out." : "Đã ghi nhận Check-in.");
+                    var cacCa = get();
+                    if (cacCa.isEmpty()) {
+                        baoLoiChamCong(checkOut
+                                ? "Không có ca đang chấm công trong thời gian cho phép. Nếu quên check-out, liên hệ nhân sự để điều chỉnh."
+                                : "Không có ca trong lịch phù hợp với giờ hiện tại.");
+                        return;
                     }
-                } catch (Exception ignored) {}
+                    var ca = cacCa.get(0);
+                    if (cacCa.size() > 1) {
+                        Object chon = JOptionPane.showInputDialog(pnlNhanSuLichLamViecChamChamCongKhungHienThi,
+                                "Có nhiều ca phù hợp. Vui lòng chọn ca cần chấm công.", "Chọn ca",
+                                JOptionPane.QUESTION_MESSAGE, null, cacCa.toArray(), ca);
+                        if (!(chon instanceof vn.clinicmanagement.application.hr.interfaces.INhanSuLichChamCongRepository.CaChamCong)) return;
+                        ca = (vn.clinicmanagement.application.hr.interfaces.INhanSuLichChamCongRepository.CaChamCong) chon;
+                    }
+                    ghiNhanCa(empId, auth.idCoSo(), auth.idNhanVien(), checkOut, ca.idLich());
+                } catch (Exception ex) {
+                    baoLoiChamCong(ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage());
+                }
             }
         }.execute();
     }
 
-    // Mở lịch làm việc hộp thoại cho
-    public void moNhanSuLichTrucChinhSua(Integer preselectEmployeeId, LocalDate preselectDate) {
-        moNhanSuLichTrucChinhSua(preselectEmployeeId, preselectDate, pnlNhanSuLichLamViecChamLichLamViecKhungHienThi::isShowing);
+    private void ghiNhanCa(int empId, int facilityId, int actorId, boolean checkOut, int scheduleId) {
+        new SwingWorker<Void, Void>() {
+            @Override protected Void doInBackground() {
+                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc))
+                        .recordVaoCaHoacRaCa(empId, facilityId, checkOut, actorId, scheduleId);
+                return null;
+            }
+            @Override protected void done() {
+                try {
+                    get();
+                    loadNhanSuBangChamCongTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa);
+                    loadNhanSuLichLamViecTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa);
+                    if (trangThaiBat != null) trangThaiBat.accept(checkOut ? "Đã ghi nhận Check-out." : "Đã ghi nhận Check-in.");
+                } catch (Exception ex) {
+                    baoLoiChamCong(ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    private void baoLoiChamCong(String loi) {
+        if (trangThaiBat != null) trangThaiBat.accept("Không thể chấm công: " + loi);
+        if (!GraphicsEnvironment.isHeadless()) {
+            JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamChamCongKhungHienThi, loi, "Chấm công", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     // Mở lịch làm việc hộp thoại cho
-    public void moNhanSuLichTrucChinhSua(Integer preselectEmployeeId, LocalDate preselectDate,
+    public void openNhanSuLichTrucChinhSua(Integer preselectEmployeeId, LocalDate preselectDate) {
+        openNhanSuLichTrucChinhSua(preselectEmployeeId, preselectDate, pnlNhanSuLichLamViecChamLichLamViecKhungHienThi::isShowing);
+    }
+
+    // Mở lịch làm việc hộp thoại cho
+    public void openNhanSuLichTrucChinhSua(Integer preselectEmployeeId, LocalDate preselectDate,
                                       BooleanSupplier requestViewActive) {
         if (GraphicsEnvironment.isHeadless() || lichLamViecTuyChonDangTai || !requestViewActive.getAsBoolean()) return;
         var auth = KhamBenhPhienNguCanh.current();
@@ -370,14 +420,14 @@ public final class LichLamViecVaChamCongDieuKhien {
         List<EmployeeRow> cacNhanVien = List.copyOf(cacNhanVienNhaCungCap.get());
         lichLamViecTuyChonDangTai = true;
         if (trangThaiBat != null) trangThaiBat.accept("Đang tải danh mục xếp lịch…");
-        DocDuLieuNen.load(() -> new ScheduleOptions(congDoc.layDanhSachCaTruc(),
-                congDoc.layDanhSachKhoaPhong(auth.idCoSo()), congDoc.layDanhSachPhongKham(auth.idCoSo())),
+        DocDuLieuNen.load(() -> new ScheduleOptions(vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).getDanhSachCaTruc(),
+                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HoSoNhanSuHandler(congDoc)).getDanhSachKhoaPhong(auth.idCoSo()), vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).getDanhSachPhongKham(auth.idCoSo())),
                 options -> {
                     try {
                         if (requestViewActive.getAsBoolean() && chuSoHuu == SwingUtilities.getWindowAncestor(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi)
                                 && auth.equals(KhamBenhPhienNguCanh.current())) {
                             if (trangThaiBat != null) trangThaiBat.accept("Đã tải danh mục xếp lịch.");
-                            moNhanSuLichTrucHopThoai(auth, cacNhanVien, options, preselectEmployeeId, preselectDate);
+                            openNhanSuLichTrucHopThoai(auth, cacNhanVien, options, preselectEmployeeId, preselectDate);
                         }
                     } finally {
                         lichLamViecTuyChonDangTai = false;
@@ -392,7 +442,7 @@ public final class LichLamViecVaChamCongDieuKhien {
     }
 
     // Hiển thị lịch làm việc hộp thoại
-    private void moNhanSuLichTrucHopThoai(PhanQuyenNguCanh auth, List<EmployeeRow> allEmployees, ScheduleOptions options,
+    private void openNhanSuLichTrucHopThoai(PhanQuyenNguCanh auth, List<EmployeeRow> allEmployees, ScheduleOptions options,
                                     Integer preselectEmployeeId, LocalDate preselectDate) {
         if (allEmployees.isEmpty() || options.shifts().isEmpty()) {
             JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, "Cần có danh sách nhân viên và ca trực hoạt động.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
@@ -451,7 +501,7 @@ public final class LichLamViecVaChamCongDieuKhien {
                 private String loiThanhVien;
                 @Override protected Integer doInBackground() {
                     try {
-                        return congDoc.taoLichLamViecHangLoat(emp.id(), caTruc.id(), auth.idCoSo(), deptId, maPhong,
+                        return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).createLichLamViecHangLoat(emp.id(), caTruc.id(), auth.idCoSo(), deptId, maPhong,
                                 tuNgay, denNgay, boQuaChuNhat, ghiChu, auth.idNhanVien());
                     } catch (Exception ex) {
                         loiThanhVien = ex.getMessage();
@@ -463,7 +513,7 @@ public final class LichLamViecVaChamCongDieuKhien {
                         int soLuong = get();
                         if (loiThanhVien != null) JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, loiThanhVien, "Lỗi", JOptionPane.ERROR_MESSAGE);
                         else {
-                            taiNhanSuLichLamViecTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa);
+                            loadNhanSuLichLamViecTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa);
                             if (batNutChuyenToCacLichLamViec != null) batNutChuyenToCacLichLamViec.run();
                             if (trangThaiBat != null) trangThaiBat.accept("Đã xếp " + soLuong + " ca trực cho " + emp.hoTen());
                         }
@@ -476,25 +526,25 @@ public final class LichLamViecVaChamCongDieuKhien {
     }
 
     // Mở ca trực bộ quản lý
-    public void moNhanSuDanhMucCaTruc() {
+    public void openNhanSuDanhMucCaTruc() {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
-        DanhMucCaTrucBieuMau.moNhanSuDanhMucCaTrucHopThoai(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, congDoc, auth.idNhanVien());
+        DanhMucCaTrucBieuMau.openNhanSuDanhMucCaTrucHopThoai(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, congDoc, auth.idNhanVien());
     }
 
     // In matrix
-    public void inNhanSuLichLamViecVaCaTruc(boolean isAttendance) {
+    public void printNhanSuLichLamViecVaCaTruc(boolean isAttendance) {
         if (GraphicsEnvironment.isHeadless()) return;
         JTable tblNhanSuLichLamViecChamDich = isAttendance ? tblNhanSuLichLamViecChamChamCong : tblNhanSuLichLamViecChamLichLamViec;
         String tieuDe = isAttendance ? "BẢNG CHẤM CÔNG THÁNG " + maTranThang + "/" + maTranNam
                 : "BẢNG PHÂN CÔNG LỊCH LÀM VIỆC THÁNG " + maTranThang + "/" + maTranNam;
         String tieuDePhu = "Khoa: " + cuoiKhoa + "  •  Tổng số nhân sự: " + tblNhanSuLichLamViecChamDich.getRowCount();
-        PhieuLuongInHopThoai.moHopThoaiInBangLuongTheoBang(SwingUtilities.getWindowAncestor(tblNhanSuLichLamViecChamDich), tieuDe, tieuDePhu, tblNhanSuLichLamViecChamDich);
+        PhieuLuongInHopThoai.openHopThoaiInBangLuongTheoBang(SwingUtilities.getWindowAncestor(tblNhanSuLichLamViecChamDich), tieuDe, tieuDePhu, tblNhanSuLichLamViecChamDich);
     }
 
     // Xóa đang chọn lịch làm việc
-    public void xoaNhanSuLichTrucDangChon() {
+    public void deleteNhanSuLichTrucDangChon() {
         if (GraphicsEnvironment.isHeadless()) return;
         int dong = tblNhanSuLichLamViecChamLichLamViec.getSelectedRow();
         int col = tblNhanSuLichLamViecChamLichLamViec.getSelectedColumn();
@@ -502,16 +552,18 @@ public final class LichLamViecVaChamCongDieuKhien {
             JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, "Vui lòng chọn ô ngày có ca trực muốn xóa.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        ScheduleRow s = anhXaLichLamViecO.get(dong + ":" + (col - 2));
-        if (s == null) {
+        List<ScheduleRow> shifts = anhXaLichLamViecO.getOrDefault(dong + ":" + (col - 2), List.of());
+        if (shifts.isEmpty()) {
             JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, "Ô ngày đang chọn chưa có ca trực.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        xoaNhanSuLichTrucTheoDong(s);
+        ScheduleRow selected = chooseShift(shifts, LichLamViecVaChamCongDieuKhien::scheduleDescription,
+                pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, "Chọn ca trực cần xóa");
+        if (selected != null) deleteNhanSuLichTrucTheoDong(selected);
     }
 
     // Xóa lịch làm việc dòng
-    private void xoaNhanSuLichTrucTheoDong(ScheduleRow s) {
+    private void deleteNhanSuLichTrucTheoDong(ScheduleRow s) {
         var auth = KhamBenhPhienNguCanh.current();
         if (auth == null) return;
         if (JOptionPane.showConfirmDialog(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi,
@@ -521,21 +573,21 @@ public final class LichLamViecVaChamCongDieuKhien {
                 "Chi Tiết / Xóa Lịch Trực", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         new SwingWorker<String, Void>() {
             @Override protected String doInBackground() {
-                try { congDoc.xoaLichLamViec(s.id(), auth.idNhanVien()); return null; }
+                try { vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).deleteLichLamViec(s.id(), auth.idNhanVien()); return null; }
                 catch (Exception ex) { return ex.getMessage(); }
             }
             @Override protected void done() {
                 try {
                     String err = get();
                     if (err != null) JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi, err, "Lỗi", JOptionPane.ERROR_MESSAGE);
-                    else { taiNhanSuLichLamViecTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa); if (trangThaiBat != null) trangThaiBat.accept("Đã xóa lịch trực."); }
+                    else { loadNhanSuLichLamViecTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa); if (trangThaiBat != null) trangThaiBat.accept("Đã xóa lịch trực."); }
                 } catch (Exception ignored) {}
             }
         }.execute();
     }
 
     // Mở adjust chấm công hộp thoại
-    public void moNhanSuHopThoaiDieuChinhChamCong() {
+    public void openNhanSuHopThoaiDieuChinhChamCong() {
         if (GraphicsEnvironment.isHeadless()) return;
         var auth = KhamBenhPhienNguCanh.current();
         int dong = tblNhanSuLichLamViecChamChamCong.getSelectedRow();
@@ -544,11 +596,41 @@ public final class LichLamViecVaChamCongDieuKhien {
             JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamChamCongKhungHienThi, "Vui lòng chọn một ô ngày đã có chấm công.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        AttendanceRow att = anhXaChamCongO.get(dong + ":" + (col - 2));
-        if (att == null) {
+        List<AttendanceRow> shifts = anhXaChamCongO.getOrDefault(dong + ":" + (col - 2), List.of());
+        if (shifts.isEmpty()) {
             JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamChamCongKhungHienThi, "Ngày đang chọn chưa có dữ liệu chấm công.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
+        AttendanceRow att = chooseShift(shifts, LichLamViecVaChamCongDieuKhien::attendanceDescription,
+                pnlNhanSuLichLamViecChamChamCongKhungHienThi, "Chọn ca cần điều chỉnh giờ công");
+        if (att != null) dieuChinhChamCong(att);
+    }
+
+    private void moDanhSachThieuCheckOut() {
+        if (GraphicsEnvironment.isHeadless()) return;
+        var auth = KhamBenhPhienNguCanh.current();
+        if (!vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(auth, "NHAN_SU",
+                vn.clinicmanagement.domain.common.enums.HanhDongQuyen.QUAN_LY_CHAM_CONG)) {
+            baoLoiChamCong("Không có quyền điều chỉnh giờ công.");
+            return;
+        }
+        var cacCa = tatCaChamCong.stream().filter(r -> "THIEU_CHECK_OUT".equals(r.trangThai()))
+                .map(r -> new ShiftChoice<>(r, r.hoTen() + " | " + r.ngayLamViec() + " | " + r.tenCaTruc())).toList();
+        if (cacCa.isEmpty()) {
+            JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamChamCongKhungHienThi,
+                    "Không có ca thiếu check-out trong tháng đang xem.");
+            return;
+        }
+        Object chon = JOptionPane.showInputDialog(pnlNhanSuLichLamViecChamChamCongKhungHienThi,
+                "Chọn ca để xác nhận giờ ra.", "Ca thiếu check-out", JOptionPane.QUESTION_MESSAGE,
+                null, cacCa.toArray(), cacCa.get(0));
+        int viTri = cacCa.indexOf(chon);
+        if (viTri >= 0) dieuChinhChamCong(cacCa.get(viTri).row());
+    }
+
+    private void dieuChinhChamCong(AttendanceRow att) {
+        var auth = KhamBenhPhienNguCanh.current();
+        if (auth == null) return;
         JTextField txtNhanSuLichLamViecChamTrong = new JTextField(att.gioVao() != null ? att.gioVao().format(DINH_DANG_NGAY_GIO) : "", 16);
         JTextField txtNhanSuLichLamViecChamDauRa = new JTextField(att.gioRa() != null ? att.gioRa().format(DINH_DANG_NGAY_GIO) : "", 16);
         JComboBox<String> cmpNhanSuLichLamViecChamTrangThai = new JComboBox<>(new String[]{"Tự tính theo giờ vào/ra", "NGHI_PHEP"});
@@ -556,6 +638,8 @@ public final class LichLamViecVaChamCongDieuKhien {
 
         JPanel pnlNhanSuLichLamViecChamBieuMau = new JPanel(new GridLayout(0, 2, 8, 6));
         pnlNhanSuLichLamViecChamBieuMau.add(new JLabel("Nhân viên:")); pnlNhanSuLichLamViecChamBieuMau.add(new JLabel(att.hoTen()));
+        pnlNhanSuLichLamViecChamBieuMau.add(new JLabel("Ca làm việc:"));
+        pnlNhanSuLichLamViecChamBieuMau.add(new JLabel(att.tenCaTruc() + " — " + att.ngayLamViec().format(NGAY_DINH_DANG)));
         pnlNhanSuLichLamViecChamBieuMau.add(new JLabel("Giờ vào (HH:mm dd/MM/yyyy):")); pnlNhanSuLichLamViecChamBieuMau.add(txtNhanSuLichLamViecChamTrong);
         pnlNhanSuLichLamViecChamBieuMau.add(new JLabel("Giờ ra (HH:mm dd/MM/yyyy):")); pnlNhanSuLichLamViecChamBieuMau.add(txtNhanSuLichLamViecChamDauRa);
         pnlNhanSuLichLamViecChamBieuMau.add(new JLabel("Trạng thái:")); pnlNhanSuLichLamViecChamBieuMau.add(cmpNhanSuLichLamViecChamTrangThai);
@@ -569,14 +653,14 @@ public final class LichLamViecVaChamCongDieuKhien {
             String trangThaiKeTiep = Objects.toString(cmpNhanSuLichLamViecChamTrangThai.getSelectedItem(), "DUNG_GIO");
             new SwingWorker<String, Void>() {
                 @Override protected String doInBackground() {
-                    try { congDoc.dieuChinhBanGhiChamCong(att.id(), inDt, dauRaNgayGio, trangThaiKeTiep, auth.idNhanVien()); return null; }
+                    try { vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).adjustBanGhiChamCong(att.id(), inDt, dauRaNgayGio, trangThaiKeTiep, auth.idNhanVien()); return null; }
                     catch (Exception ex) { return ex.getMessage(); }
                 }
                 @Override protected void done() {
                     try {
                         String err = get();
                         if (err != null) JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamChamCongKhungHienThi, err, "Lỗi", JOptionPane.ERROR_MESSAGE);
-                        else { taiNhanSuBangChamCongTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa); if (trangThaiBat != null) trangThaiBat.accept("Đã điều chỉnh giờ công cho " + att.hoTen()); }
+                        else { loadNhanSuBangChamCongTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa); if (trangThaiBat != null) trangThaiBat.accept("Đã điều chỉnh giờ công cho " + att.hoTen()); }
                     } catch (Exception ignored) {}
                 }
             }.execute();
@@ -614,7 +698,14 @@ public final class LichLamViecVaChamCongDieuKhien {
         cm.getColumn(0).setPreferredWidth(38);
         cm.getColumn(1).setPreferredWidth(72);
         cm.getColumn(2).setPreferredWidth(155);
-        for (int d = 1; d <= days; d++) cm.getColumn(2 + d).setPreferredWidth(32);
+        for (int d = 1; d <= days; d++) {
+            int width = 40;
+            for (int row = 0; row < tblNhanSuLichLamViecChamDanhSach.getRowCount(); row++) {
+                String value = Objects.toString(tblNhanSuLichLamViecChamDanhSach.getValueAt(row, 2 + d), "");
+                width = Math.max(width, tblNhanSuLichLamViecChamDanhSach.getFontMetrics(UngDungPhongChu.NHO.deriveFont(Font.BOLD)).stringWidth(value) + 14);
+            }
+            cm.getColumn(2 + d).setPreferredWidth(width);
+        }
         for (int s = 0; s < summaryCols; s++) cm.getColumn(3 + days + s).setPreferredWidth(68);
         var cmpNhanSuLichLamViecChamBoVe = new DefaultTableCellRenderer() {
             // Hiển thị nội dung từng ô trong bảng
@@ -636,23 +727,19 @@ public final class LichLamViecVaChamCongDieuKhien {
                         } else if (chuNhat) {
                             lblNhanSuLichLamViecChamThongTin.setBackground(new Color(243, 244, 247));
                         }
-                        if (isAttendance) {
-                            AttendanceRow att = anhXaChamCongO.get(row + ":" + day);
-                            if (att != null) {
-                                String inStr = att.gioVao() != null ? att.gioVao().format(DINH_DANG_NGAY_GIO) : "-";
-                                String dauRaChuoi = att.gioRa() != null ? att.gioRa().format(DINH_DANG_NGAY_GIO) : "-";
-                                lblNhanSuLichLamViecChamThongTin.setToolTipText(att.hoTen() + " | " + att.tenCaTruc() + " | Vào: " + inStr + " | Ra: " + dauRaChuoi + " | " + att.soGioLam() + "h");
-                            }
-                        } else {
-                            ScheduleRow sch = anhXaLichLamViecO.get(row + ":" + day);
-                            if (sch != null) {
-                                lblNhanSuLichLamViecChamThongTin.setToolTipText(sch.tenNhanVien() + " | " + sch.tenCaTruc() + " (" + sch.gioBatDau() + "-" + sch.gioKetThuc() + ") | " + sch.tenKhoa() + " - " + sch.tenPhong());
-                            }
-                        }
                     } else if (col >= 3 + days) {
                         lblNhanSuLichLamViecChamThongTin.setFont(UngDungPhongChu.THAN_DAM);
                         lblNhanSuLichLamViecChamThongTin.setBackground(new Color(248, 250, 253));
                     }
+                }
+                if (col >= 3 && col < 3 + days) {
+                    int day = col - 2;
+                    String tooltip = isAttendance
+                            ? anhXaChamCongO.getOrDefault(row + ":" + day, List.of()).stream()
+                                    .map(LichLamViecVaChamCongDieuKhien::attendanceDescription).collect(Collectors.joining(" | "))
+                            : anhXaLichLamViecO.getOrDefault(row + ":" + day, List.of()).stream()
+                                    .map(LichLamViecVaChamCongDieuKhien::scheduleDescription).collect(Collectors.joining(" | "));
+                    lblNhanSuLichLamViecChamThongTin.setToolTipText(tooltip.isEmpty() ? null : tooltip);
                 }
                 return lblNhanSuLichLamViecChamThongTin;
             }
@@ -663,6 +750,11 @@ public final class LichLamViecVaChamCongDieuKhien {
     // Áp dụng matrix nhãn trạng thái colors
     private static void applyMatrixBadgeColors(JLabel lblNhanSuLichLamViecChamThongTin2, String badge, boolean isAttendance) {
         if (isAttendance) {
+            if (badge.contains(":")) {
+                List<String> statuses = Arrays.stream(badge.split(" ")).map(value -> value.substring(value.indexOf(':') + 1)).toList();
+                badge = statuses.stream().allMatch("✓"::equals) ? "✓"
+                        : statuses.contains("MS") ? "MS" : statuses.contains("M") ? "M" : statuses.contains("S") ? "S" : "?";
+            }
             switch (badge) {
                 case "✓" -> { lblNhanSuLichLamViecChamThongTin2.setBackground(new Color(232, 245, 233)); lblNhanSuLichLamViecChamThongTin2.setForeground(new Color(27, 94, 32)); }
                 case "M" -> { lblNhanSuLichLamViecChamThongTin2.setBackground(new Color(255, 243, 224)); lblNhanSuLichLamViecChamThongTin2.setForeground(new Color(230, 81, 0)); }
@@ -672,12 +764,42 @@ public final class LichLamViecVaChamCongDieuKhien {
             }
         } else {
             switch (badge) {
-                case "S" -> { lblNhanSuLichLamViecChamThongTin2.setBackground(new Color(227, 242, 253)); lblNhanSuLichLamViecChamThongTin2.setForeground(new Color(13, 71, 161)); }
+                case "S", "S/C" -> { lblNhanSuLichLamViecChamThongTin2.setBackground(new Color(227, 242, 253)); lblNhanSuLichLamViecChamThongTin2.setForeground(new Color(13, 71, 161)); }
                 case "C" -> { lblNhanSuLichLamViecChamThongTin2.setBackground(new Color(255, 248, 225)); lblNhanSuLichLamViecChamThongTin2.setForeground(new Color(230, 81, 0)); }
                 case "HC" -> { lblNhanSuLichLamViecChamThongTin2.setBackground(new Color(232, 245, 233)); lblNhanSuLichLamViecChamThongTin2.setForeground(new Color(27, 94, 32)); }
                 default -> { lblNhanSuLichLamViecChamThongTin2.setBackground(new Color(243, 229, 245)); lblNhanSuLichLamViecChamThongTin2.setForeground(new Color(74, 20, 140)); }
             }
         }
+    }
+
+    private record ShiftChoice<T>(T row, String label) {
+        @Override public String toString() { return label; }
+    }
+
+    private static <T> T chooseShift(List<T> rows, Function<T, String> describe, Component parent, String title) {
+        if (rows.isEmpty()) return null;
+        if (rows.size() == 1) return rows.get(0);
+        List<ShiftChoice<T>> choices = rows.stream().map(row -> new ShiftChoice<>(row, describe.apply(row))).toList();
+        Object selected = JOptionPane.showInputDialog(parent, "Ngày này có nhiều ca. Vui lòng chọn đúng ca:", title,
+                JOptionPane.QUESTION_MESSAGE, null, choices.toArray(), choices.get(0));
+        int index = choices.indexOf(selected);
+        return index < 0 ? null : choices.get(index).row();
+    }
+
+    private static String scheduleDescription(ScheduleRow row) {
+        return row.tenNhanVien() + " | " + row.tenCaTruc() + " (" + row.gioBatDau() + "–" + row.gioKetThuc() + ")"
+                + " | " + row.tenKhoa() + " — " + row.tenPhong();
+    }
+
+    private static String attendanceDescription(AttendanceRow row) {
+        String in = row.gioVao() == null ? "-" : row.gioVao().format(DINH_DANG_NGAY_GIO);
+        String out = row.gioRa() == null ? "-" : row.gioRa().format(DINH_DANG_NGAY_GIO);
+        return row.hoTen() + " | " + row.tenCaTruc() + " | Vào: " + in + " | Ra: " + out
+                + " | " + row.soGioLam() + "h | " + Objects.toString(row.trangThai(), "");
+    }
+
+    private static int shiftOrder(String name) {
+        return switch (shiftBadge(name)) { case "S" -> 0; case "HC" -> 1; case "C" -> 2; case "Đ" -> 3; default -> 4; };
     }
 
     // Xử lý ca trực nhãn trạng thái

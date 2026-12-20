@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.billing;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.billing.dto.BenhNhanCongNoDTO;
 
 import vn.clinicmanagement.application.billing.get.GetBenhNhanCongNoHandler;
@@ -34,7 +36,7 @@ class GetBenhNhanCongNoHandlerTest {
     void setUp() {
         hoaDonKhoLuuTruThanhVien = new CreateHoaDonHandlerTest.InMemoryInvoiceRepo();
         congKiemToanThanhVien = new CreateHoaDonHandlerTest.RecordingAuditPort();
-        boXuLyThanhVien = new GetBenhNhanCongNoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetBenhNhanCongNoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien));
     }
 
     @Test
@@ -42,8 +44,9 @@ class GetBenhNhanCongNoHandlerTest {
     void returnsPatientDebts() {
         HoaDon hoaDon = new HoaDon();
         hoaDon.setId(20);
+        hoaDon.setMaCoSo(1); hoaDon.setMaBenhNhan(501);
         hoaDon.setSoHoaDon("HD261107-1020");
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
         CongNoBenhNhan congNo = new CongNoBenhNhan();
         congNo.setId(1);
@@ -55,7 +58,7 @@ class GetBenhNhanCongNoHandlerTest {
         congNo.setTrangThai(TrangThaiCongNo.DANG_NO);
         hoaDonKhoLuuTruThanhVien.saveCongNo(congNo);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         GetBenhNhanCongNoQuery truyVan = new GetBenhNhanCongNoQuery(501, auth, null);
 
@@ -76,7 +79,7 @@ class GetBenhNhanCongNoHandlerTest {
     @Test
     @DisplayName("Empty debts returns empty list")
     void emptyDebtsReturnsEmptyList() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         GetBenhNhanCongNoQuery truyVan = new GetBenhNhanCongNoQuery(999, auth, null);
 
@@ -88,7 +91,7 @@ class GetBenhNhanCongNoHandlerTest {
     @Test
     @DisplayName("Unauthorized role is denied")
     void unauthorizedRoleIsDenied() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 50, 6, "PHARMACIST", 1, 1, UUID.randomUUID());
         GetBenhNhanCongNoQuery truyVan = new GetBenhNhanCongNoQuery(501, auth, null);
 

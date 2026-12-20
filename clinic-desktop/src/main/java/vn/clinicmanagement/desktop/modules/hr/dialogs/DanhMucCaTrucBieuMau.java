@@ -1,8 +1,9 @@
 package vn.clinicmanagement.desktop.modules.hr.dialogs;
 
-import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
-import vn.clinicmanagement.application.hr.ports.NhanSuLichChamCongPort.ShiftDetail;
-import vn.clinicmanagement.application.hr.ports.NhanSuLichChamCongPort.ShiftTypeOption;
+import vn.clinicmanagement.application.hr.handler.LichLamViecChamCongHandler;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLichChamCongRepository.ShiftDetail;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuLichChamCongRepository.ShiftTypeOption;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 
 import javax.swing.*;
@@ -21,7 +22,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
     public static final String TIEU_DE = "Quản Lý Danh Mục Ca Trực";
     private static final DateTimeFormatter THOI_GIAN_DINH_DANG = DateTimeFormatter.ofPattern("HH:mm");
 
-    private final NhanSuReadPort congDoc;
+    private final INhanSuRepository congDoc;
     private final int maNguoiThucHienThanhVien;
     private final DefaultTableModel moHinhThanhVien = new DefaultTableModel(
             new String[]{"ID", "Loại ca", "Tên ca trực", "Giờ bắt đầu", "Giờ kết thúc", "Hoạt động"}, 0) {
@@ -43,7 +44,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
     private List<ShiftDetail> tatCaCacCaTruc = List.of();
     private int maDangSua = 0;
 
-    public DanhMucCaTrucBieuMau(NhanSuReadPort readPort, int actorId) {
+    public DanhMucCaTrucBieuMau(INhanSuRepository readPort, int actorId) {
         this.congDoc = Objects.requireNonNull(readPort, "readPort");
         this.maNguoiThucHienThanhVien = actorId;
         setLayout(new BorderLayout(0, 8));
@@ -54,7 +55,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
         tblNhanSuDanhMucCaTruc.setFont(UngDungPhongChu.THAN);
         tblNhanSuDanhMucCaTruc.getTableHeader().setFont(UngDungPhongChu.THAN_DAM);
         tblNhanSuDanhMucCaTruc.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) chonNhanSuDanhMucCaTrucTheoDong();
+            if (!e.getValueIsAdjusting()) selectNhanSuDanhMucCaTrucTheoDong();
         });
         add(new JScrollPane(tblNhanSuDanhMucCaTruc), BorderLayout.CENTER);
 
@@ -88,7 +89,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
         JButton btnNhanSuDanhMucCaTrucLuuCaTruc = new JButton("Lưu Ca Trực");
         btnNhanSuDanhMucCaTrucLuuCaTruc.setFont(UngDungPhongChu.THAN_DAM);
         btnNhanSuDanhMucCaTrucLuuCaTruc.setForeground(new Color(18, 92, 166));
-        btnNhanSuDanhMucCaTrucLuuCaTruc.addActionListener(e -> luuNhanSuDanhMucCaTruc());
+        btnNhanSuDanhMucCaTrucLuuCaTruc.addActionListener(e -> saveNhanSuDanhMucCaTruc());
         pnlNhanSuDanhMucCaTrucBtns.add(btnNhanSuDanhMucCaTrucThemMoiDatLai);
         pnlNhanSuDanhMucCaTrucBtns.add(btnNhanSuDanhMucCaTrucLuuCaTruc);
         pnlNhanSuDanhMucCaTrucHanhDong.add(pnlNhanSuDanhMucCaTrucBtns, BorderLayout.EAST);
@@ -101,11 +102,11 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
         pnlNhanSuDanhMucCaTrucPhiaDuoi.add(lblNhanSuDanhMucCaTrucChonMotCaDeSua, BorderLayout.SOUTH);
         add(pnlNhanSuDanhMucCaTrucPhiaDuoi, BorderLayout.SOUTH);
 
-        taiNhanSuDanhMucCaTruc();
+        loadNhanSuDanhMucCaTruc();
     }
 
     // Tải dữ liệu từ hệ thống lên giao diện
-    private void taiNhanSuDanhMucCaTruc() {
+    private void loadNhanSuDanhMucCaTruc() {
         new SwingWorker<Void, Void>() {
             List<ShiftTypeOption> cacLoaiThanhVien;
             List<ShiftDetail> cacCaTruc;
@@ -113,8 +114,8 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected Void doInBackground() {
-                cacLoaiThanhVien = congDoc.layDanhSachLoaiCaTruc();
-                cacCaTruc = congDoc.layToanBoCaTruc();
+                cacLoaiThanhVien = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).getDanhSachLoaiCaTruc();
+                cacCaTruc = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).getToanBoCaTruc();
                 return null;
             }
 
@@ -143,7 +144,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
     }
 
     // Xử lý sự kiện dòng đang chọn
-    private void chonNhanSuDanhMucCaTrucTheoDong() {
+    private void selectNhanSuDanhMucCaTrucTheoDong() {
         int r = tblNhanSuDanhMucCaTruc.getSelectedRow();
         if (r < 0 || r >= tatCaCacCaTruc.size()) return;
         ShiftDetail s = tatCaCacCaTruc.get(r);
@@ -173,7 +174,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
     }
 
     // Lưu ca trực
-    private void luuNhanSuDanhMucCaTruc() {
+    private void saveNhanSuDanhMucCaTruc() {
         if (!(cmpNhanSuDanhMucCaTrucLoai.getSelectedItem() instanceof ShiftTypeOption loai)) return;
         String ten = txtNhanSuDanhMucCaTrucTen.getText().trim();
         if (ten.isEmpty()) {
@@ -194,7 +195,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected Void doInBackground() {
-                congDoc.luuCaTruc(chiTiet, maNguoiThucHienThanhVien);
+                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).saveCaTruc(chiTiet, maNguoiThucHienThanhVien);
                 return null;
             }
 
@@ -204,7 +205,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
                 try {
                     get();
                     resetForm();
-                    taiNhanSuDanhMucCaTruc();
+                    loadNhanSuDanhMucCaTruc();
                     lblNhanSuDanhMucCaTrucChonMotCaDeSua.setText("Đã lưu ca trực thành công.");
                 } catch (Exception ex) {
                     lblNhanSuDanhMucCaTrucChonMotCaDeSua.setText("Lỗi lưu ca trực: " + ex.getMessage());
@@ -214,7 +215,7 @@ public final class DanhMucCaTrucBieuMau extends JPanel {
     }
 
     // Hiển thị hộp thoại
-    public static void moNhanSuDanhMucCaTrucHopThoai(Component parent, NhanSuReadPort readPort, int actorId) {
+    public static void openNhanSuDanhMucCaTrucHopThoai(Component parent, INhanSuRepository readPort, int actorId) {
         Window chuSoHuu = parent != null ? SwingUtilities.getWindowAncestor(parent) : null;
         JDialog hopThoai = new JDialog(chuSoHuu, TIEU_DE, Dialog.ModalityType.APPLICATION_MODAL);
         hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);

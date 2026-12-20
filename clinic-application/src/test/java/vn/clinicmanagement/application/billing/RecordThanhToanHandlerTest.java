@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.billing;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.billing.record.RecordThanhToanBienNhan;
 import vn.clinicmanagement.application.billing.record.RecordThanhToanCommand;
 import vn.clinicmanagement.application.billing.record.RecordThanhToanHandler;
@@ -39,7 +41,7 @@ class RecordThanhToanHandlerTest {
     void setUp() {
         hoaDonKhoLuuTruThanhVien = new CreateHoaDonHandlerTest.InMemoryInvoiceRepo();
         congKiemToanThanhVien = new CreateHoaDonHandlerTest.RecordingAuditPort();
-        boXuLyThanhVien = new RecordThanhToanHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new RecordThanhToanHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien));
     }
 
     @Test
@@ -56,9 +58,9 @@ class RecordThanhToanHandlerTest {
         hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("500000"));
         hoaDon.setDaThanhToan(BigDecimal.ZERO);
         hoaDon.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 40, 5, "CASHIER", 1, 1, "WS-CASHIER-01", UUID.randomUUID());
@@ -84,7 +86,7 @@ class RecordThanhToanHandlerTest {
         assertEquals(TrangThaiCongNo.DANG_NO, phieuThu.trangThaiNo());
 
         // Kiểm tra công nợ đã được lưu.
-        Optional<CongNoBenhNhan> congNoTuyChon = hoaDonKhoLuuTruThanhVien.getCongNoByHoaDon(10);
+        Optional<CongNoBenhNhan> congNoTuyChon = hoaDonKhoLuuTruThanhVien.findCongNoTheoHoaDon(10);
         assertTrue(congNoTuyChon.isPresent());
         CongNoBenhNhan congNo = congNoTuyChon.get();
         assertEquals(new BigDecimal("500000"), congNo.getSoTienNo());
@@ -115,7 +117,7 @@ class RecordThanhToanHandlerTest {
         hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("300000"));
         hoaDon.setDaThanhToan(new BigDecimal("100000"));
         hoaDon.setTrangThai(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
         var truocDoPhieuThu = new vn.clinicmanagement.domain.billing.PhieuThu();
         truocDoPhieuThu.setMaHoaDon(11);
@@ -131,7 +133,7 @@ class RecordThanhToanHandlerTest {
         hienCoCongNo.setTrangThai(TrangThaiCongNo.DANG_NO);
         hoaDonKhoLuuTruThanhVien.saveCongNo(hienCoCongNo);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 40, 5, "CASHIER", 1, 1, "WS-CASHIER-01", UUID.randomUUID());
@@ -156,7 +158,7 @@ class RecordThanhToanHandlerTest {
         assertEquals(TrangThaiHoaDon.DA_THANH_TOAN, phieuThu.trangThaiHoaDon());
         assertEquals(TrangThaiCongNo.DA_TAT_TOAN, phieuThu.trangThaiNo());
 
-        Optional<CongNoBenhNhan> congNoTuyChon = hoaDonKhoLuuTruThanhVien.getCongNoByHoaDon(11);
+        Optional<CongNoBenhNhan> congNoTuyChon = hoaDonKhoLuuTruThanhVien.findCongNoTheoHoaDon(11);
         assertTrue(congNoTuyChon.isPresent());
         assertEquals(TrangThaiCongNo.DA_TAT_TOAN, congNoTuyChon.get().getTrangThai());
     }
@@ -171,9 +173,9 @@ class RecordThanhToanHandlerTest {
         hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("100000"));
         hoaDon.setDaThanhToan(new BigDecimal("80000"));
         hoaDon.setTrangThai(TrangThaiHoaDon.THANH_TOAN_MOT_PHAN);
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
 
         RecordThanhToanCommand lenh = new RecordThanhToanCommand(
                 12, new BigDecimal("50000"), PhuongThucThanhToan.TIEN_MAT, null, "", auth, null);
@@ -193,9 +195,9 @@ class RecordThanhToanHandlerTest {
         hoaDon.setSoTienBenhNhanChiTra(new BigDecimal("100000"));
         hoaDon.setDaThanhToan(new BigDecimal("100000"));
         hoaDon.setTrangThai(TrangThaiHoaDon.DA_THANH_TOAN);
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
 
         RecordThanhToanCommand lenh = new RecordThanhToanCommand(
                 13, new BigDecimal("10000"), PhuongThucThanhToan.TIEN_MAT, null, "", auth, null);
@@ -212,9 +214,9 @@ class RecordThanhToanHandlerTest {
         hoaDon.setMaCoSo(1);
         hoaDon.setId(14);
         hoaDon.setTrangThai(TrangThaiHoaDon.DA_HUY);
-        hoaDonKhoLuuTruThanhVien.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDon);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
 
         RecordThanhToanCommand lenh = new RecordThanhToanCommand(
                 14, new BigDecimal("10000"), PhuongThucThanhToan.TIEN_MAT, null, "", auth, null);
@@ -227,7 +229,7 @@ class RecordThanhToanHandlerTest {
     @Test
     @DisplayName("Unauthorized role fails with AUTHORIZATION_DENIED")
     void unauthorizedRoleFails() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(20, 2, "DOCTOR", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(20, 2, "DOCTOR", 1, 1, UUID.randomUUID());
 
         RecordThanhToanCommand lenh = new RecordThanhToanCommand(
                 10, new BigDecimal("10000"), PhuongThucThanhToan.TIEN_MAT, null, "", auth, null);

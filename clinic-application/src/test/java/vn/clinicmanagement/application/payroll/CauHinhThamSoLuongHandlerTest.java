@@ -2,15 +2,15 @@ package vn.clinicmanagement.application.payroll;
 
 import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
 import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
-import vn.clinicmanagement.application.payroll.ports.CauHinhThamSoLuongRepository;
+import vn.clinicmanagement.application.payroll.interfaces.ICauHinhThamSoLuongRepository;
 
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong.ActiveSession;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
@@ -76,26 +76,26 @@ final class CauHinhThamSoLuongHandlerTest {
         assertEquals(0, soLuongDaLuu.get());
     }
 
-    private static CauHinhThamSoLuongRepository repo(AtomicInteger savedCount) {
-        return new CauHinhThamSoLuongRepository() {
-            @Override public List<CauHinhThamSoLuongDTO> listAll() { return List.of(); }
-            @Override public KetQua<Integer> save(CauHinhThamSoLuongDTO policy, int actorId) {
+    private static ICauHinhThamSoLuongRepository repo(AtomicInteger savedCount) {
+        return new ICauHinhThamSoLuongRepository() {
+            @Override public List<CauHinhThamSoLuongDTO> getDanhSachThamSoLuong() { return List.of(); }
+            @Override public KetQua<Integer> saveThamSoLuong(CauHinhThamSoLuongDTO policy, int actorId) {
                 savedCount.incrementAndGet();
                 return KetQua.success(policy.id() > 0 ? policy.id() : 9);
             }
-            @Override public KetQua<Integer> delete(int id, int actorId) { return KetQua.success(id); }
+            @Override public KetQua<Integer> deleteThamSoLuong(int id, int actorId) { return KetQua.success(id); }
         };
     }
 
-    private static TransactionBoundary directTx() {
-        return new TransactionBoundary() {
+    private static ITransactionBoundary directTx() {
+        return new ITransactionBoundary() {
             @Override public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> op) { return op.get(); }
         };
     }
 
-    private static KiemToanWriteConnection audit(AtomicInteger counter) {
-        return (KiemToanWriteConnection) Proxy.newProxyInstance(
-                KiemToanWriteConnection.class.getClassLoader(), new Class<?>[]{KiemToanWriteConnection.class},
+    private static IKiemToanWriteRepository audit(AtomicInteger counter) {
+        return (IKiemToanWriteRepository) Proxy.newProxyInstance(
+                IKiemToanWriteRepository.class.getClassLoader(), new Class<?>[]{IKiemToanWriteRepository.class},
                 (proxy, method, args) -> {
                     counter.incrementAndGet();
                     return null;
@@ -114,14 +114,19 @@ final class CauHinhThamSoLuongHandlerTest {
         var empRepo = (INhanVienRepository) Proxy.newProxyInstance(
                 INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                 (p, m, a) -> switch (m.getName()) {
-                    case "getById" -> Optional.of(nv);
-                    case "getAssignedRoles" -> List.of(vaiTro);
-                    case "getAssignedWorkScopes" -> List.of(new NhanVienWorkPhamVi(ctx.idCoSo(), "A", ctx.idKhoa(), "K1"));
+                    case "findTheoId" -> Optional.of(nv);
+                    case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+                    case "getPhamViLamViecDaPhanCong" -> List.of(new NhanVienWorkPhamVi(ctx.idCoSo(), "A", ctx.idKhoa(), "K1"));
                     default -> null;
                 });
         var sysRepo = new IHeThongRepository() {
-            @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int id) { return List.of(); }
-            @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
+            @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int id) {
+                var grant=new MaTranPhanQuyen(); grant.setMaVaiTro(ctx.idVaiTro()); grant.setPhanHe("NHAN_SU");
+                grant.setHanhDong(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.CAU_HINH_LUONG);
+                grant.setPhamViDuLieu(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHOA_PHONG); grant.setDuocPhep(true);
+                return List.of(grant);
+            }
+            @Override public Optional<String> getGiaTriThamSoHeThong(String key) { return Optional.empty(); }
         };
         return new PhanQuyenDichVu(id -> Optional.of(phien), empRepo, sysRepo);
     }

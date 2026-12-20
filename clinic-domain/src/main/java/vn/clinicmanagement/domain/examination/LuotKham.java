@@ -297,7 +297,7 @@ public class LuotKham extends BaseEntity<Integer> implements IAggregateRoot {
                 khamToanThan, khamBoPhan, tomTatBenhAn, huongDieuTri, loiDanBacSi);
     }
 
-    public void capNhatBenhAnLamSang(BenhAnLamSang benhAn) {
+    public void updateBenhAnLamSang(BenhAnLamSang benhAn) {
         if (emrDaKhoa) {
             throw new EMRDaKhoaNgoaiLe(getId() != null ? getId() : 0);
         }

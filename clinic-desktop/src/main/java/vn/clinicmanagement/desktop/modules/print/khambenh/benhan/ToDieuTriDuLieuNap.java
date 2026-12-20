@@ -1,5 +1,6 @@
 package vn.clinicmanagement.desktop.modules.print.khambenh.benhan;
 
+import vn.clinicmanagement.application.examination.handler.HangDoiKhamBenhHandler;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.cls.get.GetDichVuTheoLuotKhamQuery;
@@ -17,8 +18,8 @@ public final class ToDieuTriDuLieuNap {
     // Tải dữ liệu giao diện
     public static TreatmentSheetData load(KhamBenhCompositionRoot.Services services,AdminPatientItem patient,PhanQuyenNguCanh auth) {
         if(auth==null||!auth.isValid())throw new IllegalStateException("Phiên không hợp lệ.");
-        var luotKham=services.examQueue().layChiTietLuotKham(patient.maLuotKhamThanhVien).orElseThrow();
-        if(luotKham.getMaCoSo()!=auth.idCoSo()||luotKham.getMaKhoa()!=auth.idKhoa())throw new IllegalStateException("Lượt khám ngoài phạm vi.");
+        var luotKham=vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HangDoiKhamBenhHandler(services.examQueue())).getChiTietLuotKham(patient.maLuotKhamThanhVien).orElseThrow();
+        if(luotKham.getMaCoSo()!=auth.idCoSo())throw new IllegalStateException("Lượt khám ngoài phạm vi.");
         TreatmentSheetData coSo=ToDieuTriXemTruocKhung.fromVisit(luotKham,patient);
         var cacDonThuoc=services.getPrescriptionByVisit().handle(new GetDonThuocTheoLuotKhamQuery(patient.maLuotKhamThanhVien,auth));
         KiemToanTacNhanNguCanh nguoiThucHien=new KiemToanTacNhanNguCanh(auth.idNhanVien(),auth.idVaiTro(),auth.maVaiTro(),auth.idCoSo(),auth.idKhoa(),"DESKTOP",UUID.randomUUID());

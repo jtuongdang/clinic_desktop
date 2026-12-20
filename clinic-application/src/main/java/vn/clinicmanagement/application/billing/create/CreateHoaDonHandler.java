@@ -1,16 +1,21 @@
 package vn.clinicmanagement.application.billing.create;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerNguCanhHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.common.support.XuLyLoiVaGiaoDich;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.billing.ChiTietHoaDon;
 import vn.clinicmanagement.domain.billing.HoaDon;
@@ -29,25 +34,24 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCommand, CreateHoaDonBienNhan> {
+public final class CreateHoaDonHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<CreateHoaDonCommand, CreateHoaDonBienNhan> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("CASHIER", "ADMIN");
 
     private final IHoaDonRepository hoaDonKhoLuuTruThanhVien2;
     private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
-    private final vn.clinicmanagement.application.common.TransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
 
     public CreateHoaDonHandler(
             IHoaDonRepository invoiceRepository,
             ILuotKhamRepository visitRepository,
-            KiemToanWriteConnection auditWritePort) {
-        this(invoiceRepository, visitRepository, auditWritePort, HandlerNguCanhHoTro.directTransaction());
+            IKiemToanWriteRepository auditWritePort) {
+        this(invoiceRepository, visitRepository, auditWritePort, XuLyLoiVaGiaoDich.directTransaction());
     }
 
     public CreateHoaDonHandler(IHoaDonRepository invoiceRepository, ILuotKhamRepository visitRepository,
-            KiemToanWriteConnection auditWritePort,
-            vn.clinicmanagement.application.common.TransactionBoundary transactions) {
+            IKiemToanWriteRepository auditWritePort,
+            ITransactionBoundary transactions) {
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions);
         this.hoaDonKhoLuuTruThanhVien2 = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         this.luotKhamKhoLuuTruThanhVien2 = Objects.requireNonNull(visitRepository, "visitRepository");
@@ -66,8 +70,8 @@ public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCom
 
         // 1. Phân quyền vai trò
         PhanQuyenNguCanh auth = command.nguCanhPhanQuyen();
-        if (auth == null || !HandlerQuyenHoTro.isRoleAllowed(auth.maVaiTro(), DUOC_PHEP_CAC_VAI_TRO)) {
-            HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
+        if (phamViDuLieu(auth, "VIEN_PHI", HanhDongQuyen.TAO).isEmpty()) {
+            GhiNhatKyKiemToan.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
                     KiemToanHanhDongMa.BILL_INVOICE_CREATED, KiemToanTaiNguyenLoai.INVOICE, 0,
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền lập hóa đơn viện phí.");
@@ -80,7 +84,7 @@ public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCom
         if (command.idBenhNhan() <= 0) {
             return KetQua.failure("INVALID_PATIENT", "Mã bệnh nhân không hợp lệ.");
         }
-        if (command.idCoSo() <= 0) {
+        if (command.idCoSo() <= 0 || command.idCoSo() != auth.idCoSo()) {
             return KetQua.failure("INVALID_FACILITY", "Mã cơ sở không hợp lệ.");
         }
         if (command.cacMatHang() == null || command.cacMatHang().isEmpty()) {
@@ -88,13 +92,17 @@ public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCom
         }
 
         // 3. Kiểm tra sự tồn tại của lượt khám
-        Optional<LuotKham> luotKhamTuyChon = luotKhamKhoLuuTruThanhVien2.getById(command.idLuotKham());
+        Optional<LuotKham> luotKhamTuyChon = luotKhamKhoLuuTruThanhVien2.findTheoId(command.idLuotKham());
         if (luotKhamTuyChon.isEmpty()) {
             return KetQua.failure("VISIT_NOT_FOUND", "Không tìm thấy lượt khám với mã: " + command.idLuotKham());
         }
+        if (luotKhamTuyChon.get().getMaCoSo() != auth.idCoSo()
+                || luotKhamTuyChon.get().getMaBenhNhan() != command.idBenhNhan()) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Lượt khám không thuộc cơ sở hoặc bệnh nhân đã chọn.");
+        }
 
         // 4. Kiểm tra xem lượt khám đã có hóa đơn chưa (mỗi lượt khám 1 hóa đơn chính)
-        Optional<HoaDon> hienCoHoaDon = hoaDonKhoLuuTruThanhVien2.getByLuotKham(command.idLuotKham());
+        Optional<HoaDon> hienCoHoaDon = hoaDonKhoLuuTruThanhVien2.getHoaDonTheoLuotKham(command.idLuotKham());
         if (hienCoHoaDon.isPresent()) {
             return KetQua.failure("INVOICE_ALREADY_EXISTS",
                     "Lượt khám đã có hóa đơn viện phí mã: " + hienCoHoaDon.get().getSoHoaDon());
@@ -168,14 +176,14 @@ public final class CreateHoaDonHandler implements CommandHandler<CreateHoaDonCom
 
         hoaDon.setCreatedBy(auth.idNhanVien());
         // 7. Lưu trữ
-        HoaDon daLuu = hoaDonKhoLuuTruThanhVien2.save(hoaDon);
+        HoaDon daLuu = hoaDonKhoLuuTruThanhVien2.luu(hoaDon);
         int maHoaDon = daLuu != null && daLuu.getId() != null ? daLuu.getId() : 0;
 
         vn.clinicmanagement.application.billing.sync.ClsVienPhiDongBo.synchronizeDebt(
                 hoaDonKhoLuuTruThanhVien2, hoaDon, auth.idNhanVien(), null);
 
         // 8. Ghi nhật ký kiểm toán
-        HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
+        GhiNhatKyKiemToan.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
                 KiemToanHanhDongMa.BILL_INVOICE_CREATED, KiemToanTaiNguyenLoai.INVOICE, maHoaDon,
                 KiemToanKetQua.SUCCESS, null);
 

@@ -1,20 +1,24 @@
 package vn.clinicmanagement.desktop.modules.system.dichvu;
 
+import vn.clinicmanagement.application.catalog.dto.VatTuHaoPhi;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.infrastructure.persistence.*;
 import java.util.List;
 import vn.clinicmanagement.application.catalog.config.DichVuCauHinh;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.infrastructure.persistence.service.DichVuCauHinhRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.dichvu.DichVuCauHinhRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
 
 @FunctionalInterface
 public interface DichVuDanhMucNguon {
     List<DichVuHang> load();
     // Tải materials
-    default List<vn.clinicmanagement.application.catalog.dto.VatTuHaoPhi> loadMaterials(){return List.of();}
+    default List<VatTuHaoPhi> loadMaterials(){return List.of();}
     // Tải chi tiết
     default DichVuCauHinh loadDetail(DichVuHang item){
         var cacTruong=new java.util.LinkedHashMap<String,String>();
@@ -34,18 +38,18 @@ public interface DichVuDanhMucNguon {
     // Xử lý production
     static DichVuDanhMucNguon production(){
         var giaoDich=new JdbcGiaoDichQuanLy();var nhaCungCap=new JdbcConnectionProvider(giaoDich);
-        var khoLuuTru=new DichVuCauHinhRepository(nhaCungCap,giaoDich,new JdbcKiemToanRepository(nhaCungCap,SqlConnection::getConnection));
+        var khoLuuTru=new DichVuCauHinhRepository(nhaCungCap,giaoDich,new KiemToanWriteRepository(nhaCungCap,SqlConnection::getConnection));
         return new DichVuDanhMucNguon(){
             // Tải dữ liệu giao diện
-            public List<DichVuHang> load(){var nguoiThucHien=KhamBenhPhienNguCanh.current();var ketQua=khoLuuTru.list(nguoiThucHien).stream().map(DichVuHang::from).toList();check(nguoiThucHien);return ketQua;}
+            public List<DichVuHang> load(){var nguoiThucHien=KhamBenhPhienNguCanh.current();var ketQua=UngDungHandlerFactory.createDichVuCauHinhHandler(khoLuuTru).getCauHinhCacDichVu(nguoiThucHien).stream().map(DichVuHang::from).toList();check(nguoiThucHien);return ketQua;}
             // Tải chi tiết
-            public DichVuCauHinh loadDetail(DichVuHang item){var nguoiThucHien=KhamBenhPhienNguCanh.current();var giaTri=khoLuuTru.load(item.id(),nguoiThucHien);check(nguoiThucHien);return giaTri;}
+            public DichVuCauHinh loadDetail(DichVuHang item){var nguoiThucHien=KhamBenhPhienNguCanh.current();var giaTri=UngDungHandlerFactory.createDichVuCauHinhHandler(khoLuuTru).getCauHinhDichVu(item.id(),nguoiThucHien);check(nguoiThucHien);return giaTri;}
             // Kiểm tra có được phép lưu chi tiết
             public boolean canSaveDetail(){return true;}
             // Tải materials
-            public List<vn.clinicmanagement.application.catalog.dto.VatTuHaoPhi> loadMaterials(){var nguoiThucHien=KhamBenhPhienNguCanh.current();var ketQua=khoLuuTru.materials(nguoiThucHien);check(nguoiThucHien);return ketQua;}
+            public List<VatTuHaoPhi> loadMaterials(){var nguoiThucHien=KhamBenhPhienNguCanh.current();var ketQua=UngDungHandlerFactory.createDichVuCauHinhHandler(khoLuuTru).getDanhSachVatTu(nguoiThucHien);check(nguoiThucHien);return ketQua;}
             // Lưu chi tiết
-            public KetQua<DichVuCauHinh> saveDetail(DichVuCauHinh value,PhanQuyenNguCanh actor){check(actor);return khoLuuTru.save(value,actor);}
+            public KetQua<DichVuCauHinh> saveDetail(DichVuCauHinh value,PhanQuyenNguCanh actor){check(actor);return UngDungHandlerFactory.createDichVuCauHinhHandler(khoLuuTru).saveCauHinhDichVu(value,actor);}
             // Kiểm tra
             private void check(PhanQuyenNguCanh actor){if(actor==null||!actor.equals(KhamBenhPhienNguCanh.current()))throw new IllegalStateException("Phiên làm việc đã thay đổi.");}
         };

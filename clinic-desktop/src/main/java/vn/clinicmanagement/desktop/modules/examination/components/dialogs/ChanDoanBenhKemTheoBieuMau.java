@@ -150,7 +150,7 @@ public class ChanDoanBenhKemTheoBieuMau extends JPanel {
         txtKhamBenhChanDoanBenhKemMaICD = new JTextField();
         txtKhamBenhChanDoanBenhKemMaICD.setFont(UngDungPhongChu.NHO_DAM);
         txtKhamBenhChanDoanBenhKemMaICD.setBorder(new EmptyBorder(2, 4, 2, 2));
-        txtKhamBenhChanDoanBenhKemMaICD.addActionListener(e -> moKhamBenhChanDoanKemTheoTraCuuIcd());
+        txtKhamBenhChanDoanBenhKemMaICD.addActionListener(e -> openKhamBenhChanDoanKemTheoTraCuuIcd());
 
         JButton btnKhamBenhChanDoanBenhKemDauChamMa = new JButton("...");
         btnKhamBenhChanDoanBenhKemDauChamMa.setFont(new Font("Segoe UI", Font.BOLD, 10));
@@ -159,7 +159,7 @@ public class ChanDoanBenhKemTheoBieuMau extends JPanel {
         btnKhamBenhChanDoanBenhKemDauChamMa.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, new Color(205, 214, 226)));
         btnKhamBenhChanDoanBenhKemDauChamMa.setFocusPainted(false);
         btnKhamBenhChanDoanBenhKemDauChamMa.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnKhamBenhChanDoanBenhKemDauChamMa.addActionListener(e -> moKhamBenhChanDoanKemTheoTraCuuIcd());
+        btnKhamBenhChanDoanBenhKemDauChamMa.addActionListener(e -> openKhamBenhChanDoanKemTheoTraCuuIcd());
 
         pnlKhamBenhChanDoanBenhKemMaHop.add(txtKhamBenhChanDoanBenhKemMaICD, BorderLayout.CENTER);
         pnlKhamBenhChanDoanBenhKemMaHop.add(btnKhamBenhChanDoanBenhKemDauChamMa, BorderLayout.EAST);
@@ -194,7 +194,7 @@ public class ChanDoanBenhKemTheoBieuMau extends JPanel {
         btnKhamBenhChanDoanBenhKemDauChamTen.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, new Color(205, 214, 226)));
         btnKhamBenhChanDoanBenhKemDauChamTen.setFocusPainted(false);
         btnKhamBenhChanDoanBenhKemDauChamTen.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnKhamBenhChanDoanBenhKemDauChamTen.addActionListener(e -> moKhamBenhChanDoanKemTheoTraCuuIcd());
+        btnKhamBenhChanDoanBenhKemDauChamTen.addActionListener(e -> openKhamBenhChanDoanKemTheoTraCuuIcd());
 
         pnlKhamBenhChanDoanBenhKemTenHop.add(txtKhamBenhChanDoanBenhKemTenICD, BorderLayout.CENTER);
         pnlKhamBenhChanDoanBenhKemTenHop.add(btnKhamBenhChanDoanBenhKemDauChamTen, BorderLayout.EAST);
@@ -311,14 +311,14 @@ public class ChanDoanBenhKemTheoBieuMau extends JPanel {
                 new LineBorder(new Color(185, 195, 210), 1),
                 new EmptyBorder(3, 10, 3, 10)
         ));
-        btnKhamBenhChanDoanBenhKemLuu.addActionListener(e -> luuKhamBenhChanDoanKemTheo());
+        btnKhamBenhChanDoanBenhKemLuu.addActionListener(e -> saveKhamBenhChanDoanKemTheo());
 
         pnlKhamBenhChanDoanBenhKemChanTrang.add(btnKhamBenhChanDoanBenhKemLuu);
         add(pnlKhamBenhChanDoanBenhKemChanTrang, BorderLayout.SOUTH);
     }
 
     // Mở mã bệnh ICD lookup
-    private void moKhamBenhChanDoanKemTheoTraCuuIcd() {
+    private void openKhamBenhChanDoanKemTheoTraCuuIcd() {
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
         String timKiem = txtKhamBenhChanDoanBenhKemMaICD.getText().trim();
         if (timKiem.isEmpty()) {
@@ -366,7 +366,7 @@ public class ChanDoanBenhKemTheoBieuMau extends JPanel {
     }
 
     // Xử lý lưu
-    private void luuKhamBenhChanDoanKemTheo() {
+    private void saveKhamBenhChanDoanKemTheo() {
         List<String> danhSach = new ArrayList<>();
         for (int r = 0; r < moHinhBang.getRowCount(); r++) {
             String ma = moHinhBang.getValueAt(r, 1).toString();

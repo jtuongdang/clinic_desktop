@@ -112,7 +112,7 @@ public class BacSiLamSangBieuMau extends JPanel {
     }
 
     // Cập nhật bệnh nhân
-    public void capNhatBacSiBieuMauLamSangTheoBenhNhan(BenhNhanKhamDuLieu p) {
+    public void updateBacSiBieuMauLamSangTheoBenhNhan(BenhNhanKhamDuLieu p) {
         if (p == null) {
             lblBacSiLamSangMaBN.setText("-");
             lblBacSiLamSangTenBN.setText("Chưa chọn bệnh nhân");

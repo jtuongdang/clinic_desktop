@@ -74,7 +74,7 @@ public class NhanVien extends BaseEntity<Integer> implements IAggregateRoot {
     public void setHeSoLuong(BigDecimal heSoLuong) { this.heSoLuong = heSoLuong; }
     public HoTen getHoTenVO() { return new HoTen(ho, ten); }
 
-    public void capNhatHoTen(HoTen hoTen) {
+    public void updateHoTen(HoTen hoTen) {
         HoTen hopLe = hoTen != null ? hoTen : HoTen.RONG;
         this.ho = hopLe.ho() != null ? hopLe.ho() : "";
         this.ten = hopLe.ten() != null ? hopLe.ten() : "";
@@ -88,7 +88,7 @@ public class NhanVien extends BaseEntity<Integer> implements IAggregateRoot {
         return new ThongTinLuongNhanVien(luongCoBan, heSoLuong, phuCap);
     }
 
-    public void capNhatThongTinLuong(ThongTinLuongNhanVien luong) {
+    public void updateThongTinLuong(ThongTinLuongNhanVien luong) {
         ThongTinLuongNhanVien hopLe = luong != null ? luong : ThongTinLuongNhanVien.RONG;
         this.luongCoBan = hopLe.luongCoBan();
         this.heSoLuong = hopLe.heSoLuong();
@@ -99,9 +99,9 @@ public class NhanVien extends BaseEntity<Integer> implements IAggregateRoot {
         return new ThongTinCongTac(maChucVu, chungChiHanhNghe, ngayVaoLam, ngayNghiViec, lyDoNghiViec);
     }
 
-    public void khoaTaiKhoan() { this.hoatDong = false; }
-    public void moKhoaTaiKhoan() { this.hoatDong = true; }
-    public void ghiNhanDangNhap(LocalDateTime thoiDiem) { this.dangNhapCuoi = thoiDiem != null ? thoiDiem : LocalDateTime.now(); }
+    public void lockTaiKhoan() { this.hoatDong = false; }
+    public void openKhoaTaiKhoan() { this.hoatDong = true; }
+    public void recordDangNhap(LocalDateTime thoiDiem) { this.dangNhapCuoi = thoiDiem != null ? thoiDiem : LocalDateTime.now(); }
 
     public BigDecimal getPhuCap() { return phuCap; }
     public void setPhuCap(BigDecimal phuCap) { this.phuCap = phuCap; }

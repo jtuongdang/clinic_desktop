@@ -4,7 +4,7 @@ import vn.clinicmanagement.desktop.modules.reception.dangky.DangKyKhamBenhBieuMa
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -29,13 +29,13 @@ import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeCh
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuDiCuChay;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonHangDoiRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.hangdoi.TiepDonHangDoiRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -74,11 +74,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TiepDonSQLMayChuLuuTruTest {
-    private static final KiemToanWriteConnection RONG_KIEM_TOAN = new KiemToanWriteConnection() {
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+    private static final IKiemToanWriteRepository RONG_KIEM_TOAN = new IKiemToanWriteRepository() {
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     };
     private static final String TUY_CHON_IN_THUOC_TINH = "clinic.test.sqlserver";
     private static final String CSDL_THUOC_TINH = "clinic.test.sqlserver.databaseName";
@@ -120,17 +120,17 @@ class TiepDonSQLMayChuLuuTruTest {
             PhienVongDoiDichVu vongDoi = syntheticLifecycle(nguoiThucHien);
             PhanQuyenNguCanh phanQuyenNguCanh = vongDoi.currentAuthorizationContext().orElseThrow();
             AuthorizationPorts phanQuyenCacCong = authorizationPortsFor(vongDoi);
-            assertTrue(phanQuyenCacCong.employees().getById(nguoiThucHien.employeeId()).isPresent(),
+            assertTrue(phanQuyenCacCong.employees().findTheoId(nguoiThucHien.employeeId()).isPresent(),
                     "Synthetic employee is not visible to authorization repository");
-            assertTrue(phanQuyenCacCong.employees().getAssignedRoles(nguoiThucHien.employeeId()).stream()
+            assertTrue(phanQuyenCacCong.employees().getVaiTroDaPhanCong(nguoiThucHien.employeeId()).stream()
                             .anyMatch(role -> role.getId() == nguoiThucHien.roleId()
                                     && "RECEPTIONIST".equals(role.getTenVaiTro())),
                     "Synthetic receptionist role assignment is not visible");
-            assertTrue(phanQuyenCacCong.employees().getAssignedWorkScopes(nguoiThucHien.employeeId()).stream()
+            assertTrue(phanQuyenCacCong.employees().getPhamViLamViecDaPhanCong(nguoiThucHien.employeeId()).stream()
                             .anyMatch(scope -> scope.maCoSo() == nguoiThucHien.facilityId()
                                     && scope.maKhoa() == nguoiThucHien.departmentId()),
                     "Synthetic clinic scope assignment is not visible");
-            assertTrue(phanQuyenCacCong.system().getMatrixByRoleId(nguoiThucHien.roleId()).stream()
+            assertTrue(phanQuyenCacCong.system().getMaTranQuyenTheoVaiTro(nguoiThucHien.roleId()).stream()
                             .anyMatch(grant -> "CATALOG".equals(grant.getPhanHe())
                                     && grant.getHanhDong() == HanhDongQuyen.XEM && grant.isDuocPhep()),
                     "Seeded receptionist catalog grant is not visible");
@@ -209,12 +209,12 @@ class TiepDonSQLMayChuLuuTruTest {
                 DangKyKhamBenhBieuMau bieuMau = new DangKyKhamBenhBieuMau();
                 bieuMau.setClinicRooms(List.of(phong));
                 bieuMau.setClinicalServices(List.of(tuVan));
-                bieuMau.selectPatient(mongDoiBenhNhan, mongDoiBaoHiem);
-                setText(bieuMau, "oNhapPhone", daDinhDangBenhNhanSoDienThoai);
-                setCombo(bieuMau, "hopChonDkKham", "Khám bệnh");
-                setCombo(bieuMau, "hopChonDoiTuong", "BHYT");
+                bieuMau.selectTiepDonBieuMauBenhNhan(mongDoiBenhNhan, mongDoiBaoHiem);
+                setText(bieuMau, "txtTiepDonDangKyKhamBenhDienThoai", daDinhDangBenhNhanSoDienThoai);
+                setCombo(bieuMau, "cmpTiepDonDangKyKhamBenhDkKham", "Khám bệnh");
+                setCombo(bieuMau, "cmpTiepDonDangKyKhamBenhDoiTuong", "BHYT");
                 setCheckBox(bieuMau, "oChonUuTien", true);
-                setText(bieuMau, "oNhapReason", "Synthetic persistence test");
+                setText(bieuMau, "txtTiepDonDangKyKhamBenhReason", "Synthetic persistence test");
                 return bieuMau.toRegisterCommand(vongDoi.currentAuthorizationContext().orElseThrow(),
                         vongDoi.currentAuditActorContext().orElseThrow());
             });
@@ -304,11 +304,11 @@ class TiepDonSQLMayChuLuuTruTest {
                 DangKyKhamBenhBieuMau bieuMau = new DangKyKhamBenhBieuMau();
                 bieuMau.setClinicRooms(List.of(phong));
                 bieuMau.setClinicalServices(List.of(tuVan));
-                bieuMau.selectPatient(daCapNhatBenhNhan, daCapNhatBaoHiem);
-                setText(bieuMau, "oNhapPhone", daDinhDangDaCapNhatSoDienThoai);
-                setCombo(bieuMau, "hopChonDkKham", "Khám bệnh");
-                setCombo(bieuMau, "hopChonDoiTuong", "BHYT");
-                setText(bieuMau, "oNhapReason", "Synthetic update persistence test");
+                bieuMau.selectTiepDonBieuMauBenhNhan(daCapNhatBenhNhan, daCapNhatBaoHiem);
+                setText(bieuMau, "txtTiepDonDangKyKhamBenhDienThoai", daDinhDangDaCapNhatSoDienThoai);
+                setCombo(bieuMau, "cmpTiepDonDangKyKhamBenhDkKham", "Khám bệnh");
+                setCombo(bieuMau, "cmpTiepDonDangKyKhamBenhDoiTuong", "BHYT");
+                setText(bieuMau, "txtTiepDonDangKyKhamBenhReason", "Synthetic update persistence test");
                 return bieuMau.toRegisterCommand(vongDoi.currentAuthorizationContext().orElseThrow(),
                         vongDoi.currentAuditActorContext().orElseThrow());
             });
@@ -375,7 +375,7 @@ class TiepDonSQLMayChuLuuTruTest {
         Set<Integer> mongDoiHoatDongLuotKhamCacMa = Set.of(sourceVisitId, maLuotDangKham, maLuotChoXetNghiem,
                 daXoaMaLuotKham);
 
-        List<TiepDonHangDoiMatHang> chinhXacPhamViHangDoi = khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, facilityId,
+        List<TiepDonHangDoiMatHang> chinhXacPhamViHangDoi = khoLuuTru.getHangDoiBacSiDangHoatDong(ngayNghiepVu, facilityId,
                 departmentId);
         assertEquals(mongDoiHoatDongLuotKhamCacMa, visitIds(chinhXacPhamViHangDoi),
                 "Doctor queue must include only CHO_KHAM, DANG_KHAM, and CHO_CLS for the current business date and exact scope");
@@ -387,20 +387,20 @@ class TiepDonSQLMayChuLuuTruTest {
                 "Doctor queue must exclude HOAN_THANH visits");
         assertTrue(chinhXacPhamViHangDoi.stream().allMatch(item -> item.idBenhNhan() == patientId),
                 "Exact-scope queue results must retain the generated patient identifier");
-        assertTrue(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu.minusDays(1), facilityId, departmentId).isEmpty(),
+        assertTrue(khoLuuTru.getHangDoiBacSiDangHoatDong(ngayNghiepVu.minusDays(1), facilityId, departmentId).isEmpty(),
                 "Doctor queue must exclude visits outside the current Ho Chi Minh business date");
-        assertTrue(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, differentPositiveId(facilityId), departmentId).isEmpty(),
+        assertTrue(khoLuuTru.getHangDoiBacSiDangHoatDong(ngayNghiepVu, differentPositiveId(facilityId), departmentId).isEmpty(),
                 "Doctor queue must exclude visits outside the exact facility");
-        assertTrue(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, facilityId, differentPositiveId(departmentId)).isEmpty(),
+        assertTrue(khoLuuTru.getHangDoiBacSiDangHoatDong(ngayNghiepVu, facilityId, differentPositiveId(departmentId)).isEmpty(),
                 "Doctor queue must exclude visits outside the exact department");
 
         softDeleteGeneratedVisit(daXoaMaLuotKham, patientId);
         assertEquals(Set.of(sourceVisitId, maLuotDangKham, maLuotChoXetNghiem),
-                visitIds(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, facilityId, departmentId)),
+                visitIds(khoLuuTru.getHangDoiBacSiDangHoatDong(ngayNghiepVu, facilityId, departmentId)),
                 "Doctor queue must exclude soft-deleted visits");
 
         softDeleteGeneratedPatient(patientId);
-        assertTrue(khoLuuTru.getActiveDoctorQueue(ngayNghiepVu, facilityId, departmentId).isEmpty(),
+        assertTrue(khoLuuTru.getHangDoiBacSiDangHoatDong(ngayNghiepVu, facilityId, departmentId).isEmpty(),
                 "Doctor queue must exclude visits whose generated patient is soft-deleted");
     }
 

@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.reports.dto.KhoBaoCaoDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Query;
+import vn.clinicmanagement.application.common.interfaces.IQuery;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -14,7 +14,7 @@ import java.util.Locale;
  * Truy vấn báo cáo xuất nhập tồn kho dược & cảnh báo hết hạn (RPT-01).
  * Thẩm quyền truy cập: ADMIN, DIRECTOR, PHARMACIST.
  */
-public class GetKhoBaoCaoQuery implements Query<KhoBaoCaoDTO> {
+public class GetKhoBaoCaoQuery implements IQuery<KhoBaoCaoDTO> {
 
     public static final int SO_NGAY_MAC_DINH_HAN_DUNG_CANH_BAO = 180; // 6 tháng
 

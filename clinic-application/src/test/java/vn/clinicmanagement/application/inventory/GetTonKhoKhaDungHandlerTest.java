@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.inventory.dto.TonKhoKhaDungDTO;
 import vn.clinicmanagement.application.inventory.dto.TonKhoLoDTO;
 
@@ -12,7 +14,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -49,7 +51,7 @@ class GetTonKhoKhaDungHandlerTest {
     @Test
     void allowsPharmacistDoctorAndAdminAndWritesCatalogAuditIndependently() {
         for (String maVaiTro : new String[]{"PHARMACIST", "DOCTOR", "ADMIN"}) {
-            Fixture duLieuKiemThu = new Fixture(new Kho(), item(), List.of());
+            Fixture duLieuKiemThu = new Fixture(warehouse(), item(), List.of());
 
             KetQua<TonKhoKhaDungDTO> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query(maVaiTro));
 
@@ -69,7 +71,7 @@ class GetTonKhoKhaDungHandlerTest {
                 batch(3, "LOT-TODAY", homNay, "2"),
                 batch(4, "LOT-ZERO", homNay.plusDays(1), "0"),
                 batch(5, "LOT-NO-EXPIRY", null, "3"));
-        Fixture duLieuKiemThu = new Fixture(new Kho(), item(), batches);
+        Fixture duLieuKiemThu = new Fixture(warehouse(), item(), batches);
 
         KetQua<TonKhoKhaDungDTO> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query("PHARMACIST"));
 
@@ -91,7 +93,7 @@ class GetTonKhoKhaDungHandlerTest {
 
     @Test
     void returnsEmptyBatchesAndZeroAvailabilityWhenRepositoryHasNoStock() {
-        Fixture duLieuKiemThu = new Fixture(new Kho(), item(), List.of());
+        Fixture duLieuKiemThu = new Fixture(warehouse(), item(), List.of());
 
         KetQua<TonKhoKhaDungDTO> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query("DOCTOR"));
 
@@ -103,7 +105,7 @@ class GetTonKhoKhaDungHandlerTest {
     @Test
     void rejectsInvalidIdsBeforeAuthorizationOrRepositoryAccess() {
         for (int[] ids : new int[][]{{0, MA_MAT_HANG}, {-1, MA_MAT_HANG}, {MA_KHO, 0}, {MA_KHO, -1}}) {
-            Fixture duLieuKiemThu = new Fixture(new Kho(), item(), List.of());
+            Fixture duLieuKiemThu = new Fixture(warehouse(), item(), List.of());
 
             KetQua<TonKhoKhaDungDTO> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(
                     new GetTonKhoKhaDungQuery(ids[0], ids[1], context("DOCTOR"), actor("DOCTOR")));
@@ -121,20 +123,20 @@ class GetTonKhoKhaDungHandlerTest {
 
         KetQua<TonKhoKhaDungDTO> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query("PHARMACIST"));
 
-        assertFailure(ketQua, "NOT_FOUND", "Không tìm thấy kho dược.");
+        assertFailure(ketQua, "AUTH_ACCESS_DENIED", "Không có quyền tra cứu tồn kho trong phiên hiện tại.");
         assertEquals(1, duLieuKiemThu.khoCacLanDoc);
         assertEquals(0, duLieuKiemThu.phanTuCacLanDoc);
-        assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
+        assertEquals(1,duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.size());
     }
 
     @Test
     void returnsNotFoundWhenItemDoesNotExist() {
-        Fixture duLieuKiemThu = new Fixture(new Kho(), null, List.of());
+        Fixture duLieuKiemThu = new Fixture(warehouse(), null, List.of());
 
         KetQua<TonKhoKhaDungDTO> ketQua = duLieuKiemThu.boXuLyThanhVien.handle(query("PHARMACIST"));
 
         assertFailure(ketQua, "NOT_FOUND", "Không tìm thấy mặt hàng.");
-        assertEquals(1, duLieuKiemThu.khoCacLanDoc);
+        assertEquals(2, duLieuKiemThu.khoCacLanDoc);
         assertEquals(1, duLieuKiemThu.phanTuCacLanDoc);
         assertEquals(0, duLieuKiemThu.loCacLanDoc);
         assertTrue(duLieuKiemThu.kiemToanThanhVien.docLapCacBanGhi.isEmpty());
@@ -142,7 +144,7 @@ class GetTonKhoKhaDungHandlerTest {
 
     @Test
     void deniesUnauthorizedRoleAndUnauthenticatedCallerWithForbiddenAudit() {
-        Fixture tiepDon = new Fixture(new Kho(), item(), List.of());
+        Fixture tiepDon = new Fixture(warehouse(), item(), List.of());
         KetQua<TonKhoKhaDungDTO> ketQuaTiepDon = tiepDon.boXuLyThanhVien.handle(query("RECEPTIONIST"));
 
         assertFailure(ketQuaTiepDon, "AUTH_ACCESS_DENIED",
@@ -150,7 +152,7 @@ class GetTonKhoKhaDungHandlerTest {
         assertEquals(0, tiepDon.khoCacLanDoc);
         assertDeniedAudit(tiepDon.kiemToanThanhVien.docLapCacBanGhi.get(0));
 
-        Fixture chuaXacThuc = new Fixture(new Kho(), item(), List.of());
+        Fixture chuaXacThuc = new Fixture(warehouse(), item(), List.of());
         KetQua<TonKhoKhaDungDTO> ketQuaChuaXacThuc = chuaXacThuc.boXuLyThanhVien.handle(
                 new GetTonKhoKhaDungQuery(MA_KHO, MA_MAT_HANG, null, null));
 
@@ -176,13 +178,18 @@ class GetTonKhoKhaDungHandlerTest {
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(
+        return PhanQuyenTestFixture.nguCanh(
                 MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String roleCode) {
         return new KiemToanTacNhanNguCanh(
                 MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, "station-1", MA_LIEN_KET);
+    }
+
+    private static Kho warehouse() {
+        Kho k=new Kho(); k.setId(MA_KHO); k.setMaCoSo(MA_CO_SO);
+        k.setTrangThai(vn.clinicmanagement.domain.common.enums.TrangThaiKho.HOAT_DONG); return k;
     }
 
     private static MatHang item() {
@@ -263,44 +270,44 @@ class GetTonKhoKhaDungHandlerTest {
             this.phanTuThanhVien = item;
             this.cacLoThanhVien = batches;
             IKhoRepository khoLuuTru = proxy(IKhoRepository.class, (method, args) -> switch (method) {
-                case "getKhoById" -> {
+                case "findKhoTheoId" -> {
                     khoCacLanDoc++;
                     yield Optional.ofNullable(this.khoThanhVien2);
                 }
-                case "getItemById" -> {
+                case "findMatHangTheoId" -> {
                     phanTuCacLanDoc++;
                     yield Optional.ofNullable(this.phanTuThanhVien);
                 }
-                case "getAvailableBatches" -> {
+                case "getDanhSachLoConTon" -> {
                     loCacLanDoc++;
                     yield this.cacLoThanhVien;
                 }
                 default -> null;
             });
-            boXuLyThanhVien = new GetTonKhoKhaDungHandler(khoLuuTru, kiemToanThanhVien);
+            boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetTonKhoKhaDungHandler(khoLuuTru, kiemToanThanhVien));
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteConnection {
+    private static final class AuditFixture implements IKiemToanWriteRepository {
         final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             docLapCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException();
         }
     }

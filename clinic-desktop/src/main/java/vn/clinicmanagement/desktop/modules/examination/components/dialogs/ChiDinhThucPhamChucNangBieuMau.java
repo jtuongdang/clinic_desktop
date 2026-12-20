@@ -1,9 +1,10 @@
 package vn.clinicmanagement.desktop.modules.examination.components.dialogs;
 
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.BaoCaoKetQua;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.FunctionalFoodConsultData;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocBaoCaoReadPort.FunctionalFoodItem;
+import vn.clinicmanagement.application.inventory.handler.BaoCaoNhaThuocHandler;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.BaoCaoKetQua;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.FunctionalFoodConsultData;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocBaoCaoRepository.FunctionalFoodItem;
 import vn.clinicmanagement.application.prescription.DonThuocMatHangDauVao;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -31,7 +32,7 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
     private static final DecimalFormat TIEN_DINH_DANG = new DecimalFormat("#,##0");
 
     private final KhamBenhCompositionRoot.Services cacDichVuThanhVien;
-    private final NhaThuocBaoCaoReadPort congBaoCao;
+    private final INhaThuocBaoCaoRepository congBaoCao;
     private final int maLuotKhamThanhVien;
     private final int maBacSiThanhVien;
     private final String tenBenhNhanThanhVien;
@@ -54,7 +55,7 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
 
     public ChiDinhThucPhamChucNangBieuMau(
             KhamBenhCompositionRoot.Services services,
-            NhaThuocBaoCaoReadPort reportPort,
+            INhaThuocBaoCaoRepository reportPort,
             int visitId,
             int doctorId,
             String patientName,
@@ -89,7 +90,7 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
             }
         });
 
-        taiKhamBenhChiDinhThucPhamChucNangDanhMuc();
+        loadKhamBenhChiDinhThucPhamChucNangDanhMuc();
     }
 
     // Lấy cbo các mục
@@ -174,9 +175,9 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
         JButton btnKhamBenhChiDinhThucPhamLuuChiDinhTpcn = new JButton("Lưu Chỉ Định TPCN");
         JButton btnKhamBenhChiDinhThucPhamTrongPhieuTuVan = new JButton("In Phiếu Tư Vấn");
         JButton btnKhamBenhChiDinhThucPhamBaoCaoThongKeTpcn = new JButton("Báo Cáo Thống Kê TPCN");
-        btnKhamBenhChiDinhThucPhamLuuChiDinhTpcn.addActionListener(e -> luuKhamBenhChiDinhThucPhamChucNang());
-        btnKhamBenhChiDinhThucPhamTrongPhieuTuVan.addActionListener(e -> moKhamBenhChiDinhThucPhamChucNangXemTruocBanIn());
-        btnKhamBenhChiDinhThucPhamBaoCaoThongKeTpcn.addActionListener(e -> moKhamBenhChiDinhThucPhamChucNangBaoCao());
+        btnKhamBenhChiDinhThucPhamLuuChiDinhTpcn.addActionListener(e -> saveKhamBenhChiDinhThucPhamChucNang());
+        btnKhamBenhChiDinhThucPhamTrongPhieuTuVan.addActionListener(e -> openKhamBenhChiDinhThucPhamChucNangXemTruocBanIn());
+        btnKhamBenhChiDinhThucPhamBaoCaoThongKeTpcn.addActionListener(e -> openKhamBenhChiDinhThucPhamChucNangBaoCao());
         pnlKhamBenhChiDinhThucPhamHanhDong.add(btnKhamBenhChiDinhThucPhamBaoCaoThongKeTpcn);
         pnlKhamBenhChiDinhThucPhamHanhDong.add(btnKhamBenhChiDinhThucPhamTrongPhieuTuVan);
         pnlKhamBenhChiDinhThucPhamHanhDong.add(btnKhamBenhChiDinhThucPhamLuuChiDinhTpcn);
@@ -185,7 +186,7 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
     }
 
     // Tải các mục
-    private void taiKhamBenhChiDinhThucPhamChucNangDanhMuc() {
+    private void loadKhamBenhChiDinhThucPhamChucNangDanhMuc() {
         var auth = KhamBenhPhienNguCanh.current();
         if (congBaoCao == null || auth == null) {
             lblKhamBenhChiDinhThucPhamDangTaiDanhMucThuc.setText("Cần phiên đăng nhập và kết nối CSDL để tải danh mục TPCN.");
@@ -195,7 +196,7 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<FunctionalFoodItem> doInBackground() {
-                return congBaoCao.layDanhSachThucPhamChucNang(auth.idCoSo());
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(congBaoCao)).getDanhSachThucPhamChucNang(auth.idCoSo());
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -239,7 +240,7 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
     }
 
     // Lưu consultation
-    private void luuKhamBenhChiDinhThucPhamChucNang() {
+    private void saveKhamBenhChiDinhThucPhamChucNang() {
         if (cacDongChiTietBanNhap.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Vui lòng thêm ít nhất 1 sản phẩm thực phẩm chức năng.", "Thông báo", JOptionPane.WARNING_MESSAGE);
             return;
@@ -281,14 +282,14 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
     }
 
     // Mở in xem trước
-    private void moKhamBenhChiDinhThucPhamChucNangXemTruocBanIn() {
+    private void openKhamBenhChiDinhThucPhamChucNangXemTruocBanIn() {
         var auth = KhamBenhPhienNguCanh.current();
         if (congBaoCao == null || auth == null) return;
         new SwingWorker<FunctionalFoodConsultData, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected FunctionalFoodConsultData doInBackground() {
-                return congBaoCao.layThongTinTuVanThucPhamChucNang(maLuotKhamThanhVien, auth.idCoSo());
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(congBaoCao)).getThongTinTuVanThucPhamChucNang(maLuotKhamThanhVien, auth.idCoSo());
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -313,7 +314,7 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
     }
 
     // Mở tóm tắt báo cáo
-    private void moKhamBenhChiDinhThucPhamChucNangBaoCao() {
+    private void openKhamBenhChiDinhThucPhamChucNangBaoCao() {
         var auth = KhamBenhPhienNguCanh.current();
         if (congBaoCao == null || auth == null) return;
         LocalDateTime tu = LocalDate.now().withDayOfMonth(1).atStartOfDay();
@@ -322,7 +323,7 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected BaoCaoKetQua doInBackground() {
-                return congBaoCao.layBaoCaoTuVanThucPhamChucNang(auth.idCoSo(), tu, to);
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoNhaThuocHandler(congBaoCao)).getBaoCaoTuVanThucPhamChucNang(auth.idCoSo(), tu, to);
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất

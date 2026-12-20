@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+import vn.clinicmanagement.domain.common.enums.MaPhanHeQuyen;
 import vn.clinicmanagement.domain.common.enums.PhamViDuLieu;
 import vn.clinicmanagement.domain.repositories.IHeThongRepository;
 import vn.clinicmanagement.domain.system.MaTranPhanQuyen;
@@ -38,11 +39,11 @@ class DieuHuongQuyenHandlerTest {
     void rejectsMissingOrUnknownRoleWithoutLoadingPermissions() {
         int[] cacLanTraCuu = {0};
         IHeThongRepository khoLuuTru = new IHeThongRepository() {
-            @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+            @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                 cacLanTraCuu[0]++;
                 return null;
             }
-            @Override public java.util.Optional<String> getSystemParameterValue(String key) {
+            @Override public java.util.Optional<String> getGiaTriThamSoHeThong(String key) {
                 return java.util.Optional.empty();
             }
         };
@@ -56,7 +57,7 @@ class DieuHuongQuyenHandlerTest {
         assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "NURSE").isFailure());
         assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "HEAD_DOCTOR").isFailure());
         assertTrue(boXuLy.handle(MA_VAI_TRO_THANH_VIEN, "CLINICIAN").isFailure());
-        assertEquals(0, cacLanTraCuu[0]);
+        assertEquals(5, cacLanTraCuu[0]); // Valid custom codes must still query the matrix and default to deny.
     }
 
     @Test
@@ -76,16 +77,16 @@ class DieuHuongQuyenHandlerTest {
 
         KetQua<Set<String>> ketQua = new DieuHuongQuyenHandler(repository(cacDong)).handle(MA_VAI_TRO_THANH_VIEN, "ADMIN");
         assertTrue(ketQua.isSuccess());
-        assertEquals(Set.of("HOME"), ketQua.valueOrThrow());
+        assertEquals(Set.of("TRANG_CHU"), ketQua.valueOrThrow());
     }
 
     @Test
     void failsClosedForRepositoryErrorsNullDataAndAmbiguousRows() {
         IHeThongRepository dangLoiKhoLuuTru = new IHeThongRepository() {
-            @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+            @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                 throw new IllegalStateException("synthetic repository failure");
             }
-            @Override public java.util.Optional<String> getSystemParameterValue(String key) {
+            @Override public java.util.Optional<String> getGiaTriThamSoHeThong(String key) {
                 return java.util.Optional.empty();
             }
         };
@@ -103,10 +104,10 @@ class DieuHuongQuyenHandlerTest {
     @Test
     void unexpectedRepositoryFailureLogsSafeDiagnosticsAndPreservesFailureResult() {
         IHeThongRepository dangLoiKhoLuuTru = new IHeThongRepository() {
-            @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+            @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                 throw new IllegalStateException("synthetic navigation repository failure");
             }
-            @Override public java.util.Optional<String> getSystemParameterValue(String key) {
+            @Override public java.util.Optional<String> getGiaTriThamSoHeThong(String key) {
                 return java.util.Optional.empty();
             }
         };
@@ -168,13 +169,14 @@ class DieuHuongQuyenHandlerTest {
         }
         KetQua<Set<String>> ketQua = new DieuHuongQuyenHandler(repository(cacDong)).handle(MA_VAI_TRO_THANH_VIEN, roleCode);
         assertTrue(ketQua.isSuccess(), roleCode);
-        assertEquals(Set.of(modules), ketQua.valueOrThrow(), roleCode);
+        assertEquals(java.util.Arrays.stream(modules).map(MaPhanHeQuyen::chuanHoa)
+                .collect(java.util.stream.Collectors.toSet()), ketQua.valueOrThrow(), roleCode);
     }
 
     private static IHeThongRepository repository(List<MaTranPhanQuyen> rows) {
         return new IHeThongRepository() {
-            @Override public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return rows; }
-            @Override public java.util.Optional<String> getSystemParameterValue(String key) {
+            @Override public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) { return rows; }
+            @Override public java.util.Optional<String> getGiaTriThamSoHeThong(String key) {
                 return java.util.Optional.empty();
             }
         };

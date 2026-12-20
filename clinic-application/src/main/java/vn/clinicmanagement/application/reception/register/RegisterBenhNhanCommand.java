@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.reception.register;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 import vn.clinicmanagement.domain.common.enums.DoiTuongKham;
 import vn.clinicmanagement.domain.patient.BaoHiem;
 import vn.clinicmanagement.domain.patient.BenhNhan;
@@ -16,7 +16,7 @@ public record RegisterBenhNhanCommand(
         String loaiDangKy, String lyDo,
         DoiTuongKham loaiBenTra, boolean uuTien, int nguoiTao,
         PhanQuyenNguCanh nguCanhPhanQuyen,
-        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements Command<DangKyBienNhan> {
+        KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan) implements ICommand<DangKyBienNhan> {
     public RegisterBenhNhanCommand(BenhNhan patient, BaoHiem insurance, int roomId,
                                    String registrationType, String reason,
                                    DoiTuongKham payerType, boolean priority, int createdBy,

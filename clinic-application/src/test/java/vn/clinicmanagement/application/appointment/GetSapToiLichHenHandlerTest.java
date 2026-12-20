@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.appointment;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.appointment.get.GetSapToiLichHenHandler;
 import vn.clinicmanagement.application.appointment.get.GetSapToiLichHenQuery;
 
@@ -10,7 +12,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -18,7 +20,7 @@ import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.appointment.LichHen;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLichHen;
 import vn.clinicmanagement.domain.repositories.ILichHenRepository;
-import vn.clinicmanagement.domain.repositories.ITieuChuan;
+import vn.clinicmanagement.domain.repositories.ITieuChiLoc;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
 
 import java.time.LocalDateTime;
@@ -49,7 +51,7 @@ class GetSapToiLichHenHandlerTest {
     void setUp() {
         lichHenKhoLuuTru = new FakeLichHenRepository();
         congKiemToanThanhVien = new FakeAuditWritePort();
-        boXuLyThanhVien = new GetSapToiLichHenHandler(lichHenKhoLuuTru, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetSapToiLichHenHandler(lichHenKhoLuuTru, congKiemToanThanhVien));
     }
 
     @Test
@@ -218,7 +220,7 @@ class GetSapToiLichHenHandlerTest {
 
     @Test
     void handleDenialWhenCallerSessionContextIsInvalid() {
-        PhanQuyenNguCanh khongHopLeNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh khongHopLeNguCanh = PhanQuyenTestFixture.nguCanh(
                 -1, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_PHIEN);
         GetSapToiLichHenQuery truyVan = new GetSapToiLichHenQuery(MA_BENH_NHAN, khongHopLeNguCanh, null);
 
@@ -237,7 +239,7 @@ class GetSapToiLichHenHandlerTest {
 
     @Test
     void handleDenialWhenAuditActorDoesNotMatchSessionContext() {
-        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucNguCanh = PhanQuyenTestFixture.nguCanh(
                 MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_PHIEN);
         KiemToanTacNhanNguCanh khongKhopNguoiThucHien = new KiemToanTacNhanNguCanh(
                 999, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
@@ -312,7 +314,7 @@ class GetSapToiLichHenHandlerTest {
 
     @Test
     void handleQueryWithSessionContextOnlyWithoutAuditActorSucceeds() {
-        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucNguCanh = PhanQuyenTestFixture.nguCanh(
                 MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA, MA_PHIEN);
         GetSapToiLichHenQuery truyVan = new GetSapToiLichHenQuery(MA_BENH_NHAN, xacThucNguCanh);
 
@@ -323,11 +325,11 @@ class GetSapToiLichHenHandlerTest {
         assertEquals(1, congKiemToanThanhVien.docLapCacBanGhi.size());
         HeThongKiemToanNhapLieu banGhi = congKiemToanThanhVien.docLapCacBanGhi.get(0);
         assertEquals(KiemToanHanhDongMa.PATIENT_VIEW, banGhi.maHanhDong());
-        assertEquals(MA_PHIEN, banGhi.maTuongQuan());
+        assertEquals(xacThucNguCanh.idPhien(), banGhi.maTuongQuan());
     }
 
     private static GetSapToiLichHenQuery createValidQuery(int patientId, String roleCode) {
-        PhanQuyenNguCanh xacThucNguCanh = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh xacThucNguCanh = PhanQuyenTestFixture.nguCanh(
                 MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
         KiemToanTacNhanNguCanh nguoiThucHienNguCanh = new KiemToanTacNhanNguCanh(
                 MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_MAY_TRAM, MA_LIEN_KET);
@@ -341,7 +343,7 @@ class GetSapToiLichHenHandlerTest {
         int daGiuMaBenhNhan = -1;
 
         @Override
-        public List<LichHen> getUpcomingAppointments(int patientId) {
+        public List<LichHen> getLichHenSapToi(int patientId) {
             soLuongLanGoi++;
             daGiuMaBenhNhan = patientId;
             if (loiCanNem != null) {
@@ -351,45 +353,45 @@ class GetSapToiLichHenHandlerTest {
         }
 
         @Override
-        public int countAppointmentsInSlot(int doctorId, LocalDateTime start, LocalDateTime end) {
+        public int countLichHenTrongKhungGio(int doctorId, LocalDateTime start, LocalDateTime end) {
             return 0;
         }
 
-        @Override public Optional<LichHen> getById(int id) { return Optional.empty(); }
-        @Override public List<LichHen> getAll() { return List.of(); }
-        @Override public PhanTrangKetQua<LichHen> getPaged(int pageIndex, int pageSize, ITieuChuan<LichHen> specification) { return null; }
-        @Override public List<LichHen> find(ITieuChuan<LichHen> specification) { return List.of(); }
-        @Override public boolean exists(ITieuChuan<LichHen> specification) { return false; }
-        @Override public int count(ITieuChuan<LichHen> specification) { return 0; }
-        @Override public void add(LichHen entity) {}
-        @Override public void update(LichHen entity) {}
-        @Override public void delete(LichHen entity) {}
+        @Override public Optional<LichHen> findTheoId(int id) { return Optional.empty(); }
+        @Override public List<LichHen> getTatCa() { return List.of(); }
+        @Override public PhanTrangKetQua<LichHen> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<LichHen> specification) { return null; }
+        @Override public List<LichHen> findTheoTieuChi(ITieuChiLoc<LichHen> specification) { return List.of(); }
+        @Override public boolean tonTaiTheoTieuChi(ITieuChiLoc<LichHen> specification) { return false; }
+        @Override public int demTheoTieuChi(ITieuChiLoc<LichHen> specification) { return 0; }
+        @Override public void them(LichHen entity) {}
+        @Override public void capNhat(LichHen entity) {}
+        @Override public void xoa(LichHen entity) {}
     }
 
-    private static final class FakeAuditWritePort implements KiemToanWriteConnection {
+    private static final class FakeAuditWritePort implements IKiemToanWriteRepository {
         final List<HeThongKiemToanNhapLieu> hienTaiGiaoDichCacBanGhi = new ArrayList<>();
         final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
         RuntimeException loiKhiGhi;
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             if (loiKhiGhi != null) throw loiKhiGhi;
             hienTaiGiaoDichCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             if (loiKhiGhi != null) throw loiKhiGhi;
             docLapCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             if (loiKhiGhi != null) throw loiKhiGhi;
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             if (loiKhiGhi != null) throw loiKhiGhi;
         }
     }

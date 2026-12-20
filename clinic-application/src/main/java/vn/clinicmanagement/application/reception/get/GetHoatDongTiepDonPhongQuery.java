@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.reception.get;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.common.Query;
+import vn.clinicmanagement.application.common.interfaces.IQuery;
 import vn.clinicmanagement.domain.facility.PhongKham;
 
 import java.util.List;
@@ -12,4 +12,4 @@ import java.util.List;
  */
 public record GetHoatDongTiepDonPhongQuery(PhanQuyenNguCanh nguCanhPhanQuyen,
                                            KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan)
-        implements Query<List<PhongKham>> {}
+        implements IQuery<List<PhongKham>> {}

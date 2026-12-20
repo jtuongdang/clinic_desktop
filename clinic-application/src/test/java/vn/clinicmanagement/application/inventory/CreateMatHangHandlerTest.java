@@ -1,12 +1,14 @@
 package vn.clinicmanagement.application.inventory;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.inventory.create.CreateMatHangBienNhan;
@@ -16,7 +18,7 @@ import vn.clinicmanagement.application.inventory.create.CreateMatHangHandler;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.LoaiMatHang;
 import vn.clinicmanagement.domain.inventory.MatHang;
 import vn.clinicmanagement.domain.repositories.IKhoRepository;
@@ -139,7 +141,7 @@ class CreateMatHangHandlerTest {
     }
 
     private static PhanQuyenNguCanh context(String role) {
-        return new PhanQuyenNguCanh(17, 4, role, 3, 8, MA_PHIEN);
+        return PhanQuyenTestFixture.nguCanh(17, 4, role, 3, 8, MA_PHIEN);
     }
 
     private static KiemToanTacNhanNguCanh actor(String role) {
@@ -156,12 +158,12 @@ class CreateMatHangHandlerTest {
         final IKhoRepository tonKhoThanhVien = (IKhoRepository) Proxy.newProxyInstance(
                 IKhoRepository.class.getClassLoader(), new Class<?>[]{IKhoRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getItemByCode" -> {
+                    case "findMatHangTheoMa" -> {
                         maCacLanTraCuu++;
                         maDaTraCuu = (String) args[0];
                         yield Optional.ofNullable(hienCoPhanTu);
                     }
-                    case "saveItem" -> {
+                    case "saveMatHang" -> {
                         daLuuThanhVien = (MatHang) args[0];
                         daLuuThanhVien.setId(91);
                         yield daLuuThanhVien;
@@ -170,7 +172,7 @@ class CreateMatHangHandlerTest {
                 });
 
         CreateMatHangHandler handler() {
-            return new CreateMatHangHandler(tonKhoThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien);
+            return PhanQuyenTestFixture.gan(new CreateMatHangHandler(tonKhoThanhVien, quanLyGiaoDichThanhVien, kiemToanThanhVien));
         }
 
         CreateMatHangCommand command() {
@@ -189,7 +191,7 @@ class CreateMatHangHandlerTest {
         }
     }
 
-    private static final class TransactionFixture implements TransactionBoundary {
+    private static final class TransactionFixture implements ITransactionBoundary {
         boolean hienTaiThanhVien2;
         int cacLanGoiThanhVien;
 
@@ -205,7 +207,7 @@ class CreateMatHangHandlerTest {
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteConnection {
+    private static final class AuditFixture implements IKiemToanWriteRepository {
         private final TransactionFixture quanLyGiaoDichThanhVien;
         int docLapCacLanGhi;
         int inGiaoDichCacLanGhi;
@@ -216,24 +218,24 @@ class CreateMatHangHandlerTest {
         }
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu auditEntry) {
             inGiaoDichCacLanGhi++;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu auditEntry) {
             docLapCacLanGhi++;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
     }

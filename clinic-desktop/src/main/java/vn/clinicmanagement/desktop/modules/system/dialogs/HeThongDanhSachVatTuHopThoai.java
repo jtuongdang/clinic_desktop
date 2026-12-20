@@ -1,17 +1,18 @@
 package vn.clinicmanagement.desktop.modules.system.dialogs;
 
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 import vn.clinicmanagement.desktop.modules.system.HeThongTieuDe;
 
-import vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocVatTuDanhMucRepository.VatTuRow;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhMucVatTuRepository.VatTuRow;
 
-import vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocVatTuDanhMucRepository;
+import vn.clinicmanagement.infrastructure.persistence.kho.nhathuoc.NhaThuocDanhMucVatTuRepository;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
 import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.ThongTinThuocBieuMau;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -53,7 +54,7 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
     );
 
     private final JdbcConnectionProvider nguonKetNoiThanhVien;
-    private final vn.clinicmanagement.infrastructure.persistence.inventory.VatTuHoaChatCauHinhRepository cauHinhThanhVien2;
+    private final vn.clinicmanagement.infrastructure.persistence.kho.nhathuoc.VatTuHoaChatCauHinhRepository cauHinhThanhVien2;
 
     final JCheckBox chkHeThongDanhSachVatTuAnhXaDanhMucPhe = new JCheckBox("Ánh Xạ Danh Mục Phê Duyệt");
     final JCheckBox chkHeThongDanhSachVatTuHienThiTongHop = new JCheckBox("Hiển thị tổng hợp", true);
@@ -86,8 +87,8 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
         super(owner, HeThongTieuDe.VAT_TU, ModalityType.APPLICATION_MODAL);
         var giaoDich = new JdbcGiaoDichQuanLy();
         this.nguonKetNoiThanhVien = new JdbcConnectionProvider(giaoDich);
-        this.cauHinhThanhVien2=new vn.clinicmanagement.infrastructure.persistence.inventory.VatTuHoaChatCauHinhRepository(nguonKetNoiThanhVien,giaoDich,
-                new vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository(nguonKetNoiThanhVien,vn.clinicmanagement.infrastructure.persistence.SqlConnection::getConnection));
+        this.cauHinhThanhVien2=new vn.clinicmanagement.infrastructure.persistence.kho.nhathuoc.VatTuHoaChatCauHinhRepository(nguonKetNoiThanhVien,giaoDich,
+                new vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository(nguonKetNoiThanhVien,vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection::getConnection));
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
@@ -164,7 +165,7 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
             public void actionPerformed(ActionEvent e) { dispose(); }
         });
 
-        taiHeThongDanhSachVatTu();
+        loadHeThongDanhSachVatTu();
     }
 
     // Dựng thanh công cụ
@@ -183,10 +184,10 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
         JPopupMenu pumHeThongDanhSachVatTuHeThong = new JPopupMenu();
         JMenuItem mniHeThongDanhSachVatTuLamMoi = new JMenuItem("Làm mới");
         mniHeThongDanhSachVatTuLamMoi.setFont(UngDungPhongChu.THAN);
-        mniHeThongDanhSachVatTuLamMoi.addActionListener(e -> taiHeThongDanhSachVatTu());
+        mniHeThongDanhSachVatTuLamMoi.addActionListener(e -> loadHeThongDanhSachVatTu());
         JMenuItem mniHeThongDanhSachVatTuXuatCSV = new JMenuItem("Xuất CSV");
         mniHeThongDanhSachVatTuXuatCSV.setFont(UngDungPhongChu.THAN);
-        mniHeThongDanhSachVatTuXuatCSV.addActionListener(e -> xuatHeThongDanhSachVatTuCsv());
+        mniHeThongDanhSachVatTuXuatCSV.addActionListener(e -> issueHeThongDanhSachVatTuCsv());
         JMenuItem mniHeThongDanhSachVatTuDong = new JMenuItem("Đóng");
         mniHeThongDanhSachVatTuDong.setFont(UngDungPhongChu.THAN);
         mniHeThongDanhSachVatTuDong.addActionListener(e -> dispose());
@@ -197,10 +198,10 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
         btnHeThongDanhSachVatTuThaoTac2.addActionListener(e -> pumHeThongDanhSachVatTuHeThong.show(btnHeThongDanhSachVatTuThaoTac2, 0, btnHeThongDanhSachVatTuThaoTac2.getHeight()));
 
         JButton btnHeThongDanhSachVatTuLamMoi = toolBtn("Làm Mới", refreshIcon(22), 62);
-        btnHeThongDanhSachVatTuLamMoi.addActionListener(e -> taiHeThongDanhSachVatTu());
+        btnHeThongDanhSachVatTuLamMoi.addActionListener(e -> loadHeThongDanhSachVatTu());
 
         JButton btnHeThongDanhSachVatTuThem = toolBtn("Thêm", scaleIcon(NhaThuocBieuTuong.createPlusIcon(), 22), 54);
-        btnHeThongDanhSachVatTuThem.addActionListener(e -> themHeThongDanhSachVatTuMoi());
+        btnHeThongDanhSachVatTuThem.addActionListener(e -> addHeThongDanhSachVatTuMoi());
 
         chkHeThongDanhSachVatTuAnhXaDanhMucPhe.setFont(UngDungPhongChu.THAN);
         chkHeThongDanhSachVatTuAnhXaDanhMucPhe.setOpaque(false);
@@ -356,11 +357,11 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
     }
 
     // Tải vật tư y tế
-    private void taiHeThongDanhSachVatTu() {
+    private void loadHeThongDanhSachVatTu() {
         int theHe = ++taiTheHe;
         new SwingWorker<List<VatTuRow>, Void>() {
             @Override protected List<VatTuRow> doInBackground() {
-                return NhaThuocVatTuDanhMucRepository.load(nguonKetNoiThanhVien);
+                return UngDungHandlerFactory.createNhaThuocVatTuDanhMucHandler(nguonKetNoiThanhVien).getDanhMucVatTuNhaThuoc();
             }
 
             @Override protected void done() {
@@ -453,11 +454,11 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
     }
 
     // Mở thêm vật tư
-    private void themHeThongDanhSachVatTuMoi() {
+    private void addHeThongDanhSachVatTuMoi() {
         JDialog dlg = new JDialog(this, "Thêm Vật Tư", ModalityType.APPLICATION_MODAL);
-        dlg.setContentPane(ThongTinThuocBieuMau.forMaterials(cauHinhThanhVien2::save,null,null, () -> {
+        dlg.setContentPane(ThongTinThuocBieuMau.forMaterials(UngDungHandlerFactory.createVatTuHoaChatCauHinhHandler(cauHinhThanhVien2)::saveCauHinhVatTuHoaChat,null,null, () -> {
             dlg.dispose();
-            taiHeThongDanhSachVatTu();
+            loadHeThongDanhSachVatTu();
         }));
         dlg.pack();
         dlg.setLocationRelativeTo(this);
@@ -471,12 +472,12 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
         VatTuRow daChon = daHienThi.get(dong);
         var nguoiThucHien=KhamBenhPhienNguCanh.current();if(nguoiThucHien==null)return;
         new SwingWorker<Map<String,String>,Void>(){
-            protected Map<String,String> doInBackground(){return cauHinhThanhVien2.loadForm(daChon.id(),nguoiThucHien);}
+            protected Map<String,String> doInBackground(){return UngDungHandlerFactory.createVatTuHoaChatCauHinhHandler(cauHinhThanhVien2).getBieuMauVatTuHoaChat(daChon.id(),nguoiThucHien);}
             protected void done(){
                 if(!isDisplayable()||!nguoiThucHien.equals(KhamBenhPhienNguCanh.current()))return;
                 try{
                     var cacGiaTri=get();JDialog dlg=new JDialog(HeThongDanhSachVatTuHopThoai.this,"Thông Tin Vật Tư / Hóa Chất - "+daChon.code(),ModalityType.APPLICATION_MODAL);
-                    dlg.setContentPane(ThongTinThuocBieuMau.forMaterials(cauHinhThanhVien2::save,daChon.id(),cacGiaTri,()->{dlg.dispose();taiHeThongDanhSachVatTu();}));
+                    dlg.setContentPane(ThongTinThuocBieuMau.forMaterials(UngDungHandlerFactory.createVatTuHoaChatCauHinhHandler(cauHinhThanhVien2)::saveCauHinhVatTuHoaChat,daChon.id(),cacGiaTri,()->{dlg.dispose();loadHeThongDanhSachVatTu();}));
                     dlg.pack();dlg.setLocationRelativeTo(HeThongDanhSachVatTuHopThoai.this);dlg.setVisible(true);
                 }catch(Exception ex){JOptionPane.showMessageDialog(HeThongDanhSachVatTuHopThoai.this,"Không tải được cấu hình vật tư / hóa chất. Vui lòng làm mới để thử lại.","Cấu Hình Vật Tư / Hóa Chất",JOptionPane.ERROR_MESSAGE);}
             }
@@ -484,7 +485,7 @@ public final class HeThongDanhSachVatTuHopThoai extends JDialog {
     }
 
     // Xuất file CSV
-    private void xuatHeThongDanhSachVatTuCsv() {
+    private void issueHeThongDanhSachVatTuCsv() {
         JFileChooser fchHeThongDanhSachVatTuBoChon = new JFileChooser();
         fchHeThongDanhSachVatTuBoChon.setSelectedFile(new File("danh-sach-vat-tu.csv"));
         if (fchHeThongDanhSachVatTuBoChon.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;

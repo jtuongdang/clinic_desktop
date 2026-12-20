@@ -29,7 +29,7 @@ public class TonKho extends BaseEntity<Integer> {
     public void setGiaNhap(BigDecimal giaNhap) { this.giaNhap = giaNhap; }
     public ThongTinLoHang getThongTinLoHang() { return new ThongTinLoHang(soLo, hanSuDung); }
     public GiaMatHang getGiaVO() { return new GiaMatHang(giaNhap, giaBan); }
-    public boolean daHetHanTai(LocalDate date) { return getThongTinLoHang().daHetHanTai(date); }
+    public boolean isDaHetHanTai(LocalDate date) { return getThongTinLoHang().isDaHetHanTai(date); }
     public boolean conDuTon(BigDecimal yeuCau) {
         return yeuCau != null && soLuongTon != null && soLuongTon.compareTo(yeuCau) >= 0;
     }

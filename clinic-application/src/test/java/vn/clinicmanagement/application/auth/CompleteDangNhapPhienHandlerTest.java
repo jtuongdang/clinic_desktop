@@ -10,14 +10,14 @@ import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.WorkScopeChoice;
 import vn.clinicmanagement.application.common.UngDungThatBaiChanDoanLoi;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi;
@@ -237,26 +237,26 @@ class CompleteDangNhapPhienHandlerTest {
                     INhanVienRepository.class.getClassLoader(),
                     new Class<?>[]{INhanVienRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "recordSuccessfulLogin" -> {
+                        case "recordDangNhapThanhCong" -> {
                             banGhiDangNhapCacLanGoi.incrementAndGet();
                             dangNhapDaGhiNhanInGiaoDich.set(quanLyGiaoDichThanhVien.hoatDongThanhVien.get());
                             daGhiNhanMaNhanVien.set((Integer) args[0]);
                             daGhiNhanDangNhapTai.set((LocalDateTime) args[1]);
                             yield null;
                         }
-                        case "getById" -> {
+                        case "findTheoId" -> {
                             NhanVien nhanVien = new NhanVien();
                             nhanVien.setId(TONG_HOP_MA_NHAN_VIEN);
                             nhanVien.setUsername("synth.user.701");
                             nhanVien.setHoatDong(true);
                             yield Optional.of(nhanVien);
                         }
-                        case "getByUsername" -> Optional.empty();
-                        case "getAll", "getActiveDoctors", "find", "getRoleNames" -> List.of();
-                        case "getAssignedRoles" -> List.of(role(31, "ADMIN"), role(42, "DOCTOR"));
-                        case "getAssignedWorkScopes" -> daPhanCongCacPhamVi;
-                        case "exists" -> false;
-                        case "count" -> 0;
+                        case "findTheoTenDangNhap" -> Optional.empty();
+                        case "getTatCa", "getDanhSachBacSiDangHoatDong", "findTheoTieuChi", "getTenVaiTro" -> List.of();
+                        case "getVaiTroDaPhanCong" -> List.of(role(31, "ADMIN"), role(42, "DOCTOR"));
+                        case "getPhamViLamViecDaPhanCong" -> daPhanCongCacPhamVi;
+                        case "tonTaiTheoTieuChi" -> false;
+                        case "demTheoTieuChi" -> 0;
                         default -> null;
                     });
             boXuLyThanhVien = new CompleteDangNhapPhienHandler(
@@ -274,7 +274,7 @@ class CompleteDangNhapPhienHandlerTest {
         }
     }
 
-    private static final class TransactionalAuditProbe implements KiemToanWriteConnection {
+    private static final class TransactionalAuditProbe implements IKiemToanWriteRepository {
         private final AtomicBoolean giaoDichHoatDong;
         private final AtomicBoolean daGhiTrongGiaoDich = new AtomicBoolean(false);
         private final List<HeThongKiemToanNhapLieu> thuocGiaoDichCacBanGhi = new ArrayList<>();
@@ -286,30 +286,30 @@ class CompleteDangNhapPhienHandlerTest {
         }
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             daGhiTrongGiaoDich.set(giaoDichHoatDong.get());
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             thuocGiaoDichCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             if (thatBaiThanhVien != null) throw thatBaiThanhVien;
             docLapCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException("Medical record audit is not used by login tests.");
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             throw new UnsupportedOperationException("Medical record audit is not used by login tests.");
         }
     }
 
-    private static final class RollbackAwareTransactionProbe implements TransactionBoundary {
+    private static final class RollbackAwareTransactionProbe implements ITransactionBoundary {
         private final AtomicInteger cacLanGoiThanhVien = new AtomicInteger();
         private final AtomicBoolean hoatDongThanhVien = new AtomicBoolean(false);
         private final AtomicBoolean daXacNhanGiaoDich = new AtomicBoolean(false);

@@ -43,7 +43,7 @@ class PhieuInBangNhieuTrangBoCucTest {
         });
 
         Path pdf = thuMucTam.resolve("multi-page.pdf");
-        PhieuInKhungHoTro.writePagesPdf(
+        PhieuInUi.writePagesPdf(
                 List.of(new JLabel("Trang 1"), new JLabel("Trang 2")),
                 false, false, pdf);
         assertTrue(Files.exists(pdf));

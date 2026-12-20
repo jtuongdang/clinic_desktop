@@ -1,7 +1,11 @@
 package vn.clinicmanagement.application.audit.get;
 
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanReadRepository;
+
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import java.util.List;
 import java.util.Objects;
@@ -11,12 +15,12 @@ import java.util.Objects;
  * Giới hạn thẩm quyền nghiêm ngặt: Chỉ ADMIN hoặc AUDITOR.
  * Tự động thực thi Secret Masking trên toàn bộ nhật ký trả về.
  */
-public final class GetKiemToanNhatKyHandler implements QueryHandler<GetKiemToanNhatKyQuery, List<KiemToanNhatKyDTO>> {
+public final class GetKiemToanNhatKyHandler extends BoXuLyCoPhanQuyen implements IQueryHandler<GetKiemToanNhatKyQuery, List<KiemToanNhatKyDTO>> {
     // Cong doc nhat ky kiem toan.
-    private final KiemToanReadConnection congDocKiemToan;
+    private final IKiemToanReadRepository congDocKiemToan;
 
     // Tao handler va kiem tra cong doc duoc truyen vao.
-    public GetKiemToanNhatKyHandler(KiemToanReadConnection auditReadPort) {
+    public GetKiemToanNhatKyHandler(IKiemToanReadRepository auditReadPort) {
         this.congDocKiemToan = Objects.requireNonNull(auditReadPort, "auditReadPort");
     }
 
@@ -28,16 +32,21 @@ public final class GetKiemToanNhatKyHandler implements QueryHandler<GetKiemToanN
         }
 
         // 1. Kiểm tra thẩm quyền (Chỉ ADMIN hoặc AUDITOR)
-        String vaiTro = query.getCurrentUserRole();
-        if (vaiTro == null || vaiTro.isBlank() ||
-                (!vaiTro.trim().equalsIgnoreCase("ADMIN") && !vaiTro.trim().equalsIgnoreCase("AUDITOR"))) {
+        var context = query.nguCanhPhanQuyen();
+        var scope = phamViDuLieu(context, "KIEM_TOAN", HanhDongQuyen.AUDIT_READ);
+        if (scope.isEmpty()) {
             return KetQua.failure("AUTHZ_DENIED",
-                    "Chỉ Quản trị viên (ADMIN) hoặc Kiểm toán viên (AUDITOR) mới có quyền tra cứu nhật ký kiểm toán.");
+                    "Tài khoản không có quyền đọc nhật ký kiểm toán.");
         }
 
         // 2. Tra cứu dữ liệu từ cổng AuditReadPort
         try {
-            List<KiemToanNhatKyDTO> thoCacNhatKy = congDocKiemToan.timNhatKyKiemToan(
+            if (scope.get() == vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO) {
+                return KetQua.success(cheNhatKy(congDocKiemToan.findTrongCoSo(context, query.getActor(),
+                        query.getResourceType(), query.getActionCode(), query.getFromTime(), query.getToTime(),
+                        query.getPage(), query.getPageSize())));
+            }
+            List<KiemToanNhatKyDTO> thoCacNhatKy = congDocKiemToan.findTrongPhamVi(context,
                     query.getActor(),
                     query.getResourceType(),
                     query.getActionCode(),
@@ -47,20 +56,15 @@ public final class GetKiemToanNhatKyHandler implements QueryHandler<GetKiemToanN
                     query.getPageSize()
             );
 
-            if (thoCacNhatKy == null) {
-                return KetQua.success(List.of());
-            }
-
-            // 3. Secret Masking: Che giấu tuyệt đối mật khẩu, chuỗi bí mật, token
-            List<KiemToanNhatKyDTO> daCheCacNhatKy = thoCacNhatKy.stream()
-                    .filter(Objects::nonNull)
-                    .map(KiemToanNhatKyDTO::withMaskedSecrets)
-                    .toList();
-
-            return KetQua.success(daCheCacNhatKy);
+            return KetQua.success(cheNhatKy(thoCacNhatKy));
         } catch (Exception ex) {
             return KetQua.failure("AUDIT_QUERY_FAILED",
-                    "Không thể đọc dữ liệu nhật ký kiểm toán: " + ex.getMessage());
+                    "Không thể đọc dữ liệu nhật ký kiểm toán.");
         }
+    }
+
+    private static List<KiemToanNhatKyDTO> cheNhatKy(List<KiemToanNhatKyDTO> rows) {
+        return rows == null ? List.of() : rows.stream().filter(Objects::nonNull)
+                .map(KiemToanNhatKyDTO::withMaskedSecrets).toList();
     }
 }

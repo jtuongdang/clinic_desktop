@@ -1,14 +1,18 @@
 package vn.clinicmanagement.desktop.modules.system.views;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
+
 import vn.clinicmanagement.application.payroll.dto.CauHinhThamSoLuongDTO;
 import vn.clinicmanagement.application.payroll.policy.CauHinhThamSoLuongHandler;
-import vn.clinicmanagement.application.payroll.ports.CauHinhThamSoLuongRepository;
+import vn.clinicmanagement.application.payroll.interfaces.ICauHinhThamSoLuongRepository;
 
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.*;
-import vn.clinicmanagement.application.hr.ports.NhanSuReadPort;
+import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
 import vn.clinicmanagement.desktop.modules.hr.NhanSuCompositionRoot;
 import vn.clinicmanagement.domain.repositories.*;
 
@@ -23,6 +27,7 @@ import java.util.concurrent.atomic.*;
 import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class HeThongThamSoLuongViewTest {
     private final AtomicInteger cacTacVuNenThanhVien = new AtomicInteger();
     private final AtomicReference<CauHinhThamSoLuongDieuKhien.LoadState> trangThaiThanhVien = new AtomicReference<>();
@@ -36,17 +41,17 @@ class HeThongThamSoLuongViewTest {
     }
 
     private NhanSuCompositionRoot.Services services(Supplier<List<CauHinhThamSoLuongDTO>> loader) {
-        var khoLuuTru = new CauHinhThamSoLuongRepository() {
-            public List<CauHinhThamSoLuongDTO> listAll() { return loader.get(); }
-            public KetQua<Integer> save(CauHinhThamSoLuongDTO p, int actor) { cacLanGhi.incrementAndGet(); return KetQua.success(p.id()); }
-            public KetQua<Integer> delete(int id, int actor) { throw new AssertionError("Unexpected delete"); }
+        var khoLuuTru = new ICauHinhThamSoLuongRepository() {
+            public List<CauHinhThamSoLuongDTO> getDanhSachThamSoLuong() { return loader.get(); }
+            public KetQua<Integer> saveThamSoLuong(CauHinhThamSoLuongDTO p, int actor) { cacLanGhi.incrementAndGet(); return KetQua.success(p.id()); }
+            public KetQua<Integer> deleteThamSoLuong(int id, int actor) { throw new AssertionError("Unexpected delete"); }
         };
-        var auth = new PhanQuyenDichVu(id -> Optional.empty(), proxy(INhanVienRepository.class), proxy(IHeThongRepository.class));
-        var giaoDich = new TransactionBoundary() {
+        var auth = PhanQuyenDesktopFixture.dichVu();
+        var giaoDich = new ITransactionBoundary() {
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> action) { return action.get(); }
         };
-        var boXuLy = new CauHinhThamSoLuongHandler(khoLuuTru, auth, proxy(KiemToanWriteConnection.class), giaoDich);
-        return new NhanSuCompositionRoot.Services(null, null, null, proxy(NhanSuReadPort.class), null, boXuLy);
+        var boXuLy = new CauHinhThamSoLuongHandler(khoLuuTru, auth, proxy(IKiemToanWriteRepository.class), giaoDich);
+        return new NhanSuCompositionRoot.Services(null, null, null, proxy(INhanSuRepository.class), null, boXuLy);
     }
 
     private static CauHinhThamSoLuongDTO policy(int id) {
@@ -60,7 +65,7 @@ class HeThongThamSoLuongViewTest {
             bangThanhVien = new JTable();
             khungHienThiThanhVien = new CauHinhThamSoLuongDieuKhien(new JPanel(), bangThanhVien, bangThanhVien.getTableHeader(), cacTacVuNenThanhVien,
                     (model, sorter) -> {}, trangThaiThanhVien::set, factory);
-            khungHienThiThanhVien.loadView();
+            khungHienThiThanhVien.loadHeThongCauHinhThamSoLuong();
         });
     }
 
@@ -99,7 +104,7 @@ class HeThongThamSoLuongViewTest {
             assertEquals(CauHinhThamSoLuongDieuKhien.LoadStatus.ERROR, trangThaiThanhVien.get().status());
             assertTrue(trangThaiThanhVien.get().message().contains("Không kết nối được CSDL"));
             assertFalse(bangThanhVien.isEnabled());
-            khungHienThiThanhVien.onSaveClicked();
+            khungHienThiThanhVien.saveHeThongThamSoLuongDaChon();
             assertEquals(0, cacLanGhi.get());
             thatBai.set(false);
             var thuLai = (JButton)khungHienThiThanhVien.getStatusPanel().getComponent(1);
@@ -148,9 +153,9 @@ class HeThongThamSoLuongViewTest {
             SwingUtilities.invokeAndWait(() -> {
                 assertEquals(CauHinhThamSoLuongDieuKhien.LoadStatus.LOADING, trangThaiThanhVien.get().status());
                 assertFalse(bangThanhVien.isEnabled());
-                khungHienThiThanhVien.onSaveClicked();
+                khungHienThiThanhVien.saveHeThongThamSoLuongDaChon();
                 assertEquals(0, cacLanGhi.get());
-                khungHienThiThanhVien.loadView();
+                khungHienThiThanhVien.loadHeThongCauHinhThamSoLuong();
             });
             long hanChot = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
             while (trangThaiThanhVien.get().status() == CauHinhThamSoLuongDieuKhien.LoadStatus.LOADING && System.nanoTime() < hanChot) Thread.sleep(10);

@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap;
 
+import vn.clinicmanagement.application.inventory.handler.NhapNhaCungCapHandler;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.inventory.receive.NhapNhaCungCap;
-import vn.clinicmanagement.application.inventory.receive.NhapNhaCungCap.*;
+import vn.clinicmanagement.application.inventory.interfaces.IPhieuNhapNhaCungCapRepository;
+import vn.clinicmanagement.application.inventory.interfaces.IPhieuNhapNhaCungCapRepository.*;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.print.inventory.nhathuoc.PhieuKhoNhaThuocXemTruocKhung;
@@ -25,11 +26,11 @@ import java.util.*;
 import java.util.List;
 import java.util.function.Consumer;
 
-import static vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.NhapNhaCungCapUiHoTro.*;
+import static vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.ThanhPhanNhapNhaCungCap.*;
 
 /** Màn hình nhập nhà cung cấp kết nối CSDL (lưu tạm / nhập kho và cập nhật danh mục nhà cung cấp). */
 public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
-    private final NhapNhaCungCap dichVuThanhVien;
+    private final IPhieuNhapNhaCungCapRepository dichVuThanhVien;
     private final Integer banDauMaKho;
     private final Runnable batDaLuu;
     private final PhanQuyenNguCanh xacThucThanhVien = KhamBenhPhienNguCanh.current();
@@ -66,11 +67,11 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         this(null, null, null);
     }
 
-    public NhapThuocTuNhaCungCapBieuMau(NhapNhaCungCap service, Integer initialWarehouseId, Runnable onSaved) {
+    public NhapThuocTuNhaCungCapBieuMau(IPhieuNhapNhaCungCapRepository service, Integer initialWarehouseId, Runnable onSaved) {
         this(service, initialWarehouseId, onSaved, "NHẬP TỪ NHÀ CUNG CẤP");
     }
 
-    public NhapThuocTuNhaCungCapBieuMau(NhapNhaCungCap service, Integer initialWarehouseId, Runnable onSaved, String headingTitle) {
+    public NhapThuocTuNhaCungCapBieuMau(IPhieuNhapNhaCungCapRepository service, Integer initialWarehouseId, Runnable onSaved, String headingTitle) {
         super(new BorderLayout());
         this.dichVuThanhVien = service;
         this.banDauMaKho = initialWarehouseId;
@@ -92,7 +93,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
                 new int[]{43, 80, 186, 68, 69, 65, 57, 89, 87, 83, 46, 69, 91, 77, 89, 77});
         tblNhaThuocNhapThuocTuNhaThuoc.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2) napNhaThuocNhapHangDongDaChonVaoBieuMau();
+                if (e.getClickCount() == 2) loadNhaThuocNhapHangDongDaChonVaoBieuMau();
             }
         });
 
@@ -124,7 +125,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         JPanel pnlNhaThuocNhapThuocTuNhaTong = new JPanel(new FlowLayout(FlowLayout.LEFT, 15, 14));
         pnlNhaThuocNhapThuocTuNhaTong.setOpaque(false);
         JButton btnNhaThuocNhapThuocTuNhaChanTrang = button("", "menu");
-        DanhSachNhaCungCapHoTro.connectSupplierMenu(btnNhaThuocNhapThuocTuNhaChanTrang, pumNhaThuocNhapThuocTuNhaNhaCungCap);
+        HienThiNhaCungCap.connectSupplierMenu(btnNhaThuocNhapThuocTuNhaChanTrang, pumNhaThuocNhapThuocTuNhaNhaCungCap);
         pnlNhaThuocNhapThuocTuNhaTong.add(btnNhaThuocNhapThuocTuNhaChanTrang);
         lblNhaThuocNhapThuocTuNhaTongHoaDon = amount(Color.RED);
         lblNhaThuocNhapThuocTuNhaDaTraHoaDon = amount(Color.BLUE);
@@ -142,11 +143,11 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         pnlNhaThuocNhapThuocTuNhaHanhDong.setOpaque(false);
         btnNhaThuocNhapThuocTuNhaInPhieuThu = button("In Phiếu", "save");
         btnNhaThuocNhapThuocTuNhaInPhieuThu.setEnabled(false);
-        btnNhaThuocNhapThuocTuNhaInPhieuThu.addActionListener(e -> moNhaThuocNhapHangXemTruocBanIn());
+        btnNhaThuocNhapThuocTuNhaInPhieuThu.addActionListener(e -> openNhaThuocNhapHangXemTruocBanIn());
         btnNhaThuocNhapThuocTuNhaLuuBanNhap = button("Lưu Tạm", "save");
         btnNhaThuocNhapThuocTuNhaNhapTonKho = button("Nhập Kho", "check");
-        btnNhaThuocNhapThuocTuNhaLuuBanNhap.addActionListener(e -> luuNhaThuocNhapHangPhieuNhap(false));
-        btnNhaThuocNhapThuocTuNhaNhapTonKho.addActionListener(e -> luuNhaThuocNhapHangPhieuNhap(true));
+        btnNhaThuocNhapThuocTuNhaLuuBanNhap.addActionListener(e -> saveNhaThuocNhapHangPhieuNhap(false));
+        btnNhaThuocNhapThuocTuNhaNhapTonKho.addActionListener(e -> saveNhaThuocNhapHangPhieuNhap(true));
         pnlNhaThuocNhapThuocTuNhaHanhDong.add(btnNhaThuocNhapThuocTuNhaInPhieuThu);
         pnlNhaThuocNhapThuocTuNhaHanhDong.add(btnNhaThuocNhapThuocTuNhaLuuBanNhap);
         pnlNhaThuocNhapThuocTuNhaHanhDong.add(btnNhaThuocNhapThuocTuNhaNhapTonKho);
@@ -165,8 +166,8 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         pnlNhaThuocNhapThuocTuNhaKhung.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         pnlNhaThuocNhapThuocTuNhaKhung.setBorder(new CompoundBorder(new MatteBorder(0, 0, 1, 0, VIEN), new EmptyBorder(4, 14, 4, 12)));
         JButton btnNhaThuocNhapThuocTuNhaTrinhDon = button("", "menu");
-        pumNhaThuocNhapThuocTuNhaNhaCungCap = DanhSachNhaCungCapHoTro.buildSupplierMenu(this, () -> nhaCungCapTrinhDonBoLangNghe, this::moNhaThuocNhapHangDanhMucNhaCungCap);
-        DanhSachNhaCungCapHoTro.connectSupplierMenu(btnNhaThuocNhapThuocTuNhaTrinhDon, pumNhaThuocNhapThuocTuNhaNhaCungCap);
+        pumNhaThuocNhapThuocTuNhaNhaCungCap = HienThiNhaCungCap.buildSupplierMenu(this, () -> nhaCungCapTrinhDonBoLangNghe, this::openNhaThuocNhapHangDanhMucNhaCungCap);
+        HienThiNhaCungCap.connectSupplierMenu(btnNhaThuocNhapThuocTuNhaTrinhDon, pumNhaThuocNhapThuocTuNhaNhaCungCap);
         pnlNhaThuocNhapThuocTuNhaKhung.add(btnNhaThuocNhapThuocTuNhaTrinhDon, BorderLayout.WEST);
         JLabel lblNhaThuocNhapThuocTuNhaTieuDe = label(tieuDeTieuDe);
         lblNhaThuocNhapThuocTuNhaTieuDe.setFont(CHU.deriveFont(Font.BOLD, 20));
@@ -272,7 +273,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         JButton btnNhaThuocNhapThuocTuNhaNhaCungCap = new JButton("+ Nhà Cung Cấp");
         btnNhaThuocNhapThuocTuNhaNhaCungCap.setFont(CHU);
         btnNhaThuocNhapThuocTuNhaNhaCungCap.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btnNhaThuocNhapThuocTuNhaNhaCungCap.addActionListener(e -> moNhaThuocNhapHangDanhMucNhaCungCap());
+        btnNhaThuocNhapThuocTuNhaNhaCungCap.addActionListener(e -> openNhaThuocNhapHangDanhMucNhaCungCap());
         cmpNhaThuocNhapThuocTuNhaDieuKhien5.place(btnNhaThuocNhapThuocTuNhaNhaCungCap, 1180, 158, 135, 25);
         return cmpNhaThuocNhapThuocTuNhaDieuKhien5;
     }
@@ -321,12 +322,12 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
                 recalculateLineTotals();
             }
         });
-        textField("SL nhập:").getDocument().addDocumentListener(docListener(() -> {
+        textField("SL nhập:").getDocument().addDocumentListener(readListener(() -> {
             syncBaseQuantityFromEntry();
             recalculateLineTotals();
         }));
         for (String khoa : List.of("Giá mua:", "%VAT:", "Chiết khấu:")) {
-            textField(khoa).getDocument().addDocumentListener(docListener(this::recalculateLineTotals));
+            textField(khoa).getDocument().addDocumentListener(readListener(this::recalculateLineTotals));
         }
         textField("Số lượng:").setEditable(false);
         textField("Đơn vị tính:").setEditable(false);
@@ -337,7 +338,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
 
     // Tải catalogs
     private void loadCatalogs() {
-        boolean coDichVu = dichVuThanhVien != null && NhapNhaCungCap.permitted(xacThucThanhVien);
+        boolean coDichVu = dichVuThanhVien != null && vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(xacThucThanhVien, "KHO", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
         btnNhaThuocNhapThuocTuNhaLuuBanNhap.setEnabled(coDichVu);
         btnNhaThuocNhapThuocTuNhaNhapTonKho.setEnabled(coDichVu);
         if (!coDichVu) {
@@ -348,7 +349,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         lblNhaThuocNhapThuocTuNhaTrangThaiVien2.setText("Đang tải danh mục kho / NCC / thuốc...");
         new SwingWorker<Object[], Void>() {
             @Override protected Object[] doInBackground() {
-                return new Object[]{dichVuThanhVien.warehouses(xacThucThanhVien), dichVuThanhVien.suppliers(xacThucThanhVien), dichVuThanhVien.drugs(xacThucThanhVien)};
+                return new Object[]{new NhapNhaCungCapHandler(dichVuThanhVien).getDanhSachKho(xacThucThanhVien), new NhapNhaCungCapHandler(dichVuThanhVien).getDanhSachNhaCungCap(xacThucThanhVien), new NhapNhaCungCapHandler(dichVuThanhVien).getDanhSachThuoc(xacThucThanhVien)};
             }
 
             @Override protected void done() {
@@ -381,13 +382,13 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
 
     /** Nạp lại danh mục thuốc và nhà cung cấp khi quay lại từ màn hình danh mục mà không mất dữ liệu đang nhập. */
     public void refreshCatalogsPreservingSelection() {
-        if (dichVuThanhVien == null || !NhapNhaCungCap.permitted(xacThucThanhVien) || dangLuu || dangTaiLaiDanhMuc) return;
+        if (dichVuThanhVien == null || !vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(xacThucThanhVien, "KHO", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM) || dangLuu || dangTaiLaiDanhMuc) return;
         dangTaiLaiDanhMuc = true;
         Integer maDaChonNhaCungCap = comboBox("Tên NCC:").getSelectedItem() instanceof Supplier s ? s.id() : null;
         Integer maDaChonThuoc = comboBox("Tên thuốc:").getSelectedItem() instanceof DrugOption d ? d.id() : null;
         new SwingWorker<Object[], Void>() {
             @Override protected Object[] doInBackground() {
-                return new Object[]{dichVuThanhVien.suppliers(xacThucThanhVien), dichVuThanhVien.drugs(xacThucThanhVien)};
+                return new Object[]{new NhapNhaCungCapHandler(dichVuThanhVien).getDanhSachNhaCungCap(xacThucThanhVien), new NhapNhaCungCapHandler(dichVuThanhVien).getDanhSachThuoc(xacThucThanhVien)};
             }
 
             @Override protected void done() {
@@ -454,7 +455,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         boolean prev = dangChanSuKienHopChon;
         dangChanSuKienHopChon = true;
         try {
-            List<UnitOption> cacDonVi = d.layDonViThuocKhaDung();
+            List<UnitOption> cacDonVi = d.getDonViThuocKhaDung();
             cmpNhaThuocNhapThuocTuNhaDonViHop.setModel(new DefaultComboBoxModel<>(cacDonVi.toArray()));
             if (selectUnit != null && !selectUnit.isBlank()) {
                 for (int i = 0; i < cacDonVi.size(); i++) {
@@ -504,7 +505,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
             ReceiptLine xemTruoc = new ReceiptLine(1, "", "", "", "L", LocalDate.now().plusDays(1),
                     qty, chiPhi, vat, giamGia2, BigDecimal.ZERO);
             setText("Giá thực:", formatDecimal(xemTruoc.realUnitCost()));
-            setText("Thành tiền:", formatDecimal(xemTruoc.tinhThanhTienDongNhap()));
+            setText("Thành tiền:", formatDecimal(xemTruoc.calculateThanhTienDongNhap()));
         } catch (NumberFormatException ignored) {
             setText("Giá thực:", "0");
             setText("Thành tiền:", "0");
@@ -560,11 +561,11 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         if (idx >= 0) cacDongChiTietThanhVien.set(idx, dongChiTiet);
         else cacDongChiTietThanhVien.add(dongChiTiet);
         redrawDrugTable();
-        xoaNhaThuocNhapHangTruongMatHang();
+        deleteNhaThuocNhapHangTruongMatHang();
     }
 
     // Tải đang chọn dòng đến biểu mẫu
-    private void napNhaThuocNhapHangDongDaChonVaoBieuMau() {
+    private void loadNhaThuocNhapHangDongDaChonVaoBieuMau() {
         int dong = tblNhaThuocNhapThuocTuNhaThuoc.getSelectedRow();
         if (dong < 0 || dong >= cacDongChiTietThanhVien.size() || dangLuu || daGhiSoThanhVien) return;
         ReceiptLine l = cacDongChiTietThanhVien.get(dong);
@@ -600,7 +601,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
     }
 
     // Xóa trắng thuốc entry các ô nhập
-    private void xoaNhaThuocNhapHangTruongMatHang() {
+    private void deleteNhaThuocNhapHangTruongMatHang() {
         setText("Số lô:", "");
         txtNhaThuocNhapThuocTuNhaHanDungNgay.setText("");
         txtNhaThuocNhapThuocTuNhaHanDungThang.setText("");
@@ -621,7 +622,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
                     i + 1, l.maMatHang(), l.tenMatHang(), l.donVi(),
                     formatDecimal(l.soLuong()), formatDecimal(l.donGiaVon()),
                     formatDecimal(l.phanTramVAT()), formatDecimal(l.phanTramGiamGia()),
-                    formatDecimal(l.realUnitCost()), TIEN_DINH_DANG.format(l.tinhThanhTienDongNhap()),
+                    formatDecimal(l.realUnitCost()), TIEN_DINH_DANG.format(l.calculateThanhTienDongNhap()),
                     textField("Số ĐK:").getText(), l.lo(), NGAY_DINH_DANG.format(l.hanSuDung()),
                     formatDecimal(l.giaBan()), formatDecimal(l.giaBan()), formatDecimal(l.giaBan())
             });
@@ -632,7 +633,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
     // Tính toán tính tiền tổng
     private BigDecimal computeBillTotal() {
         BigDecimal tong = BigDecimal.ZERO;
-        for (ReceiptLine l : cacDongChiTietThanhVien) tong = tong.add(l.tinhThanhTienDongNhap());
+        for (ReceiptLine l : cacDongChiTietThanhVien) tong = tong.add(l.calculateThanhTienDongNhap());
         return tong;
     }
 
@@ -647,7 +648,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
     }
 
     // Gửi phiếu thu
-    private void luuNhaThuocNhapHangPhieuNhap(boolean postStock) {
+    private void saveNhaThuocNhapHangPhieuNhap(boolean postStock) {
         if (dangLuu || daGhiSoThanhVien || dichVuThanhVien == null) return;
         if (!sameSession()) return;
         if (!(comboBox("Kho thuốc:").getSelectedItem() instanceof Warehouse wh)) {
@@ -656,7 +657,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         }
         if (!(comboBox("Tên NCC:").getSelectedItem() instanceof Supplier nhaCungCap)) {
             showInfo("Vui lòng chọn hoặc tạo Nhà cung cấp trước.");
-            moNhaThuocNhapHangDanhMucNhaCungCap();
+            openNhaThuocNhapHangDanhMucNhaCungCap();
             return;
         }
         if (cacDongChiTietThanhVien.isEmpty()) {
@@ -684,7 +685,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
                 textField("Người giao:").getText().trim(),
                 ghiChu, cacDongChiTietThanhVien, postStock);
         try {
-            banNhap.kiemTraPhieuNhapNhaCungCap();
+            banNhap.checkPhieuNhapNhaCungCap();
         } catch (IllegalArgumentException ex) {
             showInfo(ex.getMessage());
             return;
@@ -695,7 +696,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         lblNhaThuocNhapThuocTuNhaTrangThaiVien2.setText(postStock ? "Đang nhập kho..." : "Đang lưu tạm...");
         new SwingWorker<KetQua<String>, Void>() {
             @Override protected KetQua<String> doInBackground() {
-                return dichVuThanhVien.luuPhieuNhapNhaCungCap(banNhap, xacThucThanhVien);
+                return new NhapNhaCungCapHandler(dichVuThanhVien).savePhieuNhapNhaCungCap(banNhap, xacThucThanhVien);
             }
 
             @Override protected void done() {
@@ -718,7 +719,7 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
                         if (batDaLuu != null) batDaLuu.run();
                         if (!GraphicsEnvironment.isHeadless()) {
                             if (postStock) {
-                                PhieuKhoNhaThuocXemTruocKhung.moXemTruocPhieuKhoNhaThuoc(NhapThuocTuNhaCungCapBieuMau.this, cuoiDaLuuInDuLieu);
+                                PhieuKhoNhaThuocXemTruocKhung.openXemTruocPhieuKhoNhaThuoc(NhapThuocTuNhaCungCapBieuMau.this, cuoiDaLuuInDuLieu);
                             } else {
                                 JOptionPane.showMessageDialog(NhapThuocTuNhaCungCapBieuMau.this,
                                         "Đã lưu tạm phiếu nhập!\nMã phiếu: " + ma,
@@ -736,12 +737,12 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
     }
 
     // Mở in xem trước
-    private void moNhaThuocNhapHangXemTruocBanIn() {
+    private void openNhaThuocNhapHangXemTruocBanIn() {
         if (cuoiDaLuuInDuLieu == null) {
             showInfo("Vui lòng Lưu Tạm hoặc Nhập Kho trước khi in phiếu.");
             return;
         }
-        PhieuKhoNhaThuocXemTruocKhung.moXemTruocPhieuKhoNhaThuoc(this, cuoiDaLuuInDuLieu);
+        PhieuKhoNhaThuocXemTruocKhung.openXemTruocPhieuKhoNhaThuoc(this, cuoiDaLuuInDuLieu);
     }
 
     // Dựng in dữ liệu
@@ -758,17 +759,17 @@ public final class NhapThuocTuNhaCungCapBieuMau extends JPanel {
         for (ReceiptLine l : draft.cacDong()) {
             cacDongChiTietIn.add(new PhieuKhoNhaThuocXemTruocKhung.LineData(
                     l.tenMatHang(), l.donVi(), nguonGocTheoMaMatHang.getOrDefault(l.idMatHang(), ""),
-                    l.lo(), l.hanSuDung(), l.soLuong(), l.realUnitCost(), l.tinhThanhTienDongNhap()));
+                    l.lo(), l.hanSuDung(), l.soLuong(), l.realUnitCost(), l.calculateThanhTienDongNhap()));
         }
         return new PhieuKhoNhaThuocXemTruocKhung.ReceiptPrintData(
                 wh != null ? wh.ten() : "NHÀ THUỐC", code, docDate,
                 sup != null ? sup.ten() : "", draft.soHoaDon(), invDate,
-                textField("Người lập:").getText().trim(), cacDongChiTietIn, draft.tinhTongTienPhieuNhap());
+                textField("Người lập:").getText().trim(), cacDongChiTietIn, draft.calculateTongTienPhieuNhap());
     }
 
     /** Mở hộp thoại xem và thêm nhanh Nhà Cung Cấp vào CSDL. */
-    public void moNhaThuocNhapHangDanhMucNhaCungCap() {
-        DanhSachNhaCungCapHoTro.showDialog(this, dichVuThanhVien, xacThucThanhVien, this::reloadSupplierCombo);
+    public void openNhaThuocNhapHangDanhMucNhaCungCap() {
+        HienThiNhaCungCap.showDialog(this, dichVuThanhVien, xacThucThanhVien, this::reloadSupplierCombo);
     }
 
     // Phân tích hạn sử dụng

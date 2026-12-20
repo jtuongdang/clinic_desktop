@@ -28,12 +28,12 @@ public final class ClsVienPhiDongBo {
     }
 
     // Them chi phi chi dinh vao hoa don voi muc huong mac dinh.
-    public KetQua<HoaDon> themKhoanThuDichVu(ChiDinhDichVu order, String description, int employeeId, int facilityId) {
-        return themKhoanThuDichVu(order, description, BigDecimal.ZERO, false, 0, employeeId, facilityId);
+    public KetQua<HoaDon> addKhoanThuDichVu(ChiDinhDichVu order, String description, int employeeId, int facilityId) {
+        return addKhoanThuDichVu(order, description, BigDecimal.ZERO, false, 0, employeeId, facilityId);
     }
 
     // Them chi phi chi dinh va ap dung muc huong BHYT neu du dieu kien.
-    public KetQua<HoaDon> themKhoanThuDichVu(ChiDinhDichVu order, String description, BigDecimal catalogBhytPrice,
+    public KetQua<HoaDon> addKhoanThuDichVu(ChiDinhDichVu order, String description, BigDecimal catalogBhytPrice,
                                     boolean visitIsBhyt, int bhytRate, int employeeId, int facilityId) {
         var timThay = editableInvoice(order.getMaLuotKham(), facilityId);
         if (timThay.isFailure()) return timThay;
@@ -41,7 +41,7 @@ public final class ClsVienPhiDongBo {
         if (order.getId() == null || order.getId() <= 0) {
             throw new IllegalStateException("Chỉ định phải được lưu trước khi ghi nhận chi phí.");
         }
-        if (hoaDon.getChiTietHoaDons().stream().anyMatch(line -> laChiTietHoaDonTuongUng(line, order))) {
+        if (hoaDon.getChiTietHoaDons().stream().anyMatch(line -> isChiTietHoaDonTuongUng(line, order))) {
             return KetQua.success(hoaDon);
         }
         ChiTietHoaDon dongChiTiet = new ChiTietHoaDon();
@@ -51,7 +51,7 @@ public final class ClsVienPhiDongBo {
         dongChiTiet.setSoLuong(order.getSoLuong());
         dongChiTiet.setDonGia(order.getDonGia());
         dongChiTiet.setCreatedBy(employeeId);
-        int tyLeHieuLuc = tinhTyLeHuongBaoHiem(hoaDon, visitIsBhyt, bhytRate);
+        int tyLeHieuLuc = calculateTyLeHuongBaoHiem(hoaDon, visitIsBhyt, bhytRate);
         if (visitIsBhyt && tyLeHieuLuc > 0 && catalogBhytPrice != null && catalogBhytPrice.signum() > 0) {
             dongChiTiet.applyPayerRule("BHYT", order.getDonGia(), catalogBhytPrice, tyLeHieuLuc);
         } else {
@@ -63,7 +63,7 @@ public final class ClsVienPhiDongBo {
     }
 
     // Chon muc huong BHYT tu yeu cau, hoa don cu hoac gia tri mac dinh.
-    private static int tinhTyLeHuongBaoHiem(HoaDon invoice, boolean visitIsBhyt, int requestedRate) {
+    private static int calculateTyLeHuongBaoHiem(HoaDon invoice, boolean visitIsBhyt, int requestedRate) {
         if (!visitIsBhyt) return 0;
         if (requestedRate > 0) return requestedRate;
         if (invoice != null && invoice.getChiTietHoaDons() != null) {
@@ -77,11 +77,11 @@ public final class ClsVienPhiDongBo {
     }
 
     // Xoa mem chi phi chi dinh khoi hoa don.
-    public KetQua<HoaDon> huyPhiChiDinhDichVu(ChiDinhDichVu order, int employeeId, int facilityId) {
+    public KetQua<HoaDon> cancelPhiChiDinhDichVu(ChiDinhDichVu order, int employeeId, int facilityId) {
         var timThay = editableInvoice(order.getMaLuotKham(), facilityId);
         if (timThay.isFailure()) return timThay;
         HoaDon hoaDon = timThay.valueOrThrow();
-        var dongChiTiet = hoaDon.getChiTietHoaDons().stream().filter(item -> laChiTietHoaDonTuongUng(item, order)).findFirst();
+        var dongChiTiet = hoaDon.getChiTietHoaDons().stream().filter(item -> isChiTietHoaDonTuongUng(item, order)).findFirst();
         if (dongChiTiet.isEmpty()) {
             return KetQua.failure("CHARGE_NOT_FOUND", "Chỉ định chưa có khoản phí tương ứng. Vui lòng đối soát tại thu ngân trước khi hủy.");
         }
@@ -99,7 +99,7 @@ public final class ClsVienPhiDongBo {
 
     // Tim va kiem tra hoa don co the cap nhat tai co so hien tai.
     private KetQua<HoaDon> editableInvoice(int visitId, int facilityId) {
-        var timThay = cacHoaDonThanhVien.getByLuotKham(visitId);
+        var timThay = cacHoaDonThanhVien.getHoaDonTheoLuotKham(visitId);
         if (timThay.isEmpty()) {
             return KetQua.failure("INVOICE_NOT_FOUND", "Lượt khám chưa có hóa đơn. Vui lòng lập hóa đơn tại thu ngân trước khi cập nhật chi phí CLS.");
         }
@@ -113,9 +113,9 @@ public final class ClsVienPhiDongBo {
         if (hoaDon.getSoHoaDonDienTu() != null && !hoaDon.getSoHoaDonDienTu().isBlank()) {
             return KetQua.failure("INVOICE_FINALIZED", "Hóa đơn đã phát hành điện tử. Vui lòng liên hệ thu ngân để điều chỉnh.");
         }
-        BigDecimal tongPhieuThu = cacHoaDonThanhVien.getPhieuThuByHoaDon(hoaDon.getId()).stream()
+        BigDecimal tongPhieuThu = cacHoaDonThanhVien.getPhieuThuTheoHoaDon(hoaDon.getId()).stream()
                 .map(vn.clinicmanagement.domain.billing.PhieuThu::getSoTien).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal tongHoanTra = cacHoaDonThanhVien.getPhieuHoanTraByHoaDon(hoaDon.getId()).stream()
+        BigDecimal tongHoanTra = cacHoaDonThanhVien.getPhieuHoanTraTheoHoaDon(hoaDon.getId()).stream()
                 .map(vn.clinicmanagement.domain.billing.PhieuHoanTra::getSoTien).reduce(BigDecimal.ZERO, BigDecimal::add);
         if (tongPhieuThu.subtract(tongHoanTra).compareTo(hoaDon.getDaThanhToan()) != 0) {
             return KetQua.failure("BILLING_BALANCE_MISMATCH", "Số đã thu chưa khớp lịch sử phiếu thu. Vui lòng đối soát tại thu ngân.");
@@ -124,7 +124,7 @@ public final class ClsVienPhiDongBo {
     }
 
     // Xac dinh dong hoa don co thuoc ve chi dinh da cho.
-    private static boolean laChiTietHoaDonTuongUng(ChiTietHoaDon line, ChiDinhDichVu order) {
+    private static boolean isChiTietHoaDonTuongUng(ChiTietHoaDon line, ChiDinhDichVu order) {
         return !line.isDeleted() && CLS_DONG_CHI_TIET.equals(line.getLoaiDoiTuong())
                 && Objects.equals(line.getMaDoiTuong(), order.getId());
     }
@@ -134,14 +134,14 @@ public final class ClsVienPhiDongBo {
         invoice.recalculateCharges();
         invoice.markAsUpdated(employeeId);
         // Header version is the shared concurrency guard for payment and charge mutations.
-        cacHoaDonThanhVien.save(invoice);
+        cacHoaDonThanhVien.luu(invoice);
         synchronizeDebt(cacHoaDonThanhVien, invoice, employeeId, null);
     }
 
     // Cap nhat so tien va trang thai cong no tu hoa don.
     public static TrangThaiCongNo synchronizeDebt(IHoaDonRepository invoices, HoaDon invoice,
                                                    int employeeId, LocalDate dueDate) {
-        CongNoBenhNhan congNo = invoices.getCongNoByHoaDon(invoice.getId()).orElseGet(() -> {
+        CongNoBenhNhan congNo = invoices.findCongNoTheoHoaDon(invoice.getId()).orElseGet(() -> {
             CongNoBenhNhan created = new CongNoBenhNhan();
             created.setMaHoaDon(invoice.getId());
             created.setMaBenhNhan(invoice.getMaBenhNhan());

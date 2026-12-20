@@ -1,9 +1,9 @@
 package vn.clinicmanagement.desktop.modules.system;
 
 import vn.clinicmanagement.domain.repositories.IHeThongRepository;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
 
 /** Lắp ráp repository cho màn hình quản lý hệ thống. */
 public final class HeThongCompositionRoot {

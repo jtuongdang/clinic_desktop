@@ -1,11 +1,12 @@
 package vn.clinicmanagement.desktop.modules.cabinet.nhapbu;
 
+import vn.clinicmanagement.application.cabinet.handler.TuTrucVatTuHandler;
 import vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuManHinh;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.cabinet.DeXuatNhapBuTuTruc;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.*;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -46,7 +47,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
     private static final Color TIEU_DE_MAU_NEN = new Color(242, 245, 249);
     private static final DecimalFormat DINH_DANG_SO_LUONG = new DecimalFormat("#,##0.####");
 
-    private final TuTrucConnection duLieuThanhVien;
+    private final ITuTrucRepository duLieuThanhVien;
     private final Kho tuTrucThanhVien;
     private final Kho nguonKho;
     private final int maKhoaThanhVien;
@@ -92,7 +93,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
     private boolean dangLuu = false;
     private boolean daGiaiPhong = false;
 
-    static void moTuTrucVatTuHopThoaiLapPhieuNhapBu(Window owner, TuTrucConnection data, Kho cabinet, Kho sourceWarehouse,
+    static void openTuTrucVatTuHopThoaiLapPhieuNhapBu(Window owner, ITuTrucRepository data, Kho cabinet, Kho sourceWarehouse,
                      int departmentId, Runnable onSaved) {
         if (GraphicsEnvironment.isHeadless()) return;
         LapPhieuNhapBuTuTrucHopThoai hopThoai = new LapPhieuNhapBuTuTrucHopThoai(owner, data, cabinet, sourceWarehouse,
@@ -100,7 +101,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
         hopThoai.setVisible(true);
     }
 
-    private LapPhieuNhapBuTuTrucHopThoai(Window owner, TuTrucConnection data, Kho cabinet, Kho sourceWarehouse,
+    private LapPhieuNhapBuTuTrucHopThoai(Window owner, ITuTrucRepository data, Kho cabinet, Kho sourceWarehouse,
                                    int departmentId, Runnable onSaved) {
         super(owner, buildWindowTitle(), ModalityType.DOCUMENT_MODAL);
         this.duLieuThanhVien = data;
@@ -123,7 +124,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
         setLocationRelativeTo(owner);
 
         wireEvents();
-        taiTuTrucVatTuDuLieuPhieuNhapBuTuCSDL();
+        loadTuTrucVatTuDuLieuPhieuNhapBuTuCSDL();
     }
 
     private static String buildWindowTitle() {
@@ -340,7 +341,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
             }
         });
 
-        DocumentListener traiBoLoc = simpleDocListener(this::capNhatTuTrucVatTuBangBenhNhan);
+        DocumentListener traiBoLoc = simpleDocListener(this::updateTuTrucVatTuBangBenhNhan);
         txtTuTrucLapPhieuNhapBuTimKiemTrai.getDocument().addDocumentListener(traiBoLoc);
         DocumentListener phaiBoLoc = simpleDocListener(this::rebuildSummaryTable);
         txtTuTrucLapPhieuNhapBuTimKiemPhai.getDocument().addDocumentListener(phaiBoLoc);
@@ -375,16 +376,16 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
         btnTuTrucLapPhieuNhapBuChonTatCa.addActionListener(e -> {
             for (PatientGroup g : hienThiBenhNhanCacNhom) g.daChonThanhVien = true;
             tuyChinhSoLuongCacGhiDe.clear();
-            capNhatTuTrucVatTuBangBenhNhan();
+            updateTuTrucVatTuBangBenhNhan();
             rebuildSummaryTable();
         });
         btnTuTrucLapPhieuNhapBuBoChonTatCa.addActionListener(e -> {
             for (PatientGroup g : hienThiBenhNhanCacNhom) g.daChonThanhVien = false;
             tuyChinhSoLuongCacGhiDe.clear();
-            capNhatTuTrucVatTuBangBenhNhan();
+            updateTuTrucVatTuBangBenhNhan();
             rebuildSummaryTable();
         });
-        btnTuTrucLapPhieuNhapBuChonTheoPhongChiDinh.addActionListener(e -> chonTuTrucVatTuTheoPhongDat());
+        btnTuTrucLapPhieuNhapBuChonTheoPhongChiDinh.addActionListener(e -> selectTuTrucVatTuTheoPhongDat());
         btnTuTrucLapPhieuNhapBuTongHopThu.addActionListener(e -> {
             rebuildSummaryTable();
             lblTuTrucLapPhieuNhapBuDangTaiDuLieuNhu.setText("Đã tổng hợp thử " + countRequestedItems() + " mặt hàng cần bù.");
@@ -394,10 +395,10 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
             btnTuTrucLapPhieuNhapBuNhapBuCoSo.setText(cheDoThuCong ? "✓ Đang hiện tất cả VT kho cấp" : "Nhập bù cơ số");
             rebuildSummaryTable();
         });
-        btnTuTrucLapPhieuNhapBuLuu.addActionListener(e -> guiTuTrucVatTuPhieuNhapBu());
+        btnTuTrucLapPhieuNhapBuLuu.addActionListener(e -> sendTuTrucVatTuPhieuNhapBu());
     }
 
-    private void taiTuTrucVatTuDuLieuPhieuNhapBuTuCSDL() {
+    private void loadTuTrucVatTuDuLieuPhieuNhapBuTuCSDL() {
         PhanQuyenNguCanh nguCanh = KhamBenhPhienNguCanh.current();
         if (nguCanh == null) {
             lblTuTrucLapPhieuNhapBuDangTaiDuLieuNhu.setText("Vui lòng đăng nhập lại.");
@@ -405,8 +406,8 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
         }
         lblTuTrucLapPhieuNhapBuDangTaiDuLieuNhu.setText("Đang tải nhu cầu hao phí bệnh nhân và tồn kho cấp...");
         TuTrucVatTuManHinh.async(() -> new Object[]{
-                duLieuThanhVien.layDanhSachNhuCauNhapBuKhaDung(nguCanh, tuTrucThanhVien.id(), maKhoaThanhVien),
-                duLieuThanhVien.layDanhSachLoTonKho(nguCanh, nguonKho.id())
+                new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachNhuCauNhapBuKhaDung(nguCanh, tuTrucThanhVien.id(), maKhoaThanhVien),
+                new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachLoTonKho(nguCanh, nguonKho.id())
         }, loaded -> {
             if (daGiaiPhong || !TuTrucVatTuManHinh.current(phienThanhVien)) return;
             @SuppressWarnings("unchecked")
@@ -446,7 +447,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
                 btnTuTrucLapPhieuNhapBuNhapBuCoSo.setText("✓ Đang hiện tất cả VT kho cấp");
             }
 
-            capNhatTuTrucVatTuBangBenhNhan();
+            updateTuTrucVatTuBangBenhNhan();
             rebuildSummaryTable();
             btnTuTrucLapPhieuNhapBuLuu.setEnabled(!nguonTonKhoTheoPhanTu.isEmpty());
 
@@ -464,7 +465,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
         });
     }
 
-    private void capNhatTuTrucVatTuBangBenhNhan() {
+    private void updateTuTrucVatTuBangBenhNhan() {
         String q = safe(txtTuTrucLapPhieuNhapBuTimKiemTrai.getText()).toLowerCase(Locale.ROOT);
         List<PatientGroup> filtered = new ArrayList<>();
         for (PatientGroup g : tatCaBenhNhanCacNhom) {
@@ -565,7 +566,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
         }
     }
 
-    private void chonTuTrucVatTuTheoPhongDat() {
+    private void selectTuTrucVatTuTheoPhongDat() {
         Set<String> cacPhong = new LinkedHashSet<>();
         for (PatientGroup g : tatCaBenhNhanCacNhom) {
             cacPhong.add(g.phongChiDinh.isEmpty() ? "(Không rõ phòng)" : g.phongChiDinh);
@@ -585,7 +586,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
             g.daChonThanhVien = r.equals(daChon);
         }
         tuyChinhSoLuongCacGhiDe.clear();
-        capNhatTuTrucVatTuBangBenhNhan();
+        updateTuTrucVatTuBangBenhNhan();
         rebuildSummaryTable();
         lblTuTrucLapPhieuNhapBuDangTaiDuLieuNhu.setText("Đã chọn bệnh nhân thuộc phòng: " + daChon);
     }
@@ -598,7 +599,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
         return soLuong;
     }
 
-    private void guiTuTrucVatTuPhieuNhapBu() {
+    private void sendTuTrucVatTuPhieuNhapBu() {
         if (dangLuu || daGiaiPhong) return;
         if (tblTuTrucLapPhieuNhapBuTongHop.isEditing() && !tblTuTrucLapPhieuNhapBuTongHop.getCellEditor().stopCellEditing()) return;
 
@@ -656,7 +657,7 @@ final class LapPhieuNhapBuTuTrucHopThoai extends JDialog {
         dangLuu = true;
         btnTuTrucLapPhieuNhapBuLuu.setEnabled(false);
         lblTuTrucLapPhieuNhapBuDangTaiDuLieuNhu.setText("Đang lưu phiếu yêu cầu nhập bù vào CSDL...");
-        TuTrucVatTuManHinh.async(() -> duLieuThanhVien.taoYeuCauNhapBuTuTruc(yeuCau), result -> {
+        TuTrucVatTuManHinh.async(() -> new TuTrucVatTuHandler(duLieuThanhVien).createYeuCauNhapBuTuTruc(yeuCau), result -> {
             if (daGiaiPhong || !TuTrucVatTuManHinh.current(phienThanhVien)) return;
             if (result != null && result.isSuccess()) {
                 dispose();

@@ -2,10 +2,11 @@ package vn.clinicmanagement.desktop.modules.cabinet.dialogs;
 import vn.clinicmanagement.desktop.modules.cabinet.components.TuTrucThanhCongCu;
 import vn.clinicmanagement.desktop.modules.cabinet.TuTrucVatTuManHinh;
 
-import vn.clinicmanagement.application.cabinet.TuTrucConnection;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.Kho;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.Lo;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.NhomTonKho;
+import vn.clinicmanagement.application.cabinet.handler.TuTrucVatTuHandler;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.Kho;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.Lo;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.NhomTonKho;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
@@ -55,7 +56,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
     };
     private static final int[] COT_CAC_DO_RONG = {95, 250, 65, 90, 80, 75, 80, 90, 95, 120};
 
-    private final TuTrucConnection duLieuThanhVien;
+    private final ITuTrucRepository duLieuThanhVien;
     private final String phienThanhVien;
 
     final JComboBox<Kho> cmpTuTrucVatTuTrongKhoKho = new JComboBox<>();
@@ -89,7 +90,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
     private boolean dangDoiCacKho;
     private int khoTheHe, tonKhoTheHe;
 
-    public TuTrucVatTuTrongKhoHopThoai(Window owner, TuTrucConnection data, int initialWarehouseId) {
+    public TuTrucVatTuTrongKhoHopThoai(Window owner, ITuTrucRepository data, int initialWarehouseId) {
         super(owner, "Danh Sách Vật Tư Trong Kho", ModalityType.MODELESS);
         this.duLieuThanhVien = Objects.requireNonNull(data);
         var nguCanh = KhamBenhPhienNguCanh.current();
@@ -155,7 +156,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
 
         // Listeners
         cmpTuTrucVatTuTrongKhoKho.addActionListener(e -> {
-            if (!dangDoiCacKho) taiTuTrucVatTuTrongKho();
+            if (!dangDoiCacKho) loadTuTrucVatTuTrongKho();
         });
         ItemListener boLocBoLangNghe = e -> locTuTrucVatTuTrongKhoTheoBoLoc();
         chkTuTrucVatTuTrongKhoHienThiLoDaHet.addItemListener(boLocBoLangNghe);
@@ -183,7 +184,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
             }
         });
 
-        taiTuTrucVatTuDanhSachKho(initialWarehouseId);
+        loadTuTrucVatTuDanhSachKho(initialWarehouseId);
     }
 
     // Dựng thanh công cụ
@@ -205,10 +206,10 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
         JPopupMenu pumTuTrucVatTuTrongKhoHeThong = new JPopupMenu();
         JMenuItem mniTuTrucVatTuTrongKhoLamMoi = new JMenuItem("Làm mới");
         mniTuTrucVatTuTrongKhoLamMoi.setFont(UngDungPhongChu.THAN);
-        mniTuTrucVatTuTrongKhoLamMoi.addActionListener(e -> taiLaiTuTrucVatTuDanhSachKho());
+        mniTuTrucVatTuTrongKhoLamMoi.addActionListener(e -> loadLaiTuTrucVatTuDanhSachKho());
         JMenuItem mniTuTrucVatTuTrongKhoXuatDanhSachCSV = new JMenuItem("Xuất danh sách CSV");
         mniTuTrucVatTuTrongKhoXuatDanhSachCSV.setFont(UngDungPhongChu.THAN);
-        mniTuTrucVatTuTrongKhoXuatDanhSachCSV.addActionListener(e -> xuatTuTrucVatTuTrongKhoCsv());
+        mniTuTrucVatTuTrongKhoXuatDanhSachCSV.addActionListener(e -> issueTuTrucVatTuTrongKhoCsv());
         JMenuItem mniTuTrucVatTuTrongKhoDong = new JMenuItem("Đóng");
         mniTuTrucVatTuTrongKhoDong.setFont(UngDungPhongChu.THAN);
         mniTuTrucVatTuTrongKhoDong.addActionListener(e -> dispose());
@@ -228,7 +229,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
         btnTuTrucVatTuTrongKhoLamMoi.setContentAreaFilled(false);
         btnTuTrucVatTuTrongKhoLamMoi.setBorder(new EmptyBorder(2, 4, 2, 4));
         btnTuTrucVatTuTrongKhoLamMoi.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btnTuTrucVatTuTrongKhoLamMoi.addActionListener(e -> taiLaiTuTrucVatTuDanhSachKho());
+        btnTuTrucVatTuTrongKhoLamMoi.addActionListener(e -> loadLaiTuTrucVatTuDanhSachKho());
 
         pnlTuTrucVatTuTrongKhoCongCuTrai.add(btnTuTrucVatTuTrongKhoThaoTac);
         pnlTuTrucVatTuTrongKhoCongCuTrai.add(btnTuTrucVatTuTrongKhoLamMoi);
@@ -551,12 +552,12 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
                 JOptionPane.INFORMATION_MESSAGE);
     }
 
-    private void taiLaiTuTrucVatTuDanhSachKho() {
+    private void loadLaiTuTrucVatTuDanhSachKho() {
         Kho daChon = (Kho) cmpTuTrucVatTuTrongKhoKho.getSelectedItem();
-        taiTuTrucVatTuDanhSachKho(daChon == null ? 0 : daChon.id());
+        loadTuTrucVatTuDanhSachKho(daChon == null ? 0 : daChon.id());
     }
 
-    private void taiTuTrucVatTuDanhSachKho(int preferredWarehouseId) {
+    private void loadTuTrucVatTuDanhSachKho(int preferredWarehouseId) {
         var nguCanh = KhamBenhPhienNguCanh.current();
         int theHe = ++khoTheHe;
         ++tonKhoTheHe;
@@ -568,7 +569,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
             return;
         }
         lblTuTrucVatTuTrongKhoTrangThaiVien2.setText("Đang tải danh sách kho…");
-        TuTrucVatTuManHinh.async(() -> duLieuThanhVien.layDanhSachKhoTraCuuTon(nguCanh), items -> {
+        TuTrucVatTuManHinh.async(() -> new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachKhoTraCuuTon(nguCanh), items -> {
             if (theHe != khoTheHe || !TuTrucVatTuManHinh.current(phienThanhVien)) return;
             dangDoiCacKho = true;
             cmpTuTrucVatTuTrongKhoKho.setModel(new DefaultComboBoxModel<>(items.toArray(Kho[]::new)));
@@ -576,7 +577,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
                     .ifPresent(cmpTuTrucVatTuTrongKhoKho::setSelectedItem);
             dangDoiCacKho = false;
             cmpTuTrucVatTuTrongKhoKho.setEnabled(!items.isEmpty());
-            taiTuTrucVatTuTrongKho();
+            loadTuTrucVatTuTrongKho();
         }, err -> {
             if (theHe == khoTheHe && TuTrucVatTuManHinh.current(phienThanhVien)) {
                 cmpTuTrucVatTuTrongKhoKho.setModel(new DefaultComboBoxModel<>());
@@ -586,7 +587,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
     }
 
     // Tải tồn kho
-    private void taiTuTrucVatTuTrongKho() {
+    private void loadTuTrucVatTuTrongKho() {
         var nguCanh = KhamBenhPhienNguCanh.current();
         Kho daChon = (Kho) cmpTuTrucVatTuTrongKhoKho.getSelectedItem();
         int theHe = ++tonKhoTheHe;
@@ -601,7 +602,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
             return;
         }
         lblTuTrucVatTuTrongKhoTrangThaiVien2.setText("Đang tải tồn kho…");
-        TuTrucVatTuManHinh.async(() -> duLieuThanhVien.layDanhSachLoTonDeTraCuu(nguCanh, daChon.id()), stock -> {
+        TuTrucVatTuManHinh.async(() -> new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachLoTonDeTraCuu(nguCanh, daChon.id()), stock -> {
             if (theHe != tonKhoTheHe || !TuTrucVatTuManHinh.current(phienThanhVien)) return;
             thoTonKho = List.copyOf(stock);
             locTuTrucVatTuTrongKhoTheoBoLoc();
@@ -697,7 +698,7 @@ public final class TuTrucVatTuTrongKhoHopThoai extends JDialog {
     }
 
     // Xuất file CSV
-    private void xuatTuTrucVatTuTrongKhoCsv() {
+    private void issueTuTrucVatTuTrongKhoCsv() {
         JFileChooser fchTuTrucVatTuTrongKhoBoChon = new JFileChooser();
         fchTuTrucVatTuTrongKhoBoChon.setSelectedFile(new File("danh-sach-vat-tu-trong-kho.csv"));
         if (fchTuTrucVatTuTrongKhoBoChon.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;

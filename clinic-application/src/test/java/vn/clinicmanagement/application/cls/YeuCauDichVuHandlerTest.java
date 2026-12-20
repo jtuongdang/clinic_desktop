@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.cls;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.cls.request.YeuCauDichVuBienNhan;
 import vn.clinicmanagement.application.cls.request.YeuCauDichVuCommand;
 import vn.clinicmanagement.application.cls.request.YeuCauDichVuHandler;
@@ -11,7 +13,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -22,7 +24,7 @@ import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.IChiDinhDichVuRepository;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
-import vn.clinicmanagement.domain.repositories.ITieuChuan;
+import vn.clinicmanagement.domain.repositories.ITieuChiLoc;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
 import vn.clinicmanagement.domain.service.ChiDinhDichVu;
 import vn.clinicmanagement.domain.service.ChiTietKetQuaXetNghiem;
@@ -53,7 +55,7 @@ class YeuCauDichVuHandlerTest {
         dichVuKhoLuuTruThanhVien2 = new InMemoryServiceRepo();
         luotKhamKhoLuuTruThanhVien = new InMemoryVisitRepo();
         congKiemToanThanhVien = new RecordingAuditPort();
-        boXuLyThanhVien = new YeuCauDichVuHandler(dichVuKhoLuuTruThanhVien2, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new YeuCauDichVuHandler(dichVuKhoLuuTruThanhVien2, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien));
     }
 
     @Test
@@ -73,7 +75,7 @@ class YeuCauDichVuHandlerTest {
         catalog.setHoatDong(true);
         dichVuKhoLuuTruThanhVien2.cacDanhMucThanhVien2.put(50, catalog);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 10, 1, "DOCTOR", 1, 1, "WS-01", UUID.randomUUID());
@@ -91,7 +93,7 @@ class YeuCauDichVuHandlerTest {
         assertEquals(new BigDecimal("120000"), phieuThu.donGia());
         assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH.name(), phieuThu.trangThai());
 
-        LuotKham daCapNhatLuotKham = luotKhamKhoLuuTruThanhVien.getById(100).orElseThrow();
+        LuotKham daCapNhatLuotKham = luotKhamKhoLuuTruThanhVien.findTheoId(100).orElseThrow();
         assertEquals(TrangThaiLuotKham.CHO_CLS, daCapNhatLuotKham.getTrangThai());
 
         assertEquals(1, congKiemToanThanhVien.giaoDichCacBanGhi.size());
@@ -104,7 +106,7 @@ class YeuCauDichVuHandlerTest {
     @Test
     @DisplayName("Rejects order if user is not DOCTOR or ADMIN")
     void rejectsUnauthorizedRole() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 20, 2, "RECEPTIONIST", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 20, 2, "RECEPTIONIST", 1, 1, "WS-01", UUID.randomUUID());
@@ -127,7 +129,7 @@ class YeuCauDichVuHandlerTest {
         luotKham.setTrangThai(TrangThaiLuotKham.DA_HUY);
         luotKhamKhoLuuTruThanhVien.save(luotKham);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
         YeuCauDichVuCommand lenh = new YeuCauDichVuCommand(
@@ -153,7 +155,7 @@ class YeuCauDichVuHandlerTest {
         catalog.setHoatDong(false);
         dichVuKhoLuuTruThanhVien2.cacDanhMucThanhVien2.put(50, catalog);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "ADMIN", 1, 1, UUID.randomUUID());
 
         YeuCauDichVuCommand lenh = new YeuCauDichVuCommand(
@@ -168,7 +170,7 @@ class YeuCauDichVuHandlerTest {
     @Test
     @DisplayName("Validates input constraints")
     void validatesInputConstraints() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
         assertFalse(boXuLyThanhVien.handle(null).isSuccess());
@@ -184,7 +186,7 @@ class YeuCauDichVuHandlerTest {
         List<ChiTietKetQuaXetNghiem> cacKetQuaThanhVien = new ArrayList<>();
         private int boDemThanhVien2 = 1;
 
-        @Override public List<ChiDinhDichVu> getByLuotKham(int maLuotKham) {
+        @Override public List<ChiDinhDichVu> getChiDinhTheoLuotKham(int maLuotKham) {
             List<ChiDinhDichVu> danhSach = new ArrayList<>();
             for (ChiDinhDichVu o : cacChiDinhThanhVien.values()) {
                 if (o.getMaLuotKham() == maLuotKham) danhSach.add(o);
@@ -192,7 +194,7 @@ class YeuCauDichVuHandlerTest {
             return danhSach;
         }
 
-        @Override public List<ChiTietKetQuaXetNghiem> getKetQuaByChiDinh(int maChiDinh) {
+        @Override public List<ChiTietKetQuaXetNghiem> getKetQuaTheoChiDinh(int maChiDinh) {
             List<ChiTietKetQuaXetNghiem> danhSach = new ArrayList<>();
             for (ChiTietKetQuaXetNghiem r : cacKetQuaThanhVien) {
                 if (r.getMaChiDinhDichVu() == maChiDinh) danhSach.add(r);
@@ -205,58 +207,58 @@ class YeuCauDichVuHandlerTest {
             cacKetQuaThanhVien.add(ketQua);
         }
 
-        @Override public Optional<DanhMucDichVu> getDichVuById(int maDichVu) {
+        @Override public Optional<DanhMucDichVu> findDichVuTheoId(int maDichVu) {
             return Optional.ofNullable(cacDanhMucThanhVien2.get(maDichVu));
         }
 
-        @Override public List<DanhMucDichVu> searchDichVu(String keyword, LoaiDichVu loaiDichVu) {
+        @Override public List<DanhMucDichVu> findDichVu(String keyword, LoaiDichVu loaiDichVu) {
             return new ArrayList<>(cacDanhMucThanhVien2.values());
         }
 
-        @Override public Optional<ChiDinhDichVu> getById(int id) {
+        @Override public Optional<ChiDinhDichVu> findTheoId(int id) {
             return Optional.ofNullable(cacChiDinhThanhVien.get(id));
         }
 
-        @Override public void save(ChiDinhDichVu entity) {
+        @Override public void saveChiDinh(ChiDinhDichVu entity) {
             if (entity.getId() == null) entity.setId(boDemThanhVien2++);
             cacChiDinhThanhVien.put(entity.getId(), entity);
         }
 
-        @Override public void delete(ChiDinhDichVu entity) {
+        @Override public void xoa(ChiDinhDichVu entity) {
             if (entity.getId() != null) cacChiDinhThanhVien.remove(entity.getId());
         }
 
-        @Override public List<ChiDinhDichVu> getAll() { return new ArrayList<>(cacChiDinhThanhVien.values()); }
-        @Override public List<ChiDinhDichVu> find(ITieuChuan<ChiDinhDichVu> spec) { return List.of(); }
-        @Override public PhanTrangKetQua<ChiDinhDichVu> getPaged(int pageIndex, int pageSize, ITieuChuan<ChiDinhDichVu> specification) { return null; }
-        @Override public boolean exists(ITieuChuan<ChiDinhDichVu> specification) { return false; }
-        @Override public int count(ITieuChuan<ChiDinhDichVu> specification) { return cacChiDinhThanhVien.size(); }
-        @Override public void add(ChiDinhDichVu entity) { save(entity); }
-        @Override public void update(ChiDinhDichVu entity) { save(entity); }
+        @Override public List<ChiDinhDichVu> getTatCa() { return new ArrayList<>(cacChiDinhThanhVien.values()); }
+        @Override public List<ChiDinhDichVu> findTheoTieuChi(ITieuChiLoc<ChiDinhDichVu> spec) { return List.of(); }
+        @Override public PhanTrangKetQua<ChiDinhDichVu> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<ChiDinhDichVu> specification) { return null; }
+        @Override public boolean tonTaiTheoTieuChi(ITieuChiLoc<ChiDinhDichVu> specification) { return false; }
+        @Override public int demTheoTieuChi(ITieuChiLoc<ChiDinhDichVu> specification) { return cacChiDinhThanhVien.size(); }
+        @Override public void them(ChiDinhDichVu entity) { saveChiDinh(entity); }
+        @Override public void capNhat(ChiDinhDichVu entity) { saveChiDinh(entity); }
     }
 
     static class InMemoryVisitRepo implements ILuotKhamRepository {
         Map<Integer, LuotKham> khoDuLieu = new HashMap<>();
-        @Override public Optional<LuotKham> getById(int id) { return Optional.ofNullable(khoDuLieu.get(id)); }
-        @Override public void add(LuotKham entity) { khoDuLieu.put(entity.getId(), entity); }
-        @Override public void update(LuotKham entity) { khoDuLieu.put(entity.getId(), entity); }
-        @Override public void delete(LuotKham entity) { khoDuLieu.remove(entity.getId()); }
-        @Override public List<LuotKham> getAll() { return new ArrayList<>(khoDuLieu.values()); }
-        @Override public List<LuotKham> find(ITieuChuan<LuotKham> spec) { return List.of(); }
-        @Override public PhanTrangKetQua<LuotKham> getPaged(int pageIndex, int pageSize, ITieuChuan<LuotKham> spec) { return null; }
-        @Override public boolean exists(ITieuChuan<LuotKham> spec) { return false; }
-        @Override public int count(ITieuChuan<LuotKham> spec) { return khoDuLieu.size(); }
-        @Override public List<LuotKham> getVisitsByDoctor(int maBacSi, java.time.LocalDate date) { return List.of(); }
-        @Override public int getNextQueueNumber(int maCoSo, int maKhoa, java.time.LocalDate date) { return 1; }
+        @Override public Optional<LuotKham> findTheoId(int id) { return Optional.ofNullable(khoDuLieu.get(id)); }
+        @Override public void them(LuotKham entity) { khoDuLieu.put(entity.getId(), entity); }
+        @Override public void capNhat(LuotKham entity) { khoDuLieu.put(entity.getId(), entity); }
+        @Override public void xoa(LuotKham entity) { khoDuLieu.remove(entity.getId()); }
+        @Override public List<LuotKham> getTatCa() { return new ArrayList<>(khoDuLieu.values()); }
+        @Override public List<LuotKham> findTheoTieuChi(ITieuChiLoc<LuotKham> spec) { return List.of(); }
+        @Override public PhanTrangKetQua<LuotKham> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<LuotKham> spec) { return null; }
+        @Override public boolean tonTaiTheoTieuChi(ITieuChiLoc<LuotKham> spec) { return false; }
+        @Override public int demTheoTieuChi(ITieuChiLoc<LuotKham> spec) { return khoDuLieu.size(); }
+        @Override public List<LuotKham> getLuotKhamTheoBacSi(int maBacSi, java.time.LocalDate date) { return List.of(); }
+        @Override public int getSoThuTuKeTiep(int maCoSo, int maKhoa, java.time.LocalDate date) { return 1; }
         public void save(LuotKham entity) { khoDuLieu.put(entity.getId(), entity); }
     }
 
-    static class RecordingAuditPort implements KiemToanWriteConnection {
+    static class RecordingAuditPort implements IKiemToanWriteRepository {
         List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
         List<HeThongKiemToanNhapLieu> giaoDichCacBanGhi = new ArrayList<>();
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { giaoDichCacBanGhi.add(entry); }
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) { docLapCacBanGhi.add(entry); }
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) { giaoDichCacBanGhi.add(entry); }
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) { docLapCacBanGhi.add(entry); }
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     }
 }

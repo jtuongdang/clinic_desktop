@@ -6,7 +6,7 @@ import java.io.Serializable;
 public record KetQuaCanLamSang(String ketQua, String ketLuan, String danhSachHinhAnhUrl) implements Serializable {
     public static final KetQuaCanLamSang RONG = new KetQuaCanLamSang(null, null, "");
 
-    public boolean coKetQua() {
+    public boolean hasKetQua() {
         return (ketQua != null && !ketQua.isBlank()) || (ketLuan != null && !ketLuan.isBlank());
     }
 }

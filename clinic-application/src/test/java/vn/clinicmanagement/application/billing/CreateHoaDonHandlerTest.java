@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.billing;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.billing.create.HoaDonMatHangDauVao;
 
 import vn.clinicmanagement.application.billing.create.CreateHoaDonBienNhan;
@@ -13,7 +15,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -27,7 +29,7 @@ import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
 import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
 import vn.clinicmanagement.domain.repositories.ILuotKhamRepository;
-import vn.clinicmanagement.domain.repositories.ITieuChuan;
+import vn.clinicmanagement.domain.repositories.ITieuChiLoc;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
 
 import java.math.BigDecimal;
@@ -55,7 +57,7 @@ class CreateHoaDonHandlerTest {
         hoaDonKhoLuuTruThanhVien = new InMemoryInvoiceRepo();
         luotKhamKhoLuuTruThanhVien = new InMemoryVisitRepo();
         congKiemToanThanhVien = new RecordingAuditPort();
-        boXuLyThanhVien = new CreateHoaDonHandler(hoaDonKhoLuuTruThanhVien, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new CreateHoaDonHandler(hoaDonKhoLuuTruThanhVien, luotKhamKhoLuuTruThanhVien, congKiemToanThanhVien));
     }
 
     @Test
@@ -63,10 +65,11 @@ class CreateHoaDonHandlerTest {
     void cashierCreatesInvoiceSuccessfully() {
         LuotKham luotKham = new LuotKham();
         luotKham.setId(101);
+        luotKham.setMaCoSo(1); luotKham.setMaBenhNhan(2001);
         luotKham.setTrangThai(TrangThaiLuotKham.HOAN_THANH);
         luotKhamKhoLuuTruThanhVien.save(luotKham);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 40, 5, "CASHIER", 1, 1, "WS-CASHIER-01", UUID.randomUUID());
@@ -124,9 +127,10 @@ class CreateHoaDonHandlerTest {
     void adminCreatesFullyCoveredInvoice() {
         LuotKham luotKham = new LuotKham();
         luotKham.setId(102);
+        luotKham.setMaCoSo(1); luotKham.setMaBenhNhan(2002);
         luotKhamKhoLuuTruThanhVien.save(luotKham);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 1, 1, "ADMIN", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 1, 1, "ADMIN", 1, 1, "WS-ADMIN", UUID.randomUUID());
@@ -158,7 +162,7 @@ class CreateHoaDonHandlerTest {
     @Test
     @DisplayName("Unauthorized role fails closed with audit log")
     void unauthorizedRoleFailsClosed() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 20, 2, "DOCTOR", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 20, 2, "DOCTOR", 1, 1, "WS-DOC", UUID.randomUUID());
@@ -181,7 +185,7 @@ class CreateHoaDonHandlerTest {
     @Test
     @DisplayName("Non existing visit returns VISIT_NOT_FOUND")
     void nonExistingVisitFails() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
 
         CreateHoaDonCommand lenh = new CreateHoaDonCommand(
@@ -200,6 +204,7 @@ class CreateHoaDonHandlerTest {
     void duplicateInvoiceFails() {
         LuotKham luotKham = new LuotKham();
         luotKham.setId(104);
+        luotKham.setMaCoSo(1); luotKham.setMaBenhNhan(2001);
         luotKhamKhoLuuTruThanhVien.save(luotKham);
 
         HoaDon existing = new HoaDon();
@@ -207,9 +212,9 @@ class CreateHoaDonHandlerTest {
         existing.setSoHoaDon("HD-EXISTING-01");
         existing.setMaLuotKham(104);
         existing.setTrangThai(TrangThaiHoaDon.CHO_THANH_TOAN);
-        hoaDonKhoLuuTruThanhVien.save(existing);
+        hoaDonKhoLuuTruThanhVien.luu(existing);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
 
         CreateHoaDonCommand lenh = new CreateHoaDonCommand(
@@ -228,9 +233,10 @@ class CreateHoaDonHandlerTest {
     void invalidItemsFailValidation() {
         LuotKham luotKham = new LuotKham();
         luotKham.setId(105);
+        luotKham.setMaCoSo(1); luotKham.setMaBenhNhan(2001);
         luotKhamKhoLuuTruThanhVien.save(luotKham);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(40, 5, "CASHIER", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(40, 5, "CASHIER", 1, 1, "WS-01", UUID.randomUUID());
 
         CreateHoaDonCommand rongCacPhanTuLenh = new CreateHoaDonCommand(
@@ -269,22 +275,22 @@ class CreateHoaDonHandlerTest {
         int congNoBoDem = 1;
 
         @Override
-        public Optional<HoaDon> getBySoHoaDon(String soHoaDon) {
+        public Optional<HoaDon> findTheoSoHoaDon(String soHoaDon) {
             return cacHoaDonThanhVien.values().stream().filter(h -> h.getSoHoaDon().equals(soHoaDon)).findFirst();
         }
 
         @Override
-        public Optional<HoaDon> getByLuotKham(int maLuotKham) {
+        public Optional<HoaDon> getHoaDonTheoLuotKham(int maLuotKham) {
             return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaLuotKham() == maLuotKham).findFirst();
         }
 
         @Override
-        public List<HoaDon> getByBenhNhan(int maBenhNhan) {
+        public List<HoaDon> getHoaDonTheoBenhNhan(int maBenhNhan) {
             return cacHoaDonThanhVien.values().stream().filter(h -> h.getMaBenhNhan() == maBenhNhan).toList();
         }
 
         @Override
-        public HoaDon save(HoaDon hoaDon) {
+        public HoaDon luu(HoaDon hoaDon) {
             if (hoaDon.getId() == null || hoaDon.getId() == 0) {
                 hoaDon.setId(boDemMa++);
             }
@@ -301,7 +307,7 @@ class CreateHoaDonHandlerTest {
         }
 
         @Override
-        public List<PhieuThu> getPhieuThuByHoaDon(int maHoaDon) {
+        public List<PhieuThu> getPhieuThuTheoHoaDon(int maHoaDon) {
             return cacPhieuThuThanhVien.stream().filter(r -> r.getMaHoaDon() == maHoaDon).toList();
         }
 
@@ -315,57 +321,57 @@ class CreateHoaDonHandlerTest {
         }
 
         @Override
-        public Optional<CongNoBenhNhan> getCongNoByHoaDon(int maHoaDon) {
+        public Optional<CongNoBenhNhan> findCongNoTheoHoaDon(int maHoaDon) {
             return cacKhoanNoThanhVien.stream().filter(d -> d.getMaHoaDon() == maHoaDon).findFirst();
         }
 
         @Override
-        public List<CongNoBenhNhan> getCongNoByBenhNhan(int maBenhNhan) {
+        public List<CongNoBenhNhan> getCongNoTheoBenhNhan(int maBenhNhan) {
             return cacKhoanNoThanhVien.stream().filter(d -> d.getMaBenhNhan() == maBenhNhan).toList();
         }
 
         @Override
-        public Optional<HoaDon> getById(int id) {
+        public Optional<HoaDon> findTheoId(int id) {
             return Optional.ofNullable(cacHoaDonThanhVien.get(id));
         }
 
         @Override
-        public List<HoaDon> getAll() {
+        public List<HoaDon> getTatCa() {
             return new ArrayList<>(cacHoaDonThanhVien.values());
         }
 
         @Override
-        public PhanTrangKetQua<HoaDon> getPaged(int pageIndex, int pageSize, ITieuChuan<HoaDon> specification) {
+        public PhanTrangKetQua<HoaDon> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<HoaDon> specification) {
             return new PhanTrangKetQua<>(List.of(), 0, pageIndex, pageSize);
         }
 
         @Override
-        public List<HoaDon> find(ITieuChuan<HoaDon> specification) {
+        public List<HoaDon> findTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return List.of();
         }
 
         @Override
-        public boolean exists(ITieuChuan<HoaDon> specification) {
+        public boolean tonTaiTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return false;
         }
 
         @Override
-        public int count(ITieuChuan<HoaDon> specification) {
+        public int demTheoTieuChi(ITieuChiLoc<HoaDon> specification) {
             return cacHoaDonThanhVien.size();
         }
 
         @Override
-        public void add(HoaDon entity) {
-            save(entity);
+        public void them(HoaDon entity) {
+            luu(entity);
         }
 
         @Override
-        public void update(HoaDon entity) {
-            save(entity);
+        public void capNhat(HoaDon entity) {
+            luu(entity);
         }
 
         @Override
-        public void delete(HoaDon entity) {
+        public void xoa(HoaDon entity) {
             if (entity.getId() != null) cacHoaDonThanhVien.remove(entity.getId());
         }
     }
@@ -378,82 +384,82 @@ class CreateHoaDonHandlerTest {
         }
 
         @Override
-        public List<LuotKham> getVisitsByDoctor(int maBacSi, java.time.LocalDate date) {
+        public List<LuotKham> getLuotKhamTheoBacSi(int maBacSi, java.time.LocalDate date) {
             return List.of();
         }
 
         @Override
-        public int getNextQueueNumber(int maCoSo, int maKhoa, java.time.LocalDate date) {
+        public int getSoThuTuKeTiep(int maCoSo, int maKhoa, java.time.LocalDate date) {
             return 1;
         }
 
         @Override
-        public Optional<LuotKham> getById(int id) {
+        public Optional<LuotKham> findTheoId(int id) {
             return Optional.ofNullable(cacLuotKhamThanhVien.get(id));
         }
 
         @Override
-        public List<LuotKham> getAll() {
+        public List<LuotKham> getTatCa() {
             return new ArrayList<>(cacLuotKhamThanhVien.values());
         }
 
         @Override
-        public PhanTrangKetQua<LuotKham> getPaged(int pageIndex, int pageSize, ITieuChuan<LuotKham> specification) {
+        public PhanTrangKetQua<LuotKham> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<LuotKham> specification) {
             return new PhanTrangKetQua<>(List.of(), 0, pageIndex, pageSize);
         }
 
         @Override
-        public List<LuotKham> find(ITieuChuan<LuotKham> specification) {
+        public List<LuotKham> findTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return List.of();
         }
 
         @Override
-        public boolean exists(ITieuChuan<LuotKham> specification) {
+        public boolean tonTaiTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return false;
         }
 
         @Override
-        public int count(ITieuChuan<LuotKham> specification) {
+        public int demTheoTieuChi(ITieuChiLoc<LuotKham> specification) {
             return cacLuotKhamThanhVien.size();
         }
 
         @Override
-        public void add(LuotKham entity) {
+        public void them(LuotKham entity) {
             save(entity);
         }
 
         @Override
-        public void update(LuotKham entity) {
+        public void capNhat(LuotKham entity) {
             save(entity);
         }
 
         @Override
-        public void delete(LuotKham entity) {
+        public void xoa(LuotKham entity) {
             cacLuotKhamThanhVien.remove(entity.getId());
         }
     }
 
-    static class RecordingAuditPort implements KiemToanWriteConnection {
+    static class RecordingAuditPort implements IKiemToanWriteRepository {
         final List<HeThongKiemToanNhapLieu> heThongCacBanGhi = new ArrayList<>();
         final List<YTeRecordKiemToanNhapLieu> emrCacBanGhi = new ArrayList<>();
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             heThongCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             heThongCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             emrCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             emrCacBanGhi.add(entry);
         }
     }

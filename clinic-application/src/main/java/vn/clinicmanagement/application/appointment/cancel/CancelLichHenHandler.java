@@ -1,29 +1,33 @@
 package vn.clinicmanagement.application.appointment.cancel;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.appointment.LichHen;
 import vn.clinicmanagement.domain.repositories.ILichHenRepository;
 
 import java.time.Instant;
 
-public final class CancelLichHenHandler
-        implements CommandHandler<CancelLichHenCommand, CancelLichHenBienNhan> {
+public final class CancelLichHenHandler extends BoXuLyCoPhanQuyen
+        implements ICommandHandler<CancelLichHenCommand, CancelLichHenBienNhan> {
     private final ILichHenRepository cacLichHenThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
-    public CancelLichHenHandler(ILichHenRepository appointments, TransactionBoundary transactions,
-                                    KiemToanWriteConnection audit) {
+    public CancelLichHenHandler(ILichHenRepository appointments,
+                                ITransactionBoundary transactions,
+                                IKiemToanWriteRepository audit) {
         this.cacLichHenThanhVien = appointments;
         this.quanLyGiaoDichThanhVien = transactions;
         this.kiemToanThanhVien = audit;
@@ -40,43 +44,43 @@ public final class CancelLichHenHandler
 
         PhanQuyenNguCanh nguCanh = command.nguCanhPhanQuyen();
         KiemToanTacNhanNguCanh nguoiThucHien = command.nguCanhTacNhanKiemToan();
-        if (!isAuthorized(nguCanh)) {
+        var phamVi = phamViDuLieu(nguCanh, "LICH_HEN", HanhDongQuyen.HUY);
+        if (phamVi.isEmpty() || (nguoiThucHien != null
+                && !vn.clinicmanagement.application.authorization.KiemTraQuyen.isSameActor(nguCanh, nguoiThucHien))) {
             return deny(nguCanh, nguoiThucHien);
         }
 
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            var ketQuaLichHen = cacLichHenThanhVien.getById(command.idLichHen());
+            var ketQuaLichHen = cacLichHenThanhVien.findTheoId(command.idLichHen());
             if (ketQuaLichHen.isEmpty()) {
                 return KetQua.failure("NOT_FOUND", "Không tìm thấy lịch hẹn.");
             }
 
             LichHen lichHen = ketQuaLichHen.get();
+            if (lichHen.getMaCoSo() != nguCanh.idCoSo()
+                    || (phamVi.get() != vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO
+                            && !java.util.Objects.equals(lichHen.getMaKhoa(), nguCanh.idKhoa()))) return deny(nguCanh, nguoiThucHien);
             try {
-                lichHen.huyLichHen(command.lyDoHuy());
+                lichHen.cancelLichHen(command.lyDoHuy());
             } catch (IllegalStateException ex) {
                 return KetQua.failure("INVALID_STATE", ex.getMessage());
             }
 
-            cacLichHenThanhVien.update(lichHen);
+            cacLichHenThanhVien.capNhat(lichHen);
             appendSuccessAudit(nguoiThucHien, nguCanh, lichHen);
             return KetQua.success(new CancelLichHenBienNhan(lichHen.getId()));
         });
     }
 
-    private static boolean isAuthorized(PhanQuyenNguCanh context) {
-        return context != null && context.isValid()
-                && ("RECEPTIONIST".equals(context.maVaiTro()) || "ADMIN".equals(context.maVaiTro()));
-    }
-
     private KetQua<CancelLichHenBienNhan> deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
         if ((context != null && context.isValid()) || actor != null) {
-            HandlerKiemToanHoTro.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+            GhiNhatKyKiemToan.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
         }
         return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép hủy lịch hẹn trong phiên hiện tại.");
     }
 
     private void appendSuccessAudit(KiemToanTacNhanNguCanh actor, PhanQuyenNguCanh context, LichHen appointment) {
-        HandlerKiemToanHoTro.appendSuccess(kiemToanThanhVien, context, actor,
+        GhiNhatKyKiemToan.appendSuccess(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.VISIT_REGISTERED, KiemToanTaiNguyenLoai.PATIENT, appointment.getMaBenhNhan());
     }
 }

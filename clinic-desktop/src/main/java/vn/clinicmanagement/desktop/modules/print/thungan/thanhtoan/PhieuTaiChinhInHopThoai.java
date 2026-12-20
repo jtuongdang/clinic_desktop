@@ -1,8 +1,8 @@
 package vn.clinicmanagement.desktop.modules.print.thungan.thanhtoan;
 
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.PhieuTaiChinhIn;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.PhieuTaiChinhIn;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
@@ -31,9 +31,9 @@ public final class PhieuTaiChinhInHopThoai extends JDialog {
         this.vanHienTaiThanhVien = stillCurrent;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         var tuoiBenhNhan = new PhieuTaiChinhTrangIn(data);
-        add(PhieuInKhungHoTro.createPreviewToolbar(data.phieu().ma(), "In phiếu", this::yeuCauInPhieuTaiChinh, this::dispose),
+        add(PhieuInUi.createPreviewToolbar(data.phieu().ma(), "In phiếu", this::requestInPhieuTaiChinh, this::dispose),
                 BorderLayout.NORTH);
-        add(PhieuInKhungHoTro.wrapPaperViewport(new JLabel(new ImageIcon(tuoiBenhNhan.preview(1.15)))), BorderLayout.CENTER);
+        add(PhieuInUi.wrapPaperViewport(new JLabel(new ImageIcon(tuoiBenhNhan.preview(1.15)))), BorderLayout.CENTER);
         lblInThuNganPhieuTaiChinhInTrangThaiVien2.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
         add(lblInThuNganPhieuTaiChinhInTrangThaiVien2, BorderLayout.SOUTH);
         setSize(590, 780);
@@ -41,7 +41,7 @@ public final class PhieuTaiChinhInHopThoai extends JDialog {
     }
 
     // Xử lý request in
-    private void yeuCauInPhieuTaiChinh() {
+    private void requestInPhieuTaiChinh() {
         if (dangChoThanhVien2 != null) return;
         verify("Đang kiểm tra quyền in…", data -> {
             PrinterJob congViec;

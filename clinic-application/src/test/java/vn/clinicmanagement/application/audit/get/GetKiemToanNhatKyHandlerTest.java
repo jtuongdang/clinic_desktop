@@ -1,5 +1,11 @@
 package vn.clinicmanagement.application.audit.get;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanReadRepository;
+
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +26,7 @@ class GetKiemToanNhatKyHandlerTest {
     @BeforeEach
     void setUp() {
         congDocKiemToan = new InMemoryAuditReadPort();
-        boXuLyThanhVien = new GetKiemToanNhatKyHandler(congDocKiemToan);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetKiemToanNhatKyHandler(congDocKiemToan));
     }
 
     @Test
@@ -31,7 +37,7 @@ class GetKiemToanNhatKyHandlerTest {
                 "PK-01", "Created room PK-01", "127.0.0.1", LocalDateTime.now(), "corr-1"
         ));
 
-        GetKiemToanNhatKyQuery truyVan = new GetKiemToanNhatKyQuery("ADMIN");
+        GetKiemToanNhatKyQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKiemToanNhatKyQuery("ADMIN"));
 
         KetQua<List<KiemToanNhatKyDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
@@ -49,7 +55,7 @@ class GetKiemToanNhatKyHandlerTest {
                 "LOG-01", "Auditor viewed system config", "192.168.1.50", LocalDateTime.now(), "corr-2"
         ));
 
-        GetKiemToanNhatKyQuery truyVan = new GetKiemToanNhatKyQuery("AUDITOR");
+        GetKiemToanNhatKyQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKiemToanNhatKyQuery("AUDITOR"));
 
         KetQua<List<KiemToanNhatKyDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
@@ -60,7 +66,7 @@ class GetKiemToanNhatKyHandlerTest {
     @Test
     @DisplayName("Từ chối vai trò DOCTOR tra cứu nhật ký kiểm toán")
     void shouldDenyDoctorRoleFromQueryingAuditLogs() {
-        GetKiemToanNhatKyQuery truyVan = new GetKiemToanNhatKyQuery("DOCTOR");
+        GetKiemToanNhatKyQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKiemToanNhatKyQuery("DOCTOR"));
 
         KetQua<List<KiemToanNhatKyDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
@@ -74,7 +80,7 @@ class GetKiemToanNhatKyHandlerTest {
         String[] khongCoQuyenCacVaiTro = {"RECEPTIONIST", "PHARMACIST", "CASHIER", "LAB_TECH", "GUEST", "", null};
 
         for (String vaiTro : khongCoQuyenCacVaiTro) {
-            GetKiemToanNhatKyQuery truyVan = new GetKiemToanNhatKyQuery(vaiTro);
+            GetKiemToanNhatKyQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKiemToanNhatKyQuery(vaiTro));
             KetQua<List<KiemToanNhatKyDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
             assertTrue(ketQua.isFailure(), "Vai trò " + vaiTro + " phải bị từ chối");
@@ -106,7 +112,7 @@ class GetKiemToanNhatKyHandlerTest {
         congDocKiemToan.cacNhatKyThanhVien.add(thoNhatKy2);
         congDocKiemToan.cacNhatKyThanhVien.add(thoNhatKy3);
 
-        GetKiemToanNhatKyQuery truyVan = new GetKiemToanNhatKyQuery("ADMIN");
+        GetKiemToanNhatKyQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKiemToanNhatKyQuery("ADMIN"));
 
         KetQua<List<KiemToanNhatKyDTO>> ketQua = boXuLyThanhVien.handle(truyVan);
 
@@ -140,7 +146,7 @@ class GetKiemToanNhatKyHandlerTest {
         LocalDateTime tu = LocalDateTime.of(2026, 11, 1, 0, 0);
         LocalDateTime to = LocalDateTime.of(2026, 11, 7, 23, 59);
 
-        GetKiemToanNhatKyQuery truyVan = new GetKiemToanNhatKyQuery(
+        GetKiemToanNhatKyQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKiemToanNhatKyQuery(
                 "ADMIN",
                 "tiennv",
                 "ROOM",
@@ -149,7 +155,7 @@ class GetKiemToanNhatKyHandlerTest {
                 to,
                 2,
                 25
-        );
+        ));
 
         boXuLyThanhVien.handle(truyVan);
 
@@ -165,18 +171,21 @@ class GetKiemToanNhatKyHandlerTest {
     @Test
     @DisplayName("Xử lý ngoại lệ từ AuditReadPort an toàn, không làm đổ vỡ ứng dụng")
     void shouldHandleAuditPortExceptionGracefully() {
-        KiemToanReadConnection congBiLoi = (actor, res, act, from, to, page, size) -> {
-            throw new RuntimeException("Cơ sở dữ liệu tạm thời gián đoạn");
+        IKiemToanReadRepository congBiLoi = new InMemoryAuditReadPort() {
+            @Override public List<KiemToanNhatKyDTO> findTrongCoSo(PhanQuyenNguCanh c, String actor,
+                    String res, String act, LocalDateTime from, LocalDateTime to, int page, int size) {
+                throw new RuntimeException("Cơ sở dữ liệu tạm thời gián đoạn");
+            }
         };
 
-        GetKiemToanNhatKyHandler boXuLyBiLoi = new GetKiemToanNhatKyHandler(congBiLoi);
-        GetKiemToanNhatKyQuery truyVan = new GetKiemToanNhatKyQuery("ADMIN");
+        GetKiemToanNhatKyHandler boXuLyBiLoi = PhanQuyenTestFixture.gan(new GetKiemToanNhatKyHandler(congBiLoi));
+        GetKiemToanNhatKyQuery truyVan = PhanQuyenTestFixture.coPhien(new GetKiemToanNhatKyQuery("ADMIN"));
 
         KetQua<List<KiemToanNhatKyDTO>> ketQua = boXuLyBiLoi.handle(truyVan);
 
         assertTrue(ketQua.isFailure());
         assertEquals("AUDIT_QUERY_FAILED", ketQua.getError().orElseThrow().ma());
-        assertTrue(ketQua.getError().orElseThrow().thongDiep().contains("Cơ sở dữ liệu tạm thời gián đoạn"));
+        assertEquals("Không thể đọc dữ liệu nhật ký kiểm toán.", ketQua.getError().orElseThrow().thongDiep());
     }
 
     @Test
@@ -189,7 +198,7 @@ class GetKiemToanNhatKyHandlerTest {
     }
 
     // In-memory Mock Port cho kiểm thử độc lập 100% không chạm DB
-    private static class InMemoryAuditReadPort implements KiemToanReadConnection {
+    private static class InMemoryAuditReadPort implements IKiemToanReadRepository {
         final List<KiemToanNhatKyDTO> cacNhatKyThanhVien = new ArrayList<>();
 
         String cuoiNguoiThucHien;
@@ -201,7 +210,21 @@ class GetKiemToanNhatKyHandlerTest {
         int kichThuocCuoi;
 
         @Override
-        public List<KiemToanNhatKyDTO> findAuditLogs(String actor, String resourceType, String actionCode,
+        public List<KiemToanNhatKyDTO> findTrongCoSo(PhanQuyenNguCanh context, String actor, String type,
+                String action, LocalDateTime from, LocalDateTime to, int page, int size) {
+            assertEquals(1, context.idCoSo());
+            return findNhatKyKiemToan(actor,type,action,from,to,page,size);
+        }
+
+        @Override
+        public List<KiemToanNhatKyDTO> findTrongPhamVi(PhanQuyenNguCanh context, String actor, String type,
+                String action, LocalDateTime from, LocalDateTime to, int page, int size) {
+            assertEquals(1, context.idCoSo()); assertEquals(1, context.idKhoa());
+            return findNhatKyKiemToan(actor,type,action,from,to,page,size);
+        }
+
+        @Override
+        public List<KiemToanNhatKyDTO> findNhatKyKiemToan(String actor, String resourceType, String actionCode,
                                               LocalDateTime fromTime, LocalDateTime toTime,
                                               int page, int size) {
             this.cuoiNguoiThucHien = actor;

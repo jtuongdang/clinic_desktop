@@ -1,6 +1,8 @@
 package vn.clinicmanagement.desktop.modules.reception.manhinh;
 
-import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonBangTheoDoiRepository;
+import vn.clinicmanagement.application.examination.handler.HangDoiKhamBenhHandler;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.hangdoi.TiepDonBangTheoDoiRepository;
 
 import vn.clinicmanagement.application.examination.transfer.TransferLuotKhamCommand;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
@@ -80,7 +82,7 @@ public final class DanhSachDonTiepManHinh extends CoSoManHinhDesktop {
 
         JButton btnTiepDonDanhSachDonTiepTaiDuLieu = new JButton("Tải Dữ Liệu");
         btnTiepDonDanhSachDonTiepTaiDuLieu.setFont(UngDungPhongChu.THAN_DAM);
-        btnTiepDonDanhSachDonTiepTaiDuLieu.addActionListener(e -> taiTiepDonDanhSachLuotTiepDon());
+        btnTiepDonDanhSachDonTiepTaiDuLieu.addActionListener(e -> loadTiepDonDanhSachLuotTiepDon());
         pnlTiepDonDanhSachDonTiepBoLoc.add(btnTiepDonDanhSachDonTiepTaiDuLieu);
 
         JButton btnTiepDonDanhSachDonTiepChuyenPhong = new JButton("Chuyển Phòng");
@@ -147,7 +149,7 @@ public final class DanhSachDonTiepManHinh extends CoSoManHinhDesktop {
             @Override public void removeUpdate(DocumentEvent e) { locTiepDonDanhSachLuotTiepDonTheoBoLoc(); }
             @Override public void changedUpdate(DocumentEvent e) { locTiepDonDanhSachLuotTiepDonTheoBoLoc(); }
         });
-        cmpTiepDonDanhSachDonTiepTrangThai.addActionListener(e -> taiTiepDonDanhSachLuotTiepDon());
+        cmpTiepDonDanhSachDonTiepTrangThai.addActionListener(e -> loadTiepDonDanhSachLuotTiepDon());
 
         JScrollPane scrTiepDonDanhSachDonTiepCuon = new JScrollPane(tblTiepDonDanhSachDonTiep);
         scrTiepDonDanhSachDonTiepCuon.setBorder(null);
@@ -163,13 +165,13 @@ public final class DanhSachDonTiepManHinh extends CoSoManHinhDesktop {
         pnlTiepDonDanhSachDonTiepChanTrang.add(lblTiepDonDanhSachDonTiepDangTaiDanhSachDon, BorderLayout.CENTER);
         add(pnlTiepDonDanhSachDonTiepChanTrang, BorderLayout.SOUTH);
 
-        taiTiepDonDanhSachLuotTiepDon();
+        loadTiepDonDanhSachLuotTiepDon();
     }
 
     // Làm mới dữ liệu hiển thị trên giao diện
     @Override
     public void refreshData() {
-        taiTiepDonDanhSachLuotTiepDon();
+        loadTiepDonDanhSachLuotTiepDon();
     }
 
     // Lọc danh sách theo điều kiện đang chọn
@@ -183,7 +185,7 @@ public final class DanhSachDonTiepManHinh extends CoSoManHinhDesktop {
     }
 
     // Tải dữ liệu bất đồng bộ
-    private void taiTiepDonDanhSachLuotTiepDon() {
+    private void loadTiepDonDanhSachLuotTiepDon() {
         LocalDate tuNgay;
         LocalDate denNgay;
         try {
@@ -206,7 +208,7 @@ public final class DanhSachDonTiepManHinh extends CoSoManHinhDesktop {
             @Override
             protected List<Object[]> doInBackground() throws Exception {
                 List<Object[]> cacDong = new ArrayList<>();
-                for (var dong : TiepDonBangTheoDoiRepository.loadVisits(
+                for (var dong : UngDungHandlerFactory.getTiepDonBangTheoDoiHandler().getLuotKhamTheoKhoangThoiGian(
                         maCoSo, thoiDiemBatDau, toTs, "Tất cả".equals(trangThaiBoLoc) ? null : trangThaiBoLoc)) {
                     daTaiCacMa.add(dong.id());
                     cacDong.add(new Object[]{dong.queue(), dong.receivedAt() == null ? "" : dong.receivedAt().format(DINH_DANG_NGAY_GIO),
@@ -249,7 +251,7 @@ public final class DanhSachDonTiepManHinh extends CoSoManHinhDesktop {
             return;
         }
         var cacDichVu = KhamBenhCompositionRoot.createDefault();
-        List<PhongKham> hoatDongCacPhong = cacDichVu.examQueue().layDanhSachPhongKhamDangHoatDong(auth.idCoSo());
+        List<PhongKham> hoatDongCacPhong = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HangDoiKhamBenhHandler(cacDichVu.examQueue())).getDanhSachPhongKhamDangHoatDong(auth.idCoSo());
         if (hoatDongCacPhong.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Không có phòng khám đang hoạt động trong cơ sở hiện tại.", "Chuyển Phòng Khám", JOptionPane.INFORMATION_MESSAGE);
             return;
@@ -282,7 +284,7 @@ public final class DanhSachDonTiepManHinh extends CoSoManHinhDesktop {
                         JOptionPane.showMessageDialog(DanhSachDonTiepManHinh.this, err, "Không thể chuyển phòng khám", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
-                    taiTiepDonDanhSachLuotTiepDon();
+                    loadTiepDonDanhSachLuotTiepDon();
                     new PhieuChuyenPhongKhamInHopThoai(chuSoHuu, tenBenhNhan, maBenhNhan, daChonPhong.getTenPhong()).setVisible(true);
                 } catch (Exception ignored) {}
             }

@@ -1,15 +1,18 @@
 package vn.clinicmanagement.application.inventory.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.inventory.dto.MatHangTongHopDTO;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.inventory.MatHang;
 import vn.clinicmanagement.domain.repositories.IKhoRepository;
@@ -20,14 +23,13 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-public final class GetMatHangDanhMucHandler
-        implements QueryHandler<GetMatHangDanhMucQuery, List<MatHangTongHopDTO>> {
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "PHARMACIST", "DOCTOR", "RECEPTIONIST");
+public final class GetMatHangDanhMucHandler extends BoXuLyCoPhanQuyen
+        implements IQueryHandler<GetMatHangDanhMucQuery, List<MatHangTongHopDTO>> {
 
     private final IKhoRepository tonKhoKhoLuuTruThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
-    public GetMatHangDanhMucHandler(IKhoRepository inventoryRepository, KiemToanWriteConnection audit) {
+    public GetMatHangDanhMucHandler(IKhoRepository inventoryRepository, IKiemToanWriteRepository audit) {
         this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
     }
@@ -44,20 +46,18 @@ public final class GetMatHangDanhMucHandler
             return KetQua.failure("AUTHORIZATION_DENIED", "Không được phép xem danh mục hàng hóa trong phiên hiện tại.");
         }
 
-        List<MatHangTongHopDTO> cacPhanTu = tonKhoKhoLuuTruThanhVien.searchItems(query.tuKhoa(), query.chiDangHoatDong()).stream()
+        List<MatHangTongHopDTO> cacPhanTu = tonKhoKhoLuuTruThanhVien.findMatHang(query.tuKhoa(), query.chiDangHoatDong()).stream()
                 .map(GetMatHangDanhMucHandler::toSummary)
                 .toList();
         appendSuccessAudit(nguCanh, query.nguCanhTacNhanKiemToan());
         return KetQua.success(cacPhanTu);
     }
 
-    private static boolean isAuthorized(PhanQuyenNguCanh context) {
-        return context != null && context.isValid() && DUOC_PHEP_CAC_VAI_TRO.contains(context.maVaiTro());
-    }
+    private boolean isAuthorized(PhanQuyenNguCanh context) { return duocPhep(context, "DANH_MUC", HanhDongQuyen.XEM); }
 
     private void deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
         boolean hopLeNguCanh = context != null && context.isValid();
-        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+        kiemToanThanhVien.recordDocLap(new HeThongKiemToanNhapLieu(
                 hopLeNguCanh ? context.idNhanVien() : actor == null ? null : actor.idNhanVien(),
                 hopLeNguCanh ? context.idVaiTro() : actor == null ? null : actor.idVaiTro(),
                 hopLeNguCanh ? context.maVaiTro() : actor == null ? null : actor.maVaiTro(),
@@ -68,7 +68,7 @@ public final class GetMatHangDanhMucHandler
     }
 
     private void appendSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        kiemToanThanhVien.ghiDocLap(new HeThongKiemToanNhapLieu(
+        kiemToanThanhVien.recordDocLap(new HeThongKiemToanNhapLieu(
                 context.idNhanVien(), context.idVaiTro(), context.maVaiTro(), context.idCoSo(),
                 context.idKhoa(), KiemToanHanhDongMa.CATALOG_VIEW, null, null,
                 KiemToanKetQua.SUCCESS, null, Instant.now(), actor == null ? null : actor.idMayTram(),

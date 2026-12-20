@@ -50,8 +50,8 @@ public final class PhieuDangKyKhamXemTruocKhung extends JPanel {
         add(sidebar(), BorderLayout.WEST);
         JScrollPane scrInTiepDonPhieuDangKyKhamCuon = new JScrollPane(cmpInTiepDonPhieuDangKyKhamXemTruoc); scrInTiepDonPhieuDangKyKhamCuon.setBorder(null); scrInTiepDonPhieuDangKyKhamCuon.getVerticalScrollBar().setUnitIncrement(20);
         add(scrInTiepDonPhieuDangKyKhamCuon, BorderLayout.CENTER); add(bottom(), BorderLayout.SOUTH);
-        btnInTiepDonPhieuDangKyKhamIn.addActionListener(e -> inPhieuDangKyKham()); btnInTiepDonPhieuDangKyKhamPDF.addActionListener(e -> xuatPdfPhieuDangKyKham());
-        spnInTiepDonPhieuDangKyKhamTuoiBenhNhan.addChangeListener(e -> cmpInTiepDonPhieuDangKyKhamXemTruoc.repaint()); sldInTiepDonPhieuDangKyKhamThuPhong.addChangeListener(e -> capNhatXemTruocPhieuDangKyKham());
+        btnInTiepDonPhieuDangKyKhamIn.addActionListener(e -> printPhieuDangKyKham()); btnInTiepDonPhieuDangKyKhamPDF.addActionListener(e -> issuePdfPhieuDangKyKham());
+        spnInTiepDonPhieuDangKyKhamTuoiBenhNhan.addChangeListener(e -> cmpInTiepDonPhieuDangKyKhamXemTruoc.repaint()); sldInTiepDonPhieuDangKyKhamThuPhong.addChangeListener(e -> updateXemTruocPhieuDangKyKham());
         cmpInTiepDonPhieuDangKyKhamGiay.addActionListener(e -> resetPaper()); cmpInTiepDonPhieuDangKyKhamHuongGiay.addActionListener(e -> resetPaper());
         chkInTiepDonPhieuDangKyKhamIn5VaoKhayGiay.addActionListener(e -> resetPaper());
         cmpInTiepDonPhieuDangKyKhamPhamVi.addActionListener(e -> txtInTiepDonPhieuDangKyKhamTuoiBenhNhanKhoang.setEnabled(cmpInTiepDonPhieuDangKyKhamPhamVi.getSelectedIndex() == 2)); txtInTiepDonPhieuDangKyKhamTuoiBenhNhanKhoang.setEnabled(false);
@@ -62,8 +62,8 @@ public final class PhieuDangKyKhamXemTruocKhung extends JPanel {
         chkInTiepDonPhieuDangKyKhamInTiep.addActionListener(e -> caiDatGiuMo = chkInTiepDonPhieuDangKyKhamInTiep.isSelected());
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("control P"), "print");
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("meta P"), "print");
-        getActionMap().put("print", new AbstractAction() { @Override public void actionPerformed(ActionEvent e) { inPhieuDangKyKham(); } });
-        loadPrinters(); capNhatXemTruocPhieuDangKyKham();
+        getActionMap().put("print", new AbstractAction() { @Override public void actionPerformed(ActionEvent e) { printPhieuDangKyKham(); } });
+        loadPrinters(); updateXemTruocPhieuDangKyKham();
     }
     // Xử lý thanh bên
     private JPanel sidebar() {
@@ -120,7 +120,7 @@ public final class PhieuDangKyKhamXemTruocKhung extends JPanel {
                     cmpInTiepDonPhieuDangKyKhamMayIn.setRenderer(new DefaultListCellRenderer() { @Override public Component getListCellRendererComponent(JList<?> lstInTiepDonPhieuDangKyKhamDanhSach,Object value,int index,boolean selected,boolean focus) { return super.getListCellRendererComponent(lstInTiepDonPhieuDangKyKhamDanhSach,value instanceof PrintService s ? s.getName() : "Không có máy in",index,selected,focus); } });
                     PrintService uuTien=PrintServiceLookup.lookupDefaultPrintService(); if(uuTien!=null) cmpInTiepDonPhieuDangKyKhamMayIn.setSelectedItem(uuTien);
                     btnInTiepDonPhieuDangKyKhamIn.setEnabled(cmpInTiepDonPhieuDangKyKhamMayIn.getItemCount()>0); updatePrinterOptions();
-                    if (chkInTiepDonPhieuDangKyKhamInTuDong.isSelected() && isShowing() && !daDongThanhVien && cmpInTiepDonPhieuDangKyKhamMayIn.getItemCount() > 0) inPhieuDangKyKham();
+                    if (chkInTiepDonPhieuDangKyKhamInTuDong.isSelected() && isShowing() && !daDongThanhVien && cmpInTiepDonPhieuDangKyKhamMayIn.getItemCount() > 0) printPhieuDangKyKham();
                 } catch (Exception error) { btnInTiepDonPhieuDangKyKhamIn.setEnabled(false); }
             }
         }.execute();
@@ -137,7 +137,7 @@ public final class PhieuDangKyKhamXemTruocKhung extends JPanel {
         if(!chkInTiepDonPhieuDangKyKhamIn2Mat.isEnabled()) chkInTiepDonPhieuDangKyKhamIn2Mat.setSelected(false);
     }
     // Đặt lại paper
-    private void resetPaper() { dinhDangDaChon = null; capNhatXemTruocPhieuDangKyKham(); }
+    private void resetPaper() { dinhDangDaChon = null; updateXemTruocPhieuDangKyKham(); }
     // Xử lý dimensions
     private double[] dimensions() {
         if (dinhDangDaChon != null) return new double[]{dinhDangDaChon.getWidth(), dinhDangDaChon.getHeight()};
@@ -178,13 +178,13 @@ public final class PhieuDangKyKhamXemTruocKhung extends JPanel {
             boolean namNgang = daChon.getWidth() > daChon.getHeight();
             cmpInTiepDonPhieuDangKyKhamHuongGiay.setSelectedIndex(namNgang ? 1 : 0);
             cmpInTiepDonPhieuDangKyKhamGiay.setSelectedIndex(Math.max(daChon.getWidth(), daChon.getHeight()) > 700 ? 1 : 0);
-            dinhDangDaChon = daChon; capNhatXemTruocPhieuDangKyKham(); }
+            dinhDangDaChon = daChon; updateXemTruocPhieuDangKyKham(); }
         catch(PrinterException error) { message("Không thể mở cấu hình máy in."); }
     }
     // In document
-    private void inPhieuDangKyKham() { requestAction(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.IN, this::preparePrint); }
+    private void printPhieuDangKyKham() { requestAction(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.IN, this::preparePrint); }
     // Xuất file PDF
-    private void xuatPdfPhieuDangKyKham() { requestAction(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XUAT_FILE, this::prepareExport); }
+    private void issuePdfPhieuDangKyKham() { requestAction(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XUAT_FILE, this::prepareExport); }
     // Xử lý request thao tác
     private void requestAction(vn.clinicmanagement.domain.common.enums.HanhDongQuyen action, Runnable continuation) {
         if (dangBanThanhVien || !allowed()) return;
@@ -242,7 +242,7 @@ public final class PhieuDangKyKhamXemTruocKhung extends JPanel {
         }.execute();
     }
     // Cập nhật xem trước
-    private void capNhatXemTruocPhieuDangKyKham() { lblInTiepDonPhieuDangKyKham100.setText(sldInTiepDonPhieuDangKyKhamThuPhong.getValue()+"%");double[] kichThuoc=dimensions();cmpInTiepDonPhieuDangKyKhamXemTruoc.setPreferredSize(new Dimension((int)(kichThuoc[0]*sldInTiepDonPhieuDangKyKhamThuPhong.getValue()/100.0*XEM_TRUOC_TY_LE)+120,(int)(kichThuoc[1]*sldInTiepDonPhieuDangKyKhamThuPhong.getValue()/100.0*XEM_TRUOC_TY_LE)+118));cmpInTiepDonPhieuDangKyKhamXemTruoc.revalidate();cmpInTiepDonPhieuDangKyKhamXemTruoc.repaint(); }
+    private void updateXemTruocPhieuDangKyKham() { lblInTiepDonPhieuDangKyKham100.setText(sldInTiepDonPhieuDangKyKhamThuPhong.getValue()+"%");double[] kichThuoc=dimensions();cmpInTiepDonPhieuDangKyKhamXemTruoc.setPreferredSize(new Dimension((int)(kichThuoc[0]*sldInTiepDonPhieuDangKyKhamThuPhong.getValue()/100.0*XEM_TRUOC_TY_LE)+120,(int)(kichThuoc[1]*sldInTiepDonPhieuDangKyKhamThuPhong.getValue()/100.0*XEM_TRUOC_TY_LE)+118));cmpInTiepDonPhieuDangKyKhamXemTruoc.revalidate();cmpInTiepDonPhieuDangKyKhamXemTruoc.repaint(); }
     // Hiển thị thông báo
     private void message(String text) { JOptionPane.showMessageDialog(this,text,"Phiếu đăng ký khám",JOptionPane.INFORMATION_MESSAGE); }
     // Đóng dữ liệu giao diện
@@ -260,11 +260,11 @@ public final class PhieuDangKyKhamXemTruocKhung extends JPanel {
         }
     }
     // Mở dữ liệu giao diện
-    public static JDialog moXemTruocPhieuDangKyKham(Window owner,PhieuDangKyKhamDTO data,BooleanSupplier active,java.util.function.Predicate<vn.clinicmanagement.domain.common.enums.HanhDongQuyen> authorize) {
+    public static JDialog openXemTruocPhieuDangKyKham(Window owner,PhieuDangKyKhamDTO data,BooleanSupplier active,java.util.function.Predicate<vn.clinicmanagement.domain.common.enums.HanhDongQuyen> authorize) {
         JDialog hopThoai=new JDialog(owner,"In — " + TEN_PHIEU + " — " + data.maBenhNhan(),Dialog.ModalityType.MODELESS);
         PhieuDangKyKhamXemTruocKhung cmpInTiepDonPhieuDangKyKhamDieuKhien=new PhieuDangKyKhamXemTruocKhung(data,active,authorize);hopThoai.setContentPane(cmpInTiepDonPhieuDangKyKhamDieuKhien);hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         Rectangle manHinh=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();hopThoai.setSize(Math.min(1440,manHinh.width),Math.min(770,manHinh.height));hopThoai.setLocationRelativeTo(owner);
-        hopThoai.addWindowListener(new WindowAdapter(){@Override public void windowOpened(WindowEvent e){if(cmpInTiepDonPhieuDangKyKhamDieuKhien.chkInTiepDonPhieuDangKyKhamInTuDong.isSelected() && cmpInTiepDonPhieuDangKyKhamDieuKhien.cmpInTiepDonPhieuDangKyKhamMayIn.getItemCount()>0) cmpInTiepDonPhieuDangKyKhamDieuKhien.inPhieuDangKyKham();} @Override public void windowClosed(WindowEvent e) { cmpInTiepDonPhieuDangKyKhamDieuKhien.daDongThanhVien = true; }});
+        hopThoai.addWindowListener(new WindowAdapter(){@Override public void windowOpened(WindowEvent e){if(cmpInTiepDonPhieuDangKyKhamDieuKhien.chkInTiepDonPhieuDangKyKhamInTuDong.isSelected() && cmpInTiepDonPhieuDangKyKhamDieuKhien.cmpInTiepDonPhieuDangKyKhamMayIn.getItemCount()>0) cmpInTiepDonPhieuDangKyKhamDieuKhien.printPhieuDangKyKham();} @Override public void windowClosed(WindowEvent e) { cmpInTiepDonPhieuDangKyKhamDieuKhien.daDongThanhVien = true; }});
         hopThoai.setVisible(true); return hopThoai;
     }
 }

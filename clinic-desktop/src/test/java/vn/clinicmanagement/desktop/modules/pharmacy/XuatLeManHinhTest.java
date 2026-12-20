@@ -3,7 +3,7 @@ package vn.clinicmanagement.desktop.modules.pharmacy;
 import org.junit.jupiter.api.*;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.inventory.retail.XuatLe;
+import vn.clinicmanagement.application.inventory.interfaces.IPhieuXuatLeRepository;
 import vn.clinicmanagement.desktop.core.session.*;
 import vn.clinicmanagement.desktop.modules.pharmacy.phieu.XuatLeThuocBieuMau;
 import javax.swing.*;
@@ -16,17 +16,18 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class XuatLeManHinhTest {
     @AfterEach void logout(){NguoiDungPhien.getInstance().clearSession();}
     @Test void selectLotAddLineAndSaveOnceAtLaptopSize() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
         var cacLanGoi=new AtomicInteger();var refreshed=new CountDownLatch(1);
-        var dichVu=new XuatLe(){
-            public List<Warehouse> warehouses(PhanQuyenNguCanh a){return List.of(new Warehouse(7,"Nhà thuốc kiểm thử"));}
-            public List<Lot> lots(int warehouse,PhanQuyenNguCanh a){return List.of(new Lot(3,1,"TH01","Thuốc kiểm thử","Viên","10 mg","","","","",
+        var dichVu=new IPhieuXuatLeRepository(){
+            public List<Warehouse> getDanhSachKho(PhanQuyenNguCanh a){return List.of(new Warehouse(7,"Nhà thuốc kiểm thử"));}
+            public List<Lot> getDanhSachLoTon(int warehouse,PhanQuyenNguCanh a){return List.of(new Lot(3,1,"TH01","Thuốc kiểm thử","Viên","10 mg","","","","",
                     "L01",LocalDate.now().plusYears(1),BigDecimal.TEN,BigDecimal.ONE,BigDecimal.valueOf(100),BigDecimal.TEN,"12345",""));}
-            public KetQua<String> save(Ticket t,PhanQuyenNguCanh a){
-                assertEquals(7,t.idKho());assertEquals(0,t.total().compareTo(BigDecimal.valueOf(220)));
+            public KetQua<String> savePhieuXuatLe(Ticket t,PhanQuyenNguCanh a){
+                assertEquals(7,t.idKho());assertEquals(0,t.calculateTongTien().compareTo(BigDecimal.valueOf(220)));
                 cacLanGoi.incrementAndGet();return KetQua.success(t.number());
             }
         };
@@ -60,11 +61,11 @@ class XuatLeManHinhTest {
 
     @Test void convertsBlisterUnitChecksStockAndSavesBaseQuantity() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
-        var daLuuPhieu = new java.util.concurrent.atomic.AtomicReference<XuatLe.Ticket>();
+        var daLuuPhieu = new java.util.concurrent.atomic.AtomicReference<IPhieuXuatLeRepository.Ticket>();
         var refreshed = new CountDownLatch(1);
-        var dichVu = new XuatLe() {
-            public List<Warehouse> warehouses(PhanQuyenNguCanh a) { return List.of(new Warehouse(7, "Nhà thuốc kiểm thử")); }
-            public List<Lot> lots(int warehouse, PhanQuyenNguCanh a) {
+        var dichVu = new IPhieuXuatLeRepository() {
+            public List<Warehouse> getDanhSachKho(PhanQuyenNguCanh a) { return List.of(new Warehouse(7, "Nhà thuốc kiểm thử")); }
+            public List<Lot> getDanhSachLoTon(int warehouse, PhanQuyenNguCanh a) {
                 return List.of(new Lot(3, 1, "TH01", "Thuốc kiểm thử", "Viên", "10 mg", "", "", "", "",
                         "L01", LocalDate.now().plusYears(1), BigDecimal.valueOf(50), BigDecimal.ONE, BigDecimal.valueOf(1500),
                         BigDecimal.TEN, "12345", "",
@@ -72,7 +73,7 @@ class XuatLeManHinhTest {
                                 new UnitOption("Viên", BigDecimal.ONE, BigDecimal.valueOf(1500), true),
                                 new UnitOption("Vỉ", BigDecimal.TEN, BigDecimal.valueOf(14000), false))));
             }
-            public KetQua<String> save(Ticket t, PhanQuyenNguCanh a) {
+            public KetQua<String> savePhieuXuatLe(Ticket t, PhanQuyenNguCanh a) {
                 daLuuPhieu.set(t);
                 return KetQua.success(t.number());
             }
@@ -117,8 +118,8 @@ class XuatLeManHinhTest {
         assertEquals("Vỉ", dongChiTiet.donViBan());
         assertEquals(0, BigDecimal.TEN.compareTo(dongChiTiet.tyLeQuyDoi()));
         assertEquals(0, BigDecimal.valueOf(2).compareTo(dongChiTiet.soLuong()));
-        assertEquals(0, BigDecimal.valueOf(20).compareTo(dongChiTiet.baseQuantity()));
-        assertEquals(0, new BigDecimal("30800.00").compareTo(daLuuPhieu.get().total()));
+        assertEquals(0, BigDecimal.valueOf(20).compareTo(dongChiTiet.calculateSoLuongQuyDoiCoSo()));
+        assertEquals(0, new BigDecimal("30800.00").compareTo(daLuuPhieu.get().calculateTongTien()));
     }
     private static <T> T component(Container c,Class<T> type,String name){
         for(var con:c.getComponents()){

@@ -9,10 +9,11 @@ import java.util.Optional;
  * Khế ước lưu trữ dữ liệu phòng khám / buồng kỹ thuật (PhongKham).
  */
 public interface IPhongKhamRepository {
-    Optional<PhongKham> getById(int id);
-    default List<PhongKham> getActiveRooms() { return List.of(); }
-    default List<PhongKham> getActiveRoomsInScope(int facilityId, int departmentId) { return List.of(); }
-    default List<PhongKham> getActiveRoomsByFacility(int facilityId) { return List.of(); }
+    Optional<PhongKham> findTheoId(int id);
+    default boolean isKhoaTrongCoSo(int departmentId, int facilityId) { return false; }
+    default List<PhongKham> getPhongDangHoatDong() { return List.of(); }
+    default List<PhongKham> getPhongDangHoatDongTrongPhamVi(int facilityId, int departmentId) { return List.of(); }
+    default List<PhongKham> getPhongDangHoatDongTheoCoSo(int facilityId) { return List.of(); }
     default Optional<PhongKham> getByMaPhong(String maPhong) { return Optional.empty(); }
     default boolean existsByMaPhong(String maPhong) { return false; }
     default List<PhongKham> getAll() { return List.of(); }
@@ -23,7 +24,7 @@ public interface IPhongKhamRepository {
     default void delete(PhongKham phongKham) {}
 
     default Optional<PhongKham> findById(int id) {
-        return getById(id);
+        return findTheoId(id);
     }
 
     default Optional<PhongKham> findByMaPhong(String maPhong) {
@@ -31,7 +32,7 @@ public interface IPhongKhamRepository {
     }
 
     default boolean existsById(int id) {
-        return getById(id).isPresent();
+        return findTheoId(id).isPresent();
     }
 
     default PhongKham save(PhongKham phongKham) {

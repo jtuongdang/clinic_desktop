@@ -1,6 +1,7 @@
 package vn.clinicmanagement.desktop.modules.reports.components;
 
-import vn.clinicmanagement.infrastructure.persistence.reports.BaoCaoXemTruocRepository;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.baocao.BaoCaoXemTruocRepository;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.application.reports.print.BaoCaoMau;
@@ -39,7 +40,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
         super(owner, "Dữ Liệu Báo Cáo: " + report.ten(), ModalityType.APPLICATION_MODAL);
         this.baoCaoThanhVien = report;
         initUI();
-        taiBaoCaoXemTruocDuLieu();
+        loadBaoCaoXemTruocDuLieu();
     }
 
     // Khởi tạo bố cục các thành phần giao diện
@@ -59,12 +60,12 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
 
         JButton btnBaoCaoDuLieuXemDuLieu = new JButton("Xem Dữ Liệu");
         btnBaoCaoDuLieuXemDuLieu.setFont(UngDungPhongChu.NHO_DAM);
-        btnBaoCaoDuLieuXemDuLieu.addActionListener(e -> taiBaoCaoXemTruocDuLieu());
+        btnBaoCaoDuLieuXemDuLieu.addActionListener(e -> loadBaoCaoXemTruocDuLieu());
 
         JButton btnBaoCaoDuLieuXuatExcelCSV = new JButton("Xuất Excel / CSV");
         btnBaoCaoDuLieuXuatExcelCSV.setFont(UngDungPhongChu.NHO_DAM);
         btnBaoCaoDuLieuXuatExcelCSV.setForeground(new Color(20, 120, 55));
-        btnBaoCaoDuLieuXuatExcelCSV.addActionListener(e -> xuatBaoCaoXemTruocCsv());
+        btnBaoCaoDuLieuXuatExcelCSV.addActionListener(e -> issueBaoCaoXemTruocCsv());
 
         pnlBaoCaoDuLieuTren.add(lblBaoCaoDuLieuTieuDe);
         pnlBaoCaoDuLieuTren.add(new JLabel("   Từ ngày:"));
@@ -97,7 +98,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
     }
 
     // Tải dữ liệu từ hệ thống lên giao diện
-    private void taiBaoCaoXemTruocDuLieu() {
+    private void loadBaoCaoXemTruocDuLieu() {
         LocalDate tuNgay;
         LocalDate denNgay;
         try {
@@ -116,7 +117,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
 
             @Override protected Void doInBackground() {
                 try {
-                    var duLieu = BaoCaoXemTruocRepository.load(baoCaoThanhVien, tuNgay, denNgay);
+                    var duLieu = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getBaoCaoXemTruocHandler()).getDuLieuXemTruoc(baoCaoThanhVien, tuNgay, denNgay);
                     cacCotThanhVien = duLieu.columns();
                     cacDongThanhVien = duLieu.rows();
                 } catch (Exception ex) {
@@ -137,7 +138,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
     }
 
     // Xuất file CSV
-    private void xuatBaoCaoXemTruocCsv() {
+    private void issueBaoCaoXemTruocCsv() {
         if (moHinhThanhVien.getRowCount() == 0) {
             JOptionPane.showMessageDialog(this, "Không có dữ liệu để xuất.", "Xuất Báo Cáo", JOptionPane.INFORMATION_MESSAGE);
             return;

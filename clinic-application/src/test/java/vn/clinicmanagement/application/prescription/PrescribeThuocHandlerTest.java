@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.prescription;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocBienNhan;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocCommand;
 import vn.clinicmanagement.application.prescription.prescribe.PrescribeThuocHandler;
@@ -11,12 +13,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.common.enums.LoaiTienSu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 import vn.clinicmanagement.domain.common.enums.TrangThaiLuotKham;
@@ -59,7 +61,7 @@ class PrescribeThuocHandlerTest {
     private static final UUID MA_PHIEN = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID MA_LIEN_KET = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final PhanQuyenNguCanh BAC_SI_NGU_CANH =
-            new PhanQuyenNguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
+            PhanQuyenTestFixture.nguCanh(2, 20, "DOCTOR", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
     private final Map<Integer, MatHang> cacPhanTuTonKho = new HashMap<>();
     private final List<HeThongKiemToanNhapLieu> kiemToanTrongGiaoDich = new ArrayList<>();
@@ -91,7 +93,7 @@ class PrescribeThuocHandlerTest {
         ganMaKhiThem = true;
 
         IDonThuocRepository donThuocKhoLuuTru = proxy(IDonThuocRepository.class, (method, args) -> {
-            if ("add".equals(method)) {
+            if ("them".equals(method)) {
                 daThemDonThuoc = (DonThuoc) args[0];
                 if (ganMaKhiThem) {
                     daThemDonThuoc.setId(9001);
@@ -100,7 +102,7 @@ class PrescribeThuocHandlerTest {
             return null;
         });
         ILuotKhamRepository luotKhamKhoLuuTru = proxy(ILuotKhamRepository.class, (method, args) -> {
-            if ("getById".equals(method)) {
+            if ("findTheoId".equals(method)) {
                 luotKhamCacLanDoc++;
                 return luotKhamThanhVien != null && luotKhamThanhVien.getId() == (int) args[0]
                         ? Optional.of(luotKhamThanhVien)
@@ -109,46 +111,46 @@ class PrescribeThuocHandlerTest {
             return null;
         });
         IBenhNhanRepository benhNhanKhoLuuTru = proxy(IBenhNhanRepository.class, (method, args) ->
-                "getById".equals(method) && benhNhanThanhVien != null && benhNhanThanhVien.getId() != null
+                "findTheoId".equals(method) && benhNhanThanhVien != null && benhNhanThanhVien.getId() != null
                         && benhNhanThanhVien.getId() == (int) args[0] ? Optional.of(benhNhanThanhVien) : Optional.empty());
         IKhoRepository tonKhoKhoLuuTru = proxy(IKhoRepository.class, (method, args) ->
-                "getItemById".equals(method)
+                "findMatHangTheoId".equals(method)
                         ? Optional.ofNullable(cacPhanTuTonKho.get((int) args[0]))
                         : null);
-        TransactionBoundary quanLyGiaoDich = new TransactionBoundary() {
+        ITransactionBoundary quanLyGiaoDich = new ITransactionBoundary() {
             @Override
             public <T> KetQua<T> inTransaction(Supplier<KetQua<T>> operation) {
                 giaoDichCacLanGoi.incrementAndGet();
                 return operation.get();
             }
         };
-        KiemToanWriteConnection kiemToan = new KiemToanWriteConnection() {
+        IKiemToanWriteRepository kiemToan = new IKiemToanWriteRepository() {
             @Override
-            public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+            public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
                 kiemToanTrongGiaoDich.add(entry);
             }
 
             @Override
-            public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+            public void recordDocLap(HeThongKiemToanNhapLieu entry) {
                 docLapCacKiemToan.add(entry);
             }
 
             @Override
-            public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+            public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             }
 
             @Override
-            public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+            public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             }
         };
-        boXuLyThanhVien = new PrescribeThuocHandler(
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new PrescribeThuocHandler(
                 donThuocKhoLuuTru,
                 luotKhamKhoLuuTru,
                 benhNhanKhoLuuTru,
                 tonKhoKhoLuuTru,
                 new LamSangThuocAnToanDichVu(),
                 quanLyGiaoDich,
-                kiemToan);
+                kiemToan));
     }
 
     @Test
@@ -321,9 +323,9 @@ class PrescribeThuocHandlerTest {
     @Test
     void deniesReceptionistAndOtherRoleWithForbiddenAudit() {
         PhanQuyenNguCanh tiepDon =
-                new PhanQuyenNguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
+                PhanQuyenTestFixture.nguCanh(1, 10, "RECEPTIONIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
         PhanQuyenNguCanh vaiTroKhac =
-                new PhanQuyenNguCanh(3, 11, "PHARMACIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
+                PhanQuyenTestFixture.nguCanh(3, 11, "PHARMACIST", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
         KetQua<PrescribeThuocBienNhan> ketQuaTiepDon =
                 boXuLyThanhVien.handle(command(tiepDon, false, List.of(itemInput(101, "1", "5"))));
@@ -367,7 +369,7 @@ class PrescribeThuocHandlerTest {
         luotKhamThanhVien.setMaBacSi(MA_BAC_SI + 1);
         cacPhanTuTonKho.put(101, item(101, "Synthetic medication", "active-a"));
         PhanQuyenNguCanh quanTriNguCanh =
-                new PhanQuyenNguCanh(1, 1, "ADMIN", MA_CO_SO, MA_KHOA, MA_PHIEN);
+                PhanQuyenTestFixture.nguCanh(1, 1, "ADMIN", MA_CO_SO, MA_KHOA, MA_PHIEN);
 
         KetQua<PrescribeThuocBienNhan> ketQua =
                 boXuLyThanhVien.handle(command(quanTriNguCanh, false, List.of(itemInput(101, "2", "10.00"))));

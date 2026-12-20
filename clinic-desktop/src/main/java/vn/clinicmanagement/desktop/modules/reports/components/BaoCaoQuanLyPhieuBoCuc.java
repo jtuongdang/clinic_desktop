@@ -2,7 +2,7 @@ package vn.clinicmanagement.desktop.modules.reports.components;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.*;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.*;
 import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.table.*;

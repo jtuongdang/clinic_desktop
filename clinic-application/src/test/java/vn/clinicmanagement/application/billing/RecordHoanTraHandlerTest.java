@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.billing;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.billing.payer.ChangeChiTietHoaDonDoiTuongCommand;
 import vn.clinicmanagement.application.billing.payer.ChangeChiTietHoaDonDoiTuongHandler;
@@ -19,8 +21,8 @@ class RecordHoanTraHandlerTest {
     @Test
     void disbursesCashRefundWithoutMutatingOriginalReceiptsAndRebalancesWhenSwitchedBackToThuPhi() {
         var khoLuuTru = new TestInvoiceRepo(visit5015PaidInvoice());
-        var boXuLyBenChiTra = new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit());
-        var boXuLyHoanTra = new RecordHoanTraHandler(khoLuuTru, new NoopAudit());
+        var boXuLyBenChiTra = PhanQuyenTestFixture.gan(new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit()));
+        var boXuLyHoanTra = PhanQuyenTestFixture.gan(new RecordHoanTraHandler(khoLuuTru, new NoopAudit()));
 
         // Bước 1: Chuyển Khám Nội tổng quát từ Thu phí (100k) -> BHYT (39k, hưởng 80% = 31.2k, BN trả 7.8k)
         var buoc1 = boXuLyBenChiTra.handle(new ChangeChiTietHoaDonDoiTuongCommand(
@@ -42,13 +44,13 @@ class RecordHoanTraHandlerTest {
         assertEquals(0, bd("92200.00").compareTo(hoanTraPhieuThu.tongSoTienDaHoan()));
         assertEquals(0, BigDecimal.ZERO.compareTo(hoanTraPhieuThu.soTienChoHoan()));
         assertEquals(0, BigDecimal.ZERO.compareTo(hoanTraPhieuThu.soTienConLai()));
-        assertEquals(2, khoLuuTru.getPhieuThuByHoaDon(2001).size());
-        assertEquals(1, khoLuuTru.getPhieuHoanTraByHoaDon(2001).size());
+        assertEquals(2, khoLuuTru.getPhieuThuTheoHoaDon(2001).size());
+        assertEquals(1, khoLuuTru.getPhieuHoanTraTheoHoaDon(2001).size());
 
         // Gửi trùng requestId (idempotent): không tạo phiếu hoàn thứ 2
         var trung = boXuLyHoanTra.handle(hoanTraLenh);
         assertTrue(trung.isSuccess());
-        assertEquals(1, khoLuuTru.getPhieuHoanTraByHoaDon(2001).size());
+        assertEquals(1, khoLuuTru.getPhieuHoanTraTheoHoaDon(2001).size());
 
         // Bước 3: Sau khi đã chi hoàn 92,200đ tiền mặt, nếu chuyển ngược BHYT -> Thu phí:
         // Bệnh nhân phải trả tăng lại 295,000 > Đã thu ròng (202,800) => Còn nợ = 92,200 (THANH_TOAN_MOT_PHAN)
@@ -66,8 +68,8 @@ class RecordHoanTraHandlerTest {
     @Test
     void rejectsUnauthorizedRoleOrExcessRefundOrNoPendingRefund() {
         var khoLuuTru = new TestInvoiceRepo(visit5015PaidInvoice());
-        var boXuLyBenChiTra = new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit());
-        var boXuLyHoanTra = new RecordHoanTraHandler(khoLuuTru, new NoopAudit());
+        var boXuLyBenChiTra = PhanQuyenTestFixture.gan(new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit()));
+        var boXuLyHoanTra = PhanQuyenTestFixture.gan(new RecordHoanTraHandler(khoLuuTru, new NoopAudit()));
 
         // Khi chưa phát sinh tiền thừa (Cần hoàn = 0), không cho chi hoàn
         var noHoanTra = boXuLyHoanTra.handle(new RecordHoanTraCommand(

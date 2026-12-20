@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.attendance;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.attendance.record.RecordChamCongBienNhan;
 import vn.clinicmanagement.application.attendance.record.RecordChamCongCommand;
 import vn.clinicmanagement.application.attendance.record.RecordChamCongHandler;
@@ -35,7 +37,7 @@ class RecordChamCongHandlerTest {
     @BeforeEach
     void setUp() {
         khoLuuTruThanhVien = new InBoNhoChamCongRepository();
-        boXuLyThanhVien = new RecordChamCongHandler(khoLuuTruThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new RecordChamCongHandler(khoLuuTruThanhVien));
 
         // Tạo ca ngày: 08:00 - 17:00
         dayCaTruc = new CaTruc();
@@ -43,7 +45,7 @@ class RecordChamCongHandlerTest {
         dayCaTruc.setTenCa("Ca Hành Chính Sáng Chiều");
         dayCaTruc.setGioBatDau(LocalTime.of(8, 0));
         dayCaTruc.setGioKetThuc(LocalTime.of(17, 0));
-        khoLuuTruThanhVien.saveShift(dayCaTruc);
+        khoLuuTruThanhVien.saveCaTruc(dayCaTruc);
 
         // Tạo lịch làm việc cho nhân viên 101 ngày 2026-11-07
         dayLichLamViec = new LichLamViec();
@@ -51,14 +53,14 @@ class RecordChamCongHandlerTest {
         dayLichLamViec.setMaNhanVien(101);
         dayLichLamViec.setMaCaTruc(1);
         dayLichLamViec.setNgayLamViec(LocalDate.of(2026, 11, 7));
-        khoLuuTruThanhVien.saveSchedule(dayLichLamViec);
+        khoLuuTruThanhVien.saveLichLamViec(dayLichLamViec);
     }
 
     @Test
     @DisplayName("Check-in đúng giờ: trạng thái DI_DUNG_GIO và số giờ đi muộn bằng 0")
     void checkInOnTime_setsDungGioAndZeroLateHours() {
         LocalDateTime thoiGianGioVao = LocalDateTime.of(2026, 11, 7, 7, 55);
-        RecordChamCongCommand lenh = RecordChamCongCommand.checkIn(10, thoiGianGioVao);
+        RecordChamCongCommand lenh = PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(10, thoiGianGioVao));
 
         KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
         assertTrue(ketQua.isSuccess());
@@ -74,7 +76,7 @@ class RecordChamCongHandlerTest {
     @DisplayName("Check-in muộn 30 phút: tự động tính số giờ đi muộn 0.50 và trạng thái DI_MUON")
     void checkInLate_calculatesLateHoursAndSetsDiMuon() {
         LocalDateTime thoiGianGioVao = LocalDateTime.of(2026, 11, 7, 8, 30);
-        RecordChamCongCommand lenh = RecordChamCongCommand.checkIn(10, thoiGianGioVao);
+        RecordChamCongCommand lenh = PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(10, thoiGianGioVao));
 
         KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
         assertTrue(ketQua.isSuccess());
@@ -88,10 +90,10 @@ class RecordChamCongHandlerTest {
     @DisplayName("Check-out đúng giờ: tính đủ số giờ làm việc và trạng thái DI_DUNG_GIO")
     void checkOutOnTime_calculatesWorkHoursAndSetsDungGio() {
         LocalDateTime thoiGianGioVao = LocalDateTime.of(2026, 11, 7, 8, 0);
-        boXuLyThanhVien.handle(RecordChamCongCommand.checkIn(10, thoiGianGioVao));
+        boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(10, thoiGianGioVao)));
 
         LocalDateTime thoiGianGioRa = LocalDateTime.of(2026, 11, 7, 17, 0);
-        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(RecordChamCongCommand.checkOut(10, thoiGianGioRa));
+        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.raCa(10, thoiGianGioRa)));
         assertTrue(ketQua.isSuccess());
 
         RecordChamCongBienNhan phieuThu = ketQua.getValue().orElseThrow();
@@ -105,10 +107,10 @@ class RecordChamCongHandlerTest {
     @DisplayName("Check-out về sớm 30 phút: tính số giờ về sớm 0.50 và trạng thái VE_SOM")
     void checkOutEarly_calculatesEarlyLeaveHoursAndSetsVeSom() {
         LocalDateTime thoiGianGioVao = LocalDateTime.of(2026, 11, 7, 8, 0);
-        boXuLyThanhVien.handle(RecordChamCongCommand.checkIn(10, thoiGianGioVao));
+        boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(10, thoiGianGioVao)));
 
         LocalDateTime thoiGianGioRa = LocalDateTime.of(2026, 11, 7, 16, 30);
-        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(RecordChamCongCommand.checkOut(10, thoiGianGioRa));
+        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.raCa(10, thoiGianGioRa)));
         assertTrue(ketQua.isSuccess());
 
         RecordChamCongBienNhan phieuThu = ketQua.getValue().orElseThrow();
@@ -122,10 +124,10 @@ class RecordChamCongHandlerTest {
     @DisplayName("Vừa đi muộn 30 phút vừa về sớm 30 phút: trạng thái DI_MUON_VE_SOM")
     void checkInLateAndCheckOutEarly_setsDiMuonVeSom() {
         LocalDateTime thoiGianGioVao = LocalDateTime.of(2026, 11, 7, 8, 30);
-        boXuLyThanhVien.handle(RecordChamCongCommand.checkIn(10, thoiGianGioVao));
+        boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(10, thoiGianGioVao)));
 
         LocalDateTime thoiGianGioRa = LocalDateTime.of(2026, 11, 7, 16, 30);
-        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(RecordChamCongCommand.checkOut(10, thoiGianGioRa));
+        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.raCa(10, thoiGianGioRa)));
         assertTrue(ketQua.isSuccess());
 
         RecordChamCongBienNhan phieuThu = ketQua.getValue().orElseThrow();
@@ -141,7 +143,7 @@ class RecordChamCongHandlerTest {
         LocalDateTime thoiGianGioVao = LocalDateTime.of(2026, 11, 7, 8, 15); // Muộn 15p = 0.25h
         LocalDateTime thoiGianGioRa = LocalDateTime.of(2026, 11, 7, 16, 45); // Về sớm 15p = 0.25h
 
-        RecordChamCongCommand lenh = RecordChamCongCommand.recordBoth(10, thoiGianGioVao, thoiGianGioRa);
+        RecordChamCongCommand lenh = PhanQuyenTestFixture.coPhien(RecordChamCongCommand.recordVaoCaRaCa(10, thoiGianGioVao, thoiGianGioRa));
         KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
         assertTrue(ketQua.isSuccess());
 
@@ -160,21 +162,21 @@ class RecordChamCongHandlerTest {
         demCaTruc.setTenCa("Ca Đêm Cấp Cứu");
         demCaTruc.setGioBatDau(LocalTime.of(22, 0));
         demCaTruc.setGioKetThuc(LocalTime.of(6, 0));
-        khoLuuTruThanhVien.saveShift(demCaTruc);
+        khoLuuTruThanhVien.saveCaTruc(demCaTruc);
 
         LichLamViec demLichLamViec = new LichLamViec();
         demLichLamViec.setId(20);
         demLichLamViec.setMaNhanVien(101);
         demLichLamViec.setMaCaTruc(2);
         demLichLamViec.setNgayLamViec(LocalDate.of(2026, 11, 7));
-        khoLuuTruThanhVien.saveSchedule(demLichLamViec);
+        khoLuuTruThanhVien.saveLichLamViec(demLichLamViec);
 
         LocalDateTime thoiGianGioVao = LocalDateTime.of(2026, 11, 7, 22, 0);
-        boXuLyThanhVien.handle(RecordChamCongCommand.checkIn(20, thoiGianGioVao));
+        boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(20, thoiGianGioVao)));
 
         // Về sớm 30 phút: 05:30 sáng hôm sau thay vì 06:00
         LocalDateTime thoiGianGioRa = LocalDateTime.of(2026, 11, 8, 5, 30);
-        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(RecordChamCongCommand.checkOut(20, thoiGianGioRa));
+        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.raCa(20, thoiGianGioRa)));
         assertTrue(ketQua.isSuccess());
 
         RecordChamCongBienNhan phieuThu = ketQua.getValue().orElseThrow();
@@ -186,16 +188,16 @@ class RecordChamCongHandlerTest {
     @Test
     @DisplayName("Từ chối phân quyền khi tài khoản khác không có quyền quản lý chấm công hộ")
     void authorizationDenied_whenNonOwnerAndNonPrivilegedAttemptsCheckIn() {
-        PhanQuyenNguCanh khongCoQuyenXacThuc = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh khongCoQuyenXacThuc = PhanQuyenTestFixture.nguCanh(
                 999, 10, "DOCTOR", 1, 1, UUID.randomUUID()
         );
 
-        RecordChamCongCommand lenh = RecordChamCongCommand.checkIn(
+        RecordChamCongCommand lenh = PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(
                 10,
                 LocalDateTime.of(2026, 11, 7, 8, 0),
                 khongCoQuyenXacThuc,
                 null
-        );
+        ));
 
         KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
         assertFalse(ketQua.isSuccess());
@@ -205,16 +207,16 @@ class RecordChamCongHandlerTest {
     @Test
     @DisplayName("Cho phép người dùng tự chấm công cho chính lịch làm việc của mình")
     void authorizationAllowed_whenOwnerChecksIn() {
-        PhanQuyenNguCanh chuSoHuuXacThuc = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh chuSoHuuXacThuc = PhanQuyenTestFixture.nguCanh(
                 101, 10, "DOCTOR", 1, 1, UUID.randomUUID()
         );
 
-        RecordChamCongCommand lenh = RecordChamCongCommand.checkIn(
+        RecordChamCongCommand lenh = PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(
                 10,
                 LocalDateTime.of(2026, 11, 7, 8, 0),
                 chuSoHuuXacThuc,
                 null
-        );
+        ));
 
         KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
         assertTrue(ketQua.isSuccess());
@@ -223,10 +225,10 @@ class RecordChamCongHandlerTest {
     @Test
     @DisplayName("Báo lỗi khi mã lịch làm việc không tồn tại")
     void validationError_whenScheduleNotFound() {
-        RecordChamCongCommand lenh = RecordChamCongCommand.checkIn(
+        RecordChamCongCommand lenh = PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(
                 999,
                 LocalDateTime.of(2026, 11, 7, 8, 0)
-        );
+        ));
 
         KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(lenh);
         assertFalse(ketQua.isSuccess());
@@ -237,10 +239,10 @@ class RecordChamCongHandlerTest {
     @DisplayName("Báo lỗi khi check-out trước check-in")
     void validationError_whenCheckOutBeforeCheckIn() {
         LocalDateTime thoiGianGioVao = LocalDateTime.of(2026, 11, 7, 8, 0);
-        boXuLyThanhVien.handle(RecordChamCongCommand.checkIn(10, thoiGianGioVao));
+        boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.vaoCa(10, thoiGianGioVao)));
 
         LocalDateTime khongHopLeGioRa = LocalDateTime.of(2026, 11, 7, 7, 30);
-        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(RecordChamCongCommand.checkOut(10, khongHopLeGioRa));
+        KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(PhanQuyenTestFixture.coPhien(RecordChamCongCommand.raCa(10, khongHopLeGioRa)));
         assertFalse(ketQua.isSuccess());
         assertEquals("INVALID_TIME", ketQua.getErrorCode().orElseThrow());
     }
@@ -249,7 +251,7 @@ class RecordChamCongHandlerTest {
     @DisplayName("Báo lỗi khi check-out nhưng chưa từng check-in")
     void validationError_whenCheckOutWithoutCheckIn() {
         KetQua<RecordChamCongBienNhan> ketQua = boXuLyThanhVien.handle(
-                RecordChamCongCommand.checkOut(10, LocalDateTime.of(2026, 11, 7, 17, 0))
+                PhanQuyenTestFixture.coPhien(RecordChamCongCommand.raCa(10, LocalDateTime.of(2026, 11, 7, 17, 0)))
         );
         assertFalse(ketQua.isSuccess());
         assertEquals("CHECKIN_REQUIRED", ketQua.getErrorCode().orElseThrow());

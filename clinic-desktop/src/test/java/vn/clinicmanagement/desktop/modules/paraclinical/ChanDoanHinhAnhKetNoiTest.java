@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 @DisplayName("ParaclinicalOrderPanel Wiring Tests (HD-INTEG-03)")
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class ChanDoanHinhAnhKetNoiTest {
 
     @Test
@@ -42,13 +43,13 @@ class ChanDoanHinhAnhKetNoiTest {
         o1.setId(301);
         o1.setMaLuotKham(1);
         o1.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        cacDichVuTuyChinh.serviceRepository().save(o1);
+        cacDichVuTuyChinh.serviceRepository().saveChiDinh(o1);
 
         ChiDinhDichVu o2 = new ChiDinhDichVu();
         o2.setId(302);
         o2.setMaLuotKham(1);
         o2.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
-        cacDichVuTuyChinh.serviceRepository().save(o2);
+        cacDichVuTuyChinh.serviceRepository().saveChiDinh(o2);
 
         ChanDoanHinhAnhVaThamDoManHinh bangDieuKhien = new ChanDoanHinhAnhVaThamDoManHinh(cacDichVuTuyChinh);
         assertDoesNotThrow(bangDieuKhien::refreshData);
@@ -58,18 +59,19 @@ class ChanDoanHinhAnhKetNoiTest {
         assertDoesNotThrow(() -> bangDieuKhien.getCboStatusFilter().setSelectedItem("Tất cả phiếu"));
 
         // Kiểm tra mở hộp thoại kết quả khi chưa chọn dòng nào (phải thông báo an toàn, không phát sinh ngoại lệ).
-        assertDoesNotThrow(bangDieuKhien::openResultEntryDialogForSelected);
+        assertDoesNotThrow(bangDieuKhien::openCDHANhapKetQuaChiDinhDaChon);
     }
 
     @Test
     void selectingReleasedAndCancelledOrdersLocksEditingAndKeepsDetailInSync() throws Exception {
+        vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu.login("LAB_TECH");
         var cacDichVu = CanLamSangCompositionRoot.createDefault();
         for (int id = 701; id <= 703; id++) {
             var chiDinh = new ChiDinhDichVu();
             chiDinh.setId(id); chiDinh.setMaLuotKham(id); chiDinh.setMaDichVu(id);
             chiDinh.setTrangThai(id == 701 ? TrangThaiChiDinhDichVu.DA_CHI_DINH
                     : id == 702 ? TrangThaiChiDinhDichVu.DA_CO_KET_QUA : TrangThaiChiDinhDichVu.DA_HUY);
-            cacDichVu.serviceRepository().save(chiDinh);
+            cacDichVu.serviceRepository().saveChiDinh(chiDinh);
         }
         var bangDieuKhien = new ChanDoanHinhAnhVaThamDoManHinh[1];
         javax.swing.SwingUtilities.invokeAndWait(() -> bangDieuKhien[0] = new ChanDoanHinhAnhVaThamDoManHinh(cacDichVu));

@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.cabinet.dialogs;
 
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.TonTheoLo;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.TonTheoLo;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

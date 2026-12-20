@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.core.session;
 
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung.RoleChoice;
@@ -130,7 +132,7 @@ class NguoiDungPhienNguCanhTest {
                     new Class<?>[]{vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien.class}, phuongThuc.getParameterTypes());
         }
         for (var hamKhoiTao : PhienVongDoiDichVu.class.getConstructors()) assertTrue(
-                java.util.List.of(hamKhoiTao.getParameterTypes()).contains(vn.clinicmanagement.application.audit.write.KiemToanWriteConnection.class));
+                java.util.List.of(hamKhoiTao.getParameterTypes()).contains(IKiemToanWriteRepository.class));
     }
 
     @Test

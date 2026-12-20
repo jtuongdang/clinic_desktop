@@ -2,6 +2,8 @@ package vn.clinicmanagement.desktop.modules.dashboard;
 
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import vn.clinicmanagement.domain.common.enums.MaPhanHeQuyen;
 
 /**
  * Điều hướng phân hệ trên giao diện làm việc theo quyền và ma trận phân quyền.
@@ -10,7 +12,10 @@ public final class BangDieuKhienDieuHuongChinhSach {
     private final Set<String> cacQuyenCapThanhVien;
 
     public BangDieuKhienDieuHuongChinhSach(Set<String> grants) {
-        this.cacQuyenCapThanhVien = Set.copyOf(Objects.requireNonNull(grants, "grants"));
+        this.cacQuyenCapThanhVien = Objects.requireNonNull(grants, "grants").stream()
+                .map(MaPhanHeQuyen::chuanHoa)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     // Kiểm tra có được phép mở
@@ -18,23 +23,19 @@ public final class BangDieuKhienDieuHuongChinhSach {
         if (key == null) return false;
         String khoaDaChuanHoa = key.toLowerCase(java.util.Locale.ROOT);
 
-        // Quyền quản trị hệ thống có thể mở toàn bộ các phân hệ để kiểm tra và vận hành
-        boolean laHeThongQuanTri = cacQuyenCapThanhVien.contains("SYSTEM") || cacQuyenCapThanhVien.contains("ADMIN");
-
         return switch (khoaDaChuanHoa) {
-            case "home" -> cacQuyenCapThanhVien.contains("HOME") || laHeThongQuanTri;
-            case "management", "revenue-management", "clinic-management" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("BILLING");
+            case "home" -> cacQuyenCapThanhVien.contains("TRANG_CHU");
+            case "management", "revenue-management", "clinic-management", "billing" -> cacQuyenCapThanhVien.contains("VIEN_PHI");
             case "reception", "reception-list", "reception-patients", "reception-waiting-board" ->
-                    laHeThongQuanTri || cacQuyenCapThanhVien.contains("RECEPTION");
-            case "treatment", "doctor" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("EMR");
-            case "examination" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("EMR");
-            case "billing" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("BILLING");
-            case "paraclinical", "services", "specimen", "lab" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("CLS");
-            case "pharmacy" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("INVENTORY") || cacQuyenCapThanhVien.contains("PRESCRIPTION");
-            case "cabinet" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("INVENTORY");
-            case "reports", "report-mgmt" -> laHeThongQuanTri || cacQuyenCapThanhVien.contains("BILLING");
-            case "system", "admin", "hr" -> laHeThongQuanTri;
-            case "catalog" -> laHeThongQuanTri || (cacQuyenCapThanhVien.contains("CATALOG") && (cacQuyenCapThanhVien.contains("EMR") || cacQuyenCapThanhVien.contains("INVENTORY")));
+                    cacQuyenCapThanhVien.contains("TIEP_DON");
+            case "treatment", "doctor", "examination" -> cacQuyenCapThanhVien.contains("BENH_AN_DIEN_TU");
+            case "paraclinical", "services", "specimen", "lab" -> cacQuyenCapThanhVien.contains("CAN_LAM_SANG");
+            case "pharmacy" -> cacQuyenCapThanhVien.contains("KHO") || cacQuyenCapThanhVien.contains("DON_THUOC");
+            case "cabinet" -> cacQuyenCapThanhVien.contains("KHO");
+            case "reports", "report-mgmt" -> cacQuyenCapThanhVien.contains("BAO_CAO");
+            case "system", "admin" -> cacQuyenCapThanhVien.contains("HE_THONG") || cacQuyenCapThanhVien.contains("KIEM_TOAN");
+            case "hr" -> cacQuyenCapThanhVien.contains("NHAN_SU");
+            case "catalog" -> cacQuyenCapThanhVien.contains("DANH_MUC");
             case "user", "help", "exit" -> true;
             default -> false;
         };

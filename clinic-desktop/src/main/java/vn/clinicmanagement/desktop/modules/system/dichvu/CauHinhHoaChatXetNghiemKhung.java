@@ -56,7 +56,7 @@ final class CauHinhHoaChatXetNghiemKhung extends JPanel {
     void hienThiDinhNghiaHoaChatXetNghiem(String definition, String legacy) {
         moHinhThanhVien.setRowCount(0);
         try {
-            var giaTri = VatTuHaoPhiCauHinh.docCauHinhVatTuHaoPhi(definition);
+            var giaTri = VatTuHaoPhiCauHinh.readCauHinhVatTuHaoPhi(definition);
             for (var dongChiTiet : giaTri.cacDong()) {
                 moHinhThanhVien.addRow(new Object[]{dongChiTiet.ma(), dongChiTiet.typeLabel(), dongChiTiet.ten(), dongChiTiet.donVi(),
                         dongChiTiet.quyCachDongGoi(), dongChiTiet.soLuong().stripTrailingZeros()});

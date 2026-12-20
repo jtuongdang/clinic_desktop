@@ -45,16 +45,16 @@ class DichVuYeuCauManHinhTest {
         assertTrue(bangDieuKhien.getCurrentFilteredServices().stream().allMatch(s -> "Hóa sinh".equals(s.danhMucThanhVien)));
 
         // Lọc theo nhóm Huyết học (kèm count trên nhãn cây)
-        bangDieuKhien.filterServicesByCategory("Huyết học (1)");
+        bangDieuKhien.locKhamBenhChiDinhDichVuTheoDanhMuc("Huyết học (1)");
         assertEquals(1, bangDieuKhien.getCurrentFilteredServices().size());
         assertEquals("XN_CTM", bangDieuKhien.getCurrentFilteredServices().get(0).maThanhVien);
 
         // Lọc toàn bộ Xét nghiệm
-        bangDieuKhien.filterServicesByCategory("Xét nghiệm (3)");
+        bangDieuKhien.locKhamBenhChiDinhDichVuTheoDanhMuc("Xét nghiệm (3)");
         assertEquals(3, bangDieuKhien.getCurrentFilteredServices().size());
 
         // Lọc tất cả + tìm kiếm từ khóa
-        bangDieuKhien.filterServicesByCategory("Tất cả");
+        bangDieuKhien.locKhamBenhChiDinhDichVuTheoDanhMuc("Tất cả");
         assertEquals(4, bangDieuKhien.getCurrentFilteredServices().size());
         bangDieuKhien.getSearchField().setText("Glucose");
         assertEquals(1, bangDieuKhien.getCurrentFilteredServices().size());
@@ -80,7 +80,7 @@ class DichVuYeuCauManHinhTest {
         assertTrue(bangDieuKhien.getBannerPatientText().contains("BN260002"));
         assertFalse(bangDieuKhien.getBannerPatientText().contains("NGUYỄN HOÀNG LONG"));
 
-        bangDieuKhien.filterServicesByCategory("Tất cả");
+        bangDieuKhien.locKhamBenhChiDinhDichVuTheoDanhMuc("Tất cả");
         List<ChiDinhDichVuBieuMau.ServiceItem> cacPhanTu = bangDieuKhien.getCurrentFilteredServices();
         bangDieuKhien.toggleServiceSelection(cacPhanTu.get(0));
         bangDieuKhien.toggleServiceSelection(cacPhanTu.get(1));

@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.payroll;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.payroll.lock.KhoaTienLuongKyBienNhan;
 import vn.clinicmanagement.application.payroll.lock.KhoaTienLuongKyCommand;
 import vn.clinicmanagement.application.payroll.lock.KhoaTienLuongKyHandler;
@@ -21,7 +23,7 @@ class KhoaTienLuongKyHandlerTest {
     void setUp() {
         khoLuuTruThanhVien = new TienLuongHandlerTestHoTro.InMemoryPayrollRepository();
         congKiemToanThanhVien = new TienLuongHandlerTestHoTro.RecordingPayrollAuditPort();
-        boXuLyThanhVien = new KhoaTienLuongKyHandler(khoLuuTruThanhVien, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new KhoaTienLuongKyHandler(khoLuuTruThanhVien, congKiemToanThanhVien));
         khoLuuTruThanhVien.cacKyThanhVien.put(8, TienLuongHandlerTestHoTro.period(8, 10, 2026, false));
     }
 

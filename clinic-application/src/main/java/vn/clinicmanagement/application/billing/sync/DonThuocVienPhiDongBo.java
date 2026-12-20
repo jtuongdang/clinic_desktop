@@ -43,7 +43,7 @@ public final class DonThuocVienPhiDongBo {
         if (timThay.isFailure()) return timThay;
         HoaDon hoaDon = timThay.valueOrThrow();
 
-        if (hoaDon.getChiTietHoaDons().stream().anyMatch(line -> laChiTietHoaDonTuongUng(line, prescription))) {
+        if (hoaDon.getChiTietHoaDons().stream().anyMatch(line -> isChiTietHoaDonTuongUng(line, prescription))) {
             return KetQua.success(hoaDon);
         }
 
@@ -52,7 +52,7 @@ public final class DonThuocVienPhiDongBo {
             return KetQua.success(hoaDon);
         }
 
-        int tyLeHieuLuc = tinhTyLeHuongBaoHiem(hoaDon, visitIsBhyt, bhytRate);
+        int tyLeHieuLuc = calculateTyLeHuongBaoHiem(hoaDon, visitIsBhyt, bhytRate);
         boolean daThem = false;
         for (ChiTietDonThuoc chiTiet : cacChiTiet) {
             if (chiTiet == null || chiTiet.isDeleted()) continue;
@@ -65,7 +65,7 @@ public final class DonThuocVienPhiDongBo {
             if (donGia == null || donGia.signum() < 0) {
                 donGia = BigDecimal.ZERO;
             }
-            String desc = taoMoTaChiTietDonThuoc(chiTiet);
+            String desc = createMoTaChiTietDonThuoc(chiTiet);
             ChiTietHoaDon dongChiTiet = new ChiTietHoaDon();
             dongChiTiet.setLoaiDoiTuong(DON_THUOC_DONG_CHI_TIET);
             dongChiTiet.setMaDoiTuong(prescription.getId());
@@ -89,7 +89,7 @@ public final class DonThuocVienPhiDongBo {
     }
 
     // Chon muc huong BHYT tu yeu cau, dong hoa don cu hoac gia tri mac dinh.
-    private static int tinhTyLeHuongBaoHiem(HoaDon invoice, boolean visitIsBhyt, int requestedRate) {
+    private static int calculateTyLeHuongBaoHiem(HoaDon invoice, boolean visitIsBhyt, int requestedRate) {
         if (!visitIsBhyt) return 0;
         if (requestedRate > 0) return requestedRate;
         if (invoice != null && invoice.getChiTietHoaDons() != null) {
@@ -103,7 +103,7 @@ public final class DonThuocVienPhiDongBo {
     }
 
     // Xoa mem cac dong thuoc cua don khoi hoa don khi huy don.
-    public KetQua<HoaDon> huyCacKhoanPhiDonThuoc(DonThuoc prescription, int employeeId, int facilityId) {
+    public KetQua<HoaDon> cancelCacKhoanPhiDonThuoc(DonThuoc prescription, int employeeId, int facilityId) {
         if (prescription == null || prescription.getId() == null || prescription.getId() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Đơn thuốc không hợp lệ.");
         }
@@ -112,7 +112,7 @@ public final class DonThuocVienPhiDongBo {
         HoaDon hoaDon = timThay.valueOrThrow();
 
         List<ChiTietHoaDon> matched = hoaDon.getChiTietHoaDons().stream()
-                .filter(line -> laChiTietHoaDonTuongUng(line, prescription))
+                .filter(line -> isChiTietHoaDonTuongUng(line, prescription))
                 .toList();
         if (matched.isEmpty()) {
             return KetQua.success(hoaDon);
@@ -134,11 +134,11 @@ public final class DonThuocVienPhiDongBo {
     }
 
     // Kiem tra hoa don da duoc thanh toan du truoc khi xuat thuoc.
-    public KetQua<Void> xacNhanDonThuocDaThanhToanDeCapPhat(DonThuoc prescription, int facilityId) {
+    public KetQua<Void> confirmDonThuocDaThanhToanDeCapPhat(DonThuoc prescription, int facilityId) {
         if (prescription == null || prescription.getMaLuotKham() <= 0) {
             return KetQua.failure("VALIDATION_ERROR", "Thông tin lượt khám của đơn thuốc không hợp lệ.");
         }
-        var timThay = cacHoaDonThanhVien.getByLuotKham(prescription.getMaLuotKham());
+        var timThay = cacHoaDonThanhVien.getHoaDonTheoLuotKham(prescription.getMaLuotKham());
         if (timThay.isEmpty()) {
             return KetQua.failure("UNPAID_PRESCRIPTION",
                     "Lượt khám chưa có hóa đơn thanh toán tại Thu Ngân. Vui lòng hướng dẫn bệnh nhân quay lại quầy Thu Ngân.");
@@ -164,7 +164,7 @@ public final class DonThuocVienPhiDongBo {
 
     // Tim va kiem tra hoa don co the cap nhat tai co so hien tai.
     private KetQua<HoaDon> editableInvoice(int visitId, int facilityId) {
-        var timThay = cacHoaDonThanhVien.getByLuotKham(visitId);
+        var timThay = cacHoaDonThanhVien.getHoaDonTheoLuotKham(visitId);
         if (timThay.isEmpty()) {
             return KetQua.failure("INVOICE_NOT_FOUND",
                     "Lượt khám chưa có hóa đơn. Vui lòng lập hóa đơn tại Thu Ngân trước khi kê đơn thuốc.");
@@ -180,10 +180,10 @@ public final class DonThuocVienPhiDongBo {
             return KetQua.failure("INVOICE_FINALIZED",
                     "Hóa đơn đã phát hành điện tử. Vui lòng liên hệ Thu Ngân để điều chỉnh.");
         }
-        BigDecimal tongPhieuThu = cacHoaDonThanhVien.getPhieuThuByHoaDon(hoaDon.getId()).stream()
+        BigDecimal tongPhieuThu = cacHoaDonThanhVien.getPhieuThuTheoHoaDon(hoaDon.getId()).stream()
                 .map(vn.clinicmanagement.domain.billing.PhieuThu::getSoTien)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal tongHoanTra = cacHoaDonThanhVien.getPhieuHoanTraByHoaDon(hoaDon.getId()).stream()
+        BigDecimal tongHoanTra = cacHoaDonThanhVien.getPhieuHoanTraTheoHoaDon(hoaDon.getId()).stream()
                 .map(vn.clinicmanagement.domain.billing.PhieuHoanTra::getSoTien)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (tongPhieuThu.subtract(tongHoanTra).compareTo(hoaDon.getDaThanhToan()) != 0) {
@@ -194,14 +194,14 @@ public final class DonThuocVienPhiDongBo {
     }
 
     // Xac dinh dong hoa don co thuoc ve don thuoc da cho.
-    private static boolean laChiTietHoaDonTuongUng(ChiTietHoaDon line, DonThuoc prescription) {
+    private static boolean isChiTietHoaDonTuongUng(ChiTietHoaDon line, DonThuoc prescription) {
         return !line.isDeleted()
                 && DON_THUOC_DONG_CHI_TIET.equals(line.getLoaiDoiTuong())
                 && Objects.equals(line.getMaDoiTuong(), prescription.getId());
     }
 
     // Tao mo ta dong hoa don tu thong tin thuoc.
-    private static String taoMoTaChiTietDonThuoc(ChiTietDonThuoc detail) {
+    private static String createMoTaChiTietDonThuoc(ChiTietDonThuoc detail) {
         if (detail.getItem() != null && detail.getItem().getTenItem() != null && !detail.getItem().getTenItem().isBlank()) {
             String donVi = detail.getItem().getDonViCoBan();
             String ten = detail.getItem().getTenItem().trim();
@@ -214,7 +214,7 @@ public final class DonThuocVienPhiDongBo {
     private void persist(HoaDon invoice, int employeeId) {
         invoice.recalculateCharges();
         invoice.markAsUpdated(employeeId);
-        cacHoaDonThanhVien.save(invoice);
+        cacHoaDonThanhVien.luu(invoice);
         ClsVienPhiDongBo.synchronizeDebt(cacHoaDonThanhVien, invoice, employeeId, null);
     }
 }

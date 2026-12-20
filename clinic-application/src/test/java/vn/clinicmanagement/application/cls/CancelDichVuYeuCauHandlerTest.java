@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.cls;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.cls.cancel.CancelDichVuYeuCauBienNhan;
 import vn.clinicmanagement.application.cls.cancel.CancelDichVuYeuCauCommand;
 import vn.clinicmanagement.application.cls.cancel.CancelDichVuYeuCauHandler;
@@ -43,7 +45,7 @@ class CancelDichVuYeuCauHandlerTest {
     void setUp() {
         dichVuKhoLuuTruThanhVien2 = new InMemoryServiceRepo();
         congKiemToanThanhVien = new RecordingAuditPort();
-        boXuLyThanhVien = new CancelDichVuYeuCauHandler(dichVuKhoLuuTruThanhVien2, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new CancelDichVuYeuCauHandler(dichVuKhoLuuTruThanhVien2, congKiemToanThanhVien));
     }
 
     @Test
@@ -53,9 +55,9 @@ class CancelDichVuYeuCauHandlerTest {
         chiDinh.setId(300);
         chiDinh.setMaLuotKham(100);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 10, 1, "DOCTOR", 1, 1, "WS-01", UUID.randomUUID());
@@ -71,7 +73,7 @@ class CancelDichVuYeuCauHandlerTest {
         assertEquals(TrangThaiChiDinhDichVu.DA_HUY.name(), phieuThu.trangThai());
         assertEquals("Bệnh nhân từ chối thực hiện", phieuThu.lyDo());
 
-        ChiDinhDichVu updated = dichVuKhoLuuTruThanhVien2.getById(300).orElseThrow();
+        ChiDinhDichVu updated = dichVuKhoLuuTruThanhVien2.findTheoId(300).orElseThrow();
         assertEquals(TrangThaiChiDinhDichVu.DA_HUY, updated.getTrangThai());
 
         assertEquals(1, congKiemToanThanhVien.giaoDichCacBanGhi.size());
@@ -84,7 +86,7 @@ class CancelDichVuYeuCauHandlerTest {
     @Test
     void rejectsCancellationWhenTheCatalogBlocksIt() {
         var configuredRepo = new InMemoryServiceRepo() {
-            @Override public ThietLapThucHienDichVu getExecutionSettings(int orderId) {
+            @Override public ThietLapThucHienDichVu getCauHinhThucHienDichVu(int orderId) {
                 assertEquals(303, orderId);
                 return new ThietLapThucHienDichVu(true, false, "", "", "", "", "");
             }
@@ -92,14 +94,14 @@ class CancelDichVuYeuCauHandlerTest {
         var chiDinh = new ChiDinhDichVu();
         chiDinh.setId(303);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        configuredRepo.save(chiDinh);
-        var auth = new PhanQuyenNguCanh(10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
+        configuredRepo.saveChiDinh(chiDinh);
+        var auth = PhanQuyenTestFixture.nguCanh(10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
-        var ketQua = new CancelDichVuYeuCauHandler(configuredRepo, congKiemToanThanhVien)
+        var ketQua = PhanQuyenTestFixture.gan(new CancelDichVuYeuCauHandler(configuredRepo, congKiemToanThanhVien))
                 .handle(new CancelDichVuYeuCauCommand(303, "Kiểm tra", auth, null));
 
         assertEquals("SERVICE_CANCELLATION_BLOCKED", ketQua.getErrorCode().orElseThrow());
-        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, configuredRepo.getById(303).orElseThrow().getTrangThai());
+        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, configuredRepo.findTheoId(303).orElseThrow().getTrangThai());
         assertTrue(congKiemToanThanhVien.giaoDichCacBanGhi.isEmpty());
     }
 
@@ -109,9 +111,9 @@ class CancelDichVuYeuCauHandlerTest {
         ChiDinhDichVu chiDinh = new ChiDinhDichVu();
         chiDinh.setId(301);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CO_KET_QUA);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
         CancelDichVuYeuCauCommand lenh = new CancelDichVuYeuCauCommand(
@@ -128,9 +130,9 @@ class CancelDichVuYeuCauHandlerTest {
         ChiDinhDichVu chiDinh = new ChiDinhDichVu();
         chiDinh.setId(302);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_HUY);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "ADMIN", 1, 1, UUID.randomUUID());
 
         CancelDichVuYeuCauCommand lenh = new CancelDichVuYeuCauCommand(
@@ -145,8 +147,8 @@ class CancelDichVuYeuCauHandlerTest {
     @DisplayName("Restores CHO_CLS visit back to DANG_KHAM only when all pending CLS orders are cancelled")
     void restoresVisitToExaminingWhenAllPendingClsCancelled() {
         InMemoryVisitRepo luotKhamKhoLuuTru = new InMemoryVisitRepo();
-        CancelDichVuYeuCauHandler boXuLyDaDongBo = new CancelDichVuYeuCauHandler(
-                dichVuKhoLuuTruThanhVien2, luotKhamKhoLuuTru, null, congKiemToanThanhVien);
+        CancelDichVuYeuCauHandler boXuLyDaDongBo = PhanQuyenTestFixture.gan(new CancelDichVuYeuCauHandler(
+                dichVuKhoLuuTruThanhVien2, luotKhamKhoLuuTru, null, congKiemToanThanhVien));
 
         LuotKham luotKham = new LuotKham();
         luotKham.setId(500);
@@ -164,22 +166,22 @@ class CancelDichVuYeuCauHandlerTest {
         chiDinh1.setMaLuotKham(500);
         chiDinh1.setMaDichVu(10);
         chiDinh1.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh1);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh1);
 
         ChiDinhDichVu chiDinh2 = new ChiDinhDichVu();
         chiDinh2.setId(402);
         chiDinh2.setMaLuotKham(500);
         chiDinh2.setMaDichVu(10);
         chiDinh2.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh2);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh2);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
         assertTrue(boXuLyDaDongBo.handle(new CancelDichVuYeuCauCommand(401, "Hủy 1", auth, null)).isSuccess());
-        assertEquals(TrangThaiLuotKham.CHO_CLS, luotKhamKhoLuuTru.getById(500).orElseThrow().getTrangThai());
+        assertEquals(TrangThaiLuotKham.CHO_CLS, luotKhamKhoLuuTru.findTheoId(500).orElseThrow().getTrangThai());
 
         assertTrue(boXuLyDaDongBo.handle(new CancelDichVuYeuCauCommand(402, "Hủy 2", auth, null)).isSuccess());
-        assertEquals(TrangThaiLuotKham.DANG_KHAM, luotKhamKhoLuuTru.getById(500).orElseThrow().getTrangThai());
+        assertEquals(TrangThaiLuotKham.DANG_KHAM, luotKhamKhoLuuTru.findTheoId(500).orElseThrow().getTrangThai());
     }
 }

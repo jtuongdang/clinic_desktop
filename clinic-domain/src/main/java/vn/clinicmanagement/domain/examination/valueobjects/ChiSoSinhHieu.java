@@ -19,7 +19,7 @@ public record ChiSoSinhHieu(
     private static final BigDecimal NGUONG_SOT = new BigDecimal("37.5");
     private static final BigDecimal NGUONG_SPO2_THAP = new BigDecimal("95");
 
-    public static BigDecimal tinhBmi(BigDecimal canNangKg, BigDecimal chieuCaoCm) {
+    public static BigDecimal calculateBmi(BigDecimal canNangKg, BigDecimal chieuCaoCm) {
         if (canNangKg == null || chieuCaoCm == null || chieuCaoCm.signum() <= 0) {
             return null;
         }
@@ -27,15 +27,15 @@ public record ChiSoSinhHieu(
         return canNangKg.divide(chieuCaoInSoMet.multiply(chieuCaoInSoMet), 2, RoundingMode.HALF_UP);
     }
 
-    public boolean laSot() {
+    public boolean isSot() {
         return nhietDo != null && nhietDo.compareTo(NGUONG_SOT) >= 0;
     }
 
-    public boolean laHaOxyMau() {
+    public boolean isHaOxyMau() {
         return spo2 != null && spo2.compareTo(NGUONG_SPO2_THAP) < 0;
     }
 
-    public boolean laTangHuyetAp() {
+    public boolean isTangHuyetAp() {
         return (huyetApTamThu != null && huyetApTamThu >= 140)
                 || (huyetApTamTruong != null && huyetApTamTruong >= 90);
     }

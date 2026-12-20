@@ -1,6 +1,7 @@
 package vn.clinicmanagement.application.audit.get;
 
-import vn.clinicmanagement.application.common.Query;
+import vn.clinicmanagement.application.common.interfaces.IQuery;
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -10,7 +11,15 @@ import java.util.List;
  * Hỗ trợ lọc theo actor, resourceType, actionCode, khoảng thời gian và phân trang.
  * Yêu cầu thẩm quyền ADMIN hoặc AUDITOR.
  */
-public class GetKiemToanNhatKyQuery implements Query<List<KiemToanNhatKyDTO>> {
+public class GetKiemToanNhatKyQuery implements IQuery<List<KiemToanNhatKyDTO>> {
+    private PhanQuyenNguCanh nguCanhPhanQuyen;
+    public PhanQuyenNguCanh nguCanhPhanQuyen() { return nguCanhPhanQuyen; }
+
+    public GetKiemToanNhatKyQuery(PhanQuyenNguCanh context, String actor, String resourceType,
+            String actionCode, LocalDateTime fromTime, LocalDateTime toTime, int page, int pageSize) {
+        this(context == null ? null : context.maVaiTro(), actor, resourceType, actionCode, fromTime, toTime, page, pageSize);
+        this.nguCanhPhanQuyen = context;
+    }
     // Vai tro cua nguoi gui truy van.
     private final String hienTaiVaiTroNguoiDung;
     // Bo loc theo nguoi thuc hien.

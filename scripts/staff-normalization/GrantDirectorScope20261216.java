@@ -1,5 +1,6 @@
-package vn.clinicmanagement.infrastructure.persistence;
+package vn.clinicmanagement.infrastructure.persistence.ketnoi;
 
+import vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
 
@@ -9,9 +10,9 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanRepository;
 
 /** Apply only the reviewed director scope repair. Defaults to rollback-only preview. */
 public final class GrantDirectorScope20261216 {
@@ -21,7 +22,7 @@ public final class GrantDirectorScope20261216 {
         boolean apDung=args.length==1&&args[0].equals("apply");
         var dauRa=Path.of("reports/user-access-qa-2026-12-16");Files.createDirectories(dauRa);
         var giaoDich=new JdbcGiaoDichQuanLy();var nhaCungCap=new JdbcConnectionProvider(giaoDich);
-        var kiemToan=new JdbcKiemToanRepository(nhaCungCap,SqlConnection::getConnection);
+        var kiemToan=new KiemToanRepository(nhaCungCap,SqlConnection::getConnection);
         var thatBai=new AtomicReference<Exception>();var cacDongChiTiet=new ArrayList<String>();
         var lienKet=UUID.randomUUID();
         var ketQua=giaoDich.inTransaction(()->{
@@ -39,12 +40,12 @@ public final class GrantDirectorScope20261216 {
                 require(truoc.equals(headAssignments(c)),"Head assignments changed");
                 require(truoc.size()==5&&truoc.values().stream().allMatch(count->count==1),"Every head must have one department");
                 require(number(c,"SELECT COUNT(*) FROM NhanVienKhoa nk JOIN Khoa k ON k.id=nk.maKhoa WHERE nk.maNhanVien=9 AND nk.isDeleted=0 AND k.maCoSo<>1")==0,"Director leaked into another facility");
-                var cacPhamVi=new NhanVienRepository(nhaCungCap).getAssignedWorkScopes(9);
+                var cacPhamVi=new NhanVienRepository(nhaCungCap).getPhamViLamViecDaPhanCong(9);
                 require(cacPhamVi.size()==5&&cacPhamVi.stream().allMatch(s->s.maCoSo()==1),"Login scope reader mismatch");
                 CoSoDuLieuDiCuChay.executeSqlScript(c,sql);
                 require(number(c,"SELECT COUNT(*) FROM NhanVienKhoa WHERE maNhanVien=9 AND isDeleted=0")==5,"Migration must be idempotent");
                 if(sauGiamDoc!=truocGiamDoc){
-                    HandlerKiemToanHoTro.appendSuccess(kiemToan,new PhanQuyenNguCanh(9,1,"ADMIN",1,1,lienKet),null,
+                    GhiNhatKyKiemToan.appendSuccess(kiemToan,new PhanQuyenNguCanh(9,1,"ADMIN",1,1,lienKet),null,
                             KiemToanHanhDongMa.SCOPE_ASSIGNMENT_CHANGED,KiemToanTaiNguyenLoai.EMPLOYEE,9);
                 }
                 try(var p=c.prepareStatement("INSERT __schema_migrations(script_name,execution_time_ms,success) SELECT ?,0,1 WHERE NOT EXISTS(SELECT 1 FROM __schema_migrations WHERE script_name=? AND success=1)")){

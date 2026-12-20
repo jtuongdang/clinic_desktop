@@ -19,7 +19,7 @@ public final class VatTuHoaChatCauHinh {
     public static BigDecimal number(Map<String,String> fields,String key){
         var giaTri=DichVuCauHinh.number(fields.get(key));return giaTri==null?BigDecimal.ZERO:giaTri;
     }
-    public static void kiemTraCauHinhVatTuHoaChat(Map<String,String> fields){
+    public static void checkCauHinhVatTuHoaChat(Map<String,String> fields){
         if(fields==null)throw new IllegalArgumentException("Thiếu thông tin vật tư / hóa chất.");
         if(!Set.of("VAT_TU","HOA_CHAT").contains(fields.getOrDefault("loaiItem","")))throw new IllegalArgumentException("Chọn loại vật tư hoặc hóa chất hợp lệ.");
         for(String khoa2:Set.of("maThuoc","tenThuoc","donViTinh"))if(fields.getOrDefault(khoa2,"").isBlank())throw new IllegalArgumentException("Nhập mã, tên và đơn vị tính vật tư / hóa chất.");

@@ -1,16 +1,17 @@
 package vn.clinicmanagement.desktop.modules.reports.components;
 
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Phieu;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.TruyVan;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.Loai;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.Phieu;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.TruyVan;
 import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
 import vn.clinicmanagement.desktop.modules.print.thungan.bangke.BangKeChiPhiKhamChuaBenhInHopThoai;
 import vn.clinicmanagement.desktop.modules.print.khambenh.donthuoc.DonThuocInHopThoai;
 import vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.PhieuChiDinhCanLamSangInHopThoai;
 import vn.clinicmanagement.desktop.modules.print.khambenh.benhan.BenhAnNgoaiTruInHopThoai;
 import vn.clinicmanagement.desktop.modules.print.khambenh.xutri.PhieuHenTaiKhamInHopThoai;
-import vn.clinicmanagement.infrastructure.persistence.billing.PhieuInVienPhiRepository;
-import vn.clinicmanagement.infrastructure.persistence.reports.PhieuInLamSangRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.thanhtoan.PhieuInVienPhiRepository;
+import vn.clinicmanagement.infrastructure.persistence.baocao.PhieuInLamSangRepository;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
@@ -43,24 +44,24 @@ public final class BaoCaoPhieuInLienKet {
     private static Function<Window, JDialog> loadPreview(Phieu ticket, TruyVan scope) {
         return switch (ticket.loai()) {
             case HOA_DON -> {
-                var duLieu = PhieuInVienPhiRepository.load(ticket.idLuotKham(), scope.idCoSo(), scope.idKhoa());
+                var duLieu = UngDungHandlerFactory.getPhieuInVienPhiHandler().getDuLieuInPhieuVienPhi(ticket.idLuotKham(), scope.idCoSo(), vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.coQuyenToanCoSo(vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current(), "VIEN_PHI", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.IN) ? null : scope.idKhoa());
                 if (duLieu == null) throw new IllegalStateException("Không tìm thấy bảng kê viện phí.");
                 yield owner -> new BangKeChiPhiKhamChuaBenhInHopThoai(owner, duLieu);
             }
             case DON_THUOC -> {
-                var duLieu = PhieuInLamSangRepository.loadPrescriptionData(ticket, scope);
+                var duLieu = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getPhieuInLamSangHandler()).getDuLieuInDonThuoc(ticket, scope);
                 yield owner -> new DonThuocInHopThoai(owner, duLieu);
             }
             case CHI_DINH -> {
-                var duLieu = PhieuInLamSangRepository.loadClinicalOrderData(ticket, scope);
+                var duLieu = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getPhieuInLamSangHandler()).getDuLieuPhieuChiDinh(ticket, scope);
                 yield owner -> new PhieuChiDinhCanLamSangInHopThoai(owner, duLieu);
             }
             case KHAM_BENH -> {
-                var duLieu = PhieuInLamSangRepository.loadMedicalRecordData(ticket, scope);
+                var duLieu = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getPhieuInLamSangHandler()).getDuLieuInBenhAn(ticket, scope);
                 yield owner -> new BenhAnNgoaiTruInHopThoai(owner, duLieu);
             }
             case LICH_HEN -> {
-                var duLieu = PhieuInLamSangRepository.loadAppointment(ticket, scope);
+                var duLieu = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getPhieuInLamSangHandler()).getLichHenInPhieu(ticket, scope);
                 yield owner -> new PhieuHenTaiKhamInHopThoai(owner, duLieu.code(), duLieu.name(), duLieu.age(), duLieu.gender(),
                         duLieu.address(), duLieu.appointmentTime(), duLieu.instructions(), duLieu.date(), duLieu.doctor());
             }

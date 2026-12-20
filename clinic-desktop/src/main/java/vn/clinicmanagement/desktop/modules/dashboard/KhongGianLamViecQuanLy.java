@@ -41,7 +41,7 @@ public class KhongGianLamViecQuanLy {
     /**
      * Mở một form/view nghiệp vụ bất kỳ
      */
-    public void moKhongGianLamViecManHinhTheoMaDieuHuong(CoSoManHinhDesktop cmpTrangChuKhongGianLamViecXem) {
+    public void openKhongGianLamViecManHinhTheoMaDieuHuong(CoSoManHinhDesktop cmpTrangChuKhongGianLamViecXem) {
         if (cmpTrangChuKhongGianLamViecXem == null) return;
         String id = cmpTrangChuKhongGianLamViecXem.getViewKey();
 

@@ -247,7 +247,7 @@ public class ThongTinRaVienBieuMau extends JPanel {
                 new LineBorder(new Color(185, 195, 210), 1),
                 new EmptyBorder(4, 10, 4, 10)
         ));
-        btnKhamBenhThongTinRaVienLuuVaIn.addActionListener(e -> luuVaInKhamBenhThongTinRaVien());
+        btnKhamBenhThongTinRaVienLuuVaIn.addActionListener(e -> saveVaInKhamBenhThongTinRaVien());
 
         btnKhamBenhThongTinRaVienDong = new JButton("Đóng (Esc)", new KhamBenhXuTriThe.SaveDiskIcon());
         btnKhamBenhThongTinRaVienDong.setFont(UngDungPhongChu.NHO);
@@ -338,7 +338,7 @@ public class ThongTinRaVienBieuMau extends JPanel {
     }
 
     // Xử lý lưu và in
-    private void luuVaInKhamBenhThongTinRaVien() {
+    private void saveVaInKhamBenhThongTinRaVien() {
         DischargeSummaryData duLieu = new DischargeSummaryData();
         duLieu.thoiGianRaVien = txtKhamBenhThongTinRaVienThoiGianRaVien.getText().trim();
         duLieu.tinhTrangRaVien = txaKhamBenhThongTinRaVienTinhTrangRaVien.getText().trim();
@@ -384,7 +384,7 @@ public class ThongTinRaVienBieuMau extends JPanel {
             // Xử lý khi người dùng bấm nút
             @Override
             public void actionPerformed(ActionEvent e) {
-                luuVaInKhamBenhThongTinRaVien();
+                saveVaInKhamBenhThongTinRaVien();
             }
         });
     }

@@ -1,10 +1,13 @@
 package vn.clinicmanagement.application.payroll.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.payroll.dto.TienLuongDongDTO;
-import vn.clinicmanagement.application.payroll.ports.TienLuongRepository;
+import vn.clinicmanagement.domain.payroll.repository.ITienLuongRepository;
 import vn.clinicmanagement.application.payroll.dto.TienLuongTongHopDTO;
 
-import vn.clinicmanagement.application.common.QueryHandler;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.payroll.BangLuong;
 import vn.clinicmanagement.domain.payroll.KyLuong;
@@ -15,12 +18,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-public final class GetTienLuongTheoKyHandler
-        implements QueryHandler<GetTienLuongTheoKyQuery, TienLuongTongHopDTO> {
+public final class GetTienLuongTheoKyHandler extends BoXuLyCoPhanQuyen
+        implements IQueryHandler<GetTienLuongTheoKyQuery, TienLuongTongHopDTO> {
 
-    private final TienLuongRepository bangLuongKhoLuuTru;
+    private final ITienLuongRepository bangLuongKhoLuuTru;
 
-    public GetTienLuongTheoKyHandler(TienLuongRepository payrollRepository) {
+    public GetTienLuongTheoKyHandler(ITienLuongRepository payrollRepository) {
         this.bangLuongKhoLuuTru = Objects.requireNonNull(payrollRepository, "payrollRepository");
     }
 
@@ -28,6 +31,9 @@ public final class GetTienLuongTheoKyHandler
     public KetQua<TienLuongTongHopDTO> handle(GetTienLuongTheoKyQuery query) {
         if (query == null) {
             return KetQua.failure("VALIDATION_ERROR", "Truy vấn bảng lương không được để trống.");
+        }
+        if (!duocPhep(query.nguCanhPhanQuyen(), "NHAN_SU", HanhDongQuyen.XEM_LUONG)) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Không có quyền xem bảng lương.");
         }
         boolean byId = query.idKyLuong() != null;
         boolean theoThangNam = query.thang() != null && query.nam() != null;
@@ -44,13 +50,13 @@ public final class GetTienLuongTheoKyHandler
         }
 
         Optional<KyLuong> kyLuongTimDuoc = byId
-                ? bangLuongKhoLuuTru.layKyLuongTheoMa(query.idKyLuong())
-                : bangLuongKhoLuuTru.layKyLuongTheoThangNam(query.thang(), query.nam());
+                ? bangLuongKhoLuuTru.getKyLuongTheoMa(query.idKyLuong())
+                : bangLuongKhoLuuTru.getKyLuongTheoThangNam(query.thang(), query.nam());
         if (kyLuongTimDuoc.isEmpty()) {
             return KetQua.failure("PAYROLL_PERIOD_NOT_FOUND", "Không tìm thấy kỳ lương.");
         }
         KyLuong ky = kyLuongTimDuoc.get();
-        List<BangLuong> cacBangLuong = bangLuongKhoLuuTru.layBangLuongTheoMaKyLuong(ky.getId());
+        List<BangLuong> cacBangLuong = bangLuongKhoLuuTru.getBangLuongTheoMaKyLuong(ky.getId());
         if (cacBangLuong == null) {
             return KetQua.failure("PAYROLL_READ_FAILED", "Không thể đọc bảng lương của kỳ.");
         }

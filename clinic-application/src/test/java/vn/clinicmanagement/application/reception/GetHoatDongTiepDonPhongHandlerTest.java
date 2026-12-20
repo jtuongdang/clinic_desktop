@@ -5,7 +5,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongHandler;
@@ -13,7 +13,7 @@ import vn.clinicmanagement.application.reception.get.GetHoatDongTiepDonPhongQuer
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.common.KetQua;
@@ -286,17 +286,17 @@ class GetHoatDongTiepDonPhongHandlerTest {
         int daGiuMaKhoa = -1;
 
         @Override
-        public Optional<PhongKham> getById(int id) {
+        public Optional<PhongKham> findTheoId(int id) {
             return Optional.empty();
         }
 
         @Override
-        public List<PhongKham> getActiveRooms() {
+        public List<PhongKham> getPhongDangHoatDong() {
             return cacPhongThanhVien;
         }
 
         @Override
-        public List<PhongKham> getActiveRoomsInScope(int facilityId, int departmentId) {
+        public List<PhongKham> getPhongDangHoatDongTrongPhamVi(int facilityId, int departmentId) {
             soLuongLanGoi++;
             daGiuMaCoSo = facilityId;
             daGiuMaKhoa = departmentId;
@@ -307,30 +307,30 @@ class GetHoatDongTiepDonPhongHandlerTest {
         }
     }
 
-    private static final class FakeAuditWritePort implements KiemToanWriteConnection {
+    private static final class FakeAuditWritePort implements IKiemToanWriteRepository {
         final List<HeThongKiemToanNhapLieu> hienTaiGiaoDichCacBanGhi = new ArrayList<>();
         final List<HeThongKiemToanNhapLieu> docLapCacBanGhi = new ArrayList<>();
         RuntimeException loiKhiGhi;
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {
             if (loiKhiGhi != null) throw loiKhiGhi;
             hienTaiGiaoDichCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu entry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu entry) {
             if (loiKhiGhi != null) throw loiKhiGhi;
             docLapCacBanGhi.add(entry);
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {
             if (loiKhiGhi != null) throw loiKhiGhi;
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {
             if (loiKhiGhi != null) throw loiKhiGhi;
         }
     }
@@ -350,8 +350,8 @@ class GetHoatDongTiepDonPhongHandlerTest {
             vaiTro.setId(MA_VAI_TRO_THANH_VIEN);
             vaiTro.setTenVaiTro(MA_VAI_TRO);
 
-            HoatDongPhienConnection congPhien = sessionId -> Optional.of(
-                    new HoatDongPhienConnection.ActiveSession(
+            ITraCuuPhienHoatDong congPhien = sessionId -> Optional.of(
+                    new ITraCuuPhienHoatDong.ActiveSession(
                             MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO, MA_CO_SO, MA_KHOA,
                             true, true, true));
 
@@ -359,15 +359,15 @@ class GetHoatDongTiepDonPhongHandlerTest {
                     INhanVienRepository.class.getClassLoader(),
                     new Class<?>[]{INhanVienRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "getById" -> Optional.of(nhanVien);
-                        case "getAssignedRoles" -> List.of(vaiTro);
-                        case "getAssignedWorkScopes" -> cacPhamViThanhVien;
+                        case "findTheoId" -> Optional.of(nhanVien);
+                        case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+                        case "getPhamViLamViecDaPhanCong" -> cacPhamViThanhVien;
                         default -> null;
                     });
 
             IHeThongRepository heThongKhoLuuTru = new IHeThongRepository() {
                 @Override
-                public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+                public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                     MaTranPhanQuyen capQuyen = new MaTranPhanQuyen();
                     capQuyen.setMaVaiTro(MA_VAI_TRO_THANH_VIEN);
                     capQuyen.setPhanHe("CATALOG");
@@ -378,7 +378,7 @@ class GetHoatDongTiepDonPhongHandlerTest {
                 }
 
                 @Override
-                public Optional<String> getSystemParameterValue(String key) {
+                public Optional<String> getGiaTriThamSoHeThong(String key) {
                     return Optional.empty();
                 }
             };

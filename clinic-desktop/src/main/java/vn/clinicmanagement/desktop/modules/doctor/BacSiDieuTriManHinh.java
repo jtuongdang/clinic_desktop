@@ -147,7 +147,7 @@ public class BacSiDieuTriManHinh extends CoSoManHinhDesktop {
         if (cacDichVuThanhVien != null && cacDichVuThanhVien.medicalRecord() != null && phienVongDoiDichVu != null) {
             cmpBacSiDieuTriTheBenhAnBanGhi = new KhamBenhBenhAnDienTuThe(cacDichVuThanhVien.medicalRecord(), this::currentAuthorizationContext);
             tabBacSiDieuTriLamSangThe.addTab("BA Điện Tử", cmpBacSiDieuTriTheBenhAnBanGhi);
-            tabBacSiDieuTriLamSangThe.addChangeListener(event -> capNhatBacSiDieuTriBenhAnDangChon());
+            tabBacSiDieuTriLamSangThe.addChangeListener(event -> updateBacSiDieuTriBenhAnDangChon());
         } else {
             TabChuaKetNoi.addTo(tabBacSiDieuTriLamSangThe, "BA Điện Tử");
         }
@@ -184,11 +184,11 @@ public class BacSiDieuTriManHinh extends CoSoManHinhDesktop {
         this.hienTaiBenhNhan = p;
         khamBenhCacNut.values().forEach(btnBacSiDieuTriThaoTac2 -> btnBacSiDieuTriThaoTac2.setEnabled(
                 phamViDaHienThiHangDoi != null && p != null && p.getVisitId() > 0));
-        cmpBacSiDieuTriHanhDong.capNhatBacSiThanhThaoTacTheoBenhNhan(p);
-        cmpBacSiDieuTriLamSangBieuMau.capNhatBacSiBieuMauLamSangTheoBenhNhan(p);
-        cmpBacSiDieuTriLichSu.capNhatBacSiLichSuTheoBenhNhan(p);
+        cmpBacSiDieuTriHanhDong.updateBacSiThanhThaoTacTheoBenhNhan(p);
+        cmpBacSiDieuTriLamSangBieuMau.updateBacSiBieuMauLamSangTheoBenhNhan(p);
+        cmpBacSiDieuTriLichSu.updateBacSiLichSuTheoBenhNhan(p);
         cmpBacSiDieuTriHanhDong.getBtnPrint().setEnabled(cmpBacSiDieuTriTheBenhAnBanGhi != null && selectedMedicalVisit() > 0);
-        capNhatBacSiDieuTriBenhAnDangChon();
+        updateBacSiDieuTriBenhAnDangChon();
     }
 
     // Xử lý đang chọn y tế lượt khám
@@ -199,7 +199,7 @@ public class BacSiDieuTriManHinh extends CoSoManHinhDesktop {
     }
 
     // Cập nhật y tế hồ sơ
-    private void capNhatBacSiDieuTriBenhAnDangChon() {
+    private void updateBacSiDieuTriBenhAnDangChon() {
         if (cmpBacSiDieuTriTheBenhAnBanGhi == null) return;
         if (tabBacSiDieuTriLamSangThe.getSelectedComponent() == cmpBacSiDieuTriTheBenhAnBanGhi) {
             cmpBacSiDieuTriTheBenhAnBanGhi.openVisit(selectedMedicalVisit());
@@ -228,7 +228,7 @@ public class BacSiDieuTriManHinh extends CoSoManHinhDesktop {
                     cmpBacSiDieuTriHangDoiBen.requestFocusInWindow();
                 }
             }
-            case "In" -> inBacSiDieuTriTomTatBenhNhan();
+            case "In" -> printBacSiDieuTriTomTatBenhNhan();
             case "Menu" -> {
                 if (isShowing() && !java.awt.GraphicsEnvironment.isHeadless()) {
                     JOptionPane.showMessageDialog(this,
@@ -242,14 +242,14 @@ public class BacSiDieuTriManHinh extends CoSoManHinhDesktop {
     }
 
     // In bệnh nhân tóm tắt
-    public void inBacSiDieuTriTomTatBenhNhan() {
+    public void printBacSiDieuTriTomTatBenhNhan() {
         if (cmpBacSiDieuTriTheBenhAnBanGhi == null || selectedMedicalVisit() <= 0) {
             cmpBacSiDieuTriHanhDong.getBtnPrint().setEnabled(false);
             if (cmpBacSiDieuTriTheBenhAnBanGhi != null) cmpBacSiDieuTriTheBenhAnBanGhi.clear();
             return;
         }
         tabBacSiDieuTriLamSangThe.setSelectedComponent(cmpBacSiDieuTriTheBenhAnBanGhi);
-        capNhatBacSiDieuTriBenhAnDangChon();
+        updateBacSiDieuTriBenhAnDangChon();
     }
 
     // Xử lý sự kiện hiện
@@ -410,23 +410,9 @@ public class BacSiDieuTriManHinh extends CoSoManHinhDesktop {
 
     // Lấy thông tin hiện tại authorization ngữ cảnh
     private PhanQuyenNguCanh currentAuthorizationContext() {
-        if (phienVongDoiDichVu != null) {
-            return phienVongDoiDichVu.currentAuthorizationContext().orElse(null);
-        }
-        NguoiDungPhien phien = NguoiDungPhien.getInstance();
-        int maNhanVien = phien.getUserId() > 0 ? phien.getUserId() : 1;
-        int maVaiTro = phien.getRoleId() > 0 ? phien.getRoleId() : 1;
-        String maVaiTro2 = phien.getRoleCode() != null && !phien.getRoleCode().isBlank()
-                ? phien.getRoleCode() : "DOCTOR";
-        int maCoSo = phien.getFacilityId() > 0 ? phien.getFacilityId() : 1;
-        int maKhoa = phien.getDepartmentId() > 0 ? phien.getDepartmentId() : 1;
-        UUID maPhien;
-        try {
-            maPhien = phien.getSessionId() != null ? UUID.fromString(phien.getSessionId()) : UUID.randomUUID();
-        } catch (Exception ex) {
-            maPhien = UUID.randomUUID();
-        }
-        return new PhanQuyenNguCanh(maNhanVien, maVaiTro, maVaiTro2, maCoSo, maKhoa, maPhien);
+        return phienVongDoiDichVu != null
+                ? phienVongDoiDichVu.currentAuthorizationContext().orElse(null)
+                : vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
     }
 
     // Lấy thông tin hiện tại kiểm toán actor ngữ cảnh
@@ -434,17 +420,8 @@ public class BacSiDieuTriManHinh extends CoSoManHinhDesktop {
         if (phienVongDoiDichVu != null) {
             return phienVongDoiDichVu.currentAuditActorContext().orElse(null);
         }
-        NguoiDungPhien phien = NguoiDungPhien.getInstance();
-        int maNhanVien = phien.getUserId() > 0 ? phien.getUserId() : 1;
-        int maVaiTro = phien.getRoleId() > 0 ? phien.getRoleId() : 1;
-        String maVaiTro2 = phien.getRoleCode() != null && !phien.getRoleCode().isBlank()
-                ? phien.getRoleCode() : "DOCTOR";
-        int maCoSo = phien.getFacilityId() > 0 ? phien.getFacilityId() : 1;
-        int maKhoa = phien.getDepartmentId() > 0 ? phien.getDepartmentId() : 1;
-        String maMayTram = phien.getWorkstationId();
-        if (maMayTram == null || maMayTram.isBlank()) {
-            maMayTram = "DOCTOR-01";
-        }
-        return new KiemToanTacNhanNguCanh(maNhanVien, maVaiTro, maVaiTro2, maCoSo, maKhoa, maMayTram, UUID.randomUUID());
+        var auth = currentAuthorizationContext();
+        return auth == null ? null : new KiemToanTacNhanNguCanh(auth.idNhanVien(), auth.idVaiTro(),
+                auth.maVaiTro(), auth.idCoSo(), auth.idKhoa(), "DESKTOP", UUID.randomUUID());
     }
 }

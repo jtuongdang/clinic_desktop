@@ -186,7 +186,7 @@ public class BacSiHangDoiThanhBen extends JPanel {
             hangDoiMoHinhBang.addRow(new Object[]{p, "1"});
         }
         if (!this.cacBenhNhanThanhVien.isEmpty()) {
-            chonBacSiBenhNhanTrongHangDoi(0);
+            selectBacSiBenhNhanTrongHangDoi(0);
         } else {
             tblBacSiHangDoiBenhNhanHangDoi.clearSelection();
             if (batBenhNhanDaChon != null) {
@@ -201,7 +201,7 @@ public class BacSiHangDoiThanhBen extends JPanel {
     }
 
     // Chọn bệnh nhân
-    public void chonBacSiBenhNhanTrongHangDoi(int index) {
+    public void selectBacSiBenhNhanTrongHangDoi(int index) {
         if (index >= 0 && index < cacBenhNhanThanhVien.size()) {
             tblBacSiHangDoiBenhNhanHangDoi.setRowSelectionInterval(index, index);
             if (batBenhNhanDaChon != null) {

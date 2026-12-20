@@ -1,13 +1,14 @@
 package vn.clinicmanagement.desktop.modules.print.inventory.tutruc;
 
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.application.cabinet.handler.TuTrucVatTuHandler;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.modules.cabinet.*;
 import vn.clinicmanagement.desktop.modules.cabinet.components.TuTrucThanhCongCu;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.Bang;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.Kho;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.Phieu;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection;
-import vn.clinicmanagement.application.cabinet.TuTrucConnection.*;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository.Bang;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.Kho;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.Phieu;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository;
+import vn.clinicmanagement.application.cabinet.interfaces.ITuTrucRepository.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
@@ -61,7 +62,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     private final String maPhieuThanhVien;
     private final String vanBanDaTaoThoiGian;
     private final boolean pheDuyetCheDo;
-    private final TuTrucConnection duLieuThanhVien;
+    private final ITuTrucRepository duLieuThanhVien;
     private final Phieu phieuThanhVien;
     private final Runnable daLamMoi;
     private ChuyenKho chuyenThanhVien;
@@ -94,7 +95,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     final JTable tblInKhoPhieuNhapBuCo;
 
     public PhieuNhapBuCoSoTuTrucInHopThoai(
-            Window owner,TuTrucConnection data,Kho retailCabinet,Phieu ticket,Bang details,Runnable refreshed) {
+            Window owner,ITuTrucRepository data,Kho retailCabinet,Phieu ticket,Bang details,Runnable refreshed) {
         this(owner,
                 data,
                 retailCabinet,
@@ -108,7 +109,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     }
 
     private PhieuNhapBuCoSoTuTrucInHopThoai(
-            Window owner,TuTrucConnection data,Kho retailCabinet,String wholesaleName,String ticketCode,
+            Window owner,ITuTrucRepository data,Kho retailCabinet,String wholesaleName,String ticketCode,
             String createdTimeText,String initialStatus,boolean approvalMode,Phieu ticket,Runnable refreshed) {
         super(owner, "In — " + TIEU_DE, ModalityType.MODELESS);
         this.banLeTuTruc = retailCabinet;
@@ -219,10 +220,10 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
         JPopupMenu pumInKhoPhieuNhapBuCoHeThong = new JPopupMenu();
         JMenuItem mniInKhoPhieuNhapBuCoInPhieuNhapBu = new JMenuItem("In phiếu nhập bù");
         mniInKhoPhieuNhapBuCoInPhieuNhapBu.setFont(UngDungPhongChu.THAN);
-        mniInKhoPhieuNhapBuCoInPhieuNhapBu.addActionListener(e -> inPhieuNhapBuTuTruc());
+        mniInKhoPhieuNhapBuCoInPhieuNhapBu.addActionListener(e -> printPhieuNhapBuTuTruc());
         JMenuItem mniInKhoPhieuNhapBuCoXuatPDF2 = new JMenuItem("Xuất PDF");
         mniInKhoPhieuNhapBuCoXuatPDF2.setFont(UngDungPhongChu.THAN);
-        mniInKhoPhieuNhapBuCoXuatPDF2.addActionListener(e -> xuatPdfPhieuNhapBuTuTruc());
+        mniInKhoPhieuNhapBuCoXuatPDF2.addActionListener(e -> issuePdfPhieuNhapBuTuTruc());
         JMenuItem mniInKhoPhieuNhapBuCoDong = new JMenuItem("Đóng");
         mniInKhoPhieuNhapBuCoDong.setFont(UngDungPhongChu.THAN);
         mniInKhoPhieuNhapBuCoDong.addActionListener(e -> dispose());
@@ -236,10 +237,10 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
         JPopupMenu pumInKhoPhieuNhapBuCoIn = new JPopupMenu();
         JMenuItem mniInKhoPhieuNhapBuCoInPhieu = new JMenuItem("In phiếu");
         mniInKhoPhieuNhapBuCoInPhieu.setFont(UngDungPhongChu.THAN);
-        mniInKhoPhieuNhapBuCoInPhieu.addActionListener(e -> inPhieuNhapBuTuTruc());
+        mniInKhoPhieuNhapBuCoInPhieu.addActionListener(e -> printPhieuNhapBuTuTruc());
         JMenuItem mniInKhoPhieuNhapBuCoXuatPDF = new JMenuItem("Xuất PDF");
         mniInKhoPhieuNhapBuCoXuatPDF.setFont(UngDungPhongChu.THAN);
-        mniInKhoPhieuNhapBuCoXuatPDF.addActionListener(e -> xuatPdfPhieuNhapBuTuTruc());
+        mniInKhoPhieuNhapBuCoXuatPDF.addActionListener(e -> issuePdfPhieuNhapBuTuTruc());
         pumInKhoPhieuNhapBuCoIn.add(mniInKhoPhieuNhapBuCoInPhieu);
         pumInKhoPhieuNhapBuCoIn.add(mniInKhoPhieuNhapBuCoXuatPDF);
         btnInKhoPhieuNhapBuCoIn.addActionListener(e -> pumInKhoPhieuNhapBuCoIn.show(btnInKhoPhieuNhapBuCoIn, 0, btnInKhoPhieuNhapBuCoIn.getHeight()));
@@ -437,25 +438,25 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
         pnlInKhoPhieuNhapBuCoPhaiNut.removeAll();
         if (duLieuThanhVien != null && chuyenThanhVien != null) {
             JButton btnInKhoPhieuNhapBuCoInPhieu = borderedFooterBtn("In Phiếu", printerIcon());
-            btnInKhoPhieuNhapBuCoInPhieu.addActionListener(e -> inPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoInPhieu);
+            btnInKhoPhieuNhapBuCoInPhieu.addActionListener(e -> printPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoInPhieu);
             if(Set.of("REQUESTED","PARTIALLY_APPROVED").contains(chuyenThanhVien.trangThai())){
-                JButton btnInKhoPhieuNhapBuCoDuyet=footerActionBtn("Duyệt",arrowCircleIcon());btnInKhoPhieuNhapBuCoDuyet.addActionListener(e->duyetTatCaPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoDuyet);
-                JButton btnInKhoPhieuNhapBuCoDuyetDongChon=footerActionBtn("Duyệt dòng chọn",arrowCircleIcon());btnInKhoPhieuNhapBuCoDuyetDongChon.addActionListener(e->duyetDongPhieuNhapBuTuTrucDangChon());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoDuyetDongChon);
-                JButton btnInKhoPhieuNhapBuCoHuyYeuCau3=footerActionBtn("Hủy Yêu Cầu",redCrossIcon());btnInKhoPhieuNhapBuCoHuyYeuCau3.addActionListener(e->huyPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoHuyYeuCau3);
+                JButton btnInKhoPhieuNhapBuCoDuyet=footerActionBtn("Duyệt",arrowCircleIcon());btnInKhoPhieuNhapBuCoDuyet.addActionListener(e->approveTatCaPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoDuyet);
+                JButton btnInKhoPhieuNhapBuCoDuyetDongChon=footerActionBtn("Duyệt dòng chọn",arrowCircleIcon());btnInKhoPhieuNhapBuCoDuyetDongChon.addActionListener(e->approveDongPhieuNhapBuTuTrucDangChon());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoDuyetDongChon);
+                JButton btnInKhoPhieuNhapBuCoHuyYeuCau3=footerActionBtn("Hủy Yêu Cầu",redCrossIcon());btnInKhoPhieuNhapBuCoHuyYeuCau3.addActionListener(e->cancelPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoHuyYeuCau3);
             }else if(Set.of("APPROVED","PARTIALLY_ISSUED").contains(chuyenThanhVien.trangThai())){
-                JButton btnInKhoPhieuNhapBuCoXuatKho=footerActionBtn("Xuất Kho (FEFO)",pinkCheckIcon());btnInKhoPhieuNhapBuCoXuatKho.addActionListener(e->xuatKhoTheoPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoXuatKho);
-                if("APPROVED".equals(chuyenThanhVien.trangThai())){JButton btnInKhoPhieuNhapBuCoHuyYeuCau=footerActionBtn("Hủy Yêu Cầu",redCrossIcon());btnInKhoPhieuNhapBuCoHuyYeuCau.addActionListener(e->huyPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoHuyYeuCau);}
+                JButton btnInKhoPhieuNhapBuCoXuatKho=footerActionBtn("Xuất Kho (FEFO)",pinkCheckIcon());btnInKhoPhieuNhapBuCoXuatKho.addActionListener(e->issueKhoTheoPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoXuatKho);
+                if("APPROVED".equals(chuyenThanhVien.trangThai())){JButton btnInKhoPhieuNhapBuCoHuyYeuCau=footerActionBtn("Hủy Yêu Cầu",redCrossIcon());btnInKhoPhieuNhapBuCoHuyYeuCau.addActionListener(e->cancelPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoHuyYeuCau);}
             }
             if(Set.of("ISSUED","PARTIALLY_ISSUED","PARTIALLY_RECEIVED").contains(chuyenThanhVien.trangThai())
                     &&chuyenThanhVien.cacLo().stream().anyMatch(l->l.daXuat().compareTo(l.daNhan())>0)){
-                JButton btnInKhoPhieuNhapBuCoNhanVaoTu=footerActionBtn("Nhận vào tủ",pinkCheckIcon());btnInKhoPhieuNhapBuCoNhanVaoTu.addActionListener(e->nhanHangConLaiTheoPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoNhanVaoTu);
+                JButton btnInKhoPhieuNhapBuCoNhanVaoTu=footerActionBtn("Nhận vào tủ",pinkCheckIcon());btnInKhoPhieuNhapBuCoNhanVaoTu.addActionListener(e->receiveHangConLaiTheoPhieuNhapBuTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoNhanVaoTu);
             }
             if("RECEIVED".equals(chuyenThanhVien.trangThai())){
                 JButton btnInKhoPhieuNhapBuCoDaoPhieu=footerActionBtn("Đảo phiếu",redCrossIcon());btnInKhoPhieuNhapBuCoDaoPhieu.addActionListener(e->hoanTacChuyenKhoTuTruc());pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoDaoPhieu);
             }
         } else if (!pheDuyetCheDo) {
             JButton btnInKhoPhieuNhapBuCoHuyYeuCau2 = footerActionBtn("Hủy Yêu Cầu", refreshIcon(18));
-            btnInKhoPhieuNhapBuCoHuyYeuCau2.addActionListener(e -> huyPhieuNhapBuTuTruc());
+            btnInKhoPhieuNhapBuCoHuyYeuCau2.addActionListener(e -> cancelPhieuNhapBuTuTruc());
             pnlInKhoPhieuNhapBuCoPhaiNut.add(btnInKhoPhieuNhapBuCoHuyYeuCau2);
         }
         pnlInKhoPhieuNhapBuCoPhaiNut.revalidate();
@@ -506,33 +507,33 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     }
 
     // Hủy request
-    private void huyPhieuNhapBuTuTruc() {
+    private void cancelPhieuNhapBuTuTruc() {
         if(chuyenThanhVien==null)return;
         int xacNhan=JOptionPane.showConfirmDialog(this,"Hủy yêu cầu chưa xuất " + maPhieuThanhVien + "?","Hủy Yêu Cầu",JOptionPane.YES_NO_OPTION);
-        if(xacNhan==JOptionPane.YES_OPTION)guiYeuCauChuyenKhoTuTruc(()->duLieuThanhVien.huyPhieuNhapBuTuTruc(command("Hủy yêu cầu")));
+        if(xacNhan==JOptionPane.YES_OPTION)sendYeuCauChuyenKhoTuTruc(()->new TuTrucVatTuHandler(duLieuThanhVien).cancelPhieuNhapBuTuTruc(command("Hủy yêu cầu")));
     }
 
     // Duyệt tất cả
-    private void duyetTatCaPhieuNhapBuTuTruc() {
+    private void approveTatCaPhieuNhapBuTuTruc() {
         if(chuyenThanhVien==null)return;
         var cacDongChiTiet=chuyenThanhVien.cacDong().stream().map(l->new CapDuyet(l.id(),l.duocYeuCau())).toList();
-        guiYeuCauChuyenKhoTuTruc(()->duLieuThanhVien.duyetPhieuNhapBuTuTruc(new LenhDuyet(command("Duyệt phiếu"),cacDongChiTiet)));
+        sendYeuCauChuyenKhoTuTruc(()->new TuTrucVatTuHandler(duLieuThanhVien).approvePhieuNhapBuTuTruc(new LenhDuyet(command("Duyệt phiếu"),cacDongChiTiet)));
     }
     // Duyệt đang chọn dòng
-    private void duyetDongPhieuNhapBuTuTrucDangChon(){
+    private void approveDongPhieuNhapBuTuTrucDangChon(){
         int dong=tblInKhoPhieuNhapBuCo.getSelectedRow();if(chuyenThanhVien==null||dong<0||dong>=daHienThi.size()){
             JOptionPane.showMessageDialog(this,"Chọn dòng vật tư cần duyệt.","Duyệt dòng",JOptionPane.INFORMATION_MESSAGE);return;}
         DongPhieuNhapBu daHien=daHienThi.get(dong);int chiSo=daHien.stt()-1;if(chiSo<0||chiSo>=chuyenThanhVien.cacDong().size())return;
         var dongChiTiet=chuyenThanhVien.cacDong().get(chiSo);String giaTri=JOptionPane.showInputDialog(this,"Số lượng duyệt (tối đa "+DINH_DANG_SO.format(dongChiTiet.duocYeuCau())+"):",DINH_DANG_SO.format(dongChiTiet.duocYeuCau().subtract(dongChiTiet.daDuyet())));
         if(giaTri==null)return;
         try{BigDecimal soLuong=new BigDecimal(giaTri.trim().replace(",",""));if(soLuong.signum()<0||soLuong.compareTo(dongChiTiet.duocYeuCau())>0)throw new NumberFormatException();
-            guiYeuCauChuyenKhoTuTruc(()->duLieuThanhVien.duyetPhieuNhapBuTuTruc(new LenhDuyet(command("Duyệt một phần"),List.of(new CapDuyet(dongChiTiet.id(),soLuong)))));
+            sendYeuCauChuyenKhoTuTruc(()->new TuTrucVatTuHandler(duLieuThanhVien).approvePhieuNhapBuTuTruc(new LenhDuyet(command("Duyệt một phần"),List.of(new CapDuyet(dongChiTiet.id(),soLuong)))));
         }catch(NumberFormatException ex){JOptionPane.showMessageDialog(this,"Số lượng duyệt không hợp lệ.","Duyệt dòng",JOptionPane.ERROR_MESSAGE);}
     }
 
     // Xuất tồn kho
-    private void xuatKhoTheoPhieuNhapBuTuTruc() {
-        guiYeuCauChuyenKhoTuTruc(()->duLieuThanhVien.xuatKhoTheoPhieuNhapBuTuTruc(new LenhXuat(command("Xuất kho FEFO"),List.of())));
+    private void issueKhoTheoPhieuNhapBuTuTruc() {
+        sendYeuCauChuyenKhoTuTruc(()->new TuTrucVatTuHandler(duLieuThanhVien).issueKhoTheoPhieuNhapBuTuTruc(new LenhXuat(command("Xuất kho FEFO"),List.of())));
     }
 
     // Xử lý lệnh xử lý
@@ -546,7 +547,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
         var nguCanh=KhamBenhPhienNguCanh.current();
         if(nguCanh==null||phieuThanhVien==null||!"Nhập bù".equalsIgnoreCase(phieuThanhVien.loai()))return;
         int theHe=++chuyenTaiTheHe;
-        TuTrucVatTuManHinh.async(()->duLieuThanhVien.layThongTinPhieuChuyenKhoTuTruc(nguCanh,banLeTuTruc.id(),phieuThanhVien.id()),value->{
+        TuTrucVatTuManHinh.async(()->new TuTrucVatTuHandler(duLieuThanhVien).getThongTinPhieuChuyenKhoTuTruc(nguCanh,banLeTuTruc.id(),phieuThanhVien.id()),value->{
             if(theHe!=chuyenTaiTheHe||!TuTrucVatTuManHinh.current(nguCanh.idPhien().toString()))return;
             chuyenThanhVien=value;cacDongChiTietTatCa.clear();int stt=1;
             for(var dongChiTiet:value.cacDong()){
@@ -559,7 +560,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     // Xử lý trạng thái nội dung chữ
     private static String statusText(String value){return switch(value){case "REQUESTED"->"Chờ duyệt";case "PARTIALLY_APPROVED"->"Duyệt một phần";case "APPROVED"->"Đã duyệt";case "PARTIALLY_ISSUED"->"Xuất một phần";case "ISSUED"->"Đã xuất kho";case "PARTIALLY_RECEIVED"->"Nhận một phần";case "RECEIVED"->"Đã nhập tủ";case "CANCELLED"->"Đã hủy";case "REVERSED"->"Đã đảo";default->value;};}
     // Tiếp nhận outstanding
-    private void nhanHangConLaiTheoPhieuNhapBuTuTruc(){
+    private void receiveHangConLaiTheoPhieuNhapBuTuTruc(){
         if(chuyenThanhVien==null)return;
         var cacPhanBo=new ArrayList<PhanBoNhan>();
         for(var lo2:chuyenThanhVien.cacLo()){
@@ -572,17 +573,17 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
             }catch(NumberFormatException ex){JOptionPane.showMessageDialog(this,"Số lượng nhận không hợp lệ.","Nhận vật tư",JOptionPane.ERROR_MESSAGE);return;}
         }
         if(cacPhanBo.isEmpty())return;
-        guiYeuCauChuyenKhoTuTruc(()->duLieuThanhVien.xacNhanNhanVatTuTuTruc(new LenhNhan(command("Xác nhận số lượng nhận thực tế"),cacPhanBo)));
+        sendYeuCauChuyenKhoTuTruc(()->new TuTrucVatTuHandler(duLieuThanhVien).confirmNhanVatTuTuTruc(new LenhNhan(command("Xác nhận số lượng nhận thực tế"),cacPhanBo)));
     }
     // Xử lý reverse chuyển phòng khám
     private void hoanTacChuyenKhoTuTruc(){
         if(chuyenThanhVien==null)return;
         String lyDo=JOptionPane.showInputDialog(this,"Lý do đảo phiếu (bắt buộc):","Đảo phiếu",JOptionPane.WARNING_MESSAGE);
         if(lyDo==null||lyDo.isBlank())return;
-        guiYeuCauChuyenKhoTuTruc(()->duLieuThanhVien.daoPhieuNhapBuTuTruc(command(lyDo.trim())));
+        sendYeuCauChuyenKhoTuTruc(()->new TuTrucVatTuHandler(duLieuThanhVien).reversePhieuNhapBuTuTruc(command(lyDo.trim())));
     }
     // Gửi chuyển phòng khám
-    private void guiYeuCauChuyenKhoTuTruc(java.util.function.Supplier<vn.clinicmanagement.application.common.KetQua<ChuyenKho>> operation){
+    private void sendYeuCauChuyenKhoTuTruc(java.util.function.Supplier<vn.clinicmanagement.application.common.KetQua<ChuyenKho>> operation){
         var nguCanh=KhamBenhPhienNguCanh.current();if(dangBanThanhVien||duLieuThanhVien==null||nguCanh==null)return;
         String phien=nguCanh.idPhien().toString();dangBanThanhVien=true;setTransferButtonsEnabled(false);
         TuTrucVatTuManHinh.async(operation,result->{dangBanThanhVien=false;if(!TuTrucVatTuManHinh.current(phien))return;setTransferButtonsEnabled(true);
@@ -618,7 +619,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     }
 
     // Xử lý doc biểu tượng
-    private static Icon docIcon() {
+    private static Icon readIcon() {
         return new Icon() {
             @Override public int getIconWidth() { return 16; }
             @Override public int getIconHeight() { return 16; }
@@ -692,7 +693,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     }
 
     // In phiếu
-    private void inPhieuNhapBuTuTruc() {
+    private void printPhieuNhapBuTuTruc() {
         try {
             tblInKhoPhieuNhapBuCo.print(JTable.PrintMode.FIT_WIDTH);
         } catch (Exception ex) {
@@ -701,8 +702,8 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     }
 
     // Xử lý tool nút
-    private void xuatPdfPhieuNhapBuTuTruc() {
-        PhieuInKhungHoTro.exportTableAsPdf(this, tblInKhoPhieuNhapBuCo,
+    private void issuePdfPhieuNhapBuTuTruc() {
+        PhieuInUi.exportTableAsPdf(this, tblInKhoPhieuNhapBuCo,
                 "Phiếu nhập bù tủ trực", "PhieuNhapBuTuTruc");
     }
 

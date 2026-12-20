@@ -1,12 +1,15 @@
 package vn.clinicmanagement.application.reports.get;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.QueryHandler;
-import vn.clinicmanagement.application.reports.ports.IKhoBaoCaoDuLieuNguon;
+import vn.clinicmanagement.application.common.interfaces.IQueryHandler;
+import vn.clinicmanagement.application.reports.interfaces.IThongKeBaoCaoKhoRepository;
 import vn.clinicmanagement.application.reports.dto.KhoBaoCaoDTO;
 import vn.clinicmanagement.application.reports.dto.KhoBaoCaoMatHangDTO;
 import vn.clinicmanagement.domain.inventory.MatHang;
@@ -28,23 +31,22 @@ import java.util.Set;
  * Xử lý truy vấn báo cáo xuất nhập tồn kho dược & cảnh báo hết hạn (RPT-01).
  * Thẩm quyền yêu cầu: ADMIN, DIRECTOR, PHARMACIST.
  */
-public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery, KhoBaoCaoDTO> {
+public final class GetKhoBaoCaoHandler extends BoXuLyCoPhanQuyen implements IQueryHandler<GetKhoBaoCaoQuery, KhoBaoCaoDTO> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "DIRECTOR", "PHARMACIST");
 
-    private final IKhoBaoCaoDuLieuNguon duLieuNguon;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IThongKeBaoCaoKhoRepository duLieuNguon;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
 
-    public GetKhoBaoCaoHandler(IKhoBaoCaoDuLieuNguon dataSource, KiemToanWriteConnection auditWritePort) {
+    public GetKhoBaoCaoHandler(IThongKeBaoCaoKhoRepository dataSource, IKiemToanWriteRepository auditWritePort) {
         this.duLieuNguon = Objects.requireNonNull(dataSource, "dataSource");
         this.congGhiKiemToanThanhVien = auditWritePort;
     }
 
-    public GetKhoBaoCaoHandler(IKhoBaoCaoDuLieuNguon dataSource) {
+    public GetKhoBaoCaoHandler(IThongKeBaoCaoKhoRepository dataSource) {
         this(dataSource, null);
     }
 
-    public GetKhoBaoCaoHandler(IKhoRepository khoRepository, KiemToanWriteConnection auditWritePort) {
+    public GetKhoBaoCaoHandler(IKhoRepository khoRepository, IKiemToanWriteRepository auditWritePort) {
         this(fromRepository(khoRepository), auditWritePort);
     }
 
@@ -52,24 +54,24 @@ public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery
         this(fromRepository(khoRepository), null);
     }
 
-    public GetKhoBaoCaoHandler(IKhoRepository khoRepository, IKhoBaoCaoDuLieuNguon dataSource) {
+    public GetKhoBaoCaoHandler(IKhoRepository khoRepository, IThongKeBaoCaoKhoRepository dataSource) {
         this(dataSource != null ? dataSource : fromRepository(khoRepository), null);
     }
 
-    public GetKhoBaoCaoHandler(IKhoRepository khoRepository, IKhoBaoCaoDuLieuNguon dataSource, KiemToanWriteConnection auditWritePort) {
+    public GetKhoBaoCaoHandler(IKhoRepository khoRepository, IThongKeBaoCaoKhoRepository dataSource, IKiemToanWriteRepository auditWritePort) {
         this(dataSource != null ? dataSource : fromRepository(khoRepository), auditWritePort);
     }
 
-    private static IKhoBaoCaoDuLieuNguon fromRepository(IKhoRepository khoRepository) {
+    private static IThongKeBaoCaoKhoRepository fromRepository(IKhoRepository khoRepository) {
         Objects.requireNonNull(khoRepository, "khoRepository");
-        return new IKhoBaoCaoDuLieuNguon() {
+        return new IThongKeBaoCaoKhoRepository() {
             @Override
-            public List<TonKho> layLoTonKhoBaoCao(Integer warehouseId) {
+            public List<TonKho> getLoTonKhoBaoCao(Integer warehouseId) {
                 if (warehouseId != null && warehouseId > 0) {
-                    List<TonKho> danhSach = khoRepository.getBatchesByKho(warehouseId);
+                    List<TonKho> danhSach = khoRepository.getDanhSachLoTheoKho(warehouseId);
                     return danhSach != null ? danhSach : List.of();
                 }
-                List<MatHang> cacPhanTuTatCa = khoRepository.searchItems(null, true);
+                List<MatHang> cacPhanTuTatCa = khoRepository.findMatHang(null, true);
                 if (cacPhanTuTatCa == null) return List.of();
                 List<TonKho> ketQua = new ArrayList<>();
                 for (MatHang matHang : cacPhanTuTatCa) {
@@ -77,18 +79,18 @@ public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery
                 }
                 if (ketQua.isEmpty()) {
                     for (int k = 1; k <= 5; k++) {
-                        List<TonKho> b = khoRepository.getBatchesByKho(k);
+                        List<TonKho> b = khoRepository.getDanhSachLoTheoKho(k);
                         if (b != null) ketQua.addAll(b);
                     }
                 }
                 return ketQua;
             }
 
-            @Override public MatHang layMatHangTheoMa(int itemId) { return khoRepository.getItemById(itemId).orElse(null); }
+            @Override public MatHang getMatHangTheoMa(int itemId) { return khoRepository.findMatHangTheoId(itemId).orElse(null); }
 
             @Override
-            public List<MatHang> layDanhSachMatHangBaoCao() {
-                List<MatHang> cacPhanTu = khoRepository.searchItems(null, true);
+            public List<MatHang> getDanhSachMatHangBaoCao() {
+                List<MatHang> cacPhanTu = khoRepository.findMatHang(null, true);
                 return cacPhanTu != null ? cacPhanTu : List.of();
             }
         };
@@ -100,8 +102,10 @@ public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery
             return KetQua.failure("QUERY_INVALID", "Truy vấn báo cáo tồn kho dược phẩm không được để trống.");
         }
 
-        if (!BaoCaoTruyVanHoTro.vaiTroDuocPhepThucHien(query.getEffectiveRole(), DUOC_PHEP_CAC_VAI_TRO)) {
-            BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
+        var nguCanh = query.getAuthorizationContext();
+        var scope = phamViDuLieu(nguCanh, "BAO_CAO", HanhDongQuyen.XEM_BAO_CAO_KHO);
+        if (scope.isEmpty()) {
+            TinhToanVaKiemToanBaoCao.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                     KiemToanTaiNguyenLoai.ITEM, 1, KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHZ_DENIED",
                     "Chỉ Quản trị viên (ADMIN), Giám đốc (DIRECTOR) hoặc Dược sĩ (PHARMACIST) mới có quyền truy cập báo cáo kho dược phẩm.");
@@ -112,8 +116,9 @@ public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery
 
         List<TonKho> batches;
         try {
-            var nguCanh = query.getAuthorizationContext();
-            batches = duLieuNguon.layLoTonKhoBaoCao(query.getWarehouseId(), nguCanh != null ? nguCanh.idCoSo() : null);
+            batches = scope.get() == vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHO_DUOC_GIAO
+                    ? duLieuNguon.getLoTonKhoDuocGiao(query.getWarehouseId(), nguCanh.idCoSo(), nguCanh.idKhoa(), nguCanh.idNhanVien())
+                    : duLieuNguon.getLoTonKhoBaoCao(query.getWarehouseId(), nguCanh.idCoSo());
             if (batches == null) batches = List.of();
         } catch (Exception ex) {
             return KetQua.failure("DATA_FETCH_FAILED", "Không thể lấy dữ liệu tồn kho: " + ex.getMessage());
@@ -141,7 +146,7 @@ public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery
             int maMatHang = tk.getMaItem();
             duyNhatPhanTuCacMa.add(maMatHang);
 
-            MatHang matHang = anhXaPhanTu.computeIfAbsent(maMatHang, duLieuNguon::layMatHangTheoMa);
+            MatHang matHang = anhXaPhanTu.computeIfAbsent(maMatHang, duLieuNguon::getMatHangTheoMa);
             String maPhanTu = (matHang != null && matHang.getMaItem() != null) ? matHang.getMaItem() : "ITM-" + maMatHang;
             String tenMatHang = (matHang != null && matHang.getTenItem() != null) ? matHang.getTenItem() : "Dược phẩm #" + maMatHang;
             String donVi = (matHang != null && matHang.getDonViCoBan() != null && !matHang.getDonViCoBan().isBlank()) ? matHang.getDonViCoBan() : "Đơn vị";
@@ -158,13 +163,13 @@ public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery
             LocalDate exp = tk.getHanSuDung();
             var loThongTin = tk.getThongTinLoHang();
             Long soNgayToHanDung = exp != null ? ChronoUnit.DAYS.between(tinhDenNgay, exp) : null;
-            boolean isExpired = loThongTin.daHetHanTai(tinhDenNgay);
+            boolean isExpired = loThongTin.isDaHetHanTai(tinhDenNgay);
             boolean laGanHanDung = loThongTin.sapHetHanTrongSoNgay(tinhDenNgay, soNgayCanhBao);
             if (isExpired) soLuongHetHan++;
             else if (laGanHanDung) soLuongGanHanDung++;
 
             BigDecimal tongPhanTuSoLuong = phanTuTongCacSoLuong.getOrDefault(maMatHang, BigDecimal.ZERO);
-            boolean laThapTonKho = matHang != null && matHang.getNguongTonKho().laDuoiNguongToiThieu(tongPhanTuSoLuong);
+            boolean laThapTonKho = matHang != null && matHang.getNguongTonKho().isDuoiNguongToiThieu(tongPhanTuSoLuong);
             if (laThapTonKho) thapMatHangCacMa.add(maMatHang);
 
             String trangThai = isExpired ? "HẾT HẠN" : (laGanHanDung ? "CẬN HẠN" : "BÌNH THƯỜNG");
@@ -189,7 +194,7 @@ public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery
                 giaTriTongTonKho, giaTriTongBanLe, soLuongHetHan, soLuongGanHanDung,
                 thapMatHangCacMa.size(), cacPhanTu, hanDungCacCanhBao, thapTonKhoCacCanhBao);
 
-        BaoCaoTruyVanHoTro.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
+        TinhToanVaKiemToanBaoCao.logAudit(congGhiKiemToanThanhVien, query.getAuditActorContext(),
                 KiemToanTaiNguyenLoai.ITEM, 1, KiemToanKetQua.SUCCESS, null);
         return KetQua.success(dto);
     }
@@ -197,7 +202,7 @@ public final class GetKhoBaoCaoHandler implements QueryHandler<GetKhoBaoCaoQuery
     private Map<Integer, MatHang> loadItemMap() {
         Map<Integer, MatHang> anhXaPhanTu = new HashMap<>();
         try {
-            List<MatHang> cacPhanTuTatCa = duLieuNguon.layDanhSachMatHangBaoCao();
+            List<MatHang> cacPhanTuTatCa = duLieuNguon.getDanhSachMatHangBaoCao();
             if (cacPhanTuTatCa != null) {
                 for (MatHang it : cacPhanTuTatCa) {
                     if (it != null && it.getId() != null) anhXaPhanTu.put(it.getId(), it);

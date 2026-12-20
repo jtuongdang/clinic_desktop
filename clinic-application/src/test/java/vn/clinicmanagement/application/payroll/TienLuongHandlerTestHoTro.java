@@ -1,8 +1,10 @@
 package vn.clinicmanagement.application.payroll;
 
-import vn.clinicmanagement.application.payroll.audit.TienLuongKiemToanWriteConnection;
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
+import vn.clinicmanagement.application.payroll.interfaces.IGhiKiemToanKhoaKyLuong;
 import vn.clinicmanagement.application.payroll.audit.TienLuongKyDaKhoaKiemToan;
-import vn.clinicmanagement.application.payroll.ports.TienLuongRepository;
+import vn.clinicmanagement.domain.payroll.repository.ITienLuongRepository;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -30,54 +32,54 @@ final class TienLuongHandlerTestHoTro {
     }
 
     static PhanQuyenNguCanh authorization(String roleCode) {
-        return new PhanQuyenNguCanh(10, 2, roleCode, 1, 3, UUID.randomUUID());
+        return PhanQuyenTestFixture.nguCanh(10, 2, roleCode, 1, 3, UUID.randomUUID());
     }
 
     static KiemToanTacNhanNguCanh actor(String roleCode) {
         return new KiemToanTacNhanNguCanh(10, 2, roleCode, 1, 3, "PAYROLL-TEST", UUID.randomUUID());
     }
 
-    static final class InMemoryPayrollRepository implements TienLuongRepository {
+    static final class InMemoryPayrollRepository implements ITienLuongRepository {
         final Map<Integer, KyLuong> cacKyThanhVien = new HashMap<>();
         final List<BangLuong> cacBangLuongThanhVien = new ArrayList<>();
         private int bangLuongIdTrinhTu = 1;
 
         @Override
-        public Optional<KyLuong> findPeriodById(int periodId) {
+        public Optional<KyLuong> getKyLuongTheoMa(int periodId) {
             return Optional.ofNullable(cacKyThanhVien.get(periodId));
         }
 
         @Override
-        public Optional<KyLuong> findPeriodByMonthAndYear(int month, int year) {
+        public Optional<KyLuong> getKyLuongTheoThangNam(int month, int year) {
             return cacKyThanhVien.values().stream()
                     .filter(period -> period.getThang() == month && period.getNam() == year)
                     .findFirst();
         }
 
         @Override
-        public KyLuong savePeriod(KyLuong period) {
+        public KyLuong saveKyLuong(KyLuong period) {
             cacKyThanhVien.put(period.getId(), period);
             return period;
         }
 
         @Override
-        public BangLuong savePayroll(BangLuong payroll) {
+        public BangLuong saveBangLuong(BangLuong payroll) {
             payroll.setId(bangLuongIdTrinhTu++);
             cacBangLuongThanhVien.add(payroll);
             return payroll;
         }
 
         @Override
-        public List<BangLuong> findPayrollByPeriodId(int periodId) {
+        public List<BangLuong> getBangLuongTheoMaKyLuong(int periodId) {
             return cacBangLuongThanhVien.stream().filter(payroll -> payroll.getMaKyLuong() == periodId).toList();
         }
     }
 
-    static final class RecordingPayrollAuditPort implements TienLuongKiemToanWriteConnection {
+    static final class RecordingPayrollAuditPort implements IGhiKiemToanKhoaKyLuong {
         final List<TienLuongKyDaKhoaKiemToan> cacBanGhiThanhVien = new ArrayList<>();
 
         @Override
-        public void appendIndependently(TienLuongKyDaKhoaKiemToan entry) {
+        public void recordNhatKyKhoaKyLuongDocLap(TienLuongKyDaKhoaKiemToan entry) {
             cacBanGhiThanhVien.add(entry);
         }
     }

@@ -140,11 +140,11 @@ public class KhamBenhThuocThe extends JPanel {
     public void setVisitContext(int visitId, int doctorId) {
         this.hienTaiMaLuotKham = visitId;
         this.hienTaiMaBacSi = doctorId;
-        taiKhamBenhThuocTheoLuotKham(visitId);
+        loadKhamBenhThuocTheoLuotKham(visitId);
     }
 
     // Tải danh sách đơn thuốc cho lượt khám
-    public void taiKhamBenhThuocTheoLuotKham(int visitId) {
+    public void loadKhamBenhThuocTheoLuotKham(int visitId) {
         long seq = taiTrinhTu.incrementAndGet();
         applyLoadedPrescriptions(List.of());
         if (cacDichVuThanhVien == null || cacDichVuThanhVien.getPrescriptionByVisit() == null || visitId <= 0) {
@@ -559,7 +559,7 @@ public class KhamBenhThuocThe extends JPanel {
         });
 
         btnKhamBenhThuocDonThuoc3.addActionListener(e -> {
-            moKhamBenhThuocHopThoaiInDon();
+            openKhamBenhThuocHopThoaiInDon();
         });
 
         lichSuBoBaoVe.protect(btnKhamBenhThuocHuyGuiDonThuoc);
@@ -604,7 +604,7 @@ public class KhamBenhThuocThe extends JPanel {
                             try {
                                 KetQua<CancelDonThuocBienNhan> res = get();
                                 if (res != null && res.isSuccess()) {
-                                    taiKhamBenhThuocTheoLuotKham(hienTaiMaLuotKham);
+                                    loadKhamBenhThuocTheoLuotKham(hienTaiMaLuotKham);
                                     if (batCacDonThuocDaDoiHamGoiLai != null) {
                                         batCacDonThuocDaDoiHamGoiLai.run();
                                     }
@@ -779,7 +779,7 @@ public class KhamBenhThuocThe extends JPanel {
     }
 
     // Mở đơn thuốc in hộp thoại
-    public void moKhamBenhThuocHopThoaiInDon() {
+    public void openKhamBenhThuocHopThoaiInDon() {
         if (daChonDonThuoc == null) {
             JOptionPane.showMessageDialog(this,
                     "Chưa có đơn thuốc nào để xem / in.",

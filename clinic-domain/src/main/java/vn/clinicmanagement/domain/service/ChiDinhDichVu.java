@@ -69,7 +69,7 @@ public class ChiDinhDichVu extends BaseEntity<Integer> implements IAggregateRoot
         return new KetQuaCanLamSang(ketQua, ketLuan, danhSachHinhAnhUrl);
     }
 
-    public void capNhatKetQuaCanLamSang(KetQuaCanLamSang kq) {
+    public void updateKetQuaCanLamSang(KetQuaCanLamSang kq) {
         KetQuaCanLamSang hopLe = kq != null ? kq : KetQuaCanLamSang.RONG;
         this.ketQua = hopLe.ketQua();
         this.ketLuan = hopLe.ketLuan();
@@ -82,11 +82,11 @@ public class ChiDinhDichVu extends BaseEntity<Integer> implements IAggregateRoot
         return new Tien(qty.multiply(gia));
     }
 
-    public boolean coTheHuy() {
+    public boolean hasTheHuy() {
         return trangThai == TrangThaiChiDinhDichVu.DA_CHI_DINH || trangThai == TrangThaiChiDinhDichVu.CHO_THUC_HIEN;
     }
 
-    public boolean daHoanThanh() {
+    public boolean isDaHoanThanh() {
         return trangThai != null && (trangThai.isResultReleased() || trangThai.isApproved());
     }
 

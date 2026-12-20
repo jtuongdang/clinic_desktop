@@ -19,10 +19,10 @@ class DangKyKhamNhapLieuTest {
     @Test void thieuHoTenNgaySinhVaNgayKhongTonTaiChiDungO() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var bangDieuKhien=validForm();
-            text(bangDieuKhien,"oNhapHoTen").setText(""); expect(bangDieuKhien,"họ và tên",text(bangDieuKhien,"oNhapHoTen"));
-            text(bangDieuKhien,"oNhapHoTen").setText("Nguyễn Văn An");
-            text(bangDieuKhien,"oNhapMonth").setText(""); expect(bangDieuKhien,"đủ ngày, tháng và năm",text(bangDieuKhien,"oNhapMonth"));
-            text(bangDieuKhien,"oNhapNgayThanhVien").setText("31");text(bangDieuKhien,"oNhapMonth").setText("02");expect(bangDieuKhien,"Ngày sinh không hợp lệ",text(bangDieuKhien,"oNhapNgayThanhVien"));
+            text(bangDieuKhien,"txtTiepDonDangKyKhamBenhHoTen").setText(""); expect(bangDieuKhien,"họ và tên",text(bangDieuKhien,"txtTiepDonDangKyKhamBenhHoTen"));
+            text(bangDieuKhien,"txtTiepDonDangKyKhamBenhHoTen").setText("Nguyễn Văn An");
+            text(bangDieuKhien,"txtTiepDonDangKyKhamBenhThang").setText(""); expect(bangDieuKhien,"đủ ngày, tháng và năm",text(bangDieuKhien,"txtTiepDonDangKyKhamBenhThang"));
+            text(bangDieuKhien,"txtTiepDonDangKyKhamBenhNgay").setText("31");text(bangDieuKhien,"txtTiepDonDangKyKhamBenhThang").setText("02");expect(bangDieuKhien,"Ngày sinh không hợp lệ",text(bangDieuKhien,"txtTiepDonDangKyKhamBenhNgay"));
         });
     }
     @Test void danhMucChuaTaiDangTaiTrongVaLuaChonSaiDeuChan() throws Exception {
@@ -38,19 +38,19 @@ class DangKyKhamNhapLieuTest {
     }
     @Test void loiDienThoaiNgayGiayToVaPhongKhamDuocChiRo() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            var bangDieuKhien=validForm();text(bangDieuKhien,"oNhapPhone").setText("123");
-            var loi=expect(bangDieuKhien,"Số điện thoại",text(bangDieuKhien,"oNhapPhone"));
+            var bangDieuKhien=validForm();text(bangDieuKhien,"txtTiepDonDangKyKhamBenhDienThoai").setText("123");
+            var loi=expect(bangDieuKhien,"Số điện thoại",text(bangDieuKhien,"txtTiepDonDangKyKhamBenhDienThoai"));
             loi.focusInput();assertEquals("error",loi.getInput().getClientProperty("JComponent.outline"));
-            text(bangDieuKhien,"oNhapPhone").setText("0912345678");assertNull(loi.getInput().getClientProperty("JComponent.outline"));
-            text(bangDieuKhien,"oNhapNgayCccd").setText("01");expect(bangDieuKhien,"Ngày cấp CMND/CCCD",text(bangDieuKhien,"oNhapThangCccd"));
-            text(bangDieuKhien,"oNhapNgayCccd").setText("");bangDieuKhien.setClinicRooms(List.of());
+            text(bangDieuKhien,"txtTiepDonDangKyKhamBenhDienThoai").setText("0912345678");assertNull(loi.getInput().getClientProperty("JComponent.outline"));
+            text(bangDieuKhien,"txtTiepDonDangKyKhamBenhNgayCCCD").setText("01");expect(bangDieuKhien,"Ngày cấp CMND/CCCD",text(bangDieuKhien,"txtTiepDonDangKyKhamBenhThangCCCD"));
+            text(bangDieuKhien,"txtTiepDonDangKyKhamBenhNgayCCCD").setText("");bangDieuKhien.setClinicRooms(List.of());
             var conThieu=assertThrows(DangKyKhamNhapLieuNgoaiLe.class,()->bangDieuKhien.toRegisterCommand(XAC_THUC,KIEM_TOAN));
             assertTrue(conThieu.getMessage().contains("danh sách phòng khám"));
         });
     }
     @Test void bhytThieuTheVaNgayHetHanChiToiOThucTeTrenManHinh() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            var bangDieuKhien=validForm();((JComboBox<?>)field(bangDieuKhien,"hopChonDoiTuong")).setSelectedItem("BHYT");
+            var bangDieuKhien=validForm();((JComboBox<?>)field(bangDieuKhien,"cmpTiepDonDangKyKhamBenhDoiTuong")).setSelectedItem("BHYT");
             JTextField[] so=(JTextField[])field(bangDieuKhien,"baoHiemSoCacTruongThanhVien");expect(bangDieuKhien,"số thẻ",so[0]);
             so[0].setText("AB123");
             var loi=assertThrows(DangKyKhamNhapLieuNgoaiLe.class,()->bangDieuKhien.toRegisterCommand(XAC_THUC,KIEM_TOAN));
@@ -64,7 +64,7 @@ class DangKyKhamNhapLieuTest {
     }
     private static DangKyKhamBenhBieuMau validForm() {
         var bangDieuKhien=new DangKyKhamBenhBieuMau();var phong=new PhongKham();phong.setId(7);phong.setTenPhong("PK 1");bangDieuKhien.setClinicRooms(List.of(phong));
-        bangDieuKhien.setClinicalServices(List.of(service()));text(bangDieuKhien,"oNhapHoTen").setText("Nguyễn Văn An");text(bangDieuKhien,"oNhapNgayThanhVien").setText("01");text(bangDieuKhien,"oNhapMonth").setText("01");text(bangDieuKhien,"oNhapYear").setText("1999");return bangDieuKhien;
+        bangDieuKhien.setClinicalServices(List.of(service()));text(bangDieuKhien,"txtTiepDonDangKyKhamBenhHoTen").setText("Nguyễn Văn An");text(bangDieuKhien,"txtTiepDonDangKyKhamBenhNgay").setText("01");text(bangDieuKhien,"txtTiepDonDangKyKhamBenhThang").setText("01");text(bangDieuKhien,"txtTiepDonDangKyKhamBenhNam").setText("1999");return bangDieuKhien;
     }
     private static DanhMucDichVu service(){var s=new DanhMucDichVu();s.setId(11);s.setTenDichVu("Khám kiểm thử");s.setLoaiDichVu(LoaiDichVu.KHAM);s.setHoatDong(true);return s;}
     private static JTextField text(Object panel,String name){return (JTextField)field(panel,name);}

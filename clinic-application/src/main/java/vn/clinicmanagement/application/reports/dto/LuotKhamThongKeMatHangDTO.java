@@ -79,7 +79,7 @@ public class LuotKhamThongKeMatHangDTO {
     public long waitingVisits() { return dangChoCacLuotKham; }
 
     public long getInProgressVisits() { return inTienDoCacLuotKham; }
-    public long inProgressVisits() { return inTienDoCacLuotKham; }
+    public long printProgressVisits() { return inTienDoCacLuotKham; }
 
     public long getCancelledVisits() { return daHuyCacLuotKham; }
     public long cancelledVisits() { return daHuyCacLuotKham; }

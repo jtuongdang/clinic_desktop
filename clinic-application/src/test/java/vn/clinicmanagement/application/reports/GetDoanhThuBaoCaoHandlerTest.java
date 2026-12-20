@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.reports;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoDTO;
 import vn.clinicmanagement.application.reports.dto.DoanhThuBaoCaoMatHangDTO;
 
@@ -38,7 +40,7 @@ class GetDoanhThuBaoCaoHandlerTest {
     void setUp() {
         hoaDonKhoLuuTruThanhVien = new BaoCaoTestHoTro.InMemoryInvoiceRepository();
         congKiemToanThanhVien = new BaoCaoTestHoTro.RecordingAuditWritePort();
-        boXuLyThanhVien = new GetDoanhThuBaoCaoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetDoanhThuBaoCaoHandler(hoaDonKhoLuuTruThanhVien, congKiemToanThanhVien));
     }
 
     @Test
@@ -47,7 +49,7 @@ class GetDoanhThuBaoCaoHandlerTest {
         String[] daCapQuyenCacVaiTro = {"ADMIN", "DIRECTOR", "ACCOUNTANT", "admin", "director", "accountant"};
 
         for (String vaiTro : daCapQuyenCacVaiTro) {
-            GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery(vaiTro, LocalDate.now().minusDays(7), LocalDate.now());
+            GetDoanhThuBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetDoanhThuBaoCaoQuery(vaiTro, LocalDate.now().minusDays(7), LocalDate.now()));
             KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
             assertTrue(ketQua.isSuccess(), "Vai trò " + vaiTro + " phải được phép truy vấn báo cáo doanh thu");
@@ -61,7 +63,7 @@ class GetDoanhThuBaoCaoHandlerTest {
         String[] khongCoQuyenCacVaiTro = {"DOCTOR", "PHARMACIST", "RECEPTIONIST", "CASHIER", "LAB_TECH", "GUEST", "", null};
 
         for (String vaiTro : khongCoQuyenCacVaiTro) {
-            GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery(vaiTro, LocalDate.now().minusDays(7), LocalDate.now());
+            GetDoanhThuBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetDoanhThuBaoCaoQuery(vaiTro, LocalDate.now().minusDays(7), LocalDate.now()));
             KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
             assertTrue(ketQua.isFailure(), "Vai trò " + vaiTro + " phải bị từ chối");
@@ -76,6 +78,7 @@ class GetDoanhThuBaoCaoHandlerTest {
 
         // Hóa đơn 1: Khám bệnh (150,000) + Cận lâm sàng (250,000)
         HoaDon hd1 = new HoaDon();
+        hd1.setMaCoSo(1);
         hd1.setSoHoaDon("HD-001");
         hd1.setNgayLap(homNay.atTime(9, 30));
         hd1.setTongTien(new BigDecimal("400000"));
@@ -102,10 +105,11 @@ class GetDoanhThuBaoCaoHandlerTest {
         pt1.setSoTien(new BigDecimal("320000"));
         pt1.setPhuongThuc(PhuongThucThanhToan.TIEN_MAT);
         hd1.getPhieuThus().add(pt1);
-        hoaDonKhoLuuTruThanhVien.save(hd1);
+        hoaDonKhoLuuTruThanhVien.luu(hd1);
 
         // Hóa đơn 2: Thuốc (500,000) thanh toán chuyển khoản
         HoaDon hd2 = new HoaDon();
+        hd2.setMaCoSo(1);
         hd2.setSoHoaDon("HD-002");
         hd2.setNgayLap(homNay.atTime(11, 0));
         hd2.setTongTien(new BigDecimal("500000"));
@@ -124,9 +128,9 @@ class GetDoanhThuBaoCaoHandlerTest {
         pt2.setSoTien(new BigDecimal("500000"));
         pt2.setPhuongThuc(PhuongThucThanhToan.CHUYEN_KHOAN);
         hd2.getPhieuThus().add(pt2);
-        hoaDonKhoLuuTruThanhVien.save(hd2);
+        hoaDonKhoLuuTruThanhVien.luu(hd2);
 
-        GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery("ACCOUNTANT", homNay.minusDays(1), homNay);
+        GetDoanhThuBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetDoanhThuBaoCaoQuery("ACCOUNTANT", homNay.minusDays(1), homNay));
         KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
         assertTrue(ketQua.isSuccess());
@@ -163,25 +167,28 @@ class GetDoanhThuBaoCaoHandlerTest {
 
         // Hóa đơn hôm nay hợp lệ (100,000)
         HoaDon hd1 = new HoaDon();
+        hd1.setMaCoSo(1);
         hd1.setNgayLap(homNay.atTime(10, 0));
         hd1.setTongTien(new BigDecimal("100000"));
         hd1.setTrangThai(TrangThaiHoaDon.DA_THANH_TOAN);
-        hoaDonKhoLuuTruThanhVien.save(hd1);
+        hoaDonKhoLuuTruThanhVien.luu(hd1);
 
         // Hóa đơn 2 tháng trước (ngoài khoảng)
         HoaDon hoaDonCu = new HoaDon();
+        hoaDonCu.setMaCoSo(1);
         hoaDonCu.setNgayLap(homNay.minusMonths(2).atTime(10, 0));
         hoaDonCu.setTongTien(new BigDecimal("200000"));
-        hoaDonKhoLuuTruThanhVien.save(hoaDonCu);
+        hoaDonKhoLuuTruThanhVien.luu(hoaDonCu);
 
         // Hóa đơn hôm nay nhưng đã hủy (DA_HUY)
         HoaDon hdCancelled = new HoaDon();
+        hdCancelled.setMaCoSo(1);
         hdCancelled.setNgayLap(homNay.atTime(12, 0));
         hdCancelled.setTongTien(new BigDecimal("300000"));
         hdCancelled.setTrangThai(TrangThaiHoaDon.DA_HUY);
-        hoaDonKhoLuuTruThanhVien.save(hdCancelled);
+        hoaDonKhoLuuTruThanhVien.luu(hdCancelled);
 
-        GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery("ADMIN", homNay.minusDays(1), homNay);
+        GetDoanhThuBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetDoanhThuBaoCaoQuery("ADMIN", homNay.minusDays(1), homNay));
         KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
         assertTrue(ketQua.isSuccess());
@@ -194,7 +201,7 @@ class GetDoanhThuBaoCaoHandlerTest {
     @DisplayName("Báo lỗi INVALID_DATE_RANGE khi từ ngày lớn hơn đến ngày")
     void shouldFailWhenFromDateIsAfterToDate() {
         LocalDate homNay = LocalDate.now();
-        GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery("ADMIN", homNay, homNay.minusDays(1));
+        GetDoanhThuBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetDoanhThuBaoCaoQuery("ADMIN", homNay, homNay.minusDays(1)));
 
         KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
@@ -215,10 +222,10 @@ class GetDoanhThuBaoCaoHandlerTest {
     @DisplayName("Hỗ trợ trích xuất vai trò từ AuthorizationContext và AuditActorContext")
     void shouldExtractRoleFromAuthorizationContext() {
         UUID maPhien = UUID.randomUUID();
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(10, 1, "DIRECTOR", 1, 1, maPhien);
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(10, 1, "DIRECTOR", 1, 1, maPhien);
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(10, 1, "DIRECTOR", 1, 1, "WS-01", UUID.randomUUID());
 
-        GetDoanhThuBaoCaoQuery truyVan = new GetDoanhThuBaoCaoQuery(auth, nguoiThucHien, LocalDate.now().minusDays(5), LocalDate.now());
+        GetDoanhThuBaoCaoQuery truyVan = PhanQuyenTestFixture.coPhien(new GetDoanhThuBaoCaoQuery(auth, nguoiThucHien, LocalDate.now().minusDays(5), LocalDate.now()));
         KetQua<DoanhThuBaoCaoDTO> ketQua = boXuLyThanhVien.handle(truyVan);
 
         assertTrue(ketQua.isSuccess());

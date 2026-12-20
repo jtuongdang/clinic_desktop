@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.reports.components;
 
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.*;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.*;
 import javax.swing.table.AbstractTableModel;
 import java.math.BigDecimal;
 import java.text.*;

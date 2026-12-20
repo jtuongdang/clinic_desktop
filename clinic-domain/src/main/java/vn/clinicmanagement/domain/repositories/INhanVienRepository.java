@@ -8,23 +8,23 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 public interface INhanVienRepository extends IRepository<NhanVien> {
-    Optional<NhanVien> getByUsername(String username);
-    List<NhanVien> getActiveDoctors(int maCoSo);
-    List<String> getRoleNames(int employeeId);
-    List<VaiTro> getAssignedRoles(int employeeId);
-    List<NhanVienWorkPhamVi> getAssignedWorkScopes(int employeeId);
-    void recordSuccessfulLogin(int employeeId, LocalDateTime loginAt);
+    Optional<NhanVien> findTheoTenDangNhap(String username);
+    List<NhanVien> getDanhSachBacSiDangHoatDong(int maCoSo);
+    List<String> getTenVaiTro(int employeeId);
+    List<VaiTro> getVaiTroDaPhanCong(int employeeId);
+    List<NhanVienWorkPhamVi> getPhamViLamViecDaPhanCong(int employeeId);
+    void recordDangNhapThanhCong(int employeeId, LocalDateTime loginAt);
 
     default Optional<NhanVien> getByMaNhanVien(String maNhanVien) {
         if (maNhanVien == null) return Optional.empty();
-        return getAll().stream()
+        return getTatCa().stream()
                 .filter(employee -> !employee.isDeleted())
                 .filter(employee -> maNhanVien.equals(employee.getMaNhanVien()))
                 .findFirst();
     }
 
     default List<NhanVien> getByStatus(Boolean active) {
-        return getAll().stream()
+        return getTatCa().stream()
                 .filter(employee -> !employee.isDeleted())
                 .filter(employee -> active == null || employee.isHoatDong() == active)
                 .toList();
@@ -32,7 +32,7 @@ public interface INhanVienRepository extends IRepository<NhanVien> {
 
     default boolean usernameExists(String username) {
         if (username == null || username.isBlank()) return false;
-        return getAll().stream()
+        return getTatCa().stream()
                 .filter(employee -> !employee.isDeleted())
                 .map(NhanVien::getUsername)
                 .filter(Objects::nonNull)

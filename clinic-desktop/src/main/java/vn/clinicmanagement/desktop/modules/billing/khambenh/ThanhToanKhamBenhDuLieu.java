@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.billing.khambenh;
 
 import vn.clinicmanagement.application.billing.dto.HoaDonDTO;
-import vn.clinicmanagement.application.billing.ports.ThanhToanDichVuReadConnection;
+import vn.clinicmanagement.application.billing.interfaces.IDuLieuThanhToanDichVuRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -29,11 +29,11 @@ public record ThanhToanKhamBenhDuLieu(String patientName,String patientCode,Stri
         }
     }
     // Ánh xạ các dòng
-    public static List<Dong> mapRows(HoaDonDTO invoice,Map<Integer,ThanhToanDichVuReadConnection.NguonDong> sources){
+    public static List<Dong> mapRows(HoaDonDTO invoice,Map<Integer,IDuLieuThanhToanDichVuRepository.NguonDong> sources){
         return mapRows(invoice,sources,"");
     }
     // Ánh xạ các dòng
-    public static List<Dong> mapRows(HoaDonDTO invoice,Map<Integer,ThanhToanDichVuReadConnection.NguonDong> sources,String visitSubject){
+    public static List<Dong> mapRows(HoaDonDTO invoice,Map<Integer,IDuLieuThanhToanDichVuRepository.NguonDong> sources,String visitSubject){
         if(invoice==null||invoice.cacDong()==null)return List.of();List<Dong> cacDong=new ArrayList<>();
         boolean banThanThanhToan=List.of("THU_PHI","VIEN_PHI","THU PHÍ","VIỆN PHÍ").contains(safe(visitSubject).toUpperCase(Locale.ROOT));
         boolean paid = invoice.trangThai() == vn.clinicmanagement.domain.common.enums.TrangThaiHoaDon.DA_THANH_TOAN;

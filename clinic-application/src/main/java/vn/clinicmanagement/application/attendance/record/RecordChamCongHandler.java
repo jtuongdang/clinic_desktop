@@ -1,15 +1,17 @@
 package vn.clinicmanagement.application.attendance.record;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import vn.clinicmanagement.application.attendance.model.ChamCongLoai;
-import vn.clinicmanagement.application.attendance.ports.ChamCongRepository;
+import vn.clinicmanagement.domain.attendance.repository.IChamCongRepository;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChamCong;
 import vn.clinicmanagement.domain.attendance.CaTruc;
@@ -29,18 +31,18 @@ import java.util.Set;
 /**
  * Xử lý lệnh ghi nhận Check-in và Check-out ca trực của nhân viên.
  */
-public final class RecordChamCongHandler implements CommandHandler<RecordChamCongCommand, RecordChamCongBienNhan> {
+public final class RecordChamCongHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<RecordChamCongCommand, RecordChamCongBienNhan> {
 
     private static final Set<String> CAC_VAI_TRO_DAC_QUYEN = Set.of("ADMIN", "HR_ADMIN", "MANAGER");
 
-    private final ChamCongRepository khoLuuTruThanhVien;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IChamCongRepository khoLuuTruThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
 
-    public RecordChamCongHandler(ChamCongRepository repository) {
+    public RecordChamCongHandler(IChamCongRepository repository) {
         this(repository, null);
     }
 
-    public RecordChamCongHandler(ChamCongRepository repository, KiemToanWriteConnection auditWritePort) {
+    public RecordChamCongHandler(IChamCongRepository repository, IKiemToanWriteRepository auditWritePort) {
         this.khoLuuTruThanhVien = Objects.requireNonNull(repository, "repository");
         this.congGhiKiemToanThanhVien = auditWritePort;
     }
@@ -56,7 +58,7 @@ public final class RecordChamCongHandler implements CommandHandler<RecordChamCon
         }
 
         // 1. Tìm thông tin lịch làm việc
-        Optional<LichLamViec> lichLamViecTuyChon = khoLuuTruThanhVien.layLichLamViecTheoMa(command.maLichLamViec());
+        Optional<LichLamViec> lichLamViecTuyChon = khoLuuTruThanhVien.getLichLamViecTheoMa(command.maLichLamViec());
         if (lichLamViecTuyChon.isEmpty()) {
             return KetQua.failure("SCHEDULE_NOT_FOUND", "Không tìm thấy lịch làm việc: " + command.maLichLamViec());
         }
@@ -64,16 +66,19 @@ public final class RecordChamCongHandler implements CommandHandler<RecordChamCon
 
         // 2. Kiểm tra phân quyền thực hiện
         PhanQuyenNguCanh auth = command.nguCanhPhanQuyen();
+        if (!phienHopLe(auth)) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Phiên làm việc không hợp lệ.");
+        }
         if (auth != null) {
             boolean laBanThan = auth.idNhanVien() == lichLamViec.getMaNhanVien();
-            boolean coDacQuyen = auth.maVaiTro() != null && CAC_VAI_TRO_DAC_QUYEN.contains(auth.maVaiTro().trim().toUpperCase(Locale.ROOT));
+            boolean coDacQuyen = duocPhep(auth, "NHAN_SU", HanhDongQuyen.TAO);
             if (!laBanThan && !coDacQuyen) {
                 return KetQua.failure("AUTHORIZATION_DENIED", "Không có quyền chấm công cho nhân viên này.");
             }
         }
 
         // 3. Tìm thông tin ca trực
-        Optional<CaTruc> caTrucTuyChon = khoLuuTruThanhVien.layCaTrucTheoMa(lichLamViec.getMaCaTruc());
+        Optional<CaTruc> caTrucTuyChon = khoLuuTruThanhVien.getCaTrucTheoMa(lichLamViec.getMaCaTruc());
         if (caTrucTuyChon.isEmpty()) {
             return KetQua.failure("SHIFT_NOT_FOUND", "Không tìm thấy ca trực của lịch làm việc: " + lichLamViec.getMaCaTruc());
         }
@@ -89,7 +94,7 @@ public final class RecordChamCongHandler implements CommandHandler<RecordChamCon
         }
 
         // 4. Lấy hoặc khởi tạo bản ghi ChamCong
-        ChamCong chamCong = khoLuuTruThanhVien.layBanGhiChamCongTheoLichLamViec(lichLamViec.getId())
+        ChamCong chamCong = khoLuuTruThanhVien.getBanGhiChamCongTheoLichLamViec(lichLamViec.getId())
                 .orElseGet(() -> {
                     ChamCong cc = new ChamCong();
                     cc.setMaLichLamViec(lichLamViec.getId());
@@ -187,7 +192,7 @@ public final class RecordChamCongHandler implements CommandHandler<RecordChamCon
             updateAttendanceStatus(chamCong);
         }
 
-        ChamCong daLuu = khoLuuTruThanhVien.luuBanGhiChamCong(chamCong);
+        ChamCong daLuu = khoLuuTruThanhVien.saveBanGhiChamCong(chamCong);
         if (congGhiKiemToanThanhVien != null && auth != null) {
             HeThongKiemToanNhapLieu banGhi = new HeThongKiemToanNhapLieu(
                     auth.idNhanVien() > 0 ? auth.idNhanVien() : 1,
@@ -203,7 +208,7 @@ public final class RecordChamCongHandler implements CommandHandler<RecordChamCon
                     java.time.Instant.now(),
                     "DESKTOP",
                     java.util.UUID.randomUUID());
-            congGhiKiemToanThanhVien.ghiDocLap(banGhi);
+            congGhiKiemToanThanhVien.recordDocLap(banGhi);
         }
 
         RecordChamCongBienNhan phieuThu = new RecordChamCongBienNhan(

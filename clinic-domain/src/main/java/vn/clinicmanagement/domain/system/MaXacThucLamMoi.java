@@ -12,7 +12,7 @@ public class MaXacThucLamMoi extends BaseEntity<Integer> {
     private String thietBi;
 
     public MaXacThucLamMoi() {}
-    public boolean daHetHan() { return LocalDateTime.now().isAfter(hetHan); }
+    public boolean isDaHetHan() { return LocalDateTime.now().isAfter(hetHan); }
     public int getMaNhanVien() { return maNhanVien; }
     public void setMaNhanVien(int maNhanVien) { this.maNhanVien = maNhanVien; }
     public String getToken() { return maXacThucThanhVien; }

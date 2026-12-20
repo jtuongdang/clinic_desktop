@@ -1,11 +1,13 @@
 package vn.clinicmanagement.application.billing;
 
-import vn.clinicmanagement.application.billing.ports.ThanhToanDichVuReadConnection;
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
+import vn.clinicmanagement.application.billing.interfaces.IDuLieuThanhToanDichVuRepository;
 
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.billing.payer.ChangeChiTietHoaDonDoiTuongCommand;
@@ -18,7 +20,7 @@ import vn.clinicmanagement.domain.billing.PhieuThu;
 import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;
 import vn.clinicmanagement.domain.common.enums.TrangThaiHoaDon;
 import vn.clinicmanagement.domain.repositories.IHoaDonRepository;
-import vn.clinicmanagement.domain.repositories.ITieuChuan;
+import vn.clinicmanagement.domain.repositories.ITieuChiLoc;
 import vn.clinicmanagement.domain.repositories.PhanTrangKetQua;
 
 import java.math.BigDecimal;
@@ -33,7 +35,7 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
     static BigDecimal bd(String val) { return new BigDecimal(val); }
 
     static PhanQuyenNguCanh auth(String role, int facility) {
-        return new PhanQuyenNguCanh(3, 1, role, facility, 1, UUID.randomUUID());
+        return PhanQuyenTestFixture.nguCanh(3, 1, role, facility, 1, UUID.randomUUID());
     }
 
     static KiemToanTacNhanNguCanh actor(String role, int facility) {
@@ -91,10 +93,10 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
         return inv;
     }
 
-    static ThanhToanDichVuReadConnection catalogWithValidCard(int coverageRate) {
-        return new ThanhToanDichVuReadConnection() {
+    static IDuLieuThanhToanDichVuRepository catalogWithValidCard(int coverageRate) {
+        return new IDuLieuThanhToanDichVuRepository() {
             @Override
-            public Map<Integer, NguonDong> getByInvoice(int invoiceId, int visitId, int facilityId) {
+            public Map<Integer, NguonDong> getHoaDonTheoMa(int invoiceId, int visitId, int facilityId) {
                 var at = LocalDateTime.of(2026, 11, 19, 21, 52);
                 return Map.of(
                         3001, new NguonDong(at, "DV_KHAM_NOI", "KHAM", "Lần", "Khoa Khám Bệnh", "Đặng J Tường", bd("39000.00"), bd("100000.00")),
@@ -105,7 +107,7 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
             }
 
             @Override
-            public Optional<ThongTinBaoHiemBenhNhan> getActiveInsuranceByPatient(int patientId) {
+            public Optional<ThongTinBaoHiemBenhNhan> getBaoHiemDangHoatDongCuaBenhNhan(int patientId) {
                 if (coverageRate <= 0) return Optional.empty();
                 return Optional.of(new ThongTinBaoHiemBenhNhan(
                         "DN4010337378888",
@@ -120,7 +122,7 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
     @Test
     void convertsPaidServiceFromThuPhiToBhytAndBackGeneratingAndClearingPendingRefund() {
         TestInvoiceRepo khoLuuTru = new TestInvoiceRepo(visit5015PaidInvoice());
-        var boXuLy = new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit());
+        var boXuLy = PhanQuyenTestFixture.gan(new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit()));
 
         // 1. Chuyển Khám Nội tổng quát (100,000) từ Thu phí -> BHYT (giá BHYT 39,000, hưởng 80% = 31,200; BN trả 7,800)
         var toBhyt = boXuLy.handle(new ChangeChiTietHoaDonDoiTuongCommand(
@@ -154,7 +156,7 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
     @Test
     void convertsToBhytDichVuAndMienPhiAccurately() {
         TestInvoiceRepo khoLuuTru = new TestInvoiceRepo(visit5015PaidInvoice());
-        var boXuLy = new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit());
+        var boXuLy = PhanQuyenTestFixture.gan(new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit()));
 
         // BHYT + Dịch vụ trên Khám Nội (giữ giá 100,000; BHYT trả 80% của 39,000 = 31,200; BN trả 68,800)
         var bhytDv = boXuLy.handle(new ChangeChiTietHoaDonDoiTuongCommand(
@@ -181,14 +183,14 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
         TestInvoiceRepo khoLuuTru = new TestInvoiceRepo(visit5015PaidInvoice());
 
         // Không có thẻ BHYT
-        var boXuLyNoThe = new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(0), new NoopAudit());
+        var boXuLyNoThe = PhanQuyenTestFixture.gan(new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(0), new NoopAudit()));
         var ketQuaNoThe = boXuLyNoThe.handle(new ChangeChiTietHoaDonDoiTuongCommand(
                 2001, 3001, "BHYT", auth("DOCTOR", 1), actor("DOCTOR", 1)));
         assertTrue(ketQuaNoThe.isFailure());
         assertEquals("BHYT_CARD_MISSING", ketQuaNoThe.getErrorCode().orElseThrow());
 
         // Có thẻ BHYT nhưng dòng thuốc (3003) không có giá BHYT trong danh mục
-        var boXuLyVoiThe = new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit());
+        var boXuLyVoiThe = PhanQuyenTestFixture.gan(new ChangeChiTietHoaDonDoiTuongHandler(khoLuuTru, catalogWithValidCard(80), new NoopAudit()));
         var ketQuaNoGia = boXuLyVoiThe.handle(new ChangeChiTietHoaDonDoiTuongCommand(
                 2001, 3003, "BHYT", auth("DOCTOR", 1), actor("DOCTOR", 1)));
         assertTrue(ketQuaNoGia.isFailure());
@@ -212,32 +214,32 @@ class ChangeChiTietHoaDonDoiTuongHandlerTest {
             }
         }
 
-        @Override public Optional<HoaDon> getById(int id) { return Optional.ofNullable(anhXaThanhVien.get(id)); }
-        @Override public Optional<HoaDon> getBySoHoaDon(String s) { return anhXaThanhVien.values().stream().findFirst(); }
-        @Override public Optional<HoaDon> getByLuotKham(int v) { return anhXaThanhVien.values().stream().filter(i -> i.getMaLuotKham() == v).findFirst(); }
-        @Override public List<HoaDon> getByBenhNhan(int p) { return List.copyOf(anhXaThanhVien.values()); }
-        @Override public HoaDon save(HoaDon h) { anhXaThanhVien.put(h.getId(), h); return h; }
+        @Override public Optional<HoaDon> findTheoId(int id) { return Optional.ofNullable(anhXaThanhVien.get(id)); }
+        @Override public Optional<HoaDon> findTheoSoHoaDon(String s) { return anhXaThanhVien.values().stream().findFirst(); }
+        @Override public Optional<HoaDon> getHoaDonTheoLuotKham(int v) { return anhXaThanhVien.values().stream().filter(i -> i.getMaLuotKham() == v).findFirst(); }
+        @Override public List<HoaDon> getHoaDonTheoBenhNhan(int p) { return List.copyOf(anhXaThanhVien.values()); }
+        @Override public HoaDon luu(HoaDon h) { anhXaThanhVien.put(h.getId(), h); return h; }
         @Override public void savePhieuThu(PhieuThu pt) { cacPhieuThuThanhVien.add(pt); }
-        @Override public List<PhieuThu> getPhieuThuByHoaDon(int id) { return cacPhieuThuThanhVien.stream().filter(r -> r.getMaHoaDon() == id).toList(); }
+        @Override public List<PhieuThu> getPhieuThuTheoHoaDon(int id) { return cacPhieuThuThanhVien.stream().filter(r -> r.getMaHoaDon() == id).toList(); }
         @Override public void savePhieuHoanTra(PhieuHoanTra pht) { if (pht.getId() == null) pht.setId(hoanTraBoDem++); cacPhieuHoanTraThanhVien.add(pht); }
-        @Override public List<PhieuHoanTra> getPhieuHoanTraByHoaDon(int id) { return cacPhieuHoanTraThanhVien.stream().filter(r -> r.getMaHoaDon() == id).toList(); }
+        @Override public List<PhieuHoanTra> getPhieuHoanTraTheoHoaDon(int id) { return cacPhieuHoanTraThanhVien.stream().filter(r -> r.getMaHoaDon() == id).toList(); }
         @Override public void saveCongNo(CongNoBenhNhan c) { this.congNoThanhVien = c; }
-        @Override public Optional<CongNoBenhNhan> getCongNoByHoaDon(int id) { return Optional.ofNullable(congNoThanhVien); }
-        @Override public List<CongNoBenhNhan> getCongNoByBenhNhan(int p) { return congNoThanhVien == null ? List.of() : List.of(congNoThanhVien); }
-        @Override public List<HoaDon> getAll() { return List.copyOf(anhXaThanhVien.values()); }
-        @Override public PhanTrangKetQua<HoaDon> getPaged(int p, int s, ITieuChuan<HoaDon> spec) { return new PhanTrangKetQua<>(getAll(), anhXaThanhVien.size(), p, s); }
-        @Override public List<HoaDon> find(ITieuChuan<HoaDon> spec) { return getAll(); }
-        @Override public boolean exists(ITieuChuan<HoaDon> spec) { return !anhXaThanhVien.isEmpty(); }
-        @Override public int count(ITieuChuan<HoaDon> spec) { return anhXaThanhVien.size(); }
-        @Override public void add(HoaDon e) { save(e); }
-        @Override public void update(HoaDon e) { save(e); }
-        @Override public void delete(HoaDon e) { anhXaThanhVien.remove(e.getId()); }
+        @Override public Optional<CongNoBenhNhan> findCongNoTheoHoaDon(int id) { return Optional.ofNullable(congNoThanhVien); }
+        @Override public List<CongNoBenhNhan> getCongNoTheoBenhNhan(int p) { return congNoThanhVien == null ? List.of() : List.of(congNoThanhVien); }
+        @Override public List<HoaDon> getTatCa() { return List.copyOf(anhXaThanhVien.values()); }
+        @Override public PhanTrangKetQua<HoaDon> getTheoTrang(int p, int s, ITieuChiLoc<HoaDon> spec) { return new PhanTrangKetQua<>(getTatCa(), anhXaThanhVien.size(), p, s); }
+        @Override public List<HoaDon> findTheoTieuChi(ITieuChiLoc<HoaDon> spec) { return getTatCa(); }
+        @Override public boolean tonTaiTheoTieuChi(ITieuChiLoc<HoaDon> spec) { return !anhXaThanhVien.isEmpty(); }
+        @Override public int demTheoTieuChi(ITieuChiLoc<HoaDon> spec) { return anhXaThanhVien.size(); }
+        @Override public void them(HoaDon e) { luu(e); }
+        @Override public void capNhat(HoaDon e) { luu(e); }
+        @Override public void xoa(HoaDon e) { anhXaThanhVien.remove(e.getId()); }
     }
 
-    static final class NoopAudit implements KiemToanWriteConnection {
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+    static final class NoopAudit implements IKiemToanWriteRepository {
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     }
 }

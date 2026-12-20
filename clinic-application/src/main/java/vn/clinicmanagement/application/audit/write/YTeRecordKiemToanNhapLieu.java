@@ -39,7 +39,7 @@ public record YTeRecordKiemToanNhapLieu(
     public YTeRecordKiemToanNhapLieu {
         if (idLuotKham <= 0) throw new IllegalArgumentException("visitId must be positive.");
         if (idNhanVienTacDong <= 0) throw new IllegalArgumentException("actorEmployeeId must be positive.");
-        KiemToanSieuDuLieuKiemTra.kiemTraSieuDuLieuKiemToan(idNhanVienTacDong, idVaiTro, maVaiTro, idCoSo, idKhoa, maHanhDong,
+        KiemToanSieuDuLieuKiemTra.checkSieuDuLieuKiemToan(idNhanVienTacDong, idVaiTro, maVaiTro, idCoSo, idKhoa, maHanhDong,
                 KiemToanTaiNguyenLoai.VISIT, idLuotKham, ketQua, thoiDiemPhatSinhUTC, idMayTram, maTuongQuan);
     }
 

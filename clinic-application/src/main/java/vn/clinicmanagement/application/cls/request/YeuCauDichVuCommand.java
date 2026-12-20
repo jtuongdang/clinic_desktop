@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.cls.request;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.math.BigDecimal;
 
@@ -14,4 +14,4 @@ public record YeuCauDichVuCommand(
         String ghiChuBacSi,
         PhanQuyenNguCanh nguCanhPhien,
         KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
-) implements Command<YeuCauDichVuBienNhan> {}
+) implements ICommand<YeuCauDichVuBienNhan> {}

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
@@ -23,8 +23,8 @@ import vn.clinicmanagement.desktop.modules.doctor.BacSiCompositionRoot;
 import vn.clinicmanagement.desktop.modules.doctor.BacSiDieuTriManHinh;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.MucLuotKham;
 import vn.clinicmanagement.desktop.modules.reception.TiepDonCompositionRoot;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.reception.TiepDonThongTinRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.tiepdon.TiepDonThongTinRepository;
 
 import javax.swing.JButton;
 import javax.swing.JTable;
@@ -131,16 +131,16 @@ class KhamBenhOpen01SqlServerTest {
             order(c, khacCoSoLuotKham, xQuangDichVu, 310000, "DA_CHI_DINH", null);
             c.commit();
         }
-        TiepDonThongTinRepository.saveVerification(luotKhamThanhVien, DA_XAC_MINH, GHI_CHU_XAC_MINH);
+        TiepDonThongTinRepository.saveTrangThaiXacThucLuotKham(luotKhamThanhVien, DA_XAC_MINH, GHI_CHU_XAC_MINH);
     }
 
     @BeforeEach
     void signInForScopeA1() {
-        var kiemToan = new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+        var kiemToan = new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
         };
         vongDoiThanhVien = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), DONG_HO, kiemToan, Runnable::run);
@@ -166,7 +166,7 @@ class KhamBenhOpen01SqlServerTest {
         assertEquals(NHAN_PHI, duLieu.cacDichVu().get(0).ten());
         assertEquals(new BigDecimal("249000.0000"), duLieu.total());
 
-        openVisit(luotKhamThanhVien, MucLuotKham.CONG_KHAM);
+        moKhamBenhLuotKham(luotKhamThanhVien, MucLuotKham.CONG_KHAM);
         JTable bang = onEdt(() -> component(khamBenhThanhVien, "examination.consultation.price", JTable.class));
         await(() -> bang.getRowCount() == 1);
         onEdt(() -> {
@@ -175,7 +175,7 @@ class KhamBenhOpen01SqlServerTest {
             return null;
         });
 
-        openVisit(cuLuotKhamThanhVien, MucLuotKham.CONG_KHAM);
+        moKhamBenhLuotKham(cuLuotKhamThanhVien, MucLuotKham.CONG_KHAM);
         await(() -> bang.getRowCount() == 1 && "Chưa chốt giá".equals(bang.getValueAt(0, 2)));
         assertNull(tiepDonThanhVien.getPrintSlipHandler().handle(feeQuery(cuLuotKhamThanhVien)).valueOrThrow().total());
     }
@@ -189,7 +189,7 @@ class KhamBenhOpen01SqlServerTest {
         assertEquals(new BigDecimal("310000.00"), xray.donGia());
         assertEquals("DA_CO_KET_QUA", xray.trangThai());
 
-        openVisit(luotKhamThanhVien, MucLuotKham.XU_TRI);
+        moKhamBenhLuotKham(luotKhamThanhVien, MucLuotKham.XU_TRI);
         await(() -> khamBenhThanhVien.getClinicalTabs().indexOfTab("CĐHA(2)") >= 0);
         onEdt(() -> {
             var cacThe = khamBenhThanhVien.getClinicalTabs();
@@ -200,7 +200,7 @@ class KhamBenhOpen01SqlServerTest {
             assertTrue(List.of(bang.getValueAt(1, 4), bang.getValueAt(2, 4)).contains(KET_QUA_XQUANG));
             return null;
         });
-        openVisit(cuLuotKhamThanhVien, MucLuotKham.XU_TRI);
+        moKhamBenhLuotKham(cuLuotKhamThanhVien, MucLuotKham.XU_TRI);
         await(() -> khamBenhThanhVien.getClinicalTabs().indexOfTab("CĐHA(0)") >= 0
                 && khamBenhThanhVien.getTreatmentResolutionTabPanel().getCurrentVisitId() == cuLuotKhamThanhVien);
     }
@@ -240,14 +240,14 @@ class KhamBenhOpen01SqlServerTest {
 
     @Test
     void showsSameVerificationAsReceptionAndClearsNotesForOlderVisit() throws Exception {
-        var daLuu = TiepDonThongTinRepository.loadContext(benhNhanThanhVien, luotKhamThanhVien, "QA");
+        var daLuu = TiepDonThongTinRepository.getNguCanhTiepDon(benhNhanThanhVien, luotKhamThanhVien, "QA");
         assertEquals(DA_XAC_MINH, daLuu.authStatus());
         assertEquals(GHI_CHU_XAC_MINH, daLuu.authNote());
         assertEquals("QA-OPEN01-BHYT", daLuu.bhyt());
-        assertTrue(TiepDonThongTinRepository.loadPatients().stream()
+        assertTrue(TiepDonThongTinRepository.getDanhSachBenhNhan().stream()
                 .anyMatch(row -> KHOA_BENH_NHAN.equals(row[1]) && daLuu.bhyt().equals(row[7])));
 
-        openVisit(luotKhamThanhVien, MucLuotKham.XU_TRI);
+        moKhamBenhLuotKham(luotKhamThanhVien, MucLuotKham.XU_TRI);
         await(() -> DA_XAC_MINH.equals(verification("status").getText()));
         onEdt(() -> {
             assertEquals(GHI_CHU_XAC_MINH, verification("note").getText());
@@ -258,7 +258,7 @@ class KhamBenhOpen01SqlServerTest {
             assertFalse(verification("note").isEditable());
             return null;
         });
-        openVisit(cuLuotKhamThanhVien, MucLuotKham.XU_TRI);
+        moKhamBenhLuotKham(cuLuotKhamThanhVien, MucLuotKham.XU_TRI);
         await(() -> "Chưa xác thực".equals(verification("status").getText()));
         assertEquals("", onEdt(() -> verification("note").getText()));
     }
@@ -288,21 +288,21 @@ class KhamBenhOpen01SqlServerTest {
         onEdt(() -> {
             makeExamination();
             tramThanhVien = new BacSiDieuTriManHinh(bacSiCacDichVu, vongDoiThanhVien,
-                    (entry, section) -> khamBenhThanhVien.openVisit(entry.getVisitId(), entry.getVisitDate(), section));
+                    (entry, section) -> khamBenhThanhVien.openKhamBenhLuotKham(entry.getVisitId(), entry.getVisitDate(), section));
             tramThanhVien.onShow();
             return null;
         });
         await(() -> tramThanhVien.getQueueSidebar().getPatients().size() == 2);
         onEdt(() -> {
             var cacBenhNhan = tramThanhVien.getQueueSidebar().getPatients();
-            tramThanhVien.getQueueSidebar().selectPatient(cacBenhNhan.get(0).getVisitId() == luotKhamThanhVien ? 0 : 1);
+            tramThanhVien.getQueueSidebar().selectBacSiBenhNhanTrongHangDoi(cacBenhNhan.get(0).getVisitId() == luotKhamThanhVien ? 0 : 1);
             component(tramThanhVien, "doctor.open.XU_TRI", JButton.class).doClick(0);
             return null;
         });
         await(() -> khamBenhThanhVien.getTreatmentResolutionTabPanel().getCurrentVisitId() == luotKhamThanhVien);
 
         for (int benNgoai : List.of(khacKhoaLuotKham, khacCoSoLuotKham)) {
-            openVisit(benNgoai, MucLuotKham.THUOC);
+            moKhamBenhLuotKham(benNgoai, MucLuotKham.THUOC);
             await(() -> khamBenhThanhVien.getTabPatientsTextForTest().contains("(2)"));
             assertFalse(onEdt(() -> khamBenhThanhVien.getClinicalTabs().isVisible()));
             assertEquals(0, onEdt(() -> khamBenhThanhVien.getTreatmentResolutionTabPanel().getCurrentVisitId()));
@@ -311,12 +311,12 @@ class KhamBenhOpen01SqlServerTest {
         selectScope(coSoA, khoaA2);
         assertEquals(List.of(khacKhoaLuotKham), bacSiCacDichVu.doctorQueue().handle(queueQuery())
                 .valueOrThrow().stream().map(TiepDonHangDoiMatHang::idLuotKham).toList());
-        openVisit(khacKhoaLuotKham, MucLuotKham.THUOC);
+        moKhamBenhLuotKham(khacKhoaLuotKham, MucLuotKham.THUOC);
         await(() -> khamBenhThanhVien.getTreatmentResolutionTabPanel().getCurrentVisitId() == khacKhoaLuotKham);
         selectScope(coSoBThanhVien, khoaB1);
         assertEquals(List.of(khacCoSoLuotKham), bacSiCacDichVu.doctorQueue().handle(queueQuery())
                 .valueOrThrow().stream().map(TiepDonHangDoiMatHang::idLuotKham).toList());
-        openVisit(khacCoSoLuotKham, MucLuotKham.CONG_KHAM);
+        moKhamBenhLuotKham(khacCoSoLuotKham, MucLuotKham.CONG_KHAM);
         await(() -> khamBenhThanhVien.getTreatmentResolutionTabPanel().getCurrentVisitId() == khacCoSoLuotKham);
     }
 
@@ -324,10 +324,10 @@ class KhamBenhOpen01SqlServerTest {
         if (khamBenhThanhVien == null) khamBenhThanhVien = new KhamBenhManHinh(cacDichVuThanhVien, tiepDonThanhVien.getPrintSlipHandler());
     }
 
-    private void openVisit(int id, MucLuotKham section) throws Exception {
+    private void moKhamBenhLuotKham(int id, MucLuotKham section) throws Exception {
         onEdt(() -> {
             makeExamination();
-            khamBenhThanhVien.openVisit(id, NGAY_LUOT_KHAM, section);
+            khamBenhThanhVien.openKhamBenhLuotKham(id, NGAY_LUOT_KHAM, section);
             return null;
         });
     }

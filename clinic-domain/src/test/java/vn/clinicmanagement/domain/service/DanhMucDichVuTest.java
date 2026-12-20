@@ -6,8 +6,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import vn.clinicmanagement.domain.common.IAggregateRoot;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
-import vn.clinicmanagement.domain.common.events.TruuTuongMienNghiepVuSuKien;
-import vn.clinicmanagement.domain.common.events.IMienNghiepVuSuKien;
+import vn.clinicmanagement.domain.common.events.SuKienMienNghiepVuCoSo;
+import vn.clinicmanagement.domain.common.events.ISuKienMienNghiepVu;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -133,18 +133,18 @@ class DanhMucDichVuTest {
     @DisplayName("Should manage domain events through the BaseEntity domain event hub")
     void managesDomainEventsHub() {
         DanhMucDichVu dichVu = new DanhMucDichVu();
-        IMienNghiepVuSuKien suKien = new TestDomainEvent();
+        ISuKienMienNghiepVu suKien = new TestDomainEvent();
 
         dichVu.registerDomainEvent(suKien);
-        List<IMienNghiepVuSuKien> cacSuKien = dichVu.getDomainEvents();
+        List<ISuKienMienNghiepVu> cacSuKien = dichVu.getDomainEvents();
         assertEquals(1, cacSuKien.size());
 
-        List<IMienNghiepVuSuKien> pulled = dichVu.pullDomainEvents();
+        List<ISuKienMienNghiepVu> pulled = dichVu.pullDomainEvents();
         assertEquals(1, pulled.size());
         assertTrue(dichVu.getDomainEvents().isEmpty());
     }
 
-    private static class TestDomainEvent extends TruuTuongMienNghiepVuSuKien {}
+    private static class TestDomainEvent extends SuKienMienNghiepVuCoSo {}
 
     @Test
     @DisplayName("Should respect identity-based equality and hash code contracts")

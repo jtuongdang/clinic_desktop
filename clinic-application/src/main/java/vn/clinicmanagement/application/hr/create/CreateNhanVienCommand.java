@@ -1,10 +1,10 @@
 package vn.clinicmanagement.application.hr.create;
 
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.util.Arrays;
 
-public final class CreateNhanVienCommand implements Command<CreateNhanVienBienNhan>, AutoCloseable {
+public final class CreateNhanVienCommand implements ICommand<CreateNhanVienBienNhan>, AutoCloseable {
     private final int maNguoiThucHienThanhVien;
     private final String maNhanVien;
     private final String ho;

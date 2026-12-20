@@ -29,8 +29,8 @@ class PhienHetGioChinhSachTest {
 
     private IHeThongRepository repository(String idle, String absolute) {
         return new IHeThongRepository() {
-            @Override public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return List.of(); }
-            @Override public Optional<String> getSystemParameterValue(String key) {
+            @Override public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) { return List.of(); }
+            @Override public Optional<String> getGiaTriThamSoHeThong(String key) {
                 return switch (key) {
                     case PhienHetGioChinhSach.KHOA_NHAN_ROI_THOI_GIAN_CHO -> Optional.ofNullable(idle);
                     case PhienHetGioChinhSach.KHOA_TUYET_DOI_THOI_GIAN_CHO -> Optional.ofNullable(absolute);

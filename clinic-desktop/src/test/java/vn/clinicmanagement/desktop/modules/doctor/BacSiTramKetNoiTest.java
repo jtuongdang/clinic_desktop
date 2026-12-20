@@ -1,5 +1,7 @@
 package vn.clinicmanagement.desktop.modules.doctor;
 
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
+
 import vn.clinicmanagement.desktop.modules.doctor.model.BenhNhanKhamDuLieu;
 
 import org.junit.jupiter.api.AfterEach;
@@ -9,7 +11,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
@@ -18,7 +20,7 @@ import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhManHinh.MucLuotKham;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.patienthistory.get.GetBenhNhanTienSuHandler;
-import vn.clinicmanagement.application.reception.queue.BacSiHangDoiConnection;
+import vn.clinicmanagement.application.reception.interfaces.ITiepDonHangDoiBacSiRepository;
 import vn.clinicmanagement.application.reception.get.GetBacSiHangDoiHandler;
 import vn.clinicmanagement.application.reception.queue.TiepDonHangDoiMatHang;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
@@ -43,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class BacSiTramKetNoiTest {
 
     @AfterEach
@@ -76,7 +79,7 @@ class BacSiTramKetNoiTest {
                         1, "Phòng Khám Nội 1", 2, "02", "Chờ khám", LocalDateTime.of(2026, 11, 7, 8, 45))
         );
 
-        BacSiHangDoiConnection congGiaLap = (date, facilityId, departmentId) -> tongHopHangDoi;
+        ITiepDonHangDoiBacSiRepository congGiaLap = (date, facilityId, departmentId) -> tongHopHangDoi;
         PhanQuyenDichVu giaLapXacThuc = createMockAuthzService();
         RecordingAuditPort congKiemToan = new RecordingAuditPort();
 
@@ -117,7 +120,7 @@ class BacSiTramKetNoiTest {
     @Test
     @DisplayName("Handles empty queue gracefully without crashing or showing dummy data")
     void handlesEmptyQueueGracefully() throws Exception {
-        BacSiHangDoiConnection congRong = (date, facilityId, departmentId) -> List.of();
+        ITiepDonHangDoiBacSiRepository congRong = (date, facilityId, departmentId) -> List.of();
         PhanQuyenDichVu giaLapXacThuc = createMockAuthzService();
         RecordingAuditPort congKiemToan = new RecordingAuditPort();
 
@@ -201,7 +204,7 @@ class BacSiTramKetNoiTest {
         }
         runOnEdtAndWait(() -> {
             assertEquals(2, bangDieuKhien.getQueueSidebar().getPatients().size());
-            bangDieuKhien.getQueueSidebar().selectPatient(1);
+            bangDieuKhien.getQueueSidebar().selectBacSiBenhNhanTrongHangDoi(1);
             bangDieuKhien.getActionBar().getBtnMedicine().doClick(0);
             assertEquals("Thuốc", bangDieuKhien.getClinicalTabs().getTitleAt(bangDieuKhien.getClinicalTabs().getSelectedIndex()));
             for (MucLuotKham muc : List.of(MucLuotKham.CONG_KHAM, MucLuotKham.THUOC, MucLuotKham.XU_TRI)) {
@@ -243,24 +246,24 @@ class BacSiTramKetNoiTest {
                 vn.clinicmanagement.domain.repositories.INhanVienRepository.class.getClassLoader(),
                 new Class<?>[]{vn.clinicmanagement.domain.repositories.INhanVienRepository.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getById" -> Optional.of(nhanVien);
-                    case "getAssignedRoles" -> List.of(vaiTro);
-                    case "getAssignedWorkScopes" -> List.of(new vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi(
+                    case "findTheoId" -> Optional.of(nhanVien);
+                    case "getVaiTroDaPhanCong" -> List.of(vaiTro);
+                    case "getPhamViLamViecDaPhanCong" -> List.of(new vn.clinicmanagement.domain.identity.NhanVienWorkPhamVi(
                             1, "Synthetic facility", 1, "Synthetic department"));
                     default -> null;
                 });
         vn.clinicmanagement.domain.system.MaTranPhanQuyen quyen = new vn.clinicmanagement.domain.system.MaTranPhanQuyen();
         quyen.setMaVaiTro(1);
-        quyen.setPhanHe("RECEPTION");
+        quyen.setPhanHe("TIEP_DON");
         quyen.setHanhDong(vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
         quyen.setDuocPhep(true);
         quyen.setPhamViDuLieu(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.KHOA_PHONG);
         vn.clinicmanagement.domain.repositories.IHeThongRepository heThong = new vn.clinicmanagement.domain.repositories.IHeThongRepository() {
-            @Override public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMatrixByRoleId(int roleId) { return List.of(quyen); }
-            @Override public Optional<String> getSystemParameterValue(String key) { return Optional.empty(); }
+            @Override public List<vn.clinicmanagement.domain.system.MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) { return List.of(quyen); }
+            @Override public Optional<String> getGiaTriThamSoHeThong(String key) { return Optional.empty(); }
         };
         return new PhanQuyenDichVu(
-                sessionId -> Optional.of(new vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection.ActiveSession(
+                sessionId -> Optional.of(new ITraCuuPhienHoatDong.ActiveSession(
                         sessionId, 1, 1, "DOCTOR", 1, 1, true, true, true)),
                 cacNhanVien, heThong);
     }
@@ -283,15 +286,15 @@ class BacSiTramKetNoiTest {
                 ITienSuBenhRepository.class.getClassLoader(),
                 new Class<?>[]{ITienSuBenhRepository.class},
                 (proxy, method, args) -> {
-                    if ("getHistoryByPatientAndScope".equals(method.getName())) return List.of();
+                    if ("getTienSuTheoBenhNhanTrongPhamVi".equals(method.getName())) return List.of();
                     return null;
                 });
     }
 
-    static class RecordingAuditPort implements KiemToanWriteConnection {
-        @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-        @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+    static class RecordingAuditPort implements IKiemToanWriteRepository {
+        @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+        @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
     }
 }

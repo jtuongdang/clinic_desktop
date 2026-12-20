@@ -53,11 +53,11 @@ public final class ChanDoanHinhAnhKetQuaMau {
         return "Mô tả hình ảnh & kết luận chuyên khoa";
     }
 
-    public static String ghiChuMau() {
+    public static String recordChuMau() {
         return "Mẫu gợi ý: đối chiếu ảnh thật, tuổi và quy trình của cơ sở trước khi trả kết quả.";
     }
 
-    public static String moTaMau(String serviceName, int level) {
+    public static String openTaMau(String serviceName, int level) {
         String dichVu = serviceName == null || serviceName.isBlank() ? "khảo sát" : serviceName.trim();
         if (level == 0) {
             return "Mẫu bình thường cho " + dichVu

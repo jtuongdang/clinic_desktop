@@ -154,7 +154,7 @@ public class PhieuHenTaiKhamXemTruocKhung extends JPanel {
         btnInKhamBenhPhieuHenTaiKhamInLon.add(lblInKhamBenhPhieuHenTaiKhamVanBanDieuKhienP);
         btnInKhamBenhPhieuHenTaiKhamInLon.add(lblInKhamBenhPhieuHenTaiKhamPhim1);
 
-        btnInKhamBenhPhieuHenTaiKhamInLon.addActionListener(e -> inPhieuHenTaiKham());
+        btnInKhamBenhPhieuHenTaiKhamInLon.addActionListener(e -> printPhieuHenTaiKham());
 
         // Cột nhỏ bên phải nút In
         JPanel pnlInKhamBenhPhieuHenTaiKhamInTuyChon = new JPanel();
@@ -316,7 +316,7 @@ public class PhieuHenTaiKhamXemTruocKhung extends JPanel {
         btnInKhamBenhPhieuHenTaiKhamPDF.setFocusPainted(false);
         btnInKhamBenhPhieuHenTaiKhamPDF.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnInKhamBenhPhieuHenTaiKhamPDF.setBorder(new LineBorder(new Color(185, 195, 210), 1));
-        btnInKhamBenhPhieuHenTaiKhamPDF.addActionListener(e -> xuatPdfPhieuHenTaiKham());
+        btnInKhamBenhPhieuHenTaiKhamPDF.addActionListener(e -> issuePdfPhieuHenTaiKham());
 
 
         pnlInKhamBenhPhieuHenTaiKhamXuatNut.add(btnInKhamBenhPhieuHenTaiKhamPDF);
@@ -327,13 +327,13 @@ public class PhieuHenTaiKhamXemTruocKhung extends JPanel {
         return pnlInKhamBenhPhieuHenTaiKhamThanhBen;
     }
 
-    private void inPhieuHenTaiKham() {
-        vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.printComponent(
+    private void printPhieuHenTaiKham() {
+        vn.clinicmanagement.desktop.core.print.PhieuInUi.printComponent(
                 this, cmpInKhamBenhPhieuHenTaiKhamPhieuMatVe, "PhieuHenTaiKham_" + maBenhNhanThanhVien);
     }
 
-    private void xuatPdfPhieuHenTaiKham() {
-        vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.exportPagesAsPdf(
+    private void issuePdfPhieuHenTaiKham() {
+        vn.clinicmanagement.desktop.core.print.PhieuInUi.exportPagesAsPdf(
                 this, java.util.List.of(cmpInKhamBenhPhieuHenTaiKhamPhieuMatVe), "PHIEU_HEN_TAI_KHAM_" + maBenhNhanThanhVien + ".pdf",
                 cmpInKhamBenhPhieuHenTaiKhamChieuGiay.getSelectedIndex() == 1,
                 cmpInKhamBenhPhieuHenTaiKhamGiayKichThuoc.getSelectedIndex());

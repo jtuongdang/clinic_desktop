@@ -9,12 +9,12 @@ import java.util.Objects;
 public final class InBangTuTruc {
     private InBangTuTruc() {}
 
-    public static boolean inBangTuTruc(JTable tblInKhoBangTuTrucBang) throws PrinterException {
+    public static boolean printBangTuTruc(JTable tblInKhoBangTuTrucBang) throws PrinterException {
         Objects.requireNonNull(tblInKhoBangTuTrucBang, "bang");
         return tblInKhoBangTuTrucBang.print(JTable.PrintMode.FIT_WIDTH);
     }
 
-    public static boolean inBangTuTruc(JTable tblInKhoBangTuTrucBang2, String tieuDe, String chanTrang) throws PrinterException {
+    public static boolean printBangTuTruc(JTable tblInKhoBangTuTrucBang2, String tieuDe, String chanTrang) throws PrinterException {
         Objects.requireNonNull(tblInKhoBangTuTrucBang2, "bang");
         MessageFormat tieuDeIn = tieuDe == null ? null : new MessageFormat(tieuDe);
         MessageFormat chanTrangIn = chanTrang == null ? null : new MessageFormat(chanTrang);

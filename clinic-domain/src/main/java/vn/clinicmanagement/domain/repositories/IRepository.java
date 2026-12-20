@@ -7,13 +7,13 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IRepository<T extends BaseEntity<Integer> & IAggregateRoot> {
-    Optional<T> getById(int id);
-    List<T> getAll();
-    PhanTrangKetQua<T> getPaged(int pageIndex, int pageSize, ITieuChuan<T> specification);
-    List<T> find(ITieuChuan<T> specification);
-    boolean exists(ITieuChuan<T> specification);
-    int count(ITieuChuan<T> specification);
-    void add(T entity);
-    void update(T entity);
-    void delete(T entity);
+    Optional<T> findTheoId(int id);
+    List<T> getTatCa();
+    PhanTrangKetQua<T> getTheoTrang(int pageIndex, int pageSize, ITieuChiLoc<T> specification);
+    List<T> findTheoTieuChi(ITieuChiLoc<T> specification);
+    boolean tonTaiTheoTieuChi(ITieuChiLoc<T> specification);
+    int demTheoTieuChi(ITieuChiLoc<T> specification);
+    void them(T entity);
+    void capNhat(T entity);
+    void xoa(T entity);
 }

@@ -274,7 +274,7 @@ public class HoaDon extends BaseEntity<Integer> implements IAggregateRoot {
         return new ThongTinHoaDonDienTu(soHoaDonDienTu, maTraCuuHddt);
     }
 
-    public void capNhatThongTinHddt(ThongTinHoaDonDienTu hddt) {
+    public void updateThongTinHddt(ThongTinHoaDonDienTu hddt) {
         ThongTinHoaDonDienTu hopLe = hddt != null ? hddt : ThongTinHoaDonDienTu.RONG;
         this.soHoaDonDienTu = hopLe.soHoaDonDienTu() != null ? hopLe.soHoaDonDienTu() : "";
         this.maTraCuuHddt = hopLe.maTraCuuHddt() != null ? hopLe.maTraCuuHddt() : "";

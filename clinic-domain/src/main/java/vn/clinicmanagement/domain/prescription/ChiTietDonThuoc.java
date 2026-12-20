@@ -64,7 +64,7 @@ public class ChiTietDonThuoc extends BaseEntity<Integer> {
         return new LieuDungThuoc(duongDung, lieuDung, tanSuat, soNgay, sang, trua, chieu, toi, huongDan);
     }
 
-    public void capNhatLieuDung(LieuDungThuoc vo) {
+    public void updateLieuDung(LieuDungThuoc vo) {
         LieuDungThuoc hopLe = vo != null ? vo : LieuDungThuoc.RONG;
         this.duongDung = hopLe.duongDung() != null ? hopLe.duongDung() : "Uống";
         this.lieuDung = hopLe.lieuDung() != null ? hopLe.lieuDung() : "";

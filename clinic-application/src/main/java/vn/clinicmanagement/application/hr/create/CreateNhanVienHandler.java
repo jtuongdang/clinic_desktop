@@ -1,29 +1,29 @@
 package vn.clinicmanagement.application.hr.create;
 
 import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanHanhDong;
-import vn.clinicmanagement.application.hr.audit.NhanSuKiemToanNhatKy;
-import vn.clinicmanagement.application.hr.authorization.NhanSuPhanQuyen;
-import vn.clinicmanagement.application.hr.security.NhanVienMatKhauBoBam;
+import vn.clinicmanagement.application.hr.interfaces.IGhiNhatKyNhanSu;
+import vn.clinicmanagement.application.hr.interfaces.IKiemTraQuyenQuanLyNhanSu;
+import vn.clinicmanagement.application.hr.interfaces.IBamMatKhauNhanVien;
 
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.identity.NhanVien;
 import vn.clinicmanagement.domain.repositories.INhanVienRepository;
 
 import java.util.Locale;
 
 public final class CreateNhanVienHandler
-        implements CommandHandler<CreateNhanVienCommand, CreateNhanVienBienNhan> {
+        implements ICommandHandler<CreateNhanVienCommand, CreateNhanVienBienNhan> {
     private final INhanVienRepository cacNhanVienThanhVien;
-    private final NhanVienMatKhauBoBam matKhauBoBam;
-    private final NhanSuPhanQuyen phanQuyenThanhVien;
-    private final NhanSuKiemToanNhatKy kiemToanNhatKy;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final IBamMatKhauNhanVien matKhauBoBam;
+    private final IKiemTraQuyenQuanLyNhanSu phanQuyenThanhVien;
+    private final IGhiNhatKyNhanSu kiemToanNhatKy;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
 
-    public CreateNhanVienHandler(INhanVienRepository employees, NhanVienMatKhauBoBam passwordHasher,
-                                 NhanSuPhanQuyen authorization, NhanSuKiemToanNhatKy auditLog,
-                                 TransactionBoundary transactions) {
+    public CreateNhanVienHandler(INhanVienRepository employees, IBamMatKhauNhanVien passwordHasher,
+                                 IKiemTraQuyenQuanLyNhanSu authorization, IGhiNhatKyNhanSu auditLog,
+                                 ITransactionBoundary transactions) {
         this.cacNhanVienThanhVien = employees;
         this.matKhauBoBam = passwordHasher;
         this.phanQuyenThanhVien = authorization;
@@ -41,7 +41,7 @@ public final class CreateNhanVienHandler
                 return KetQua.failure("HR_INVALID", "Thông tin bắt buộc của nhân viên chưa đầy đủ.");
             }
             return quanLyGiaoDichThanhVien.inTransaction(() -> {
-                if (!phanQuyenThanhVien.coQuyenQuanLyNhanSu(command.actorId())) {
+                if (!phanQuyenThanhVien.hasQuyen(command.actorId(), vn.clinicmanagement.domain.common.enums.HanhDongQuyen.TAO)) {
                     return KetQua.failure("HR_FORBIDDEN", "Không có quyền quản lý nhân viên.");
                 }
                 if (cacNhanVienThanhVien.getByMaNhanVien(command.maNhanVien()).isPresent()) {
@@ -64,11 +64,11 @@ public final class CreateNhanVienHandler
                 nhanVien.setHoatDong(true);
                 nhanVien.setCreatedBy(command.actorId());
 
-                cacNhanVienThanhVien.add(nhanVien);
+                cacNhanVienThanhVien.them(nhanVien);
                 if (nhanVien.getId() == null) {
                     throw new IllegalStateException("Kho lưu trữ không cấp ID cho nhân viên mới.");
                 }
-                kiemToanNhatKy.ghiNhatKyNhanSu(NhanSuKiemToanHanhDong.USER_CREATED, command.actorId(), nhanVien.getId());
+                kiemToanNhatKy.recordNhatKyNhanSu(NhanSuKiemToanHanhDong.USER_CREATED, command.actorId(), nhanVien.getId());
                 return KetQua.success(new CreateNhanVienBienNhan(
                         nhanVien.getId(), nhanVien.getMaNhanVien(), nhanVien.getUsername()));
             });

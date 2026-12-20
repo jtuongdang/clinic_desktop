@@ -107,18 +107,20 @@ class DaDuyetVaiTroMaTest {
     @ValueSource(strings = {
             "   ",
             "\t\n",
-            "NURSE",
-            "PATIENT",
-            "ACCOUNTANT",
-            "SUPERUSER",
-            "DOC",
-            "DOCTORS",
-            "LABTECH",
-            "ADMIN_USER",
-            "UNKNOWN"
+            "BAD ROLE", "1ADMIN", "ADMIN-USER", "ADMIN/ROOT", "VAI_TRÒ"
     })
-    @DisplayName("isAllowed returns false for null, blank, and unauthorized role codes")
-    void isAllowed_unauthorizedOrInvalidRoles_returnsFalse(String roleCode) {
+    @DisplayName("isAllowed returns false for null, blank, and malformed role codes")
+    void isAllowed_invalidRoleFormats_returnsFalse(String roleCode) {
         assertFalse(DaDuyetVaiTroMa.isAllowed(roleCode));
+    }
+    @ParameterizedTest
+    @ValueSource(strings = {"NURSE", "PATIENT", "ACCOUNTANT", "SUPERUSER", "DOC", "DOCTORS", "LABTECH", "ADMIN_USER", "UNKNOWN"})
+    void acceptsWellFormedCustomRoleCodesButDoesNotGrantPermissions(String code) {
+        assertTrue(DaDuyetVaiTroMa.isAllowed(code));
+    }
+
+    @Test
+    void rejectsRoleCodeLongerThanTheDatabaseLimit() {
+        assertFalse(DaDuyetVaiTroMa.isAllowed("A".repeat(51)));
     }
 }

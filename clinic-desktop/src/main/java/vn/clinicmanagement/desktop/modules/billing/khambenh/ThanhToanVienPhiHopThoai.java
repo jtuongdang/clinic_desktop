@@ -21,7 +21,7 @@ public final class ThanhToanVienPhiHopThoai extends JDialog {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setContentPane(cmpThuNganThanhToanVienPhi);
         setMinimumSize(new Dimension(1024, 620));
-        cmpThuNganThanhToanVienPhi.setRefreshAction(this::taiLaiThuNganThanhToanVienPhi);
+        cmpThuNganThanhToanVienPhi.setRefreshAction(this::loadLaiThuNganThanhToanVienPhi);
         fitToOwnerOrMonitor();
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke("ESCAPE"), "closePayment");
@@ -59,14 +59,14 @@ public final class ThanhToanVienPhiHopThoai extends JDialog {
     public void setVisible(boolean visible) {
         if (visible) {
             if (tacVuNenThanhVien == null) {
-                taiLaiThuNganThanhToanVienPhi();
+                loadLaiThuNganThanhToanVienPhi();
             }
         }
         super.setVisible(visible);
     }
 
     // Tải lại dữ liệu thanh toán viện phí mới nhất lên giao diện
-    private void taiLaiThuNganThanhToanVienPhi() {
+    private void loadLaiThuNganThanhToanVienPhi() {
         if (tacVuNenThanhVien != null && !tacVuNenThanhVien.isDone()) {
             return;
         }

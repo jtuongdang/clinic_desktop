@@ -5,14 +5,15 @@ import vn.clinicmanagement.desktop.modules.billing.dialogs.TuyChonBaoCaoLoaiHinh
 import vn.clinicmanagement.desktop.modules.billing.dialogs.TuyChonBaoCaoDoanhThuPhieuThuHopThoai;
 import vn.clinicmanagement.desktop.modules.billing.dialogs.TuyChonBaoCaoDichVuChiTietHopThoai;
 
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort;
-import vn.clinicmanagement.application.billing.ports.QuanLyDoanhThuReadPort.RevenueVisitRow;
+import vn.clinicmanagement.application.billing.handler.BaoCaoDoanhThuHandler;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository;
+import vn.clinicmanagement.application.billing.interfaces.IBaoCaoDoanhThuVienPhiRepository.RevenueVisitRow;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.billing.QuanLyDoanhThuRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.doanhthu.BaoCaoDoanhThuVienPhiRepository;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -61,7 +62,7 @@ public final class QuanLyDoanhThuManHinh extends CoSoManHinhDesktop {
     };
     private static final int[] COT_CAC_DO_RONG = {26, 95, 95, 85, 190, 75, 70, 140, 165, 105, 105};
 
-    private final QuanLyDoanhThuReadPort congDoc;
+    private final IBaoCaoDoanhThuVienPhiRepository congDoc;
     final JRadioButton rdoThuNganQuanLyDoanhThuLocTheoNgayVaoVien = new JRadioButton("Lọc theo ngày vào viện", true);
     final JRadioButton rdoThuNganQuanLyDoanhThuLocTheoNgayRaVien = new JRadioButton("Lọc theo ngày ra viện");
     final JTextField txtThuNganQuanLyDoanhThuTuTruong = new JTextField();
@@ -100,7 +101,7 @@ public final class QuanLyDoanhThuManHinh extends CoSoManHinhDesktop {
     public QuanLyDoanhThuManHinh() {
         super("revenue-management", TIEU_DE, "💰");
         var giaoDich = new JdbcGiaoDichQuanLy();
-        this.congDoc = new QuanLyDoanhThuRepository(new JdbcConnectionProvider(giaoDich));
+        this.congDoc = new BaoCaoDoanhThuVienPhiRepository(new JdbcConnectionProvider(giaoDich));
 
         LocalDate homNay = LocalDate.now();
         txtThuNganQuanLyDoanhThuTuTruong.setText("00:00 " + homNay.minusDays(30).format(NGAY_DINH_DANG));
@@ -293,7 +294,7 @@ public final class QuanLyDoanhThuManHinh extends CoSoManHinhDesktop {
                         txtThuNganQuanLyDoanhThuTuTruong.getText(),
                         txtThuNganQuanLyDoanhThuDenTruong.getText()).setVisible(true));
             } else {
-                mniThuNganQuanLyDoanhThuMi.addActionListener(e -> xuatThuNganDoanhThuBaoCaoCsv(tieuDe));
+                mniThuNganQuanLyDoanhThuMi.addActionListener(e -> issueThuNganDoanhThuBaoCaoCsv(tieuDe));
             }
             pumThuNganQuanLyDoanhThuTrinhDon.add(mniThuNganQuanLyDoanhThuMi);
         }
@@ -433,7 +434,7 @@ public final class QuanLyDoanhThuManHinh extends CoSoManHinhDesktop {
 
         new SwingWorker<List<RevenueVisitRow>, Void>() {
             @Override protected List<RevenueVisitRow> doInBackground() {
-                return congDoc.layDanhSachLuotKhamBaoCao(maCoSo, boLocTheoRaVien, tuNgayGio, toDt);
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new BaoCaoDoanhThuHandler(congDoc)).getDanhSachLuotKhamBaoCao(maCoSo, boLocTheoRaVien, tuNgayGio, toDt);
             }
 
             @Override protected void done() {
@@ -541,7 +542,7 @@ public final class QuanLyDoanhThuManHinh extends CoSoManHinhDesktop {
     }
 
     // Xuất báo cáo file CSV
-    private void xuatThuNganDoanhThuBaoCaoCsv(String reportTitle) {
+    private void issueThuNganDoanhThuBaoCaoCsv(String reportTitle) {
         JFileChooser fchThuNganQuanLyDoanhThuBoChon = new JFileChooser();
         fchThuNganQuanLyDoanhThuBoChon.setSelectedFile(new File(normalize(reportTitle).replaceAll("[^a-z0-9]+", "-") + ".csv"));
         if (fchThuNganQuanLyDoanhThuBoChon.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;

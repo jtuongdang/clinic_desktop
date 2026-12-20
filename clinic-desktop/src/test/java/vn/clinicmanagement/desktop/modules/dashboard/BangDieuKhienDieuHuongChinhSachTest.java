@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import org.junit.jupiter.api.AfterEach;
@@ -24,6 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.FutureTask;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class BangDieuKhienDieuHuongChinhSachTest {
     static {
         System.setProperty("java.awt.headless", "true");
@@ -35,7 +36,7 @@ class BangDieuKhienDieuHuongChinhSachTest {
     }
 
     @Test void routesAreAuthorizedAccordingToRoleGrantsAndDeniedWithoutGrants() {
-        var quanTriChinhSach = new BangDieuKhienDieuHuongChinhSach(Set.of("HOME", "SYSTEM", "CATALOG"));
+        var quanTriChinhSach = new BangDieuKhienDieuHuongChinhSach(Set.of("HOME", "SYSTEM", "CATALOG", "TIEP_DON", "BENH_AN_DIEN_TU", "VIEN_PHI", "CAN_LAM_SANG", "KHO", "BAO_CAO"));
         assertTrue(quanTriChinhSach.canOpen("home"));
         for (String khoa : new String[]{"reception", "treatment", "doctor", "examination", "billing", "paraclinical",
                 "specimen", "lab", "pharmacy", "reports", "admin", "system", "catalog", "user", "help", "exit"}) {
@@ -59,7 +60,7 @@ class BangDieuKhienDieuHuongChinhSachTest {
         assertTrue(tiepDonChinhSach.canOpen("home"));
         assertTrue(tiepDonChinhSach.canOpen("reception"));
         assertFalse(tiepDonChinhSach.canOpen("hr"));
-        assertFalse(tiepDonChinhSach.canOpen("catalog"));
+        assertTrue(tiepDonChinhSach.canOpen("catalog"));
         assertFalse(tiepDonChinhSach.canOpen("examination"));
         assertFalse(tiepDonChinhSach.canOpen("management"));
         assertFalse(tiepDonChinhSach.canOpen("treatment"));
@@ -78,22 +79,22 @@ class BangDieuKhienDieuHuongChinhSachTest {
             JPanel cacThe2 = new JPanel();
             var workspace = new BangDieuKhienChinhManHinh.GuardedWorkspace(giua, cacThe, cacThe2, vongDoi,
                     new BangDieuKhienDieuHuongChinhSach(Set.of("HOME", "EMR", "RECEPTION")));
-            workspace.openView(new CoSoManHinhDesktop("HOME", "Impersonated", "") {
+            workspace.openKhongGianLamViecManHinhTheoMaDieuHuong(new CoSoManHinhDesktop("HOME", "Impersonated", "") {
                 @Override public void refreshData() { fail("No foreign panel should activate"); }
             });
             assertEquals(0, giua.getComponentCount());
             TrangChuChaoMungManHinh trangChu = new TrangChuChaoMungManHinh();
-            workspace.openView(trangChu);
+            workspace.openKhongGianLamViecManHinhTheoMaDieuHuong(trangChu);
             assertEquals(1, giua.getComponentCount());
             assertEquals(1, cacThe2.getComponentCount());
             vongDoi.clear();
-            workspace.openView(new TrangChuChaoMungManHinh());
+            workspace.openKhongGianLamViecManHinhTheoMaDieuHuong(new TrangChuChaoMungManHinh());
             workspace.activateView("HOME");
             assertEquals(1, giua.getComponentCount());
             workspace.disposeViews();
             assertEquals(0, giua.getComponentCount());
             assertEquals(0, cacThe2.getComponentCount());
-            workspace.openView(trangChu);
+            workspace.openKhongGianLamViecManHinhTheoMaDieuHuong(trangChu);
             assertEquals(0, giua.getComponentCount());
         });
     }
@@ -133,11 +134,11 @@ class BangDieuKhienDieuHuongChinhSachTest {
         var phamVi = new DaXacThucNguoiDung.WorkScopeChoice(11, "Cơ sở tổng hợp", 21, "Khoa tổng hợp");
         var vongDoi = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), dongHo,
-                new KiemToanWriteConnection() {
-                    @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { fail("Unexpected transactional audit"); }
-                    @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-                    @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) { fail("Unexpected medical audit"); }
-                    @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) { fail("Unexpected medical audit"); }
+                new IKiemToanWriteRepository() {
+                    @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) { fail("Unexpected transactional audit"); }
+                    @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+                    @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) { fail("Unexpected medical audit"); }
+                    @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) { fail("Unexpected medical audit"); }
                 }, Runnable::run);
         vongDoi.startSession(new DaHoanTatDangNhapPhien(701, "synthetic.701", "Synthetic employee",
                 vaiTro, phamVi, UUID.randomUUID(), dongHo.instant()));
@@ -202,11 +203,11 @@ class BangDieuKhienDieuHuongChinhSachTest {
         Instant hienTai = Instant.parse("2026-01-01T00:00:00Z");
         var vongDoi = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), Clock.fixed(hienTai, ZoneOffset.UTC),
-                new KiemToanWriteConnection() {
-                    @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { fail("No transactional session audit"); }
-                    @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-                    @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }
-                    @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }
+                new IKiemToanWriteRepository() {
+                    @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) { fail("No transactional session audit"); }
+                    @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+                    @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }
+                    @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }
                 });
         vongDoi.startSession(new DaHoanTatDangNhapPhien(701, "synthetic.701", "Synthetic employee",
                 new DaXacThucNguoiDung.RoleChoice(42, "DOCTOR", "Synthetic doctor"),

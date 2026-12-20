@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.print.thungan.doanhthu;
 
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.modules.billing.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
@@ -73,7 +73,7 @@ public final class BaoCaoDoanhThuPhongKhamInHopThoai extends JDialog {
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
         getRootPane().registerKeyboardAction(
-                e -> inBaoCaoDoanhThuPhongKham(),
+                e -> printBaoCaoDoanhThuPhongKham(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_P, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
 
@@ -225,7 +225,7 @@ public final class BaoCaoDoanhThuPhongKhamInHopThoai extends JDialog {
         btnInThuNganBaoCaoDoanhThuIn.setPreferredSize(new Dimension(78, 66));
         btnInThuNganBaoCaoDoanhThuIn.setFocusPainted(false);
         btnInThuNganBaoCaoDoanhThuIn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btnInThuNganBaoCaoDoanhThuIn.addActionListener(e -> inBaoCaoDoanhThuPhongKham());
+        btnInThuNganBaoCaoDoanhThuIn.addActionListener(e -> printBaoCaoDoanhThuPhongKham());
         pnlInThuNganBaoCaoDoanhThuDongIn.add(btnInThuNganBaoCaoDoanhThuIn, BorderLayout.WEST);
 
         JPanel pnlInThuNganBaoCaoDoanhThuBanSao = new JPanel();
@@ -298,11 +298,11 @@ public final class BaoCaoDoanhThuPhongKhamInHopThoai extends JDialog {
         pnlInThuNganBaoCaoDoanhThuDongXuat.setMaximumSize(new Dimension(174, 58));
         pnlInThuNganBaoCaoDoanhThuDongXuat.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JButton btnInThuNganBaoCaoDoanhThuPDF = new JButton("Pdf", docIcon(new Color(180, 40, 40)));
+        JButton btnInThuNganBaoCaoDoanhThuPDF = new JButton("Pdf", readIcon(new Color(180, 40, 40)));
         btnInThuNganBaoCaoDoanhThuPDF.setFont(UngDungPhongChu.THAN);
         btnInThuNganBaoCaoDoanhThuPDF.setVerticalTextPosition(SwingConstants.BOTTOM);
         btnInThuNganBaoCaoDoanhThuPDF.setHorizontalTextPosition(SwingConstants.CENTER);
-        btnInThuNganBaoCaoDoanhThuPDF.addActionListener(e -> PhieuInKhungHoTro.exportReportAsPdf(
+        btnInThuNganBaoCaoDoanhThuPDF.addActionListener(e -> PhieuInUi.exportReportAsPdf(
                 this, tblInThuNganBaoCaoDoanhThu, TIEU_DE,
                 "Chiều ngang".equals(huongGiayPdf.getSelectedItem()), khoGiayPdf.getSelectedIndex() == 1));
 
@@ -348,7 +348,7 @@ public final class BaoCaoDoanhThuPhongKhamInHopThoai extends JDialog {
         scrInThuNganBaoCaoDoanhThuIn.setBorder(new LineBorder(Color.BLACK));
         scrInThuNganBaoCaoDoanhThuIn.getViewport().setBackground(Color.WHITE);
         pnlInThuNganBaoCaoDoanhThuGiay.add(scrInThuNganBaoCaoDoanhThuIn, BorderLayout.CENTER);
-        pnlInThuNganBaoCaoDoanhThuGiay.add(vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.createReportSignaturePanel(
+        pnlInThuNganBaoCaoDoanhThuGiay.add(vn.clinicmanagement.desktop.core.print.PhieuInUi.createReportSignaturePanel(
                 "Người lập biểu", "Kế toán trưởng", "Thủ trưởng đơn vị"), BorderLayout.SOUTH);
         pnlInThuNganBaoCaoDoanhThuInMauNen.add(pnlInThuNganBaoCaoDoanhThuGiay, BorderLayout.CENTER);
 
@@ -402,7 +402,7 @@ public final class BaoCaoDoanhThuPhongKhamInHopThoai extends JDialog {
     }
 
     // In bảng
-    private void inBaoCaoDoanhThuPhongKham() {
+    private void printBaoCaoDoanhThuPhongKham() {
         try { tblInThuNganBaoCaoDoanhThu.print(JTable.PrintMode.FIT_WIDTH); }
         catch (PrinterException ex) {
             JOptionPane.showMessageDialog(this, "Không thể in: " + ex.getMessage(), "In Báo Cáo", JOptionPane.ERROR_MESSAGE);
@@ -454,7 +454,7 @@ public final class BaoCaoDoanhThuPhongKhamInHopThoai extends JDialog {
     }
 
     // Xử lý doc biểu tượng
-    private static Icon docIcon(Color accent) {
+    private static Icon readIcon(Color accent) {
         return new Icon() {
             @Override public int getIconWidth() { return 22; }
             @Override public int getIconHeight() { return 22; }

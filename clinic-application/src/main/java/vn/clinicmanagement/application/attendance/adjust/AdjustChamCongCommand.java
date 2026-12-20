@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.attendance.adjust;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -19,7 +19,7 @@ public record AdjustChamCongCommand(
         String lyDo,
         PhanQuyenNguCanh nguCanhPhanQuyen,
         KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
-) implements Command<AdjustChamCongBienNhan> {
+) implements ICommand<AdjustChamCongBienNhan> {
 
     public AdjustChamCongCommand(int attendanceId,
                                   LocalDateTime newCheckInTime,

@@ -4,7 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.inventory.receive.NhapNhaCungCap;
+import vn.clinicmanagement.application.inventory.interfaces.IPhieuNhapNhaCungCapRepository;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 import vn.clinicmanagement.desktop.core.session.PhienThuNganKiemThu;
 import vn.clinicmanagement.desktop.modules.pharmacy.nhacungcap.NhapThuocTuNhaCungCapBieuMau;
@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class NhapNhaCungCapManHinhTest {
     @AfterEach
     void logout() {
@@ -28,28 +29,28 @@ class NhapNhaCungCapManHinhTest {
     @Test
     void addsDrugLineCalculatesTotalAndPostsReceipt() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
-        AtomicReference<NhapNhaCungCap.DraftReceipt> daLuuBanNhap = new AtomicReference<>();
+        AtomicReference<IPhieuNhapNhaCungCapRepository.DraftReceipt> daLuuBanNhap = new AtomicReference<>();
         CountDownLatch refreshed = new CountDownLatch(1);
 
-        NhapNhaCungCap dichVu = new NhapNhaCungCap() {
-            public List<Warehouse> warehouses(PhanQuyenNguCanh auth) {
+        IPhieuNhapNhaCungCapRepository dichVu = new IPhieuNhapNhaCungCapRepository() {
+            public List<Warehouse> getDanhSachKho(PhanQuyenNguCanh auth) {
                 return List.of(new Warehouse(1, "Kho Nhà Thuốc"));
             }
 
-            public List<Supplier> suppliers(PhanQuyenNguCanh auth) {
+            public List<Supplier> getDanhSachNhaCungCap(PhanQuyenNguCanh auth) {
                 return List.of(new Supplier(5, "Dược Hậu Giang", "1800156", "02923", "dhg@test.vn", "Cần Thơ"));
             }
 
-            public KetQua<Supplier> saveSupplier(Supplier supplier, PhanQuyenNguCanh auth) {
+            public KetQua<Supplier> saveNhaCungCap(Supplier supplier, PhanQuyenNguCanh auth) {
                 return KetQua.success(supplier);
             }
 
-            public List<DrugOption> drugs(PhanQuyenNguCanh auth) {
+            public List<DrugOption> getDanhSachThuoc(PhanQuyenNguCanh auth) {
                 return List.of(new DrugOption(9, "PARA500", "Paracetamol 500mg", "Viên", "500mg", "500mg",
                         "Việt Nam", "DHG", "VD-001", "Giảm đau", BigDecimal.valueOf(1000), BigDecimal.valueOf(1500)));
             }
 
-            public KetQua<String> save(DraftReceipt receipt, PhanQuyenNguCanh auth) {
+            public KetQua<String> savePhieuNhapNhaCungCap(DraftReceipt receipt, PhanQuyenNguCanh auth) {
                 daLuuBanNhap.set(receipt);
                 return KetQua.success("PNK-TEST-01");
             }
@@ -84,30 +85,30 @@ class NhapNhaCungCapManHinhTest {
         assertTrue(refreshed.await(5, TimeUnit.SECONDS));
         assertNotNull(daLuuBanNhap.get());
         assertTrue(daLuuBanNhap.get().ghiNhanTonKho());
-        assertEquals(0, new BigDecimal("20000.00").compareTo(daLuuBanNhap.get().total()));
+        assertEquals(0, new BigDecimal("20000.00").compareTo(daLuuBanNhap.get().calculateTongTienPhieuNhap()));
         assertEquals("LO-99", daLuuBanNhap.get().cacDong().get(0).lo());
     }
 
     @Test
     void convertsBoxUnitToBaseUnitQuantityAndCost() throws Exception {
         PhienThuNganKiemThu.login("PHARMACIST");
-        AtomicReference<NhapNhaCungCap.DraftReceipt> daLuuBanNhap = new AtomicReference<>();
+        AtomicReference<IPhieuNhapNhaCungCapRepository.DraftReceipt> daLuuBanNhap = new AtomicReference<>();
         CountDownLatch refreshed = new CountDownLatch(1);
 
-        NhapNhaCungCap dichVu = new NhapNhaCungCap() {
-            public List<Warehouse> warehouses(PhanQuyenNguCanh auth) {
+        IPhieuNhapNhaCungCapRepository dichVu = new IPhieuNhapNhaCungCapRepository() {
+            public List<Warehouse> getDanhSachKho(PhanQuyenNguCanh auth) {
                 return List.of(new Warehouse(1, "Kho Nhà Thuốc"));
             }
 
-            public List<Supplier> suppliers(PhanQuyenNguCanh auth) {
+            public List<Supplier> getDanhSachNhaCungCap(PhanQuyenNguCanh auth) {
                 return List.of(new Supplier(5, "Dược Hậu Giang", "1800156", "02923", "dhg@test.vn", "Cần Thơ"));
             }
 
-            public KetQua<Supplier> saveSupplier(Supplier supplier, PhanQuyenNguCanh auth) {
+            public KetQua<Supplier> saveNhaCungCap(Supplier supplier, PhanQuyenNguCanh auth) {
                 return KetQua.success(supplier);
             }
 
-            public List<DrugOption> drugs(PhanQuyenNguCanh auth) {
+            public List<DrugOption> getDanhSachThuoc(PhanQuyenNguCanh auth) {
                 return List.of(new DrugOption(9, "PARA500", "Paracetamol 500mg", "Viên", "500mg", "500mg",
                         "Việt Nam", "DHG", "VD-001", "Giảm đau", BigDecimal.valueOf(1000), BigDecimal.valueOf(1500),
                         List.of(
@@ -115,7 +116,7 @@ class NhapNhaCungCapManHinhTest {
                                 new UnitOption("Hộp", BigDecimal.valueOf(100), BigDecimal.valueOf(140000), false))));
             }
 
-            public KetQua<String> save(DraftReceipt receipt, PhanQuyenNguCanh auth) {
+            public KetQua<String> savePhieuNhapNhaCungCap(DraftReceipt receipt, PhanQuyenNguCanh auth) {
                 daLuuBanNhap.set(receipt);
                 return KetQua.success("PNK-CONV-01");
             }
@@ -154,9 +155,9 @@ class NhapNhaCungCapManHinhTest {
         assertEquals("Hộp", dongChiTiet.donVi());
         assertEquals(0, BigDecimal.valueOf(100).compareTo(dongChiTiet.tyLeQuyDoi()));
         assertEquals(0, BigDecimal.valueOf(10).compareTo(dongChiTiet.soLuong()));
-        assertEquals(0, BigDecimal.valueOf(1000).compareTo(dongChiTiet.baseQuantity()));
-        assertEquals(0, new BigDecimal("2000.00").compareTo(dongChiTiet.baseRealUnitCost()));
-        assertEquals(0, new BigDecimal("2000000.00").compareTo(daLuuBanNhap.get().total()));
+        assertEquals(0, BigDecimal.valueOf(1000).compareTo(dongChiTiet.calculateSoLuongCoSo()));
+        assertEquals(0, new BigDecimal("2000.00").compareTo(dongChiTiet.calculateGiaThucTeDonViCoSo()));
+        assertEquals(0, new BigDecimal("2000000.00").compareTo(daLuuBanNhap.get().calculateTongTienPhieuNhap()));
     }
 
     private static JButton findButton(Container root, String text) {

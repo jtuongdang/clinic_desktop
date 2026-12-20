@@ -33,11 +33,11 @@ public class HeThongBoNhoRepository implements IHeThongRepository {
         addParam("DEFAULT_EXAM_PRICE", "150000", "Giá khám mặc định (VNĐ)", "Đơn giá khám ban đầu");
         addParam("AUTO_PRINT_PRESCRIPTION", "TRUE", "Tự động in đơn thuốc", "In ngay sau khi bác sĩ hoàn tất khám");
 
-        addPerm(1, "SYSTEM", HanhDongQuyen.DUYET, PhamViDuLieu.TOAN_HE_THONG, true);
-        addPerm(1, "EXAMINATION", HanhDongQuyen.XEM, PhamViDuLieu.KHOA_PHONG, true);
-        addPerm(1, "PHARMACY", HanhDongQuyen.SUA, PhamViDuLieu.KHOA_PHONG, true);
-        addPerm(1, "PARACLINICAL", HanhDongQuyen.TAO, PhamViDuLieu.KHOA_PHONG, true);
-        addPerm(1, "BILLING", HanhDongQuyen.XEM, PhamViDuLieu.TOAN_HE_THONG, true);
+        addPerm(1, "HE_THONG", HanhDongQuyen.DUYET, PhamViDuLieu.KHOA_PHONG, true);
+        addPerm(1, "BENH_AN_DIEN_TU", HanhDongQuyen.XEM, PhamViDuLieu.KHOA_PHONG, true);
+        addPerm(1, "KHO", HanhDongQuyen.SUA, PhamViDuLieu.KHOA_PHONG, true);
+        addPerm(1, "CAN_LAM_SANG", HanhDongQuyen.TAO, PhamViDuLieu.KHOA_PHONG, true);
+        addPerm(1, "VIEN_PHI", HanhDongQuyen.XEM, PhamViDuLieu.KHOA_PHONG, true);
     }
 
     // Thêm param
@@ -63,26 +63,26 @@ public class HeThongBoNhoRepository implements IHeThongRepository {
 
     // Lấy matrix theo vai trò mã định danh
     @Override
-    public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+    public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
         return cacQuyenThanhVien.stream().filter(p -> p.getMaVaiTro() == roleId).toList();
     }
 
     // Lấy hệ thống parameter giá trị
     @Override
-    public Optional<String> getSystemParameterValue(String key) {
+    public Optional<String> getGiaTriThamSoHeThong(String key) {
         ThamSoHeThong p = cacThamSoThanhVien.get(key);
         return p != null ? Optional.ofNullable(p.getGiaTri()) : Optional.empty();
     }
 
     // Lấy tất cả hệ thống parameters
     @Override
-    public List<ThamSoHeThong> getAllSystemParameters() {
+    public List<ThamSoHeThong> getTatCaThamSoHeThong() {
         return new ArrayList<>(cacThamSoThanhVien.values());
     }
 
     // Cập nhật hệ thống parameter
     @Override
-    public void updateSystemParameter(String key, String value, Integer updatedBy) {
+    public void updateThamSoHeThong(String key, String value, Integer updatedBy) {
         ThamSoHeThong p = cacThamSoThanhVien.get(key);
         if (p != null) {
             p.setGiaTri(value);

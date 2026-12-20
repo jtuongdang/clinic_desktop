@@ -1,6 +1,11 @@
 package vn.clinicmanagement.application.cls.record;
 
-import vn.clinicmanagement.application.cls.ports.PhamViGhiCls;
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
+import vn.clinicmanagement.application.inventory.interfaces.ITieuHaoDichVuRepository;
+
+import vn.clinicmanagement.application.cls.interfaces.IKiemTraPhamViGhiCanLamSang;
 import vn.clinicmanagement.application.cls.sync.ClsLuotKhamTrangThaiDongBo;
 
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
@@ -8,12 +13,12 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.common.enums.LoaiDichVu;
 import vn.clinicmanagement.domain.common.enums.TrangThaiChiDinhDichVu;
@@ -31,20 +36,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDichVuKetQuaCommand, RecordDichVuKetQuaBienNhan> {
+public final class RecordDichVuKetQuaHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<RecordDichVuKetQuaCommand, RecordDichVuKetQuaBienNhan> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("LAB_TECH", "DOCTOR", "ADMIN");
 
     private final IChiDinhDichVuRepository dichVuKhoLuuTruThanhVien;
     private final ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
-    private final PhamViGhiCls phamViGhi;
-    private final vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection tieuHaoThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
+    private final IKiemTraPhamViGhiCanLamSang phamViGhi;
+    private final ITieuHaoDichVuRepository tieuHaoThanhVien;
 
     public RecordDichVuKetQuaHandler(
             IChiDinhDichVuRepository serviceRepository,
-            KiemToanWriteConnection auditWritePort) {
+            IKiemToanWriteRepository auditWritePort) {
         this(serviceRepository, ClsLuotKhamTrangThaiDongBo.RONG_LUOT_KHAM_KHO_LUU_TRU,
                 ClsLuotKhamTrangThaiDongBo.TRUC_TIEP_QUAN_LY_GIAO_DICH, auditWritePort);
     }
@@ -52,20 +56,20 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
     public RecordDichVuKetQuaHandler(
             IChiDinhDichVuRepository serviceRepository,
             ILuotKhamRepository visitRepository,
-            TransactionBoundary transactions,
-            KiemToanWriteConnection auditWritePort) {
+            ITransactionBoundary transactions,
+            IKiemToanWriteRepository auditWritePort) {
         this(serviceRepository,visitRepository,transactions,auditWritePort,null);
     }
 
     public RecordDichVuKetQuaHandler(IChiDinhDichVuRepository serviceRepository,ILuotKhamRepository visitRepository,
-            TransactionBoundary transactions,KiemToanWriteConnection auditWritePort,
-            vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection consumption) {
+            ITransactionBoundary transactions,IKiemToanWriteRepository auditWritePort,
+            ITieuHaoDichVuRepository consumption) {
         this(serviceRepository, visitRepository, transactions, auditWritePort, consumption, null);
     }
 
     public RecordDichVuKetQuaHandler(IChiDinhDichVuRepository serviceRepository,ILuotKhamRepository visitRepository,
-            TransactionBoundary transactions,KiemToanWriteConnection auditWritePort,
-            vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection consumption, PhamViGhiCls phamViGhi) {
+            ITransactionBoundary transactions,IKiemToanWriteRepository auditWritePort,
+            ITieuHaoDichVuRepository consumption, IKiemTraPhamViGhiCanLamSang phamViGhi) {
         this.dichVuKhoLuuTruThanhVien = Objects.requireNonNull(serviceRepository, "serviceRepository");
         this.luotKhamKhoLuuTruThanhVien2 = visitRepository != null ? visitRepository : ClsLuotKhamTrangThaiDongBo.RONG_LUOT_KHAM_KHO_LUU_TRU;
         this.quanLyGiaoDichThanhVien = transactions != null ? transactions : ClsLuotKhamTrangThaiDongBo.TRUC_TIEP_QUAN_LY_GIAO_DICH;
@@ -74,8 +78,9 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
         this.tieuHaoThanhVien=consumption;
     }
 
-    public java.util.List<vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.CauHinh> getConsumptionDefinition(PhanQuyenNguCanh context,int orderId){
-        return tieuHaoThanhVien==null?java.util.List.of():tieuHaoThanhVien.layDinhMucVatTuDichVu(context,orderId);
+    public java.util.List<ITieuHaoDichVuRepository.CauHinh> getConsumptionDefinition(PhanQuyenNguCanh context,int orderId){
+        return tieuHaoThanhVien == null || !phamViDuLieu(context, "CAN_LAM_SANG", HanhDongQuyen.XEM).isPresent()
+                ? java.util.List.of() : tieuHaoThanhVien.getDinhMucVatTuDichVu(context, orderId);
     }
 
     @Override
@@ -88,18 +93,19 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
         }
 
         PhanQuyenNguCanh nguCanh = command.nguCanhPhien();
-        if (!isAuthorized(nguCanh)) {
+        if (!isAuthorized(nguCanh)
+                || (command.duyetCuoi() && !phamViDuLieu(nguCanh, "CAN_LAM_SANG", HanhDongQuyen.DUYET_KET_QUA).isPresent())) {
             emitDeniedAudit(nguCanh, command.nguCanhTacNhanKiemToan(), "Quyền không được phép nhập kết quả dịch vụ.");
             return KetQua.failure("AUTH_ACCESS_DENIED", "Không có quyền nhập kết quả kỹ thuật/cận lâm sàng trong phiên hiện tại.");
         }
 
         return quanLyGiaoDichThanhVien.inTransaction(() -> {
-            if (phamViGhi != null && !phamViGhi.coQuyenGhiNhanKetQuaDichVu(nguCanh, command.idChiDinh())) {
+            if (phamViGhi != null && !phamViGhi.hasQuyenGhiNhanKetQuaDichVu(nguCanh, command.idChiDinh())) {
                 emitDeniedAudit(nguCanh, command.nguCanhTacNhanKiemToan(), "Quyền không được phép nhập kết quả.");
                 return KetQua.failure("AUTH_ACCESS_DENIED", "Không được ghi chỉ định hoặc kết quả ngoài cơ sở/khoa của phiên.");
             }
 
-            Optional<ChiDinhDichVu> chiDinhTuyChon = dichVuKhoLuuTruThanhVien.getById(command.idChiDinh());
+            Optional<ChiDinhDichVu> chiDinhTuyChon = dichVuKhoLuuTruThanhVien.findTheoId(command.idChiDinh());
             if (chiDinhTuyChon.isEmpty()) {
                 return KetQua.failure("ORDER_NOT_FOUND", "Không tìm thấy chỉ định dịch vụ.");
             }
@@ -112,7 +118,7 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
                 return KetQua.failure("ORDER_ALREADY_COMPLETED", "Chỉ định dịch vụ đã trả kết quả, không thể nhập lại.");
             }
 
-            boolean xetNghiem = dichVuKhoLuuTruThanhVien.getDichVuById(chiDinh.getMaDichVu())
+            boolean xetNghiem = dichVuKhoLuuTruThanhVien.findDichVuTheoId(chiDinh.getMaDichVu())
                     .map(service -> service.getLoaiDichVu() == LoaiDichVu.XET_NGHIEM).orElse(false);
             if (xetNghiem && chiDinh.getTrangThai() != TrangThaiChiDinhDichVu.DANG_THUC_HIEN) {
                 return KetQua.failure("ORDER_NOT_EXECUTING", "Cần lấy mẫu và bắt đầu thực hiện trước khi ghi kết quả xét nghiệm.");
@@ -155,7 +161,7 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
 
             String trangThaiTieuHao=command.duyetCuoi() ? "NOT_CONFIGURED" : "NOT_TRIGGERED";
             if(command.duyetCuoi() && tieuHaoThanhVien!=null){
-                var consumed=tieuHaoThanhVien.ghiNhanTieuHaoDichVu(nguCanh,chiDinh.getId(),command.maThaoTacTieuHao(),command.soLuongTieuHaoThucTe(),null);
+                var consumed=tieuHaoThanhVien.recordTieuHaoDichVu(nguCanh,chiDinh.getId(),command.maThaoTacTieuHao(),command.soLuongTieuHaoThucTe(),null);
                 if(consumed==null||consumed.isFailure())return KetQua.failure(consumed==null?"CONSUMPTION_FAILED":consumed.getError().map(e->e.ma()).orElse("CONSUMPTION_FAILED"),
                         consumed==null?"Không ghi được tiêu hao vật tư.":consumed.getError().map(e->e.thongDiep()).orElse("Không ghi được tiêu hao vật tư."));
                 trangThaiTieuHao=consumed.getValue().map(v->v.trangThai()).orElse("PENDING");
@@ -166,7 +172,7 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
             }
             String cacHinhAnh = command.duongDanTepHinhAnhDinhKem() != null && !command.duongDanTepHinhAnhDinhKem().isBlank()
                     ? command.duongDanTepHinhAnhDinhKem() : chiDinh.getDanhSachHinhAnhUrl();
-            chiDinh.capNhatKetQuaCanLamSang(new KetQuaCanLamSang(tongHop, ketLuan, cacHinhAnh));
+            chiDinh.updateKetQuaCanLamSang(new KetQuaCanLamSang(tongHop, ketLuan, cacHinhAnh));
             chiDinh.setBacSiThucHien(nguCanh.idNhanVien());
             if (chiDinh.getThoiGianThucHien() == null) {
                 chiDinh.setThoiGianThucHien(hienTai);
@@ -174,7 +180,7 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
             if (command.duyetCuoi() && !xetNghiem) chiDinh.setThoiGianTraKetQua(hienTai);
             chiDinh.markAsUpdated(nguCanh.idNhanVien());
 
-            dichVuKhoLuuTruThanhVien.save(chiDinh);
+            dichVuKhoLuuTruThanhVien.saveChiDinh(chiDinh);
 
             int soLuongPhanTu = 0;
             if (command.cacKetQua() != null) {
@@ -211,16 +217,14 @@ public final class RecordDichVuKetQuaHandler implements CommandHandler<RecordDic
         });
     }
 
-    private boolean isAuthorized(PhanQuyenNguCanh context) {
-        return HandlerQuyenHoTro.hasAnyRole(context, DUOC_PHEP_CAC_VAI_TRO);
-    }
+    private boolean isAuthorized(PhanQuyenNguCanh context) { return phamViDuLieu(context, "CAN_LAM_SANG", HanhDongQuyen.NHAP_KET_QUA).filter(scope -> scope != vn.clinicmanagement.domain.common.enums.PhamViDuLieu.PHAN_CONG || phamViGhi != null).isPresent(); }
 
     private void emitDeniedAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, String reason) {
-        HandlerKiemToanHoTro.appendDenied(congGhiKiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        GhiNhatKyKiemToan.appendDenied(congGhiKiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void emitSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int orderId) {
-        HandlerKiemToanHoTro.appendIndependent(congGhiKiemToanThanhVien, context, actor,
+        GhiNhatKyKiemToan.appendIndependent(congGhiKiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.SERVICE_RESULT_RECORDED, KiemToanTaiNguyenLoai.SERVICE_ORDER, orderId,
                 KiemToanKetQua.SUCCESS, null);
     }

@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.print.inventory.tutruc;
 
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.modules.cabinet.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
@@ -105,7 +105,7 @@ public final class TuTrucBaoCaoXuatNhapTonInHopThoai extends JDialog {
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke("meta P"), "print");
         getRootPane().getActionMap().put("print", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent e) { inBaoCaoXuatNhapTonTuTruc(); }
+            @Override public void actionPerformed(ActionEvent e) { printBaoCaoXuatNhapTonTuTruc(); }
         });
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke("ESCAPE"), "closeWindow");
@@ -136,7 +136,7 @@ public final class TuTrucBaoCaoXuatNhapTonInHopThoai extends JDialog {
         btnInKhoTuTrucBaoCaoIn.setVerticalTextPosition(SwingConstants.BOTTOM);
         btnInKhoTuTrucBaoCaoIn.setPreferredSize(new Dimension(70, 64));
         btnInKhoTuTrucBaoCaoIn.setFocusPainted(false);
-        btnInKhoTuTrucBaoCaoIn.addActionListener(e -> inBaoCaoXuatNhapTonTuTruc());
+        btnInKhoTuTrucBaoCaoIn.addActionListener(e -> printBaoCaoXuatNhapTonTuTruc());
         pnlInKhoTuTrucBaoCaoInTren.add(btnInKhoTuTrucBaoCaoIn, BorderLayout.WEST);
 
         JPanel pnlInKhoTuTrucBaoCaoBanSao = new JPanel();
@@ -251,7 +251,7 @@ public final class TuTrucBaoCaoXuatNhapTonInHopThoai extends JDialog {
         btnInKhoTuTrucBaoCaoPDF.setHorizontalTextPosition(SwingConstants.CENTER);
         btnInKhoTuTrucBaoCaoPDF.setVerticalTextPosition(SwingConstants.BOTTOM);
         btnInKhoTuTrucBaoCaoPDF.setFocusPainted(false);
-        btnInKhoTuTrucBaoCaoPDF.addActionListener(e -> PhieuInKhungHoTro.exportPagesAsPdf(this, List.of(pnlInKhoTuTrucBaoCaoGiay),
+        btnInKhoTuTrucBaoCaoPDF.addActionListener(e -> PhieuInUi.exportPagesAsPdf(this, List.of(pnlInKhoTuTrucBaoCaoGiay),
                 "BaoCaoXuatNhapTonTuTruc", cmpInKhoTuTrucBaoCaoHuongHopChon.getSelectedIndex() == 0,
                 cmpInKhoTuTrucBaoCaoKichThuocHopChon.getSelectedIndex()));
 
@@ -315,7 +315,7 @@ public final class TuTrucBaoCaoXuatNhapTonInHopThoai extends JDialog {
             lblInKhoTuTrucBaoCaoXemTruoc.setAlignmentX(Component.CENTER_ALIGNMENT);
             pnlInKhoTuTrucBaoCaoGiay2.add(lblInKhoTuTrucBaoCaoXemTruoc);
             pnlInKhoTuTrucBaoCaoGiay2.add(Box.createVerticalStrut(12));
-            pnlInKhoTuTrucBaoCaoGiay2.add(vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.createReportSignaturePanel(
+            pnlInKhoTuTrucBaoCaoGiay2.add(vn.clinicmanagement.desktop.core.print.PhieuInUi.createReportSignaturePanel(
                     "Người lập biểu", "Trưởng khoa / Phòng", "Thủ trưởng đơn vị"));
             return pnlInKhoTuTrucBaoCaoGiay2;
         }
@@ -362,7 +362,7 @@ public final class TuTrucBaoCaoXuatNhapTonInHopThoai extends JDialog {
         lblInKhoTuTrucBaoCaoXemTruoc2.setAlignmentX(Component.CENTER_ALIGNMENT);
         pnlInKhoTuTrucBaoCaoGiay2.add(lblInKhoTuTrucBaoCaoXemTruoc2);
         pnlInKhoTuTrucBaoCaoGiay2.add(Box.createVerticalStrut(12));
-        pnlInKhoTuTrucBaoCaoGiay2.add(vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro.createReportSignaturePanel(
+        pnlInKhoTuTrucBaoCaoGiay2.add(vn.clinicmanagement.desktop.core.print.PhieuInUi.createReportSignaturePanel(
                 "Người lập biểu", "Trưởng khoa / Phòng", "Thủ trưởng đơn vị"));
 
         return pnlInKhoTuTrucBaoCaoGiay2;
@@ -412,7 +412,7 @@ public final class TuTrucBaoCaoXuatNhapTonInHopThoai extends JDialog {
     }
 
     // Thực hiện in
-    private void inBaoCaoXuatNhapTonTuTruc() {
+    private void printBaoCaoXuatNhapTonTuTruc() {
         PrinterJob congViec = PrinterJob.getPrinterJob();
         if (congViec.printDialog()) {
             try {

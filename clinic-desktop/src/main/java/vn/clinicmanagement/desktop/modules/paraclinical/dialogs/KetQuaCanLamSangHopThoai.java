@@ -1,8 +1,11 @@
 package vn.clinicmanagement.desktop.modules.paraclinical.dialogs;
+
+import vn.clinicmanagement.application.inventory.interfaces.ITieuHaoDichVuRepository;
 import vn.clinicmanagement.desktop.modules.paraclinical.support.XetNghiemChiSoMau;
 import vn.clinicmanagement.desktop.modules.paraclinical.support.ChanDoanHinhAnhKetQuaMau;
 import vn.clinicmanagement.desktop.modules.paraclinical.CanLamSangCompositionRoot;
 
+import vn.clinicmanagement.application.cls.handler.ChiDinhCanLamSangHandler;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -146,7 +149,7 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
         pnlCanLamSangKetQuaCanLamTieuDe.add(lblCanLamSangKetQuaCanLamCheDo, BorderLayout.NORTH);
         pnlCanLamSangKetQuaCanLamTieuDe.add(pnlCanLamSangKetQuaCanLamThongTinCatBo, BorderLayout.CENTER);
         if (chanDoanHinhAnhCheDo) {
-            JLabel lblCanLamSangKetQuaCanLamGoiY = new JLabel(ChanDoanHinhAnhKetQuaMau.ghiChuMau());
+            JLabel lblCanLamSangKetQuaCanLamGoiY = new JLabel(ChanDoanHinhAnhKetQuaMau.recordChuMau());
             lblCanLamSangKetQuaCanLamGoiY.setFont(UngDungPhongChu.NHO);
             lblCanLamSangKetQuaCanLamGoiY.setForeground(new Color(142, 82, 10));
             pnlCanLamSangKetQuaCanLamTieuDe.add(lblCanLamSangKetQuaCanLamGoiY, BorderLayout.SOUTH);
@@ -165,7 +168,7 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
         // --- 3. CHÂN TRANG: NÚT PHẲNG SẮC NÉT KHÔNG DÙNG ICON EMOJI ---
         add(buildFooterPanel(), BorderLayout.SOUTH);
 
-        taiCanLamSangKetQuaDaLuu();
+        loadCanLamSangKetQuaDaLuu();
     }
 
     // Dựng indices nhóm khung
@@ -401,7 +404,7 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
 
         btnCanLamSangKetQuaCanLamLuu = createFlatButton("Lưu và trả kết quả", new Color(18, 102, 46), true);
         btnCanLamSangKetQuaCanLamLuu.setPreferredSize(new Dimension(150, 28));
-        btnCanLamSangKetQuaCanLamLuu.addActionListener(e -> luuCanLamSangKetQua());
+        btnCanLamSangKetQuaCanLamLuu.addActionListener(e -> saveCanLamSangKetQua());
 
         btnCanLamSangKetQuaCanLamHuy = createFlatButton("Đóng", new Color(35, 40, 48), false);
         btnCanLamSangKetQuaCanLamHuy.setPreferredSize(new Dimension(86, 28));
@@ -424,7 +427,7 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
         if (chanDoanHinhAnhCheDo) {
             capMauDangDung = level;
             ChanDoanHinhAnhKetQuaMau.mau(tenDichVuThanhVien, level).forEach(moHinhBang::addRow);
-            txaCanLamSangKetQuaCanLamTongHop.setText(ChanDoanHinhAnhKetQuaMau.moTaMau(tenDichVuThanhVien, level));
+            txaCanLamSangKetQuaCanLamTongHop.setText(ChanDoanHinhAnhKetQuaMau.openTaMau(tenDichVuThanhVien, level));
             txaCanLamSangKetQuaCanLamKetLuan.setText(ChanDoanHinhAnhKetQuaMau.ketLuanMau(level));
             return;
         }
@@ -520,7 +523,7 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
     }
 
     // Tải existing từ kho dữ liệu
-    private void taiCanLamSangKetQuaDaLuu() {
+    private void loadCanLamSangKetQuaDaLuu() {
         datCanLamSangKetQuaChoPhepSua(false);
         if (maChiDinhThanhVien <= 0) {
             btnCanLamSangKetQuaCanLamLuu.setText("Chỉ định không hợp lệ");
@@ -567,11 +570,11 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
     // Đọc existing kết quả
     private ExistingResult readExistingResult() {
         var khoLuuTru = cacDichVuThanhVien.serviceRepository();
-        var chiDinh = khoLuuTru.getById(maChiDinhThanhVien).orElse(null);
+        var chiDinh = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new ChiDinhCanLamSangHandler(khoLuuTru)).findChiDinhTheoId(maChiDinhThanhVien).orElse(null);
         if (chiDinh == null) return null;
 
-        var caiDat = khoLuuTru.getExecutionSettings(maChiDinhThanhVien);
-        var cacDongChiTiet = khoLuuTru.getKetQuaByChiDinh(maChiDinhThanhVien);
+        var caiDat = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new ChiDinhCanLamSangHandler(khoLuuTru)).getCauHinhThucHienDichVu(maChiDinhThanhVien);
+        var cacDongChiTiet = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new ChiDinhCanLamSangHandler(khoLuuTru)).getKetQuaTheoChiDinh(maChiDinhThanhVien);
         List<Object[]> cacDong = new ArrayList<>();
         if (cacDongChiTiet != null) {
             for (var dongChiTiet : cacDongChiTiet) {
@@ -596,7 +599,7 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
     }
 
     // Hiển thị configuration
-    public static void moCanLamSangCauHinhKetQua(Component parent, ThietLapThucHienDichVu settings) {
+    public static void openCanLamSangCauHinhKetQua(Component parent, ThietLapThucHienDichVu settings) {
         if (GraphicsEnvironment.isHeadless()) return;
         var cacBanGhi = new ArrayList<String>();
         addSetting(cacBanGhi, "Đơn vị xét nghiệm", settings.donViXetNghiem());
@@ -639,7 +642,7 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
     }
 
     // Lưu kết quả
-    public void luuCanLamSangKetQua() {
+    public void saveCanLamSangKetQua() {
         if (daGiaiPhong || docDuyNhatCheDo || !btnCanLamSangKetQuaCanLamLuu.isEnabled()) return;
         if (tblCanLamSangKetQuaCanLam.isEditing() && !tblCanLamSangKetQuaCanLam.getCellEditor().stopCellEditing()) return;
         btnCanLamSangKetQuaCanLamLuu.setEnabled(false);
@@ -679,17 +682,17 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
         KiemToanTacNhanNguCanh kiemToan = new KiemToanTacNhanNguCanh(auth.idNhanVien(), auth.idVaiTro(),
                 auth.maVaiTro(), auth.idCoSo(), auth.idKhoa(), "DESKTOP", UUID.randomUUID());
 
-        new SwingWorker<List<vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.CauHinh>, Void>() {
+        new SwingWorker<List<ITieuHaoDichVuRepository.CauHinh>, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
-            protected List<vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.CauHinh> doInBackground() {
+            protected List<ITieuHaoDichVuRepository.CauHinh> doInBackground() {
                 return cacDichVuThanhVien.recordResult().getConsumptionDefinition(auth, maChiDinhThanhVien);
             }
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             protected void done() {
                 if (daGiaiPhong || !auth.equals(vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current())) return;
                 try {
-                    List<vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.CauHinh> dinhNghia = get();
-                    var thucTe = XacNhanVatTuTieuHaoHoTro.ask(KetQuaCanLamSangHopThoai.this, dinhNghia);
+                    List<ITieuHaoDichVuRepository.CauHinh> dinhNghia = get();
+                    var thucTe = HopThoaiXacNhanVatTuTieuHao.ask(KetQuaCanLamSangHopThoai.this, dinhNghia);
                     if (thucTe == null) {
                         btnCanLamSangKetQuaCanLamLuu.setEnabled(true);
                         return;
@@ -717,7 +720,7 @@ public class KetQuaCanLamSangHopThoai extends JDialog {
     // Lưu vào cơ sở dữ liệu kết quả
     private void persistResult(List<XetNghiemKetQuaMatHangDauVao> items, String summary, String conclusion,
                                PhanQuyenNguCanh auth, KiemToanTacNhanNguCanh audit,
-                               List<vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.SoLuongThucTe> actual) {
+                               List<ITieuHaoDichVuRepository.SoLuongThucTe> actual) {
         RecordDichVuKetQuaCommand cmd = new RecordDichVuKetQuaCommand(maChiDinhThanhVien, summary, conclusion,
                 cacHinhAnhDinhKemHienCo, items, auth, audit, actual, khoaTieuHaoThaoTac, true);
         new SwingWorker<KetQua<RecordDichVuKetQuaBienNhan>, Void>() {

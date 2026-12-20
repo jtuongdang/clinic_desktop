@@ -1,5 +1,7 @@
 package vn.clinicmanagement.application.prescription;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
 import vn.clinicmanagement.application.prescription.get.GetDonThuocTheoLuotKhamHandler;
 import vn.clinicmanagement.application.prescription.get.GetDonThuocTheoLuotKhamQuery;
 
@@ -9,7 +11,7 @@ import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -155,7 +157,7 @@ class GetDonThuocTheoLuotKhamHandlerTest {
 
         Fixture khongHopLeNguCanhDuLieuKiemThu = new Fixture(new LuotKham(), List.of());
         PhanQuyenNguCanh khongHopLeNguCanh =
-                new PhanQuyenNguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "DOCTOR", MA_CO_SO, MA_KHOA, null);
+                PhanQuyenTestFixture.nguCanh(MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "DOCTOR", MA_CO_SO, MA_KHOA, null);
         KetQua<List<DonThuocDTO>> ketQuaKhongHopLeNguCanh = khongHopLeNguCanhDuLieuKiemThu.boXuLyThanhVien.handle(
                 new GetDonThuocTheoLuotKhamQuery(MA_LUOT_KHAM, khongHopLeNguCanh, actor("DOCTOR")));
 
@@ -170,7 +172,7 @@ class GetDonThuocTheoLuotKhamHandlerTest {
     }
 
     private static PhanQuyenNguCanh context(String roleCode) {
-        return new PhanQuyenNguCanh(
+        return PhanQuyenTestFixture.nguCanh(
                 MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, roleCode, MA_CO_SO, MA_KHOA, MA_PHIEN);
     }
 
@@ -287,46 +289,50 @@ class GetDonThuocTheoLuotKhamHandlerTest {
         int donThuocCacLanDoc;
 
         Fixture(LuotKham visit, List<DonThuoc> prescriptions) {
+            if (visit != null) {
+                visit.setMaCoSo(context("DOCTOR").idCoSo());
+                visit.setMaKhoa(context("DOCTOR").idKhoa());
+            }
             IDonThuocRepository donThuocKhoLuuTru = proxy(IDonThuocRepository.class, (method, args) -> {
-                if ("getByLuotKhamId".equals(method)) {
+                if ("getDanhSachDonThuocTheoLuotKham".equals(method)) {
                     donThuocCacLanDoc++;
                     return prescriptions;
                 }
                 return null;
             });
             ILuotKhamRepository luotKhamKhoLuuTru = proxy(ILuotKhamRepository.class, (method, args) -> {
-                if ("getById".equals(method)) {
+                if ("findTheoId".equals(method)) {
                     luotKhamCacLanDoc++;
                     return Optional.ofNullable(visit);
                 }
                 return null;
             });
-            boXuLyThanhVien = new GetDonThuocTheoLuotKhamHandler(donThuocKhoLuuTru, luotKhamKhoLuuTru, kiemToanThanhVien);
+            boXuLyThanhVien = PhanQuyenTestFixture.gan(new GetDonThuocTheoLuotKhamHandler(donThuocKhoLuuTru, luotKhamKhoLuuTru, kiemToanThanhVien));
         }
     }
 
-    private static final class AuditFixture implements KiemToanWriteConnection {
+    private static final class AuditFixture implements IKiemToanWriteRepository {
         int docLapCacLanGhi;
         HeThongKiemToanNhapLieu banGhiThanhVien2;
 
         @Override
-        public void appendInCurrentTransaction(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendIndependently(HeThongKiemToanNhapLieu auditEntry) {
+        public void recordDocLap(HeThongKiemToanNhapLieu auditEntry) {
             docLapCacLanGhi++;
             banGhiThanhVien2 = auditEntry;
         }
 
         @Override
-        public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu auditEntry) {
+        public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu auditEntry) {
             throw new UnsupportedOperationException();
         }
     }

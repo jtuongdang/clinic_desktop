@@ -1,11 +1,16 @@
 package vn.clinicmanagement.desktop.modules.pharmacy.phieu;
 
+import vn.clinicmanagement.application.inventory.handler.DanhSachNhaThuocHandler;
+import vn.clinicmanagement.application.prescription.handler.DonThuocTraCuuHandler;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository.Phieu;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository.DonThuocChoCap;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
 import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.CayDanhMucKhoThuoc;
 import vn.clinicmanagement.desktop.modules.pharmacy.giaodien.NhaThuocBieuTuong;
 
 import vn.clinicmanagement.application.inventory.dispense.CapPhatDonThuocHandler;
 
-import vn.clinicmanagement.infrastructure.persistence.inventory.NhaThuocPhieuDocRepository;
+import vn.clinicmanagement.infrastructure.persistence.kho.nhathuoc.NhaThuocPhieuRepository;
 
 import vn.clinicmanagement.desktop.modules.pharmacy.thuoc.CayDanhMucKhoThuoc.CategoryFilter;
 
@@ -15,7 +20,7 @@ import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocCommand;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocBienNhan;
 import vn.clinicmanagement.application.inventory.get.GetTonKhoKhaDungQuery;
-import vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection;
+import vn.clinicmanagement.application.inventory.interfaces.INhaThuocDanhSachRepository;
 import vn.clinicmanagement.application.inventory.dto.TonKhoKhaDungDTO;
 import vn.clinicmanagement.application.prescription.approve.ApproveDonThuocCommand;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
@@ -52,21 +57,21 @@ import java.util.UUID;
  */
 public class DanhSachPhieuKhoThuocKhung extends JPanel {
 
-    private vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection dangHoatDongDoc;
-    private NhaThuocDanhSachReadConnection.NgayLoc ngayBoLocCheDo=NhaThuocDanhSachReadConnection.NgayLoc.TONG_HOP;
-    private java.time.LocalDateTime tuNgayThanhVien=java.time.LocalDate.now().atStartOfDay(),denNgayThanhVien=java.time.LocalDate.now().plusDays(1).atStartOfDay();
+    private INhaThuocDanhSachRepository dangHoatDongDoc;
+    private INhaThuocDanhSachRepository.NgayLoc ngayBoLocCheDo=INhaThuocDanhSachRepository.NgayLoc.TONG_HOP;
+    private java.time.LocalDateTime tuNgayThanhVien=java.time.LocalDate.now().minusDays(29).atStartOfDay(),denNgayThanhVien=java.time.LocalDate.now().plusDays(1).atStartOfDay();
     private String trangThaiBoLocThanhVien="ALL";
     private boolean dangHoatDongCacCotDaChiDinh;
     // Lọc trạng thái
     public void locNhaThuocDanhSachPhieuTheoTrangThai(String status){trangThaiBoLocThanhVien=status;applyCurrentFilter();}
-    private List<vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.Phieu> dangHoatDongCacPhieu=List.of();
+    private List<Phieu> dangHoatDongCacPhieu=List.of();
     private final java.util.concurrent.atomic.AtomicLong taiTrinhTu=new java.util.concurrent.atomic.AtomicLong();
     // Gán live read
-    public void setLiveRead(vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection read){dangHoatDongDoc=read;}
+    public void setLiveRead(INhaThuocDanhSachRepository read){dangHoatDongDoc=read;}
     // Gán ngày khoảng thời gian
     public void datNhaThuocDanhSachPhieuKhoangNgay(java.time.LocalDateTime from,java.time.LocalDateTime to){tuNgayThanhVien=from;denNgayThanhVien=to;}
     // Gán ngày bộ lọc mode
-    public void datNhaThuocDanhSachPhieuCheDoLocNgay(NhaThuocDanhSachReadConnection.NgayLoc mode){ngayBoLocCheDo=mode!=null?mode:NhaThuocDanhSachReadConnection.NgayLoc.TONG_HOP;}
+    public void datNhaThuocDanhSachPhieuCheDoLocNgay(INhaThuocDanhSachRepository.NgayLoc mode){ngayBoLocCheDo=mode!=null?mode:INhaThuocDanhSachRepository.NgayLoc.TONG_HOP;}
     public static class TicketRow {
         public final int id;
         public final String loaiThanhVien; // "NHAP_KHO", "XUAT_KHO", "DON_THUOC"
@@ -123,7 +128,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
     }
 
     public DanhSachPhieuKhoThuocKhung(NhaThuocCompositionRoot.Services services) {this(services,null);}
-    public DanhSachPhieuKhoThuocKhung(NhaThuocCompositionRoot.Services services,vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection read) {
+    public DanhSachPhieuKhoThuocKhung(NhaThuocCompositionRoot.Services services,INhaThuocDanhSachRepository read) {
         dangHoatDongDoc=read;
         this.cacDichVuThanhVien = Objects.requireNonNull(services, "services");
         setLayout(new BorderLayout());
@@ -285,7 +290,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
                     int dong = tblNhaThuocDanhSachPhieuKho.getSelectedRow();
                     if (dong >= 0 && dong < cacDongDaHienThi.size()) {
                         TicketRow tr = cacDongDaHienThi.get(dong);
-                        moNhaThuocDanhSachPhieuChiTiet(tr);
+                        openNhaThuocDanhSachPhieuChiTiet(tr);
                     }
                 }
             }
@@ -354,7 +359,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
         add(lypNhaThuocDanhSachPhieuKhoPhanLop, BorderLayout.CENTER);
 
         // Nạp dữ liệu
-        taiNhaThuocDanhSachPhieu();
+        loadNhaThuocDanhSachPhieu();
     }
 
     // Lấy các dịch vụ
@@ -411,7 +416,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
     }
 
     // Tìm kiếm theo từ khóa
-    public void timNhaThuocDanhSachPhieuTheoTuKhoa(String keyword) {
+    public void findNhaThuocDanhSachPhieuTheoTuKhoa(String keyword) {
         if (keyword == null || keyword.isBlank()) {
             txtNhaThuocDanhSachPhieuKhoTimKiem.setText("");
             txtNhaThuocDanhSachPhieuKhoTimKiem.setForeground(new Color(90, 90, 90));
@@ -424,16 +429,16 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
 
     // Lọc theo phiếu mã
     public void locNhaThuocDanhSachPhieuTheoMaPhieu(String code) {
-        timNhaThuocDanhSachPhieuTheoTuKhoa(code);
+        findNhaThuocDanhSachPhieuTheoTuKhoa(code);
     }
 
     // Tải mẫu dữ liệu
     public void loadSampleData() {
-        taiNhaThuocDanhSachPhieu();
+        loadNhaThuocDanhSachPhieu();
     }
 
     // Tải dữ liệu từ hệ thống lên giao diện
-    public void taiNhaThuocDanhSachPhieu() {
+    public void loadNhaThuocDanhSachPhieu() {
         if(dangHoatDongDoc!=null){loadLiveData();return;}
         SwingWorker<List<TicketRow>, Void> tacVuNen = new SwingWorker<>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
@@ -441,7 +446,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
             protected List<TicketRow> doInBackground() {
                 List<TicketRow> danhSach = new ArrayList<>();
                 if (!GraphicsEnvironment.isHeadless()) {
-                    for (var dong : NhaThuocPhieuDocRepository.load()) {
+                    for (var dong : vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getNhaThuocPhieuDocHandler()).getDanhSachPhieuKhoNhaThuoc()) {
                         danhSach.add(new TicketRow(dong.id(), dong.type(), dong.status(), dong.created(), dong.orderDate(),
                                 dong.code(), dong.visitCode(), dong.description(), dong.patientOrSource(), dong.department(),
                                 dong.warehouse(), dong.warehouseId(), dong.prescriptionId(), dong.dispensable()));
@@ -451,7 +456,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
                 // Fallback nếu CSDL chưa có dữ liệu hoặc offline
                 if (danhSach.isEmpty()) {
                     if (cacDichVuThanhVien != null && cacDichVuThanhVien.prescriptionRepository() != null) {
-                        List<DonThuoc> rxs = cacDichVuThanhVien.prescriptionRepository().getAll();
+                        List<DonThuoc> rxs = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DonThuocTraCuuHandler(cacDichVuThanhVien.prescriptionRepository(), cacDichVuThanhVien.khoRepository())).getTatCaDonThuoc();
                         for (DonThuoc dt : rxs) {
                             String st = (dt.getTrangThai() == TrangThaiDonThuoc.DA_DUYET) ? "Chờ cấp phát" : "Đã cấp phát";
                             danhSach.add(new TicketRow(
@@ -519,8 +524,10 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
         new SwingWorker<Object[],Void>(){
             // Chạy tác vụ tải dữ liệu ở luồng nền
             protected Object[] doInBackground(){
-                var cacPhieu=dangHoatDongDoc.layDanhSachPhieu(auth.idCoSo(),tu,to,cheDo);
-                var cacDonThuoc=dangHoatDongDoc.layDanhSachDonThuoc(auth.idCoSo(),tu,to,cheDo);
+                var cacPhieu=vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(dangHoatDongDoc)).getDanhSachPhieu(auth.idCoSo(),tu,to,cheDo);
+                var cacDonThuoc=java.util.Set.of("ADMIN", "PHARMACIST").contains(auth.maVaiTro())
+                        ?vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DanhSachNhaThuocHandler(dangHoatDongDoc)).getDanhSachDonThuoc(auth.idCoSo(),tu,to,cheDo)
+                        :List.<DonThuocChoCap>of();
                 return new Object[]{cacPhieu,cacDonThuoc};
             }
             // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -531,8 +538,8 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
                 if(hienTai==null||!auth.idPhien().equals(hienTai.idPhien()))return;
                 try{
                     Object[] ketQua=get();
-                    dangHoatDongCacPhieu=(List<vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.Phieu>)ketQua[0];
-                    var cacDonThuoc=(List<vn.clinicmanagement.application.inventory.ports.NhaThuocDanhSachReadConnection.DonThuocChoCap>)ketQua[1];
+                    dangHoatDongCacPhieu=(List<Phieu>)ketQua[0];
+                    var cacDonThuoc=(List<DonThuocChoCap>)ketQua[1];
                     tatCaCacPhieu.clear();var dinhDang=DateTimeFormatter.ofPattern("dd/MM/yyyy");
                     for(var p:dangHoatDongCacPhieu){String trangThai=p.thoiDiemHuy()!=null||"DA_HUY".equals(p.trangThai())?"Đã hủy":switch(Objects.toString(p.trangThai(),"")){case "HOAN_THANH","DA_NHAP"->"Đã nhập kho";case "DA_XUAT"->"Đã xuất kho";case "DA_NHAN"->"Đã chuyển kho";case "CHO_DUYET"->"Chờ duyệt";case "TAM"->"Lưu tạm";default->Objects.toString(p.trangThai(),"");};
                         tatCaCacPhieu.add(new TicketRow(p.id(),p.loai(),trangThai,p.thoiDiemTao()==null?"":p.thoiDiemTao().format(dinhDang),p.ngay()==null?"":p.ngay().format(dinhDang),p.ma(),p.thoiDiemHuy()==null?"":p.thoiDiemHuy().format(dinhDang),typeName(p.loaiChiTiet()),p.nguoiHuy(),p.kho(),p.dichDen(),p.idKho(),null,false));
@@ -682,6 +689,13 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
 
     // Cấp phát đơn thuốc
     public void dispensePrescription(TicketRow tr) {
+        PhanQuyenNguCanh auth = currentAuthorizationContext();
+        if (auth == null || !java.util.Set.of("ADMIN", "PHARMACIST").contains(auth.maVaiTro())) {
+            if (isShowing() && !GraphicsEnvironment.isHeadless()) {
+                JOptionPane.showMessageDialog(this, "Chỉ Quản trị viên hoặc dược sĩ được cấp phát đơn thuốc.", "Không có quyền", JOptionPane.WARNING_MESSAGE);
+            }
+            return;
+        }
         if (tr == null || !tr.laDonThuoc || tr.maDonThuocThanhVien == null) {
             if (isShowing() && !GraphicsEnvironment.isHeadless()) {
                 JOptionPane.showMessageDialog(this, "Chỉ có thể cấp phát cho các dòng đơn thuốc.", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -701,7 +715,6 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
             return;
         }
 
-        PhanQuyenNguCanh auth = currentAuthorizationContext();
         boolean laBanNhap = "Lưu tạm".equalsIgnoreCase(tr.trangThaiThanhVien2);
         boolean duocDuyetVaCapPhat = laBanNhap
                 && cacDichVuThanhVien.approvePrescription() != null
@@ -773,7 +786,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
                                     "Thành công",
                                     JOptionPane.INFORMATION_MESSAGE);
                         }
-                        taiNhaThuocDanhSachPhieu();
+                        loadNhaThuocDanhSachPhieu();
                     } else {
                         String msg = (res != null && res.getError().isPresent())
                                 ? res.getError().get().thongDiep()
@@ -817,7 +830,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
             @Override
             protected String doInBackground() {
                 if (tr.laDonThuoc && tr.maDonThuocThanhVien != null) {
-                    var rxOpt = cacDichVuThanhVien.prescriptionRepository().getById(tr.maDonThuocThanhVien);
+                    var rxOpt = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DonThuocTraCuuHandler(cacDichVuThanhVien.prescriptionRepository(), cacDichVuThanhVien.khoRepository())).findDonThuocTheoId(tr.maDonThuocThanhVien);
                     if (rxOpt.isEmpty() || rxOpt.get().getChiTietDonThuocs() == null || rxOpt.get().getChiTietDonThuocs().isEmpty()) {
                         return "Không tìm thấy chi tiết thuốc trong đơn " + tr.maThanhVien + ".";
                     }
@@ -869,8 +882,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
 
     // Lấy thông tin hiện tại authorization ngữ cảnh
     private PhanQuyenNguCanh currentAuthorizationContext() {
-        if(dangHoatDongDoc!=null)return vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
-        return new PhanQuyenNguCanh(1, 1, "PHARMACIST", 1, 1, UUID.randomUUID());
+        return vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
     }
 
     // Lấy thông tin hiện tại kiểm toán actor ngữ cảnh
@@ -881,7 +893,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
                     auth.idNhanVien(), auth.idVaiTro(), auth.maVaiTro(),
                     auth.idCoSo(), auth.idKhoa(), "DESKTOP", auth.idPhien());
         }
-        return new KiemToanTacNhanNguCanh(1, 1, "PHARMACIST", 1, 1, "WS01", UUID.randomUUID());
+        return null;
     }
 
     // Thực hiện nếu đủ điều kiện hiện ngữ cảnh menu
@@ -894,9 +906,12 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
 
             JPopupMenu pumNhaThuocDanhSachPhieuKhoTrinhDon = new JPopupMenu();
             if (tr.laDonThuoc) {
-                JMenuItem mniNhaThuocDanhSachPhieuKhoCapPhatThuoc = new JMenuItem("💊 Cấp Phát Thuốc (FEFO)");
-                mniNhaThuocDanhSachPhieuKhoCapPhatThuoc.addActionListener(ev -> dispensePrescription(tr));
-                pumNhaThuocDanhSachPhieuKhoTrinhDon.add(mniNhaThuocDanhSachPhieuKhoCapPhatThuoc);
+                var auth = currentAuthorizationContext();
+                if (auth != null && java.util.Set.of("ADMIN", "PHARMACIST").contains(auth.maVaiTro())) {
+                    JMenuItem mniNhaThuocDanhSachPhieuKhoCapPhatThuoc = new JMenuItem("💊 Cấp Phát Thuốc ");
+                    mniNhaThuocDanhSachPhieuKhoCapPhatThuoc.addActionListener(ev -> dispensePrescription(tr));
+                    pumNhaThuocDanhSachPhieuKhoTrinhDon.add(mniNhaThuocDanhSachPhieuKhoCapPhatThuoc);
+                }
 
                 JMenuItem mniNhaThuocDanhSachPhieuKhoKiemTraTonKho = new JMenuItem("📦 Kiểm Tra Tồn Kho");
                 mniNhaThuocDanhSachPhieuKhoKiemTraTonKho.addActionListener(ev -> checkStockForSelectedPrescription());
@@ -905,7 +920,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
             }
 
             JMenuItem mniNhaThuocDanhSachPhieuKhoXemChiTietPhieu = new JMenuItem("📄 Xem Chi Tiết Phiếu");
-            mniNhaThuocDanhSachPhieuKhoXemChiTietPhieu.addActionListener(ev -> moNhaThuocDanhSachPhieuChiTiet(tr));
+            mniNhaThuocDanhSachPhieuKhoXemChiTietPhieu.addActionListener(ev -> openNhaThuocDanhSachPhieuChiTiet(tr));
             pumNhaThuocDanhSachPhieuKhoTrinhDon.add(mniNhaThuocDanhSachPhieuKhoXemChiTietPhieu);
 
             pumNhaThuocDanhSachPhieuKhoTrinhDon.show(e.getComponent(), e.getX(), e.getY());
@@ -913,7 +928,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
     }
 
     // Hiển thị phiếu chi tiết hộp thoại
-    private void moNhaThuocDanhSachPhieuChiTiet(TicketRow tr) {
+    private void openNhaThuocDanhSachPhieuChiTiet(TicketRow tr) {
         if (tr == null || GraphicsEnvironment.isHeadless()) return;
         PhanQuyenNguCanh auth = currentAuthorizationContext();
         if (dangHoatDongDoc == null || auth == null || !auth.isValid()) {
@@ -924,7 +939,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
             return;
         }
         Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
-        var cmpNhaThuocDanhSachPhieuKhoDieuKhien = new ChiTietPhieuKhoThuocKhung(tr, dangHoatDongDoc, cacDichVuThanhVien, this::taiNhaThuocDanhSachPhieu);
+        var cmpNhaThuocDanhSachPhieuKhoDieuKhien = new ChiTietPhieuKhoThuocKhung(tr, dangHoatDongDoc, cacDichVuThanhVien, this::loadNhaThuocDanhSachPhieu);
         JDialog hopThoai = new JDialog(chuSoHuu, "Chi Tiết Phiếu - " + tr.maThanhVien, Dialog.ModalityType.MODELESS);
         hopThoai.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         hopThoai.setContentPane(cmpNhaThuocDanhSachPhieuKhoDieuKhien);

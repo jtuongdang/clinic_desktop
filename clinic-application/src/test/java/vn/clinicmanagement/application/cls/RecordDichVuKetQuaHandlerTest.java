@@ -1,5 +1,9 @@
 package vn.clinicmanagement.application.cls;
 
+import vn.clinicmanagement.application.testing.PhanQuyenTestFixture;
+
+import vn.clinicmanagement.application.inventory.interfaces.ITieuHaoDichVuRepository;
+
 import vn.clinicmanagement.application.cls.record.XetNghiemKetQuaMatHangDauVao;
 
 import vn.clinicmanagement.application.cls.record.RecordDichVuKetQuaBienNhan;
@@ -40,7 +44,7 @@ class RecordDichVuKetQuaHandlerTest {
     void setUp() {
         dichVuKhoLuuTruThanhVien2 = new InMemoryServiceRepo();
         congKiemToanThanhVien = new RecordingAuditPort();
-        boXuLyThanhVien = new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, congKiemToanThanhVien);
+        boXuLyThanhVien = PhanQuyenTestFixture.gan(new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, congKiemToanThanhVien));
     }
 
     @Test
@@ -50,9 +54,9 @@ class RecordDichVuKetQuaHandlerTest {
         chiDinh.setId(200);
         chiDinh.setMaLuotKham(100);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
         KiemToanTacNhanNguCanh nguoiThucHien = new KiemToanTacNhanNguCanh(
                 30, 6, "LAB_TECH", 1, 1, "WS-LAB-01", UUID.randomUUID());
@@ -76,13 +80,13 @@ class RecordDichVuKetQuaHandlerTest {
         assertEquals(30, phieuThu.nguoiThucHien());
         assertEquals(2, phieuThu.soKetQua());
 
-        ChiDinhDichVu updated = dichVuKhoLuuTruThanhVien2.getById(200).orElseThrow();
+        ChiDinhDichVu updated = dichVuKhoLuuTruThanhVien2.findTheoId(200).orElseThrow();
         assertEquals(TrangThaiChiDinhDichVu.DA_CO_KET_QUA, updated.getTrangThai());
         assertEquals("Mẫu máu đạt tiêu chuẩn", updated.getKetQua());
         assertEquals("Các chỉ số trong giới hạn bình thường", updated.getKetLuan());
         assertEquals(Integer.valueOf(30), updated.getBacSiThucHien());
 
-        List<ChiTietKetQuaXetNghiem> cacKetQua = dichVuKhoLuuTruThanhVien2.getKetQuaByChiDinh(200);
+        List<ChiTietKetQuaXetNghiem> cacKetQua = dichVuKhoLuuTruThanhVien2.getKetQuaTheoChiDinh(200);
         assertEquals(2, cacKetQua.size());
         assertEquals("WBC", cacKetQua.get(0).getTenChiSo());
         assertEquals("7.5", cacKetQua.get(0).getGiaTri());
@@ -101,9 +105,9 @@ class RecordDichVuKetQuaHandlerTest {
         chiDinh.setId(201);
         chiDinh.setMaLuotKham(100);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
         RecordDichVuKetQuaCommand lenh = new RecordDichVuKetQuaCommand(
@@ -118,19 +122,19 @@ class RecordDichVuKetQuaHandlerTest {
         var chiDinh = new ChiDinhDichVu();
         chiDinh.setId(203);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_CHI_DINH);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
-        var auth = new PhanQuyenNguCanh(10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
+        var auth = PhanQuyenTestFixture.nguCanh(10, 1, "DOCTOR", 1, 1, UUID.randomUUID());
 
         var ketQua = boXuLyThanhVien.handle(new RecordDichVuKetQuaCommand(203, " ", "", null, null, auth, null));
 
         assertEquals("RESULT_REQUIRED", ketQua.getErrorCode().orElseThrow());
-        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, dichVuKhoLuuTruThanhVien2.getById(203).orElseThrow().getTrangThai());
+        assertEquals(TrangThaiChiDinhDichVu.DA_CHI_DINH, dichVuKhoLuuTruThanhVien2.findTheoId(203).orElseThrow().getTrangThai());
     }
 
     @Test
     @DisplayName("Rejects unauthorized role such as RECEPTIONIST")
     void rejectsUnauthorizedRole() {
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 20, 2, "RECEPTIONIST", 1, 1, UUID.randomUUID());
 
         RecordDichVuKetQuaCommand lenh = new RecordDichVuKetQuaCommand(
@@ -147,9 +151,9 @@ class RecordDichVuKetQuaHandlerTest {
         ChiDinhDichVu chiDinh = new ChiDinhDichVu();
         chiDinh.setId(202);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DA_HUY);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
 
-        PhanQuyenNguCanh auth = new PhanQuyenNguCanh(
+        PhanQuyenNguCanh auth = PhanQuyenTestFixture.nguCanh(
                 30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
 
         RecordDichVuKetQuaCommand lenh = new RecordDichVuKetQuaCommand(
@@ -163,14 +167,14 @@ class RecordDichVuKetQuaHandlerTest {
     @Test
     void repeatedDraftsDoNotConsumeAndApprovalConsumesOnce() {
         var tonKho = new RecordingConsumption();
-        var doiTuong = new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, null, null, congKiemToanThanhVien, tonKho);
+        var doiTuong = PhanQuyenTestFixture.gan(new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, null, null, congKiemToanThanhVien, tonKho));
         var chiDinh = new ChiDinhDichVu();
         chiDinh.setId(210);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DANG_THUC_HIEN);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
-        var auth = new PhanQuyenNguCanh(30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
+        var auth = PhanQuyenTestFixture.nguCanh(30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
         var thaoTac = UUID.randomUUID();
-        var thucTe = List.of(new vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.SoLuongThucTe(
+        var thucTe = List.of(new ITieuHaoDichVuRepository.SoLuongThucTe(
                 1, 2, new java.math.BigDecimal("0.25")));
 
         for (int i = 0; i < 2; i++) {
@@ -197,12 +201,12 @@ class RecordDichVuKetQuaHandlerTest {
     void shortageAllowsFinalResultButReturnsPendingConsumption() {
         var tonKho = new RecordingConsumption();
         tonKho.trangThaiThanhVien2 = "PENDING";
-        var doiTuong = new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, null, null, congKiemToanThanhVien, tonKho);
+        var doiTuong = PhanQuyenTestFixture.gan(new RecordDichVuKetQuaHandler(dichVuKhoLuuTruThanhVien2, null, null, congKiemToanThanhVien, tonKho));
         var chiDinh = new ChiDinhDichVu();
         chiDinh.setId(211);
         chiDinh.setTrangThai(TrangThaiChiDinhDichVu.DANG_THUC_HIEN);
-        dichVuKhoLuuTruThanhVien2.save(chiDinh);
-        var auth = new PhanQuyenNguCanh(30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
+        dichVuKhoLuuTruThanhVien2.saveChiDinh(chiDinh);
+        var auth = PhanQuyenTestFixture.nguCanh(30, 6, "LAB_TECH", 1, 1, UUID.randomUUID());
         var ketQua = doiTuong.handle(new RecordDichVuKetQuaCommand(
                 211, "Kết quả", "", null, null, auth, null, List.of(), UUID.randomUUID(), true));
         assertTrue(ketQua.isSuccess());
@@ -213,26 +217,26 @@ class RecordDichVuKetQuaHandlerTest {
     @Test
     void roundingOnlyChangesSuggestedQuantityAndKeepsOriginalStandard() {
         var chuan = new java.math.BigDecimal("0.25");
-        var dinhNghia = new vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.CauHinh(
+        var dinhNghia = new ITieuHaoDichVuRepository.CauHinh(
                 1, 2, "VT", "Vật tư", "Cái", chuan, true);
         assertEquals(java.math.BigDecimal.ONE, dinhNghia.suggestedQuantity());
         assertEquals(chuan, dinhNghia.soLuongChuan());
-        assertEquals(chuan, new vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection.CauHinh(
+        assertEquals(chuan, new ITieuHaoDichVuRepository.CauHinh(
                 1, 2, "VT", "Vật tư", "ml", chuan, false).suggestedQuantity());
     }
 
-    private static final class RecordingConsumption implements vn.clinicmanagement.application.inventory.ports.TieuHaoDichVuConnection {
+    private static final class RecordingConsumption implements ITieuHaoDichVuRepository {
         int cacLanGoiThanhVien;
         String trangThaiThanhVien2 = "POSTED";
         List<SoLuongThucTe> thucTeThanhVien;
-        public List<CauHinh> getDefinition(PhanQuyenNguCanh context, int order) { return List.of(); }
-        public KetQua<BienNhan> record(PhanQuyenNguCanh context, int order, UUID operation, List<SoLuongThucTe> values, String reason) {
+        public List<CauHinh> getDinhMucVatTuDichVu(PhanQuyenNguCanh context, int order) { return List.of(); }
+        public KetQua<BienNhan> recordTieuHaoDichVu(PhanQuyenNguCanh context, int order, UUID operation, List<SoLuongThucTe> values, String reason) {
             cacLanGoiThanhVien++;
             thucTeThanhVien = values;
             return KetQua.success(new BienNhan(1, trangThaiThanhVien2, "POSTED".equals(trangThaiThanhVien2) ? values.size() : 0));
         }
-        public List<ChoXuLy> getPending(PhanQuyenNguCanh context) { return List.of(); }
-        public KetQua<BienNhan> retryPending(PhanQuyenNguCanh context, long id) { throw new UnsupportedOperationException(); }
-        public List<BaoCaoDong> getReport(PhanQuyenNguCanh context, LocalDateTime from, LocalDateTime to) { return List.of(); }
+        public List<ChoXuLy> getDanhSachTieuHaoDangChoXuLy(PhanQuyenNguCanh context) { return List.of(); }
+        public KetQua<BienNhan> xuLyLaiTieuHaoDangCho(PhanQuyenNguCanh context, long id) { throw new UnsupportedOperationException(); }
+        public List<BaoCaoDong> getBaoCaoTieuHaoDichVu(PhanQuyenNguCanh context, LocalDateTime from, LocalDateTime to) { return List.of(); }
     }
 }

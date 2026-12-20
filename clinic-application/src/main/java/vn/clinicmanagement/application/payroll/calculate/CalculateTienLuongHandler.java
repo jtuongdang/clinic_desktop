@@ -1,13 +1,16 @@
 package vn.clinicmanagement.application.payroll.calculate;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.payroll.ports.TienLuongRepository;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.domain.payroll.repository.ITienLuongRepository;
 
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.domain.payroll.BangLuong;
 import vn.clinicmanagement.domain.payroll.KyLuong;
@@ -15,22 +18,22 @@ import vn.clinicmanagement.domain.payroll.KyLuong;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-public final class CalculateTienLuongHandler
-        implements CommandHandler<CalculateTienLuongCommand, CalculateTienLuongBienNhan> {
+public final class CalculateTienLuongHandler extends BoXuLyCoPhanQuyen
+        implements ICommandHandler<CalculateTienLuongCommand, CalculateTienLuongBienNhan> {
 
     // Cong truy cap va luu du lieu bang luong.
-    private final TienLuongRepository bangLuongKhoLuuTru;
+    private final ITienLuongRepository bangLuongKhoLuuTru;
 
     // Cong ghi nhat ky kiem toan sau khi luu bang luong.
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
 
     // Tao handler khong bat buoc ghi nhat ky kiem toan.
-    public CalculateTienLuongHandler(TienLuongRepository payrollRepository) {
+    public CalculateTienLuongHandler(ITienLuongRepository payrollRepository) {
         this(payrollRepository, null);
     }
 
     // Tao handler voi cong luu bang luong va cong kiem toan tuy chon.
-    public CalculateTienLuongHandler(TienLuongRepository payrollRepository, KiemToanWriteConnection auditWritePort) {
+    public CalculateTienLuongHandler(ITienLuongRepository payrollRepository, IKiemToanWriteRepository auditWritePort) {
         this.bangLuongKhoLuuTru = Objects.requireNonNull(payrollRepository, "payrollRepository");
         this.congGhiKiemToanThanhVien = auditWritePort;
     }
@@ -40,6 +43,9 @@ public final class CalculateTienLuongHandler
     public KetQua<CalculateTienLuongBienNhan> handle(CalculateTienLuongCommand command) {
         if (command == null) {
             return KetQua.failure("VALIDATION_ERROR", "Lệnh tính lương không được để trống.");
+        }
+        if (!duocPhep(command.nguCanhPhanQuyen(), "NHAN_SU", HanhDongQuyen.QUAN_LY_LUONG)) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Không có quyền tính lương.");
         }
         if (command.idKyLuong() <= 0 || command.idNhanVien() <= 0) {
             return KetQua.failure("INVALID_PAYROLL_ID", "Mã kỳ lương và mã nhân viên phải lớn hơn 0.");
@@ -52,7 +58,7 @@ public final class CalculateTienLuongHandler
             return KetQua.failure("INVALID_PAYROLL_AMOUNT", "Các thành phần lương phải được cung cấp và không âm.");
         }
 
-        KyLuong ky2 = bangLuongKhoLuuTru.layKyLuongTheoMa(command.idKyLuong()).orElse(null);
+        KyLuong ky2 = bangLuongKhoLuuTru.getKyLuongTheoMa(command.idKyLuong()).orElse(null);
         if (ky2 == null) {
             return KetQua.failure("PAYROLL_PERIOD_NOT_FOUND", "Không tìm thấy kỳ lương.");
         }
@@ -76,7 +82,7 @@ public final class CalculateTienLuongHandler
         bangLuong.setTongKhauTru(command.tongKhoanTru());
         bangLuong.setThucLinh(thucLinhLuong);
 
-        BangLuong daLuu = bangLuongKhoLuuTru.luuBangLuong(bangLuong);
+        BangLuong daLuu = bangLuongKhoLuuTru.saveBangLuong(bangLuong);
         if (daLuu == null) {
             return KetQua.failure("PAYROLL_SAVE_FAILED", "Không thể lưu bảng lương.");
         }
@@ -86,7 +92,7 @@ public final class CalculateTienLuongHandler
                     KiemToanHanhDongMa.USER_UPDATED, KiemToanTaiNguyenLoai.EMPLOYEE,
                     daLuu.getId(), KiemToanKetQua.SUCCESS, null,
                     java.time.Instant.now(), "DESKTOP", java.util.UUID.randomUUID());
-            congGhiKiemToanThanhVien.ghiDocLap(banGhi);
+            congGhiKiemToanThanhVien.recordDocLap(banGhi);
         }
         return KetQua.success(new CalculateTienLuongBienNhan(
                 daLuu.getId() != null ? daLuu.getId() : 0,

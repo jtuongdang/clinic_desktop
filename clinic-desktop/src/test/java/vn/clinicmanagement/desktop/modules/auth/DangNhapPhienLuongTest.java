@@ -4,7 +4,7 @@ import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
 
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 
 import vn.clinicmanagement.application.auth.complete.CompleteDangNhapPhienCommand;
@@ -151,11 +151,11 @@ class DangNhapPhienLuongTest {
 
     private PhienVongDoiDichVu lifecycle() {
         return new PhienVongDoiDichVu(phienThanhVien, new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)),
-                Clock.fixed(hienTaiThanhVien, ZoneOffset.UTC), new KiemToanWriteConnection() {
-            @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) { fail("No write on preparation"); }
-            @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) { fail("No write on preparation"); }
-            @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }
-            @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }
+                Clock.fixed(hienTaiThanhVien, ZoneOffset.UTC), new IKiemToanWriteRepository() {
+            @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) { fail("No write on preparation"); }
+            @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) { fail("No write on preparation"); }
+            @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }
+            @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) { fail("No medical audit"); }
         });
     }
 }

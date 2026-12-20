@@ -27,7 +27,7 @@ public record HieuLucTheBHYT(NgayKhoang khoangHieuLuc) implements Serializable {
         return batDau == null || !date.isBefore(batDau);
     }
 
-    public boolean daHetHanTai(LocalDate date) {
+    public boolean isDaHetHanTai(LocalDate date) {
         LocalDate ketThuc = ngayHetHan();
         return date != null && ketThuc != null && date.isAfter(ketThuc);
     }

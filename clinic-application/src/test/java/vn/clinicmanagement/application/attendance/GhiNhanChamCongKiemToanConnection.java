@@ -1,7 +1,7 @@
 package vn.clinicmanagement.application.attendance;
 
 import vn.clinicmanagement.application.attendance.audit.ChamCongKiemToanNhapLieu;
-import vn.clinicmanagement.application.attendance.audit.ChamCongKiemToanWriteConnection;
+import vn.clinicmanagement.application.attendance.interfaces.IChamCongKiemToanWriter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,12 +9,12 @@ import java.util.List;
 /**
  * Audit port ghi nhận phục vụ kiểm thử in-memory.
  */
-public class GhiNhanChamCongKiemToanConnection implements ChamCongKiemToanWriteConnection {
+public class GhiNhanChamCongKiemToanConnection implements IChamCongKiemToanWriter {
 
     public final List<ChamCongKiemToanNhapLieu> cacBanGhiThanhVien = new ArrayList<>();
 
     @Override
-    public void recordAudit(ChamCongKiemToanNhapLieu entry) {
+    public void recordNhatKyChamCong(ChamCongKiemToanNhapLieu entry) {
         cacBanGhiThanhVien.add(entry);
     }
 }

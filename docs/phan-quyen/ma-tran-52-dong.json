@@ -1,0 +1,914 @@
+[
+  {
+    "excelRow": 9,
+    "module": "TRANG_CHU",
+    "actions": [
+      "XEM"
+    ],
+    "description": "Xem trang chủ",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Cơ sở",
+      "LAB_TECH": "Cơ sở",
+      "PHARMACIST": "Cơ sở",
+      "CASHIER": "Cơ sở"
+    },
+    "condition": "Thông tin hiển thị theo từng quyền."
+  },
+  {
+    "excelRow": 10,
+    "module": "DANH_MUC",
+    "actions": [
+      "XEM"
+    ],
+    "description": "Xem danh mục nghiệp vụ",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Cơ sở",
+      "LAB_TECH": "Cơ sở",
+      "PHARMACIST": "Cơ sở",
+      "CASHIER": "Cơ sở"
+    },
+    "condition": "Chỉ tải danh mục cần cho công việc."
+  },
+  {
+    "excelRow": 11,
+    "module": "DANH_MUC",
+    "actions": [
+      "TAO",
+      "SUA"
+    ],
+    "description": "Tạo, sửa danh mục",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Ghi nhật ký thay đổi; khóa mục đã dùng thay vì xóa."
+  },
+  {
+    "excelRow": 12,
+    "module": "BENH_NHAN",
+    "actions": [
+      "XEM_HANH_CHINH"
+    ],
+    "description": "Tra cứu thông tin hành chính",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Phân công",
+      "PHARMACIST": "Phân công",
+      "CASHIER": "Cơ sở"
+    },
+    "condition": "Chỉ trả trường cần thiết cho từng luồng."
+  },
+  {
+    "excelRow": 13,
+    "module": "BENH_NHAN",
+    "actions": [
+      "TAO",
+      "SUA"
+    ],
+    "description": "Tạo và sửa hồ sơ hành chính",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Thay đổi định danh cần lưu lịch sử."
+  },
+  {
+    "excelRow": 14,
+    "module": "TIEP_DON",
+    "actions": [
+      "XEM"
+    ],
+    "description": "Xem hàng đợi",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Khoa/phòng",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Thu ngân dùng hàng đợi viện phí riêng."
+  },
+  {
+    "excelRow": 15,
+    "module": "TIEP_DON",
+    "actions": [
+      "TAO",
+      "SUA",
+      "IN"
+    ],
+    "description": "Đăng ký lượt, sửa thông tin, in phiếu",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chỉ sửa thông tin hành chính trong luồng tiếp đón."
+  },
+  {
+    "excelRow": 16,
+    "module": "TIEP_DON",
+    "actions": [
+      "HUY_LUOT"
+    ],
+    "description": "Hủy lượt tiếp đón",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chỉ khi chưa phát sinh nghiệp vụ cần xử lý; ghi lý do."
+  },
+  {
+    "excelRow": 17,
+    "module": "LICH_HEN",
+    "actions": [
+      "XEM"
+    ],
+    "description": "Xem lịch hẹn",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Bác sĩ xem lịch theo phân công."
+  },
+  {
+    "excelRow": 18,
+    "module": "LICH_HEN",
+    "actions": [
+      "TAO",
+      "SUA"
+    ],
+    "description": "Đặt lịch, đổi lịch",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Bác sĩ đặt hoặc đổi lịch tái khám theo phân công."
+  },
+  {
+    "excelRow": 19,
+    "module": "LICH_HEN",
+    "actions": [
+      "XAC_NHAN"
+    ],
+    "description": "Xác nhận lịch hẹn",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Dùng cùng quyền ở nút và tầng xử lý."
+  },
+  {
+    "excelRow": 20,
+    "module": "LICH_HEN",
+    "actions": [
+      "HUY"
+    ],
+    "description": "Hủy lịch hẹn",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Lưu trạng thái đã hủy và lý do."
+  },
+  {
+    "excelRow": 21,
+    "module": "LICH_HEN",
+    "actions": [
+      "GHI_NHAN_DEN_KHAM"
+    ],
+    "description": "Ghi nhận đã đến khám",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Cơ sở",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Kiểm tra đủ điều kiện tạo lượt tiếp đón."
+  },
+  {
+    "excelRow": 22,
+    "module": "BENH_AN_DIEN_TU",
+    "actions": [
+      "XEM"
+    ],
+    "description": "Xem nội dung bệnh án",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Quyền chuyên môn của quản trị cần chốt riêng."
+  },
+  {
+    "excelRow": 23,
+    "module": "BENH_AN_DIEN_TU",
+    "actions": [
+      "TAO",
+      "SUA"
+    ],
+    "description": "Khám, ghi chẩn đoán và điều trị",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chỉ lượt khám được giao và hồ sơ còn cho phép sửa."
+  },
+  {
+    "excelRow": 24,
+    "module": "BENH_AN_DIEN_TU",
+    "actions": [
+      "HOAN_TAT_KHAM",
+      "KY",
+      "KHOA_BENH_AN"
+    ],
+    "description": "Hoàn tất khám, ký và khóa bệnh án",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Tách các thao tác nếu quy trình có bước riêng."
+  },
+  {
+    "excelRow": 25,
+    "module": "BENH_AN_DIEN_TU",
+    "actions": [
+      "MO_KHOA_BENH_AN"
+    ],
+    "description": "Mở khóa bệnh án",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chốt người phụ trách chuyên môn và lưu lý do."
+  },
+  {
+    "excelRow": 26,
+    "module": "BENH_AN_DIEN_TU",
+    "actions": [
+      "IN"
+    ],
+    "description": "In bệnh án",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Kiểm tra cùng phạm vi với quyền xem."
+  },
+  {
+    "excelRow": 27,
+    "module": "TIEN_SU_BENH",
+    "actions": [
+      "XEM",
+      "TAO",
+      "SUA"
+    ],
+    "description": "Xem và cập nhật tiền sử",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Theo bệnh nhân trong lượt khám được giao."
+  },
+  {
+    "excelRow": 28,
+    "module": "CAN_LAM_SANG",
+    "actions": [
+      "TAO",
+      "HUY_CHI_DINH"
+    ],
+    "description": "Tạo hoặc hủy chỉ định",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Hủy theo trạng thái nghiệp vụ; giữ lịch sử."
+  },
+  {
+    "excelRow": 29,
+    "module": "CAN_LAM_SANG",
+    "actions": [
+      "XEM"
+    ],
+    "description": "Xem chỉ định và kết quả",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Phân công",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Kỹ thuật viên xem chỉ định nhận thực hiện."
+  },
+  {
+    "excelRow": 30,
+    "module": "CAN_LAM_SANG",
+    "actions": [
+      "TIEP_NHAN",
+      "LAY_MAU"
+    ],
+    "description": "Tiếp nhận và lấy mẫu",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Phân công",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Theo chỉ định và đơn vị được phân công."
+  },
+  {
+    "excelRow": 31,
+    "module": "CAN_LAM_SANG",
+    "actions": [
+      "NHAP_KET_QUA"
+    ],
+    "description": "Nhập kết quả xét nghiệm, CĐHA hoặc thăm dò",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Phân công",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chỉ nghiệp vụ thuộc đơn vị được phân công."
+  },
+  {
+    "excelRow": 32,
+    "module": "CAN_LAM_SANG",
+    "actions": [
+      "DUYET_KET_QUA"
+    ],
+    "description": "Duyệt hoặc phát hành kết quả",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Cần chốt",
+      "LAB_TECH": "Cần chốt",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chốt người có thẩm quyền duyệt theo từng đơn vị."
+  },
+  {
+    "excelRow": 33,
+    "module": "DON_THUOC",
+    "actions": [
+      "XEM"
+    ],
+    "description": "Xem đơn thuốc",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Phân công",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Dược sĩ xem đơn thuộc luồng cấp phát."
+  },
+  {
+    "excelRow": 34,
+    "module": "DON_THUOC",
+    "actions": [
+      "TAO",
+      "SUA",
+      "KY_DON"
+    ],
+    "description": "Kê, sửa, ký đơn thuốc",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Sửa theo trạng thái đơn."
+  },
+  {
+    "excelRow": 35,
+    "module": "DON_THUOC",
+    "actions": [
+      "CAP_PHAT"
+    ],
+    "description": "Cấp phát thuốc",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Kho được giao",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Theo đơn đủ điều kiện và kho được giao."
+  },
+  {
+    "excelRow": 36,
+    "module": "KHO",
+    "actions": [
+      "XEM"
+    ],
+    "description": "Xem tồn kho và chứng từ",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Kho được giao",
+      "LAB_TECH": "Kho được giao",
+      "PHARMACIST": "Kho được giao",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Bác sĩ và kỹ thuật viên chỉ xem tủ trực được giao."
+  },
+  {
+    "excelRow": 37,
+    "module": "KHO",
+    "actions": [
+      "TAO_PHIEU_KHO"
+    ],
+    "description": "Lập phiếu nhập, xuất, chuyển",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Kho được giao",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Ràng buộc cả kho đi và kho đến khi chuyển."
+  },
+  {
+    "excelRow": 38,
+    "module": "KHO",
+    "actions": [
+      "NHAN_KHO",
+      "XUAT_KHO"
+    ],
+    "description": "Nhận hàng, xuất hàng",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Kho được giao",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Kiểm tra kho và trạng thái phiếu."
+  },
+  {
+    "excelRow": 39,
+    "module": "KHO",
+    "actions": [
+      "LAP_KIEM_KE",
+      "YEU_CAU_NHAP_BU"
+    ],
+    "description": "Lập kiểm kê, yêu cầu nhập bù",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Kho được giao",
+      "LAB_TECH": "Kho được giao",
+      "PHARMACIST": "Kho được giao",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chỉ trong kho hoặc tủ trực được giao."
+  },
+  {
+    "excelRow": 40,
+    "module": "KHO",
+    "actions": [
+      "DUYET_KIEM_KE",
+      "DIEU_CHINH_TON"
+    ],
+    "description": "Duyệt kiểm kê, điều chỉnh tồn",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Cần chốt",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chốt người duyệt và tách quyền khỏi lập phiếu."
+  },
+  {
+    "excelRow": 41,
+    "module": "KHO",
+    "actions": [
+      "GHI_NHAN_TIEU_HAO"
+    ],
+    "description": "Ghi nhận tiêu hao",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Phân công",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Kiểm tra cả lượt/chỉ định và kho được giao."
+  },
+  {
+    "excelRow": 42,
+    "module": "KHO",
+    "actions": [
+      "QUAN_LY_TU_TRUC"
+    ],
+    "description": "Phân công và cấu hình tủ trực",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chỉ trong cơ sở đang quản lý."
+  },
+  {
+    "excelRow": 43,
+    "module": "VIEN_PHI",
+    "actions": [
+      "XEM_HANG_DOI"
+    ],
+    "description": "Xem hàng đợi thu tiền",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Cơ sở"
+    },
+    "condition": "Tầng xử lý kiểm tra quyền đọc toàn cơ sở."
+  },
+  {
+    "excelRow": 44,
+    "module": "VIEN_PHI",
+    "actions": [
+      "XEM_HOA_DON"
+    ],
+    "description": "Xem hóa đơn",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Phân công",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Cơ sở"
+    },
+    "condition": "Bác sĩ chỉ xem thông tin cần cho lượt được giao."
+  },
+  {
+    "excelRow": 45,
+    "module": "VIEN_PHI",
+    "actions": [
+      "XEM_CONG_NO"
+    ],
+    "description": "Tra cứu công nợ",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Cơ sở"
+    },
+    "condition": "Lọc hóa đơn theo phạm vi trước khi trả dữ liệu."
+  },
+  {
+    "excelRow": 46,
+    "module": "VIEN_PHI",
+    "actions": [
+      "TAO",
+      "DOI_DOI_TUONG_CHI_TRA"
+    ],
+    "description": "Lập hóa đơn, đổi đối tượng chi trả",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Cần chốt",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Cơ sở"
+    },
+    "condition": "Chốt ai được đổi đối tượng và ở trạng thái nào."
+  },
+  {
+    "excelRow": 47,
+    "module": "VIEN_PHI",
+    "actions": [
+      "GHI_NHAN_THANH_TOAN",
+      "IN_BIEN_NHAN"
+    ],
+    "description": "Thu tiền, in biên nhận",
+    "scopes": {
+      "ADMIN": "Không cấp",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Cơ sở"
+    },
+    "condition": "Gắn người thu với phiên hoặc ca làm việc."
+  },
+  {
+    "excelRow": 48,
+    "module": "VIEN_PHI",
+    "actions": [
+      "HOAN_TIEN",
+      "DAO_GIAO_DICH"
+    ],
+    "description": "Hoàn tiền hoặc đảo giao dịch",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Cần chốt"
+    },
+    "condition": "Hai quyền độc lập. Chốt người lập và người duyệt."
+  },
+  {
+    "excelRow": 49,
+    "module": "NHAN_SU",
+    "actions": [
+      "XEM",
+      "TAO",
+      "SUA"
+    ],
+    "description": "Xem, tạo, sửa hồ sơ nhân viên",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Tách quyền hồ sơ cá nhân và hồ sơ toàn cơ sở nếu cần."
+  },
+  {
+    "excelRow": 50,
+    "module": "NHAN_SU",
+    "actions": [
+      "XEM_DU_LIEU_CA_NHAN"
+    ],
+    "description": "Xem chấm công, lịch trực và phiếu lương cá nhân",
+    "scopes": {
+      "ADMIN": "Cá nhân",
+      "RECEPTIONIST": "Cá nhân",
+      "DOCTOR": "Cá nhân",
+      "LAB_TECH": "Cá nhân",
+      "PHARMACIST": "Cá nhân",
+      "CASHIER": "Cá nhân"
+    },
+    "condition": "Dữ liệu của chính nhân viên đăng nhập."
+  },
+  {
+    "excelRow": 51,
+    "module": "NHAN_SU",
+    "actions": [
+      "QUAN_LY_LICH_TRUC",
+      "QUAN_LY_CHAM_CONG"
+    ],
+    "description": "Xếp lịch, quản lý và điều chỉnh chấm công",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Ghi nhận lý do điều chỉnh chấm công."
+  },
+  {
+    "excelRow": 52,
+    "module": "NHAN_SU",
+    "actions": [
+      "XEM_LUONG",
+      "QUAN_LY_LUONG"
+    ],
+    "description": "Xem bảng lương, lập kỳ và tính lương",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chốt người phụ trách nhân sự và tiền lương."
+  },
+  {
+    "excelRow": 53,
+    "module": "NHAN_SU",
+    "actions": [
+      "CAU_HINH_LUONG",
+      "CHOT_KY_LUONG"
+    ],
+    "description": "Cấu hình và chốt kỳ lương",
+    "scopes": {
+      "ADMIN": "Cần chốt",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Tách quyền cấu hình và duyệt chốt kỳ."
+  },
+  {
+    "excelRow": 54,
+    "module": "BAO_CAO",
+    "actions": [
+      "XEM_BAO_CAO_LUOT_KHAM"
+    ],
+    "description": "Xem thống kê lượt khám",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Khoa/phòng",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Báo cáo của bác sĩ theo khoa hoặc phạm vi được giao."
+  },
+  {
+    "excelRow": 55,
+    "module": "BAO_CAO",
+    "actions": [
+      "XEM_BAO_CAO_DOANH_THU"
+    ],
+    "description": "Xem doanh thu và đối soát",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Cần chốt"
+    },
+    "condition": "Chốt thu ngân xem theo ca hay toàn cơ sở."
+  },
+  {
+    "excelRow": 56,
+    "module": "BAO_CAO",
+    "actions": [
+      "XEM_BAO_CAO_KHO"
+    ],
+    "description": "Xem báo cáo kho",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Kho được giao",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Chỉ tổng hợp kho được giao."
+  },
+  {
+    "excelRow": 57,
+    "module": "BAO_CAO",
+    "actions": [
+      "IN",
+      "XUAT_TEP"
+    ],
+    "description": "In, xuất tệp báo cáo",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Cần chốt",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Cần chốt",
+      "CASHIER": "Cần chốt"
+    },
+    "condition": "Kiểm tra quyền xuất cùng quyền xem báo cáo tương ứng."
+  },
+  {
+    "excelRow": 58,
+    "module": "HE_THONG",
+    "actions": [
+      "XEM",
+      "TAO",
+      "SUA"
+    ],
+    "description": "Quản lý cơ sở, khoa, phòng và tài khoản",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Quản trị trong cơ sở đang làm việc."
+  },
+  {
+    "excelRow": 59,
+    "module": "HE_THONG",
+    "actions": [
+      "QUAN_LY_PHAN_QUYEN"
+    ],
+    "description": "Quản lý vai trò và ma trận quyền",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Kiểm soát thay đổi quyền có hiệu lực ngoài cơ sở."
+  },
+  {
+    "excelRow": 60,
+    "module": "KIEM_TOAN",
+    "actions": [
+      "DOC_NHAT_KY_KIEM_TOAN"
+    ],
+    "description": "Đọc nhật ký kiểm toán",
+    "scopes": {
+      "ADMIN": "Cơ sở",
+      "RECEPTIONIST": "Không cấp",
+      "DOCTOR": "Không cấp",
+      "LAB_TECH": "Không cấp",
+      "PHARMACIST": "Không cấp",
+      "CASHIER": "Không cấp"
+    },
+    "condition": "Ghi nhận truy cập nhật ký và giới hạn theo cơ sở."
+  }
+]

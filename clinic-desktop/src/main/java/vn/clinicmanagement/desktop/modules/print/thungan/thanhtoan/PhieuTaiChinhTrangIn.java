@@ -1,7 +1,7 @@
 package vn.clinicmanagement.desktop.modules.print.thungan.thanhtoan;
 
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.Loai;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.PhieuTaiChinhIn;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.Loai;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.PhieuTaiChinhIn;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.print.reception.SoTienBangChu;
 import vn.clinicmanagement.domain.common.enums.PhuongThucThanhToan;

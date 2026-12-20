@@ -12,26 +12,30 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IKhoRepository {
-    Optional<MatHang> getItemById(int id);
-    Optional<MatHang> getItemByCode(String code);
-    MatHang saveItem(MatHang item);
-    List<MatHang> searchItems(String keyword, Boolean hoatDong);
+    Optional<MatHang> findMatHangTheoId(int id);
+    Optional<MatHang> findMatHangTheoMa(String code);
+    MatHang saveMatHang(MatHang item);
+    List<MatHang> findMatHang(String keyword, Boolean hoatDong);
 
-    Optional<Kho> getKhoById(int id);
-    List<TonKho> getAvailableBatches(int maKho, int maItem);
-    List<TonKho> getBatchesByKho(int maKho);
-    Optional<TonKho> getBatchById(int id);
+    Optional<Kho> findKhoTheoId(int id);
+    default java.util.List<vn.clinicmanagement.domain.inventory.Kho> getKhoTheoCoSo(int facilityId) { return java.util.List.of(); }
+    default boolean isKhoDuocGiao(int warehouseId, int facilityId, int departmentId, int employeeId) {
+        return false;
+    }
+    List<TonKho> getDanhSachLoConTon(int maKho, int maItem);
+    List<TonKho> getDanhSachLoTheoKho(int maKho);
+    Optional<TonKho> findLoTheoId(int id);
     TonKho saveTonKho(TonKho tonKho);
 
     PhieuNhapKho savePhieuNhapKho(PhieuNhapKho phieuNhapKho);
-    Optional<PhieuNhapKho> getPhieuNhapKhoById(int id);
+    Optional<PhieuNhapKho> findPhieuNhapKhoTheoId(int id);
 
     PhieuXuatKho savePhieuXuatKho(PhieuXuatKho phieuXuatKho);
-    Optional<PhieuXuatKho> getPhieuXuatKhoById(int id);
+    Optional<PhieuXuatKho> findPhieuXuatKhoTheoId(int id);
 
-    DonDatHang savePurchaseOrder(DonDatHang donDatHang);
-    Optional<DonDatHang> getPurchaseOrderById(int id);
+    DonDatHang saveYeuCauMuaHang(DonDatHang donDatHang);
+    Optional<DonDatHang> findYeuCauMuaHangTheoId(int id);
 
-    KiemKe saveStocktake(KiemKe stocktake);
-    Optional<KiemKe> getStocktakeById(int id);
+    KiemKe savePhieuKiemKe(KiemKe stocktake);
+    Optional<KiemKe> findPhieuKiemKeTheoId(int id);
 }

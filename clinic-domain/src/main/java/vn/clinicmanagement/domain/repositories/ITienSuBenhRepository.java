@@ -9,14 +9,17 @@ import java.util.Optional;
  * Cổng lưu tiền sử bệnh nhân, thuộc đúng cơ sở và khoa.
  */
 public interface ITienSuBenhRepository {
-    List<TienSuBenh> getHistoryByPatientAndScope(int patientId, int facilityId, int departmentId);
+    default List<TienSuBenh> getTienSuTheoBenhNhanDuocPhanCong(int patientId, int facilityId, int doctorId) {
+        return List.of();
+    }
+    List<TienSuBenh> getTienSuTheoBenhNhanTrongPhamVi(int patientId, int facilityId, int departmentId);
 
-    Optional<TienSuBenh> getActiveByIdPatientAndScope(int historyId, int patientId, int facilityId, int departmentId);
+    Optional<TienSuBenh> findTienSuHieuLucTheoIdTrongPhamVi(int historyId, int patientId, int facilityId, int departmentId);
 
-    TienSuBenh add(TienSuBenh history);
+    TienSuBenh them(TienSuBenh history);
 
     /**
      * Chỉ cập nhật dòng đang hoạt động trong đúng phạm vi hiện tại và đúng phiên bản kỳ vọng.
      */
-    boolean update(TienSuBenh history, long expectedVersion);
+    boolean capNhat(TienSuBenh history, long expectedVersion);
 }

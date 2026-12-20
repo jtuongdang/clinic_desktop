@@ -1,9 +1,11 @@
 package vn.clinicmanagement.desktop.modules.examination;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktopFixture;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import vn.clinicmanagement.application.audit.write.HeThongKiemToanNhapLieu;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.audit.write.YTeRecordKiemToanNhapLieu;
 import vn.clinicmanagement.application.auth.model.DaHoanTatDangNhapPhien;
 import vn.clinicmanagement.application.auth.model.DaXacThucNguoiDung;
@@ -39,6 +41,7 @@ import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(vn.clinicmanagement.desktop.core.authorization.PhanQuyenGiaoDienExtension.class)
 class KhamBenhMoLuotKhamTest {
 
     @AfterEach
@@ -52,11 +55,11 @@ class KhamBenhMoLuotKhamTest {
         var dongHo = Clock.systemUTC();
         var vongDoi = new PhienVongDoiDichVu(NguoiDungPhien.getInstance(),
                 new PhienHetGioChinhSach(Duration.ofMinutes(15), Duration.ofHours(12)), dongHo,
-                new KiemToanWriteConnection() {
-                    @Override public void appendInCurrentTransaction(HeThongKiemToanNhapLieu entry) {}
-                    @Override public void appendIndependently(HeThongKiemToanNhapLieu entry) {}
-                    @Override public void appendMedicalRecordInCurrentTransaction(YTeRecordKiemToanNhapLieu entry) {}
-                    @Override public void appendMedicalRecordIndependently(YTeRecordKiemToanNhapLieu entry) {}
+                new IKiemToanWriteRepository() {
+                    @Override public void recordTrongGiaoDichHienTai(HeThongKiemToanNhapLieu entry) {}
+                    @Override public void recordDocLap(HeThongKiemToanNhapLieu entry) {}
+                    @Override public void recordBenhAnTrongGiaoDichHienTai(YTeRecordKiemToanNhapLieu entry) {}
+                    @Override public void recordBenhAnDocLap(YTeRecordKiemToanNhapLieu entry) {}
                 }, Runnable::run);
         vongDoi.startSession(new DaHoanTatDangNhapPhien(51, "qa", "Bác sĩ QA",
                 new DaXacThucNguoiDung.RoleChoice(3, "DOCTOR", "Bác sĩ"),
@@ -68,7 +71,7 @@ class KhamBenhMoLuotKhamTest {
         ((KhamBenhCompositionRoot.InMemoryExamQueuePort) cacDichVu.examQueue()).setQueueItems(List.of(
                 visit(41, ngay), visit(42, ngay)));
         AtomicReference<GetPhieuDangKyKhamQuery> daXem = new AtomicReference<>();
-        var bangDieuKhien = onEdt(() -> new KhamBenhManHinh(cacDichVu, query -> {
+        var bangDieuKhien = onEdt(() -> new KhamBenhManHinh(PhanQuyenDesktopFixture.coPhamVi(cacDichVu), query -> {
             assertFalse(SwingUtilities.isEventDispatchThread());
             daXem.set(query);
             if (query.idLuotKham() != 42) return KetQua.failure("DENIED", "Ngoài phạm vi công khám.");
@@ -82,7 +85,7 @@ class KhamBenhMoLuotKhamTest {
         JTextField xacMinhTrangThai = onEdt(() -> (JTextField) find(bangDieuKhien, "examination.verification.status"));
         JTextField xacMinhCccd = onEdt(() -> (JTextField) find(bangDieuKhien, "examination.verification.cccd"));
         JTextArea ghiChuXacMinh = onEdt(() -> (JTextArea) find(bangDieuKhien, "examination.verification.note"));
-        SwingUtilities.invokeAndWait(() -> bangDieuKhien.openVisit(42, ngay, MucLuotKham.CONG_KHAM));
+        SwingUtilities.invokeAndWait(() -> bangDieuKhien.openKhamBenhLuotKham(42, ngay, MucLuotKham.CONG_KHAM));
         awaitEdt(() -> cacMucGia.getRowCount() == 1);
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(42, bangDieuKhien.getTreatmentResolutionTabPanel().getCurrentVisitId());
@@ -100,7 +103,7 @@ class KhamBenhMoLuotKhamTest {
             assertEquals("Đã đối chiếu lượt 42", ghiChuXacMinh.getText());
             assertFalse(xacMinhTrangThai.isEditable());
             assertFalse(ghiChuXacMinh.isEditable());
-            bangDieuKhien.openVisit(41, ngay, MucLuotKham.CONG_KHAM);
+            bangDieuKhien.openKhamBenhLuotKham(41, ngay, MucLuotKham.CONG_KHAM);
             assertEquals(0, cacMucGia.getRowCount());
         });
 
@@ -110,18 +113,18 @@ class KhamBenhMoLuotKhamTest {
             assertEquals(0, cacMucGia.getRowCount());
             assertEquals("Chưa xác thực", xacMinhTrangThai.getText());
             assertTrue(ghiChuXacMinh.getText().isEmpty());
-            bangDieuKhien.openVisit(42, ngay, MucLuotKham.XU_TRI);
+            bangDieuKhien.openKhamBenhLuotKham(42, ngay, MucLuotKham.XU_TRI);
         });
         awaitEdt(() -> bangDieuKhien.getClinicalTabs().getSelectedComponent() == bangDieuKhien.getTreatmentResolutionTabPanel());
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(42, bangDieuKhien.getTreatmentResolutionTabPanel().getCurrentVisitId());
-            bangDieuKhien.openVisit(41, ngay, MucLuotKham.THUOC);
+            bangDieuKhien.openKhamBenhLuotKham(41, ngay, MucLuotKham.THUOC);
         });
         awaitEdt(() -> {
             var cacThe = bangDieuKhien.getClinicalTabs();
             return cacThe.getTitleAt(cacThe.getSelectedIndex()).startsWith("Thuốc(");
         });
-        SwingUtilities.invokeAndWait(() -> bangDieuKhien.openVisit(41, ngay, MucLuotKham.KHAM_LAM_SANG));
+        SwingUtilities.invokeAndWait(() -> bangDieuKhien.openKhamBenhLuotKham(41, ngay, MucLuotKham.KHAM_LAM_SANG));
         awaitEdt(() -> {
             var cacThe = bangDieuKhien.getClinicalTabs();
             return bangDieuKhien.getTreatmentResolutionTabPanel().getCurrentVisitId() == 41
@@ -168,7 +171,7 @@ class KhamBenhMoLuotKhamTest {
             quayLai.doClick(0);
             assertFalse(bangDieuKhien.getServiceOrderPanel().isVisible());
             assertEquals(chiSoChanDoanHinhAnh, cacThe.getSelectedIndex());
-            bangDieuKhien.openVisit(99, ngay, MucLuotKham.THUOC);
+            bangDieuKhien.openKhamBenhLuotKham(99, ngay, MucLuotKham.THUOC);
         });
         awaitEdt(() -> bangDieuKhien.getTabPatientsTextForTest().contains("(2)"));
         SwingUtilities.invokeAndWait(() -> {

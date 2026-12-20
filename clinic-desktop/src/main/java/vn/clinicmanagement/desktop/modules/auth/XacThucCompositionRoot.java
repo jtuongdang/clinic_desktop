@@ -1,19 +1,19 @@
 package vn.clinicmanagement.desktop.modules.auth;
 
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
 import vn.clinicmanagement.application.authorization.navigation.DieuHuongQuyenHandler;
 import vn.clinicmanagement.application.auth.authenticate.AuthenticateNguoiDungHandler;
 import vn.clinicmanagement.application.auth.complete.CompleteDangNhapPhienHandler;
-import vn.clinicmanagement.application.auth.security.PBKDF2MatKhauBoBam;
+import vn.clinicmanagement.application.auth.security.PBKDF2XacMinhMatKhau;
 import vn.clinicmanagement.application.session.PhienHetGioChinhSach;
 import vn.clinicmanagement.desktop.core.session.PhienVongDoiDichVu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
 
 import java.time.Clock;
 
@@ -28,10 +28,10 @@ public final class XacThucCompositionRoot {
         JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
         JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
         NhanVienRepository cacNhanVien = new NhanVienRepository(nguonKetNoi);
-        JdbcKiemToanRepository congGhiKiemToan = new JdbcKiemToanRepository(
+        KiemToanWriteRepository congGhiKiemToan = new KiemToanWriteRepository(
                 nguonKetNoi, SqlConnection::getConnection);
         return new AuthenticateNguoiDungHandler(
-                cacNhanVien, cacNhanVien, new PBKDF2MatKhauBoBam(), quanLyGiaoDich, congGhiKiemToan, Clock.systemUTC());
+                cacNhanVien, cacNhanVien, new PBKDF2XacMinhMatKhau(), quanLyGiaoDich, congGhiKiemToan, Clock.systemUTC());
     }
 
     // Tạo hoàn tất đăng nhập phiên làm việc bộ xử lý
@@ -39,7 +39,7 @@ public final class XacThucCompositionRoot {
         JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
         JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
         NhanVienRepository cacNhanVien = new NhanVienRepository(nguonKetNoi);
-        JdbcKiemToanRepository congGhiKiemToan = new JdbcKiemToanRepository(
+        KiemToanWriteRepository congGhiKiemToan = new KiemToanWriteRepository(
                 nguonKetNoi, SqlConnection::getConnection);
         return new CompleteDangNhapPhienHandler(cacNhanVien, quanLyGiaoDich, congGhiKiemToan, Clock.systemUTC());
     }
@@ -52,10 +52,10 @@ public final class XacThucCompositionRoot {
     }
 
     // Tạo kiểm toán write cổng kết nối
-    public static KiemToanWriteConnection createAuditWritePort() {
+    public static IKiemToanWriteRepository createAuditWritePort() {
         JdbcGiaoDichQuanLy quanLyGiaoDich = new JdbcGiaoDichQuanLy();
         JdbcConnectionProvider nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
-        return new JdbcKiemToanRepository(nguonKetNoi, SqlConnection::getConnection);
+        return new KiemToanWriteRepository(nguonKetNoi, SqlConnection::getConnection);
     }
 
     // Tạo phiên làm việc timeout chính sách

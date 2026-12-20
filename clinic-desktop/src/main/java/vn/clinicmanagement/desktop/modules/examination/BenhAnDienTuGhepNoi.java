@@ -1,18 +1,20 @@
 package vn.clinicmanagement.desktop.modules.examination;
 
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop;
+
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 import vn.clinicmanagement.application.examination.lock.KhoaEMRHandler;
 import vn.clinicmanagement.application.reports.emr.DocBenhAnDienTuHandler;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
-import vn.clinicmanagement.infrastructure.persistence.SqlConnection;
-import vn.clinicmanagement.infrastructure.persistence.JdbcGiaoDichQuanLy;
-import vn.clinicmanagement.infrastructure.persistence.JdbcConnectionProvider;
-import vn.clinicmanagement.infrastructure.persistence.examination.LuotKhamRepository;
-import vn.clinicmanagement.infrastructure.persistence.identity.NhanVienRepository;
-import vn.clinicmanagement.infrastructure.persistence.reports.PhieuInLamSangRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.JdbcKiemToanRepository;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.LuotKhamRepository;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NhanVienRepository;
+import vn.clinicmanagement.infrastructure.persistence.baocao.PhieuInLamSangRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -33,12 +35,12 @@ public final class BenhAnDienTuGhepNoi {
     }
 
     // Tạo mới thành phần
-    public static DocBenhAnDienTuHandler create(HoatDongPhienConnection sessions) {
+    public static DocBenhAnDienTuHandler create(ITraCuuPhienHoatDong sessions) {
         var quanLyGiaoDich = new JdbcGiaoDichQuanLy();
         var nguonKetNoi = new JdbcConnectionProvider(quanLyGiaoDich);
-        var kiemToan = new JdbcKiemToanRepository(nguonKetNoi, SqlConnection::getConnection);
-        var khoaEmr = new KhoaEMRHandler(new LuotKhamRepository(nguonKetNoi), quanLyGiaoDich, kiemToan);
-        return new DocBenhAnDienTuHandler(PhieuInLamSangRepository::loadScopedMedicalRecord,
+        var kiemToan = new KiemToanWriteRepository(nguonKetNoi, SqlConnection::getConnection);
+        var khoaEmr = PhanQuyenDesktop.gan(new KhoaEMRHandler(new LuotKhamRepository(nguonKetNoi), quanLyGiaoDich, kiemToan));
+        return new DocBenhAnDienTuHandler(PhieuInLamSangRepository::getBenhAnTrongPhamVi,
                 new PhanQuyenDichVu(sessions, new NhanVienRepository(nguonKetNoi),
                         new HeThongRepository(nguonKetNoi)),
                 kiemToan, khoaEmr::handle);

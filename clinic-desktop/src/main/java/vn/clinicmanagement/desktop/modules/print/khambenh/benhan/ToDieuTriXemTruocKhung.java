@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.print.khambenh.benhan;
 
-import vn.clinicmanagement.desktop.core.print.PhieuInKhungHoTro;
+import vn.clinicmanagement.desktop.core.print.PhieuInUi;
 import vn.clinicmanagement.desktop.modules.print.khambenh.dungchung.ToDieuTriBieuTuong;
 
 
@@ -91,7 +91,7 @@ public class ToDieuTriXemTruocKhung extends JPanel {
         btnInKhamBenhDenDieuTriXemPDF = button("PDF",PDF,true);
         btnInKhamBenhDenDieuTriXemIn = button("In Tài Liệu",PRINT,false);
         btnInKhamBenhDenDieuTriXemTrinhDon = button("Tùy chọn",MENU,false);
-        btnInKhamBenhDenDieuTriXemIn.addActionListener(e -> inToDieuTri());btnInKhamBenhDenDieuTriXemPDF.addActionListener(e -> xuatPdfToDieuTri());
+        btnInKhamBenhDenDieuTriXemIn.addActionListener(e -> printToDieuTri());btnInKhamBenhDenDieuTriXemPDF.addActionListener(e -> issuePdfToDieuTri());
         btnInKhamBenhDenDieuTriXemPDF.setToolTipText("Mở hộp thoại in; chọn lưu PDF nếu hệ thống hỗ trợ.");
         pnlInKhamBenhDenDieuTriXemBen = new JPanel(new BorderLayout());pnlInKhamBenhDenDieuTriXemBen.setBackground(new Color(248,250,252));
         pnlInKhamBenhDenDieuTriXemBen.setPreferredSize(new Dimension(148,0));
@@ -121,7 +121,7 @@ public class ToDieuTriXemTruocKhung extends JPanel {
         scrInKhamBenhDenDieuTriXemTaiLieuKhungCuon.getVerticalScrollBar().setUnitIncrement(24);
         JPanel pnlInKhamBenhDenDieuTriXemWorkspace=new JPanel(new BorderLayout());pnlInKhamBenhDenDieuTriXemWorkspace.add(pnlInKhamBenhDenDieuTriXemCongCu,BorderLayout.NORTH);pnlInKhamBenhDenDieuTriXemWorkspace.add(scrInKhamBenhDenDieuTriXemTaiLieuKhungCuon,BorderLayout.CENTER);
         add(pnlInKhamBenhDenDieuTriXemWorkspace,BorderLayout.CENTER);
-        JPopupMenu pumInKhamBenhDenDieuTriXemTrinhDon=new JPopupMenu();JMenuItem mniInKhamBenhDenDieuTriXemInTaiLieu=new JMenuItem("In tài liệu");mniInKhamBenhDenDieuTriXemInTaiLieu.addActionListener(e -> inToDieuTri());pumInKhamBenhDenDieuTriXemTrinhDon.add(mniInKhamBenhDenDieuTriXemInTaiLieu);
+        JPopupMenu pumInKhamBenhDenDieuTriXemTrinhDon=new JPopupMenu();JMenuItem mniInKhamBenhDenDieuTriXemInTaiLieu=new JMenuItem("In tài liệu");mniInKhamBenhDenDieuTriXemInTaiLieu.addActionListener(e -> printToDieuTri());pumInKhamBenhDenDieuTriXemTrinhDon.add(mniInKhamBenhDenDieuTriXemInTaiLieu);
         JMenuItem mniInKhamBenhDenDieuTriXemDong=new JMenuItem("Đóng");mniInKhamBenhDenDieuTriXemDong.addActionListener(e -> {Window cuaSo=SwingUtilities.getWindowAncestor(this);if(cuaSo instanceof ToDieuTriInHopThoai)cuaSo.dispose();});pumInKhamBenhDenDieuTriXemTrinhDon.add(mniInKhamBenhDenDieuTriXemDong);
         btnInKhamBenhDenDieuTriXemTrinhDon.addActionListener(e -> pumInKhamBenhDenDieuTriXemTrinhDon.show(btnInKhamBenhDenDieuTriXemTrinhDon,0,btnInKhamBenhDenDieuTriXemTrinhDon.getHeight()));
     }
@@ -266,13 +266,13 @@ public class ToDieuTriXemTruocKhung extends JPanel {
     }
     // Xử lý px
     private int px(int value) { return Math.max(1,(int)Math.round(value*thamChieuTyLe)); }
-    private void xuatPdfToDieuTri() {
-        PhieuInKhungHoTro.exportComponentAsPdf(this, cmpInKhamBenhDenDieuTriXemGiay,
+    private void issuePdfToDieuTri() {
+        PhieuInUi.exportComponentAsPdf(this, cmpInKhamBenhDenDieuTriXemGiay,
                 "ToDieuTri_" + duLieuThanhVien.patientCode());
     }
 
     // In paper
-    private void inToDieuTri() {
+    private void printToDieuTri() {
         if(GraphicsEnvironment.isHeadless())return;
         PrinterJob congViec=PrinterJob.getPrinterJob();congViec.setJobName("ToDieuTri_"+duLieuThanhVien.patientCode());
         congViec.setPrintable((graphics,format,index) -> {

@@ -32,7 +32,7 @@ $DIR/clinic-infrastructure/target/classes:\
 $DIR/clinic-desktop/target/classes"
 
 if [ -f "$DIR/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar" ]; then
-    "$JAVA_BIN" -cp "$DIR/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar:$CP" vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuResetCongCu
+    "$JAVA_BIN" -cp "$DIR/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar:$CP" vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuResetCongCu
 else
-    "$JAVA_BIN" -cp "$CP" vn.clinicmanagement.infrastructure.persistence.CoSoDuLieuResetCongCu
+    "$JAVA_BIN" -cp "$CP" vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuResetCongCu
 fi

@@ -3,7 +3,7 @@ package vn.clinicmanagement.application.authorization;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenYeuCau;
-import vn.clinicmanagement.application.authorization.ports.HoatDongPhienConnection;
+import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong;
 import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
 
 import vn.clinicmanagement.application.authorization.model.PhanQuyenQuyetDinh.ReasonCode;
@@ -65,15 +65,40 @@ class PhanQuyenDichVuTest {
     }
 
     @Test
-    void deniesUnsupportedRoleCodesBeforeLoadingTheirMatchingGrant() {
-        for (String maVaiTro : List.of("NURSE", "HEAD_DOCTOR", "CLINICIAN")) {
-            Fixture duLieuKiemThu = new Fixture();
-            duLieuKiemThu.useRoleCode(maVaiTro);
+    void adminGetsFacilityScopeOnlyForAnActiveGrantedPermission() {
+        Fixture fixture = new Fixture();
+        fixture.useRoleCode("ADMIN");
+        fixture.cacQuyenCapThanhVien = List.of(grant(MA_VAI_TRO_THANH_VIEN, "DON_THUOC",
+                HanhDongQuyen.CAP_PHAT, true, PhamViDuLieu.KHOA_PHONG));
 
-            assertReason(duLieuKiemThu.evaluate(duLieuKiemThu.request(PHAN_HE, HanhDongQuyen.XEM,
-                    MA_CO_SO, MA_KHOA)), ReasonCode.ROLE_INVALID);
-            assertEquals(0, duLieuKiemThu.maTranCacLanTraCuu, maVaiTro);
-        }
+        assertTrue(fixture.evaluate(fixture.request("DON_THUOC", HanhDongQuyen.CAP_PHAT,
+                MA_CO_SO, MA_KHOA)).duocPhep());
+        assertEquals(PhamViDuLieu.CO_SO, fixture.dichVuThanhVien.getPhamViDuLieu(
+                fixture.nguCanhThanhVien, "DON_THUOC", HanhDongQuyen.CAP_PHAT).orElseThrow());
+
+        fixture.cacQuyenCapThanhVien = List.of(grant(MA_VAI_TRO_THANH_VIEN, "DON_THUOC",
+                HanhDongQuyen.CAP_PHAT, false, PhamViDuLieu.KHOA_PHONG));
+        assertReason(fixture.evaluate(fixture.request("DON_THUOC", HanhDongQuyen.CAP_PHAT,
+                MA_CO_SO, MA_KHOA)), ReasonCode.PERMISSION_DENIED);
+    }
+
+    @Test
+    void acceptsAssignedCustomRolesButRejectsMalformedOrUnassignedRoles() {
+        Fixture custom = new Fixture();
+        custom.useRoleCode("NURSE");
+        assertTrue(custom.evaluate(custom.request(PHAN_HE, HanhDongQuyen.XEM, MA_CO_SO, MA_KHOA)).duocPhep());
+
+        Fixture malformed = new Fixture();
+        malformed.useRoleCode("BAD ROLE");
+        assertReason(malformed.evaluate(malformed.request(PHAN_HE, HanhDongQuyen.XEM, MA_CO_SO, MA_KHOA)),
+                ReasonCode.ROLE_INVALID);
+        assertEquals(0, malformed.maTranCacLanTraCuu);
+
+        Fixture unassigned = new Fixture();
+        unassigned.cacVaiTroThanhVien = List.of();
+        assertReason(unassigned.evaluate(unassigned.request(PHAN_HE, HanhDongQuyen.XEM, MA_CO_SO, MA_KHOA)),
+                ReasonCode.ROLE_INVALID);
+        assertEquals(0, unassigned.maTranCacLanTraCuu);
     }
 
     @Test
@@ -85,7 +110,7 @@ class PhanQuyenDichVuTest {
         assertReason(duLieuKiemThu.evaluate(duLieuKiemThu.request("  ", HanhDongQuyen.XEM,
                 MA_CO_SO, MA_KHOA)), ReasonCode.MODULE_INVALID);
         assertReason(duLieuKiemThu.evaluate(duLieuKiemThu.request("UNKNOWN_MODULE", HanhDongQuyen.XEM,
-                MA_CO_SO, MA_KHOA)), ReasonCode.PERMISSION_MISSING);
+                MA_CO_SO, MA_KHOA)), ReasonCode.MODULE_INVALID);
         assertReason(duLieuKiemThu.evaluate(duLieuKiemThu.request(PHAN_HE, null, MA_CO_SO, MA_KHOA)),
                 ReasonCode.INVALID_REQUEST);
         assertReason(duLieuKiemThu.evaluate(duLieuKiemThu.request(PHAN_HE, HanhDongQuyen.XEM, 0, MA_KHOA)),
@@ -97,16 +122,19 @@ class PhanQuyenDichVuTest {
     }
 
     @Test
-    void deniesAuditReadEvenForAdminWithAnAllowRow() {
-        Fixture duLieuKiemThu = new Fixture();
-        duLieuKiemThu.nguCanhThanhVien = context(MA_VAI_TRO_THANH_VIEN, "ADMIN", MA_CO_SO, MA_KHOA);
-        duLieuKiemThu.cacVaiTroThanhVien = List.of(role(MA_VAI_TRO_THANH_VIEN, "ADMIN"));
-        duLieuKiemThu.phienThanhVien = activeSession(duLieuKiemThu.nguCanhThanhVien);
-        duLieuKiemThu.cacQuyenCapThanhVien = List.of(grant(MA_VAI_TRO_THANH_VIEN, PHAN_HE, HanhDongQuyen.AUDIT_READ, true,
-                PhamViDuLieu.KHOA_PHONG));
+    void auditReadRequiresAnExplicitGrantInTheAuditModule() {
+        Fixture fixture = new Fixture();
+        fixture.useRoleCode("ADMIN");
+        fixture.cacQuyenCapThanhVien = List.of(grant(MA_VAI_TRO_THANH_VIEN, "KIEM_TOAN",
+                HanhDongQuyen.AUDIT_READ, true, PhamViDuLieu.KHOA_PHONG));
 
-        assertReason(duLieuKiemThu.evaluate(duLieuKiemThu.request(PHAN_HE, HanhDongQuyen.AUDIT_READ,
-                MA_CO_SO, MA_KHOA)), ReasonCode.AUDIT_READ_DENIED);
+        assertReason(fixture.evaluate(fixture.request(PHAN_HE, HanhDongQuyen.AUDIT_READ,
+                MA_CO_SO, MA_KHOA)), ReasonCode.MODULE_INVALID);
+        assertTrue(fixture.evaluate(fixture.request("KIEM_TOAN", HanhDongQuyen.AUDIT_READ,
+                MA_CO_SO, MA_KHOA)).duocPhep());
+        fixture.cacQuyenCapThanhVien = List.of();
+        assertReason(fixture.evaluate(fixture.request("KIEM_TOAN", HanhDongQuyen.AUDIT_READ,
+                MA_CO_SO, MA_KHOA)), ReasonCode.PERMISSION_MISSING);
     }
 
     @Test
@@ -123,23 +151,23 @@ class PhanQuyenDichVuTest {
         for (int trangThai = 0; trangThai < 9; trangThai++) {
             Fixture duLieuKiemThu = new Fixture();
             duLieuKiemThu.phienThanhVien = switch (trangThai) {
-                case 0 -> new HoatDongPhienConnection.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
+                case 0 -> new ITraCuuPhienHoatDong.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
                         MA_CO_SO, MA_KHOA, false, true, true);
-                case 1 -> new HoatDongPhienConnection.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
+                case 1 -> new ITraCuuPhienHoatDong.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
                         MA_CO_SO, MA_KHOA, true, false, true);
-                case 2 -> new HoatDongPhienConnection.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
+                case 2 -> new ITraCuuPhienHoatDong.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
                         MA_CO_SO, MA_KHOA, true, true, false);
-                case 3 -> new HoatDongPhienConnection.ActiveSession(UUID.randomUUID(), MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
+                case 3 -> new ITraCuuPhienHoatDong.ActiveSession(UUID.randomUUID(), MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
                         MA_CO_SO, MA_KHOA, true, true, true);
-                case 4 -> new HoatDongPhienConnection.ActiveSession(MA_PHIEN, MA_NHAN_VIEN + 1, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
+                case 4 -> new ITraCuuPhienHoatDong.ActiveSession(MA_PHIEN, MA_NHAN_VIEN + 1, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
                         MA_CO_SO, MA_KHOA, true, true, true);
-                case 5 -> new HoatDongPhienConnection.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN + 1, MA_VAI_TRO,
+                case 5 -> new ITraCuuPhienHoatDong.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN + 1, MA_VAI_TRO,
                         MA_CO_SO, MA_KHOA, true, true, true);
-                case 6 -> new HoatDongPhienConnection.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "OTHER",
+                case 6 -> new ITraCuuPhienHoatDong.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, "OTHER",
                         MA_CO_SO, MA_KHOA, true, true, true);
-                case 7 -> new HoatDongPhienConnection.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
+                case 7 -> new ITraCuuPhienHoatDong.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
                         MA_CO_SO + 1, MA_KHOA, true, true, true);
-                default -> new HoatDongPhienConnection.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
+                default -> new ITraCuuPhienHoatDong.ActiveSession(MA_PHIEN, MA_NHAN_VIEN, MA_VAI_TRO_THANH_VIEN, MA_VAI_TRO,
                         MA_CO_SO, MA_KHOA + 1, true, true, true);
             };
             assertReason(duLieuKiemThu.evaluate(duLieuKiemThu.request(PHAN_HE, HanhDongQuyen.XEM,
@@ -245,9 +273,9 @@ class PhanQuyenDichVuTest {
     }
 
     @Test
-    void deniesAllLegacyWidePermissionScopes() {
+    void deniesSystemAndBranchScopesWithoutImplementedBoundaries() {
         for (PhamViDuLieu phamVi : List.of(PhamViDuLieu.TOAN_HE_THONG,
-                PhamViDuLieu.CO_SO, PhamViDuLieu.CHI_NHANH)) {
+                PhamViDuLieu.CHI_NHANH)) {
             Fixture duLieuKiemThu = new Fixture();
             duLieuKiemThu.cacQuyenCapThanhVien = List.of(grant(MA_VAI_TRO_THANH_VIEN, PHAN_HE, HanhDongQuyen.XEM, true, phamVi));
             assertReason(duLieuKiemThu.evaluate(duLieuKiemThu.request(PHAN_HE, HanhDongQuyen.XEM,
@@ -350,6 +378,38 @@ class PhanQuyenDichVuTest {
                 MA_CO_SO, MA_KHOA)).maLyDo());
     }
 
+    @Test
+    void specializedActionsRequireMatchingModuleAndExplicitGrant() {
+        var modules = java.util.Map.ofEntries(
+                java.util.Map.entry(HanhDongQuyen.QUAN_LY_PHAN_QUYEN, "HE_THONG"),
+                java.util.Map.entry(HanhDongQuyen.XEM_TAT_CA_KHOA, "KHO"),
+                java.util.Map.entry(HanhDongQuyen.QUAN_LY_TU_TRUC, "KHO"),
+                java.util.Map.entry(HanhDongQuyen.XEM_LUONG, "NHAN_SU"),
+                java.util.Map.entry(HanhDongQuyen.QUAN_LY_LUONG, "NHAN_SU"),
+                java.util.Map.entry(HanhDongQuyen.CAU_HINH_LUONG, "NHAN_SU"),
+                java.util.Map.entry(HanhDongQuyen.XEM_LUOT_TOAN_KHOA, "BENH_AN_DIEN_TU"),
+                java.util.Map.entry(HanhDongQuyen.THAO_TAC_TOAN_CO_SO, "BENH_AN_DIEN_TU"),
+                java.util.Map.entry(HanhDongQuyen.THAO_TAC_LUOT_TOAN_KHOA, "BENH_AN_DIEN_TU"),
+                java.util.Map.entry(HanhDongQuyen.XEM_BAO_CAO_TOAN_CO_SO, "BAO_CAO"),
+                java.util.Map.entry(HanhDongQuyen.TIEP_DON_TOAN_CO_SO, "TIEP_DON"));
+        for (var entry : modules.entrySet()) {
+            Fixture fixture = new Fixture();
+            var action = entry.getKey();
+            var module = entry.getValue();
+            assertReason(fixture.evaluate(fixture.request(module, action, MA_CO_SO, MA_KHOA)),
+                    ReasonCode.PERMISSION_MISSING);
+            fixture.cacQuyenCapThanhVien = List.of(grant(MA_VAI_TRO_THANH_VIEN, module, action, true,
+                    PhamViDuLieu.KHOA_PHONG));
+            assertTrue(fixture.evaluate(fixture.request(module, action, MA_CO_SO, MA_KHOA)).duocPhep(), action.name());
+            assertReason(fixture.evaluate(fixture.request("BENH_NHAN", action, MA_CO_SO, MA_KHOA)),
+                    ReasonCode.MODULE_INVALID);
+            fixture.cacQuyenCapThanhVien = List.of(grant(MA_VAI_TRO_THANH_VIEN, module, action, false,
+                    PhamViDuLieu.KHOA_PHONG));
+            assertReason(fixture.evaluate(fixture.request(module, action, MA_CO_SO, MA_KHOA)),
+                    ReasonCode.PERMISSION_DENIED);
+        }
+    }
+
     private static void assertReason(PhanQuyenQuyetDinh decision, ReasonCode expected) {
         assertFalse(decision.duocPhep());
         assertEquals(expected, decision.maLyDo());
@@ -373,8 +433,8 @@ class PhanQuyenDichVuTest {
         return capQuyen;
     }
 
-    private static HoatDongPhienConnection.ActiveSession activeSession(PhanQuyenNguCanh context) {
-        return new HoatDongPhienConnection.ActiveSession(context.idPhien(), context.idNhanVien(), context.idVaiTro(),
+    private static ITraCuuPhienHoatDong.ActiveSession activeSession(PhanQuyenNguCanh context) {
+        return new ITraCuuPhienHoatDong.ActiveSession(context.idPhien(), context.idNhanVien(), context.idVaiTro(),
                 context.maVaiTro(), context.idCoSo(), context.idKhoa(), true, true, true);
     }
 
@@ -386,7 +446,7 @@ class PhanQuyenDichVuTest {
                 "Synthetic Facility", MA_KHOA, "Synthetic Department"));
         private List<MaTranPhanQuyen> cacQuyenCapThanhVien = List.of(grant(MA_VAI_TRO_THANH_VIEN, PHAN_HE,
                 HanhDongQuyen.XEM, true, PhamViDuLieu.KHOA_PHONG));
-        private HoatDongPhienConnection.ActiveSession phienThanhVien = activeSession(nguCanhThanhVien);
+        private ITraCuuPhienHoatDong.ActiveSession phienThanhVien = activeSession(nguCanhThanhVien);
         private boolean phienThatBai;
         private boolean nhanVienThatBai;
         private boolean cacVaiTroThatBai;
@@ -397,22 +457,22 @@ class PhanQuyenDichVuTest {
 
         private Fixture() {
             nhanVienThanhVien.setId(MA_NHAN_VIEN);
-            HoatDongPhienConnection congPhien = sessionId -> {
+            ITraCuuPhienHoatDong congPhien = sessionId -> {
                 if (phienThatBai) throw new IllegalStateException("synthetic session failure");
                 return Optional.ofNullable(phienThanhVien);
             };
             INhanVienRepository congNhanVien = (INhanVienRepository) Proxy.newProxyInstance(
                     INhanVienRepository.class.getClassLoader(), new Class<?>[]{INhanVienRepository.class},
                     (proxy, method, args) -> switch (method.getName()) {
-                        case "getById" -> {
+                        case "findTheoId" -> {
                             if (nhanVienThatBai) throw new IllegalStateException("synthetic employee failure");
                             yield Optional.of(nhanVienThanhVien);
                         }
-                        case "getAssignedRoles" -> {
+                        case "getVaiTroDaPhanCong" -> {
                             if (cacVaiTroThatBai) throw new IllegalStateException("synthetic role failure");
                             yield cacVaiTroThanhVien;
                         }
-                        case "getAssignedWorkScopes" -> {
+                        case "getPhamViLamViecDaPhanCong" -> {
                             if (cacPhamViThatBai) throw new IllegalStateException("synthetic scope failure");
                             yield cacPhamViThanhVien;
                         }
@@ -421,14 +481,14 @@ class PhanQuyenDichVuTest {
                     });
             IHeThongRepository congHeThong = new IHeThongRepository() {
                 @Override
-                public List<MaTranPhanQuyen> getMatrixByRoleId(int roleId) {
+                public List<MaTranPhanQuyen> getMaTranQuyenTheoVaiTro(int roleId) {
                     maTranCacLanTraCuu++;
                     if (maTranThatBai) throw new IllegalStateException("synthetic matrix failure");
                     return cacQuyenCapThanhVien;
                 }
 
                 @Override
-                public Optional<String> getSystemParameterValue(String key) {
+                public Optional<String> getGiaTriThamSoHeThong(String key) {
                     return Optional.empty();
                 }
             };

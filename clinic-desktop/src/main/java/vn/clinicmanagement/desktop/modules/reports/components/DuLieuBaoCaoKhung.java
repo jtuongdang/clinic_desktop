@@ -1,8 +1,9 @@
 package vn.clinicmanagement.desktop.modules.reports.components;
 
+import vn.clinicmanagement.application.reports.handler.DuLieuPhieuBaoCaoHandler;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection;
-import vn.clinicmanagement.application.reports.ports.PhieuBaoCaoReadConnection.*;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository;
+import vn.clinicmanagement.application.reports.interfaces.IPhieuBaoCaoRepository.*;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.reports.DanhSachBaoCaoManHinh;
 import vn.clinicmanagement.application.reports.print.BaoCaoMau;
@@ -29,7 +30,7 @@ import static vn.clinicmanagement.desktop.modules.reports.components.PhieuBaoCao
 /** Inline data preview with direct link to print slip dialogs on double-click or button click. */
 public final class DuLieuBaoCaoKhung extends JPanel {
     private static final DateTimeFormatter NGAY_THANH_VIEN=DateTimeFormatter.ofPattern("dd/MM/uuuu"),THOI_GIAN=DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    private final PhieuBaoCaoReadConnection nguonThanhVien;
+    private final IPhieuBaoCaoRepository nguonThanhVien;
     private final BaoCaoPhieuTaiChinhDichVu taiChinhCacBaoCao;
     private final Supplier<PhanQuyenNguCanh> phanQuyenThanhVien;
     private final JLabel lblBaoCaoDuLieuBaoCaoTieuDe=new JLabel(),lblBaoCaoDuLieuBaoCaoTrangThaiVien2=new JLabel(),lblBaoCaoDuLieuBaoCao0Dong=new JLabel("0 dòng");
@@ -47,7 +48,7 @@ public final class DuLieuBaoCaoKhung extends JPanel {
     private PhanQuyenNguCanh daTaiTheo;
     private TruyVan phamViDaTai;
 
-    public DuLieuBaoCaoKhung(PhieuBaoCaoReadConnection source,
+    public DuLieuBaoCaoKhung(IPhieuBaoCaoRepository source,
                                       BaoCaoPhieuTaiChinhDichVu financialReports,
                                       Supplier<PhanQuyenNguCanh> authorization,Runnable collapse){
         super(new BorderLayout());this.nguonThanhVien=Objects.requireNonNull(source);this.phanQuyenThanhVien=Objects.requireNonNull(authorization);
@@ -55,39 +56,39 @@ public final class DuLieuBaoCaoKhung extends JPanel {
         LocalDate homNay=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));txtBaoCaoDuLieuBaoCaoTuNgay.setText(homNay.minusDays(30).format(NGAY_THANH_VIEN));txtBaoCaoDuLieuBaoCaoDenNgay.setText(homNay.format(NGAY_THANH_VIEN));
         JPanel pnlBaoCaoDuLieuBaoCaoTieuDe=new JPanel(new BorderLayout(8,0));pnlBaoCaoDuLieuBaoCaoTieuDe.setBackground(new Color(246,248,252));pnlBaoCaoDuLieuBaoCaoTieuDe.setBorder(new EmptyBorder(4,8,4,8));lblBaoCaoDuLieuBaoCaoTieuDe.setFont(UngDungPhongChu.THAN_DAM);lblBaoCaoDuLieuBaoCaoTieuDe.setForeground(new Color(35,70,110));pnlBaoCaoDuLieuBaoCaoTieuDe.add(lblBaoCaoDuLieuBaoCaoTieuDe);btnBaoCaoDuLieuBaoCaoThuGonDuLieu.setFont(UngDungPhongChu.THAN);btnBaoCaoDuLieuBaoCaoThuGonDuLieu.addActionListener(e->collapse.run());pnlBaoCaoDuLieuBaoCaoTieuDe.add(btnBaoCaoDuLieuBaoCaoThuGonDuLieu,BorderLayout.EAST);
         JPanel pnlBaoCaoDuLieuBaoCaoDieuKhien=new JPanel(new FlowLayout(FlowLayout.LEFT,6,4));pnlBaoCaoDuLieuBaoCaoDieuKhien.setBackground(new Color(246,248,252));
-        for(JTextField txtBaoCaoDuLieuBaoCaoTruong:List.of(txtBaoCaoDuLieuBaoCaoTuNgay,txtBaoCaoDuLieuBaoCaoDenNgay)){txtBaoCaoDuLieuBaoCaoTruong.setFont(UngDungPhongChu.THAN);txtBaoCaoDuLieuBaoCaoTruong.setPreferredSize(new Dimension(104,24));txtBaoCaoDuLieuBaoCaoTruong.setBorder(new CompoundBorder(new LineBorder(new Color(165,180,196)),new EmptyBorder(1,4,1,4)));txtBaoCaoDuLieuBaoCaoTruong.addActionListener(e->taiLaiBaoCaoDuLieuTheoKhoangNgay());txtBaoCaoDuLieuBaoCaoTruong.setToolTipText("Ngày theo định dạng dd/MM/yyyy.");}
+        for(JTextField txtBaoCaoDuLieuBaoCaoTruong:List.of(txtBaoCaoDuLieuBaoCaoTuNgay,txtBaoCaoDuLieuBaoCaoDenNgay)){txtBaoCaoDuLieuBaoCaoTruong.setFont(UngDungPhongChu.THAN);txtBaoCaoDuLieuBaoCaoTruong.setPreferredSize(new Dimension(104,24));txtBaoCaoDuLieuBaoCaoTruong.setBorder(new CompoundBorder(new LineBorder(new Color(165,180,196)),new EmptyBorder(1,4,1,4)));txtBaoCaoDuLieuBaoCaoTruong.addActionListener(e->loadLaiBaoCaoDuLieuTheoKhoangNgay());txtBaoCaoDuLieuBaoCaoTruong.setToolTipText("Ngày theo định dạng dd/MM/yyyy.");}
         JLabel lblBaoCaoDuLieuBaoCaoTuNgay=new JLabel("Từ ngày:"),lblBaoCaoDuLieuBaoCaoDenNgay=new JLabel("Đến ngày:");lblBaoCaoDuLieuBaoCaoTuNgay.setFont(UngDungPhongChu.THAN);lblBaoCaoDuLieuBaoCaoDenNgay.setFont(UngDungPhongChu.THAN);pnlBaoCaoDuLieuBaoCaoDieuKhien.add(lblBaoCaoDuLieuBaoCaoTuNgay);pnlBaoCaoDuLieuBaoCaoDieuKhien.add(txtBaoCaoDuLieuBaoCaoTuNgay);pnlBaoCaoDuLieuBaoCaoDieuKhien.add(lblBaoCaoDuLieuBaoCaoDenNgay);pnlBaoCaoDuLieuBaoCaoDieuKhien.add(txtBaoCaoDuLieuBaoCaoDenNgay);
         btnBaoCaoDuLieuBaoCaoXemPhieuIn.setForeground(new Color(0,95,185));
         btnBaoCaoDuLieuBaoCaoXemPhieuIn.setToolTipText("Mở mẫu phiếu in xem trước của dòng đang chọn (hoặc nhấp đúp dòng).");
         for(JButton btnBaoCaoDuLieuBaoCaoThaoTac:List.of(btnBaoCaoDuLieuBaoCaoXemDuLieu,btnBaoCaoDuLieuBaoCaoXemPhieuIn,btnBaoCaoDuLieuBaoCaoXuatCSV,btnBaoCaoDuLieuBaoCaoInDanhSach)){btnBaoCaoDuLieuBaoCaoThaoTac.setFont(UngDungPhongChu.THAN_DAM);btnBaoCaoDuLieuBaoCaoThaoTac.setMargin(new Insets(2,8,2,8));pnlBaoCaoDuLieuBaoCaoDieuKhien.add(btnBaoCaoDuLieuBaoCaoThaoTac);}
-        btnBaoCaoDuLieuBaoCaoXemDuLieu.addActionListener(e->taiLaiBaoCaoDuLieuTheoKhoangNgay());btnBaoCaoDuLieuBaoCaoXemPhieuIn.addActionListener(e->moPhieuBaoCaoDangChon());btnBaoCaoDuLieuBaoCaoXuatCSV.addActionListener(e->xuatBaoCaoDuLieuRaCsv());btnBaoCaoDuLieuBaoCaoInDanhSach.addActionListener(e->inDanhSachBaoCaoDuLieu());
+        btnBaoCaoDuLieuBaoCaoXemDuLieu.addActionListener(e->loadLaiBaoCaoDuLieuTheoKhoangNgay());btnBaoCaoDuLieuBaoCaoXemPhieuIn.addActionListener(e->openPhieuBaoCaoDangChon());btnBaoCaoDuLieuBaoCaoXuatCSV.addActionListener(e->issueBaoCaoDuLieuRaCsv());btnBaoCaoDuLieuBaoCaoInDanhSach.addActionListener(e->printDanhSachBaoCaoDuLieu());
         txtBaoCaoDuLieuBaoCaoTuKhoa.setFont(UngDungPhongChu.THAN);txtBaoCaoDuLieuBaoCaoTuKhoa.setBackground(new Color(255,255,204));txtBaoCaoDuLieuBaoCaoTuKhoa.setBorder(new EmptyBorder(0,9,0,5));txtBaoCaoDuLieuBaoCaoTuKhoa.setPreferredSize(new Dimension(0,26));txtBaoCaoDuLieuBaoCaoTuKhoa.putClientProperty("JTextField.placeholderText","Tìm trong dữ liệu (Ctrl+F)");txtBaoCaoDuLieuBaoCaoTuKhoa.getDocument().addDocumentListener(new DocumentListener(){public void insertUpdate(DocumentEvent e){locBaoCaoDuLieuTheoTuKhoa();}public void removeUpdate(DocumentEvent e){locBaoCaoDuLieuTheoTuKhoa();}public void changedUpdate(DocumentEvent e){locBaoCaoDuLieuTheoTuKhoa();}});
         JPanel pnlBaoCaoDuLieuBaoCaoTren=new JPanel(new BorderLayout());pnlBaoCaoDuLieuBaoCaoTren.add(pnlBaoCaoDuLieuBaoCaoTieuDe,BorderLayout.NORTH);pnlBaoCaoDuLieuBaoCaoTren.add(pnlBaoCaoDuLieuBaoCaoDieuKhien);pnlBaoCaoDuLieuBaoCaoTren.add(txtBaoCaoDuLieuBaoCaoTuKhoa,BorderLayout.SOUTH);add(pnlBaoCaoDuLieuBaoCaoTren,BorderLayout.NORTH);
         tblBaoCaoDuLieuBaoCao=new JTable(moHinhThanhVien){@Override protected void paintComponent(Graphics graphics){super.paintComponent(graphics);graphics.setColor(new Color(221,227,234));int batDau=getRowCount()*getRowHeight();for(int y=batDau;y<getHeight();y+=getRowHeight())graphics.drawLine(0,y,getWidth(),y);int x=0;for(int c=0;c<getColumnCount();c++){x+=getColumnModel().getColumn(c).getWidth();graphics.drawLine(x,batDau,x,getHeight());}}};
         tblBaoCaoDuLieuBaoCao.setRowSorter(boSapXepThanhVien);tblBaoCaoDuLieuBaoCao.setFont(UngDungPhongChu.THAN);tblBaoCaoDuLieuBaoCao.setRowHeight(24);tblBaoCaoDuLieuBaoCao.setSelectionBackground(new Color(0,143,250));tblBaoCaoDuLieuBaoCao.setSelectionForeground(Color.WHITE);tblBaoCaoDuLieuBaoCao.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);tblBaoCaoDuLieuBaoCao.setGridColor(new Color(221,227,234));tblBaoCaoDuLieuBaoCao.setShowGrid(true);tblBaoCaoDuLieuBaoCao.setFillsViewportHeight(true);tblBaoCaoDuLieuBaoCao.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);tblBaoCaoDuLieuBaoCao.getTableHeader().setReorderingAllowed(false);tblBaoCaoDuLieuBaoCao.getTableHeader().setPreferredSize(new Dimension(0,26));
         tblBaoCaoDuLieuBaoCao.setDefaultRenderer(Object.class,new DefaultTableCellRenderer(){@Override public Component getTableCellRendererComponent(JTable tblBaoCaoDuLieuBaoCaoDanhSach,Object value,boolean selected,boolean focus,int r,int c){super.getTableCellRendererComponent(tblBaoCaoDuLieuBaoCaoDanhSach,value,selected,false,r,c);putClientProperty("html.disable",true);setFont(UngDungPhongChu.THAN);setBorder(new EmptyBorder(0,5,0,5));setBackground(selected?tblBaoCaoDuLieuBaoCaoDanhSach.getSelectionBackground():Color.WHITE);setForeground(selected?Color.WHITE:Color.BLACK);setToolTipText(Objects.toString(value,""));return this;}});
         tblBaoCaoDuLieuBaoCao.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer(){@Override public Component getTableCellRendererComponent(JTable tblBaoCaoDuLieuBaoCaoDanhSach2,Object value,boolean s,boolean f,int r,int c){super.getTableCellRendererComponent(tblBaoCaoDuLieuBaoCaoDanhSach2,value,false,false,r,c);setFont(UngDungPhongChu.THAN_DAM);setHorizontalAlignment(SwingConstants.CENTER);setBackground(new Color(234,239,245));setBorder(new MatteBorder(0,0,1,1,new Color(221,227,234)));return this;}});
-        tblBaoCaoDuLieuBaoCao.getSelectionModel().addListSelectionListener(e->{if(!e.getValueIsAdjusting())capNhatTrangThaiNutMoPhieuBaoCao();});
-        tblBaoCaoDuLieuBaoCao.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)&&e.getClickCount()==2&&tblBaoCaoDuLieuBaoCao.getSelectedRow()>=0)moPhieuBaoCaoDangChon();}});
+        tblBaoCaoDuLieuBaoCao.getSelectionModel().addListSelectionListener(e->{if(!e.getValueIsAdjusting())updateTrangThaiNutMoPhieuBaoCao();});
+        tblBaoCaoDuLieuBaoCao.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)&&e.getClickCount()==2&&tblBaoCaoDuLieuBaoCao.getSelectedRow()>=0)openPhieuBaoCaoDangChon();}});
         JScrollPane scrBaoCaoDuLieuBaoCaoLuoi=new JScrollPane(tblBaoCaoDuLieuBaoCao);scrBaoCaoDuLieuBaoCaoLuoi.setColumnHeaderView(tblBaoCaoDuLieuBaoCao.getTableHeader());scrBaoCaoDuLieuBaoCaoLuoi.setBorder(null);add(scrBaoCaoDuLieuBaoCaoLuoi);
         JPanel pnlBaoCaoDuLieuBaoCaoDuoi=new JPanel(new BorderLayout(8,0));pnlBaoCaoDuLieuBaoCaoDuoi.setBackground(new Color(246,248,251));pnlBaoCaoDuLieuBaoCaoDuoi.setBorder(new EmptyBorder(2,8,2,8));pnlBaoCaoDuLieuBaoCaoDuoi.setPreferredSize(new Dimension(0,25));lblBaoCaoDuLieuBaoCaoTrangThaiVien2.setFont(UngDungPhongChu.NHO);lblBaoCaoDuLieuBaoCao0Dong.setFont(UngDungPhongChu.NHO);pnlBaoCaoDuLieuBaoCaoDuoi.add(lblBaoCaoDuLieuBaoCaoTrangThaiVien2);pnlBaoCaoDuLieuBaoCaoDuoi.add(lblBaoCaoDuLieuBaoCao0Dong,BorderLayout.EAST);add(pnlBaoCaoDuLieuBaoCaoDuoi,BorderLayout.SOUTH);
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("control F"),"findData");getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("meta F"),"findData");getActionMap().put("findData",new AbstractAction(){public void actionPerformed(ActionEvent e){txtBaoCaoDuLieuBaoCaoTuKhoa.requestFocusInWindow();}});setOutputEnabled(false);
     }
     // Xử lý loại cho
     public static Optional<Loai> typeFor(BaoCaoMau report){String vanBan=normalize(report.ten()+" "+report.nhom());
-        if(vanBan.contains("lich hen")||vanBan.contains("hen kham")||vanBan.contains("hen tai kham"))return Optional.of(Loai.LICH_HEN);
+        if(vanBan.contains("dat lich")||vanBan.contains("lich hen")||vanBan.contains("hen kham")||vanBan.contains("hen tai kham"))return Optional.of(Loai.LICH_HEN);
         if(vanBan.contains("don thuoc"))return Optional.of(Loai.DON_THUOC);
         if(vanBan.contains("chi dinh")||vanBan.contains("xet nghiem")||vanBan.contains("labo"))return Optional.of(Loai.CHI_DINH);
-        if(vanBan.contains("hoan tien")||vanBan.contains("hoan ung"))return Optional.of(Loai.PHIEU_HOAN_TRA);
+        if(vanBan.contains("hoan tra")||vanBan.contains("hoan tien")||vanBan.contains("hoan ung"))return Optional.of(Loai.PHIEU_HOAN_TRA);
         if(vanBan.contains("phieu thu tien")||vanBan.contains("tam ung")||vanBan.contains("nhat ky thu chi"))return Optional.of(Loai.PHIEU_THU);
         if(vanBan.contains("thanh toan vien phi")||vanBan.contains("hoa don")||vanBan.contains("mien giam"))return Optional.of(Loai.HOA_DON);
-        if(vanBan.contains("phieu kham")||vanBan.contains("so kham")||vanBan.contains("benh an kham")||vanBan.contains("giu the")||vanBan.contains("dang ky kham"))return Optional.of(Loai.KHAM_BENH);
+        if(vanBan.contains("luot kham")||vanBan.contains("benh an ngoai tru")||vanBan.contains("phieu kham")||vanBan.contains("so kham")||vanBan.contains("benh an kham"))return Optional.of(Loai.KHAM_BENH);
         return Optional.empty();
     }
     // Mở báo cáo
-    public void moBaoCaoDuLieuTheoMau(BaoCaoMau report){this.baoCaoThanhVien=Objects.requireNonNull(report);lblBaoCaoDuLieuBaoCaoTieuDe.setText(report.ten()+(report.maBaoCao().isBlank()?"":" (ID: "+report.maBaoCao()+")"));lblBaoCaoDuLieuBaoCaoTieuDe.setToolTipText(lblBaoCaoDuLieuBaoCaoTieuDe.getText());txtBaoCaoDuLieuBaoCaoTuKhoa.setText("");taiLaiBaoCaoDuLieuTheoKhoangNgay();}
+    public void openBaoCaoDuLieuTheoMau(BaoCaoMau report){this.baoCaoThanhVien=Objects.requireNonNull(report);lblBaoCaoDuLieuBaoCaoTieuDe.setText(report.ten()+(report.maBaoCao().isBlank()?"":" (ID: "+report.maBaoCao()+")"));lblBaoCaoDuLieuBaoCaoTieuDe.setToolTipText(lblBaoCaoDuLieuBaoCaoTieuDe.getText());txtBaoCaoDuLieuBaoCaoTuKhoa.setText("");loadLaiBaoCaoDuLieuTheoKhoangNgay();}
     // Tải lại dữ liệu mới nhất lên giao diện
-    public void taiLaiBaoCaoDuLieuTheoKhoangNgay(){
+    public void loadLaiBaoCaoDuLieuTheoKhoangNgay(){
         cancelLoading();daTaiThanhVien=false;daTaiTheo=null;phamViDaTai=null;setOutputEnabled(false);moHinhThanhVien.clear();if(baoCaoThanhVien==null)return;
         Optional<Loai> daXacDinh=typeFor(baoCaoThanhVien);if(daXacDinh.isEmpty()){message("Mẫu này chưa được kết nối nguồn dữ liệu.",false);return;}
         moHinhThanhVien.setType(daXacDinh.get());setColumnWidths();
@@ -107,7 +108,7 @@ public final class DuLieuBaoCaoKhung extends JPanel {
         message("Đang tải dữ liệu...", false);
         tacVuNenThanhVien = DocDuLieuNen.load(() -> taiChinh
                         ? taiChinhCacBaoCao.xem(nguoiThucHien, truyVan.tuNgay(), truyVan.denNgayKhongBaoGom(), loai)
-                        : nguonThanhVien.taiDuLieuBaoCao(truyVan, loai),
+                        : vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new DuLieuPhieuBaoCaoHandler(nguonThanhVien)).loadDuLieuBaoCao(truyVan, loai),
                 rows -> {
                     if (yeuCau != theHeThanhVien) return;
                     tacVuNenThanhVien = null;
@@ -149,14 +150,14 @@ public final class DuLieuBaoCaoKhung extends JPanel {
     // Lọc
     private void locBaoCaoDuLieuTheoTuKhoa(){String truyVan=normalize(txtBaoCaoDuLieuBaoCaoTuKhoa.getText());boSapXepThanhVien.setRowFilter(new RowFilter<>(){@Override public boolean include(Entry<? extends DataModel,? extends Integer> entry){for(int c=0;c<entry.getValueCount();c++)if(normalize(entry.getStringValue(c)).contains(truyVan))return true;return truyVan.isEmpty();}});lblBaoCaoDuLieuBaoCao0Dong.setText(tblBaoCaoDuLieuBaoCao.getRowCount()+" dòng");setOutputEnabled(canUseLoadedData()&&tacVuNenThanhVien==null);}
     // Gán output cho phép thao tác
-    private void setOutputEnabled(boolean enabled){btnBaoCaoDuLieuBaoCaoXuatCSV.setEnabled(enabled&&dauRaPhanQuyen==null&&tblBaoCaoDuLieuBaoCao!=null&&tblBaoCaoDuLieuBaoCao.getRowCount()>0);btnBaoCaoDuLieuBaoCaoInDanhSach.setEnabled(enabled&&dauRaPhanQuyen==null&&tblBaoCaoDuLieuBaoCao!=null&&tblBaoCaoDuLieuBaoCao.getRowCount()>0);capNhatTrangThaiNutMoPhieuBaoCao();}
+    private void setOutputEnabled(boolean enabled){btnBaoCaoDuLieuBaoCaoXuatCSV.setEnabled(enabled&&dauRaPhanQuyen==null&&tblBaoCaoDuLieuBaoCao!=null&&tblBaoCaoDuLieuBaoCao.getRowCount()>0);btnBaoCaoDuLieuBaoCaoInDanhSach.setEnabled(enabled&&dauRaPhanQuyen==null&&tblBaoCaoDuLieuBaoCao!=null&&tblBaoCaoDuLieuBaoCao.getRowCount()>0);updateTrangThaiNutMoPhieuBaoCao();}
     // Kiểm tra có được phép use loaded dữ liệu
     private boolean canUseLoadedData() {
         return daTaiThanhVien && daTaiTheo != null && daTaiTheo.equals(phanQuyenThanhVien.get());
     }
 
     // Cập nhật mở phiếu trạng thái
-    private void capNhatTrangThaiNutMoPhieuBaoCao() {
+    private void updateTrangThaiNutMoPhieuBaoCao() {
         Phieu phieu2 = selectedTicket();
         btnBaoCaoDuLieuBaoCaoXemPhieuIn.setEnabled(canUseLoadedData() && tacVuNenThanhVien == null && taiChinhXemTruoc == null && phieu2 != null);
         btnBaoCaoDuLieuBaoCaoXemPhieuIn.setToolTipText("Mở mẫu in của dòng đang chọn.");
@@ -164,7 +165,7 @@ public final class DuLieuBaoCaoKhung extends JPanel {
     // Xử lý đang chọn phiếu
     public Phieu selectedTicket(){int dongHienThi=tblBaoCaoDuLieuBaoCao==null?-1:tblBaoCaoDuLieuBaoCao.getSelectedRow();if(dongHienThi<0||dongHienThi>=tblBaoCaoDuLieuBaoCao.getRowCount())return null;int dongMoHinh=tblBaoCaoDuLieuBaoCao.convertRowIndexToModel(dongHienThi);return moHinhThanhVien.ticketAt(dongMoHinh);}
     // Mở đang chọn phiếu
-    public void moPhieuBaoCaoDangChon() {
+    public void openPhieuBaoCaoDangChon() {
         Phieu phieu2 = selectedTicket();
         if (!canUseLoadedData() || phieu2 == null || taiChinhXemTruoc != null) return;
         long yeuCau = theHeThanhVien;
@@ -185,22 +186,22 @@ public final class DuLieuBaoCaoKhung extends JPanel {
         taiChinhXemTruoc = DocDuLieuNen.load(() -> taiChinhCacBaoCao.xemPhieu(nguoiThucHien, ticket.loai(), ticket.id()), data -> {
             if (yeuCau != theHeThanhVien) return;
             taiChinhXemTruoc = null;
-            capNhatTrangThaiNutMoPhieuBaoCao();
+            updateTrangThaiNutMoPhieuBaoCao();
             if (owner != null && owner.isShowing() && stillCurrent.getAsBoolean()) {
                 new PhieuTaiChinhInHopThoai(owner, data,
-                        () -> taiChinhCacBaoCao.chuanBiInPhieu(nguoiThucHien, ticket.loai(), ticket.id()), stillCurrent)
+                        () -> taiChinhCacBaoCao.prepareInPhieu(nguoiThucHien, ticket.loai(), ticket.id()), stillCurrent)
                         .setVisible(true);
             }
         }, error -> {
             if (yeuCau != theHeThanhVien) return;
             taiChinhXemTruoc = null;
-            capNhatTrangThaiNutMoPhieuBaoCao();
+            updateTrangThaiNutMoPhieuBaoCao();
             if (stillCurrent.getAsBoolean()) {
                 message(error instanceof SecurityException || error instanceof NoSuchElementException
                         ? error.getMessage() : "Không tải được phiếu. Kiểm tra kết nối và thử lại.", true);
             }
         });
-        capNhatTrangThaiNutMoPhieuBaoCao();
+        updateTrangThaiNutMoPhieuBaoCao();
     }
     // Hiển thị thông báo
     private void message(String text,boolean error){lblBaoCaoDuLieuBaoCaoTrangThaiVien2.setText(text);lblBaoCaoDuLieuBaoCaoTrangThaiVien2.setToolTipText(text);lblBaoCaoDuLieuBaoCaoTrangThaiVien2.setForeground(error?new Color(175,30,20):new Color(35,70,110));lblBaoCaoDuLieuBaoCao0Dong.setText(tblBaoCaoDuLieuBaoCao.getRowCount()+" dòng");}
@@ -209,11 +210,11 @@ public final class DuLieuBaoCaoKhung extends JPanel {
     // Ghi hiển thị file CSV
     public void writeVisibleCsv(Path path) throws java.io.IOException {
         if (!canUseLoadedData()) throw new IllegalStateException("Phiên làm việc đã thay đổi. Vui lòng tải lại dữ liệu.");
-        if (BaoCaoPhieuTaiChinhDichVu.hoTro(moHinhThanhVien.loaiThanhVien)) taiChinhCacBaoCao.kiemTraXuat(daTaiTheo);
+        if (BaoCaoPhieuTaiChinhDichVu.hoTro(moHinhThanhVien.loaiThanhVien)) taiChinhCacBaoCao.checkXuat(daTaiTheo);
         DanhSachBaoCaoManHinh.captureVisibleCsv(tblBaoCaoDuLieuBaoCao).write(path);
     }
     // Xuất
-    private void xuatBaoCaoDuLieuRaCsv() {
+    private void issueBaoCaoDuLieuRaCsv() {
         if (GraphicsEnvironment.isHeadless()) return;
         withOutputPermission(false, this::exportTable);
     }
@@ -233,7 +234,7 @@ public final class DuLieuBaoCaoKhung extends JPanel {
             }
         });}
     // Vẽ nội dung trang khi thực hiện in
-    private void inDanhSachBaoCaoDuLieu() {
+    private void printDanhSachBaoCaoDuLieu() {
         withOutputPermission(true, this::printTable);
     }
 
@@ -248,8 +249,8 @@ public final class DuLieuBaoCaoKhung extends JPanel {
         long yeuCau = theHeThanhVien;
         PhanQuyenNguCanh nguoiThucHien = daTaiTheo;
         dauRaPhanQuyen = DocDuLieuNen.load(() -> {
-            if (printing) taiChinhCacBaoCao.kiemTraIn(nguoiThucHien);
-            else taiChinhCacBaoCao.kiemTraXuat(nguoiThucHien);
+            if (printing) taiChinhCacBaoCao.checkIn(nguoiThucHien);
+            else taiChinhCacBaoCao.checkXuat(nguoiThucHien);
             return null;
         }, ignored -> {
             if (yeuCau != theHeThanhVien) return;
@@ -272,7 +273,7 @@ public final class DuLieuBaoCaoKhung extends JPanel {
         if (GraphicsEnvironment.isHeadless()) return;
         Phieu daChon2 = selectedTicket();
         if (daChon2 != null && !BaoCaoPhieuTaiChinhDichVu.hoTro(daChon2.loai())) {
-            moPhieuBaoCaoDangChon();
+            openPhieuBaoCaoDangChon();
             return;
         }
         try {

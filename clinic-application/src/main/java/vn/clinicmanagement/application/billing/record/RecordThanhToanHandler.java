@@ -1,18 +1,21 @@
 package vn.clinicmanagement.application.billing.record;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerNguCanhHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.common.support.XuLyLoiVaGiaoDich;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.billing.CongNoBenhNhan;
 import vn.clinicmanagement.domain.billing.HoaDon;
 import vn.clinicmanagement.domain.billing.PhieuThu;
@@ -32,20 +35,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class RecordThanhToanHandler implements CommandHandler<RecordThanhToanCommand, RecordThanhToanBienNhan> {
+public final class RecordThanhToanHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<RecordThanhToanCommand, RecordThanhToanBienNhan> {
 
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("CASHIER", "ADMIN");
 
     private final IHoaDonRepository hoaDonKhoLuuTruThanhVien2;
-    private final KiemToanWriteConnection congGhiKiemToanThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository congGhiKiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
 
-    public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort) {
-        this(invoiceRepository, auditWritePort, HandlerNguCanhHoTro.directTransaction());
+    public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, IKiemToanWriteRepository auditWritePort) {
+        this(invoiceRepository, auditWritePort, XuLyLoiVaGiaoDich.directTransaction());
     }
 
-    public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, KiemToanWriteConnection auditWritePort,
-                                 TransactionBoundary transactions) {
+    public RecordThanhToanHandler(IHoaDonRepository invoiceRepository, IKiemToanWriteRepository auditWritePort,
+                                 ITransactionBoundary transactions) {
         this.hoaDonKhoLuuTruThanhVien2 = Objects.requireNonNull(invoiceRepository, "invoiceRepository");
         this.congGhiKiemToanThanhVien = Objects.requireNonNull(auditWritePort, "auditWritePort");
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
@@ -63,8 +65,8 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
 
         // 1. Phân quyền vai trò
         PhanQuyenNguCanh auth = command.nguCanhPhanQuyen();
-        if (!HandlerQuyenHoTro.hasAnyRole(auth, DUOC_PHEP_CAC_VAI_TRO)) {
-            HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
+        if (phamViDuLieu(auth, "VIEN_PHI", HanhDongQuyen.GHI_NHAN_THANH_TOAN).isEmpty()) {
+            GhiNhatKyKiemToan.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
                     KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED, KiemToanTaiNguyenLoai.INVOICE, command.idHoaDon(),
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền thu viện phí.");
@@ -83,7 +85,7 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
         }
 
         // 3. Tìm hóa đơn
-        Optional<HoaDon> hoaDonTuyChon = hoaDonKhoLuuTruThanhVien2.getById(command.idHoaDon());
+        Optional<HoaDon> hoaDonTuyChon = hoaDonKhoLuuTruThanhVien2.findTheoId(command.idHoaDon());
         if (hoaDonTuyChon.isEmpty()) {
             return KetQua.failure("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn mã: " + command.idHoaDon());
         }
@@ -94,7 +96,7 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
             return KetQua.failure("AUTHORIZATION_DENIED", "Hóa đơn không thuộc cơ sở đang làm việc.");
         }
         PhuongThucThanhToan phuongThuc = command.phuongThucThanhToan() != null ? command.phuongThucThanhToan() : PhuongThucThanhToan.TIEN_MAT;
-        var daGhiNhanCacPhieuThu = hoaDonKhoLuuTruThanhVien2.getPhieuThuByHoaDon(command.idHoaDon());
+        var daGhiNhanCacPhieuThu = hoaDonKhoLuuTruThanhVien2.getPhieuThuTheoHoaDon(command.idHoaDon());
         var truocDo = daGhiNhanCacPhieuThu.stream()
                 .filter(item -> command.idYeuCau().equals(item.getRequestId())).findFirst();
         if (truocDo.isPresent()) {
@@ -126,7 +128,7 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
 
         BigDecimal tongPhieuThu = daGhiNhanCacPhieuThu.stream().map(PhieuThu::getSoTien)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal tongHoanTra = hoaDonKhoLuuTruThanhVien2.getPhieuHoanTraByHoaDon(command.idHoaDon()).stream()
+        BigDecimal tongHoanTra = hoaDonKhoLuuTruThanhVien2.getPhieuHoanTraTheoHoaDon(command.idHoaDon()).stream()
                 .map(vn.clinicmanagement.domain.billing.PhieuHoanTra::getSoTien)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (tongPhieuThu.subtract(tongHoanTra).compareTo(hoaDon.getDaThanhToan()) != 0) {
@@ -139,7 +141,7 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
 
         // Serialize all charge/payment writes through the invoice version before inserting cash records.
         hoaDon.markAsUpdated(auth.idNhanVien());
-        hoaDonKhoLuuTruThanhVien2.save(hoaDon);
+        hoaDonKhoLuuTruThanhVien2.luu(hoaDon);
         List<PhieuThu> cacPhieuThu = hoaDon.getPhieuThus();
         PhieuThu moiNhatPhieuThu = cacPhieuThu.get(cacPhieuThu.size() - 1);
         moiNhatPhieuThu.setRequestId(command.idYeuCau());
@@ -151,7 +153,7 @@ public final class RecordThanhToanHandler implements CommandHandler<RecordThanhT
                 hoaDonKhoLuuTruThanhVien2, hoaDon, auth.idNhanVien(), command.ngayDenHanNo());
 
         // 7. Ghi nhật ký kiểm toán
-        HandlerKiemToanHoTro.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
+        GhiNhatKyKiemToan.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),
                 KiemToanHanhDongMa.BILL_PAYMENT_COLLECTED, KiemToanTaiNguyenLoai.INVOICE, command.idHoaDon(),
                 KiemToanKetQua.SUCCESS, null);
 

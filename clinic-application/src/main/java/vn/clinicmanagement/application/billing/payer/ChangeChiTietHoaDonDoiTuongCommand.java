@@ -2,7 +2,7 @@ package vn.clinicmanagement.application.billing.payer;
 
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import java.math.BigDecimal;
 
@@ -15,7 +15,7 @@ public record ChangeChiTietHoaDonDoiTuongCommand(
         Integer tyLeMucHuongGhiDe,
         PhanQuyenNguCanh nguCanhPhanQuyen,
         KiemToanTacNhanNguCanh nguCanhTacNhanKiemToan
-) implements Command<ChangeChiTietHoaDonDoiTuongBienNhan> {
+) implements ICommand<ChangeChiTietHoaDonDoiTuongBienNhan> {
     public ChangeChiTietHoaDonDoiTuongCommand(
             int invoiceId,
             int lineId,

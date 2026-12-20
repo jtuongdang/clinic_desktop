@@ -1,20 +1,23 @@
 package vn.clinicmanagement.application.inventory.create;
 
+import vn.clinicmanagement.application.authorization.BoXuLyCoPhanQuyen;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
+
 import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTacNhanNguCanh;
 import vn.clinicmanagement.application.audit.model.KiemToanKetQua;
 import vn.clinicmanagement.application.audit.model.KiemToanLyDoMa;
 import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
-import vn.clinicmanagement.application.audit.write.KiemToanWriteConnection;
-import vn.clinicmanagement.application.audit.support.HandlerKiemToanHoTro;
-import vn.clinicmanagement.application.common.support.HandlerQuyenHoTro;
+import vn.clinicmanagement.application.audit.interfaces.IKiemToanWriteRepository;
+import vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan;
+import vn.clinicmanagement.application.authorization.KiemTraQuyen;
 import vn.clinicmanagement.domain.inventory.valueobjects.GiaMatHang;
 import vn.clinicmanagement.domain.inventory.valueobjects.NguongTonKho;
 import vn.clinicmanagement.domain.inventory.valueobjects.ThongTinDuocLy;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
-import vn.clinicmanagement.application.common.CommandHandler;
+import vn.clinicmanagement.application.common.interfaces.ICommandHandler;
 import vn.clinicmanagement.application.common.KetQua;
-import vn.clinicmanagement.application.common.TransactionBoundary;
+import vn.clinicmanagement.application.common.interfaces.ITransactionBoundary;
 import vn.clinicmanagement.domain.inventory.MatHang;
 import vn.clinicmanagement.domain.repositories.IKhoRepository;
 
@@ -23,15 +26,14 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.Set;
 
-public final class CreateMatHangHandler implements CommandHandler<CreateMatHangCommand, CreateMatHangBienNhan> {
-    private static final Set<String> DUOC_PHEP_CAC_VAI_TRO = Set.of("ADMIN", "PHARMACIST");
+public final class CreateMatHangHandler extends BoXuLyCoPhanQuyen implements ICommandHandler<CreateMatHangCommand, CreateMatHangBienNhan> {
 
     private final IKhoRepository tonKhoKhoLuuTruThanhVien;
-    private final TransactionBoundary quanLyGiaoDichThanhVien;
-    private final KiemToanWriteConnection kiemToanThanhVien;
+    private final ITransactionBoundary quanLyGiaoDichThanhVien;
+    private final IKiemToanWriteRepository kiemToanThanhVien;
 
-    public CreateMatHangHandler(IKhoRepository inventoryRepository, TransactionBoundary transactions,
-                             KiemToanWriteConnection audit) {
+    public CreateMatHangHandler(IKhoRepository inventoryRepository, ITransactionBoundary transactions,
+                             IKiemToanWriteRepository audit) {
         this.tonKhoKhoLuuTruThanhVien = Objects.requireNonNull(inventoryRepository, "inventoryRepository");
         this.quanLyGiaoDichThanhVien = Objects.requireNonNull(transactions, "transactions");
         this.kiemToanThanhVien = Objects.requireNonNull(audit, "audit");
@@ -51,7 +53,7 @@ public final class CreateMatHangHandler implements CommandHandler<CreateMatHangC
         }
 
         String maPhanTu = command.maMatHang().trim();
-        if (tonKhoKhoLuuTruThanhVien.getItemByCode(maPhanTu).isPresent()) {
+        if (tonKhoKhoLuuTruThanhVien.findMatHangTheoMa(maPhanTu).isPresent()) {
             return KetQua.failure("DUPLICATE_CODE", "Mã hàng đã tồn tại trên hệ thống.");
         }
 
@@ -62,14 +64,14 @@ public final class CreateMatHangHandler implements CommandHandler<CreateMatHangC
         matHang.setHoatChat(command.hoatChat());
         matHang.setHamLuong(command.hamLuong());
         matHang.setDonViCoBan(command.donViCoBan());
-        matHang.capNhatGiaMacDinh(new GiaMatHang(command.giaNhapMacDinh(), command.giaBanMacDinh()));
-        matHang.capNhatNguongTonKho(new NguongTonKho(command.tonToiThieu(), command.tonToiDa()));
-        matHang.capNhatThongTinDuocLy(new ThongTinDuocLy(
+        matHang.updateGiaMacDinh(new GiaMatHang(command.giaNhapMacDinh(), command.giaBanMacDinh()));
+        matHang.updateNguongTonKho(new NguongTonKho(command.tonToiThieu(), command.tonToiDa()));
+        matHang.updateThongTinDuocLy(new ThongTinDuocLy(
                 matHang.getHoatChat(), matHang.getHamLuong(), command.dangBaoChe(), command.quyCachDongGoi(),
                 command.soDangKy(), command.hangSanXuat(), command.nuocSanXuat()));
 
         KetQua<MatHang> ketQuaDaLuu = quanLyGiaoDichThanhVien.inTransaction(
-                () -> KetQua.success(tonKhoKhoLuuTruThanhVien.saveItem(matHang)));
+                () -> KetQua.success(tonKhoKhoLuuTruThanhVien.saveMatHang(matHang)));
         if (ketQuaDaLuu.isFailure()) {
             KetQua.ApplicationError loi = ketQuaDaLuu.getError().orElseThrow();
             return KetQua.failure(loi.ma(), loi.thongDiep());
@@ -84,16 +86,14 @@ public final class CreateMatHangHandler implements CommandHandler<CreateMatHangC
         return value == null || value.isBlank();
     }
 
-    private static boolean isAuthorized(PhanQuyenNguCanh context) {
-        return HandlerQuyenHoTro.hasAnyRole(context, DUOC_PHEP_CAC_VAI_TRO);
-    }
+    private boolean isAuthorized(PhanQuyenNguCanh context) { return duocPhep(context, "DANH_MUC", HanhDongQuyen.TAO); }
 
     private void deny(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor) {
-        HandlerKiemToanHoTro.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
+        GhiNhatKyKiemToan.appendDenied(kiemToanThanhVien, context, actor, null, null, KiemToanLyDoMa.AUTH_FORBIDDEN);
     }
 
     private void appendSuccessAudit(PhanQuyenNguCanh context, KiemToanTacNhanNguCanh actor, int itemId) {
-        HandlerKiemToanHoTro.appendIndependent(kiemToanThanhVien, context, actor,
+        GhiNhatKyKiemToan.appendIndependent(kiemToanThanhVien, context, actor,
                 KiemToanHanhDongMa.INV_ITEM_CREATED, KiemToanTaiNguyenLoai.ITEM, itemId,
                 KiemToanKetQua.SUCCESS, null);
     }

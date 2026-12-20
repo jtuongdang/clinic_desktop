@@ -1,6 +1,6 @@
 package vn.clinicmanagement.desktop.modules.paraclinical;
 
-import vn.clinicmanagement.application.common.Command;
+import vn.clinicmanagement.application.common.interfaces.ICommand;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,7 +55,7 @@ class CanLamSangCompositionRootTest {
 
         RecordDichVuKetQuaCommand lenh = new RecordDichVuKetQuaCommand(-1, null, null, null, null, null, null);
         var ketQua = cacDichVu.recordResult().handle(lenh);
-        assertFalse(ketQua.isSuccess(), "Command with orderId <= 0 must fail");
+        assertFalse(ketQua.isSuccess(), "ICommand with orderId <= 0 must fail");
         assertEquals("INVALID_ORDER", ketQua.getErrorCode().orElse(null));
     }
 
@@ -99,22 +99,22 @@ class CanLamSangCompositionRootTest {
         chiDinh.setMaLuotKham(101);
         chiDinh.setMaDichVu(201);
 
-        khoLuuTru.save(chiDinh);
+        khoLuuTru.saveChiDinh(chiDinh);
         assertNotNull(chiDinh.getId());
         assertTrue(chiDinh.getId() > 0);
 
-        var retrieved = khoLuuTru.getById(chiDinh.getId());
+        var retrieved = khoLuuTru.findTheoId(chiDinh.getId());
         assertTrue(retrieved.isPresent());
         assertEquals(101, retrieved.get().getMaLuotKham());
 
-        var theoLuotKham = khoLuuTru.getByLuotKham(101);
+        var theoLuotKham = khoLuuTru.getChiDinhTheoLuotKham(101);
         assertEquals(1, theoLuotKham.size());
 
-        assertEquals(1, khoLuuTru.getAll().size());
-        assertEquals(1, khoLuuTru.count(null));
-        assertTrue(khoLuuTru.exists(null));
+        assertEquals(1, khoLuuTru.getTatCa().size());
+        assertEquals(1, khoLuuTru.demTheoTieuChi(null));
+        assertTrue(khoLuuTru.tonTaiTheoTieuChi(null));
 
-        khoLuuTru.delete(chiDinh);
-        assertTrue(khoLuuTru.getById(chiDinh.getId()).isEmpty());
+        khoLuuTru.xoa(chiDinh);
+        assertTrue(khoLuuTru.findTheoId(chiDinh.getId()).isEmpty());
     }
 }

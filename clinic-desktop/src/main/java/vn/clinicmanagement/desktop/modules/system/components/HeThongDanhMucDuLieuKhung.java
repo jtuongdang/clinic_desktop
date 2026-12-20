@@ -1,10 +1,11 @@
 package vn.clinicmanagement.desktop.modules.system.components;
 
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongBangQuanTriRepository;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongBangQuanTriRepository.DepartmentRecord;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongBangQuanTriRepository.OptionItem;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongBangQuanTriRepository.RoomRecord;
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongBangQuanTriRepository.WarehouseRecord;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongBangQuanTriRepository;
+import vn.clinicmanagement.application.system.interfaces.IHeThongBangQuanTriRepository.DepartmentRecord;
+import vn.clinicmanagement.application.system.interfaces.IHeThongBangQuanTriRepository.OptionItem;
+import vn.clinicmanagement.application.system.interfaces.IHeThongBangQuanTriRepository.RoomRecord;
+import vn.clinicmanagement.application.system.interfaces.IHeThongBangQuanTriRepository.WarehouseRecord;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
@@ -65,7 +66,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
         JButton btnHeThongDanhMucDuLieuLamMoi = new JButton("Làm mới");
         btnHeThongDanhMucDuLieuLamMoi.setFont(UngDungPhongChu.NHO);
         btnHeThongDanhMucDuLieuLamMoi.setFocusPainted(false);
-        btnHeThongDanhMucDuLieuLamMoi.addActionListener(e -> taiHeThongDanhMucDuLieu());
+        btnHeThongDanhMucDuLieuLamMoi.addActionListener(e -> loadHeThongDanhMucDuLieu());
 
         JButton btnHeThongDanhMucDuLieuDong = new JButton("✕ Đóng");
         btnHeThongDanhMucDuLieuDong.setFont(UngDungPhongChu.NHO);
@@ -76,7 +77,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
             JButton btnHeThongDanhMucDuLieuThem = new JButton("+ Thêm");
             btnHeThongDanhMucDuLieuThem.setFont(UngDungPhongChu.NHO_DAM);
             btnHeThongDanhMucDuLieuThem.setFocusPainted(false);
-            btnHeThongDanhMucDuLieuThem.addActionListener(e -> themHeThongDanhMucMoi());
+            btnHeThongDanhMucDuLieuThem.addActionListener(e -> addHeThongDanhMucMoi());
 
             JButton btnHeThongDanhMucDuLieuSua = new JButton("Sửa");
             btnHeThongDanhMucDuLieuSua.setFont(UngDungPhongChu.NHO);
@@ -153,7 +154,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
         lblHeThongDanhMucDuLieuTrangThai.setBorder(new EmptyBorder(3, 10, 3, 10));
         add(lblHeThongDanhMucDuLieuTrangThai, BorderLayout.SOUTH);
 
-        taiHeThongDanhMucDuLieu();
+        loadHeThongDanhMucDuLieu();
     }
 
     // Lọc danh sách theo điều kiện đang chọn
@@ -167,13 +168,13 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
     }
 
     // Tải dữ liệu bất đồng bộ
-    private void taiHeThongDanhMucDuLieu() {
+    private void loadHeThongDanhMucDuLieu() {
         lblHeThongDanhMucDuLieuTrangThai.setText("Đang tải dữ liệu...");
         new SwingWorker<List<Object[]>, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<Object[]> doInBackground() throws Exception {
-                return HeThongBangQuanTriRepository.loadCatalog(tenMatHangThanhVien);
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).getDanhMuc(tenMatHangThanhVien);
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -238,13 +239,13 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
         return Objects.toString(moHinhThanhVien.getValueAt(dongMoHinh, 1), "");
     }
 
-    private void themHeThongDanhMucMoi() {
+    private void addHeThongDanhMucMoi() {
         if (isDepartmentMode()) {
-            moHeThongDanhMucKhoaPhong(null);
+            openHeThongDanhMucKhoaPhong(null);
         } else if (isRoomMode()) {
-            moHeThongDanhMucPhong(null);
+            openHeThongDanhMucPhong(null);
         } else if (isWarehouseMode()) {
-            moHeThongDanhMucKho(null);
+            openHeThongDanhMucKho(null);
         }
     }
 
@@ -255,11 +256,11 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
             return;
         }
         if (isDepartmentMode()) {
-            moHeThongDanhMucKhoaPhong(id);
+            openHeThongDanhMucKhoaPhong(id);
         } else if (isRoomMode()) {
-            moHeThongDanhMucPhong(id);
+            openHeThongDanhMucPhong(id);
         } else if (isWarehouseMode()) {
-            moHeThongDanhMucKho(id);
+            openHeThongDanhMucKho(id);
         }
     }
 
@@ -283,9 +284,9 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
         new SwingWorker<String, Void>() {
             @Override protected String doInBackground() {
                 try {
-                    if (isDepartmentMode()) HeThongBangQuanTriRepository.setDepartmentActive(id, keTiepHoatDong, maNguoiThucHien);
-                    else if (isRoomMode()) HeThongBangQuanTriRepository.setRoomActive(id, keTiepHoatDong, maNguoiThucHien);
-                    else HeThongBangQuanTriRepository.setWarehouseActive(id, keTiepHoatDong, maNguoiThucHien);
+                    if (isDepartmentMode()) vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).updateTrangThaiHoatDongKhoa(id, keTiepHoatDong, maNguoiThucHien);
+                    else if (isRoomMode()) vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).updateTrangThaiHoatDongPhong(id, keTiepHoatDong, maNguoiThucHien);
+                    else vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).updateTrangThaiHoatDongKho(id, keTiepHoatDong, maNguoiThucHien);
                     return null;
                 } catch (Exception ex) {
                     return ex.getMessage();
@@ -300,21 +301,21 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
                         JOptionPane.showMessageDialog(HeThongDanhMucDuLieuKhung.this,
                                 "Không thể cập nhật trạng thái: " + err, tenMatHangThanhVien, JOptionPane.ERROR_MESSAGE);
                     } else {
-                        taiHeThongDanhMucDuLieu();
+                        loadHeThongDanhMucDuLieu();
                     }
                 } catch (Exception ignored) {}
             }
         }.execute();
     }
 
-    private void moHeThongDanhMucKhoaPhong(Integer editId) {
+    private void openHeThongDanhMucKhoaPhong(Integer editId) {
         lblHeThongDanhMucDuLieuTrangThai.setText("Đang tải thông tin khoa...");
         new SwingWorker<Object[], Void>() {
             private String loiThanhVien;
             @Override protected Object[] doInBackground() {
                 try {
-                    List<OptionItem> cacCoSo = HeThongBangQuanTriRepository.listFacilities();
-                    DepartmentRecord rec = editId != null ? HeThongBangQuanTriRepository.findDepartment(editId) : null;
+                    List<OptionItem> cacCoSo = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).getDanhSachCoSo();
+                    DepartmentRecord rec = editId != null ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).findKhoa(editId) : null;
                     return new Object[]{cacCoSo, rec};
                 } catch (Exception ex) {
                     loiThanhVien = ex.getMessage();
@@ -387,7 +388,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
                     new SwingWorker<String, Void>() {
                         @Override protected String doInBackground() {
                             try {
-                                HeThongBangQuanTriRepository.saveDepartment(editId, facId, ten, desc, hoatDong, maNguoiThucHien);
+                                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).saveKhoa(editId, facId, ten, desc, hoatDong, maNguoiThucHien);
                                 return null;
                             } catch (Exception ex) {
                                 return ex.getMessage();
@@ -402,7 +403,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
                                     JOptionPane.showMessageDialog(HeThongDanhMucDuLieuKhung.this,
                                             "Không thể lưu Khoa: " + err, tieuDe, JOptionPane.ERROR_MESSAGE);
                                 } else {
-                                    taiHeThongDanhMucDuLieu();
+                                    loadHeThongDanhMucDuLieu();
                                 }
                             } catch (Exception ignored) {}
                         }
@@ -412,14 +413,14 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
         }.execute();
     }
 
-    private void moHeThongDanhMucPhong(Integer editId) {
+    private void openHeThongDanhMucPhong(Integer editId) {
         lblHeThongDanhMucDuLieuTrangThai.setText("Đang tải thông tin phòng...");
         new SwingWorker<Object[], Void>() {
             private String loiThanhVien;
             @Override protected Object[] doInBackground() {
                 try {
-                    List<OptionItem> cacKhoa = HeThongBangQuanTriRepository.listDepartments();
-                    RoomRecord rec = editId != null ? HeThongBangQuanTriRepository.findRoom(editId) : null;
+                    List<OptionItem> cacKhoa = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).getDanhSachKhoa();
+                    RoomRecord rec = editId != null ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).findPhong(editId) : null;
                     return new Object[]{cacKhoa, rec};
                 } catch (Exception ex) {
                     loiThanhVien = ex.getMessage();
@@ -492,7 +493,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
                     new SwingWorker<String, Void>() {
                         @Override protected String doInBackground() {
                             try {
-                                HeThongBangQuanTriRepository.saveRoom(editId, deptId, ten, loc, hoatDong, maNguoiThucHien);
+                                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).savePhong(editId, deptId, ten, loc, hoatDong, maNguoiThucHien);
                                 return null;
                             } catch (Exception ex) {
                                 return ex.getMessage();
@@ -507,7 +508,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
                                     JOptionPane.showMessageDialog(HeThongDanhMucDuLieuKhung.this,
                                             "Không thể lưu Phòng: " + err, tieuDe, JOptionPane.ERROR_MESSAGE);
                                 } else {
-                                    taiHeThongDanhMucDuLieu();
+                                    loadHeThongDanhMucDuLieu();
                                 }
                             } catch (Exception ignored) {}
                         }
@@ -517,15 +518,15 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
         }.execute();
     }
 
-    private void moHeThongDanhMucKho(Integer editId) {
+    private void openHeThongDanhMucKho(Integer editId) {
         lblHeThongDanhMucDuLieuTrangThai.setText("Đang tải thông tin kho...");
         new SwingWorker<Object[], Void>() {
             private String loiThanhVien;
             @Override protected Object[] doInBackground() {
                 try {
-                    List<OptionItem> cacCoSo = HeThongBangQuanTriRepository.listFacilities();
-                    List<OptionItem> cacNhanVien = HeThongBangQuanTriRepository.listEmployees();
-                    WarehouseRecord rec = editId != null ? HeThongBangQuanTriRepository.findWarehouse(editId) : null;
+                    List<OptionItem> cacCoSo = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).getDanhSachCoSo();
+                    List<OptionItem> cacNhanVien = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).getDanhSachNhanVien();
+                    WarehouseRecord rec = editId != null ? vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).findKho(editId) : null;
                     return new Object[]{cacCoSo, cacNhanVien, rec};
                 } catch (Exception ex) {
                     loiThanhVien = ex.getMessage();
@@ -619,7 +620,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
                     new SwingWorker<String, Void>() {
                         @Override protected String doInBackground() {
                             try {
-                                HeThongBangQuanTriRepository.saveWarehouse(editId, facId, ten, loai, mgrId, hoatDong, maNguoiThucHien);
+                                vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).saveKho(editId, facId, ten, loai, mgrId, hoatDong, maNguoiThucHien);
                                 return null;
                             } catch (Exception ex) {
                                 return ex.getMessage();
@@ -634,7 +635,7 @@ public final class HeThongDanhMucDuLieuKhung extends JPanel {
                                     JOptionPane.showMessageDialog(HeThongDanhMucDuLieuKhung.this,
                                             "Không thể lưu Kho: " + err, tieuDe, JOptionPane.ERROR_MESSAGE);
                                 } else {
-                                    taiHeThongDanhMucDuLieu();
+                                    loadHeThongDanhMucDuLieu();
                                 }
                             } catch (Exception ignored) {}
                         }

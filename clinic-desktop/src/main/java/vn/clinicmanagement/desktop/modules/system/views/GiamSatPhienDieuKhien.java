@@ -1,14 +1,15 @@
 package vn.clinicmanagement.desktop.modules.system.views;
 
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongGiamSatChiTietRepository;
+import vn.clinicmanagement.infrastructure.handlers.UngDungHandlerFactory;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongGiamSatChiTietRepository;
 
-import vn.clinicmanagement.infrastructure.persistence.system.HeThongBangQuanTriRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.HeThongBangQuanTriRepository;
 
 import vn.clinicmanagement.application.audit.get.KiemToanNhatKyDTO;
 import vn.clinicmanagement.application.audit.get.GetKiemToanNhatKyQuery;
 import vn.clinicmanagement.application.common.KetQua;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
-import vn.clinicmanagement.desktop.core.session.KiemToanHoTro;
+import vn.clinicmanagement.desktop.core.audit.NhatKyKiemToanDesktop;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 
 import javax.swing.*;
@@ -112,7 +113,7 @@ public final class GiamSatPhienDieuKhien {
     }
 
     // Tải kiểm toán monitor khung hiển thị
-    public void taiHeThongGiamSatNhatKy(String actionFilter, String modeLabel) {
+    public void loadHeThongGiamSatNhatKy(String actionFilter, String modeLabel) {
         this.hienTaiKiemToanHanhDongBoLoc = actionFilter;
         this.nhanHienTaiKiemToanCheDo = modeLabel;
         if (cmpHeThongGiamSatPhienGiamSatBoLoc != null) {
@@ -137,7 +138,7 @@ public final class GiamSatPhienDieuKhien {
     }
 
     // Tải làm việc phiên làm việc monitor khung hiển thị
-    public void taiHeThongGiamSatPhienLamViec() {
+    public void loadHeThongGiamSatPhienLamViec() {
         daHienThiKiemToanCacNhatKy.clear();
         tblHeThongGiamSatPhienCauHinh.setTableHeader(thdHeThongGiamSatPhienTieuDeMacDinh);
         tblHeThongGiamSatPhienCauHinh.setShowGrid(true);
@@ -184,7 +185,7 @@ public final class GiamSatPhienDieuKhien {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<Object[]> doInBackground() {
-                return HeThongBangQuanTriRepository.loadAttendance();
+                return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongBangQuanTriHandler()).getDuLieuChamCong();
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -209,7 +210,7 @@ public final class GiamSatPhienDieuKhien {
     }
 
     // Hiển thị dòng chi tiết
-    public void moHeThongGiamSatChiTietDong(int viewRow) {
+    public void openHeThongGiamSatChiTietDong(int viewRow) {
         if (GraphicsEnvironment.isHeadless() || moHinhHienTai == null) return;
         int dongMoHinh = tblHeThongGiamSatPhienCauHinh.convertRowIndexToModel(viewRow);
         StringBuilder sb = new StringBuilder();
@@ -271,7 +272,7 @@ public final class GiamSatPhienDieuKhien {
                 // Chạy tác vụ tải dữ liệu ở luồng nền
                 @Override
                 protected String doInBackground() {
-                    return HeThongGiamSatChiTietRepository.loadResourceSummary(loaiTaiNguyen, rId);
+                    return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getHeThongGiamSatChiTietHandler()).getTomTatBanGhiGiamSat(loaiTaiNguyen, rId);
                 }
 
                 // Cập nhật giao diện sau khi luồng nền hoàn tất
@@ -316,7 +317,7 @@ public final class GiamSatPhienDieuKhien {
         cmpHeThongGiamSatPhienGiamSatKhoang.addActionListener(e -> {
             if (dangDongBoDieuKhienGiamSat) return;
             boGiamSatTuoiBenhNhan = 0;
-            taiLaiHeThongManHinhGiamSatDangMo();
+            loadLaiHeThongManHinhGiamSatDangMo();
         });
 
         cmpHeThongGiamSatPhienGiamSatBoLoc = new JComboBox<>(new String[]{"Tất cả", "Chỉ lỗi / Thất bại", "Đăng nhập (AUTH)", "Kho & Tủ trực (INV)"});
@@ -324,7 +325,7 @@ public final class GiamSatPhienDieuKhien {
         cmpHeThongGiamSatPhienGiamSatBoLoc.addActionListener(e -> {
             if (dangDongBoDieuKhienGiamSat) return;
             boGiamSatTuoiBenhNhan = 0;
-            taiLaiHeThongManHinhGiamSatDangMo();
+            loadLaiHeThongManHinhGiamSatDangMo();
         });
 
         btnHeThongGiamSatPhienTruocTrang = new JButton("« Trước");
@@ -333,7 +334,7 @@ public final class GiamSatPhienDieuKhien {
         btnHeThongGiamSatPhienTruocTrang.addActionListener(e -> {
             if (boGiamSatTuoiBenhNhan > 0) {
                 boGiamSatTuoiBenhNhan--;
-                taiLaiHeThongManHinhGiamSatDangMo();
+                loadLaiHeThongManHinhGiamSatDangMo();
             }
         });
 
@@ -346,7 +347,7 @@ public final class GiamSatPhienDieuKhien {
         btnHeThongGiamSatPhienTiepTrang.setFocusPainted(false);
         btnHeThongGiamSatPhienTiepTrang.addActionListener(e -> {
             boGiamSatTuoiBenhNhan++;
-            taiLaiHeThongManHinhGiamSatDangMo();
+            loadLaiHeThongManHinhGiamSatDangMo();
         });
 
         pnlHeThongGiamSatPhienDieuKhien.add(new JLabel("Thời gian:"));
@@ -361,10 +362,10 @@ public final class GiamSatPhienDieuKhien {
     }
 
     // Tải lại hiện tại monitor khung hiển thị
-    private void taiLaiHeThongManHinhGiamSatDangMo() {
+    private void loadLaiHeThongManHinhGiamSatDangMo() {
         int catIdx = hoatDongDanhMucNhaCungCap.getAsInt();
         if (catIdx == 3 || catIdx == 4) chayHeThongTruyVanGiamSat();
-        else if (catIdx == 5) taiHeThongGiamSatPhienLamViec();
+        else if (catIdx == 5) loadHeThongGiamSatPhienLamViec();
     }
 
     // Thực thi kiểm toán truy vấn
@@ -390,9 +391,9 @@ public final class GiamSatPhienDieuKhien {
             @Override
             protected KetQua<List<KiemToanNhatKyDTO>> doInBackground() {
                 try {
-                    var boXuLy = KiemToanHoTro.createReadHandler();
+                    var boXuLy = NhatKyKiemToanDesktop.createReadHandler();
                     var truyVan = new GetKiemToanNhatKyQuery(
-                            maVaiTro, tuKhoaTim, null, hieuLucHanhDong, tuThoiGian, null, tuoiBenhNhan, BO_GIAM_SAT_KICH_THUOC_TRANG);
+                            vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current(), tuKhoaTim, null, hieuLucHanhDong, tuThoiGian, null, tuoiBenhNhan, BO_GIAM_SAT_KICH_THUOC_TRANG);
                     return boXuLy.handle(truyVan);
                 } catch (Exception ex) {
                     return KetQua.failure("AUDIT_ERROR", ex.getMessage());

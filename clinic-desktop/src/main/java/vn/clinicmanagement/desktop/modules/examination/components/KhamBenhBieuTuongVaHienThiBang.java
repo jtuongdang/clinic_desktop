@@ -84,12 +84,16 @@ public final class KhamBenhBieuTuongVaHienThiBang {
     public static final class SttCellRenderer extends JComponent implements TableCellRenderer {
         private AdminPatientItem phanTuThanhVien;
         private boolean daChonThanhVien;
+        private int soDongThanhVien;
 
         // Hiển thị nội dung từng ô trong bảng
         @Override
         public Component getTableCellRendererComponent(JTable tblKhamBenhBieuTuongHienThiBang, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             this.phanTuThanhVien = value instanceof AdminPatientItem ? (AdminPatientItem) value : null;
             this.daChonThanhVien = isSelected;
+            this.soDongThanhVien = row + 1;
+            setToolTipText(phanTuThanhVien == null || phanTuThanhVien.stt == null || phanTuThanhVien.stt.isBlank()
+                    ? null : "Số hàng đợi: " + phanTuThanhVien.stt);
             return this;
         }
 
@@ -135,9 +139,10 @@ public final class KhamBenhBieuTuongVaHienThiBang {
                 g2.setFont(UngDungPhongChu.NHO);
                 g2.setColor(daChonThanhVien ? Color.WHITE : new Color(25, 25, 25));
                 FontMetrics fm = g2.getFontMetrics();
-                int giaoDich = 18 + (getWidth() - 18 - fm.stringWidth(phanTuThanhVien.stt)) / 2;
+                String soThuTu = String.valueOf(soDongThanhVien);
+                int x = 18 + Math.max(0, (getWidth() - 18 - fm.stringWidth(soThuTu)) / 2);
                 int ty = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-                g2.drawString(phanTuThanhVien.stt, giaoDich, ty);
+                g2.drawString(soThuTu, x, ty);
             }
             g2.dispose();
         }
@@ -153,6 +158,7 @@ public final class KhamBenhBieuTuongVaHienThiBang {
         public Component getTableCellRendererComponent(JTable tblKhamBenhBieuTuongHienThiBang2, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             this.phanTuThanhVien = value instanceof AdminPatientItem ? (AdminPatientItem) value : null;
             this.daChonThanhVien = isSelected;
+            setToolTipText(phanTuThanhVien == null ? null : phanTuThanhVien.thongTinHangCho);
             return this;
         }
 
@@ -175,6 +181,10 @@ public final class KhamBenhBieuTuongVaHienThiBang {
                 g2.setColor(daChonThanhVien ? new Color(235, 245, 255) : new Color(45, 45, 45));
                 g2.drawString(dongChiTiet2CoSo, 4, 34);
 
+                if (!phanTuThanhVien.thongTinHangCho.isBlank()) {
+                    g2.setColor(daChonThanhVien ? Color.WHITE : new Color(0,95,145));
+                    g2.drawString(phanTuThanhVien.thongTinHangCho,4,50);
+                }
                 if ("CHO_CLS".equalsIgnoreCase(phanTuThanhVien.trangThaiLuotKham)) {
                     FontMetrics fm = g2.getFontMetrics();
                     int huyHieuX = 4 + fm.stringWidth(dongChiTiet2CoSo);
