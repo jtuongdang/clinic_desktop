@@ -1,9 +1,13 @@
 #!/bin/bash
+set -euo pipefail
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-JAVA_BIN="/opt/homebrew/opt/openjdk/bin/java"
-if [ ! -f "$JAVA_BIN" ]; then
-    JAVA_BIN="java"
+cd "$DIR"
+if [ -z "${JAVA_HOME:-}" ] && [ -x /usr/libexec/java_home ]; then
+    JAVA_HOME="$(/usr/libexec/java_home -v 17 2>/dev/null || true)"
+    [ -z "$JAVA_HOME" ] || export JAVA_HOME
 fi
+JAVA_BIN="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+command -v "$JAVA_BIN" >/dev/null 2>&1 || { echo "Cần cài JDK 17 hoặc đặt JAVA_HOME." >&2; exit 1; }
 
 APP_JAR="$DIR/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar"
 BUILD_REQUIRED=false
@@ -26,35 +30,14 @@ if [ "$BUILD_REQUIRED" = true ]; then
     fi
 fi
 
-# Đọc cấu hình từ db.properties nếu có
-if [ -z "$DB_URL" ] && [ -f "$DIR/db.properties" ]; then
-    DB_PROP_URL=$(grep "^db.url=" "$DIR/db.properties" | cut -d'=' -f2-)
-    if [ -n "$DB_PROP_URL" ]; then
-        DB_URL="$DB_PROP_URL"
-    fi
-fi
-
-# Thiết lập kết nối mặc định tới clinicDb nếu chưa có
-export DB_URL="${DB_URL:-jdbc:sqlserver://localhost:1433;databaseName=clinicDb;encrypt=true;trustServerCertificate=true}"
-export DB_USERNAME="${DB_USERNAME:-sa}"
-export DB_PASSWORD="${DB_PASSWORD:-Password123!}"
-
 if [ -f "$DIR/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar" ]; then
     echo "=========================================================="
     echo " Khởi động Hệ Thống Quản Lý Phòng Khám(Desktop)  "
-    echo " CSDL: $DB_URL                                            "
-    echo " Tài khoản: $DB_USERNAME                                  "
+    echo " CSDL: dùng DB_* hoặc desktop/db.properties trên máy này   "
     echo " Artifact: clinic-desktop-1.0.0-SNAPSHOT.jar              "
     echo "=========================================================="
     exec "$JAVA_BIN" -jar "$DIR/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar" "$@"
 else
-    CP="/Users/jtuong/.m2/repository/com/microsoft/sqlserver/mssql-jdbc/12.6.1.jre11/mssql-jdbc-12.6.1.jre11.jar:\
-/Users/jtuong/.m2/repository/com/formdev/flatlaf/3.4.1/flatlaf-3.4.1.jar:\
-$DIR/clinic-domain/target/classes:\
-$DIR/clinic-application/target/classes:\
-$DIR/clinic-infrastructure/target/classes:\
-$DIR/clinic-desktop/target/classes"
-
-    echo "Đang khởi động Phần Mềm Quản Lý Bệnh Viện EHC (Desktop Swing từ Classes)..."
-    exec "$JAVA_BIN" -cp "$CP" vn.clinicmanagement.desktop.Main "$@"
+    echo "Không tìm thấy JAR Desktop sau khi build." >&2
+    exit 1
 fi

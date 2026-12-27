@@ -22,6 +22,9 @@ public class HisJwtService {
     private final ObjectMapper mapper;
 
     public HisJwtService(@Value("${clinic.jwt.secret}") String secret, ObjectMapper mapper) {
+        if (secret == null || secret.trim().length() < 32) {
+            throw new IllegalArgumentException("CLINIC_HIS_JWT_SECRET phải được cấu hình riêng và có ít nhất 32 ký tự.");
+        }
         this.secretBytes = secret.getBytes(StandardCharsets.UTF_8);
         this.mapper = mapper;
     }

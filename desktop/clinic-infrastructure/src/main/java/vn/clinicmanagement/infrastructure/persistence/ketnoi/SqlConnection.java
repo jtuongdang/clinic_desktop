@@ -44,8 +44,7 @@ public class SqlConnection {
                     java.nio.file.Paths.get(System.getProperty("user.dir", "."), "..", "db.properties"),
                     java.nio.file.Paths.get("clinic-infrastructure/src/main/resources/db.properties"),
                     java.nio.file.Paths.get("../clinic-infrastructure/src/main/resources/db.properties"),
-                    java.nio.file.Paths.get("/Users/jtuong/Documents/desktop_clinic/desktop/db.properties"),
-                    java.nio.file.Paths.get("/Users/jtuong/Documents/ClinicManagement/desktop/db.properties")
+                    java.nio.file.Paths.get("desktop/db.properties")
             };
             for (java.nio.file.Path duongDan : cacUngVien) {
                 if (java.nio.file.Files.exists(duongDan)) {

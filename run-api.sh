@@ -3,6 +3,11 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -z "${JAVA_HOME:-}" ] && [ -x /usr/libexec/java_home ]; then
+  JAVA_HOME="$(/usr/libexec/java_home -v 17 2>/dev/null || true)"
+  [ -z "$JAVA_HOME" ] || export JAVA_HOME
+fi
+JAVA_BIN="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 REBUILD=false
 case "${1:-}" in
   --build) REBUILD=true ;;
@@ -20,7 +25,7 @@ if [ "$#" -gt 1 ]; then
   exit 1
 fi
 
-for tool in java lsof; do
+for tool in "$JAVA_BIN" lsof; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Chưa cài $tool." >&2; exit 1; }
 done
 # Giữ đúng các cổng mà iOS và hai giao diện web đang sử dụng.
@@ -72,6 +77,21 @@ if [ "${#API_JWT_SECRET}" -lt 32 ]; then
   exit 1
 fi
 export CLINIC_HIS_JWT_SECRET="${CLINIC_HIS_JWT_SECRET:-$API_JWT_SECRET}"
+chmod 700 "$PROJECT_DIR/.runtime" 2>/dev/null || true
+if [ -n "${SECRET_FILE:-}" ]; then chmod 600 "$SECRET_FILE"; fi
+if [ -z "${VNPAY_MOCK_SECRET:-}" ]; then
+  PAYMENT_SECRET_FILE="$PROJECT_DIR/.runtime/vnpay-mock-secret"
+  if [ ! -s "$PAYMENT_SECRET_FILE" ]; then
+    command -v openssl >/dev/null 2>&1 || { echo "Cần openssl để tạo khóa QR mô phỏng." >&2; exit 1; }
+    (umask 077; mkdir -p "$PROJECT_DIR/.runtime"; openssl rand -hex 32 > "$PAYMENT_SECRET_FILE")
+  fi
+  chmod 600 "$PAYMENT_SECRET_FILE"
+  export VNPAY_MOCK_SECRET="$(cat "$PAYMENT_SECRET_FILE")"
+fi
+if [ "${#CLINIC_HIS_JWT_SECRET}" -lt 32 ] || [ "${#VNPAY_MOCK_SECRET}" -lt 32 ]; then
+  echo "Khóa HIS và QR mô phỏng phải có ít nhất 32 ký tự." >&2
+  exit 1
+fi
 export API_FACILITY_ID="${API_FACILITY_ID:-1}"
 export API_CORS_ORIGIN="${API_CORS_ORIGIN:-http://127.0.0.1:5174}"
 
@@ -98,9 +118,9 @@ echo "API bệnh nhân/iOS: http://127.0.0.1:8080"
 echo "API admin HIS:     http://127.0.0.1:8081"
 echo "Database: dùng desktop/db.properties hoặc biến môi trường DB_*."
 echo "Chờ log khởi động thành công. Nhấn Ctrl+C để dừng cả hai API."
-java -jar "$PATIENT_JAR" &
+"$JAVA_BIN" -jar "$PATIENT_JAR" &
 PATIENT_PID=$!
-java -jar "$ADMIN_JAR" &
+"$JAVA_BIN" -jar "$ADMIN_JAR" &
 ADMIN_PID=$!
 
 # Tương thích Bash 3 có sẵn trên macOS (không dùng wait -n).

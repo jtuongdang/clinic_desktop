@@ -13,7 +13,8 @@ class HisContextTest {
     void createsExaminationAndImagingControllersWithoutConnectingToTheAiService() {
         try (var context = new SpringApplicationBuilder(ClinicSpringBootApplication.class)
                 .web(WebApplicationType.NONE)
-                .run("--spring.main.lazy-initialization=false")) {
+                .run("--spring.main.lazy-initialization=false",
+                        "--clinic.jwt.secret=unit-test-only-key-not-for-a-running-installation")) {
             assertNotNull(context.getBean(HisExaminationController.class));
             assertNotNull(context.getBean(HisParaclinicalController.class));
         }

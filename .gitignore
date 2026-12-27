@@ -34,3 +34,15 @@ ai-services/cxr-pneumoai/results/
 backups/
 outputs/
 *.bak
+*.sqlite
+*.sqlite3
+*.pfx
+*.p12
+*.pem
+*.key
+*.jks
+*.keystore
+
+# Keep project documentation in one root README.
+*.[mM][dD]
+!/README.md

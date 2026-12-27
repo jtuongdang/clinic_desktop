@@ -45,8 +45,13 @@ public final class MockVnPayService {
     private volatile boolean tableEnsured = false;
 
     public MockVnPayService(String secret, int port) {
-        String s = (secret != null && !secret.isBlank()) ? secret.trim() : "REDACTED_CONFIGURE_LOCAL_SECRET";
-        this.hashSecret = s.getBytes(StandardCharsets.UTF_8);
+        if (secret == null || secret.isBlank()) {
+            byte[] generated = new byte[32];
+            new java.security.SecureRandom().nextBytes(generated);
+            this.hashSecret = generated;
+        } else {
+            this.hashSecret = secret.trim().getBytes(StandardCharsets.UTF_8);
+        }
         this.port = port;
     }
 

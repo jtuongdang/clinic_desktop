@@ -12,6 +12,18 @@
     <name>Clinic Infrastructure</name>
     <description>Tầng Infrastructure - JDBC repository, kết nối CSDL</description>
 
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>db.properties</exclude>
+                    <exclude>db.test.properties</exclude>
+                </excludes>
+            </resource>
+        </resources>
+    </build>
+
     <dependencies>
         <dependency>
             <groupId>vn.clinicmanagement</groupId>
