@@ -1,13 +1,36 @@
-target/
-*.class
-*.log
-dependency-reduced-pom.xml
+# Local tools and generated files
 .DS_Store
 .idea/
+.vscode/
 *.iml
-# Local database configuration. Keep *.example templates tracked.
-db.properties
-db.test.properties
+**/target/
+**/node_modules/
+**/dist/
+**/.vite/
+**/venv/
+**/.venv/
+**/__pycache__/
+*.pyc
+*.class
+*.log
+*.tsbuildinfo
+dependency-reduced-pom.xml
+**/xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Machine-specific credentials and application data
+.runtime/
 .env
 .env.*
 !.env.example
+!.env.*.example
+db.properties
+db.test.properties
+desktop/uploads/
+desktop/reports/
+desktop/backups/
+ai-services/cxr-pneumoai/results/
+backups/
+outputs/
+*.bak

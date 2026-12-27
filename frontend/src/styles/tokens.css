@@ -1,0 +1,14 @@
+:root {
+  --brand-primary: #0074b9;
+  --brand-secondary: #235da0;
+  --brand-accent: #00879e;
+  --surface-base: #f3f7fa;
+  --surface-elevated: #ffffff;
+  --surface-glass: #ffffffe6;
+  --border-hairline: #cfddeb;
+  --text-primary: #303030;
+  --text-secondary: #515151;
+  --status-ok: #08744e;
+  --status-warn: #915000;
+  --status-emergency: #bc263b;
+}

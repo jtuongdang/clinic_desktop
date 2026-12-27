@@ -8,6 +8,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -17,5 +20,6 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+          cache-dependency-path: desktop/pom.xml
       - name: Verify with Maven
         run: mvn --batch-mode --no-transfer-progress -Djava.awt.headless=true clean verify

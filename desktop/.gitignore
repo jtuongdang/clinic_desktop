@@ -1,0 +1,13 @@
+target/
+*.class
+*.log
+dependency-reduced-pom.xml
+.DS_Store
+.idea/
+*.iml
+# Local database configuration. Keep *.example templates tracked.
+db.properties
+db.test.properties
+.env
+.env.*
+!.env.example

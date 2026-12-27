@@ -1,0 +1,69 @@
+import type { HisSession, LoginResponse } from '../types/auth';
+
+const TOKEN_KEY = 'his_jwt_token';
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+export function withAuthToken(url: string): string {
+  const token = getStoredToken();
+  if (!token || !url.startsWith('/api/')) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}token=${encodeURIComponent(token)}`;
+}
+
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers = new Headers(init.headers || {});
+  if (!headers.has('Content-Type') && init.body && !(init.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const resp = await fetch(path, { ...init, headers });
+  const text = await resp.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { message: text };
+  }
+  if (!resp.ok) {
+    const msg =
+      (data && typeof data === 'object' && 'message' in data && String((data as { message: unknown }).message)) ||
+      `HTTP ${resp.status}`;
+    throw new Error(String(msg));
+  }
+  return data as T;
+}
+
+export const authApi = {
+  login(username: string, password: string) {
+    return apiRequest<LoginResponse>('/api/his/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+  selectScope(preAuthToken: string, roleId: number, facilityId: number, departmentId: number) {
+    return apiRequest<{ step: 'AUTHENTICATED'; token: string; session: HisSession; allowedModules: string[] }>(
+      '/api/his/auth/select-scope',
+      {
+        method: 'POST',
+        body: JSON.stringify({ preAuthToken, roleId, facilityId, departmentId }),
+      }
+    );
+  },
+  me() {
+    return apiRequest<{ session: HisSession; allowedModules: string[] }>('/api/his/auth/me');
+  },
+  logout() {
+    return apiRequest<{ ok: boolean }>('/api/his/auth/logout', { method: 'POST' }).catch(() => ({ ok: true }));
+  },
+};

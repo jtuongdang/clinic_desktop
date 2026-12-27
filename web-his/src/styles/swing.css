@@ -1,0 +1,1442 @@
+/* ==========================================================================
+   JTUONGTECH HIS - 100% JAVA SWING FLATLAF 3.4.1 DESKTOP REPLICA
+   ========================================================================== */
+:root {
+  --sw-bg: #f4f4f4;
+  --sw-panel: #f7f7f7;
+  --sw-surface: #ffffff;
+  --sw-border: #000000;
+  --sw-border-light: #000000;
+  --sw-grid: #111111;
+  --sw-text: #000000;
+  --sw-muted: #000000;
+  --sw-blue: #1a66cc;
+  --sw-blue-tab: #3478c6;
+  --sw-blue-sel: #cfe3fa;
+  --sw-crimson: #9b1c1c;
+  --sw-amber-bg: #fef3c7;
+  --sw-amber-bd: #d97706;
+  --sw-yellow-search: #fefce8;
+  --sw-pink-stock: #fce7f3;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-size: 12.5px;
+  color: var(--sw-text);
+  background: var(--sw-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==================== MAIN SWING FRAME ==================== */
+.sw-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* Window Title Header */
+.sw-titlebar {
+  height: 24px;
+  background: linear-gradient(180deg, #fafafa 0%, #ededed 100%);
+  border-bottom: 1px solid #d4d4d4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12px;
+  color: #1f2937;
+  letter-spacing: 0.3px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+/* Top Module Strip (Trang Chủ | Đón Tiếp | Khám Bệnh | Thu Ngân ...) */
+.sw-top-modules {
+  height: 30px;
+  background: #f5f5f5;
+  border-bottom: 1px solid #cccccc;
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  gap: 2px;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.sw-mod-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #222222;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sw-mod-btn:hover {
+  background: #e8eef5;
+  border-color: #b6cbe3;
+}
+
+.sw-mod-btn.active {
+  background: #fde68a;
+  border-color: #d97706;
+  color: #111827;
+  font-weight: 600;
+}
+
+.sw-mod-btn.logout {
+  margin-left: auto;
+  color: #b91c1c;
+}
+
+/* Workspace Body */
+.sw-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* ==================== MODULE RIBBON TOOLBAR (68px like Swing) ==================== */
+.sw-ribbon {
+  min-height: 62px;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f5f8 100%);
+  border-bottom: 1px solid #c8cdd4;
+  display: flex;
+  align-items: center;
+  padding: 4px 10px;
+  gap: 8px;
+  flex-shrink: 0;
+  overflow: visible;
+  position: relative;
+  z-index: 50;
+}
+
+.sw-ribbon-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 58px;
+  height: 52px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sw-ribbon-btn:hover:not(:disabled) {
+  background: #e0edff;
+  border-color: #60a5fa;
+}
+
+.sw-ribbon-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.sw-ribbon-sep {
+  width: 1px;
+  height: 44px;
+  background: #d4d8de;
+  flex-shrink: 0;
+}
+
+.sw-ribbon-patient {
+  margin-left: auto;
+  text-align: right;
+  color: var(--sw-crimson);
+  line-height: 1.35;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
+.sw-ribbon-patient .name {
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.sw-ribbon-patient .sub {
+  font-size: 11.5px;
+}
+
+/* ==================== SWING SPLIT PANES & TREE ==================== */
+.sw-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.sw-left-pane {
+  border-right: 1px solid #c5cad1;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sw-right-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* Yellow Swing Search Input Bar */
+.sw-search-bar {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  border-bottom: 1px solid #c8c8c8;
+  background: var(--sw-yellow-search);
+  padding: 0 6px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sw-search-bar input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: #111827;
+}
+
+.sw-yellow-banner {
+  background: #fef9c3;
+  border-bottom: 1px solid #e5d88a;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.sw-left-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: #f3f4f6;
+  border-bottom: 1px solid #d1d5db;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Left Tree Panel (Kho / Tủ trực style) */
+.sw-tree-title {
+  background: #1d6ec2;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.sw-tree-node {
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #1f2937;
+}
+
+.sw-tree-node:hover {
+  background: #eaf2fb;
+}
+
+.sw-tree-node.active {
+  background: #1d6ec2;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* ==================== CLASSIC SWING TABLES ==================== */
+.sw-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #ffffff;
+}
+
+.sw-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sw-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, #fafafa 0%, #eceef2 100%);
+  border-right: 1px solid #d4d8de;
+  border-bottom: 1px solid #c5cad1;
+  padding: 5px 7px;
+  text-align: left;
+  font-weight: 600;
+  color: #1f2937;
+  white-space: nowrap;
+}
+
+.sw-table td {
+  border-right: 1px solid #eceff3;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 4px 7px;
+  vertical-align: middle;
+}
+
+.sw-table tbody tr:hover {
+  background: #f0f7ff;
+}
+
+.sw-table tbody tr.selected {
+  background: var(--sw-blue-sel) !important;
+}
+
+/* ==================== FLATLAF INPUTS, CUSTOM DROPDOWNS & BUTTONS ==================== */
+.sw-input, .sw-select, .sw-textarea {
+  height: 29px;
+  padding: 0 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-family: inherit;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.sw-input:hover:not(:disabled):not([readonly]),
+.sw-select:hover:not(:disabled),
+.sw-textarea:hover:not(:disabled) {
+  border-color: #94a3b8;
+}
+
+.sw-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  cursor: pointer;
+}
+
+.sw-textarea {
+  height: auto;
+  padding: 6px 9px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.sw-input:focus, .sw-select:focus, .sw-textarea:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.16);
+}
+
+.sw-input[readonly], .sw-input:disabled, .sw-select:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: default;
+}
+
+input[type="checkbox"] {
+  accent-color: #1d6ec2;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+/* Custom FlatLaf Dropdown (SwingSelect) */
+.sw-dd {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  min-width: 0;
+}
+
+.sw-dd-trigger {
+  width: 100%;
+  height: 29px;
+  padding: 0 8px 0 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sw-dd-trigger:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #fafcff;
+}
+
+.sw-dd.open .sw-dd-trigger {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.16);
+}
+
+.sw-dd.disabled .sw-dd-trigger {
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.sw-dd-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sw-dd-text.placeholder {
+  color: #94a3b8;
+}
+
+.sw-dd-arrow {
+  color: #475569;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.sw-dd-arrow.rot {
+  transform: rotate(180deg);
+  color: #1d6ec2;
+}
+
+.sw-dd-menu {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  min-width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 5px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+  z-index: 200;
+  overflow: hidden;
+}
+
+.sw-dd-menu.up {
+  top: auto;
+  bottom: calc(100% + 3px);
+}
+
+.sw-dd-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.sw-dd-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: #0f172a;
+}
+
+.sw-dd-list {
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 3px;
+}
+
+.sw-dd-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  border-radius: 3px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 12.5px;
+  color: #1e293b;
+}
+
+.sw-dd-item:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.sw-dd-item.selected {
+  background: #dbeafe;
+  color: #1e40af;
+  font-weight: 600;
+}
+
+.sw-dd-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sw-dd-item-sub {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.sw-dd-empty {
+  padding: 10px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+/* Balanced Form Section Cards */
+.sw-section {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.sw-section-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: #000000 !important;
+  letter-spacing: 0.2px;
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sw-btn {
+  height: 29px;
+  padding: 0 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.sw-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #e4ecf7 100%);
+  border-color: #7ca7d9;
+}
+
+.sw-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sw-btn-blue {
+  color: #1d4ed8;
+  font-weight: 700;
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+}
+
+.sw-btn-primary {
+  background: linear-gradient(180deg, #2b7de9 0%, #1a66cc 100%);
+  border-color: #1553a8;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sw-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #256fd4 0%, #1555ad 100%);
+}
+
+.sw-btn-danger {
+  background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+  border-color: #991b1b;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sw-btn-green {
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+  border-color: #166534;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* ==================== SWING FORM GRID (THU NGÂN / HỒ SƠ) ==================== */
+.sw-form-grid {
+  display: grid;
+  border-top: 1px solid #c5cad1;
+  background: #f9fafb;
+  font-size: 12px;
+}
+
+.sw-form-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-right: 1px solid #e2e5ea;
+  border-bottom: 1px solid #e2e5ea;
+}
+
+.sw-form-label {
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+
+.sw-val-red { color: #b91c1c; font-weight: 700; }
+.sw-val-blue { color: #1d4ed8; font-weight: 600; }
+.sw-val-green { color: #15803d; font-weight: 700; }
+
+/* Sub-tabs inside module (classic FlatLaf tabs) */
+.sw-subtabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 4px 8px 0;
+  background: #eef1f5;
+  border-bottom: 1px solid #c5cad1;
+  flex-shrink: 0;
+}
+
+.sw-subtab {
+  padding: 5px 12px;
+  border: 1px solid #c5cad1;
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  background: #f5f7fa;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sw-subtab.active {
+  background: #ffffff;
+  color: #1d4ed8;
+  font-weight: 700;
+  position: relative;
+  top: 1px;
+  padding-bottom: 6px;
+}
+
+/* Status dots */
+.sw-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+/* Notice Strip */
+.sw-notice {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid #c5cad1;
+  flex-shrink: 0;
+}
+.sw-notice.ok { background: #dcfce7; color: #166534; }
+.sw-notice.err { background: #fee2e2; color: #991b1b; }
+
+/* ==================== BOTTOM MULTI-TAB BAR (1:1 JTabbedPane) ==================== */
+.sw-bottom-tabs {
+  height: 26px;
+  background: #e6e9ee;
+  border-top: 1px solid #bfc5ce;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 4px;
+  gap: 2px;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.sw-btab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 9px;
+  background: #f4f6f8;
+  border: 1px solid #c0c6cf;
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  font-size: 11.5px;
+  color: #333333;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.sw-btab.active {
+  background: var(--sw-blue-tab);
+  border-color: #265fa3;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sw-btab-x {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.85;
+}
+.sw-btab-x:hover { opacity: 1; }
+
+/* ==================== BOTTOM STATUS BAR (1:1 Swing) ==================== */
+.sw-statusbar {
+  height: 24px;
+  background: #f0f2f5;
+  border-top: 1px solid #c5cad1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  font-size: 11.5px;
+  color: #374151;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.sw-status-part {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sw-status-sep {
+  color: #cbd5e1;
+}
+
+/* ==================== SWING PAGINATION BAR ==================== */
+.sw-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: #f3f5f8;
+  border-top: 1px solid #d1d5db;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+/* ==================== 1:1 SWING PRINT PREVIEW WINDOW (KhungXemTruocInChuan) ==================== */
+.sw-print-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.sw-print-window {
+  width: 94vw;
+  max-width: 1180px;
+  height: 92vh;
+  background: #f0f0f0;
+  border: 1px solid #999;
+  border-radius: 6px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sw-print-titlebar {
+  height: 28px;
+  background: linear-gradient(180deg, #f8f8f8 0%, #e5e5e5 100%);
+  border-bottom: 1px solid #c4c4c4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-weight: 700;
+  font-size: 12px;
+  color: #222;
+}
+
+.sw-print-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.sw-print-sidebar {
+  width: 220px;
+  background: #f7f7f7;
+  border-right: 1px solid #cccccc;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.sw-print-bigbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 96px;
+  height: 84px;
+  border: 1px solid #9bb4d8;
+  background: linear-gradient(180deg, #ffffff 0%, #e8eff9 100%);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: #1f2937;
+}
+.sw-print-bigbtn:hover { background: #dbeafe; }
+
+.sw-print-canvas {
+  flex: 1;
+  background: #e5e7eb;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+}
+
+.sw-print-paper {
+  width: 210mm;
+  min-height: 270mm;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  padding: 14mm 14mm;
+  color: #000000;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 13px;
+  line-height: 1.45;
+  transform-origin: top center;
+}
+
+.sw-print-footer {
+  height: 30px;
+  background: #f0f0f0;
+  border-top: 1px solid #cccccc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.sw-slip-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 14px;
+  font-size: 12.5px;
+}
+.sw-slip-table th, .sw-slip-table td {
+  border: 1px solid #000000;
+  padding: 4px 6px;
+}
+.sw-slip-table th {
+  text-align: center;
+  font-weight: 700;
+}
+
+/* ==================== DESKTOP LOGIN SCREEN ==================== */
+.sw-login-screen {
+  height: 100vh;
+  width: 100vw;
+  background: #e6eef8 url('/images/jtuongtech_login_bg.png') center/cover no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sw-login-box {
+  width: 420px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #9fb4cc;
+  border-radius: 6px;
+  box-shadow: 0 14px 38px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+}
+
+/* ==================== VISUAL MONTHLY DUTY CALENDAR (NHÂN SỰ) ==================== */
+.sw-cal-header {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: #f1f5f9;
+  border-bottom: 1px solid #cbd5e1;
+  flex-shrink: 0;
+}
+
+.sw-cal-dow {
+  text-align: center;
+  padding: 6px 4px;
+  font-weight: 700;
+  font-size: 12px;
+  border-right: 1px solid #e2e8f0;
+}
+
+.sw-cal-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-auto-rows: minmax(105px, 1fr);
+  overflow-y: auto;
+  background: #e2e8f0;
+  gap: 1px;
+}
+
+.sw-cal-cell {
+  background: #ffffff;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sw-cal-cell.outside {
+  background: #f8fafc;
+  opacity: 0.55;
+}
+
+.sw-cal-cell.today {
+  background: #f0f9ff;
+}
+
+.sw-cal-daybar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sw-cal-daynum {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.sw-cal-daynum.today {
+  background: #1d6ec2;
+  color: #ffffff;
+}
+
+.sw-cal-addbtn {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1d6ec2;
+  border-radius: 3px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.sw-cal-addbtn:hover {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+.sw-cal-events {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  max-height: 110px;
+}
+
+.sw-cal-pill {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.sw-cal-delbtn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 1px;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
+.sw-cal-delbtn:hover {
+  opacity: 1;
+}
+
+/* ==================== PRINT MEDIA ==================== */
+/* Vùng in ẩn trên màn hình, chỉ hiện khi in — khớp 1:1 với .sw-print-paper */
+.sw-print-root { display: none; }
+
+@media print {
+  html, body {
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.sw-printing > *:not(.sw-print-root) { display: none !important; }
+  body.sw-printing .sw-print-root {
+    display: block !important;
+    width: 100% !important;
+    color: #000000 !important;
+    font-family: 'Times New Roman', Times, serif !important;
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+  .sw-print-sheet {
+    width: 100%;
+    box-sizing: border-box;
+    break-after: page;
+    page-break-after: always;
+  }
+  .sw-print-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .sw-print-root .sw-slip-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+  }
+  .sw-print-root .sw-slip-table th,
+  .sw-print-root .sw-slip-table td {
+    border: 1px solid #000000 !important;
+    padding: 4px 6px !important;
+  }
+  .sw-print-root thead { display: table-header-group; }
+  .sw-print-root tfoot { display: table-footer-group; }
+  .sw-print-root tr { break-inside: avoid; page-break-inside: avoid; }
+  .no-print { display: none !important; }
+}
+
+
+/* ==========================================================================
+   HIGH-CONTRAST BLACK TEXT & CRISP BLACK BORDERS OVERRIDE
+   ========================================================================== */
+html, body, #root,
+.sw-frame,
+.sw-titlebar,
+.sw-mod-btn,
+.sw-ribbon-btn,
+.sw-left-header-bar,
+.sw-yellow-banner,
+.sw-tree-node,
+.sw-table,
+.sw-table th,
+.sw-table td,
+.sw-input,
+.sw-select,
+.sw-textarea,
+.sw-dd-trigger,
+.sw-dd-text,
+.sw-dd-item,
+.sw-dd-item-sub,
+.sw-dd-search input,
+.sw-btn,
+.sw-subtab,
+.sw-form-label,
+.sw-form-cell,
+.sw-pager,
+.sw-statusbar,
+.sw-btab,
+.sw-cal-daynum,
+.sw-cal-dow {
+  color: #000000;
+}
+
+/* Preserve white text ONLY on solid dark/blue elements */
+.sw-btn-primary,
+.sw-btab.active,
+.sw-tree-title,
+.sw-tree-node.active,
+.sw-cal-daynum.today {
+  color: #ffffff !important;
+}
+
+.sw-btn-blue {
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-weight: 600;
+}
+
+.sw-btn-blue:hover:not(:disabled) {
+  background: #f1f5f9 !important;
+}
+
+/* Inputs inside table cells: remove redundant inner box border since table cell already has crisp black borders */
+.sw-table td > .sw-input {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  height: 26px;
+  padding: 0 4px;
+}
+
+.sw-table td > .sw-input:focus {
+  background: #eff6ff !important;
+  box-shadow: inset 0 0 0 1px #1d4ed8 !important;
+}
+
+.sw-mod-btn.logout {
+  color: #b91c1c !important;
+}
+
+.sw-dd-text.placeholder,
+.sw-input::placeholder,
+.sw-textarea::placeholder,
+.sw-search-bar input::placeholder,
+.sw-dd-search input::placeholder {
+  color: #262626 !important;
+  opacity: 0.78;
+}
+
+.sw-ribbon-btn:disabled {
+  opacity: 0.6;
+}
+
+/* Crisp black borders on all containers, sections, tables, inputs, dropdowns & calendar */
+.sw-titlebar,
+.sw-top-modules,
+.sw-ribbon,
+.sw-search-bar,
+.sw-left-header-bar,
+.sw-yellow-banner,
+.sw-subtabs,
+.sw-pager,
+.sw-bottom-tabs,
+.sw-statusbar,
+.sw-cal-toolbar,
+.sw-cal-header {
+  border-color: #000000 !important;
+}
+
+.sw-left-pane {
+  border-right: 1px solid #000000 !important;
+}
+
+.sw-ribbon-sep {
+  background: #000000 !important;
+}
+
+.sw-section,
+.sw-form-grid,
+.sw-dd-menu,
+.sw-cal-grid {
+  border-color: #000000 !important;
+}
+
+.sw-section-title,
+.sw-form-cell,
+.sw-dd-search,
+.sw-cal-dow,
+.sw-cal-cell {
+  border-color: #000000 !important;
+}
+
+.sw-table th {
+  border-right: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  background: #eaeef3;
+  font-weight: 700;
+}
+
+.sw-table td {
+  border-right: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+}
+
+.sw-input,
+.sw-select,
+.sw-textarea,
+.sw-dd-trigger,
+.sw-btn {
+  border: 1px solid #000000 !important;
+}
+
+.sw-input:focus,
+.sw-select:focus,
+.sw-textarea:focus,
+.sw-dd.open .sw-dd-trigger {
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.2);
+}
+
+.sw-subtab {
+  border: 1px solid #000000 !important;
+  border-bottom: none !important;
+}
+
+.sw-btab {
+  border: 1px solid #000000 !important;
+}
+
+/* Override muted gray inline text inside tables & cards to sharp black */
+.sw-table td div[style*="color: rgb(75, 85, 99)"],
+.sw-table td div[style*="color: rgb(100, 116, 139)"],
+.sw-table td div[style*="color: rgb(71, 85, 105)"],
+.sw-table td span[style*="color: rgb(100, 116, 139)"],
+.sw-right-pane span[style*="color: rgb(100, 116, 139)"],
+.sw-right-pane div[style*="color: rgb(71, 85, 105)"] {
+  color: #000000 !important;
+}
+
+/* Override gray borders on inline cards/toolbars to crisp black */
+.sw-split [style*="border: 1px solid rgb(203, 213, 225)"],
+.sw-split [style*="border: 1px solid rgb(197, 202, 209)"],
+.sw-split [style*="border: 1px solid rgb(209, 213, 219)"],
+.sw-split [style*="border: 1px solid rgb(226, 232, 240)"] {
+  border-color: #000000 !important;
+}
+
+.sw-split [style*="border-bottom: 1px solid rgb(203, 213, 225)"],
+.sw-split [style*="border-bottom: 1px solid rgb(209, 213, 219)"],
+.sw-split [style*="border-top: 1px solid rgb(203, 213, 225)"],
+.sw-split [style*="border-top: 1px solid rgb(197, 202, 209)"],
+.sw-split [style*="border-left: 1px solid rgb(197, 202, 209)"] {
+  border-color: #000000 !important;
+}
+
+
+/* ==========================================================================
+   SQUARE-CORNERED SWING INPUTS & HORIZONTAL INLINE FORM LAYOUT
+   ========================================================================== */
+.sw-input,
+.sw-select,
+.sw-textarea,
+.sw-dd-trigger,
+.sw-dd-menu,
+.sw-btn,
+.sw-section,
+.sw-mod-btn,
+.sw-ribbon-btn {
+  border-radius: 0 !important;
+}
+
+.sw-inline-field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sw-inline-field > label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #000000;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sw-inline-field > .sw-input,
+.sw-inline-field > .sw-select,
+.sw-inline-field > .sw-dd {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+}
+
+.sw-inline-field > .sw-dd .sw-dd-trigger {
+  height: 26px;
+}
+
+/* ==================== SWING RIBBON PRINT DROPDOWN ==================== */
+.sw-ribbon-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.sw-ribbon-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 2000;
+  max-height: 70vh;
+  overflow-y: auto;
+  min-width: 260px;
+  background: #ffffff;
+  border: 1px solid #000000;
+  border-radius: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  padding: 4px 0;
+}
+
+.sw-ribbon-menu-group {
+  padding: 5px 10px 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #000000;
+  background: #ffffff;
+  user-select: none;
+}
+
+.sw-ribbon-menu-sep {
+  height: 1px;
+  background: #000000;
+  margin: 4px 0;
+}
+
+.sw-ribbon-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #000000;
+  font-size: 12.5px;
+  padding: 6px 14px 6px 22px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sw-ribbon-menu-item:hover {
+  background: #1d6ec2;
+  color: #ffffff;
+}
+
+/* ==================== SWING PATIENT QUEUE CONTEXT MENU ==================== */
+.sw-ctx-menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 265px;
+  background: #ffffff;
+  border: 1px solid #000000;
+  border-radius: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  padding: 4px 0;
+}
+
+.sw-ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #000000;
+  font-size: 12.5px;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sw-ctx-item:hover:not(:disabled),
+.sw-ctx-item.active:not(:disabled) {
+  background: #1d6ec2;
+  color: #ffffff;
+}
+
+.sw-ctx-item:disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.sw-ctx-sep {
+  height: 1px;
+  background: #000000;
+  margin: 4px 0;
+}
+
+.sw-ctx-sub-wrap {
+  position: relative;
+}
+
+.sw-ctx-submenu {
+  position: absolute;
+  top: -4px;
+  left: 100%;
+  min-width: 245px;
+  background: #ffffff;
+  border: 1px solid #000000;
+  border-radius: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  padding: 4px 0;
+}
