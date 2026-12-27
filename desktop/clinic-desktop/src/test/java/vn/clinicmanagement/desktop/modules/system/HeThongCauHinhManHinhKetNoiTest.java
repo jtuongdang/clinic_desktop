@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import vn.clinicmanagement.desktop.core.print.ThongTinCoSoIn;
 import vn.clinicmanagement.desktop.core.session.NguoiDungPhien;
 
 import javax.swing.*;
@@ -25,10 +26,13 @@ class HeThongCauHinhManHinhKetNoiTest {
     @BeforeEach
     void setUp() {
         NguoiDungPhien.getInstance().clearSession();
+        ThongTinCoSoIn.setOverrideForTests(new ThongTinCoSoIn.FacilityInfo(
+                "Sở Y Tế Test", "Phòng Khám Test", "Địa chỉ Test", "0123456789", ""));
     }
 
     @AfterEach
     void tearDown() {
+        ThongTinCoSoIn.setOverrideForTests(null);
         NguoiDungPhien.getInstance().clearSession();
     }
 
