@@ -407,3 +407,19 @@ Git bỏ qua mật khẩu cấu hình, `.env` cục bộ, `.runtime`, backup SQL
 Logo giao diện web được lấy từ tài nguyên logo của dự án Desktop. Các ảnh minh họa cổng bệnh nhân được tạo bằng ImageGen, thể hiện nhân vật giả định, không phải nhân viên hay bệnh nhân thật. Các tên, số liệu và dữ liệu seed dùng cho trình diễn cần được thay bằng thông tin đã được phê duyệt trước khi triển khai thực tế.
 
 Giấy phép mã nguồn của dự án nằm trong file [LICENSE](LICENSE), theo PolyForm Noncommercial 1.0.0. Việc sử dụng thư viện và mô hình bên thứ ba vẫn phải tuân thủ giấy phép tương ứng.
+
+## 15. Báo cáo, hướng dẫn và sơ đồ
+
+Bộ tài liệu đồ án nằm trong thư mục [`docx/`](docx/), gồm bản Word, file sơ đồ có thể chỉnh sửa và bộ ảnh/PDF để in A3. Các file được giữ tên và cấu trúc thư mục của bộ tài liệu gốc.
+
+| Tài liệu | Đường dẫn |
+| --- | --- |
+| Quyển báo cáo đã chỉnh sửa quy định | [Báo cáo Word](docx/BaoCao_QLPhongKhamTuNhan_DA2_DaChinhSuaQuyDinh.docx) |
+| Hướng dẫn cài đặt | [Bản Word](docx/HuongDan_CaiDat_QLPhongKhamTuNhan_DA2.docx), [bản TXT để sao chép lệnh](docx/HuongDan_CaiDat_QLPhongKhamTuNhan_DA2.txt) |
+| Bộ sơ đồ tổng hợp | [SoDo_PhongKham_AI.drawio](docx/SoDo_PhongKham_AI.drawio) |
+| Class tổng thể | [File drawio](docx/Class_TongThe_PhongKham_AI.drawio), [ảnh và PDF A3](docx/pngA3/Class/) |
+| ERD tổng thể | [File drawio](docx/ERD_TongThe_clinicDb_Demo.drawio), [ảnh và PDF A3](docx/pngA3/ERD/) |
+| 16 sơ đồ tuần tự | [Ảnh và PDF A3 từng hình](docx/pngA3/Sequence/), [PDF tổng hợp](docx/SoDo_TuanTu_16Hinh_A3.pdf) |
+| Toàn bộ bộ ảnh A3 | [Thư mục pngA3](docx/pngA3/), [file ZIP](docx/pngA3.zip) |
+
+Mở các file `.drawio` bằng diagrams.net để xem và chỉnh sửa. Khi in sơ đồ, chọn đúng khổ A3 của file PDF hoặc ảnh tương ứng. Phần hướng dẫn cài đặt bằng Markdown nằm ngay trong README này.

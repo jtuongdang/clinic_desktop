@@ -1,0 +1,254 @@
+BẢN VĂN BẢN ĐỂ SAO CHÉP LỆNH
+Đọc hướng dẫn và chọn đúng hệ điều hành; không dán toàn bộ tài liệu vào Terminal.
+Các dòng lệnh được giữ nguyên, không thêm xuống dòng theo độ rộng trang.
+
+HƯỚNG DẪN CÀI ĐẶT VÀ CHẠY THỬ
+HỆ THỐNG QUẢN LÝ PHÒNG KHÁM TƯ NHÂN
+Đồ án 2 – Desktop, Web bệnh nhân, Web HIS và AI X-quang
+Tài liệu hướng dẫn cài hệ thống trên máy mới từ mã nguồn GitHub. Các bước cho Windows sử dụng PowerShell; phần macOS/Linux sử dụng Terminal. Cấu hình cơ sở dữ liệu và khóa chạy thử được tạo riêng trên máy cài đặt.
+Mã nguồn: github.com/jtuongdang/clinic_desktop
+Bản đối chiếu mã nguồn: nhánh main, commit 2ee093e. Đường dẫn trong các lệnh được tính từ thư mục gốc clinic_desktop, trừ những đoạn đã có lệnh chuyển thư mục. Mở một cửa sổ Terminal hoặc PowerShell riêng cho mỗi tiến trình cần chạy đồng thời.
+1. Các thành phần cần chạy
+Thành phần ; Chức năng và địa chỉ
+SQL Server ; Lưu dữ liệu nghiệp vụ; cổng ví dụ 1433.
+Desktop ; Ứng dụng Java Swing; kết nối trực tiếp SQL Server.
+API bệnh nhân ; http://127.0.0.1:8080Dùng cho Web bệnh nhân và ứng dụng iOS.
+API HIS ; http://127.0.0.1:8081Dùng cho Web HIS dành cho nhân viên.
+Web bệnh nhân ; http://127.0.0.1:5174
+Web HIS ; http://127.0.0.1:5175
+AI PneumoAI ; http://127.0.0.1:8000Phân tích ảnh X-quang bằng U-Net++ và YOLO.
+
+
+Desktop và hai API phải trỏ về cùng một cơ sở dữ liệu. Desktop gọi dịch vụ AI trực tiếp; Web HIS gọi AI qua API HIS. Cổng 5174 và 5175 là hai giao diện khác nhau. Tài liệu dùng thống nhất 127.0.0.1 để tránh sai địa chỉ API và cấu hình CORS khi chạy thử.
+2. Cài các phần mềm cần thiết
+Phần mềm ; Yêu cầu
+Git và Git LFS ; Git để clone repository; Git LFS để tải đủ hai file trọng số AI.
+Java JDK 17 ; Cần bản JDK, bao gồm java và javac.
+Apache Maven ; Lệnh mvn phải chạy được trong Terminal/PowerShell.
+SQL Server ; Dùng SQL Server 2022 Developer/Express hoặc máy chủ SQL Server đã có. Cần công cụ truy vấn như SSMS.
+Node.js và npm ; Node.js từ 22.12 trở lên. Có thể chọn bản 22 LTS phù hợp hệ điều hành.
+Python 3.11 ; Tạo môi trường riêng cho AI theo requirements.txt.
+Tài nguyên máy ; Khuyến nghị RAM 16 GB khi chạy đồng thời toàn bộ hệ thống; cần Internet để tải thư viện và trọng số lần đầu.
+
+
+Nguồn tải chính thức:
+Git
+Git LFS
+JDK 17 – Eclipse Temurin
+Apache Maven
+SQL Server
+SQL Server Management Studio (SSMS)
+Node.js
+Python
+Trên Windows, chọn thêm Python vào PATH khi cài. Với Maven, giải nén và thêm thư mục bin vào PATH. Sau khi cài, mở lại PowerShell hoặc Terminal rồi kiểm tra:
+java -version
+javac -version
+mvn -version
+node -v
+npm -v
+git --version
+git lfs version
+Java và phiên bản Java được Maven báo phải là JDK 17. Kiểm tra Python trên Windows bằng py -3.11 --version; trên macOS/Linux bằng python3.11 --version. Nếu chưa nhận lệnh, sửa PATH hoặc JAVA_HOME trước khi sang bước build.
+3. Tải mã nguồn từ GitHub
+Repository hiện ở chế độ riêng tư. Tài khoản GitHub của người cài phải được chủ repository cấp quyền và đã chấp nhận lời mời. Nếu thấy “Repository not found”, cần kiểm tra quyền truy cập trước. Khi Git yêu cầu xác thực, dùng cách đăng nhập GitHub được công cụ hỗ trợ; không nhập token vào URL hoặc lưu trong tài liệu.
+Mở Terminal/PowerShell tại thư mục muốn lưu mã nguồn rồi chạy:
+git lfs install
+git clone https://github.com/jtuongdang/clinic_desktop.git
+cd clinic_desktop
+git lfs pull
+git lfs fsck
+Sau khi clone, phải có các thư mục desktop, frontend, web-his và ai-services. Hai file mô hình nằm trong ai-services/cxr-pneumoai/weights/:
+File trọng số ; Kích thước của bản đối chiếu
+best_unet_plus_plus.pth ; 213.067.799 byte, khoảng 213 MB.
+best_B_m1280.pt ; 40.674.284 byte, khoảng 41 MB.
+
+
+Nếu file chỉ vài trăm byte và chứa dòng “version https://git-lfs.github.com/spec/v1”, đó là con trỏ LFS; mô hình chưa được tải. Chạy lại git lfs pull bằng tài khoản có quyền. Nên clone bằng Git thay vì chỉ chọn Download ZIP. Không dùng bản clone cũ còn chứa lịch sử cấu hình đã được làm sạch.
+4. Chuẩn bị SQL Server và cấu hình kết nối
+4.1. Cài và kết nối SQL Server
+Trên Windows, có thể cài SQL Server Developer hoặc Express. Nếu dùng xác thực SQL theo file mẫu, bật SQL Server and Windows Authentication mode (Mixed Mode), đặt mật khẩu riêng cho tài khoản quản trị và khởi động lại dịch vụ SQL Server sau khi đổi chế độ xác thực.
+Trong SQL Server Configuration Manager, vào SQL Server Network Configuration, chọn Protocols của instance đang dùng và bật TCP/IP. Nếu muốn dùng đúng cổng 1433 như ví dụ, cấu hình cổng TCP tĩnh 1433 cho instance, bỏ giá trị TCP Dynamic Ports tương ứng và khởi động lại dịch vụ. Kiểm tra bằng SSMS rằng có thể kết nối 127.0.0.1,1433. Với named instance hoặc cổng khác, sửa địa chỉ trong db.url theo máy thực tế.
+Trên macOS, cần một SQL Server có thể truy cập qua mạng hoặc môi trường container/máy ảo tương thích. Máy Apple Silicon không nên mặc định coi image SQL Server x86_64 sẽ chạy trực tiếp trên ARM; có thể dùng SQL Server trên máy Windows khác. Trong trường hợp này, thay 127.0.0.1 bằng địa chỉ máy chủ SQL và mở đúng cổng cần thiết trên máy chủ.
+4.2. Tạo database và tài khoản chạy đồ án
+Đăng nhập SSMS bằng tài khoản có quyền tạo database/login. Chạy đoạn dưới trên một môi trường thử riêng. Trước khi chạy, thay THAY_BANG_MAT_KHAU_RIENG bằng mật khẩu mạnh do người cài tự đặt; nếu chứa dấu nháy đơn thì phải viết escape đúng cú pháp SQL. Tên clinicDb_DoAn2 trong ví dụ phải khớp với file cấu hình ở bước sau.
+USE master;
+GO
+IF DB_ID(N'clinicDb_DoAn2') IS NULL
+    CREATE DATABASE clinicDb_DoAn2;
+GO
+CREATE LOGIN clinic_doan2
+WITH PASSWORD = 'THAY_BANG_MAT_KHAU_RIENG';
+GO
+USE clinicDb_DoAn2;
+GO
+CREATE USER clinic_doan2 FOR LOGIN clinic_doan2;
+ALTER ROLE db_owner ADD MEMBER clinic_doan2;
+GO
+Nếu database hoặc tài khoản đã có, chỉ thực hiện phần còn thiếu; không xóa dữ liệu để chạy lại ví dụ. Quyền db_owner trong hướng dẫn phục vụ khởi tạo và chạy thử đồ án trên database riêng, vì migration cần tạo và sửa cấu trúc. Tài khoản SQL này tách biệt với tài khoản admin của ứng dụng.
+4.3. Tạo file desktop/db.properties
+Từ thư mục gốc clinic_desktop, sao chép file mẫu. Trên Windows PowerShell:
+Copy-Item desktop/clinic-infrastructure/src/main/resources/db.properties.example desktop/db.properties
+notepad desktop/db.properties
+Trên macOS/Linux:
+cp desktop/clinic-infrastructure/src/main/resources/db.properties.example desktop/db.properties
+chmod 600 desktop/db.properties
+Mở file vừa tạo và sửa nội dung như dưới. Dòng db.url là một dòng duy nhất; thay DIA_CHI_SQL bằng 127.0.0.1 nếu SQL Server ở ngay máy này, hoặc địa chỉ máy chủ nếu dùng SQL từ xa. Thay SET_LOCALLY bằng mật khẩu của login clinic_doan2 vừa tạo.
+db.url=jdbc:sqlserver://DIA_CHI_SQL:1433;databaseName=clinicDb_DoAn2;encrypt=true;trustServerCertificate=true
+db.username=clinic_doan2
+db.password=SET_LOCALLY
+db.driver=com.microsoft.sqlserver.jdbc.SQLServerDriver
+db.pool.maxSize=10
+Cấu hình trustServerCertificate=true phù hợp môi trường chạy thử dùng chứng chỉ tự ký. Môi trường triển khai thật cần cấu hình chứng chỉ phù hợp. Không chép mật khẩu thật vào file .example, file báo cáo hoặc GitHub.
+Các biến DB_URL, DB_USERNAME, DB_PASSWORD có thể ghi đè file. DB_CONNECTION_STRING có độ ưu tiên cao hơn; nếu máy từng đặt biến này cho database khác, hãy bỏ hoặc chỉnh đúng trước khi chạy. Không đặt mật khẩu SQL hoặc khóa JWT trong biến VITE_* vì chúng thuộc mã chạy trên trình duyệt.
+5. Biên dịch Java và tạo cấu trúc dữ liệu
+Tại thư mục gốc clinic_desktop, chạy:
+mvn -f desktop/pom.xml -Dmaven.test.skip=true clean package
+Chờ Maven báo BUILD SUCCESS. Lệnh trên đóng gói sáu module Java và bỏ qua kiểm thử để cài chạy thử; kết quả build không có nghĩa là đã kiểm thử toàn bộ nghiệp vụ. Không chạy các lệnh tiếp theo khi build còn lỗi.
+Khởi tạo cấu trúc bằng migration của dự án. Trên Windows PowerShell:
+cd desktop
+$jar = 'clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar'
+$runner = 'vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay'
+java -cp $jar $runner
+cd ..
+Trên macOS/Linux:
+cd desktop
+jar='clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar'
+runner='vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay'
+java -cp "$jar" "$runner"
+cd ..
+Kết quả cần thấy là “Hoàn tất migration cơ sở dữ liệu.” Bảng __schema_migrations ghi nhận các script đã áp dụng. Nếu có lỗi kết nối hoặc quyền SQL, sửa cấu hình rồi chạy lại migration; không tự xóa bảng này. Các script được đăng ký đến V66, trong đó V32–V34 chỉ dành cho dữ liệu kiểm thử và không nằm trong luồng cài mặc định.
+Loại tài khoản ; Thông tin dùng thử
+Ứng dụng Desktop và Web HIS ; Tên đăng nhập: adminMật khẩu: Password123!
+Tài khoản bác sĩ seed ; Tên đăng nhập: tiennvMật khẩu: Password123!
+Web bệnh nhân ; Dùng chức năng đăng ký để tạo tài khoản bệnh nhân mới bằng số điện thoại riêng cho việc thử nghiệm.
+
+
+Các tài khoản nhân viên trên dùng cho database mới được tạo từ seed V2/V3. Database phục hồi từ nơi khác có thể đã đổi mật khẩu. Password123! là mật khẩu tài khoản ứng dụng mẫu, không phải mật khẩu SQL Server và không phải khóa AI.
+Không chạy toàn bộ desktop/scripts để cài đặt. Nhiều script phục vụ đợt tạo dữ liệu riêng, có tên database cố định hoặc thao tác reset. Clone mã nguồn và chạy migration chỉ tạo cấu trúc cùng dữ liệu seed đã đăng ký; không tự sao chép toàn bộ dữ liệu nhiều tháng trên máy phát triển.
+6. Cài và chạy dịch vụ AI PneumoAI
+Hoàn thành bước tải trọng số trước. Tạo môi trường Python mới trên máy cài đặt; không sao chép thư mục venv từ máy khác. Dịch vụ sử dụng Python 3.11 và các phiên bản trong requirements.txt, trong đó PyTorch 2.5.1 và torchvision 0.20.1 đã được khai báo.
+6.1. Windows PowerShell
+Mở cửa sổ PowerShell AI từ thư mục gốc clinic_desktop:
+cd ai-services/cxr-pneumoai
+py -3.11 -m venv venv
+.\venv\Scripts\python.exe -m pip install --upgrade pip
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+6.2. macOS/Linux
+cd ai-services/cxr-pneumoai
+python3.11 -m venv venv
+./venv/bin/python -m pip install --upgrade pip
+./venv/bin/python -m pip install -r requirements.txt
+./venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
+Giữ cửa sổ này mở khi sử dụng AI. Không cần chạy lệnh activate vì các lệnh đã gọi đúng Python trong venv. Khi đã cài đủ môi trường trên macOS/Linux, những lần sau có thể chạy ./run-ai-cxr.sh từ thư mục gốc.
+6.3. Kiểm tra hai mô hình đã nạp
+Mở http://127.0.0.1:8000/health trong trình duyệt. Kết quả phải có cả hai trường dưới bằng true:
+"unet_model_loaded": true
+"yolo_model_loaded": true
+Chỉ có status: online chưa đủ để xác nhận AI sẵn sàng. Trường device cho biết máy đang xử lý bằng CPU, MPS hay CUDA; không bắt buộc phải có GPU để chạy thử. Lần đầu có thể cần tải thêm tài nguyên mà thư viện mô hình yêu cầu; giữ kết nối Internet trong quá trình cài và nạp mô hình.
+Mở http://127.0.0.1:8000 để chạy thử giao diện AI trực tiếp. Thư mục ai-services/cxr-pneumoai/test_images/demo_cases_raw có năm ảnh mẫu. Chọn một ảnh hoặc một ca mẫu và thực hiện phân tích; kiểm tra có kết quả cùng các ảnh gốc, chồng lớp, phân vùng và phát hiện. Ảnh kết quả được tạo trong thư mục results của dịch vụ AI.
+7. Chạy Desktop, API và Web trên Windows
+Mỗi mục dưới dùng một PowerShell riêng, ban đầu đứng ở thư mục gốc clinic_desktop. Giữ tất cả cửa sổ cần thiết đang chạy. Các biến $env: chỉ có hiệu lực trong cửa sổ PowerShell đã đặt chúng.
+7.1. API bệnh nhân, cổng 8080
+Tạo khóa ngẫu nhiên riêng cho máy cài đặt. Đoạn lệnh chỉ tạo khóa khi chưa có file; không in giá trị khóa ra màn hình.
+New-Item -ItemType Directory -Force .runtime | Out-Null
+foreach ($name in @('api-jwt-secret', 'vnpay-mock-secret')) {
+    $path = Join-Path '.runtime' $name
+    if (-not (Test-Path $path)) {
+        $bytes = New-Object byte[] 32
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        $rng.GetBytes($bytes)
+        $rng.Dispose()
+        $hex = [System.BitConverter]::ToString($bytes).Replace('-', '')
+        $fullPath = Join-Path (Get-Location).Path $path
+        [System.IO.File]::WriteAllText($fullPath, $hex)
+    }
+}
+$env:API_JWT_SECRET = (Get-Content .runtime/api-jwt-secret -Raw).Trim()
+$env:VNPAY_MOCK_SECRET = (Get-Content .runtime/vnpay-mock-secret -Raw).Trim()
+$env:API_PORT = '8080'
+$env:API_FACILITY_ID = '1'
+$env:API_CORS_ORIGIN = 'http://127.0.0.1:5174'
+cd desktop
+java -jar clinic-api/target/clinic-api-1.0.0-SNAPSHOT.jar
+Khóa nằm trong .runtime tại thư mục gốc và được Git bỏ qua. Chỉ dùng QR thanh toán mô phỏng theo chức năng hiện tại của đồ án. Không nộp các file khóa này kèm mã nguồn.
+7.2. API HIS, cổng 8081
+Mở PowerShell mới từ thư mục gốc. Hoàn thành bước 7.1 để có file khóa trước khi chạy:
+$env:CLINIC_HIS_JWT_SECRET = (Get-Content .runtime/api-jwt-secret -Raw).Trim()
+$env:CLINIC_CXR_AI_URL = 'http://127.0.0.1:8000'
+$env:HIS_API_PORT = '8081'
+cd desktop
+java -jar clinic-springboot/target/clinic-springboot-1.0.0-SNAPSHOT.jar
+Cấu hình HIS yêu cầu khóa CLINIC_HIS_JWT_SECRET tối thiểu 32 ký tự. Không dùng một chuỗi ví dụ cố định làm khóa. Trong cấu hình chạy thử này, HIS đọc khóa được tạo riêng cho máy ở bước 7.1.
+7.3. Desktop
+Mở PowerShell mới từ thư mục gốc:
+$env:CLINIC_CXR_AI_URL = 'http://127.0.0.1:8000'
+cd desktop
+java -jar clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar
+Màn hình đăng nhập phải xuất hiện. Đăng nhập bằng admin của database thử, sau đó chọn cơ sở, vai trò và khoa nếu giao diện yêu cầu. Desktop truy cập SQL trực tiếp nên lỗi kết nối database cần xử lý ở desktop/db.properties, không phải ở cổng web.
+7.4. Web bệnh nhân, cổng 5174
+Mở PowerShell mới từ thư mục gốc:
+cd frontend
+npm ci
+$env:VITE_API_BASE_URL = 'http://127.0.0.1:8080'
+npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
+Mở http://127.0.0.1:5174. Biến VITE_API_BASE_URL giúp giao diện dùng API thật. Nếu bỏ biến này, giao diện có thể dùng dữ liệu lưu cục bộ trong trình duyệt; tạo lịch thành công ở chế độ đó chưa chứng minh lịch được lưu vào SQL Server. Có thể sao chép frontend/.env.example thành frontend/.env.local để giữ cấu hình API và khởi động lại Vite sau khi sửa.
+7.5. Web HIS, cổng 5175
+Mở PowerShell mới từ thư mục gốc:
+cd web-his
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
+Mở http://127.0.0.1:5175 và đăng nhập bằng tài khoản nhân viên trong database. Vite của Web HIS đã chuyển tiếp /api đến http://127.0.0.1:8081. Hai lệnh npm ci chỉ cần chạy khi cài thư viện lần đầu hoặc cập nhật theo package-lock.json.
+8. Chạy Desktop, API và Web trên macOS/Linux
+Sau khi cấu hình database, build Java và cài môi trường AI, mở các Terminal riêng từ thư mục gốc clinic_desktop. Cấp quyền chạy script nếu hệ thống báo Permission denied:
+chmod +x run-*.sh desktop/run-app.sh ai-services/cxr-pneumoai/run.sh
+Terminal ; Lệnh chạy tại thư mục gốc
+AI ; ./run-ai-cxr.sh
+Hai API ; ./run-api.sh --build
+Desktop ; ./run-desktop.sh
+Web bệnh nhân ; ./run-web-patient.sh
+Web HIS ; ./run-web-admin.sh
+
+
+Script run-api.sh ở thư mục gốc chạy cả API bệnh nhân 8080 và API HIS 8081, đồng thời tạo khóa ngẫu nhiên cục bộ nếu thiếu. Không nhầm với desktop/run-api.sh cũ, vốn chỉ chạy API bệnh nhân. Những lần sau có thể dùng ./run-api.sh; script tự kiểm tra có cần build lại hay không.
+Hai script web tự cài thư viện bằng npm ci khi chưa có node_modules hợp lệ. Nếu thay package-lock.json sau khi đã cài, chạy lại npm ci trong đúng thư mục frontend hoặc web-his trước khi mở web. Các địa chỉ truy cập giống phần Windows.
+Trên macOS, script Java tìm JDK 17 qua /usr/libexec/java_home khi chưa đặt JAVA_HOME. Trên Linux cần cài và chọn JDK 17, đồng thời có lsof và openssl để script API kiểm tra cổng và tạo khóa. Nếu đổi địa chỉ AI, đặt CLINIC_CXR_AI_URL cho Terminal chạy Desktop và API trước khi khởi động.
+9. Kiểm tra sau khi cài đặt
+9.1. Kiểm tra từng dịch vụ
+Kiểm tra ; Kết quả cần thấy
+API bệnh nhân ; Mở http://127.0.0.1:8080/api/health; JSON có status: ok.
+SQL qua API ; Mở http://127.0.0.1:8080/api/public/departments; đọc được danh mục khoa từ database.
+API HIS ; Mở http://127.0.0.1:8081/api/his/health; JSON có status: ok.
+AI ; Mở http://127.0.0.1:8000/health; cả unet_model_loaded và yolo_model_loaded bằng true.
+Desktop ; Mở được cửa sổ, đăng nhập bằng admin và chọn được phạm vi làm việc.
+Web HIS ; Đăng nhập tại cổng 5175 và mở được chức năng được cấp quyền.
+Web bệnh nhân ; Mở cổng 5174; tải được danh mục, đăng ký và đăng nhập được tài khoản thử.
+
+
+Một API có thể trả health thành công khi kết nối SQL còn lỗi. Vì vậy cần kiểm tra thêm danh mục và đăng nhập. Lịch bác sĩ, hàng chờ và chấm công phụ thuộc ngày dữ liệu; không có lịch vào ngày hiện tại chưa đủ để kết luận lỗi cài đặt.
+9.2. Kiểm tra AI trên Desktop và Web HIS
+Trước tiên chạy phân tích ảnh mẫu trên giao diện AI trực tiếp để xác nhận mô hình hoạt động. Với Desktop, vào chức năng chẩn đoán hình ảnh bằng tài khoản có quyền, mở ảnh kết quả X-quang ngực rồi dùng chức năng phân tích AI trong hộp thoại ảnh. Kiểm tra kết quả và các lớp ảnh hiển thị được.
+Với Web HIS, mở chức năng chẩn đoán hình ảnh, chọn một chỉ định X-quang ngực có ảnh, bấm “Kiểm tra AI” rồi “Phân tích AI”. Kiểm tra ảnh kết quả; thử “Chèn vào nháp KQ” và rà soát mô tả/kết luận trước khi lưu. Database mới có thể chưa có chỉ định và ảnh nghiệp vụ; cần tạo lượt khám, chỉ định phù hợp và tải ảnh thử trước khi kiểm tra luồng tích hợp này.
+Nếu chạy AI độc lập thành công nhưng Desktop/Web HIS không kết nối được, kiểm tra CLINIC_CXR_AI_URL của tiến trình Java và khởi động lại tiến trình sau khi sửa biến môi trường. Với Web HIS còn phải kiểm tra đăng nhập, quyền sử dụng và API HIS 8081.
+AI trong đồ án là chức năng hỗ trợ đọc ảnh. Kết quả thử trên ảnh mẫu dùng để kiểm tra cài đặt, không thay thế đánh giá độ chính xác chẩn đoán hoặc kết luận chuyên môn.
+10. Chạy lại, dừng hệ thống và xử lý lỗi
+10.1. Những lần chạy sau
+Không cần clone lại, tạo lại database, cài lại Python hoặc chạy npm ci mỗi lần mở. Bật SQL Server trước; tiếp theo bật AI, hai API, Desktop và các web cần dùng. Trên Windows, khi mở PowerShell mới phải đặt lại các biến môi trường và đọc lại file khóa theo mục 7; giữ nguyên khóa cục bộ đã tạo. Trên macOS/Linux dùng các script ở mục 8.
+Nhấn Ctrl+C trong từng cửa sổ Terminal/PowerShell để dừng tiến trình tương ứng và đóng Desktop bằng giao diện ứng dụng. Riêng run-api.sh ở thư mục gốc sẽ dừng cả hai API khi nhấn Ctrl+C. Chờ tiến trình dừng rồi mới chạy bản khác trên cùng cổng.
+10.2. Lỗi thường gặp
+Hiện tượng ; Cách xử lý
+Repository not found ; Kiểm tra đã được cấp quyền repository riêng tư và đang đăng nhập đúng tài khoản GitHub.
+Không nhận java, mvn, npm hoặc Python ; Cài đúng phần mềm, sửa PATH/JAVA_HOME và mở lại Terminal/PowerShell. Maven phải dùng JDK 17.
+npm.ps1 bị chặn trên Windows ; Có thể dùng npm.cmd thay npm trong các lệnh, không cần đổi Execution Policy toàn máy.
+Không kết nối được SQL ; Kiểm tra dịch vụ SQL, địa chỉ/cổng TCP, Mixed Mode, tài khoản và mật khẩu trong desktop/db.properties; kiểm tra biến DB_* cũ có ghi đè không.
+Thiếu bảng hoặc cột ; Chạy migration vào đúng database đã cấu hình bằng JAR vừa build thành công. Không xóa bảng theo dõi migration.
+Đăng nhập ứng dụng thất bại ; Phân biệt tài khoản ứng dụng với login SQL. Database seed mới dùng admin/Password123!; database khác có thể đã thay thông tin.
+HIS báo thiếu khóa JWT ; Đặt CLINIC_HIS_JWT_SECRET từ file khóa cục bộ, tối thiểu 32 ký tự; hoặc dùng run-api.sh ở thư mục gốc trên macOS/Linux.
+Cổng đang được sử dụng ; Dừng đúng tiến trình cũ của dự án. Tránh mở hai bản trên các cổng 8000, 8080, 8081, 5174 hoặc 5175.
+Web bệnh nhân đặt lịch nhưng quầy không thấy ; Kiểm tra VITE_API_BASE_URL trỏ API 8080 và các ứng dụng dùng cùng database; khởi động lại Vite sau khi sửa cấu hình.
+AI báo mô hình chưa tải ; Kiểm tra Git LFS, kích thước hai trọng số, Python 3.11 và việc cài requirements.txt. Xem log cửa sổ AI để biết lỗi nạp mô hình.
+AI chạy chậm lần đầu ; Chờ nạp mô hình; CPU có thể chậm hơn GPU. Chưa mở nhiều yêu cầu phân tích đồng thời khi đang kiểm tra cài đặt.
+AI online nhưng ứng dụng báo mất kết nối ; Kiểm tra hai cờ model_loaded, cổng 8000, CLINIC_CXR_AI_URL và khởi động lại Java. Web HIS cần API 8081 đang chạy.
+
+
+Nếu cần gửi lỗi để hỗ trợ, cung cấp bước vừa thực hiện và thông báo lỗi đã che thông tin riêng. Không gửi desktop/db.properties thật, khóa trong .runtime hoặc token GitHub. Các file cấu hình này đã được loại khỏi mã nguồn và phải tạo riêng trên máy người cài.
