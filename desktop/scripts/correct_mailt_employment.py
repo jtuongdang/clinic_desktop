@@ -55,10 +55,10 @@ def main():
         print('Verified backup:',local,flush=True)
     if not (report/'backup.json').exists():raise RuntimeError('Verified backup required')
     values=',\n'.join(f"('{r['date']}',{r['shift']},{r['facility']},{r['department']},{r['room'] if r['room'] is not None else 'NULL'})" for r in plan)
-    sql=(ROOT/'scripts/correct_mailt_employment.sql').read_text().replace('__EXPECTED_VERSION__',str(employee['version'])).replace('__TODAY__',str(today)).replace('__PLAN__','INSERT #Plan VALUES '+values+';' if values else '')
+    sql=(ROOT/'scripts/sql-phu/correct_mailt_employment.sql').read_text().replace('__EXPECTED_VERSION__',str(employee['version'])).replace('__TODAY__',str(today)).replace('__PLAN__','INSERT #Plan VALUES '+values+';' if values else '')
     (report/'prepare.sql').write_text(sql)
     rules=json.loads((report/'before/rules.json').read_text())
-    validation="DECLARE @Now datetime2=(SELECT asOfVietnam FROM #Context),@Today date=CAST((SELECT asOfVietnam FROM #Context) AS date);\n"+(ROOT/'scripts/verify_demo_current.sql').read_text().split('IF EXISTS(SELECT 1 FROM #Checks WHERE failures<>0)')[0]
+    validation="DECLARE @Now datetime2=(SELECT asOfVietnam FROM #Context),@Today date=CAST((SELECT asOfVietnam FROM #Context) AS date);\n"+(ROOT/'scripts/sql-phu/verify_demo_current.sql').read_text().split('IF EXISTS(SELECT 1 FROM #Checks WHERE failures<>0)')[0]
     names=list(rules)
     for start in range(0,len(names),12):
         validation+='INSERT #Checks '+ ' UNION ALL '.join(f"SELECT '{name}',(SELECT COUNT_BIG(*) FROM ({rules[name]}) q)" for name in names[start:start+12])+';\n'

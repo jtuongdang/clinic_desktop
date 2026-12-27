@@ -30,7 +30,7 @@ def main():
         print('Verified backup:',local,flush=True)
     if not (report/'backup.json').exists():raise RuntimeError('Verified backup required')
     rules=json.loads((report/'before-confirmed/rules.json').read_text())
-    base=(ROOT/'scripts/verify_demo_current.sql').read_text().split('IF EXISTS(SELECT 1 FROM #Checks WHERE failures<>0)')[0]
+    base=(ROOT/'scripts/sql-phu/verify_demo_current.sql').read_text().split('IF EXISTS(SELECT 1 FROM #Checks WHERE failures<>0)')[0]
     validation="DECLARE @Today date=CAST(@Now AS date);\n"+base
     names=list(rules)
     for start in range(0,len(names),12):
@@ -43,7 +43,7 @@ BEGIN
  THROW 51000,'Unexpected unresolved business check; transaction rolled back',1;
 END;
 """
-    sql=(ROOT/'scripts/repair_database_business.sql').read_text().replace('__APPLY__','1' if args.apply else '0').replace('__VALIDATION__',validation)
+    sql=(ROOT/'scripts/sql-phu/repair_database_business.sql').read_text().replace('__APPLY__','1' if args.apply else '0').replace('__VALIDATION__',validation)
     if args.apply:
         if (report/'applied.json').exists():raise RuntimeError('Repair already applied')
         preview=json.loads((report/'preview.json').read_text())

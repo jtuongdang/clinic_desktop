@@ -3,6 +3,17 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 JAR="$DIR/../clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar"
+SQL_FILES=(
+  "$DIR/sql-phu/V60_extend_item_pharmacy_fields.sql"
+  "$DIR/sql-phu/V61_enrich_item_pharmacy_data.sql"
+)
+
+for sql_file in "${SQL_FILES[@]}"; do
+  if [ ! -r "$sql_file" ]; then
+    printf 'Thiếu file SQL bảo trì hoặc không đọc được: %s\n' "$sql_file" >&2
+    exit 1
+  fi
+done
 
 if [ ! -f "$JAR" ]; then
   echo "Chưa có file JAR. Đang build clinic-desktop..."
@@ -130,6 +141,4 @@ public class ApplyItemEnrichment {
 }
 JAVA
 
-java -cp "$JAR" "$TMP_JAVA" \
-  "$DIR/V60_extend_item_pharmacy_fields.sql" \
-  "$DIR/V61_enrich_item_pharmacy_data.sql"
+java -cp "$JAR" "$TMP_JAVA" "${SQL_FILES[@]}"

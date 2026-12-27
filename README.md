@@ -184,6 +184,8 @@ Chỉ thực hiện bước sau khi Maven báo `BUILD SUCCESS`. Migration sử d
 
 Kết quả cần thấy là `Hoàn tất migration cơ sở dữ liệu.` Các script được đăng ký đến V66; V32–V34 chỉ dùng cho dữ liệu kiểm thử và không nằm trong luồng cài mặc định.
 
+Nếu cần cài bằng một file SQL duy nhất, mở [clinic_database_full.sql](desktop/scripts/clinic_database_full.sql) trong SSMS, chọn database mới và trống rồi chạy toàn bộ file. File tạo đủ 79 bảng, gồm bảng thanh toán QR, và ghi nhận các migration đã áp dụng. Khi đã cài theo cách này, tiếp tục cấu hình và chạy ứng dụng ở mục 6 hoặc mục 7.
+
 Với database mới dùng seed V2/V3:
 
 | Loại tài khoản | Tên đăng nhập | Mật khẩu / cách tạo |
@@ -194,7 +196,7 @@ Với database mới dùng seed V2/V3:
 
 Đây là thông tin tài khoản ứng dụng thử nghiệm, không phải mật khẩu SQL. Database được phục hồi từ bản khác có thể đã đổi thông tin đăng nhập. Sau khi đăng nhập Desktop hoặc Web HIS, chọn cơ sở, vai trò và khoa nếu giao diện yêu cầu.
 
-Các script trong `desktop/scripts/` phục vụ những đợt tạo dữ liệu và kiểm thử riêng. Một số script gắn tên database hoặc có thao tác reset. Không chạy toàn bộ thư mục script như một bước cài đặt. Dữ liệu nhiều tháng trên máy phát triển không tự xuất hiện chỉ bằng cách clone mã nguồn.
+Các file SQL hỗ trợ tạo dữ liệu demo, rà soát và bảo trì được lưu cục bộ trong `desktop/scripts/sql-phu/`. Những tiện ích bảo trì cần các file này được chạy từ bản dự án có thư mục đó. Khi tải dự án từ GitHub, có thể cài mới bằng `clinic_database_full.sql` hoặc chạy migration theo hướng dẫn trên.
 
 ## 6. Chạy Desktop và hai API trên macOS/Linux
 

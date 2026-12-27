@@ -161,7 +161,7 @@ def audit(report):
             for name in batch:
                 try:results.extend(query(f"SELECT '{name}' checkName,(SELECT COUNT_BIG(*) FROM ({rules[name]}) candidates) failures"))
                 except RuntimeError as error:results.append({'checkName':name,'error':str(error)})
-    base=(ROOT/'scripts/verify_demo_current.sql').read_text().split('IF EXISTS(SELECT 1 FROM #Checks WHERE failures<>0)')[0]
+    base=(ROOT/'scripts/sql-phu/verify_demo_current.sql').read_text().split('IF EXISTS(SELECT 1 FROM #Checks WHERE failures<>0)')[0]
     raw=execute("DECLARE @Today date=CAST(DATEADD(hour,7,SYSUTCDATETIME()) AS date),@Now datetime2=DATEADD(hour,7,SYSUTCDATETIME());"+base+'SELECT checkName,failures FROM #Checks FOR JSON PATH;',timeout=120)
     results.extend(json.loads(raw.replace('\n','')))
     details={}

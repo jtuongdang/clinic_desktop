@@ -1,8 +1,0 @@
-USE [clinicDb_Demo];
-IF DB_NAME()<>'clinicDb_Demo' THROW 51000,'Demo database required',1;
-ALTER TABLE dbo.[NhatKyHeThong] WITH CHECK CHECK CONSTRAINT [FK_NhatKyHeThong_VaiTro];
-ALTER TABLE dbo.[NhatKyHeThong] WITH CHECK CHECK CONSTRAINT [FK_NhatKyHeThong_CoSo];
-ALTER TABLE dbo.[NhatKyHeThong] WITH CHECK CHECK CONSTRAINT [FK_NhatKyHeThong_Khoa];
-ALTER TABLE dbo.[NhatKyHoSoBenhAn] WITH CHECK CHECK CONSTRAINT [FK_NhatKyHoSoBenhAn_VaiTro];
-ALTER TABLE dbo.[NhatKyHoSoBenhAn] WITH CHECK CHECK CONSTRAINT [FK_NhatKyHoSoBenhAn_CoSo];
-ALTER TABLE dbo.[NhatKyHoSoBenhAn] WITH CHECK CHECK CONSTRAINT [FK_NhatKyHoSoBenhAn_Khoa];

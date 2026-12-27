@@ -64,7 +64,7 @@ public class CoSoDuLieuResetCongCu {
             // Đọc và chạy script SQL xóa sạch dữ liệu
             String noiDungKichBan = loadScriptContent();
             if (noiDungKichBan == null || noiDungKichBan.trim().isEmpty()) {
-                System.err.println(" Không tìm thấy nội dung script: scripts/clear_all_transaction_data.sql");
+                System.err.println(" Không tìm thấy nội dung script: scripts/sql-phu/clear_all_transaction_data.sql");
                 ketNoi.rollback();
                 return false;
             }
@@ -129,10 +129,10 @@ public class CoSoDuLieuResetCongCu {
 
     private static String loadScriptContent() {
         Path[] cacUngVien = new Path[]{
-                Paths.get("scripts/clear_all_transaction_data.sql"),
-                Paths.get("desktop/scripts/clear_all_transaction_data.sql"),
-                Paths.get("../scripts/clear_all_transaction_data.sql"),
-                Paths.get(System.getProperty("user.dir", "."), "scripts/clear_all_transaction_data.sql")
+                Paths.get("scripts/sql-phu/clear_all_transaction_data.sql"),
+                Paths.get("desktop/scripts/sql-phu/clear_all_transaction_data.sql"),
+                Paths.get("../scripts/sql-phu/clear_all_transaction_data.sql"),
+                Paths.get(System.getProperty("user.dir", "."), "scripts/sql-phu/clear_all_transaction_data.sql")
         };
         for (Path duongDan : cacUngVien) {
             if (Files.exists(duongDan)) {

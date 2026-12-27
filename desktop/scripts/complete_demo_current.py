@@ -51,9 +51,9 @@ def main():
             raise RuntimeError('A successful preview for the current date is required')
         if snapshots('clinicDb_Demo')!=json.loads((report/'demo-before.json').read_text()):
             raise RuntimeError('Database changed since the verified backup; regenerate the report')
-    sql = (ROOT / 'scripts/complete_demo_current.sql').read_text()
+    sql = (ROOT / 'scripts/sql-phu/complete_demo_current.sql').read_text()
     sql = sql.replace('__AS_OF_DATE__',str(now.date())).replace('__APPLY__','1' if args.apply else '0')
-    sql = sql.replace('__VALIDATION__',(ROOT / 'scripts/verify_demo_current.sql').read_text())
+    sql = sql.replace('__VALIDATION__',(ROOT / 'scripts/sql-phu/verify_demo_current.sql').read_text())
     mode = 'applied' if args.apply else 'preview'
     (report / f'{mode}.sql').write_text(sql)
     try:
