@@ -414,7 +414,7 @@ Bộ tài liệu đồ án nằm trong thư mục [`docx/`](docx/), gồm bản 
 
 | Tài liệu | Đường dẫn |
 | --- | --- |
-| Quyển báo cáo đã chỉnh sửa quy định | [Báo cáo Word](docx/BaoCao_QLPhongKhamTuNhan_DA2_DaChinhSuaQuyDinh.docx) |
+| Báo cáo Đồ án 2 | [Bản Word](docx/BaoCao_QLPhongKhamTuNhan_DA2_DaChinhSuaQuyDinh.docx), [bản PDF in A4](docx/BaoCao_QLPhongKhamTuNhan_DA2_DaChinhSuaQuyDinh.pdf) |
 | Hướng dẫn cài đặt | [Bản Word](docx/HuongDan_CaiDat_QLPhongKhamTuNhan_DA2.docx), [bản TXT để sao chép lệnh](docx/HuongDan_CaiDat_QLPhongKhamTuNhan_DA2.txt) |
 | Bộ sơ đồ tổng hợp | [SoDo_PhongKham_AI.drawio](docx/SoDo_PhongKham_AI.drawio) |
 | Class tổng thể | [File drawio](docx/Class_TongThe_PhongKham_AI.drawio), [ảnh và PDF A3](docx/pngA3/Class/) |
