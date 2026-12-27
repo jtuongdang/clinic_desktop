@@ -419,7 +419,8 @@ Bộ tài liệu đồ án nằm trong thư mục [`docx/`](docx/), gồm bản 
 | Bộ sơ đồ tổng hợp | [SoDo_PhongKham_AI.drawio](docx/SoDo_PhongKham_AI.drawio) |
 | Class tổng thể | [File drawio](docx/Class_TongThe_PhongKham_AI.drawio), [ảnh và PDF A3](docx/pngA3/Class/) |
 | ERD tổng thể | [File drawio](docx/ERD_TongThe_clinicDb_Demo.drawio), [ảnh và PDF A3](docx/pngA3/ERD/) |
-| 16 sơ đồ tuần tự | [Ảnh và PDF A3 từng hình](docx/pngA3/Sequence/), [PDF tổng hợp](docx/SoDo_TuanTu_16Hinh_A3.pdf) |
-| Toàn bộ bộ ảnh A3 | [Thư mục pngA3](docx/pngA3/), [file ZIP](docx/pngA3.zip) |
+| **14 tờ cần in A3 riêng** | [PDF theo thứ tự hình trong báo cáo](docx/SoDo_InRieng_A3_14Hinh.pdf) |
+| 16 sơ đồ tuần tự (bộ đầy đủ) | [Ảnh và PDF A3 từng hình](docx/pngA3/Sequence/), [PDF tổng hợp](docx/SoDo_TuanTu_16Hinh_A3.pdf) |
+| Bộ ảnh gốc A3 | [Thư mục pngA3](docx/pngA3/), [file ZIP](docx/pngA3.zip) |
 
-Mở các file `.drawio` bằng diagrams.net để xem và chỉnh sửa. Khi in sơ đồ, chọn đúng khổ A3 của file PDF hoặc ảnh tương ứng. Phần hướng dẫn cài đặt bằng Markdown nằm ngay trong README này.
+Mở các file `.drawio` bằng diagrams.net để xem và chỉnh sửa. In bản PDF báo cáo trên giấy A4 ở tỷ lệ 100%, giữ chiều ngang của Hình 3.25, 3.27, 3.28 và 3.29. In riêng PDF 14 tờ trên giấy A3 ở tỷ lệ 100%. Tệp này gồm 12 sơ đồ tuần tự còn lại, sơ đồ lớp và ERD. Bộ 16 sơ đồ tuần tự dùng để tra cứu. Phần hướng dẫn cài đặt bằng Markdown nằm ngay trong README này.
