@@ -403,7 +403,7 @@ class TiepDonHangDoiRepositoryTest {
             SqlConnection.setConnectionString(urlTongHop);
             return action.get();
         } finally {
-            truongTuyChinhKetNoi.set(null, truocKetNoiChuoi);
+            SqlConnection.setConnectionString(truocKetNoiChuoi);
             DriverManager.deregisterDriver(trinhDieuKhien);
         }
     }

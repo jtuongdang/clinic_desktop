@@ -23,6 +23,7 @@ import java.util.Properties;
  * 4. Chạy trực tiếp hàm main() trong file này để kiểm tra kết nối ngay lập tức!
  */
 public class SqlConnection {
+    private static String TUY_CHINH_KET_NOI_CHUOI = "";
     private static volatile HikariDataSource desktopPool;
     private static final CoSoDuLieuCauHinh CAU_HINH =
             new CoSoDuLieuCauHinh(SqlConnection::loadProperties, SqlConnection::loadEnvironment);
@@ -82,7 +83,8 @@ public class SqlConnection {
      * @param connectionString Chuỗi JDBC URL đầy đủ (đã bao gồm user & password)
      */
     public static synchronized void setConnectionString(String connectionString) {
-        CAU_HINH.setConnectionString(connectionString);
+        TUY_CHINH_KET_NOI_CHUOI = connectionString != null ? connectionString.trim() : "";
+        CAU_HINH.setConnectionString(TUY_CHINH_KET_NOI_CHUOI);
         closeDesktopPool();
     }
 
@@ -90,6 +92,7 @@ public class SqlConnection {
      * Gán thông tin kết nối tách rời
      */
     public static synchronized void configure(String url, String username, String password) {
+        TUY_CHINH_KET_NOI_CHUOI = "";
         CAU_HINH.configure(url, username, password);
         closeDesktopPool();
     }
