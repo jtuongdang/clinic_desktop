@@ -28,6 +28,8 @@ DerivedData/
 db.properties
 db.test.properties
 desktop/uploads/
+/uploads/
+/reports/
 desktop/reports/
 desktop/backups/
 ai-services/cxr-pneumoai/results/
