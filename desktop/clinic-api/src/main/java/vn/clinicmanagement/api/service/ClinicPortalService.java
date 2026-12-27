@@ -27,28 +27,34 @@ public final class ClinicPortalService {
     private final PasswordHasher passwordHasher;
     private final TokenService tokenService;
 
+    /** Khởi tạo dịch vụ cho một cơ sở phòng khám cụ thể và các thành phần hỗ trợ xác thực. */
     public ClinicPortalService(int facilityId, PasswordHasher passwordHasher, TokenService tokenService) {
         this.facilityId = facilityId;
         this.passwordHasher = passwordHasher;
         this.tokenService = tokenService;
     }
 
+    /** Ngoại lệ nghiệp vụ kèm mã HTTP và mã lỗi để controller xử lý phản hồi. */
     public static final class ApiException extends RuntimeException {
         private final int status;
         private final String code;
 
+        /** Tạo ngoại lệ với mã HTTP, mã lỗi nghiệp vụ và thông điệp tiếng Việt. */
         public ApiException(int status, String code, String message) {
             super(message);
             this.status = status;
             this.code = code;
         }
 
+        /** Trả về mã trạng thái HTTP. */
         public int status() { return status; }
+        /** Trả về mã lỗi nghiệp vụ. */
         public String code() { return code; }
     }
 
     // ==================== CATALOG ====================
 
+    /** Lấy danh sách khoa đang hoạt động của cơ sở, bỏ qua khoa Dược. */
     public List<DepartmentDto> getDepartments() throws SQLException {
         List<DepartmentDto> list = new ArrayList<>();
         String sql = """
@@ -70,6 +76,7 @@ public final class ClinicPortalService {
         return list;
     }
 
+    /** Lấy danh sách bác sĩ đang hoạt động và khoa phụ trách trong cơ sở hiện tại. */
     public List<DoctorDto> getDoctors() throws SQLException {
         List<DoctorDto> list = new ArrayList<>();
         String sql = """
@@ -122,6 +129,7 @@ public final class ClinicPortalService {
         return list;
     }
 
+    /** Tạo danh sách gói khám mẫu, ánh xạ khoa phù hợp theo tên khoa thực tế. */
     public List<PackageDto> getPackages() throws SQLException {
         List<DepartmentDto> depts = getDepartments();
         String defaultDeptId = depts.isEmpty() ? "1" : depts.get(0).id();
@@ -151,6 +159,7 @@ public final class ClinicPortalService {
         );
     }
 
+    /** Trả về danh sách trang thiết bị tiêu biểu được hiển thị tại cổng bệnh nhân. */
     public List<EquipmentDto> getEquipment() {
         return List.of(
                 new EquipmentDto("EQ1", "Hệ thống siêu âm màu 4D", 0, "Phân khu Chẩn đoán hình ảnh",
@@ -176,6 +185,10 @@ public final class ClinicPortalService {
 
     // ==================== SLOTS & BOOKING ====================
 
+    /**
+     * Tính các khung giờ khám khả dụng theo khoa, bác sĩ và ngày.
+     * Loại trừ giờ đã qua, thời gian ngoài ca trực và khung giờ đã được đặt.
+     */
     public List<SlotDto> getSlots(String departmentIdStr, String doctorIdStr, String dateStr) throws SQLException {
         int deptId = parsePositiveInt(departmentIdStr, "Chuyên khoa không hợp lệ.");
         Integer requestedDoctorId = (doctorIdStr != null && !doctorIdStr.isBlank())
@@ -221,6 +234,10 @@ public final class ClinicPortalService {
         }
     }
 
+    /**
+     * Đặt lịch khám trong giao dịch SQL, khóa kiểm tra trùng lịch của bác sĩ
+     * rồi tạo hồ sơ bệnh nhân nếu chưa tồn tại.
+     */
     public AppointmentDto bookAppointment(AppointmentRequest req, Integer authenticatedPatientId) throws SQLException {
         if (req == null) throw new ApiException(400, "VALIDATION_ERROR", "Thiếu dữ liệu đặt lịch.");
         int deptId = parsePositiveInt(req.departmentId(), "Vui lòng chọn chuyên khoa.");
@@ -332,8 +349,13 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Kết quả phân trang chứa dữ liệu, tổng số bản ghi và thông tin trang. */
     public record PagedResult<T>(List<T> items, int total, int page, int pageSize, int totalPages) {}
 
+    /**
+     * Tra cứu lịch hẹn theo mã hoặc số điện thoại với phân trang.
+     * Ưu tiên lọc theo mã nếu cả hai tiêu chí đều được cung cấp.
+     */
     public PagedResult<AppointmentDto> lookupAppointmentsPaged(String code, String phone, int page, int pageSize) throws SQLException {
         int safePage = Math.max(1, page);
         int safeSize = Math.max(1, Math.min(100, pageSize));
@@ -396,10 +418,12 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Tra cứu tối đa 100 lịch hẹn theo mã hoặc số điện thoại. */
     public List<AppointmentDto> lookupAppointments(String code, String phone) throws SQLException {
         return lookupAppointmentsPaged(code, phone, 1, 100).items();
     }
 
+    /** Hủy lịch hẹn công khai bằng mã; chỉ cho hủy khi lịch đang chờ xác nhận hoặc đã xác nhận. */
     public AppointmentDto cancelAppointment(String code, String reason) throws SQLException {
         Integer id = parseAppointmentCode(code);
         if (id == null) {
@@ -430,7 +454,7 @@ public final class ClinicPortalService {
         return found.get(0);
     }
 
-    /** Cancels an appointment only when it belongs to the authenticated patient. */
+    /** Hủy lịch hẹn chỉ khi lịch thuộc về bệnh nhân đang đăng nhập. */
     public AppointmentDto cancelMyAppointment(int patientId, String code, String reason) throws SQLException {
         Integer id = parseAppointmentCode(code);
         if (id == null) throw new ApiException(404, "NOT_FOUND", "Không tìm thấy mã lịch hẹn.");
@@ -476,6 +500,10 @@ public final class ClinicPortalService {
 
     // ==================== PATIENT AUTH ====================
 
+    /**
+     * Đăng ký tài khoản cổng bệnh nhân bằng số điện thoại.
+     * Tái sử dụng hồ sơ bệnh nhân cũ nếu đã có số điện thoại, hoặc tạo hồ sơ mới.
+     */
     public AuthResponse register(RegisterRequest req) throws SQLException {
         if (req == null) throw new ApiException(400, "VALIDATION_ERROR", "Thiếu thông tin đăng ký.");
         String fullName = requireText(req.fullName(), "Vui lòng nhập họ và tên.");
@@ -572,6 +600,7 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Kiểm tra số điện thoại và mật khẩu, sau đó phát token đăng nhập cho bệnh nhân. */
     public AuthResponse login(LoginRequest req) throws SQLException {
         if (req == null || req.phone() == null || req.phone().isBlank() || req.password() == null || req.password().isEmpty()) {
             throw new ApiException(400, "VALIDATION_ERROR", "Vui lòng nhập số điện thoại và mật khẩu.");
@@ -602,6 +631,7 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Lấy hồ sơ bệnh nhân theo mã định danh tài khoản đã xác thực. */
     public PatientProfileDto getProfile(int patientId) throws SQLException {
         String sql = """
                 SELECT id, maBenhNhanFormat, ho, ten, dienThoai, email, ngaySinh, gioiTinh
@@ -620,6 +650,7 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Cập nhật họ tên, email, ngày sinh và giới tính của hồ sơ bệnh nhân. */
     public PatientProfileDto updateProfile(int patientId, ProfileUpdateRequest req) throws SQLException {
         if (req == null) throw new ApiException(400, "VALIDATION_ERROR", "Thiếu thông tin hồ sơ.");
         String fullName = requireText(req.fullName(), "Vui lòng nhập họ và tên.");
@@ -649,6 +680,7 @@ public final class ClinicPortalService {
         return getProfile(patientId);
     }
 
+    /** Lấy danh sách lịch hẹn của bệnh nhân theo trang. */
     public PagedResult<AppointmentDto> getMyAppointmentsPaged(int patientId, int page, int pageSize) throws SQLException {
         int safePage = Math.max(1, page);
         int safeSize = Math.max(1, Math.min(100, pageSize));
@@ -683,10 +715,12 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Lấy tối đa 100 lịch hẹn gần đây của bệnh nhân. */
     public List<AppointmentDto> getMyAppointments(int patientId) throws SQLException {
         return getMyAppointmentsPaged(patientId, 1, 100).items();
     }
 
+    /** Lấy danh sách lượt khám của bệnh nhân theo trang. */
     public PagedResult<VisitSummaryDto> getMyVisitsPaged(int patientId, int page, int pageSize) throws SQLException {
         int safePage = Math.max(1, page);
         int safeSize = Math.max(1, Math.min(100, pageSize));
@@ -738,7 +772,10 @@ public final class ClinicPortalService {
         }
     }
 
-    /** Returns only this patient's visit. Clinical content is visible after the clinician locks the EMR. */
+    /**
+     * Lấy chi tiết một lượt khám thuộc bệnh nhân đang đăng nhập.
+     * Nội dung lâm sàng được hiển thị đầy đủ sau khi hồ sơ EMR được khóa/xác nhận.
+     */
     public VisitDetailDto getMyVisitDetail(int patientId, int visitId) throws SQLException {
         String sql = """
                 SELECT lk.id, CONCAT('LK-', lk.id) AS code,
@@ -858,9 +895,11 @@ public final class ClinicPortalService {
 
     @FunctionalInterface
     private interface SqlSetter {
+        /** Gắn các tham số vào câu truy vấn PreparedStatement. */
         void bind(PreparedStatement ps) throws SQLException;
     }
 
+    /** Đếm tổng số bản ghi theo câu truy vấn SQL và gắn tham số bằng SqlSetter. */
     private int countAppointments(Connection conn, String sql, SqlSetter setter) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             setter.bind(ps);
@@ -872,6 +911,7 @@ public final class ClinicPortalService {
 
     // ==================== HELPERS ====================
 
+    /** Tìm các bác sĩ đang hoạt động thuộc khoa và cơ sở, có thể lọc theo bác sĩ được chọn. */
     private List<Integer> findCandidateDoctors(Connection conn, int deptId, Integer requestedDoctorId) throws SQLException {
         List<Integer> ids = new ArrayList<>();
         String sql = """
@@ -897,6 +937,7 @@ public final class ClinicPortalService {
         return ids;
     }
 
+    /** Tải các khoảng thời gian đã được đặt của bác sĩ trong một ngày. */
     private Map<Integer, List<LocalDateTime[]>> loadBookedIntervals(Connection conn, List<Integer> doctorIds, LocalDate date) throws SQLException {
         Map<Integer, List<LocalDateTime[]>> map = new HashMap<>();
         String placeholders = String.join(",", Collections.nCopies(doctorIds.size(), "?"));
@@ -923,6 +964,7 @@ public final class ClinicPortalService {
         return map;
     }
 
+    /** Kiểm tra khoảng thời gian cần đặt có trùng với lịch hẹn đã tồn tại hay không. */
     private boolean isDoctorFree(List<LocalDateTime[]> intervals, LocalDateTime start, LocalDateTime end) {
         for (LocalDateTime[] iv : intervals) {
             if (iv[0].isBefore(end) && iv[1].isAfter(start)) return false;
@@ -1014,6 +1056,7 @@ public final class ClinicPortalService {
         return result;
     }
 
+    /** Tìm bác sĩ đã có ít nhất một ca trực trong tương lai để phân biệt với cấu hình fallback. */
     private Set<Integer> loadDoctorsWithAnyUpcomingRoster(Connection conn, List<Integer> doctorIds, LocalDate from) {
         Set<Integer> rostered = new HashSet<>();
         String placeholders = String.join(",", Collections.nCopies(doctorIds.size(), "?"));
@@ -1032,6 +1075,7 @@ public final class ClinicPortalService {
         return rostered;
     }
 
+    /** Tìm bác sĩ đang nằm trong đơn nghỉ phép đã duyệt trong ngày được yêu cầu. */
     private Set<Integer> loadDoctorsOnLeave(Connection conn, List<Integer> doctorIds, LocalDate date) {
         Set<Integer> onLeave = new HashSet<>();
         String placeholders = String.join(",", Collections.nCopies(doctorIds.size(), "?"));
@@ -1051,6 +1095,7 @@ public final class ClinicPortalService {
         return onLeave;
     }
 
+    /** Kiểm tra khung giờ có nằm hoàn toàn trong ít nhất một ca trực hay không. */
     private static boolean isWithinAnyWindow(List<LocalTime[]> windows, LocalTime start, LocalTime end) {
         for (LocalTime[] w : windows) {
             if (!start.isBefore(w[0]) && !end.isAfter(w[1])) return true;
@@ -1058,6 +1103,7 @@ public final class ClinicPortalService {
         return false;
     }
 
+    /** Đếm lịch trùng bằng khóa cập nhật để ngăn đặt cùng một khung giờ đồng thời. */
     private int countOverlapLocked(Connection conn, int doctorId, LocalDateTime start, LocalDateTime end) throws SQLException {
         String sql = """
                 SELECT COUNT(*)
@@ -1075,6 +1121,10 @@ public final class ClinicPortalService {
         }
     }
 
+    /**
+     * Giải quyết hồ sơ bệnh nhân: dùng tài khoản đăng nhập nếu hợp lệ,
+     * hoặc tìm theo số điện thoại; tạo hồ sơ mới nếu chưa tồn tại.
+     */
     private int resolveOrCreatePatient(
             Connection conn,
             Integer authenticatedPatientId,
@@ -1120,6 +1170,7 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Liên kết hồ sơ bệnh nhân với cơ sở hiện tại nếu liên kết chưa tồn tại. */
     private void ensurePatientFacilityLink(Connection conn, int patientId) throws SQLException {
         try (PreparedStatement check = conn.prepareStatement(
                 "SELECT 1 FROM dbo.BenhNhanCoSo WHERE maBenhNhan = ? AND maCoSo = ? AND isDeleted = 0")) {
@@ -1137,6 +1188,7 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Chuyển các dòng lịch hẹn SQL thành đối tượng DTO trả về API. */
     private List<AppointmentDto> mapAppointments(PreparedStatement ps) throws SQLException {
         List<AppointmentDto> result = new ArrayList<>();
         try (ResultSet rs = ps.executeQuery()) {
@@ -1176,6 +1228,7 @@ public final class ClinicPortalService {
         return result;
     }
 
+    /** Chuyển một dòng dữ liệu hồ sơ bệnh nhân SQL thành DTO. */
     private PatientProfileDto mapProfile(ResultSet rs) throws SQLException {
         String ho = rs.getString("ho");
         String ten = rs.getString("ten");
@@ -1192,10 +1245,12 @@ public final class ClinicPortalService {
         );
     }
 
+    /** Định dạng mã lịch hẹn hiển thị cho người dùng, ví dụ LH-000123. */
     private static String formatAppointmentCode(int id) {
         return String.format("LH-%06d", id);
     }
 
+    /** Phân tích mã LH-xxxx hoặc chuỗi số thành mã số lịch hẹn. */
     private static Integer parseAppointmentCode(String code) {
         if (code == null || code.isBlank()) return null;
         String cleaned = code.trim().toUpperCase(Locale.ROOT);
@@ -1208,6 +1263,7 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Quy đổi trạng thái lưu trong database sang trạng thái dùng cho cổng bệnh nhân. */
     private static String mapStatus(String dbStatus) {
         if (dbStatus == null) return "PENDING";
         return switch (dbStatus.trim().toUpperCase(Locale.ROOT)) {
@@ -1217,6 +1273,7 @@ public final class ClinicPortalService {
         };
     }
 
+    /** Chuẩn hóa giá trị giới tính từ API sang mã giới tính lưu trong database. */
     private static String toDbGender(String gender) {
         if (gender == null) return "M";
         String g = gender.trim().toLowerCase(Locale.ROOT);
@@ -1225,6 +1282,7 @@ public final class ClinicPortalService {
         return "M";
     }
 
+    /** Quy đổi mã giới tính trong database sang nhãn hiển thị tiếng Việt. */
     private static String fromDbGender(String dbGender) {
         if (dbGender == null) return "Nam";
         return switch (dbGender.trim().toUpperCase(Locale.ROOT)) {
@@ -1234,6 +1292,7 @@ public final class ClinicPortalService {
         };
     }
 
+    /** Tách họ và tên: phần trước dấu cách cuối là họ, phần còn lại là tên. */
     private static String[] splitName(String fullName) {
         String trimmed = fullName.trim().replaceAll("\\s+", " ");
         int idx = trimmed.lastIndexOf(' ');
@@ -1241,12 +1300,14 @@ public final class ClinicPortalService {
         return new String[]{trimmed.substring(0, idx).trim(), trimmed.substring(idx + 1).trim()};
     }
 
+    /** Tạo mã hồ sơ web ngẫu nhiên theo ngày và số ngẫu nhiên bảo mật. */
     private static String generatePatientCode() {
         String datePart = LocalDate.now(CLINIC_ZONE).format(DateTimeFormatter.BASIC_ISO_DATE);
         int rand = 1000 + new java.security.SecureRandom().nextInt(9000);
         return "BN-W" + datePart + "-" + rand;
     }
 
+    /** Kiểm tra và chuyển chuỗi sang số nguyên dương; trả lỗi validation khi không hợp lệ. */
     private static int parsePositiveInt(String val, String err) {
         if (val == null || val.isBlank()) throw new ApiException(400, "VALIDATION_ERROR", err);
         try {
@@ -1258,6 +1319,7 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Kiểm tra và chuyển chuỗi sang LocalDate theo định dạng ISO yyyy-MM-dd. */
     private static LocalDate parseDate(String val, String err) {
         if (val == null || val.isBlank()) throw new ApiException(400, "VALIDATION_ERROR", err);
         try {
@@ -1267,6 +1329,7 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Kiểm tra và chuyển chuỗi sang LocalTime theo định dạng ISO HH:mm hoặc HH:mm:ss. */
     private static LocalTime parseTime(String val, String err) {
         if (val == null || val.isBlank()) throw new ApiException(400, "VALIDATION_ERROR", err);
         try {
@@ -1276,11 +1339,13 @@ public final class ClinicPortalService {
         }
     }
 
+    /** Kiểm tra chuỗi bắt buộc và loại bỏ khoảng trắng hai đầu. */
     private static String requireText(String val, String err) {
         if (val == null || val.isBlank()) throw new ApiException(400, "VALIDATION_ERROR", err);
         return val.trim();
     }
 
+    /** Chuẩn hóa số điện thoại và kiểm tra theo định dạng số di động Việt Nam. */
     private static String normalizePhone(String val) {
         String clean = val == null ? "" : val.replaceAll("[\\s.\\-]", "");
         if (!VN_PHONE.matcher(clean).matches()) {

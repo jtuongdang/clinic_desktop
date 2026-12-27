@@ -2,6 +2,7 @@ package vn.clinicmanagement.desktop.modules.home;
 
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
+import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -68,6 +69,9 @@ public class TrangChuChaoMungManHinh extends CoSoManHinhDesktop {
     public void refreshData() {}
 
     private static class MedicalHeroPanel extends JPanel {
+        private BufferedImage anhTheoKichThuoc;
+        private boolean dangCoAnh;
+
         public MedicalHeroPanel() {
             setBackground(Color.WHITE);
         }
@@ -85,14 +89,44 @@ public class TrangChuChaoMungManHinh extends CoSoManHinhDesktop {
             int h = getHeight();
 
             if (hinhAnhChinh != null) {
-                // Vẽ ảnh chất lượng cao phủ kín khung nhìn
-                g2.drawImage(hinhAnhChinh, 0, 0, w, h, null);
+                int width = (int) Math.ceil(w * g2.getTransform().getScaleX());
+                int height = (int) Math.ceil(h * g2.getTransform().getScaleY());
+                if (anhTheoKichThuoc != null && anhTheoKichThuoc.getWidth() == width
+                        && anhTheoKichThuoc.getHeight() == height) {
+                    g2.drawImage(anhTheoKichThuoc, 0, 0, w, h, null);
+                } else {
+                    // Hiển thị ngay trong lúc co ảnh chất lượng cao trên luồng nền.
+                    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                    g2.drawImage(hinhAnhChinh, 0, 0, w, h, null);
+                    if (!dangCoAnh && width > 0 && height > 0 && !isPaintingForPrint()) {
+                        dangCoAnh = true;
+                        DocDuLieuNen.load(() -> scaleImage(width, height), image -> {
+                            anhTheoKichThuoc = image;
+                            dangCoAnh = false;
+                            repaint();
+                        }, error -> dangCoAnh = false);
+                    }
+                }
             } else {
                 // Fallback nếu không có file ảnh: vẽ vector
                 drawVectorFallback(g2, w, h);
             }
 
             g2.dispose();
+        }
+
+        private static BufferedImage scaleImage(int width, int height) {
+            var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+            var graphics = image.createGraphics();
+            try {
+                graphics.setColor(Color.WHITE);
+                graphics.fillRect(0, 0, width, height);
+                graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                graphics.drawImage(hinhAnhChinh, 0, 0, width, height, null);
+            } finally {
+                graphics.dispose();
+            }
+            return image;
         }
 
         // Vẽ vector phương án dự phòng

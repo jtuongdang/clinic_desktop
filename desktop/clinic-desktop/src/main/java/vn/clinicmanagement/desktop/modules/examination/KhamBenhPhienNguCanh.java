@@ -1,6 +1,9 @@
 package vn.clinicmanagement.desktop.modules.examination;
 
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
+import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
 import java.util.UUID;
 import vn.clinicmanagement.application.authorization.interfaces.ITraCuuPhienHoatDong.ActiveSession;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
@@ -13,6 +16,16 @@ public final class KhamBenhPhienNguCanh {
     // Tìm đang hoạt động phiên làm việc
     public static Optional<ActiveSession> findActiveSession(UUID sessionId) {
         return PhienVongDoiDichVu.findCurrentActiveSession(sessionId);
+    }
+
+    /** Chỉ đổ danh mục vào biểu mẫu của phiên đã yêu cầu. */
+    public static <T> void loadCatalog(Callable<T> read, Consumer<T> apply) {
+        var auth = current();
+        if (auth == null) return;
+        DocDuLieuNen.load(read, items -> {
+            if (auth.equals(current())) apply.accept(items);
+        }, error -> java.util.logging.Logger.getLogger(KhamBenhPhienNguCanh.class.getName())
+                .warning("Không tải được danh mục chỉ định."));
     }
 
     // Lấy thông tin hiện tại

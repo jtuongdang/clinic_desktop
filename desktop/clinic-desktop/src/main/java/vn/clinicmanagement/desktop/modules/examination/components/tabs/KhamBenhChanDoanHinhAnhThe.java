@@ -20,6 +20,7 @@ import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
+import java.util.function.Consumer;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
@@ -32,7 +33,6 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -102,6 +102,7 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
     private JPanel pnlAnhThuNho;
     private JLabel lblAnhDem;
     private SwingWorker<?, ?> taiChiTietKetQuaWorker;
+    private SwingWorker<?, ?> taiAnhThuNho;
 
     public KhamBenhChanDoanHinhAnhThe(KhamBenhCompositionRoot.Services services) {
         this(services, false, null);
@@ -116,6 +117,12 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
         this.chanDoanHinhAnh = imaging;
         this.moChiDinh = openOrder;
         initUI();
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0
+                    && isShowing() && taiChiTietKetQuaWorker == null && dangChonChiDinhId > 0) {
+                loadResultAndImagesForOrder(dangChonChiDinhId, dangChonTenDichVu);
+            }
+        });
     }
 
     // Chỉ định nhãn
@@ -373,6 +380,10 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
     }
 
     private void clearResultAndImagesPanel() {
+        if (taiChiTietKetQuaWorker != null) taiChiTietKetQuaWorker.cancel(true);
+        taiChiTietKetQuaWorker = null;
+        if (taiAnhThuNho != null) taiAnhThuNho.cancel(true);
+        taiAnhThuNho = null;
         dangChonChiDinhId = 0;
         dangChonTenDichVu = "";
         if (lblKetQuaTieuDe != null) lblKetQuaTieuDe.setText("Kết quả & Kết luận CĐHA");
@@ -389,9 +400,12 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
 
     private void loadResultAndImagesForOrder(int orderId, String serviceName) {
         if (!chanDoanHinhAnh || orderId <= 0) return;
+        clearResultAndImagesPanel();
         dangChonChiDinhId = orderId;
         dangChonTenDichVu = serviceName == null ? "" : serviceName;
-        if (taiChiTietKetQuaWorker != null) taiChiTietKetQuaWorker.cancel(true);
+        if (!isShowing() || daTaiCho == null || !daTaiCho.equals(KhamBenhPhienNguCanh.current())) return;
+        var auth = daTaiCho;
+        int visitId = hienTaiMaLuotKham;
 
         record OrderDetailData(String moTa, String ketLuan, String urls, String bacSi, String thoiGianTra, String trangThai) {}
 
@@ -402,10 +416,11 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
                         + "ISNULL(cd.danhSachHinhAnhUrl, '') AS urls, ISNULL(cd.trangThai, '') AS trangThai, "
                         + "cd.thoiGianTraKetQua, LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N'')))) AS tenBS "
                         + "FROM dbo.ChiDinhDichVu cd LEFT JOIN dbo.NhanVien nv ON nv.id = cd.bacSiThucHien "
-                        + "WHERE cd.id = ? AND cd.isDeleted = 0";
+                        + "WHERE cd.id = ? AND cd.maLuotKham = ? AND cd.isDeleted = 0";
                 try (Connection conn = SqlConnection.getConnection();
                      PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.setInt(1, orderId);
+                    ps.setInt(2, visitId);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (rs.next()) {
                             var ts = rs.getTimestamp("thoiGianTraKetQua");
@@ -421,7 +436,8 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
 
             @Override
             protected void done() {
-                if (isCancelled() || dangChonChiDinhId != orderId) return;
+                if (isCancelled() || taiChiTietKetQuaWorker != this || dangChonChiDinhId != orderId
+                        || visitId != hienTaiMaLuotKham || !auth.equals(KhamBenhPhienNguCanh.current())) return;
                 try {
                     OrderDetailData d = get();
                     lblKetQuaTieuDe.setText("Kết quả: " + dangChonTenDichVu);
@@ -432,14 +448,22 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
                     txtKetQuaMoTa.setText(d.moTa() != null && !d.moTa().isBlank() ? d.moTa() : "(Chưa có mô tả kết quả từ phòng CĐHA)");
                     txtKetQuaMoTa.setCaretPosition(0);
                     lblKetQuaKetLuan.setText(d.ketLuan() != null && !d.ketLuan().isBlank() ? d.ketLuan() : "Chưa có kết luận");
-                    renderInlineThumbnails(d.urls());
+                    renderInlineThumbnails(d.urls(), auth);
                 } catch (Exception ignored) {}
             }
         };
         taiChiTietKetQuaWorker.execute();
     }
 
-    private void renderInlineThumbnails(String urls) {
+    private static ImageIcon readThumbnail(File file) throws java.io.IOException {
+        var image = ImageIO.read(file);
+        if (image == null) return null;
+        double ratio = Math.min(1, Math.min(132.0 / image.getWidth(), 98.0 / image.getHeight()));
+        return new ImageIcon(image.getScaledInstance(Math.max(1, (int) (image.getWidth() * ratio)),
+                Math.max(1, (int) (image.getHeight() * ratio)), Image.SCALE_SMOOTH));
+    }
+
+    private void renderInlineThumbnails(String urls, PhanQuyenNguCanh auth) {
         if (pnlAnhThuNho == null) return;
         pnlAnhThuNho.removeAll();
         List<String> paths = (urls == null || urls.isBlank()) ? List.of()
@@ -452,12 +476,9 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
             empty.setForeground(new Color(71, 85, 105));
             pnlAnhThuNho.add(empty);
         } else {
+            var pictures = new ArrayList<JLabel>();
             for (int i = 0; i < paths.size(); i++) {
-                String p = paths.get(i);
-                File f = new File(p);
-                if (!f.exists()) f = Path.of(System.getProperty("user.dir"), p).toFile();
-                final File finalFile = f;
-
+                File finalFile = new File(paths.get(i));
                 JPanel thumb = new JPanel(new BorderLayout(0, 2));
                 thumb.setBackground(Color.WHITE);
                 thumb.setBorder(new CompoundBorder(new LineBorder(new Color(170, 185, 205), 1), new EmptyBorder(4, 4, 4, 4)));
@@ -466,24 +487,8 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
 
                 JLabel pic = new JLabel("", SwingConstants.CENTER);
                 pic.setPreferredSize(new Dimension(132, 98));
-                if (finalFile.exists()) {
-                    try {
-                        BufferedImage img = ImageIO.read(finalFile);
-                        if (img != null) {
-                            double ratio = Math.min(132.0 / img.getWidth(), 98.0 / img.getHeight());
-                            ratio = Math.min(ratio, 1.0);
-                            Image scaled = img.getScaledInstance(Math.max(1, (int) (img.getWidth() * ratio)),
-                                    Math.max(1, (int) (img.getHeight() * ratio)), Image.SCALE_SMOOTH);
-                            pic.setIcon(new ImageIcon(scaled));
-                        } else {
-                            pic.setText("Lỗi ảnh");
-                        }
-                    } catch (Exception ex) {
-                        pic.setText("Lỗi ảnh");
-                    }
-                } else {
-                    pic.setText("Thiếu file");
-                }
+                pic.setText("Đang tải…");
+                pictures.add(pic);
 
                 JLabel cap = new JLabel("Ảnh " + (i + 1), SwingConstants.CENTER);
                 cap.setFont(UngDungPhongChu.NHO);
@@ -499,6 +504,32 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
                 });
                 pnlAnhThuNho.add(thumb);
             }
+            // Giải mã tuần tự để không giữ nhiều ảnh gốc kích thước lớn cùng lúc.
+            record Preview(int index, ImageIcon icon, String message) {}
+            taiAnhThuNho = new SwingWorker<Void, Preview>() {
+                @Override protected Void doInBackground() {
+                    for (int i = 0; i < paths.size() && !isCancelled(); i++) {
+                        File file = new File(paths.get(i));
+                        try {
+                            var icon = readThumbnail(file);
+                            publish(new Preview(i, icon, icon == null ? "Lỗi ảnh" : ""));
+                        } catch (java.io.IOException ex) {
+                            publish(new Preview(i, null, file.exists() ? "Lỗi ảnh" : "Thiếu file"));
+                        }
+                    }
+                    return null;
+                }
+
+                @Override protected void process(List<Preview> previews) {
+                    if (this != taiAnhThuNho || isCancelled() || !auth.equals(KhamBenhPhienNguCanh.current())) return;
+                    for (var preview : previews) {
+                        var pic = pictures.get(preview.index());
+                        pic.setText(preview.message());
+                        pic.setIcon(preview.icon());
+                    }
+                }
+            };
+            taiAnhThuNho.execute();
         }
         pnlAnhThuNho.revalidate();
         pnlAnhThuNho.repaint();
@@ -600,6 +631,10 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
 
     // Tải các dịch vụ cho lượt khám
     public void loadKhamBenhChanDoanHinhAnhTheoLuotKham(int visitId) {
+        loadOrders(visitId, null);
+    }
+
+    public void loadOrders(int visitId, Consumer<List<DichVuYeuCauDTO>> labOrders) {
         if (taiTacVuNen != null) taiTacVuNen.cancel(true);
         taiTacVuNen = null;
         hienTaiMaLuotKham = visitId;
@@ -622,8 +657,7 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
                 if (ketQua == null || ketQua.isFailure()) {
                     throw new IllegalStateException("Không tải được chỉ định.");
                 }
-                var tatCaCacChiDinh = ketQua.valueOrThrow();
-                return chanDoanHinhAnh ? locKhamBenhChanDoanHinhAnhTheoTuKhoa(tatCaCacChiDinh) : locKhamBenhChanDoanHinhAnhTheoChuyenKhoa(tatCaCacChiDinh);
+                return ketQua.valueOrThrow();
             }
 
             @Override protected void done() {
@@ -631,9 +665,11 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
                 taiTacVuNen = null;
                 if (!auth.equals(KhamBenhPhienNguCanh.current())) return;
                 try {
-                    var cacChiDinh = get();
+                    var orders = get();
+                    if (labOrders != null) labOrders.accept(orders);
                     daTaiCho = auth;
-                    applyLoadedOrders(cacChiDinh);
+                    applyLoadedOrders(chanDoanHinhAnh ? locKhamBenhChanDoanHinhAnhTheoTuKhoa(orders)
+                            : locKhamBenhChanDoanHinhAnhTheoChuyenKhoa(orders));
                     if (btnKhamBenhChanDoanHinhAnhTaoPhieu != null) btnKhamBenhChanDoanHinhAnhTaoPhieu.setEnabled(true);
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -756,7 +792,6 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
             if (tblKhamBenhChanDoanHinhAnh.getRowCount() > 1) {
                 tblKhamBenhChanDoanHinhAnh.setRowSelectionInterval(1, 1);
             }
-            loadResultAndImagesForOrder(groupOrders.get(0).idChiDinh(), groupOrders.get(0).tenDichVu());
         }
     }
 

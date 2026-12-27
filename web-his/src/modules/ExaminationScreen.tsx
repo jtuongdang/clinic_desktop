@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Lock, Play, Plus, Printer, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
+import { BedDouble, CheckCircle2, Lock, Play, Plus, Printer, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
 import { apiRequest, withAuthToken } from '../lib/api';
 import type { HisSession } from '../types/auth';
 import { ExamPrintTemplates, type ExamPrintDocType } from '../components/ExamPrintTemplates';
+import { InpatientBedModal } from '../components/InpatientBedModal';
 import { QueueContextMenu, type ContextQueuePatient } from '../components/QueueContextMenu';
 import { SwingPager } from '../components/SwingPager';
 import { QueueStatusBadge, QueueSttCell } from '../components/QueueStatusCell';
@@ -124,6 +125,7 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
   const [draftRx, setDraftRx] = useState<{ med: MedOpt; route: string; sang: number; trua: number; chieu: number; toi: number; soNgay: number; qty: number; huongDan: string }[]>([]);
   const [printDoc, setPrintDoc] = useState<ExamPrintDocType | null>(null);
   const [printRxIdx, setPrintRxIdx] = useState<number>(0);
+  const [bedModalOpen, setBedModalOpen] = useState(false);
   const [printMenuOpen, setPrintMenuOpen] = useState(false);
   const printMenuRef = useRef<HTMLDivElement | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; patient: ContextQueuePatient } | null>(null);
@@ -367,6 +369,10 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
         </button>
         <button type="button" className="sw-ribbon-btn" disabled={!detail || detail.visit.trangThai === 'HOAN_THANH' || busy} onClick={completeVisit}>
           <CheckCircle2 size={20} color="#15803d" /><span>Hoàn Tất</span>
+        </button>
+        <div className="sw-ribbon-sep" />
+        <button type="button" className="sw-ribbon-btn" onClick={() => setBedModalOpen(true)}>
+          <BedDouble size={20} color="#0369a1" /><span>Phân Giường</span>
         </button>
         <div className="sw-ribbon-dropdown" ref={printMenuRef}>
           <button
@@ -1027,6 +1033,14 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
         }}
         onNotice={(n) => setNotice(n)}
       />
+
+      {bedModalOpen && (
+        <InpatientBedModal
+          initialVisitId={detail?.visit.id ?? null}
+          onClose={() => setBedModalOpen(false)}
+          onNotice={(n) => setNotice(n)}
+        />
+      )}
 
       {printDoc && detail && (
         <ExamPrintTemplates

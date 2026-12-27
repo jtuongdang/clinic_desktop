@@ -113,6 +113,7 @@ class KhamBenhMoLuotKhamTest {
             assertEquals(0, cacMucGia.getRowCount());
             assertEquals("Chưa xác thực", xacMinhTrangThai.getText());
             assertTrue(ghiChuXacMinh.getText().isEmpty());
+            daXem.set(null);
             bangDieuKhien.openKhamBenhLuotKham(42, ngay, MucLuotKham.XU_TRI);
         });
         awaitEdt(() -> bangDieuKhien.getClinicalTabs().getSelectedComponent() == bangDieuKhien.getTreatmentResolutionTabPanel());
@@ -160,6 +161,7 @@ class KhamBenhMoLuotKhamTest {
         awaitEdt(taoChanDoanHinhAnh::isEnabled);
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(41, bangDieuKhien.getTreatmentResolutionTabPanel().getCurrentVisitId());
+            assertNull(daXem.get(), "Chỉ tải công khám khi thẻ được chọn");
             var cacThe = bangDieuKhien.getClinicalTabs();
             int chiSoChanDoanHinhAnh = cacThe.indexOfTab("CĐHA(0)");
             assertTrue(cacThe.isEnabledAt(chiSoChanDoanHinhAnh));

@@ -1,5 +1,8 @@
 package vn.clinicmanagement.infrastructure.persistence.ketnoi;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+
 import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -20,7 +23,7 @@ import java.util.Properties;
  * 4. Chạy trực tiếp hàm main() trong file này để kiểm tra kết nối ngay lập tức!
  */
 public class SqlConnection {
-    private static String TUY_CHINH_KET_NOI_CHUOI = "";
+    private static volatile HikariDataSource desktopPool;
     private static final CoSoDuLieuCauHinh CAU_HINH =
             new CoSoDuLieuCauHinh(SqlConnection::loadProperties, SqlConnection::loadEnvironment);
 
@@ -78,16 +81,42 @@ public class SqlConnection {
      * Gán chuỗi kết nối động qua mã nguồn
      * @param connectionString Chuỗi JDBC URL đầy đủ (đã bao gồm user & password)
      */
-    public static void setConnectionString(String connectionString) {
-        TUY_CHINH_KET_NOI_CHUOI = connectionString != null ? connectionString.trim() : "";
-        CAU_HINH.setConnectionString(TUY_CHINH_KET_NOI_CHUOI);
+    public static synchronized void setConnectionString(String connectionString) {
+        CAU_HINH.setConnectionString(connectionString);
+        closeDesktopPool();
     }
 
     /**
      * Gán thông tin kết nối tách rời
      */
-    public static void configure(String url, String username, String password) {
+    public static synchronized void configure(String url, String username, String password) {
         CAU_HINH.configure(url, username, password);
+        closeDesktopPool();
+    }
+
+    /** Chỉ khởi động sau khi desktop đã chạy xong migration. */
+    public static synchronized void enableDesktopPool() {
+        if (desktopPool != null) return;
+        var target = CAU_HINH.getConfiguration().connectionTarget();
+        if (target.mode() == CoSoDuLieuCauHinh.ConnectionMode.UNCONFIGURED) return;
+        autoRegisterDriver(target.value());
+        var config = new HikariConfig();
+        config.setPoolName("clinic-desktop");
+        config.setJdbcUrl(target.value());
+        if (target.mode() == CoSoDuLieuCauHinh.ConnectionMode.URL_WITH_CREDENTIALS) {
+            config.setUsername(target.username());
+            config.setPassword(target.password());
+        }
+        config.setMinimumIdle(1);
+        config.setMaximumPoolSize(12);
+        config.setInitializationFailTimeout(-1);
+        desktopPool = new HikariDataSource(config);
+    }
+
+    public static synchronized void closeDesktopPool() {
+        var pool = desktopPool;
+        desktopPool = null;
+        if (pool != null) pool.close();
     }
 
     /**
@@ -96,7 +125,8 @@ public class SqlConnection {
      * @throws SQLException nếu kết nối thất bại
      */
     public static Connection getConnection() throws SQLException {
-        CAU_HINH.setConnectionString(TUY_CHINH_KET_NOI_CHUOI);
+        var pool = desktopPool;
+        if (pool != null) return pool.getConnection();
         CoSoDuLieuCauHinh.ConnectionTarget dich =
                 CAU_HINH.getConfiguration().connectionTarget();
         if (dich.mode() == CoSoDuLieuCauHinh.ConnectionMode.UNCONFIGURED) {

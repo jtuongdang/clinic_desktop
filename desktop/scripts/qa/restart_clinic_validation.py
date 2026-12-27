@@ -55,7 +55,7 @@ def main():
     env['API_JWT_SECRET']=secret;env['CLINIC_HIS_JWT_SECRET']=secret
     commands={'api':['/bin/bash',str(WORKSPACE/'run-api.sh')],
               'web':['/bin/bash',str(WORKSPACE/'run-web-admin.sh')],
-              'desktop':['/bin/bash',str(ROOT/'run-app.sh')]}
+              'desktop':['/bin/bash',str(WORKSPACE/'run-desktop.sh')]}
     started={}
     for name,command in commands.items():
         log=report/f'{name}-runtime.log'

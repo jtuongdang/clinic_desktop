@@ -87,7 +87,9 @@ class BangDieuKhienDieuHuongChinhSachTest {
             workspace.openKhongGianLamViecManHinhTheoMaDieuHuong(trangChu);
             assertEquals(1, giua.getComponentCount());
             assertEquals(1, cacThe2.getComponentCount());
+            workspace.openOrActivate("billing", () -> fail("Không tạo màn hình ngoài phạm vi"));
             vongDoi.clear();
+            workspace.openOrActivate("reception", () -> fail("Phiên đã đóng"));
             workspace.openKhongGianLamViecManHinhTheoMaDieuHuong(new TrangChuChaoMungManHinh());
             workspace.activateView("HOME");
             assertEquals(1, giua.getComponentCount());
@@ -96,6 +98,36 @@ class BangDieuKhienDieuHuongChinhSachTest {
             assertEquals(0, cacThe2.getComponentCount());
             workspace.openKhongGianLamViecManHinhTheoMaDieuHuong(trangChu);
             assertEquals(0, giua.getComponentCount());
+        });
+    }
+
+    @Test void reuseOpenViewsAndRecreateOnlyAfterClose() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            class View extends CoSoManHinhDesktop {
+                int refreshes;
+                View(String key) { super(key, key, ""); }
+                @Override public void refreshData() { refreshes++; }
+            }
+            var cards = new CardLayout();
+            var content = new JPanel(cards);
+            var workspace = new KhongGianLamViecQuanLy(content, cards, new JPanel());
+            var registration = new View("reception");
+            var patients = new View("reception-patients");
+            workspace.openOrActivate("reception", () -> registration);
+            workspace.openOrActivate("reception-patients", () -> patients);
+            for (int i = 0; i < 10; i++) {
+                workspace.openOrActivate("reception", () -> fail("Đã mở đăng ký"));
+                workspace.openOrActivate("reception-patients", () -> fail("Đã mở danh sách"));
+                workspace.activateView("reception-patients");
+            }
+            assertSame(patients, workspace.getActiveView());
+            assertEquals(11, patients.refreshes);
+            assertEquals(2, content.getComponentCount());
+            workspace.closeView("reception-patients");
+            assertSame(registration, workspace.getActiveView());
+            workspace.openOrActivate("reception-patients", () -> new View("reception-patients"));
+            assertNotSame(patients, workspace.getActiveView());
+            assertEquals(2, content.getComponentCount());
         });
     }
 

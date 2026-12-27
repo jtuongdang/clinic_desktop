@@ -99,6 +99,7 @@ public class ThanhBangNut extends JButton {
     // Gán đang chọn
     @Override
     public void setSelected(boolean b) {
+        if (laDaChonThanhVien == b) return;
         this.laDaChonThanhVien = b;
         repaint();
     }

@@ -76,6 +76,7 @@ public class DuoiThe extends JPanel {
 
     // Gán đang chọn
     public void setSelected(boolean b) {
+        if (laDaChonThanhVien == b) return;
         this.laDaChonThanhVien = b;
         updateStyles();
         repaint();

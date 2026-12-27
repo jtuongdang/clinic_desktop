@@ -159,6 +159,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     private final Runnable batDongHamGoiLai;
     private final KhamBenhCompositionRoot.Services cacDichVuThanhVien;
     private int hienTaiMaLuotKham = 0;
+    private long lanTaiChiDinh;
     private int hienTaiMaBacSi = 0;
     private int hienTaiMaCoSo = 0;
     private boolean hienTaiBenhNhanCoBhyt = false;
@@ -232,6 +233,17 @@ public class ChiDinhDichVuBieuMau extends JPanel {
         initPanel(loadFromDb);
     }
 
+    public static ChiDinhDichVuBieuMau createForWorkspace(Runnable onClose, KhamBenhCompositionRoot.Services services) {
+        var form = new ChiDinhDichVuBieuMau(onClose, services, false);
+        KhamBenhPhienNguCanh.loadCatalog(form::readServices, items -> {
+            form.loadCatalogItems(items);
+            if (!form.daChiDinhLuotKhamCacDichVu.isEmpty()) {
+                form.applyOrderedVisitServices(List.copyOf(form.daChiDinhLuotKhamCacDichVu));
+            }
+        });
+        return form;
+    }
+
     public ChiDinhDichVuBieuMau(Window ownerWindow) {
         this(ownerWindow, resolveDefaultServices());
     }
@@ -258,15 +270,21 @@ public class ChiDinhDichVuBieuMau extends JPanel {
 
     // Gán lượt khám ngữ cảnh
     public void setVisitContext(int visitId, int doctorId, int facilityId) {
+        setVisitContext(visitId, doctorId, facilityId, true);
+    }
+
+    public void setVisitContext(int visitId, int doctorId, int facilityId, boolean loadOrders) {
         boolean luotKhamDaDoi = this.hienTaiMaLuotKham != visitId || this.hienTaiMaCoSo != facilityId;
         this.hienTaiMaLuotKham = visitId;
         this.hienTaiMaBacSi = doctorId;
         this.hienTaiMaCoSo = facilityId;
         if (luotKhamDaDoi) {
+            ++lanTaiChiDinh;
+            applyOrderedVisitServices(List.of());
             deleteKhamBenhChiDinhDichVuDaChon();
             resetPerformingRooms();
         }
-        refreshOrderedServicesForVisit();
+        if (loadOrders) refreshOrderedServicesForVisit();
     }
 
     // Đặt lại performing các phòng khám
@@ -379,7 +397,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     // Khởi tạo khung
     private void initPanel(boolean loadFromDb) {
         if (loadFromDb) {
-            initMasterServices();
+            loadCatalogItems(readServices());
         }
 
         setLayout(new BorderLayout());
@@ -732,6 +750,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
 
     /** Tải danh sách chỉ định cận lâm sàng đã lưu của lượt khám hiện tại để hiển thị trên tab Phiếu Chỉ Định. */
     public void refreshOrderedServicesForVisit() {
+        long generation = ++lanTaiChiDinh;
         if (daChiDinhMoHinhBang == null) {
             return;
         }
@@ -758,7 +777,8 @@ public class ChiDinhDichVuBieuMau extends JPanel {
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
-                if (maLuotKham != hienTaiMaLuotKham) {
+                if (generation != lanTaiChiDinh || maLuotKham != hienTaiMaLuotKham
+                        || !auth.equals(KhamBenhPhienNguCanh.current())) {
                     return;
                 }
                 try {
@@ -945,7 +965,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     }
 
     // Khởi tạo master các dịch vụ
-    private void initMasterServices() {
+    private List<ServiceItem> readServices() {
         List<ServiceItem> daTai = new ArrayList<>();
         try {
             for (var dong : UngDungHandlerFactory.getDanhMucDichVuHandler().getDanhMuc()) {
@@ -976,7 +996,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
         } catch (Exception ex) {
             // Danh mục rỗng và thao tác lưu sẽ báo lỗi nếu không kết nối được CSDL.
         }
-        loadCatalogItems(daTai);
+        return daTai;
     }
 
     /** Nạp trực tiếp danh sách dịch vụ vào cây nhóm & bảng (hỗ trợ cả JDBC và unit test). */
@@ -1941,7 +1961,7 @@ public class ChiDinhDichVuBieuMau extends JPanel {
     }
 
     // Định dạng tiền
-    private static String formatMoney(BigDecimal value) {
+    private static synchronized String formatMoney(BigDecimal value) {
         if (value == null) {
             return "0";
         }

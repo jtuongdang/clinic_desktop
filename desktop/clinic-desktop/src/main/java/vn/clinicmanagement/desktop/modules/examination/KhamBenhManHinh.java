@@ -83,6 +83,8 @@ import vn.clinicmanagement.domain.facility.PhongKham;
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 
+import vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
@@ -235,6 +237,7 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
     private final java.util.List<JComponent> lichSuGhiCacHanhDong = new ArrayList<>();
     private Component theDichVuChiDinhTraVe;
     private final AtomicLong hangDoiLamMoiTrinhTu = new AtomicLong();
+    private SwingWorker<List<AdminPatientItem>, Void> taiHangDoi;
     private final AtomicLong lichSuTaiTrinhTu = new AtomicLong();
     private final AtomicLong boLocTrinhDonTrinhTu = new AtomicLong();
     private final AtomicLong taiKhoaTuyChonTrinhTu = new AtomicLong();
@@ -548,36 +551,7 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         splKhamBenhChinhChia.setRightComponent(pnlKhamBenhChinhPhai);
         pnlKhamBenhChinhChinhKhamKhungHienThi.add(splKhamBenhChinhChia, BorderLayout.CENTER);
 
-        // 3. Các màn hình chỉ định lồng trong CardLayout
-        cmpKhamBenhChinhVatTuChiDinh = new ChiDinhVatTuYTeBieuMau(() -> {
-            theBoCucThanhVien.show(pnlKhamBenhChinhThe, "EXAM_MAIN");
-            refreshData(cmpKhamBenhChinhVatTuThe);
-            tabKhamBenhChinhLamSangThe.setSelectedComponent(cmpKhamBenhChinhVatTuThe);
-        }, cacDichVuThanhVien);
-        cmpKhamBenhChinhVatTuChiDinh.setOnSuppliesSavedCallback(supplies -> {
-            if (cmpKhamBenhChinhVatTuThe != null) {
-                cmpKhamBenhChinhVatTuThe.loadSuppliesForVisit(
-                        cmpKhamBenhChinhVatTuChiDinh.getPatient() != null ? cmpKhamBenhChinhVatTuChiDinh.getPatient().maLuotKhamThanhVien : 0);
-            }
-        });
-
-        cmpKhamBenhChinhDonThuocChiDinh = new ChiDinhThuocBieuMau(() -> {
-            theBoCucThanhVien.show(pnlKhamBenhChinhThe, "EXAM_MAIN");
-            refreshData(cmpKhamBenhChinhDonThuocThe);
-            tabKhamBenhChinhLamSangThe.setSelectedComponent(cmpKhamBenhChinhDonThuocThe);
-        }, cacDichVuThanhVien);
-
-        cmpKhamBenhChinhDichVuChiDinh = new ChiDinhDichVuBieuMau(() -> {
-            theBoCucThanhVien.show(pnlKhamBenhChinhThe, "EXAM_MAIN");
-            Component dich = theDichVuChiDinhTraVe == null ? cmpKhamBenhChinhXetNghiemChiDinhThe : theDichVuChiDinhTraVe;
-            refreshData(dich);
-            tabKhamBenhChinhLamSangThe.setSelectedComponent(dich);
-        }, cacDichVuThanhVien);
-
         pnlKhamBenhChinhThe.add(pnlKhamBenhChinhChinhKhamKhungHienThi, "EXAM_MAIN");
-        pnlKhamBenhChinhThe.add(cmpKhamBenhChinhVatTuChiDinh, "SUPPLIES_ORDER");
-        pnlKhamBenhChinhThe.add(cmpKhamBenhChinhDonThuocChiDinh, "PRESCRIPTION_ORDER");
-        pnlKhamBenhChinhThe.add(cmpKhamBenhChinhDichVuChiDinh, "SERVICE_ORDER");
 
         int phimTatChe = resolveShortcutMask(
                 GraphicsEnvironment.isHeadless(),
@@ -588,7 +562,7 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
             // Xử lý khi người dùng bấm nút
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                theBoCucThanhVien.show(pnlKhamBenhChinhThe, "PRESCRIPTION_ORDER");
+                xuLyKhamBenhTacVuThuoc("Chỉ Định Thuốc");
             }
         });
 
@@ -610,10 +584,27 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         pnlKhamBenhChinhTraiHanhDong.add(createToolbarButton("Dịch Vụ", "service", true));
         pnlKhamBenhChinhTraiHanhDong.add(createToolbarButton("Thuốc/VT", "medicine", true));
         pnlKhamBenhChinhTraiHanhDong.add(createToolbarButton("Thanh Toán", "payment", false));
-        if (cacDichVuThanhVien.treatmentIntake() != null && vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(KhamBenhPhienNguCanh.current(), "BENH_AN_DIEN_TU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM)) {
-            var btnKhamBenhChinhTiepNhanDieuTri = createToolbarButton("Tiếp nhận điều trị", "service", false);
-            btnKhamBenhChinhTiepNhanDieuTri.addActionListener(e -> openKhamBenhTiepNhanDieuTri());
-            pnlKhamBenhChinhTraiHanhDong.add(btnKhamBenhChinhTiepNhanDieuTri);
+        var auth = KhamBenhPhienNguCanh.current();
+        boolean coTiepNhan = cacDichVuThanhVien.treatmentIntake() != null;
+        boolean coPhanGiuong = resolveQueueActionsPort() != null;
+        if (auth != null && (coTiepNhan || coPhanGiuong)) {
+            DocDuLieuNen.load(() -> PhanQuyenDesktop.duocPhep(auth, "BENH_AN_DIEN_TU", HanhDongQuyen.XEM), allowed -> {
+                if (!allowed || !auth.equals(KhamBenhPhienNguCanh.current())) return;
+                if (coTiepNhan) {
+                    var tiepNhan = createToolbarButton("Tiếp nhận điều trị", "service", false);
+                    tiepNhan.addActionListener(e -> openKhamBenhTiepNhanDieuTri());
+                    pnlKhamBenhChinhTraiHanhDong.add(tiepNhan);
+                }
+                if (coPhanGiuong) {
+                    var phanGiuong = createToolbarButton("Phân giường", "service", false);
+                    phanGiuong.setName("examination.inpatientBed");
+                    phanGiuong.addActionListener(e -> openKhamBenhPhanGiuongNoiTru());
+                    pnlKhamBenhChinhTraiHanhDong.add(phanGiuong);
+                }
+                pnlKhamBenhChinhTraiHanhDong.revalidate();
+                pnlKhamBenhChinhTraiHanhDong.repaint();
+            }, error -> java.util.logging.Logger.getLogger(KhamBenhManHinh.class.getName())
+                    .warning("Không kiểm tra được quyền hiển thị nút điều trị."));
         }
         pnlKhamBenhChinhTrenCongCu.add(pnlKhamBenhChinhTraiHanhDong, BorderLayout.WEST);
 
@@ -675,6 +666,22 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         hopThoai.setVisible(true);
     }
 
+    private void openKhamBenhPhanGiuongNoiTru() {
+        var phamVi = KhamBenhPhienNguCanh.current();
+        if (!vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(phamVi, "BENH_AN_DIEN_TU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM)) return;
+        IKhamBenhThaoTacHangDoiRepository cong = resolveQueueActionsPort();
+        if (cong == null) {
+            JOptionPane.showMessageDialog(this, "Chức năng phân giường nội trú chưa sẵn sàng.", "Thông báo", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Integer initialVisitId = daHienThiBenhNhan != null && daHienThiBenhNhan.maLuotKhamThanhVien > 0
+                ? daHienThiBenhNhan.maLuotKhamThanhVien
+                : null;
+        var hopThoai = new vn.clinicmanagement.desktop.modules.examination.components.dialogs.PhanGiuongNoiTruHopThoai(
+                SwingUtilities.getWindowAncestor(this), cong, phamVi, initialVisitId);
+        hopThoai.setVisible(true);
+    }
+
     // Xác định phím tắt mask
     static int resolveShortcutMask(boolean headless, IntSupplier platformMaskSupplier) {
         if (headless) {
@@ -687,11 +694,66 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         }
     }
 
+    private void initSuppliesOrder() {
+        if (cmpKhamBenhChinhVatTuChiDinh != null) return;
+        cmpKhamBenhChinhVatTuChiDinh = ChiDinhVatTuYTeBieuMau.createForWorkspace(() -> {
+            theBoCucThanhVien.show(pnlKhamBenhChinhThe, "EXAM_MAIN");
+            refreshData(cmpKhamBenhChinhVatTuThe);
+            tabKhamBenhChinhLamSangThe.setSelectedComponent(cmpKhamBenhChinhVatTuThe);
+        }, cacDichVuThanhVien);
+        cmpKhamBenhChinhVatTuChiDinh.setOnSuppliesSavedCallback(supplies -> {
+            if (cmpKhamBenhChinhVatTuThe != null) {
+                cmpKhamBenhChinhVatTuThe.loadSuppliesForVisit(
+                        cmpKhamBenhChinhVatTuChiDinh.getPatient() != null ? cmpKhamBenhChinhVatTuChiDinh.getPatient().maLuotKhamThanhVien : 0);
+            }
+        });
+        pnlKhamBenhChinhThe.add(cmpKhamBenhChinhVatTuChiDinh, "SUPPLIES_ORDER");
+        var auth = KhamBenhPhienNguCanh.current();
+        if (daHienThiBenhNhan != null && auth != null) {
+            cmpKhamBenhChinhVatTuChiDinh.setVisitContext(daHienThiBenhNhan.maLuotKhamThanhVien, doctorId(auth), auth.idCoSo());
+            cmpKhamBenhChinhVatTuChiDinh.setPatient(daHienThiBenhNhan);
+        }
+    }
+
+    private void initPrescriptionOrder() {
+        if (cmpKhamBenhChinhDonThuocChiDinh != null) return;
+        cmpKhamBenhChinhDonThuocChiDinh = ChiDinhThuocBieuMau.createForWorkspace(() -> {
+            theBoCucThanhVien.show(pnlKhamBenhChinhThe, "EXAM_MAIN");
+            refreshData(cmpKhamBenhChinhDonThuocThe);
+            tabKhamBenhChinhLamSangThe.setSelectedComponent(cmpKhamBenhChinhDonThuocThe);
+        }, cacDichVuThanhVien);
+        pnlKhamBenhChinhThe.add(cmpKhamBenhChinhDonThuocChiDinh, "PRESCRIPTION_ORDER");
+        var auth = KhamBenhPhienNguCanh.current();
+        if (daHienThiBenhNhan != null && auth != null) {
+            cmpKhamBenhChinhDonThuocChiDinh.setVisitContext(daHienThiBenhNhan.maLuotKhamThanhVien, doctorId(auth), auth.idCoSo());
+            cmpKhamBenhChinhDonThuocChiDinh.setPatientContext(daHienThiBenhNhan);
+        }
+    }
+
+    private void initServiceOrder() {
+        if (cmpKhamBenhChinhDichVuChiDinh != null) return;
+        cmpKhamBenhChinhDichVuChiDinh = ChiDinhDichVuBieuMau.createForWorkspace(() -> {
+            theBoCucThanhVien.show(pnlKhamBenhChinhThe, "EXAM_MAIN");
+            Component dich = theDichVuChiDinhTraVe == null ? cmpKhamBenhChinhXetNghiemChiDinhThe : theDichVuChiDinhTraVe;
+            refreshData(dich);
+            tabKhamBenhChinhLamSangThe.setSelectedComponent(dich);
+        }, cacDichVuThanhVien);
+        pnlKhamBenhChinhThe.add(cmpKhamBenhChinhDichVuChiDinh, "SERVICE_ORDER");
+    }
+
+    private static int doctorId(PhanQuyenNguCanh auth) {
+        return auth != null && ("DOCTOR".equals(auth.maVaiTro()) || "ADMIN".equals(auth.maVaiTro()))
+                ? auth.idNhanVien() : 0;
+    }
+
     // Mở dịch vụ chỉ định
     private void openKhamBenhChiDinhDichVu(Component returnTab) {
         var nguCanh = KhamBenhPhienNguCanh.current();
         if (lichSuCheDo || daHienThiBenhNhan == null || nguCanh == null) return;
         theDichVuChiDinhTraVe = returnTab;
+        initServiceOrder();
+        cmpKhamBenhChinhDichVuChiDinh.setVisitContext(daHienThiBenhNhan.maLuotKhamThanhVien, doctorId(nguCanh), nguCanh.idCoSo());
+        cmpKhamBenhChinhDichVuChiDinh.setPatientContext(daHienThiBenhNhan);
         cmpKhamBenhChinhDichVuChiDinh.loadPerformingRooms(nguCanh);
         cmpKhamBenhChinhDichVuChiDinh.preferImagingCategory(returnTab == cmpKhamBenhChinhChanDoanHinhAnhChiDinhThe);
         theBoCucThanhVien.show(pnlKhamBenhChinhThe, "SERVICE_ORDER");
@@ -723,13 +785,13 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         List<AdminPatientItem> hienThi = cmpKhamBenhChinhHangDoiBen.getPatientList();
         for (int chiSo = 0; chiSo < hienThi.size(); chiSo++) {
             if (hienThi.get(chiSo).maLuotKhamThanhVien == request.visitId()) {
-                selectKhamBenhBenhNhanTheoViTri(chiSo);
                 tabKhamBenhChinhLamSangThe.setSelectedComponent(switch (request.section()) {
                     case KHAM_LAM_SANG -> cmpKhamBenhChinhLamSangKhamThe;
                     case CONG_KHAM -> cmpKhamBenhChinhTheTuVan;
                     case THUOC -> cmpKhamBenhChinhDonThuocThe;
                     case XU_TRI -> cmpKhamBenhChinhXuTriDieuTri;
                 });
+                selectKhamBenhBenhNhanTheoViTri(chiSo);
                 return;
             }
         }
@@ -764,12 +826,16 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         cmpKhamBenhChinhBenhNhanThe.clearHistory();
         cmpKhamBenhChinhBenhNhanThe.clearVerification();
 
-        cmpKhamBenhChinhDonThuocChiDinh.setPatientContext(null);
-        cmpKhamBenhChinhDonThuocChiDinh.setVisitContext(0, 0, 0);
+        if (cmpKhamBenhChinhDonThuocChiDinh != null) {
+            cmpKhamBenhChinhDonThuocChiDinh.setPatientContext(null);
+            cmpKhamBenhChinhDonThuocChiDinh.setVisitContext(0, 0, 0);
+        }
         cmpKhamBenhChinhDonThuocThe.setPatientContext(null);
         cmpKhamBenhChinhDonThuocThe.setVisitContext(0, 0);
-        cmpKhamBenhChinhDichVuChiDinh.setPatientContext(null);
-        cmpKhamBenhChinhDichVuChiDinh.setVisitContext(0, 0, 0);
+        if (cmpKhamBenhChinhDichVuChiDinh != null) {
+            cmpKhamBenhChinhDichVuChiDinh.setPatientContext(null);
+            cmpKhamBenhChinhDichVuChiDinh.setVisitContext(0, 0, 0);
+        }
         cmpKhamBenhChinhXetNghiemChiDinhThe.setPatientContext(null);
         cmpKhamBenhChinhXetNghiemChiDinhThe.loadKhamBenhXetNghiemTheoLuotKham(0);
         cmpKhamBenhChinhChanDoanHinhAnhChiDinhThe.setPatientContext(null);
@@ -779,8 +845,10 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         cmpKhamBenhChinhLamSangKhamThe.setVisitContext(0, 0);
         cmpKhamBenhChinhVatTuThe.setPatient(null);
         cmpKhamBenhChinhVatTuThe.setVisitContext(0, 0);
-        cmpKhamBenhChinhVatTuChiDinh.setPatient(null);
-        cmpKhamBenhChinhVatTuChiDinh.setVisitContext(0, 0, 0);
+        if (cmpKhamBenhChinhVatTuChiDinh != null) {
+            cmpKhamBenhChinhVatTuChiDinh.setPatient(null);
+            cmpKhamBenhChinhVatTuChiDinh.setVisitContext(0, 0, 0);
+        }
         theBoCucThanhVien.show(pnlKhamBenhChinhThe, "EXAM_MAIN");
     }
 
@@ -824,46 +892,35 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         int maLuotKham = Math.max(p.maLuotKhamThanhVien, 0);
 
         var nguCanh = KhamBenhPhienNguCanh.current();
-        int maBacSi = nguCanh != null
-                && ("DOCTOR".equals(nguCanh.maVaiTro()) || "ADMIN".equals(nguCanh.maVaiTro()))
-                ? nguCanh.idNhanVien()
-                : 0;
+        int maBacSi = doctorId(nguCanh);
         int maCoSo = nguCanh != null ? nguCanh.idCoSo() : 0;
         if (cmpKhamBenhChinhDonThuocChiDinh != null) {
             cmpKhamBenhChinhDonThuocChiDinh.setVisitContext(maLuotKham, maBacSi, maCoSo);
             cmpKhamBenhChinhDonThuocChiDinh.setPatientContext(p);
         }
-        if (cmpKhamBenhChinhDonThuocThe != null) {
-            cmpKhamBenhChinhDonThuocThe.setPatientContext(p);
-            cmpKhamBenhChinhDonThuocThe.setVisitContext(maLuotKham, maBacSi);
-        }
+        // Các thẻ có bộ đếm nhận cùng một kết quả cho mỗi cặp, kể cả khi chưa hiển thị.
+        cmpKhamBenhChinhVatTuThe.setPatient(p);
+        cmpKhamBenhChinhDonThuocThe.setPatientContext(p);
+        cmpKhamBenhChinhDonThuocThe.setVisitContext(maLuotKham, maBacSi,
+                cmpKhamBenhChinhVatTuThe.prepareSharedOrders(maLuotKham, maBacSi));
         if (cmpKhamBenhChinhDichVuChiDinh != null) {
-            cmpKhamBenhChinhDichVuChiDinh.setVisitContext(maLuotKham, maBacSi, maCoSo);
+            cmpKhamBenhChinhDichVuChiDinh.setVisitContext(maLuotKham, maBacSi, maCoSo,
+                    cmpKhamBenhChinhDichVuChiDinh.isVisible());
             cmpKhamBenhChinhDichVuChiDinh.setPatientContext(p);
         }
-        if (cmpKhamBenhChinhXetNghiemChiDinhThe != null) {
-            cmpKhamBenhChinhXetNghiemChiDinhThe.setPatientContext(p);
-            cmpKhamBenhChinhXetNghiemChiDinhThe.loadKhamBenhXetNghiemTheoLuotKham(maLuotKham);
-        }
+        cmpKhamBenhChinhXetNghiemChiDinhThe.setPatientContext(p);
         cmpKhamBenhChinhChanDoanHinhAnhChiDinhThe.setPatientContext(p);
-        cmpKhamBenhChinhChanDoanHinhAnhChiDinhThe.loadKhamBenhChanDoanHinhAnhTheoLuotKham(maLuotKham);
-        cmpKhamBenhChinhTheTuVan.clear();
-        if (cmpKhamBenhChinhXuTriDieuTri != null) {
-            cmpKhamBenhChinhXuTriDieuTri.setVisitContext(maLuotKham, maBacSi);
-        }
-        if (cmpKhamBenhChinhLamSangKhamThe != null) {
-            cmpKhamBenhChinhLamSangKhamThe.setVisitContext(maLuotKham, maBacSi);
-        }
-        if (cmpKhamBenhChinhVatTuThe != null) {
-            cmpKhamBenhChinhVatTuThe.setPatient(p);
-            cmpKhamBenhChinhVatTuThe.setVisitContext(maLuotKham, maBacSi);
-        }
+        cmpKhamBenhChinhChanDoanHinhAnhChiDinhThe.loadOrders(maLuotKham,
+                cmpKhamBenhChinhXetNghiemChiDinhThe.prepareSharedOrders(maLuotKham));
+        cmpKhamBenhChinhXuTriDieuTri.setVisitContext(maLuotKham, maBacSi,
+                cmpKhamBenhChinhLamSangKhamThe.prepareVisit(maLuotKham, maBacSi));
         if (cmpKhamBenhChinhVatTuChiDinh != null) {
             cmpKhamBenhChinhVatTuChiDinh.setVisitContext(maLuotKham, maBacSi, maCoSo);
             cmpKhamBenhChinhVatTuChiDinh.setPatient(p);
         }
-        cmpKhamBenhChinhTheTuVan.load(maLuotKham);
-        cmpKhamBenhChinhTheBenhAnBanGhi.openVisit(maLuotKham);
+        cmpKhamBenhChinhTheTuVan.clear();
+        loadKhamBenhCongKhamLuotDangChon();
+        loadKhamBenhBenhAnDienTuLuotDangChon();
         cmpKhamBenhChinhBenhNhanThe.selectHistoryVisit(maLuotKham);
     }
 
@@ -1766,8 +1823,10 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
     private void xuLyKhamBenhTacVuThuoc(String actionTitle) {
         if (lichSuCheDo) return;
         if (actionTitle != null && actionTitle.contains("Chỉ Định Vật Tư")) {
+            initSuppliesOrder();
             theBoCucThanhVien.show(pnlKhamBenhChinhThe, "SUPPLIES_ORDER");
         } else if (actionTitle != null && actionTitle.contains("Chỉ Định Thuốc")) {
+            initPrescriptionOrder();
             theBoCucThanhVien.show(pnlKhamBenhChinhThe, "PRESCRIPTION_ORDER");
         } else if (actionTitle != null && actionTitle.contains("Thực Phẩm Chức Năng")) {
             if (GraphicsEnvironment.isHeadless()) return;
@@ -1814,6 +1873,7 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
     public void onHide() {
         daYeuCauLuotKham = null;
         hangDoiLamMoiTrinhTu.incrementAndGet();
+        if (taiHangDoi != null) taiHangDoi.cancel(true);
         lichSuTaiTrinhTu.incrementAndGet();
         lichSuLuotKhamTrinhTu.incrementAndGet();
         cmpKhamBenhChinhTheTuVan.clear();
@@ -1841,7 +1901,8 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
         LocalDate tuNgay = cmpKhamBenhChinhHangDoiBen.getFromDate();
         LocalDate denNgay = cmpKhamBenhChinhHangDoiBen.getToDate();
         long trinhTu = hangDoiLamMoiTrinhTu.incrementAndGet();
-        new SwingWorker<List<AdminPatientItem>, Void>() {
+        if (taiHangDoi != null) taiHangDoi.cancel(true);
+        taiHangDoi = new SwingWorker<>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
             protected List<AdminPatientItem> doInBackground() {
@@ -1851,7 +1912,8 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
-                if (trinhTu != hangDoiLamMoiTrinhTu.get()
+                if (taiHangDoi == this) taiHangDoi = null;
+                if (isCancelled() || trinhTu != hangDoiLamMoiTrinhTu.get()
                         || !Objects.equals(nguCanh, KhamBenhPhienNguCanh.current())) return;
                 try {
                     List<AdminPatientItem> cacPhanTu = get();
@@ -1874,7 +1936,8 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
                     lblKhamBenhChinhThongTinDong1.setText("Không tải được danh sách khám. Bấm Làm Mới để thử lại.");
                 }
             }
-        }.execute();
+        };
+        taiHangDoi.execute();
     }
 
     private void capNhatKhoaTrongTuyChon() {
@@ -2136,7 +2199,10 @@ public class KhamBenhManHinh extends CoSoManHinhDesktop {
     // Chọn điều trị thẻ
     public void selectTabKhamBenhXuTri() { tabKhamBenhChinhLamSangThe.setSelectedComponent(cmpKhamBenhChinhXuTriDieuTri); }
     // Lấy dịch vụ chỉ định khung
-    public ChiDinhDichVuBieuMau getServiceOrderPanel() { return cmpKhamBenhChinhDichVuChiDinh; }
+    public ChiDinhDichVuBieuMau getServiceOrderPanel() {
+        initServiceOrder();
+        return cmpKhamBenhChinhDichVuChiDinh;
+    }
     // Lấy lâm sàng các thẻ
     public JTabbedPane getClinicalTabs() { return tabKhamBenhChinhLamSangThe; }
 

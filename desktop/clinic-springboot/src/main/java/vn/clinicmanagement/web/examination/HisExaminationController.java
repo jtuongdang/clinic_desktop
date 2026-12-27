@@ -754,6 +754,85 @@ public class HisExaminationController {
         return Map.of("ok", true, "subjectType", subjectType);
     }
 
+    @GetMapping("/inpatient-beds")
+    public List<Map<String, Object>> listInpatientBeds(HttpServletRequest req) {
+        HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        var rows = queueActionRepo.getDanhSachLuotNhapVien(p.facilityId());
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (var r : rows) {
+            String[] parsed = parseBedAssignment(r.phanCongGiuong());
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("idLuotKham", r.idLuotKham());
+            m.put("maLuotKham", safe(r.maLuotKham()));
+            m.put("maBenhNhan", safe(r.maBenhNhan()));
+            m.put("tenBenhNhan", safe(r.tenBenhNhan()));
+            m.put("gioiTinh", safe(r.gioiTinh()));
+            m.put("tenKhoa", safe(r.tenKhoa()));
+            m.put("huongDieuTri", safe(r.huongDieuTri()));
+            m.put("phanCongGiuong", safe(r.phanCongGiuong()));
+            m.put("tenBuong", parsed[0]);
+            m.put("maGiuong", parsed[1]);
+            m.put("ghiChu", parsed[2]);
+            m.put("thoiDiemNhapVien", r.thoiDiemNhapVien() != null ? r.thoiDiemNhapVien().toString() : "");
+            out.add(m);
+        }
+        return out;
+    }
+
+    @PutMapping("/visits/{visitId}/bed")
+    public Map<String, Object> assignInpatientBed(
+            HttpServletRequest req,
+            @PathVariable int visitId,
+            @RequestBody Map<String, String> body) {
+        HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        String wardName = safe(body.get("wardName")).trim();
+        String bedCode = safe(body.get("bedCode")).trim();
+        String note = safe(body.get("note")).trim();
+        try {
+            queueActionRepo.setGiuongNoiTru(visitId, p.facilityId(), wardName, bedCode, note, p.userId());
+            return Map.of("ok", true, "visitId", visitId);
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(400, "INVALID_BED_INPUT", ex.getMessage());
+        } catch (IllegalStateException ex) {
+            throw new ApiException(409, "BED_ASSIGN_FAILED", ex.getMessage());
+        }
+    }
+
+    @DeleteMapping("/visits/{visitId}/bed")
+    public Map<String, Object> releaseInpatientBed(
+            HttpServletRequest req,
+            @PathVariable int visitId) {
+        HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        try {
+            queueActionRepo.releaseGiuongNoiTru(visitId, p.facilityId(), p.userId());
+            return Map.of("ok", true, "visitId", visitId);
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(400, "INVALID_BED_RELEASE", ex.getMessage());
+        } catch (IllegalStateException ex) {
+            throw new ApiException(409, "BED_RELEASE_FAILED", ex.getMessage());
+        }
+    }
+
+    private static String[] parseBedAssignment(String raw) {
+        if (raw == null || raw.isBlank()) return new String[]{"", "", ""};
+        String text = raw.trim();
+        String sep = " | Giường: ";
+        int idx = text.indexOf(sep);
+        if (!text.startsWith("Buồng: ") || idx < 7) {
+            return new String[]{"", "", text};
+        }
+        String ward = text.substring(7, idx).trim();
+        String rest = text.substring(idx + sep.length()).trim();
+        String bed = rest;
+        String note = "";
+        int noteStart = rest.indexOf(" (");
+        if (noteStart > 0 && rest.endsWith(")")) {
+            bed = rest.substring(0, noteStart).trim();
+            note = rest.substring(noteStart + 2, rest.length() - 1).trim();
+        }
+        return new String[]{ward, bed, note};
+    }
+
     private int resolvePatientId(int visitId, int facilityId) throws SQLException {
         try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(

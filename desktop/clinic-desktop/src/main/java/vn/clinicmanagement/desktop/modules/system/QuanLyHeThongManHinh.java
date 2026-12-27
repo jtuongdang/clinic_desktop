@@ -7,6 +7,8 @@ import vn.clinicmanagement.desktop.modules.system.views.DanhMucQuanTriDieuKhien;
 import vn.clinicmanagement.desktop.modules.system.components.HeThongCayDieuHuongKhung;
 
 import vn.clinicmanagement.desktop.core.base.CoSoManHinhDesktop;
+import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
+import vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.modules.paraclinical.components.LayMauBieuTuong;
 import vn.clinicmanagement.desktop.modules.reports.components.BaoCaoBieuTuong;
@@ -49,6 +51,7 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
     private final IHeThongRepository heThongKhoLuuTruThanhVien;
     private final Runnable dichVuDanhSachBoMo;
     private final AtomicInteger tacVuDangChay = new AtomicInteger(0);
+    private SwingWorker<Boolean, Void> kiemTraQuyen;
 
     private JTextField txtHeThongQuanLyHeThongTimKiem;
     private JTable tblHeThongQuanLyHeThongCauHinh;
@@ -532,7 +535,16 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
     }
 
     public void loadHeThongDanhMucDangMo(int index) {
-        if ((index == 3 || index == 4) ? !coQuyenKiemToan() : !coQuyenHeThong()) {
+        huyKiemTraQuyen();
+        hienThiDanhMuc(index, coQuyenDanhMuc(index));
+    }
+
+    private boolean coQuyenDanhMuc(int index) {
+        return index == 3 || index == 4 ? coQuyenKiemToan() : coQuyenHeThong();
+    }
+
+    private void hienThiDanhMuc(int index, boolean allowed) {
+        if (!allowed) {
             hideInlineDetail();
             if (lblHeThongQuanLyHeThongChanTrangTrangThai != null)
                 lblHeThongQuanLyHeThongChanTrangTrangThai.setText("Không có quyền xem mục này.");
@@ -623,7 +635,22 @@ public class QuanLyHeThongManHinh extends CoSoManHinhDesktop {
     // Xử lý sự kiện hiện
     @Override
     public void onShow() {
-        refreshData();
+        huyKiemTraQuyen();
+        var auth = KhamBenhPhienNguCanh.current();
+        int index = cmpHeThongQuanLyHeThongDanhMuc.getSelectedIndex();
+        kiemTraQuyen = DocDuLieuNen.load(() -> coQuyenDanhMuc(index), allowed -> {
+            if (Objects.equals(auth, KhamBenhPhienNguCanh.current())) hienThiDanhMuc(index, allowed);
+        }, error -> hienThiDanhMuc(index, false));
+    }
+
+    @Override
+    public void onHide() {
+        huyKiemTraQuyen();
+    }
+
+    private void huyKiemTraQuyen() {
+        if (kiemTraQuyen != null) kiemTraQuyen.cancel(true);
+        kiemTraQuyen = null;
     }
 
     // Làm mới dữ liệu hiển thị trên giao diện

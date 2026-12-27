@@ -74,6 +74,7 @@ public final class KhamBenhBenhAnDienTuThe extends JPanel {
 
     // Xóa trắng
     public void clear() {
+        if (lanSua > 0 && maLuotKhamThanhVien == 0 && tacVuNenThanhVien == null) return;
         ++lanSua;
         if (tacVuNenThanhVien != null) tacVuNenThanhVien.cancel(true);
         tacVuNenThanhVien = null;

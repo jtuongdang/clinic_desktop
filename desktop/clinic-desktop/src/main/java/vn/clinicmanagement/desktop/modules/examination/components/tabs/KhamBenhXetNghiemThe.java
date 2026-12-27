@@ -26,7 +26,9 @@ import vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.KetQuaXetNg
 import vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.PhieuChiDinhCanLamSangInHopThoai;
 import vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.PhieuChiDinhCanLamSangXemTruocKhung;
 
+import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
 import javax.swing.*;
+import java.util.function.Consumer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -134,61 +136,34 @@ public class KhamBenhXetNghiemThe extends JPanel {
 
     /** Tải toàn bộ chỉ định xét nghiệm từ CSDL cho lượt khám đang chọn. */
     public void loadKhamBenhXetNghiemTheoLuotKham(int visitId) {
-        this.hienTaiMaLuotKham = visitId;
-        this.hienTaiMaChiDinh = 0;
+        var apply = prepareSharedOrders(visitId);
+        PhanQuyenNguCanh auth = KhamBenhPhienNguCanh.current();
+        if (cacDichVuThanhVien == null || cacDichVuThanhVien.getServicesByVisit() == null
+                || visitId <= 0 || auth == null) return;
+        var query = new GetDichVuTheoLuotKhamQuery(visitId, auth, createActorContext(auth));
+        DocDuLieuNen.load(() -> cacDichVuThanhVien.getServicesByVisit().handle(query), result -> {
+            if (auth.equals(KhamBenhPhienNguCanh.current()) && result != null && result.isSuccess()) {
+                apply.accept(result.getValue().orElse(List.of()));
+            }
+        }, error -> {
+            // Bảng đã được xóa trước khi bắt đầu tải.
+        });
+    }
+
+    /** Dùng chung danh sách chỉ định với thẻ chẩn đoán hình ảnh. */
+    public Consumer<List<DichVuYeuCauDTO>> prepareSharedOrders(int visitId) {
+        hienTaiMaLuotKham = visitId;
+        hienTaiMaChiDinh = 0;
         long seq = taiTrinhTu.incrementAndGet();
         renderEmptyState();
         daTaiLuotKhamClsCacChiDinh.clear();
         notifyCountChanged(0);
-
-        if (cacDichVuThanhVien == null || cacDichVuThanhVien.getServicesByVisit() == null || visitId <= 0) {
-            renderEmptyState();
-            notifyCountChanged(0);
-            return;
-        }
-        PhanQuyenNguCanh auth = KhamBenhPhienNguCanh.current();
-        if (auth == null) {
-            renderEmptyState();
-            notifyCountChanged(0);
-            return;
-        }
-        KiemToanTacNhanNguCanh nguoiThucHien = createActorContext(auth);
-
-        SwingWorker<KetQua<List<DichVuYeuCauDTO>>, Void> tacVuNen = new SwingWorker<>() {
-            // Chạy tác vụ tải dữ liệu ở luồng nền
-            @Override
-            protected KetQua<List<DichVuYeuCauDTO>> doInBackground() {
-                return cacDichVuThanhVien.getServicesByVisit().handle(
-                        new GetDichVuTheoLuotKhamQuery(visitId, auth, nguoiThucHien));
-            }
-
-            // Cập nhật giao diện sau khi luồng nền hoàn tất
-            @Override
-            protected void done() {
-                if (seq != taiTrinhTu.get() || visitId != hienTaiMaLuotKham) {
-                    return;
-                }
-                try {
-                    KetQua<List<DichVuYeuCauDTO>> res = get();
-                    if (res != null && res.isSuccess()) {
-                        List<DichVuYeuCauDTO> tatCaCacChiDinh = res.getValue().orElse(List.of());
-                        daTaiLuotKhamClsCacChiDinh.clear();
-                        if (tatCaCacChiDinh != null) {
-                            daTaiLuotKhamClsCacChiDinh.addAll(tatCaCacChiDinh);
-                        }
-                        List<DichVuYeuCauDTO> xetNghiemCacChiDinh = locKhamBenhXetNghiemTheoTuKhoa(tatCaCacChiDinh);
-                        applyLoadedOrders(xetNghiemCacChiDinh);
-                    } else {
-                        renderEmptyState();
-                        notifyCountChanged(0);
-                    }
-                } catch (Exception ex) {
-                    renderEmptyState();
-                    notifyCountChanged(0);
-                }
-            }
+        return orders -> {
+            if (seq != taiTrinhTu.get() || visitId != hienTaiMaLuotKham) return;
+            daTaiLuotKhamClsCacChiDinh.clear();
+            daTaiLuotKhamClsCacChiDinh.addAll(orders);
+            applyLoadedOrders(locKhamBenhXetNghiemTheoTuKhoa(orders));
         };
-        tacVuNen.execute();
     }
 
     /** Chỉ giữ lại các chỉ định thuộc nhóm xét nghiệm (`XET_NGHIEM`) và chưa bị hủy. */

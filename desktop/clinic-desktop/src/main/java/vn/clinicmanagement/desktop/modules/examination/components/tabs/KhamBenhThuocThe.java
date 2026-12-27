@@ -29,7 +29,9 @@ import java.util.function.IntConsumer;
 
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 
+import vn.clinicmanagement.desktop.core.concurrent.DocDuLieuNen;
 import javax.swing.*;
+import java.util.function.Consumer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -138,50 +140,36 @@ public class KhamBenhThuocThe extends JPanel {
 
     // Gán lượt khám ngữ cảnh
     public void setVisitContext(int visitId, int doctorId) {
+        setVisitContext(visitId, doctorId, null);
+    }
+
+    public void setVisitContext(int visitId, int doctorId, Consumer<List<DonThuocDTO>> supplies) {
         this.hienTaiMaLuotKham = visitId;
         this.hienTaiMaBacSi = doctorId;
-        loadKhamBenhThuocTheoLuotKham(visitId);
+        loadOrders(visitId, supplies);
     }
 
     // Tải danh sách đơn thuốc cho lượt khám
     public void loadKhamBenhThuocTheoLuotKham(int visitId) {
+        loadOrders(visitId, null);
+    }
+
+    private void loadOrders(int visitId, Consumer<List<DonThuocDTO>> supplies) {
         long seq = taiTrinhTu.incrementAndGet();
         applyLoadedPrescriptions(List.of());
-        if (cacDichVuThanhVien == null || cacDichVuThanhVien.getPrescriptionByVisit() == null || visitId <= 0) {
-            applyLoadedPrescriptions(List.of());
-            return;
-        }
         PhanQuyenNguCanh auth = KhamBenhPhienNguCanh.current();
-        if (auth == null) {
-            applyLoadedPrescriptions(List.of());
-            return;
-        }
-        SwingWorker<KetQua<List<DonThuocDTO>>, Void> tacVuNen = new SwingWorker<>() {
-            // Chạy tác vụ tải dữ liệu ở luồng nền
-            @Override
-            protected KetQua<List<DonThuocDTO>> doInBackground() {
-                return cacDichVuThanhVien.getPrescriptionByVisit().handle(new GetDonThuocTheoLuotKhamQuery(visitId, auth));
-            }
-
-            // Cập nhật giao diện sau khi luồng nền hoàn tất
-            @Override
-            protected void done() {
-                if (seq != taiTrinhTu.get() || visitId != hienTaiMaLuotKham) {
-                    return;
-                }
-                try {
-                    KetQua<List<DonThuocDTO>> res = get();
-                    if (res != null && res.isSuccess()) {
-                        applyLoadedPrescriptions(res.getValue().orElse(List.of()));
-                    } else {
-                        applyLoadedPrescriptions(List.of());
-                    }
-                } catch (Exception ignored) {
-                    applyLoadedPrescriptions(List.of());
-                }
-            }
-        };
-        tacVuNen.execute();
+        if (cacDichVuThanhVien == null || cacDichVuThanhVien.getPrescriptionByVisit() == null
+                || visitId <= 0 || auth == null || !auth.isValid()) return;
+        DocDuLieuNen.load(
+                () -> cacDichVuThanhVien.getPrescriptionByVisit().handle(new GetDonThuocTheoLuotKhamQuery(visitId, auth)),
+                result -> {
+                    if (!auth.equals(KhamBenhPhienNguCanh.current()) || result == null || result.isFailure()) return;
+                    var orders = result.getValue().orElse(List.of());
+                    if (seq == taiTrinhTu.get() && visitId == hienTaiMaLuotKham) applyLoadedPrescriptions(orders);
+                    if (supplies != null) supplies.accept(orders);
+                }, error -> {
+                    // Hai bảng đã được xóa trước khi bắt đầu tải.
+                });
     }
 
     /** Đổ danh sách đơn thuốc thật lên bảng và cột thẻ bên phải (hỗ trợ cả unit test). */

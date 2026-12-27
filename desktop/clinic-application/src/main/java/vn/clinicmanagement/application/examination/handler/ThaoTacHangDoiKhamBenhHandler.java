@@ -126,4 +126,30 @@ public final class ThaoTacHangDoiKhamBenhHandler extends BoXuLyCoPhanQuyen {
         benhNhan(patient, HanhDongQuyen.SUA, actor, null);
         duLieu.updateThongTinNguoiGiamHo(patient, info, actor);
     }
+
+    public List<InpatientAdmissionRow> getDanhSachLuotNhapVien(int facility) {
+        var scope = yeuCauQuyen("BENH_AN_DIEN_TU", HanhDongQuyen.XEM);
+        if (facility != scope.idCoSo()) {
+            throw new SecurityException("Cơ sở nằm ngoài phạm vi được phép.");
+        }
+        var phamVi = phamViDuLieu(scope, "BENH_AN_DIEN_TU", HanhDongQuyen.XEM)
+                .orElseThrow(() -> new SecurityException("Không có quyền xem danh sách phân giường."));
+        var rows = duLieu.getDanhSachLuotNhapVien(facility);
+        if (phamVi == vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO) {
+            return rows;
+        }
+        return rows.stream()
+                .filter(r -> duLieu.isLuotKhamTrongPhamVi(r.idLuotKham(), scope.idCoSo(), scope.idKhoa()))
+                .toList();
+    }
+
+    public void setGiuongNoiTru(int visitId, int facility, String wardName, String bedCode, String note, int actor) {
+        luot(visitId, "BENH_AN_DIEN_TU", HanhDongQuyen.SUA, actor, facility);
+        duLieu.setGiuongNoiTru(visitId, facility, wardName, bedCode, note, actor);
+    }
+
+    public void releaseGiuongNoiTru(int visitId, int facility, int actor) {
+        luot(visitId, "BENH_AN_DIEN_TU", HanhDongQuyen.SUA, actor, facility);
+        duLieu.releaseGiuongNoiTru(visitId, facility, actor);
+    }
 }

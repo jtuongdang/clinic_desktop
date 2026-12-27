@@ -18,6 +18,7 @@ import vn.clinicmanagement.domain.examination.LuotKham;
 import vn.clinicmanagement.domain.examination.SinhHieu;
 
 import javax.swing.*;
+import java.util.function.Consumer;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
@@ -40,6 +41,7 @@ public class KhamBenhLamSangThe extends JPanel {
 
     private final KhamBenhCompositionRoot.Services cacDichVuThanhVien;
     private int hienTaiMaLuotKham = 0;
+    private long lanTaiChiTiet;
     private int hienTaiMaBacSi = 0;
     private boolean lichSuDocDuyNhat;
     private boolean docDuyNhatDaKhoa = false;
@@ -338,13 +340,22 @@ public class KhamBenhLamSangThe extends JPanel {
 
     // Gán lượt khám ngữ cảnh
     public void setVisitContext(int visitId, int doctorId) {
+        prepareVisit(visitId, doctorId);
+        loadKhamBenhLamSangChanDoanTheoLuotKham();
+    }
+
+    /** Đồng bộ ngữ cảnh trước khi nhận dữ liệu chung với thẻ xử trí. */
+    public Consumer<LuotKham> prepareVisit(int visitId, int doctorId) {
+        long generation = ++lanTaiChiTiet;
         boolean changed = this.hienTaiMaLuotKham != visitId;
         this.hienTaiMaLuotKham = visitId;
         this.hienTaiMaBacSi = doctorId;
         if (changed) {
             deleteKhamBenhLamSangBieuMau();
         }
-        loadKhamBenhLamSangChanDoanTheoLuotKham();
+        return visit -> {
+            if (generation == lanTaiChiTiet && visitId == hienTaiMaLuotKham) applyVisitDetail(visit);
+        };
     }
 
     // Gán khi đã lưu hàm gọi lại
@@ -415,13 +426,14 @@ public class KhamBenhLamSangThe extends JPanel {
     private void loadKhamBenhLamSangChanDoanTheoLuotKham() {
         if (hienTaiMaLuotKham <= 0 || cacDichVuThanhVien == null || cacDichVuThanhVien.examQueue() == null) return;
         final int dichMaLuotKham = hienTaiMaLuotKham;
+        long generation = ++lanTaiChiTiet;
         new SwingWorker<java.util.Optional<LuotKham>, Void>() {
             @Override protected java.util.Optional<LuotKham> doInBackground() {
                 try { return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new HangDoiKhamBenhHandler(cacDichVuThanhVien.examQueue())).getChiTietLuotKham(dichMaLuotKham); }
                 catch (Exception ex) { return java.util.Optional.empty(); }
             }
             @Override protected void done() {
-                if (dichMaLuotKham != hienTaiMaLuotKham) return;
+                if (generation != lanTaiChiTiet || dichMaLuotKham != hienTaiMaLuotKham) return;
                 try {
                     get().ifPresent(KhamBenhLamSangThe.this::applyVisitDetail);
                 } catch (Exception ignored) {}

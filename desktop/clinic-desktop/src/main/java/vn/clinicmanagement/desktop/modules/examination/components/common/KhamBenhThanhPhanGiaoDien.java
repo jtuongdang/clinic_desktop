@@ -197,7 +197,7 @@ public final class KhamBenhThanhPhanGiaoDien {
     }
 
     // Định dạng tiền
-    public static String formatMoney(BigDecimal value) {
+    public static synchronized String formatMoney(BigDecimal value) {
         return DINH_DANG_TIEN.format(value != null ? value : BigDecimal.ZERO);
     }
 

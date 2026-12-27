@@ -5,6 +5,7 @@ import vn.clinicmanagement.desktop.modules.auth.DangNhapBieuMau;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 import vn.clinicmanagement.desktop.core.diagnostics.DevUiInspector;
 import vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
 
 import javax.swing.*;
 import java.lang.reflect.InvocationTargetException;
@@ -26,6 +27,8 @@ public final class Main {
         DevUiInspector.installGlobally();
 
         CoSoDuLieuDiCuChay.runMigrations();
+        SqlConnection.enableDesktopPool();
+        Runtime.getRuntime().addShutdownHook(new Thread(SqlConnection::closeDesktopPool, "desktop-db-close"));
 
         // Khởi chạy cửa sổ đăng nhập trên Swing Event Dispatch Thread (EDT)
         SwingUtilities.invokeLater(() -> {

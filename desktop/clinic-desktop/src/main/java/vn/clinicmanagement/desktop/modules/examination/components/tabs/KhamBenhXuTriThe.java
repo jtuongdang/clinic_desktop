@@ -32,6 +32,7 @@ import vn.clinicmanagement.domain.facility.Khoa;
 import vn.clinicmanagement.desktop.core.config.UngDungPhongChu;
 
 import javax.swing.*;
+import java.util.function.Consumer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.event.DocumentEvent;
@@ -138,6 +139,10 @@ public class KhamBenhXuTriThe extends JPanel {
 
     // Gán lượt khám ngữ cảnh
     public void setVisitContext(int visitId, int doctorId) {
+        setVisitContext(visitId, doctorId, null);
+    }
+
+    public void setVisitContext(int visitId, int doctorId, Consumer<LuotKham> clinicalDetail) {
         boolean luotKhamDaDoi = this.hienTaiMaLuotKham != visitId;
         this.hienTaiMaLuotKham = visitId;
         this.hienTaiMaBacSi = doctorId;
@@ -174,16 +179,17 @@ public class KhamBenhXuTriThe extends JPanel {
                 hopThoaiAnXuTri = false;
             }
         }
-        loadVisitDetailFromDatabase(visitId);
+        loadVisitDetailFromDatabase(visitId, clinicalDetail);
     }
 
     // Tải lượt khám chi tiết từ database
-    private void loadVisitDetailFromDatabase(int visitId) {
+    private void loadVisitDetailFromDatabase(int visitId, Consumer<LuotKham> clinicalDetail) {
         int theHe = ++luotKhamChiTietTheHe;
         dangTaiLuotKhamChiTiet = visitId > 0 && cacDichVuThanhVien != null && cacDichVuThanhVien.examQueue() != null;
         cmpKhamBenhXuTriHinhThucXuTri.setEnabled(!dangTaiLuotKhamChiTiet);
         updateSaveButtonState();
         if (!dangTaiLuotKhamChiTiet) return;
+        var auth = KhamBenhPhienNguCanh.current();
         new SwingWorker<java.util.Optional<LuotKham>, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
@@ -200,7 +206,11 @@ public class KhamBenhXuTriThe extends JPanel {
             protected void done() {
                 if (visitId != hienTaiMaLuotKham || theHe != luotKhamChiTietTheHe) return;
                 try {
-                    get().ifPresent(KhamBenhXuTriThe.this::applyVisitDetail);
+                    if (!java.util.Objects.equals(auth, KhamBenhPhienNguCanh.current())) return;
+                    get().ifPresent(visit -> {
+                        applyVisitDetail(visit);
+                        if (clinicalDetail != null) clinicalDetail.accept(visit);
+                    });
                 } catch (Exception ignored) {
                 } finally {
                     dangTaiLuotKhamChiTiet = false;

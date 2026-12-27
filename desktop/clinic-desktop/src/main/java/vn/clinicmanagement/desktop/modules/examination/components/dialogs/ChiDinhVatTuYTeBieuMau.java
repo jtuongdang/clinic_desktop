@@ -128,12 +128,25 @@ public class ChiDinhVatTuYTeBieuMau extends JPanel {
     }
 
     public ChiDinhVatTuYTeBieuMau(Runnable onCloseCallback, KhamBenhCompositionRoot.Services services) {
+        this(onCloseCallback, services, true);
+    }
+
+    public static ChiDinhVatTuYTeBieuMau createForWorkspace(Runnable onClose, KhamBenhCompositionRoot.Services services) {
+        var form = new ChiDinhVatTuYTeBieuMau(onClose, services, false);
+        KhamBenhPhienNguCanh.loadCatalog(form::readSupplies, form::loadSupplyCatalogItems);
+        KhamBenhPhienNguCanh.loadCatalog(form::fetchIcdCatalogFromServices, form.icdBoChon::loadKhamBenhChonChanDoanDanhMucIcd);
+        return form;
+    }
+
+    private ChiDinhVatTuYTeBieuMau(Runnable onCloseCallback, KhamBenhCompositionRoot.Services services, boolean loadCatalog) {
         this.chuSoHuuCuaSoThanhVien = null;
         this.batDongHamGoiLai = onCloseCallback;
         this.cacDichVuThanhVien = services;
         initPanel();
-        loadKhamBenhChiDinhVatTuDanhMuc();
-        loadIcdCatalog();
+        if (loadCatalog) {
+            loadKhamBenhChiDinhVatTuDanhMuc();
+            loadIcdCatalog();
+        }
     }
 
     public ChiDinhVatTuYTeBieuMau(Window ownerWindow) {
@@ -243,7 +256,7 @@ public class ChiDinhVatTuYTeBieuMau extends JPanel {
         pnlKhamBenhChiDinhVatTuDongNguCanh.add(btnKhamBenhChiDinhVatTuDuyetTepICDMoTa);
         icdBoChon = new BoChonChanDoanIcd(
                 cmpKhamBenhChiDinhVatTuICD, btnKhamBenhChiDinhVatTuDuyetTepICDMa, cmpKhamBenhChiDinhVatTuChanDoanDesc, btnKhamBenhChiDinhVatTuDuyetTepICDMoTa,
-                this::fetchIcdCatalogFromServices, this);
+                null, this);
 
         pnlKhamBenhChiDinhVatTuTieuDe.add(pnlKhamBenhChiDinhVatTuDongNguCanh);
         return pnlKhamBenhChiDinhVatTuTieuDe;
@@ -509,6 +522,10 @@ public class ChiDinhVatTuYTeBieuMau extends JPanel {
 
     // Tải vật tư y tế từ database
     public void loadKhamBenhChiDinhVatTuDanhMuc() {
+        loadSupplyCatalogItems(readSupplies());
+    }
+
+    private List<SupplyCatalogItem> readSupplies() {
         List<SupplyCatalogItem> daTai = new ArrayList<>();
         if (cacDichVuThanhVien != null && cacDichVuThanhVien.inventoryRepository() != null) {
             try {
@@ -535,7 +552,7 @@ public class ChiDinhVatTuYTeBieuMau extends JPanel {
             } catch (Exception ignored) {
             }
         }
-        loadSupplyCatalogItems(daTai);
+        return daTai;
     }
 
     // Tải vật tư danh mục các mục

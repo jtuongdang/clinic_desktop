@@ -8,6 +8,7 @@ import java.awt.*;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Quản lý không gian làm việc đa tab (MDI Workspace Manager)
@@ -36,6 +37,14 @@ public class KhongGianLamViecQuanLy {
     // Gán khi thẻ activated bộ lắng nghe sự kiện
     public void setOnTabActivatedListener(Consumer<String> listener) {
         this.boLangNgheKichHoatThe = listener;
+    }
+
+    public void openOrActivate(String viewId, Supplier<CoSoManHinhDesktop> factory) {
+        if (isViewOpen(viewId)) {
+            activateView(viewId);
+            return;
+        }
+        openKhongGianLamViecManHinhTheoMaDieuHuong(factory.get());
     }
 
     /**
@@ -77,21 +86,19 @@ public class KhongGianLamViecQuanLy {
      * Kích hoạt chuyển đổi tab
      */
     public void activateView(String viewId) {
-        if (!moCacKhungHienThi.containsKey(viewId)) return;
+        if (!moCacKhungHienThi.containsKey(viewId) || viewId.equals(maHienTaiKhungHienThi)) return;
 
         // Báo onHide cho view trước đó nếu có
-        if (maHienTaiKhungHienThi != null && !maHienTaiKhungHienThi.equals(viewId)) {
+        if (maHienTaiKhungHienThi != null) {
             CoSoManHinhDesktop cmpTrangChuKhongGianLamViecTruoc = moCacKhungHienThi.get(maHienTaiKhungHienThi);
             if (cmpTrangChuKhongGianLamViecTruoc != null) cmpTrangChuKhongGianLamViecTruoc.onHide();
         }
 
+        DuoiThe theTruoc = moCacThe.get(maHienTaiKhungHienThi);
+        if (theTruoc != null) theTruoc.setSelected(false);
         maHienTaiKhungHienThi = viewId;
         theBoCucThanhVien.show(pnlTrangChuKhongGianLamViecGiua, viewId);
-
-        // Cập nhật trạng thái active/inactive cho các tab
-        for (Map.Entry<String, DuoiThe> banGhi : moCacThe.entrySet()) {
-            banGhi.getValue().setSelected(banGhi.getKey().equals(viewId));
-        }
+        moCacThe.get(viewId).setSelected(true);
 
         // Báo onShow cho view được active
         CoSoManHinhDesktop cmpTrangChuKhongGianLamViecHoatDong = moCacKhungHienThi.get(viewId);

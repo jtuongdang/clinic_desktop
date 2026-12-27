@@ -133,7 +133,7 @@ public class BangDieuKhienChinhManHinh extends JFrame {
         });
 
         // 1. Mặc định mở Trang Chủ
-        openBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new);
+        openBangDieuKhienMucTheoQuyen("HOME", TrangChuChaoMungManHinh::new);
 
         cmpTrangChuBangDieuKhienChinhKhoaLopPhu = new PhienKhoaLopPhu(this::reauthenticate, () -> requestClose(false));
         setGlassPane(cmpTrangChuBangDieuKhienChinhKhoaLopPhu);
@@ -170,7 +170,7 @@ public class BangDieuKhienChinhManHinh extends JFrame {
         pnlTrangChuBangDieuKhienChinhCongCu2.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, GiaoDienHangSo.MAU_VIEN_THANH_VIEN));
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhTrangChu2 = guardedButton("Trang Chủ", "🏠", "home",
-                k -> openBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("HOME", TrangChuChaoMungManHinh::new));
         thanhCongCuCacNutThanhVien.put("home", cmpTrangChuBangDieuKhienChinhTrangChu2);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhQuanLy2 = guardedButton("Quản Lý", "🛡", "management", null);
@@ -254,13 +254,13 @@ public class BangDieuKhienChinhManHinh extends JFrame {
                         openBangDieuKhienMucTheoQuyen("reception", () -> new DangKyKhamBenhManHinh(new TiepDonCompositionRoot(phienVongDoi), phienVongDoi));
                         break;
                     case DanhSachDonTiepManHinh.TIEU_DE:
-                        openBangDieuKhienMucTheoQuyen("reception", DanhSachDonTiepManHinh::new);
+                        openBangDieuKhienMucTheoQuyen("reception-list", DanhSachDonTiepManHinh::new);
                         break;
                     case DanhSachBenhNhanManHinh.TIEU_DE:
-                        openBangDieuKhienMucTheoQuyen("reception", DanhSachBenhNhanManHinh::new);
+                        openBangDieuKhienMucTheoQuyen("reception-patients", DanhSachBenhNhanManHinh::new);
                         break;
                     case ChoTongHopManHinh.TIEU_DE:
-                        openBangDieuKhienMucTheoQuyen("reception", ChoTongHopManHinh::new);
+                        openBangDieuKhienMucTheoQuyen("reception-waiting-board", ChoTongHopManHinh::new);
                         break;
                 }
             });
@@ -290,10 +290,10 @@ public class BangDieuKhienChinhManHinh extends JFrame {
             mniTrangChuBangDieuKhienChinhMucTrinhDon.setForeground(Color.BLACK);
             mniTrangChuBangDieuKhienChinhMucTrinhDon.setBorder(BorderFactory.createEmptyBorder(5, 28, 5, 16));
             if ("Quản Lý Doanh Thu".equals(tieuDe)) {
-                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> openBangDieuKhienMucTheoQuyen("management",
+                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> openBangDieuKhienMucTheoQuyen("revenue-management",
                         vn.clinicmanagement.desktop.modules.billing.doanhthu.QuanLyDoanhThuManHinh::new));
             } else if ("Quản Lý Phòng Khám".equals(tieuDe)) {
-                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> openBangDieuKhienMucTheoQuyen("management",
+                mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> openBangDieuKhienMucTheoQuyen("clinic-management",
                         vn.clinicmanagement.desktop.modules.billing.doanhthu.QuanLyPhongKhamManHinh::new));
             } else if (NhanSuManHinh.TIEU_DE_QUAN_LY.equals(tieuDe)) {
                 mniTrangChuBangDieuKhienChinhMucTrinhDon.addActionListener(e -> openBangDieuKhienMucTheoQuyen("user",
@@ -320,7 +320,7 @@ public class BangDieuKhienChinhManHinh extends JFrame {
         pnlTrangChuBangDieuKhienChinhCongCu.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, GiaoDienHangSo.MAU_VIEN_THANH_VIEN));
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhTrangChu = guardedButton("Trang Chủ", "🏠", "home",
-                k -> openBangDieuKhienMucTheoQuyen("home", TrangChuChaoMungManHinh::new));
+                k -> openBangDieuKhienMucTheoQuyen("HOME", TrangChuChaoMungManHinh::new));
         thanhCongCuCacNutThanhVien.put("home", cmpTrangChuBangDieuKhienChinhTrangChu);
 
         ThanhBangNut cmpTrangChuBangDieuKhienChinhQuanLy = guardedButton("Quản Lý", "🛡", "management", null);
@@ -501,11 +501,7 @@ public class BangDieuKhienChinhManHinh extends JFrame {
     // Mở khám bệnh lượt khám
     private void openBangDieuKhienLuotKham(int visitId, java.time.LocalDate date, KhamBenhManHinh.MucLuotKham section) {
         if (!canNavigate("examination")) return;
-        if (boQuanLyKhongGianLamViec.isViewOpen("examination")) {
-            boQuanLyKhongGianLamViec.activateView("examination");
-        } else {
-            boQuanLyKhongGianLamViec.openKhongGianLamViecManHinhTheoMaDieuHuong(createExaminationView());
-        }
+        boQuanLyKhongGianLamViec.openOrActivate("examination", this::createExaminationView);
         if (boQuanLyKhongGianLamViec.getActiveView() instanceof KhamBenhManHinh cmpTrangChuBangDieuKhienChinhKhamBenh) {
             cmpTrangChuBangDieuKhienChinhKhamBenh.openKhamBenhLuotKham(visitId, date, section);
         }
@@ -513,7 +509,7 @@ public class BangDieuKhienChinhManHinh extends JFrame {
 
     // Mở guarded
     private void openBangDieuKhienMucTheoQuyen(String key, java.util.function.Supplier<CoSoManHinhDesktop> factory) {
-        if (canNavigate(key)) boQuanLyKhongGianLamViec.openKhongGianLamViecManHinhTheoMaDieuHuong(factory.get());
+        if (canNavigate(key)) boQuanLyKhongGianLamViec.openOrActivate(key, factory);
     }
 
     // Xử lý belongs đến tổng quan
@@ -741,6 +737,9 @@ public class BangDieuKhienChinhManHinh extends JFrame {
             if (cmpTrangChuBangDieuKhienChinhXem != null && DA_DUYET_CAC_KHUNG_HIEN_THI.contains(cmpTrangChuBangDieuKhienChinhXem.getClass()) && allowed(cmpTrangChuBangDieuKhienChinhXem.getViewKey())) {
                 super.openKhongGianLamViecManHinhTheoMaDieuHuong(cmpTrangChuBangDieuKhienChinhXem);
             }
+        }
+        @Override public void openOrActivate(String key, java.util.function.Supplier<CoSoManHinhDesktop> factory) {
+            if (allowed(key)) super.openOrActivate(key, factory);
         }
         @Override public void activateView(String key) {
             if (allowed(key)) super.activateView(key);

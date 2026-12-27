@@ -1,5 +1,6 @@
 package vn.clinicmanagement.desktop.modules.hr;
 
+import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.hr.interfaces.INhanSuLuongRepository;
 import vn.clinicmanagement.application.hr.interfaces.INhanSuRepository;
 import vn.clinicmanagement.desktop.modules.hr.dialogs.HoSoNhanVienBieuMau;
@@ -59,11 +60,17 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
     }
 
     public NhanSuManHinh(NhanSuCompositionRoot.Services rawServices) {
-        super("user", resolveViewTitle(), "👥");
+        this(rawServices, KhamBenhPhienNguCanh.current());
+    }
+
+    private NhanSuManHinh(NhanSuCompositionRoot.Services services, PhanQuyenNguCanh auth) {
+        this(services, auth, coQuyenXemNhanSu(auth));
+    }
+
+    private NhanSuManHinh(NhanSuCompositionRoot.Services rawServices, PhanQuyenNguCanh auth, boolean xemNhanSu) {
+        super("user", xemNhanSu ? TIEU_DE_QUAN_LY : TIEU_DE_CA_NHAN, "👥");
         Objects.requireNonNull(rawServices, "services");
-        var auth = KhamBenhPhienNguCanh.current();
-        this.banThanDuyNhatCheDo = !vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(
-                auth, "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
+        this.banThanDuyNhatCheDo = !xemNhanSu;
         this.banThanMaNhanVien = this.banThanDuyNhatCheDo && auth != null ? auth.idNhanVien() : 0;
         this.cacDichVuThanhVien = this.banThanDuyNhatCheDo ? wrapSelfOnlyServices(rawServices, this.banThanMaNhanVien) : rawServices;
         setLayout(new BorderLayout());
@@ -335,16 +342,13 @@ public class NhanSuManHinh extends CoSoManHinhDesktop {
         bangLichChamCong.recordAttendance(maDich, checkOut);
     }
 
-    // Xác định tiêu đề thẻ theo vai trò quản trị hay nhân viên cá nhân
-    private static String resolveViewTitle() {
-        var auth = KhamBenhPhienNguCanh.current();
-        return tieuDeTheoVaiTro(auth == null ? null : auth.maVaiTro());
+    private static boolean coQuyenXemNhanSu(PhanQuyenNguCanh auth) {
+        return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(
+                auth, "NHAN_SU", vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM);
     }
 
     public static String tieuDeTheoVaiTro(String roleCode) {
-        return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.duocPhep(
-                KhamBenhPhienNguCanh.current(), "NHAN_SU",
-                vn.clinicmanagement.domain.common.enums.HanhDongQuyen.XEM) ? TIEU_DE_QUAN_LY : TIEU_DE_CA_NHAN;
+        return coQuyenXemNhanSu(KhamBenhPhienNguCanh.current()) ? TIEU_DE_QUAN_LY : TIEU_DE_CA_NHAN;
     }
 
     // Bọc cổng đọc nhân sự chỉ cho phép xem dữ liệu và tự chấm công của chính nhân viên đang đăng nhập

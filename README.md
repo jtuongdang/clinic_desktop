@@ -210,14 +210,12 @@ Mở các Terminal từ thư mục gốc dự án. Mỗi lệnh chạy trong m�
 
 `run-api.sh` ở thư mục gốc chạy cả API bệnh nhân 8080 và HIS 8081. Script tự tạo khóa ngẫu nhiên riêng cho máy tại `.runtime/api-jwt-secret` và `.runtime/vnpay-mock-secret` nếu chưa có. HIS dùng `CLINIC_HIS_JWT_SECRET`, mặc định do script lấy từ khóa API cục bộ. Các file này có quyền đọc hạn chế và bị Git bỏ qua.
 
-Trên macOS, khi chưa đặt `JAVA_HOME`, các script Java tìm JDK 17 đã cài qua `/usr/libexec/java_home`. Nếu máy không tìm được JDK, đặt `JAVA_HOME` theo thư mục JDK 17 của máy.
-
-`desktop/run-api.sh` là script cũ chỉ chạy API bệnh nhân. Dùng script ở thư mục gốc để khởi động đủ hai API. Nhấn Ctrl+C trong Terminal API sẽ dừng cả hai API do script đó khởi động.
+Trên macOS, khi chưa đặt `JAVA_HOME`, các script Java tìm JDK 17 đã cài qua `/usr/libexec/java_home`. Nếu máy không tìm được JDK, đặt `JAVA_HOME` theo thư mục JDK 17 của máy. Nhấn Ctrl+C trong Terminal API sẽ dừng cả hai API do script đó khởi động.
 
 Nếu xuất hiện `Permission denied`, cấp quyền chạy cho script:
 
 ```bash
-chmod +x run-*.sh desktop/run-app.sh ai-services/cxr-pneumoai/run.sh
+chmod +x run-*.sh
 ```
 
 ## 7. Chạy Java trên Windows PowerShell

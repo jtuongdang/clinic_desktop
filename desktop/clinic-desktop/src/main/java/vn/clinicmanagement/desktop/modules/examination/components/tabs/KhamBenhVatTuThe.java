@@ -20,6 +20,7 @@ import vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.PhieuChiDin
 import vn.clinicmanagement.domain.common.enums.TrangThaiDonThuoc;
 
 import javax.swing.*;
+import java.util.function.Consumer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -142,6 +143,17 @@ public class KhamBenhVatTuThe extends JPanel {
         this.hienTaiMaLuotKham = Math.max(visitId, 0);
         this.hienTaiMaBacSi = Math.max(doctorId, 0);
         loadSuppliesForVisit(this.hienTaiMaLuotKham);
+    }
+
+    /** Nhận phần vật tư từ cùng truy vấn với thẻ thuốc. */
+    public Consumer<List<DonThuocDTO>> prepareSharedOrders(int visitId, int doctorId) {
+        hienTaiMaLuotKham = visitId;
+        hienTaiMaBacSi = doctorId;
+        long generation = taiTheHeThanhVien.incrementAndGet();
+        applyLoadedSupplyOrders(List.of());
+        return orders -> {
+            if (generation == taiTheHeThanhVien.get()) applyLoadedSupplyOrders(orders);
+        };
     }
 
     // Tải vật tư y tế cho lượt khám

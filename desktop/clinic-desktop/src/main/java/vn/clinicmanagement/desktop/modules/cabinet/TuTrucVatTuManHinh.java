@@ -186,13 +186,18 @@ public final class TuTrucVatTuManHinh extends CoSoManHinhDesktop {
         var nguCanh=KhamBenhPhienNguCanh.current();
         if(nguCanh==null){deleteTuTrucVatTuDuLieuDangHienThi();message("Vui lòng đăng nhập để xem tủ trực.");return;}
         int khoaTheHe=++khoaTheHeThanhVien;
-        boolean xemToanCoSo=PhanQuyenDesktop.coQuyenToanCoSo(nguCanh,"KHO",HanhDongQuyen.XEM);
-        int cuKhoa=selectedDepartmentId()>0?selectedDepartmentId():xemToanCoSo?0:nguCanh.idKhoa();
+        int khoaDangChon = selectedDepartmentId();
         int cuTuTruc=selectedCabinetId();
         deleteTuTrucVatTuDuLieuDangHienThi();
         String phien=nguCanh.idPhien().toString();
-        async(()->new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachKhoaCoTuTruc(nguCanh),deptItems->{
+        record DanhSachKhoa(boolean xemToanCoSo, List<KhoaTuTruc> cacKhoa) {}
+        async(() -> new DanhSachKhoa(
+                PhanQuyenDesktop.coQuyenToanCoSo(nguCanh, "KHO", HanhDongQuyen.XEM),
+                new TuTrucVatTuHandler(duLieuThanhVien).getDanhSachKhoaCoTuTruc(nguCanh)), result -> {
             if(khoaTheHe!=khoaTheHeThanhVien||!current(phien))return;
+            boolean xemToanCoSo = result.xemToanCoSo();
+            int cuKhoa = khoaDangChon > 0 ? khoaDangChon : (xemToanCoSo ? 0 : nguCanh.idKhoa());
+            var deptItems = result.cacKhoa();
             dangDoiCacKhoa=true;
             cmpTuTrucVatTuKhoa.removeAllItems();
             if(deptItems!=null&&!deptItems.isEmpty()){

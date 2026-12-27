@@ -210,6 +210,18 @@ public class ChiDinhThuocBieuMau extends JPanel {
     public ChiDinhThuocBieuMau(Runnable onCloseCallback, KhamBenhCompositionRoot.Services services) { this(onCloseCallback, services, true); }
 
     public ChiDinhThuocBieuMau(Runnable onCloseCallback, KhamBenhCompositionRoot.Services services, boolean loadCatalog) {
+        this(onCloseCallback, services, loadCatalog, true);
+    }
+
+    public static ChiDinhThuocBieuMau createForWorkspace(Runnable onClose, KhamBenhCompositionRoot.Services services) {
+        var form = new ChiDinhThuocBieuMau(onClose, services, false, false);
+        KhamBenhPhienNguCanh.loadCatalog(form::readMedicines, form::loadKhamBenhChiDinhThuocDanhMucThuoc);
+        KhamBenhPhienNguCanh.loadCatalog(form::fetchIcdCatalogFromServices, form.icdBoChon::loadKhamBenhChonChanDoanDanhMucIcd);
+        return form;
+    }
+
+    private ChiDinhThuocBieuMau(Runnable onCloseCallback, KhamBenhCompositionRoot.Services services,
+                                 boolean loadCatalog, boolean loadIcd) {
         this.batDongHamGoiLai = onCloseCallback;
         this.cacDichVuThanhVien = services != null ? services : resolveDefaultServices();
         setLayout(new BorderLayout());
@@ -219,8 +231,8 @@ public class ChiDinhThuocBieuMau extends JPanel {
         add(buildBodySection(), BorderLayout.CENTER);
         add(buildFooterSection(), BorderLayout.SOUTH);
 
-        if (loadCatalog) initMedicineCatalog();
-        loadIcdCatalog();
+        if (loadCatalog) loadKhamBenhChiDinhThuocDanhMucThuoc(readMedicines());
+        if (loadIcd) loadIcdCatalog();
         updateFinancialSummary();
     }
 
@@ -261,7 +273,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
     }
 
     // Khởi tạo thuốc danh mục
-    private void initMedicineCatalog() {
+    private List<MedicineSearchItem> readMedicines() {
         List<MedicineSearchItem> daTai = new ArrayList<>();
         if (cacDichVuThanhVien != null && cacDichVuThanhVien.inventoryRepository() != null) {
             try {
@@ -290,7 +302,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
             } catch (Exception ignored) {
             }
         }
-        loadKhamBenhChiDinhThuocDanhMucThuoc(daTai);
+        return daTai;
     }
 
     // Tải thuốc danh mục các mục
@@ -359,7 +371,7 @@ public class ChiDinhThuocBieuMau extends JPanel {
         c.gridx = 6; pnlKhamBenhChiDinhThuocKhung.add(btnKhamBenhChiDinhThuocDuyetTepICDTen, c);
         icdBoChon = new BoChonChanDoanIcd(
                 cmpKhamBenhChiDinhThuocICDMa, btnKhamBenhChiDinhThuocDuyetTepICDMa, cmpKhamBenhChiDinhThuocICDTen, btnKhamBenhChiDinhThuocDuyetTepICDTen,
-                this::fetchIcdCatalogFromServices, this);
+                null, this);
 
         JLabel lblKhamBenhChiDinhThuocBenhKemTheo = new JLabel("Bệnh kèm theo");
         lblKhamBenhChiDinhThuocBenhKemTheo.setFont(UngDungPhongChu.NHO_DAM);
