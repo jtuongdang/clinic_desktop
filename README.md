@@ -408,7 +408,7 @@ Giấy phép mã nguồn của dự án nằm trong file [LICENSE](LICENSE), the
 
 ## 15. Báo cáo, hướng dẫn và sơ đồ
 
-Bộ tài liệu đồ án nằm trong thư mục [`docx/`](docx/), gồm bản Word, file sơ đồ có thể chỉnh sửa và bộ ảnh/PDF để in A3. Các file được giữ tên và cấu trúc thư mục của bộ tài liệu gốc.
+Bộ tài liệu đồ án nằm trong thư mục [`docx/`](docx/), gồm báo cáo với ERD 79 bảng, hướng dẫn cài đặt, sơ đồ Draw.io và bộ in A3. Thư mục `SoDo/` ghi trong chú thích báo cáo tương ứng với [`docx/pngA3/`](docx/pngA3/) trên GitHub.
 
 | Tài liệu | Đường dẫn |
 | --- | --- |

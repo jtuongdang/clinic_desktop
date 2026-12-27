@@ -199,9 +199,9 @@ cd web-his
 npm ci
 npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
 Mở http://127.0.0.1:5175 và đăng nhập bằng tài khoản nhân viên trong database. Vite của Web HIS đã chuyển tiếp /api đến http://127.0.0.1:8081. Hai lệnh npm ci chỉ cần chạy khi cài thư viện lần đầu hoặc cập nhật theo package-lock.json.
-8. Chạy Desktop, API và Web trên macOS/Linux
-Sau khi cấu hình database, build Java và cài môi trường AI, mở các Terminal riêng từ thư mục gốc clinic_desktop. Cấp quyền chạy script nếu hệ thống báo Permission denied:
-chmod +x run-*.sh desktop/run-app.sh ai-services/cxr-pneumoai/run.sh
+8. Chạy dự án trên macOS/Linux
+Sau khi cấu hình cơ sở dữ liệu, chạy migration và cài môi trường AI, mở mỗi lệnh trong bảng bên dưới ở một Terminal riêng. Chạy cả năm script từ thư mục gốc clinic_desktop. Nếu gặp lỗi Permission denied, chạy lệnh sau.
+chmod +x run-*.sh
 Terminal ; Lệnh chạy tại thư mục gốc
 AI ; ./run-ai-cxr.sh
 Hai API ; ./run-api.sh --build
@@ -210,7 +210,7 @@ Web bệnh nhân ; ./run-web-patient.sh
 Web HIS ; ./run-web-admin.sh
 
 
-Script run-api.sh ở thư mục gốc chạy cả API bệnh nhân 8080 và API HIS 8081, đồng thời tạo khóa ngẫu nhiên cục bộ nếu thiếu. Không nhầm với desktop/run-api.sh cũ, vốn chỉ chạy API bệnh nhân. Những lần sau có thể dùng ./run-api.sh; script tự kiểm tra có cần build lại hay không.
+run-api.sh chạy cả API bệnh nhân (8080) và API HIS (8081), đồng thời tạo khóa cục bộ nếu thiếu. Dùng --build để buộc build lại. run-api.sh và run-desktop.sh tự build khi thiếu JAR hoặc mã nguồn mới hơn bản đã đóng gói.
 Hai script web tự cài thư viện bằng npm ci khi chưa có node_modules hợp lệ. Nếu thay package-lock.json sau khi đã cài, chạy lại npm ci trong đúng thư mục frontend hoặc web-his trước khi mở web. Các địa chỉ truy cập giống phần Windows.
 Trên macOS, script Java tìm JDK 17 qua /usr/libexec/java_home khi chưa đặt JAVA_HOME. Trên Linux cần cài và chọn JDK 17, đồng thời có lsof và openssl để script API kiểm tra cổng và tạo khóa. Nếu đổi địa chỉ AI, đặt CLINIC_CXR_AI_URL cho Terminal chạy Desktop và API trước khi khởi động.
 9. Kiểm tra sau khi cài đặt
