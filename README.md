@@ -9,7 +9,7 @@ Mã nguồn gồm ứng dụng Desktop Java Swing, cổng web bệnh nhân, Web 
 Thứ tự thực hiện:
 
 1. Cài phần mềm ở mục 2, sau đó tải mã nguồn và trọng số bằng Git LFS ở mục 3.
-2. Tạo database, cấu hình kết nối và chạy migration theo mục 4–5.
+2. Tạo database, cấu hình kết nối và cài bằng SQL Full theo mục 4 và 5.1.
 3. Cài, bật AI theo mục 9 và kiểm tra đủ hai mô hình đã được nạp.
 4. Trên **Windows**, chạy Desktop và hai API theo mục 7; chạy hai giao diện web theo mục 8.
 5. Trên **macOS/Linux**, chạy Desktop và hai API theo mục 6; chạy hai giao diện web theo mục 8.
@@ -128,7 +128,7 @@ WITH PASSWORD = 'THAY_BANG_MAT_KHAU_RIENG';
 GO
 USE clinicDb_DoAn2;
 GO
-CREATE USER clinic_doan2 FOR LOGIN clinic_doan2;
+CREATE USER clinic_doan2 FOR LOGIN clinic_doan2 WITH DEFAULT_SCHEMA = dbo;
 ALTER ROLE db_owner ADD MEMBER clinic_doan2;
 GO
 ```
@@ -173,18 +173,30 @@ File cấu hình thật bị Git bỏ qua và không được đóng gói vào J
 
 ## 5. Biên dịch và khởi tạo cấu trúc dữ liệu
 
-Từ thư mục gốc repository:
+Từ thư mục gốc repository, biên dịch các ứng dụng Java rồi chờ Maven báo `BUILD SUCCESS`.
 
 ```bash
 mvn -f desktop/pom.xml -Dmaven.test.skip=true clean package
+```
+
+### 5.1. Cài mới bằng SQL Full
+
+1. Tạo database thử mới ở mục 4.2 và trỏ `desktop/db.properties` về đúng database đó theo mục 4.3. Trong SSMS, kết nối bằng login đã được cấp quyền `db_owner` trên database thử và dùng lược đồ mặc định `dbo`.
+2. Từ thư mục dự án đã clone, mở [clinic_database_full.sql](desktop/scripts/clinic_database_full.sql) bằng **File → Open → File**. Trong cửa sổ truy vấn mới, chọn `clinicDb_DoAn2` ở danh sách database. Nếu dùng tên khác, chọn đúng tên đã ghi trong `db.url`. Trên macOS/Linux, thực hiện tương tự trong công cụ truy vấn SQL Server đang dùng.
+3. Bỏ chọn văn bản trong cửa sổ truy vấn rồi bấm **Execute** hoặc **F5** trong SSMS để chạy toàn bộ file một lần. Script yêu cầu database chưa có bảng và hoàn tác lần cài nếu gặp lỗi.
+4. Kết quả phải ghi đúng `database_name` và có `table_count = 79`, `column_count = 1241`, `primary_key_count = 79`, `foreign_key_count = 149`. SQL Full có cả bảng danh mục báo cáo và giao dịch thanh toán QR. Bảng `dbo.__schema_migrations` đã ghi các migration có trong bản cài, nên có thể chuyển thẳng sang mục 6 hoặc 7.
+
+### 5.2. Cập nhật database hiện có bằng migration
+
+Với database thử đã cài từ bản trước, dùng trình chạy migration sau khi build và kiểm tra `desktop/db.properties` trỏ đúng database đó.
+
+```bash
 java -cp desktop/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar vn.clinicmanagement.infrastructure.persistence.dicu.CoSoDuLieuDiCuChay
 ```
 
-Chỉ thực hiện bước sau khi Maven báo `BUILD SUCCESS`. Migration sử dụng danh sách script được đăng ký trong mã nguồn và ghi kết quả vào `__schema_migrations`. Nó tạo cấu trúc cùng dữ liệu ban đầu trong database đã tạo. Nếu migration báo lỗi, kiểm tra kết nối và quyền SQL trước khi tiếp tục; không tự xóa bảng theo dõi migration để chạy lại.
+Kết quả cần thấy là `Hoàn tất migration cơ sở dữ liệu.` Ứng dụng ghi các bước đã chạy vào `dbo.__schema_migrations`. Các script được đăng ký đến V66, trong đó V32–V34 dành cho kiểm thử. Nếu có lỗi, kiểm tra kết nối và quyền SQL rồi đọc thông báo của bước bị lỗi. Giữ bảng theo dõi migration để chạy tiếp.
 
-Kết quả cần thấy là `Hoàn tất migration cơ sở dữ liệu.` Các script được đăng ký đến V66; V32–V34 chỉ dùng cho dữ liệu kiểm thử và không nằm trong luồng cài mặc định.
-
-Nếu cần cài bằng một file SQL duy nhất, mở [clinic_database_full.sql](desktop/scripts/clinic_database_full.sql) trong SSMS, chọn database mới và trống rồi chạy toàn bộ file. File tạo đủ 79 bảng, gồm bảng thanh toán QR, và ghi nhận các migration đã áp dụng. Khi đã cài theo cách này, tiếp tục cấu hình và chạy ứng dụng ở mục 6 hoặc mục 7.
+### 5.3. Tài khoản ứng dụng mẫu
 
 Với database mới dùng seed V2/V3:
 
@@ -196,7 +208,7 @@ Với database mới dùng seed V2/V3:
 
 Đây là thông tin tài khoản ứng dụng thử nghiệm, không phải mật khẩu SQL. Database được phục hồi từ bản khác có thể đã đổi thông tin đăng nhập. Sau khi đăng nhập Desktop hoặc Web HIS, chọn cơ sở, vai trò và khoa nếu giao diện yêu cầu.
 
-Các file SQL hỗ trợ tạo dữ liệu demo, rà soát và bảo trì được lưu cục bộ trong `desktop/scripts/sql-phu/`. Những tiện ích bảo trì cần các file này được chạy từ bản dự án có thư mục đó. Khi tải dự án từ GitHub, có thể cài mới bằng `clinic_database_full.sql` hoặc chạy migration theo hướng dẫn trên.
+Các file SQL hỗ trợ tạo dữ liệu demo, rà soát và bảo trì được lưu cục bộ trong `desktop/scripts/sql-phu/`. Những tiện ích bảo trì cần các file này được chạy từ bản dự án có thư mục đó. Database tạo bằng SQL Full có dữ liệu seed của đồ án. Lịch khám và chỉ định thực tế cần được tạo khi chạy thử.
 
 ## 6. Chạy Desktop và hai API trên macOS/Linux
 
@@ -222,7 +234,7 @@ chmod +x run-*.sh
 
 ## 7. Chạy Java trên Windows PowerShell
 
-Các script `.sh` không bắt buộc trên Windows. Sau khi hoàn thành bước build và migration, mở Terminal Desktop tại thư mục gốc:
+Trên Windows, dùng PowerShell để chạy Java trực tiếp. Sau khi build và chuẩn bị database theo mục 5, mở PowerShell cho Desktop tại thư mục gốc.
 
 ```powershell
 $env:CLINIC_CXR_AI_URL = 'http://127.0.0.1:8000'
@@ -383,7 +395,7 @@ Các API bệnh nhân gồm `/api/auth/register`, `/api/auth/login`, `/api/auth/
 | Maven hoặc Java không đúng phiên bản | Kiểm tra `java -version`, `mvn -version`, `JAVA_HOME` |
 | `npm.ps1` bị chặn trên Windows | Có thể dùng `npm.cmd` thay `npm`; không cần đổi Execution Policy toàn máy |
 | Không đăng nhập được SQL | Kiểm tra tài khoản SQL, chế độ xác thực, cổng và `desktop/db.properties`; không dùng mật khẩu tài khoản demo ứng dụng |
-| Không tìm thấy bảng | Chạy migration bằng đúng JAR và đúng database; kiểm tra log migration |
+| Không tìm thấy bảng | Kiểm tra database trong `db.url`. Đối chiếu kết quả SQL Full ở mục 5.1 khi cài mới hoặc log migration ở mục 5.2 khi cập nhật. |
 | HIS báo thiếu khóa cấu hình | Dùng script API gốc hoặc đặt `CLINIC_HIS_JWT_SECRET` riêng |
 | API báo cổng đang sử dụng | Dừng đúng tiến trình cũ của dự án; không khởi động hai bản API cùng cổng |
 | Web không thấy lịch ở quầy | Kiểm tra `VITE_API_BASE_URL`, API và database dùng chung |
