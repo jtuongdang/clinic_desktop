@@ -776,10 +776,14 @@ Xem thêm trong [hướng dẫn cài đặt](#full-setup-guide-vietnamese).
 
 ### Giấy phép
 
-[PolyForm Noncommercial 1.0.0](LICENSE) © 2026 J Tuong
+[PolyForm Noncommercial 1.0.0](LICENSE) © 2026 J Tuong. Thành phần bên thứ ba giữ giấy phép riêng, liệt kê trong [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+> **Lưu ý:** dịch vụ X-quang dùng Ultralytics YOLO theo giấy phép AGPL-3.0. Hãy đọc thông báo bản quyền trước khi phân phối lại hoặc cung cấp thành dịch vụ.
 
 </details>
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE) © 2026 J Tuong
+[PolyForm Noncommercial 1.0.0](LICENSE) © 2026 J Tuong. Third-party components keep their own licenses, listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+> **Note:** the X-ray service uses Ultralytics YOLO, which is licensed under AGPL-3.0. Read the notices before you redistribute it or offer it as a service.

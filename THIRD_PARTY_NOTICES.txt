@@ -1,0 +1,184 @@
+THIRD-PARTY NOTICES
+Clinic Desktop
+
+Clinic Desktop uses the third-party components listed below. Each one stays under its
+own license, which applies instead of the license in the LICENSE file. The
+license names come from the package registries and were checked on
+30 December 2026. If this list and a component's own license differ, the
+component's own license applies.
+
+The list covers components this repository uses directly. Those components
+bring in others, which are recorded in the lock files or resolved during
+installation.
+
+==============================================================================
+PLEASE READ FIRST
+==============================================================================
+
+Ultralytics YOLO is licensed under AGPL-3.0, or under a separate commercial
+license from Ultralytics. AGPL-3.0 has conditions that can extend to software
+combined with it, including software offered over a network. The LICENSE file of
+this repository does not replace or reduce those conditions. Before you
+redistribute the X-ray service or offer it as a service, read the terms:
+
+    https://github.com/ultralytics/ultralytics/blob/main/LICENSE
+    https://www.ultralytics.com/license
+
+The X-ray service in ai-services/cxr-pneumoai is a separate program that the
+other apps call over HTTP.
+
+The model weights were trained on SIIM-ACR Pneumothorax Segmentation and
+VinDr-CXR data. The datasets are not included here. Their owners' terms of use
+apply to the data and may limit how trained models can be used.
+
+    https://www.kaggle.com/c/siim-acr-pneumothorax-segmentation
+    https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection
+    https://physionet.org/content/vindr-cxr/
+
+==============================================================================
+COMPONENTS
+==============================================================================
+
+com.fasterxml.jackson.core:jackson-databind 2.21.4
+    License: Apache-2.0
+    Source:  https://central.sonatype.com/artifact/com.fasterxml.jackson.core/jackson-databind
+
+com.formdev:flatlaf 3.4.1
+    License: Apache-2.0
+    Source:  https://central.sonatype.com/artifact/com.formdev/flatlaf
+
+com.google.zxing:core 3.5.3
+    License: Apache-2.0
+    Source:  https://central.sonatype.com/artifact/com.google.zxing/core
+
+com.microsoft.sqlserver:mssql-jdbc 12.6.1.jre11
+    License: MIT
+    Source:  https://central.sonatype.com/artifact/com.microsoft.sqlserver/mssql-jdbc
+
+com.zaxxer:HikariCP 5.1.0
+    License: Apache-2.0
+    Source:  https://central.sonatype.com/artifact/com.zaxxer/HikariCP
+
+org.apache.pdfbox:pdfbox 3.0.8
+    License: Apache-2.0
+    Source:  https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox
+
+org.slf4j:slf4j-api 2.0.13
+    License: MIT
+    Source:  https://central.sonatype.com/artifact/org.slf4j/slf4j-api
+
+org.slf4j:slf4j-simple 2.0.13
+    License: MIT
+    Source:  https://central.sonatype.com/artifact/org.slf4j/slf4j-simple
+
+org.springframework.boot:spring-boot-starter-web 3.4.4
+    License: Apache-2.0
+    Source:  https://central.sonatype.com/artifact/org.springframework.boot/spring-boot-starter-web
+
+fastapi ==0.115.0
+    License: MIT
+    Source:  https://pypi.org/project/fastapi/
+
+huggingface_hub >=0.25.0
+    License: Apache-2.0
+    Source:  https://pypi.org/project/huggingface_hub/
+
+numpy <2.0.0
+    License: BSD-3-Clause AND 0BSD AND MIT AND CC0-1.0
+    Source:  https://pypi.org/project/numpy/
+
+opencv-python-headless ==4.10.0.84
+    License: Apache-2.0
+    Source:  https://pypi.org/project/opencv-python-headless/
+
+python-multipart >=0.0.12
+    License: Apache-2.0
+    Source:  https://pypi.org/project/python-multipart/
+
+requests >=2.32.0
+    License: Apache-2.0
+    Source:  https://pypi.org/project/requests/
+
+segmentation-models-pytorch ==0.3.4
+    License: MIT
+    Source:  https://pypi.org/project/segmentation-models-pytorch/
+
+torch ==2.5.1
+    License: Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib
+    Source:  https://pypi.org/project/torch/
+
+torchvision ==0.20.1
+    License: BSD (see package)
+    Source:  https://pypi.org/project/torchvision/
+
+ultralytics >=8.3.0
+    License: AGPL-3.0
+    Source:  https://pypi.org/project/ultralytics/
+
+uvicorn ==0.31.0
+    License: BSD-3-Clause
+    Source:  https://pypi.org/project/uvicorn/
+
+@fontsource-variable/inter ^5.3.2
+    License: OFL-1.1
+    Source:  https://www.npmjs.com/package/@fontsource-variable/inter
+
+@fontsource/jetbrains-mono ^5.3.1
+    License: OFL-1.1
+    Source:  https://www.npmjs.com/package/@fontsource/jetbrains-mono
+
+@tailwindcss/vite ^4.3.5
+    License: MIT
+    Source:  https://www.npmjs.com/package/@tailwindcss/vite
+
+@types/react ^19.0.0, ^19.3.4
+    License: MIT
+    Source:  https://www.npmjs.com/package/@types/react
+
+@types/react-dom ^19.0.0, ^19.3.0
+    License: MIT
+    Source:  https://www.npmjs.com/package/@types/react-dom
+
+@vitejs/plugin-react ^4.3.4, ^5.2.0
+    License: MIT
+    Source:  https://www.npmjs.com/package/@vitejs/plugin-react
+
+framer-motion ^15.0.3
+    License: MIT
+    Source:  https://www.npmjs.com/package/framer-motion
+
+lucide-react ^0.475.0, ^1.95.0
+    License: ISC
+    Source:  https://www.npmjs.com/package/lucide-react
+
+qrcode.react 4.2.0, ^4.2.0
+    License: ISC
+    Source:  https://www.npmjs.com/package/qrcode.react
+
+react ^19.0.0, ^19.3.1
+    License: MIT
+    Source:  https://www.npmjs.com/package/react
+
+react-dom ^19.0.0, ^19.3.1
+    License: MIT
+    Source:  https://www.npmjs.com/package/react-dom
+
+tailwindcss ^4.3.5
+    License: MIT
+    Source:  https://www.npmjs.com/package/tailwindcss
+
+typescript ^5.9.3, ~5.7.2
+    License: Apache-2.0
+    Source:  https://www.npmjs.com/package/typescript
+
+vite ^6.1.0, ^7.3.8
+    License: MIT
+    Source:  https://www.npmjs.com/package/vite
+
+==============================================================================
+BUILD AND TEST TOOLS
+==============================================================================
+
+org.junit.jupiter:junit-jupiter 5.10.2
+    License: EPL-2.0
+    Source:  https://central.sonatype.com/artifact/org.junit.jupiter/junit-jupiter
