@@ -26,6 +26,7 @@ import vn.clinicmanagement.web.security.HisAuthFilter;
 import vn.clinicmanagement.web.security.HisSessionPrincipal;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -39,7 +40,7 @@ import java.util.*;
 public class HisBillingController {
 
     public record InvoiceSummaryItem(HoaDonDTO invoice, ThongTin info) {}
-    public record PayRequest(BigDecimal amount, String paymentMethod, String note) {}
+    public record PayRequest(BigDecimal amount, String paymentMethod, String note, String qrTransactionRef) {}
     public record RefundRequest(BigDecimal amount, String paymentMethod, String reason) {}
 
     private final HoaDonRepository invoiceRepo;
@@ -196,9 +197,16 @@ public class HisBillingController {
         PhuongThucThanhToan method = parsePaymentMethod(body.paymentMethod());
         String note = (body.note() == null || body.note().isBlank()) ? "Thu tiền tại quầy thu ngân (Web HIS)" : body.note().trim();
 
+        UUID requestId = UUID.randomUUID();
+        if (body.qrTransactionRef() != null) {
+            if (method != PhuongThucThanhToan.CHUYEN_KHOAN || !body.qrTransactionRef().matches("VNP[0-9]{16}")) {
+                throw new ApiException(400, "INVALID_QR_TRANSACTION", "Mã giao dịch VNPay-QR không hợp lệ.");
+            }
+            requestId = UUID.nameUUIDFromBytes(("VNPay-QR:" + body.qrTransactionRef()).getBytes(StandardCharsets.UTF_8));
+        }
         RecordThanhToanCommand cmd = new RecordThanhToanCommand(
                 id, body.amount(), method, null, note,
-                p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh());
+                p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh(), requestId);
         KetQua<RecordThanhToanBienNhan> res = payHandler.handle(cmd);
         if (res.isFailure()) {
             var err = res.getError().orElseThrow();

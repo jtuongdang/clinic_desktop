@@ -236,7 +236,7 @@ public final class MockVnPayService {
                       document.getElementById('actionArea').style.display = 'none';
                       const area = document.getElementById('statusArea');
                       if (status === 'THANH_CONG') {
-                        area.innerHTML = '<div class="result ok">✓ Thanh toán thành công!<br><small>Mã VNPay: ' + (txnNo || '') + '<br>Màn hình Thu ngân sẽ tự động cập nhật ngay.</small></div>';
+                        area.innerHTML = '<div class="result ok">✓ Thanh toán thành công!<br><small>Mã VNPay: ' + (txnNo || '') + '<br>Quầy thu ngân sẽ ghi nhận giao dịch.</small></div>';
                       } else if (status === 'DA_HUY') {
                         area.innerHTML = '<div class="result err">✕ Giao dịch đã bị hủy.</div>';
                       } else if (status === 'HET_HAN') {

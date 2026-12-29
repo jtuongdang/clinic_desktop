@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckSquare, Menu, Printer, RefreshCw, RotateCcw, Search, Undo2 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { apiRequest } from '../lib/api';
 import type { HisSession } from '../types/auth';
 import { SwingPager } from '../components/SwingPager';
@@ -70,6 +71,20 @@ interface InvoiceWrapper {
   info: ThongTin | null;
 }
 
+interface QrTransaction {
+  txnRef: string;
+  transactionNo?: string;
+  payUrl: string;
+  localPayUrl: string;
+  status: 'CHO_THANH_TOAN' | 'THANH_CONG' | 'DA_HUY' | 'HET_HAN';
+}
+
+interface QrPayment {
+  invoice: InvoiceWrapper;
+  amount: number;
+  transaction?: QrTransaction;
+}
+
 interface Slip01Kccb {
   tenBenhNhan: string; maBenhNhan: string; namSinh: string; tuoi: number; gioiTinh: string;
   maPhi: string; maBHYT: string; diaChi: string; phanTramBHYT: string;
@@ -122,7 +137,38 @@ export const BillingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [printSlip, setPrintSlip] = useState<Slip01Kccb | null>(null);
   const [printReceipt, setPrintReceipt] = useState<boolean>(false);
-  const [showQrModal, setShowQrModal] = useState(false);
+  const [qrPayment, setQrPayment] = useState<QrPayment | null>(null);
+  const [qrError, setQrError] = useState('');
+
+  const qrRef = qrPayment?.transaction?.txnRef;
+  const qrStatus = qrPayment?.transaction?.status;
+  useEffect(() => {
+    if (!qrRef || qrStatus !== 'CHO_THANH_TOAN') return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const pollStatus = async () => {
+      try {
+        const transaction = await apiRequest<QrTransaction>(`/api/vnpay-mock/status/${encodeURIComponent(qrRef)}`, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+        });
+        if (controller.signal.aborted) return;
+        setQrError('');
+        if (transaction.status !== 'CHO_THANH_TOAN') {
+          setQrPayment((payment) => payment?.transaction?.txnRef === qrRef ? { ...payment, transaction } : payment);
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+        setQrError('Chưa đọc được trạng thái VNPay-QR. Đang thử kết nối lại…');
+      }
+      timer = setTimeout(pollStatus, 1500);
+    };
+    timer = setTimeout(pollStatus, 1500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [qrRef, qrStatus]);
 
   const selectInvoice = useCallback(async (id: number) => {
     try {
@@ -172,8 +218,11 @@ export const BillingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
   useEffect(() => { loadList(); }, [loadList]);
 
   const executePay = async () => {
-    if (!selected) return;
-    const val = parseFloat(amount) || 0;
+    if (!selected || busy) return;
+    const transaction = qrPayment?.transaction;
+    if (qrPayment && transaction?.status !== 'THANH_CONG') return;
+    const invoice = (qrPayment?.invoice ?? selected).invoice;
+    const val = qrPayment?.amount ?? (parseFloat(amount) || 0);
     if (val <= 0) {
       setNotice({ type: 'err', text: 'Số tiền thanh toán phải lớn hơn 0.' });
       return;
@@ -181,26 +230,57 @@ export const BillingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
     setBusy(true);
     setNotice(null);
     try {
-      const res = await apiRequest<{ detail: InvoiceWrapper }>(`/api/his/billing/invoices/${selected.invoice.id}/pay`, {
+      const res = await apiRequest<{ detail: InvoiceWrapper }>(`/api/his/billing/invoices/${invoice.id}/pay`, {
         method: 'POST',
-        body: JSON.stringify({ amount: val, paymentMethod, note }),
+        body: JSON.stringify({
+          amount: val,
+          paymentMethod: transaction ? 'CHUYEN_KHOAN' : paymentMethod,
+          note: transaction ? `VNPay-QR | ${transaction.txnRef} | GD: ${transaction.transactionNo}` : note,
+          qrTransactionRef: transaction?.txnRef,
+        }),
       });
-      setShowQrModal(false);
+      setQrPayment(null);
       setSelected(res.detail);
       setAmount(Math.max(0, res.detail.invoice.soTienConLai || 0).toFixed(2));
-      setNotice({ type: 'ok', text: `Đã thu ${fmt(val)} thành công cho hóa đơn ${selected.invoice.soHoaDon}.` });
+      setNotice({ type: 'ok', text: `Đã thu ${fmt(val)} thành công cho hóa đơn ${invoice.soHoaDon}.` });
       loadList();
     } catch (e) {
-      setNotice({ type: 'err', text: (e as Error).message });
+      if (qrPayment) setQrError((e as Error).message);
+      else setNotice({ type: 'err', text: (e as Error).message });
     } finally {
       setBusy(false);
     }
   };
 
-  const handlePayClick = () => {
-    if (!selected) return;
-    if (paymentMethod === 'CHUYEN_KHOAN') setShowQrModal(true);
-    else executePay();
+  const handlePayClick = async () => {
+    if (!selected || busy || qrPayment) return;
+    if (paymentMethod !== 'CHUYEN_KHOAN') {
+      await executePay();
+      return;
+    }
+    const val = Number(amount);
+    if (!/^\d+(\.\d{1,2})?$/.test(amount.trim()) || val <= 0 || val > selected.invoice.soTienConLai) {
+      setNotice({ type: 'err', text: 'Nhập số tiền lớn hơn 0, không vượt quá số tiền còn nợ và có tối đa hai chữ số thập phân.' });
+      return;
+    }
+    const payment = { invoice: selected, amount: val };
+    setNotice(null);
+    setQrError('');
+    setQrPayment(payment);
+    try {
+      const transaction = await apiRequest<QrTransaction>('/api/vnpay-mock/create', {
+        method: 'POST',
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          invoiceId: selected.invoice.id,
+          amount: val,
+          orderInfo: note || `Thanh toán viện phí ${selected.invoice.soHoaDon}`,
+        }),
+      });
+      setQrPayment({ ...payment, transaction });
+    } catch {
+      setQrError('Không tạo được mã VNPay-QR. Kiểm tra API trên cổng 8080 rồi mở lại.');
+    }
   };
 
   const handleRefund = async () => {
@@ -235,6 +315,7 @@ export const BillingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (qrPayment) return;
       if (e.key === 'F2' && selected) { e.preventDefault(); handlePayClick(); }
       if (e.key === 'F3' && selected) {
         e.preventDefault();
@@ -527,22 +608,34 @@ export const BillingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
       </div>
 
       {/* VNPay-QR Modal */}
-      {showQrModal && selected && (
-        <div className="sw-print-backdrop" onClick={() => setShowQrModal(false)}>
-          <div style={{ width: 380, background: '#fff', border: '1px solid #999', borderRadius: 4, overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+      {qrPayment && (
+        <div className="sw-print-backdrop">
+          <div role="dialog" aria-modal="true" aria-labelledby="vnpay-qr-title" style={{ width: 380, maxWidth: '96vw', background: '#fff', border: '1px solid #999', borderRadius: 4, overflow: 'hidden' }}>
             <div className="sw-print-titlebar">
-              <span>Cổng Thanh Toán VNPay-QR (Mô Phỏng)</span>
-              <button type="button" className="sw-btn" style={{ height: 20 }} onClick={() => setShowQrModal(false)}>×</button>
+              <span id="vnpay-qr-title">Thanh toán VNPay-QR (mô phỏng)</span>
             </div>
             <div style={{ padding: 16, textAlign: 'center' }}>
-              <div style={{ fontWeight: 700, color: '#1e3a8a', marginBottom: 6 }}>{selected.info?.tenBenhNhan} — {selected.invoice.soHoaDon}</div>
-              <div style={{ fontSize: 18, fontWeight: 700, color: '#b91c1c', marginBottom: 10 }}>{fmt(parseFloat(amount) || 0)}</div>
-              <div style={{ width: 170, height: 170, margin: '0 auto 12px', border: '2px solid #1d4ed8', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', fontWeight: 700, color: '#1e3a8a' }}>
-                VNPAY-QR<br />{selected.invoice.soHoaDon}
-              </div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-                <button type="button" className="sw-btn" onClick={() => setShowQrModal(false)}>Hủy</button>
-                <button type="button" className="sw-btn sw-btn-primary" disabled={busy} onClick={executePay}>Xác nhận đã nhận tiền</button>
+              <div style={{ fontWeight: 700, color: '#1e3a8a' }}>{qrPayment.invoice.info?.tenBenhNhan} — {qrPayment.invoice.invoice.soHoaDon}</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#b91c1c', marginBottom: 10 }}>{fmt(qrPayment.amount)}</div>
+              {qrStatus === 'CHO_THANH_TOAN' && qrPayment.transaction && (
+                <>
+                  <QRCodeSVG value={qrPayment.transaction.payUrl} size={208} marginSize={4} level="M" title="Mã QR thanh toán VNPay" role="img" />
+                  <div>
+                    <a href={['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+                      ? qrPayment.transaction.localPayUrl : qrPayment.transaction.payUrl}
+                    target="_blank" rel="noopener noreferrer">Mở trang thanh toán</a>
+                  </div>
+                  <p role="status">Đang chờ khách xác nhận thanh toán…</p>
+                </>
+              )}
+              {!qrPayment.transaction && !qrError && <p role="status">Đang tạo mã VNPay-QR…</p>}
+              {qrStatus === 'THANH_CONG' && <p role="status">VNPay-QR đã xác nhận. Mã giao dịch {qrPayment.transaction?.transactionNo}.</p>}
+              {qrStatus === 'DA_HUY' && <p role="status">Khách đã hủy giao dịch.</p>}
+              {qrStatus === 'HET_HAN' && <p role="status">Mã QR đã hết hạn. Vui lòng tạo mã mới.</p>}
+              {qrError && <p role="alert" style={{ color: '#b91c1c' }}>{qrError}</p>}
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }}>
+                <button type="button" className="sw-btn" disabled={busy || (!qrPayment.transaction && !qrError)} onClick={() => setQrPayment(null)}>Đóng</button>
+                {qrStatus === 'THANH_CONG' && <button type="button" className="sw-btn sw-btn-primary" disabled={busy} onClick={executePay}>Ghi nhận phiếu thu</button>}
               </div>
             </div>
           </div>

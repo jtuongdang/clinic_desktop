@@ -49,7 +49,6 @@ public final class VnPayQrHopThoai extends JDialog {
 
     private volatile String txnRef;
     private volatile String payUrl;
-    private volatile String localPayUrl;
     private volatile long expiresAtEpochSec;
     private Timer pollTimer;
     private boolean finished = false;
@@ -172,11 +171,11 @@ public final class VnPayQrHopThoai extends JDialog {
 
             @Override
             protected void done() {
+                if (finished) return;
                 try {
                     String body = get();
                     txnRef = jsonString(body, "txnRef");
                     payUrl = jsonString(body, "payUrl");
-                    localPayUrl = jsonString(body, "localPayUrl");
                     expiresAtEpochSec = jsonLong(body, "expiresAtEpochSec");
                     lblTxnRef.setText(txnRef);
                     lblQr.setText("");
@@ -250,8 +249,8 @@ public final class VnPayQrHopThoai extends JDialog {
     }
 
     private void openCheckoutInBrowser() {
-        String url = (localPayUrl != null && !localPayUrl.isBlank()) ? localPayUrl : payUrl;
-        if (url == null || url.isBlank()) return;
+        if (txnRef == null || txnRef.isBlank()) return;
+        String url = apiBase + "/pay/" + txnRef;
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 Desktop.getDesktop().browse(URI.create(url));
@@ -283,7 +282,7 @@ public final class VnPayQrHopThoai extends JDialog {
                 BarcodeFormat.QR_CODE,
                 size,
                 size,
-                Map.of(EncodeHintType.MARGIN, 1, EncodeHintType.CHARACTER_SET, "UTF-8"));
+                Map.of(EncodeHintType.MARGIN, 4, EncodeHintType.CHARACTER_SET, "UTF-8"));
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
         for (int x = 0; x < size; x++) {
             for (int y = 0; y < size; y++) {

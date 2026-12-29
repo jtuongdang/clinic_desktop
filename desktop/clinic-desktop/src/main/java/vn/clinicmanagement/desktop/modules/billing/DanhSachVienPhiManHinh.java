@@ -241,7 +241,7 @@ public class DanhSachVienPhiManHinh extends CoSoManHinhDesktop {
             // Xử lý khi người dùng bấm nút
             @Override
             public void actionPerformed(ActionEvent e) {
-                xuLyThuNganDanhSachVienPhiThuTien();
+                xuLyThuNganDanhSachVienPhiThanhToanTheoHinhThuc();
             }
         });
 
@@ -294,7 +294,7 @@ public class DanhSachVienPhiManHinh extends CoSoManHinhDesktop {
         JButton btnThuNganDanhSachVienPhiTrinhDon = toolbarButton("Menu", "menu");
         btnThuNganDanhSachVienPhiTrinhDon.setBounds(4, 8, 60, 57);
         btnThuNganDanhSachVienPhiThu = new JButton("Thu tiền (F2)");
-        btnThuNganDanhSachVienPhiThu.addActionListener(e -> xuLyThuNganDanhSachVienPhiThuTien());
+        btnThuNganDanhSachVienPhiThu.addActionListener(e -> xuLyThuNganDanhSachVienPhiThanhToanTheoHinhThuc());
         cmpThuNganDanhSachVienPhiBoLocTrangThai = new JComboBox<>(new String[]{
                 "Tất cả hóa đơn", "Chưa thanh toán", "Thanh toán một phần",
                 "Đã thanh toán", "Có hoàn trả", "Đã hủy", "Miễn giảm / BHYT"
@@ -787,6 +787,8 @@ public class DanhSachVienPhiManHinh extends CoSoManHinhDesktop {
     private HoaDonDTO selectedInvoice(){int dong=cmpThuNganDanhSachVienPhiHoaDon.getSelectedRow();return dong>=0&&dong<daHienThiCacHoaDon.size()?daHienThiCacHoaDon.get(dong):null;}
     // Điều phối thanh toán dựa theo hình thức đang chọn trên form (Tiền mặt -> thu trực tiếp, VNPay-QR -> mở mã QR)
     private void xuLyThuNganDanhSachVienPhiThanhToanTheoHinhThuc() {
+        if (thanhToanDangCho || (cmpThuNganDanhSachVienPhiPhieuThu != null
+                && cmpThuNganDanhSachVienPhiPhieuThu.getSelectedIndex() >= 0)) return;
         PhuongThucThanhToan hinhThuc = cmpThuNganDanhSachVienPhiToanPhuongThuc != null
                 && cmpThuNganDanhSachVienPhiToanPhuongThuc.getSelectedItem() instanceof PhuongThucThanhToan pm
                 ? pm
@@ -812,11 +814,17 @@ public class DanhSachVienPhiManHinh extends CoSoManHinhDesktop {
             }
         } catch (NumberFormatException ignored) {
         }
-        if (soTien == null || soTien.signum() <= 0) {
-            soTien = hoaDon.soTienConLai();
+        BigDecimal soTienConLai = hoaDon.soTienConLai();
+        if (soTienConLai == null || soTienConLai.signum() <= 0) {
+            showMessage("Hóa đơn này đã thanh toán đủ (Còn nợ: 0đ).", "QR VNPay", JOptionPane.INFORMATION_MESSAGE);
+            return;
         }
         if (soTien == null || soTien.signum() <= 0) {
-            showMessage("Hóa đơn này đã thanh toán đủ (Còn nợ: 0đ).", "QR VNPay", JOptionPane.INFORMATION_MESSAGE);
+            soTien = soTienConLai;
+        }
+        if (soTien.compareTo(soTienConLai) > 0 || soTien.stripTrailingZeros().scale() > 2) {
+            showMessage("Số tiền thanh toán không được vượt quá số tiền còn nợ và chỉ có tối đa hai chữ số thập phân.",
+                    "QR VNPay", JOptionPane.WARNING_MESSAGE);
             return;
         }
         String noiDung = txtThuNganDanhSachVienPhiToanGhiChu != null && !txtThuNganDanhSachVienPhiToanGhiChu.getText().trim().isEmpty()
