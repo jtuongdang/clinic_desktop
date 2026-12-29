@@ -5,6 +5,7 @@ import { api, displayDate, phoneOK, problem, today } from '../services/clinicApi
 import { Ticket } from './Booking'
 import { Notice } from './Shared'
 import { SelectMenu } from './SelectMenu'
+import { InvoicePayments } from './InvoicePayments'
 
 type Props = {
   data?: Catalog
@@ -199,6 +200,7 @@ export function Account({ data, patient, onAuthChange }: Props) {
           </dl>
         </div>
 
+        <InvoicePayments key={patient.id} />
         <h3 style={{ marginBottom: '0.75rem' }}>Lịch hẹn của tôi</h3>
         {error && <p role="alert">{error}</p>}
         {success && <p role="status">{success}</p>}

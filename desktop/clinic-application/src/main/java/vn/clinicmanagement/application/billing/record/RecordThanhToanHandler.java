@@ -71,7 +71,22 @@ public final class RecordThanhToanHandler extends BoXuLyCoPhanQuyen implements I
                     KiemToanKetQua.DENIED, KiemToanLyDoMa.AUTH_FORBIDDEN);
             return KetQua.failure("AUTHORIZATION_DENIED", "Tài khoản không có quyền thu viện phí.");
         }
+        return record(command, auth.idCoSo(), auth.idNhanVien(), null);
+    }
 
+    /** Ghi nhận giao dịch QR mô phỏng đã được API bệnh nhân xác thực. */
+    public KetQua<RecordThanhToanBienNhan> recordPatientQr(int invoiceId, BigDecimal amount, int facilityId,
+            int patientId, int systemCollectorId, UUID requestId, String note) {
+        if (facilityId <= 0 || patientId <= 0 || systemCollectorId <= 0) {
+            return KetQua.failure("AUTHORIZATION_DENIED", "Không xác định được phạm vi thanh toán QR.");
+        }
+        var command = new RecordThanhToanCommand(invoiceId, amount, PhuongThucThanhToan.CHUYEN_KHOAN,
+                null, note, null, null, requestId);
+        return quanLyGiaoDichThanhVien.inTransaction(() -> record(command, facilityId, systemCollectorId, patientId));
+    }
+
+    private KetQua<RecordThanhToanBienNhan> record(RecordThanhToanCommand command, int facilityId,
+            int collectorId, Integer patientId) {
         // 2. Kiểm tra dữ liệu đầu vào
         if (command.idHoaDon() <= 0) {
             return KetQua.failure("INVALID_INVOICE", "Mã hóa đơn không hợp lệ.");
@@ -92,7 +107,7 @@ public final class RecordThanhToanHandler extends BoXuLyCoPhanQuyen implements I
 
         HoaDon hoaDon = hoaDonTuyChon.get();
 
-        if (hoaDon.getMaCoSo() != auth.idCoSo()) {
+        if (hoaDon.getMaCoSo() != facilityId || (patientId != null && hoaDon.getMaBenhNhan() != patientId)) {
             return KetQua.failure("AUTHORIZATION_DENIED", "Hóa đơn không thuộc cơ sở đang làm việc.");
         }
         PhuongThucThanhToan phuongThuc = command.phuongThucThanhToan() != null ? command.phuongThucThanhToan() : PhuongThucThanhToan.TIEN_MAT;
@@ -102,7 +117,7 @@ public final class RecordThanhToanHandler extends BoXuLyCoPhanQuyen implements I
         if (truocDo.isPresent()) {
             PhieuThu phieuThu = truocDo.get();
             if (phieuThu.getSoTien().compareTo(command.soTien()) != 0 || phieuThu.getPhuongThuc() != phuongThuc
-                    || phieuThu.getNguoiThu() != auth.idNhanVien()) {
+                    || phieuThu.getNguoiThu() != collectorId) {
                 return KetQua.failure("PAYMENT_REQUEST_CONFLICT", "Mã giao dịch đã được sử dụng cho một khoản thu khác.");
             }
             BigDecimal remaining = hoaDon.getSoTienBenhNhanChiTra().subtract(hoaDon.getDaThanhToan()).max(BigDecimal.ZERO);
@@ -137,20 +152,20 @@ public final class RecordThanhToanHandler extends BoXuLyCoPhanQuyen implements I
         String cacGhiChu = command.ghiChu() != null ? command.ghiChu() : "";
 
         // 5. Ghi nhận thanh toán vào domain aggregate
-        hoaDon.recordPayment(command.soTien(), phuongThuc, auth.idNhanVien(), cacGhiChu);
+        hoaDon.recordPayment(command.soTien(), phuongThuc, collectorId, cacGhiChu);
 
         // Serialize all charge/payment writes through the invoice version before inserting cash records.
-        hoaDon.markAsUpdated(auth.idNhanVien());
+        hoaDon.markAsUpdated(collectorId);
         hoaDonKhoLuuTruThanhVien2.luu(hoaDon);
         List<PhieuThu> cacPhieuThu = hoaDon.getPhieuThus();
         PhieuThu moiNhatPhieuThu = cacPhieuThu.get(cacPhieuThu.size() - 1);
         moiNhatPhieuThu.setRequestId(command.idYeuCau());
-        moiNhatPhieuThu.setCreatedBy(auth.idNhanVien());
+        moiNhatPhieuThu.setCreatedBy(collectorId);
         hoaDonKhoLuuTruThanhVien2.savePhieuThu(moiNhatPhieuThu);
 
         BigDecimal conLaiSau = hoaDon.getSoTienBenhNhanChiTra().subtract(hoaDon.getDaThanhToan()).max(BigDecimal.ZERO);
         TrangThaiCongNo trangThaiCongNo = vn.clinicmanagement.application.billing.sync.ClsVienPhiDongBo.synchronizeDebt(
-                hoaDonKhoLuuTruThanhVien2, hoaDon, auth.idNhanVien(), command.ngayDenHanNo());
+                hoaDonKhoLuuTruThanhVien2, hoaDon, collectorId, command.ngayDenHanNo());
 
         // 7. Ghi nhật ký kiểm toán
         GhiNhatKyKiemToan.appendByOutcome(congGhiKiemToanThanhVien, command.nguCanhTacNhanKiemToan(),

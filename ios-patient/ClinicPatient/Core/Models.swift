@@ -178,3 +178,22 @@ struct ErrorPayload: Decodable {
     let error: String?
     let message: String?
 }
+struct PatientInvoice: Decodable, Identifiable {
+    let id: Int
+    let number: String
+    let amountDue: Decimal
+    let amountPaid: Decimal
+}
+
+struct PatientQrPayment: Decodable {
+    enum Status: String, Decodable {
+        case pending = "CHO_THANH_TOAN"
+        case paid = "THANH_CONG"
+        case expired = "HET_HAN"
+    }
+
+    let reference: String
+    let amount: Decimal
+    let status: Status
+    let payUrl: String?
+}

@@ -11,6 +11,7 @@ import vn.clinicmanagement.api.security.TokenService;
 import vn.clinicmanagement.api.service.ClinicPortalService;
 import vn.clinicmanagement.api.service.ClinicPortalService.ApiException;
 import vn.clinicmanagement.api.service.MockVnPayService;
+import vn.clinicmanagement.api.service.PatientQrPaymentService;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,7 +19,9 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -32,6 +35,7 @@ public final class ClinicApiMain {
     private final TokenService tokenService;
     private final ClinicPortalService service;
     private final MockVnPayService vnPayService;
+    private final PatientQrPaymentService patientPayments;
     private final String corsOrigin;
 
     public ClinicApiMain(int facilityId, String jwtSecret, String corsOrigin, int port) {
@@ -41,6 +45,7 @@ public final class ClinicApiMain {
         this.tokenService = new TokenService(jwtSecret, mapper);
         this.service = new ClinicPortalService(facilityId, new PasswordHasher(), tokenService);
         this.vnPayService = new MockVnPayService(System.getenv("VNPAY_MOCK_SECRET"), port);
+        this.patientPayments = new PatientQrPaymentService(facilityId, port);
         this.corsOrigin = (corsOrigin != null && !corsOrigin.isBlank()) ? corsOrigin.trim() : "*";
     }
 
@@ -57,6 +62,7 @@ public final class ClinicApiMain {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
         server.createContext("/api/", app::handle);
         server.createContext("/pay/", app::handlePayPage);
+        server.createContext("/pay/patient/", app::handlePatientPayPage);
         server.setExecutor(Executors.newFixedThreadPool(16));
         server.start();
         System.out.println("Clinic Web API + VNPay-QR Mock listening on http://0.0.0.0:" + port + " (facilityId=" + facilityId + ")");
@@ -186,7 +192,30 @@ public final class ClinicApiMain {
                 return;
             }
 
-            // Mock VNPay-QR payment gateway routes
+            if ("GET".equals(method) && "/api/auth/invoices".equals(path)) {
+                int patientId = requirePatientId(ex);
+                Integer visit = query.containsKey("visitId") ? parseIntOrDefault(query.get("visitId"), -1) : null;
+                ex.getResponseHeaders().set("Cache-Control", "no-store");
+                sendJson(ex, 200, patientPayments.invoices(patientId, visit));
+                return;
+            }
+            if ("POST".equals(method) && path.matches("/api/auth/invoices/[0-9]+/qr")) {
+                int patientId = requirePatientId(ex);
+                int id = parseIntOrDefault(path.split("/")[4], -1);
+                ex.getResponseHeaders().set("Cache-Control", "no-store");
+                sendJson(ex, 201, patientPayments.create(patientId, id));
+                return;
+            }
+            if (path.matches("/api/auth/qr-payments/[a-f0-9-]{36}") && ("GET".equals(method) || "POST".equals(method))) {
+                int patientId = requirePatientId(ex);
+                String reference = path.substring("/api/auth/qr-payments/".length());
+                ex.getResponseHeaders().set("Cache-Control", "no-store");
+                sendJson(ex, 200, "POST".equals(method) ? patientPayments.confirm(reference, patientId, null)
+                        : patientPayments.status(patientId, reference));
+                return;
+            }
+
+            // Mock VNPay-QR payment gateway routes for cashier clients.
             if ("POST".equals(method) && "/api/vnpay-mock/create".equals(path)) {
                 MockVnPayService.CreateRequest req = readJson(ex, MockVnPayService.CreateRequest.class);
                 sendJson(ex, 201, vnPayService.create(req));
@@ -237,6 +266,64 @@ public final class ClinicApiMain {
             }
         } finally {
             ex.close();
+        }
+    }
+
+    private void handlePatientPayPage(HttpExchange ex) throws IOException {
+        try {
+            String reference = ex.getRequestURI().getPath().substring("/pay/patient/".length());
+            String proof = parseQuery(ex.getRequestURI().getRawQuery()).get("proof");
+            if (!reference.matches("[a-f0-9-]{36}") || proof == null || !proof.matches("[a-f0-9-]{36}")) {
+                throw new ApiException(404, "PAYMENT_NOT_FOUND", "Không tìm thấy giao dịch QR.");
+            }
+            var payment = switch (ex.getRequestMethod()) {
+                case "GET" -> patientPayments.checkout(reference, proof);
+                case "POST" -> patientPayments.confirm(reference, null, proof);
+                default -> throw new ApiException(405, "METHOD_NOT_ALLOWED", "Yêu cầu không được hỗ trợ.");
+            };
+            String content = switch (payment.status()) {
+                case "THANH_CONG" -> "<h1>Thanh toán mô phỏng thành công</h1><p>Phiếu thu đã được ghi nhận vào hóa đơn viện phí.</p>";
+                case "CHO_THANH_TOAN" -> """
+                        <h1>Thanh toán viện phí</h1><p class="amount">%s ₫</p>
+                        <p>Mã có hiệu lực trong 15 phút kể từ lúc tạo.</p>
+                        <form method="post"><button type="submit">Xác nhận thanh toán mô phỏng</button></form>
+                        """.formatted(NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).format(payment.amount()));
+                default -> "<h1>Mã QR đã hết hiệu lực</h1><p>Mở lại hóa đơn để tạo mã mới.</p>";
+            };
+            sendPatientCheckout(ex, 200, content);
+        } catch (ApiException e) {
+            String message = e.status() == 409 ? "Hóa đơn đã thay đổi. Mở hóa đơn để kiểm tra lại số tiền."
+                    : e.status() == 404 ? "Không tìm thấy giao dịch QR." : "Không thể xử lý giao dịch QR lúc này.";
+            sendPatientCheckout(ex, e.status(), "<h1>Không thể thanh toán</h1><p>" + message + "</p>");
+        } catch (java.sql.SQLException e) {
+            sendPatientCheckout(ex, 503, "<h1>Không thể kết nối dịch vụ thanh toán</h1><p>Vui lòng thử lại sau.</p>");
+        } finally {
+            ex.close();
+        }
+    }
+
+    private void sendPatientCheckout(HttpExchange ex, int status, String content) throws IOException {
+        byte[] bytes = """
+                <!doctype html>
+                <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>VNPay-QR mô phỏng</title><style>
+                *{box-sizing:border-box}body{margin:0;padding:20px;min-height:100dvh;display:grid;place-items:center;
+                background:#eef6fb;color:#13324a;font:16px system-ui}main{width:min(100%%,430px);padding:28px;
+                border:1px solid #cfdfec;border-radius:18px;background:#fff}h1{font-size:1.5rem}p{line-height:1.5}
+                .simulation{color:#115682;font-weight:700}.amount{font-size:2rem;font-weight:750;color:#075e8c}
+                button{width:100%%;padding:13px;border:0;border-radius:10px;background:#075e8c;color:#fff;font:inherit;
+                font-weight:700;cursor:pointer}</style></head><body><main>
+                <div class="simulation">VNPay-QR · Mô phỏng</div>%s<p>Giao dịch thử nghiệm, không chuyển tiền thật.</p>
+                </main></body></html>
+                """.formatted(content).getBytes(StandardCharsets.UTF_8);
+        var headers = ex.getResponseHeaders();
+        headers.set("Content-Type", "text/html; charset=utf-8");
+        headers.set("Cache-Control", "no-store");
+        headers.set("Referrer-Policy", "no-referrer");
+        headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+        ex.sendResponseHeaders(status, bytes.length);
+        try (OutputStream out = ex.getResponseBody()) {
+            out.write(bytes);
         }
     }
 

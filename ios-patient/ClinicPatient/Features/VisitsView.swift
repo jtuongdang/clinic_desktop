@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreImage.CIFilterBuiltins
 
 struct VisitsView: View {
     @EnvironmentObject private var session: SessionStore
@@ -47,6 +48,7 @@ struct VisitsView: View {
                                 VisitCard(visit: visit)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier("patient-visit-\(visit.id)")
                         }
                     }
                 }
@@ -130,6 +132,7 @@ private struct VisitDetailView: View {
                 if let detail {
                     VStack(alignment: .leading, spacing: 14) {
                         visitSummary(detail)
+                        VisitInvoicesView(visitId: visitId)
                         if !detail.clinicalReleased {
                             Label("Bác sĩ đang hoàn thiện hồ sơ. Chẩn đoán, hướng dẫn, đơn thuốc và kết quả sẽ xuất hiện sau khi hồ sơ được phát hành.", systemImage: "lock.shield.fill")
                                 .font(.subheadline)
@@ -282,5 +285,197 @@ private struct VisitDetailView: View {
         do { detail = try await session.api.visitDetail(id: visitId, token: token); errorMessage = nil }
         catch { errorMessage = error.localizedDescription }
         isLoading = false
+    }
+}
+
+private let invoiceCurrency = Decimal.FormatStyle.Currency(code: "VND", locale: Locale(identifier: "vi_VN"))
+
+private struct VisitInvoicesView: View {
+    @EnvironmentObject private var session: SessionStore
+    let visitId: Int
+    @State private var invoices: [PatientInvoice]?
+    @State private var selected: PatientInvoice?
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Viện phí", systemImage: "receipt")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(PatientTheme.text)
+            if let errorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(.red)
+                Button("Thử lại") { Task { await load() } }
+            } else if let invoices {
+                if invoices.isEmpty {
+                    Text("Lượt khám chưa có hóa đơn.").font(.subheadline).foregroundStyle(PatientTheme.secondaryText)
+                }
+                ForEach(invoices) { invoice in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(invoice.number).font(.subheadline.weight(.semibold))
+                            Text(invoice.amountDue > 0 ? "Còn phải trả" : "Đã thanh toán")
+                                .font(.caption).foregroundStyle(PatientTheme.secondaryText)
+                        }
+                        Spacer()
+                        Text(invoice.amountDue > 0 ? invoice.amountDue : invoice.amountPaid, format: invoiceCurrency)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    if invoice.amountDue > 0 {
+                        Button { selected = invoice } label: {
+                            Label("Thanh toán QR", systemImage: "qrcode").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("patient-pay-qr")
+                    }
+                }
+            } else {
+                ProgressView("Đang tải viện phí…").font(.caption)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .patientCard(padding: 15, radius: 16)
+        .task { await load() }
+        .sheet(item: $selected, onDismiss: { Task { await load() } }) { invoice in
+            PatientQrSheet(invoice: invoice)
+                .environmentObject(session)
+        }
+    }
+
+    private func load() async {
+        guard let token = session.token else { return }
+        do {
+            invoices = try await session.api.visitInvoices(id: visitId, token: token)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct PatientQrSheet: View {
+    @EnvironmentObject private var session: SessionStore
+    @Environment(\.dismiss) private var dismiss
+    let invoice: PatientInvoice
+    @State private var payment: PatientQrPayment?
+    @State private var errorMessage: String?
+    @State private var qrImage: UIImage?
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    Text("Giao dịch mô phỏng")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(PatientTheme.primary)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(PatientTheme.primarySoft, in: Capsule())
+                    Text("Hóa đơn \(invoice.number)").font(.subheadline)
+                    Text(payment?.amount ?? invoice.amountDue, format: invoiceCurrency)
+                        .font(.system(size: 32, weight: .bold))
+                        .foregroundStyle(PatientTheme.text)
+                    if let errorMessage {
+                        Text(errorMessage).font(.callout).foregroundStyle(.red)
+                    }
+                    if payment?.status == .paid {
+                        Label("Thanh toán mô phỏng thành công", systemImage: "checkmark.circle.fill")
+                            .font(.headline).foregroundStyle(.green)
+                            .accessibilityIdentifier("patient-qr-paid")
+                        Text("Phiếu thu đã được ghi nhận vào hóa đơn.").foregroundStyle(PatientTheme.secondaryText)
+                    } else if payment?.status == .expired {
+                        Text("Mã QR đã hết hạn.")
+                        Button("Tạo mã mới") { Task { await create() } }.buttonStyle(.borderedProminent)
+                    } else if let payment, let qrImage {
+                        Image(uiImage: qrImage).interpolation(.none).resizable()
+                            .frame(width: 220, height: 220)
+                            .padding(14)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 15))
+                            .accessibilityLabel("Mã QR viện phí")
+                            .accessibilityIdentifier("patient-qr-image")
+                        Text("Quét bằng thiết bị cùng mạng hoặc xác nhận trực tiếp tại đây.")
+                            .font(.callout).foregroundStyle(PatientTheme.secondaryText)
+                        Button {
+                            Task { await confirm(payment) }
+                        } label: {
+                            Text(busy ? "Đang ghi nhận…" : "Xác nhận thanh toán mô phỏng")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("patient-qr-confirm")
+                    } else if busy || errorMessage == nil {
+                        ProgressView("Đang tạo mã QR…")
+                    } else {
+                        Button("Thử tạo lại mã") { Task { await create() } }.buttonStyle(.borderedProminent)
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .padding(20)
+                .frame(maxWidth: .infinity)
+            }
+            .background(PatientTheme.background)
+            .navigationTitle("Thanh toán VNPay-QR")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { dismiss() }.disabled(busy) } }
+        }
+        .interactiveDismissDisabled(busy)
+        .task { await create() }
+        .task(id: payment?.reference) { await poll() }
+    }
+
+    private func create() async {
+        guard let token = session.token, !busy else { return }
+        errorMessage = nil
+        qrImage = nil
+        payment = nil
+        busy = true
+        defer { busy = false }
+        do {
+            let result = try await session.api.createInvoiceQr(id: invoice.id, token: token)
+            guard let url = result.payUrl, let image = makeQr(url) else {
+                throw ClinicAPIError.server("Không thể hiển thị mã QR.")
+            }
+            qrImage = image
+            payment = result
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func confirm(_ payment: PatientQrPayment) async {
+        guard let token = session.token, !busy else { return }
+        busy = true
+        errorMessage = nil
+        defer { busy = false }
+        do {
+            self.payment = try await session.api.confirmInvoiceQr(reference: payment.reference, token: token)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func poll() async {
+        guard let token = session.token, let reference = payment?.reference else { return }
+        while !Task.isCancelled && payment?.status == .pending {
+            do {
+                try await Task.sleep(for: .seconds(1.5))
+                let result = try await session.api.invoiceQrStatus(reference: reference, token: token)
+                if !Task.isCancelled && payment?.reference == reference && result.status != .pending {
+                    payment = result
+                }
+            } catch {
+                if Task.isCancelled { return }
+            }
+        }
+    }
+
+    private func makeQr(_ url: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(url.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let integerScale = max(1, floor(220 / output.extent.width))
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: integerScale, y: integerScale))
+        guard let image = CIContext().createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: image)
     }
 }

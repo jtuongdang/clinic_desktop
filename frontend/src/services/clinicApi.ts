@@ -3,7 +3,9 @@ import type {
   AuthSession,
   Catalog,
   LoginDTO,
+  PatientInvoice,
   PatientProfile,
+  PatientQrPayment,
   RegisterDTO,
   RequestDTO,
   Slot,
@@ -223,6 +225,13 @@ export const api = {
       if (!base || !getToken()) return []
       return rawCall<Appointment[]>('/api/auth/appointments', 'GET')
     },
+    invoices: () => rawCall<PatientInvoice[]>('/api/auth/invoices'),
+    createInvoiceQr: (invoiceId: number) =>
+      rawCall<PatientQrPayment>(`/api/auth/invoices/${invoiceId}/qr`, 'POST'),
+    invoiceQrStatus: (reference: string) =>
+      rawCall<PatientQrPayment>(`/api/auth/qr-payments/${encodeURIComponent(reference)}`),
+    confirmInvoiceQr: (reference: string) =>
+      rawCall<PatientQrPayment>(`/api/auth/qr-payments/${encodeURIComponent(reference)}`, 'POST'),
     logout: () => setToken(''),
   },
 }

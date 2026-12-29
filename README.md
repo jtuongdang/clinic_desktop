@@ -381,6 +381,17 @@ Nhấn `Ctrl+C` trong từng Terminal/PowerShell để dừng tiến trình tư�
 
 ## 11. iOS và các API chính
 
+### Thanh toán viện phí bằng VNPay-QR mô phỏng
+
+- **Web bệnh nhân**. Đăng nhập, mở **Tài khoản → Viện phí của tôi** rồi chọn **Thanh toán QR** trên hóa đơn còn nợ.
+- **App iOS**. Đăng nhập, mở **Sổ y bạ**, chọn lượt khám rồi bấm **Thanh toán QR** tại mục **Viện phí**.
+
+Hóa đơn phải được lập cho đúng hồ sơ bệnh nhân đang đăng nhập. Bạn có thể bấm **Xác nhận thanh toán mô phỏng** ngay trên màn hình hoặc quét mã từ thiết bị cùng mạng để mở trang xác nhận. Xác nhận thành công ghi một phiếu thu chuyển khoản và cập nhật số tiền còn lại. Mã hết hạn sau 15 phút. Mọi giao dịch trong luồng này đều là mô phỏng.
+
+Mã QR dùng địa chỉ mạng nội bộ do API bệnh nhân phát hiện. Nếu máy chạy API có nhiều card mạng hoặc đặt sau proxy, có thể đặt `CLINIC_QR_PUBLIC_BASE_URL` thành URL của API mà thiết bị quét truy cập được rồi khởi động lại API.
+
+### Chạy ứng dụng iOS
+
 Mở `ios-patient/ClinicPatient.xcodeproj` bằng Xcode, chọn scheme `ClinicPatient` và iOS Simulator. `ClinicAPIBaseURL` trong `ClinicPatient/Info.plist` mặc định trỏ đến `http://127.0.0.1:8080`. Máy thật cần địa chỉ mạng của máy chạy API và cấu hình mạng phù hợp; `127.0.0.1` trên điện thoại không phải máy tính.
 
 Ứng dụng có năm thẻ Trang chủ, Đặt khám, Lịch hẹn, Sổ y bạ và Cá nhân. Một số giới hạn hiện tại: lịch hẹn/sổ y bạ lấy trang đầu tối đa 100 dòng; chưa có API đổi mật khẩu, danh sách hóa đơn hay hồ sơ BHYT riêng. Số điện thoại là tài khoản đăng nhập; thông tin BHYT khi đặt khám được lưu trong lý do lịch hẹn theo cách xử lý của phiên bản hiện tại.

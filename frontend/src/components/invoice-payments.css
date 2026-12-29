@@ -1,0 +1,24 @@
+.patient-invoices { margin: 1.5rem 0 2rem; }
+.patient-invoices h3 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .75rem; }
+.patient-invoice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  margin-bottom: .75rem;
+  padding: .9rem 1rem;
+  border: 1px solid #cee0ed;
+  border-radius: 12px;
+  background: #f6fbfe;
+}
+.patient-invoice-row div { display: grid; gap: .2rem; }
+.patient-invoice-row span { color: #435f75; font-size: .88rem; }
+.patient-invoice-balance { margin-left: auto; text-align: right; }
+.patient-invoice-row button, .patient-qr-checkout button { display: inline-flex; gap: .45rem; align-items: center; }
+.patient-qr-checkout { display: grid; justify-items: center; gap: .7rem; padding-bottom: .45rem; text-align: center; }
+.patient-qr-label { color: #07577e; background: #e0f2fc; border-radius: 5px; padding: .2rem .55rem; font-size: .85rem; font-weight: 700; }
+.patient-qr-invoice, .patient-qr-checkout p { margin: 0; }
+.patient-qr-amount { font-size: 1.7rem; }
+.patient-qr-code { display: block; max-width: 100%; height: auto; border: 1px solid #cee0ed; border-radius: 10px; background: #fff; }
+.patient-qr-success { display: grid; justify-items: center; gap: .45rem; color: #075c49; }
+.patient-qr-checkout [role='alert'] { color: #8c211d; }

@@ -85,3 +85,19 @@ export type AuthSession = {
   token: string
   patient: PatientProfile
 }
+export interface PatientInvoice {
+  id: number
+  number: string
+  visitId: number
+  visitDate: string
+  amountDue: number
+  amountPaid: number
+}
+
+export interface PatientQrPayment {
+  reference: string
+  invoiceId: number
+  amount: number
+  status: 'CHO_THANH_TOAN' | 'THANH_CONG' | 'HET_HAN'
+  payUrl?: string
+}

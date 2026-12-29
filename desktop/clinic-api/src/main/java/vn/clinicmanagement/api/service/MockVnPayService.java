@@ -404,7 +404,7 @@ public final class MockVnPayService {
         });
     }
 
-    private static String detectLanIp() {
+    static String detectLanIp() {
         try {
             Enumeration<NetworkInterface> nics = NetworkInterface.getNetworkInterfaces();
             while (nics != null && nics.hasMoreElements()) {

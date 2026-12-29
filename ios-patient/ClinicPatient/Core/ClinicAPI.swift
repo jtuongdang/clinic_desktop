@@ -88,6 +88,22 @@ final class ClinicAPI {
         try await send(path: "/api/auth/visits/\(id)", token: token)
     }
 
+    func visitInvoices(id: Int, token: String) async throws -> [PatientInvoice] {
+        try await send(path: "/api/auth/invoices?visitId=\(id)", token: token)
+    }
+
+    func createInvoiceQr(id: Int, token: String) async throws -> PatientQrPayment {
+        try await send(path: "/api/auth/invoices/\(id)/qr", method: "POST", token: token)
+    }
+
+    func invoiceQrStatus(reference: String, token: String) async throws -> PatientQrPayment {
+        try await send(path: "/api/auth/qr-payments/\(reference)", token: token)
+    }
+
+    func confirmInvoiceQr(reference: String, token: String) async throws -> PatientQrPayment {
+        try await send(path: "/api/auth/qr-payments/\(reference)", method: "POST", token: token)
+    }
+
     private func send<T: Decodable>(path: String, method: String = "GET", body: Data? = nil, token: String? = nil) async throws -> T {
         guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL else { throw ClinicAPIError.invalidURL }
         var request = URLRequest(url: url)
