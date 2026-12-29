@@ -7,6 +7,7 @@ English | [Tiếng Việt](#tiếng-việt)
 > **One clinic, one database, four ways in.** A Swing desktop app for staff, a web version for staff, a patient portal and an iOS app, with an experimental X-ray assistant.
 
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20NC%201.0.0-yellow.svg)](LICENSE)
+[![X-ray service: AGPL-3.0](https://img.shields.io/badge/X--ray%20service-AGPL--3.0-blue.svg)](ai-services/cxr-pneumoai/LICENSE)
 [![Maven Verify](https://github.com/jtuongdang/clinic_desktop/actions/workflows/maven-verify.yml/badge.svg)](https://github.com/jtuongdang/clinic_desktop/actions/workflows/maven-verify.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-e76f00)
 ![Spring Boot](https://img.shields.io/badge/API-Spring%20Boot-6db33f)
