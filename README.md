@@ -778,7 +778,7 @@ Xem thêm trong [hướng dẫn cài đặt](#full-setup-guide-vietnamese).
 
 [PolyForm Noncommercial 1.0.0](LICENSE) © 2026 J Tuong. Thành phần bên thứ ba giữ giấy phép riêng, liệt kê trong [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
-> **Lưu ý:** dịch vụ X-quang dùng Ultralytics YOLO theo giấy phép AGPL-3.0. Hãy đọc thông báo bản quyền trước khi phân phối lại hoặc cung cấp thành dịch vụ.
+**Dịch vụ X-quang:** chương trình riêng trong `ai-services/cxr-pneumoai` phát hành theo [GNU Affero General Public License v3.0](ai-services/cxr-pneumoai/LICENSE), vì dùng Ultralytics YOLO. Ảnh X-quang mẫu giữ điều khoản của bộ dữ liệu gốc.
 
 </details>
 
@@ -786,4 +786,4 @@ Xem thêm trong [hướng dẫn cài đặt](#full-setup-guide-vietnamese).
 
 [PolyForm Noncommercial 1.0.0](LICENSE) © 2026 J Tuong. Third-party components keep their own licenses, listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
-> **Note:** the X-ray service uses Ultralytics YOLO, which is licensed under AGPL-3.0. Read the notices before you redistribute it or offer it as a service.
+**X-ray service:** the separate program in `ai-services/cxr-pneumoai` is licensed under the [GNU Affero General Public License v3.0](ai-services/cxr-pneumoai/LICENSE), because it uses Ultralytics YOLO. Its sample X-rays keep the terms of the dataset they come from.
