@@ -1,0 +1,35 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><style>
+@font-face{font-family:Inter;font-weight:100 900;src:url(FONTDIR/inter-vietnamese-wght-normal.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:Inter;font-weight:100 900;src:url(FONTDIR/inter-latin-wght-normal.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2190-2193,U+2212}
+*{box-sizing:border-box;margin:0}html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.nen{position:absolute;inset:0;background:radial-gradient(1200px 800px at 78% 12%,#1d5fc4 0,transparent 60%),radial-gradient(1000px 800px at 10% 95%,#0e7490 0,transparent 55%),#0a1a3a}
+.giua{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:34px;padding:0 6vw}
+h1{font-size:92px;font-weight:800;letter-spacing:-2.5px;line-height:1.08}h2{font-size:46px;font-weight:600;line-height:1.25;color:#cfe0ff}
+.ba{display:flex;gap:44px}.the{width:430px;padding:46px 30px;border-radius:26px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.16)}.the svg{width:104px;height:104px;stroke:#ffb4a8;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.the b{display:block;margin-top:22px;font-size:46px;font-weight:700}
+.logo{background:#fff;border-radius:26px;width:330px;height:190px;background-position:center;background-size:cover}
+.may{position:absolute;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 30px 80px rgba(0,0,0,.5);background-size:cover;background-position:top}.may i{position:absolute;inset:0;background-size:cover;background-position:top left}
+.nhan{position:absolute;font-size:34px;font-weight:700;text-align:center}
+.o{display:flex;flex-wrap:wrap;justify-content:center;gap:20px;max-width:1350px}.o span{padding:16px 32px;border-radius:99px;font-size:36px;font-weight:600;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.22)}
+.nut{padding:24px 54px;border-radius:99px;background:#fff;color:#0b3b8c;font-size:42px;font-weight:800}
+.doc h1{font-size:104px}.doc h2{font-size:52px}.doc .ba{flex-direction:column;gap:30px}.doc .the{width:820px;padding:34px;display:flex;align-items:center;gap:34px;text-align:left}.doc .the b{margin:0;font-size:56px}.doc .o{max-width:940px}.doc .o span{font-size:42px}
+#chu{position:absolute;inset:0;display:none}
+</style><body><div class="nen" id="nen"></div><div id="san"></div><div id="chu"></div><script>
+const P=new URLSearchParams(location.search),D=P.get('doc')==='1';if(D)document.body.className='doc';const S=document.getElementById('san');let K=()=>{};
+const e=(x)=>x<=0?0:x>=1?1:1-Math.pow(1-x,3),H=(el,t,t0,d=.55,dy=34)=>{const k=e((t-t0)/d);el.style.opacity=k;el.style.transform=`translateY(${(1-k)*dy}px)`};
+const ic={cho:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',mat:'<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9.5 13l5 5M14.5 13l-5 5"/></svg>',tien:'<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M4 21L20 3"/></svg>'};
+window.canh={
+ mo(m){S.innerHTML=`<div class="giua" id="a"><h1>${D?'Phòng khám bạn<br>có gặp cảnh này?':'Mất bệnh nhân<br>không chỉ vì chuyên môn'}</h1></div><div class="giua" id="b"><div class="ba"><div class="the">${ic.cho}<b>Chờ lâu</b></div><div class="the">${ic.mat}<b>Hồ sơ thất lạc</b></div><div class="the">${ic.tien}<b>Tiền lệch sổ</b></div></div></div><div class="giua" id="c"><div class="logo" style="background-image:url(${P.get('logo')})"></div><h1>JTuongTech</h1><h2>Phần mềm quản lý phòng khám</h2></div>`;
+  const[a,b,c]=['a','b','c'].map(i=>document.getElementById(i)),th=[...b.querySelectorAll('.the')];
+  K=t=>{if(D){H(a,t,m[2]??99);b.style.opacity=1-e((t-(m[2]??99)+.35)/.35);c.style.opacity=0;th.forEach((x,i)=>H(x,t,.1+i*m[1]))}
+   else{H(a,t,.15);if(t>m[0]-.3)a.style.opacity=1-e((t-m[0]+.3)/.3);b.style.opacity=t>m[1]-.3?1-e((t-m[1]+.3)/.3):1;th.forEach((x,i)=>H(x,t,m[0]+.15+i*(m[1]-m[0])*.3));H(c,t,m[1]+.1)}}},
+ toan(m){const a=P.get('mt'),b=P.get('nv'),c=P.get('bn');S.innerHTML=`<svg id="day" viewBox="0 0 1920 1080" style="position:absolute;inset:0;width:100%;height:100%"><g fill="none" stroke="#7db4ff" stroke-width="4" stroke-dasharray="700"><path d="M430 560V720Q430 800 520 800H800"/><path d="M1040 560V730"/><path d="M1640 690V740Q1640 800 1560 800H1120"/></g></svg>
+  <div class="may" id="x1" style="left:80px;top:150px;width:720px;height:405px"><i style="background-image:url(${a});background-size:103% auto"></i></div><div class="may" id="x2" style="left:850px;top:150px;width:620px;height:349px"><i style="background-image:url(${b})"></i></div><div class="may" id="x3" style="left:1530px;top:110px;width:270px;height:584px;border-radius:30px;border:7px solid #0b1220"><i style="background-image:url(${c})"></i></div>
+  <div class="nhan" id="n1" style="left:80px;top:92px;width:720px">Máy tính tại quầy</div><div class="nhan" id="n2" style="left:850px;top:92px;width:620px">Web nhân viên</div><div class="nhan" id="n3" style="left:1480px;top:52px;width:370px">Web bệnh nhân</div>
+  <div id="tam" style="position:absolute;left:790px;top:735px;width:340px;padding:30px 10px;border-radius:24px;background:#fff;color:#0b3b8c;text-align:center;font-size:36px;font-weight:800">Một cơ sở dữ liệu</div>`;
+  const g=i=>document.getElementById(i),ds=[...document.querySelectorAll('#day path')];
+  K=t=>{H(g('tam'),t,.15);[1,2,3].forEach(i=>{const t0=1.1+(i-1)*m[0]*.24;H(g('x'+i),t,t0,.7,60);H(g('n'+i),t,t0+.2);ds[i-1].style.strokeDashoffset=700*(1-e((t-t0-.5)/.9));ds[i-1].style.opacity=t>t0+.5?1:0})}},
+ ket(m){const L=P.get('lh')||'';S.innerHTML=`<div class="giua"><div class="o">${['Lịch hẹn','Bệnh án','Xét nghiệm','Nhà thuốc','Thu ngân','Nhân sự & lương'].map(x=>`<span>${x}</span>`).join('')}</div><div class="logo" style="background-image:url(${P.get('logo')})"></div><h1>${D?'Một hệ thống cho<br>cả phòng khám':'JTuongTech'}</h1><h2>Phần mềm quản lý phòng khám</h2><div class="nut">${L||'Liên hệ để xem demo trực tiếp'}</div></div>`;
+  const k=[...S.querySelectorAll('.o span')],r=[...S.querySelector('.giua').children].slice(1);K=t=>{k.forEach((x,i)=>H(x,t,.1+i*(D?.2:m[0]*.13)));r.forEach((x,i)=>H(x,t,(i<3?.6:m[0]-.2)+i*.12))}}};
+window.dat=(ten,m)=>{document.getElementById('chu').style.display='none';document.getElementById('nen').style.display='';canh[ten](m)};window.seek=t=>K(t);
+window.chu=(o)=>{document.getElementById('nen').style.display='none';S.innerHTML='';const c=document.getElementById('chu');c.style.display='block';c.innerHTML=o};
+</script></body></html>

@@ -15,6 +15,7 @@ Cách dùng: demo-video/demo.sh <lệnh>
   chay        Mở hai API và hai web để quay. Ctrl+C để dừng. Tự build khi thiếu.
   may-tinh    Mở ứng dụng máy tính (Swing) trên database demo.
   tai-khoan   Hiện tài khoản và mật khẩu demo.
+  dung-video  Quay lại mọi cảnh rồi dựng hai video (cần "chay" đang mở). Thêm "ghep" để chỉ dựng hình, không quay lại.
   tat         Tắt SQL Server demo, giữ dữ liệu.
   xoa         Xóa hẳn SQL Server demo và dữ liệu của nó.
 H
@@ -105,7 +106,6 @@ chay() {
 Đã sẵn sàng (database demo, dữ liệu giả):
   Web nhân viên:  http://127.0.0.1:5175
   Web bệnh nhân:  http://127.0.0.1:5174
-  App iPhone:     chạy trong Simulator, tự nối http://127.0.0.1:8080
   Tài khoản:      demo-video/demo.sh tai-khoan
 Nhấn Ctrl+C để dừng.
 H
@@ -117,10 +117,24 @@ case "${1:-}" in
   chay) chay ;;
   may-tinh) bat_sql; moi_truong; build; cd "$RT/app"; exec "$JAVA" -jar "$BUILD/desktop/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar" ;;
   kiem-tra) DEMO_MAT_KHAU="$(mat_khau_demo)" python3 "$GOC/demo-video/kiem_tra_canh.py" ;;
+  dung-video)
+    DV="$GOC/demo-video/dung-video"; VD="$RT/video"; RA="$GOC/outputs/video-demo"; mkdir -p "$VD" "$RA"; command -v ffmpeg >/dev/null || loi "Cần cài ffmpeg."
+    python3 "$DV/giong-doc.py" "$VD/tieng"
+    if [ "${2:-}" != ghep ]; then
+      python3 "$DV/anh-minh-hoa.py" "$VD/xquang-minh-hoa.png"; "$0" khoi-phuc
+      node "$DV/quay.mjs" "$VD" "$(mat_khau_demo)" "$VD/xquang-minh-hoa.png"
+      "$0" chup-may-tinh "$VD/maytinh" "Đón Tiếp" "Khám Bệnh" > "$RT/may-tinh.log" 2>&1
+      sips -Z 900 "$GOC/web-his/public/images/jtuongtech_login_logo.png" --out "$VD/logo.png" >/dev/null
+    fi
+    python3 "$DV/dung.py" "$VD" lap; node "$DV/lop-chu.mjs" "$VD" "$BUILD/frontend/node_modules/@fontsource-variable/inter/files"
+    python3 "$DV/dung.py" "$VD" ve; python3 "$DV/dung.py" "$VD" ghep; cp "$VD"/ra/* "$RA/"; echo "Xong: $RA" ;;
+  chup-may-tinh) # dùng khi dựng video: thư mục ra, rồi tên các nút cần bấm
+    moi_truong; mkdir -p "$2"; cd "$RT/app"; DEMO_MAT_KHAU="$(mat_khau_demo)" exec "$JAVA" -cp "$BUILD/desktop/clinic-desktop/target/clinic-desktop-1.0.0-SNAPSHOT.jar" \
+      "$GOC/demo-video/dung-video/ChupMayTinh.java" "$2" vn.clinicmanagement.desktop.Main "${@:3}" ;;
   tinh-luong) moi_truong; tinh_luong ;;
   tai-khoan)
     echo "Quản trị: admin | Bác sĩ: bs.khoa, bs.ha, bs.yen, bs.long | Lễ tân: letan | Kỹ thuật viên: ktv | Dược sĩ: duocsi | Thu ngân: thungan"
-    echo "Bệnh nhân (web, iPhone): chị Lan, số điện thoại 0900000001"
+    echo "Web bệnh nhân: chị Lan, số điện thoại 0900000001"
     echo "Mật khẩu chung: $(mat_khau_demo)" ;;
   tat) docker stop "$MAY" >/dev/null; echo "Đã tắt SQL Server demo." ;;
   xoa) docker rm -f "$MAY" >/dev/null; docker volume rm clinic-demo-video-data >/dev/null; echo "Đã xóa database demo." ;;
