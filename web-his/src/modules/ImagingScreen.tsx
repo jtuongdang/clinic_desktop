@@ -71,9 +71,12 @@ const translateAiZone = (raw?: string) => {
 
 /** Dòng mở đầu mọi mô tả do AI soạn, trùng với API. */
 const AI_MARK = '[Hỗ trợ AI X-quang ngực';
+const LOCKED_HINT = 'Phiếu đã trả kết quả hoặc đã hủy, không thể thay đổi ảnh';
+
 /** Kết luận AI soạn, kể cả khi đã lưu nháp và mở lại. */
 const AI_CONCLUSION = /^\s*AI (gợi ý cần rà soát|chưa ghi nhận)/;
-const AI_CLOSED = new Set(['DA_CO_KET_QUA', 'DA_DUYET_KET_QUA', 'DA_HUY']);
+/** Phiếu ở các trạng thái này không nhận thay đổi ảnh nữa, trùng với API. */
+const CLOSED_STATUS = new Set(['DA_CO_KET_QUA', 'DA_DUYET_KET_QUA', 'DA_HUY']);
 
 const normVi = (s: string) =>
   (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
@@ -256,6 +259,7 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
     }
   };
 
+  const imagesLocked = CLOSED_STATUS.has(selected?.trangThai || '');
   const isXrayOrder = selected ? (normVi(selected.tenDichVu).includes('x-quang') || normVi(selected.tenDichVu).includes('x quang') || normVi(selected.tenDichVu).includes('cxr')) : false;
   const activeAiImageUrl = aiResult?.artifacts
     ? (aiLayer === 'composite' ? aiResult.artifacts.compositeUrl
@@ -389,7 +393,7 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
       <div className="sw-ribbon">
         <button type="button" className="sw-ribbon-btn" onClick={load}><RefreshCw size={20} color="#0284c7" /><span>Làm Mới</span></button>
         <div className="sw-ribbon-sep" />
-        <button type="button" className="sw-ribbon-btn" disabled={!selected || busy} onClick={() => fileInputRef.current?.click()}>
+        <button type="button" className="sw-ribbon-btn" disabled={!selected || busy || imagesLocked} title={imagesLocked ? LOCKED_HINT : undefined} onClick={() => fileInputRef.current?.click()}>
           <ImagePlus size={20} color="#0f172a" /><span>Tải Ảnh CĐHA</span>
         </button>
         <button
@@ -467,7 +471,7 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
             <div style={{ borderTop: '1px solid #000', paddingTop: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <strong>Hình ảnh kết quả ({images.length})</strong>
-                <button type="button" className="sw-btn sw-btn-blue" disabled={!selected || busy} onClick={() => fileInputRef.current?.click()}>
+                <button type="button" className="sw-btn sw-btn-blue" disabled={!selected || busy || imagesLocked} title={imagesLocked ? LOCKED_HINT : undefined} onClick={() => fileInputRef.current?.click()}>
                   <ImagePlus size={12} /> + Tải ảnh từ máy
                 </button>
               </div>
@@ -494,7 +498,7 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
                           <div style={{ display: 'flex', gap: 3 }}>
                             {!isAi && <button type="button" className="sw-btn" style={{ height: 22, padding: '0 4px' }} title="Phân tích AI ảnh này (CXR)" disabled={aiLoading} onClick={() => runAiAnalysis(url)}><Sparkles size={11} color="#7c3aed" /></button>}
                             <button type="button" className="sw-btn" style={{ height: 22, padding: '0 4px' }} title="Phóng to" onClick={() => setZoomUrl(src)}><ZoomIn size={11} /></button>
-                            <button type="button" className="sw-btn" style={{ height: 22, padding: '0 4px' }} title="Xóa ảnh" onClick={() => handleDeleteImage(url)}><Trash2 size={11} color="#b91c1c" /></button>
+                            <button type="button" className="sw-btn" style={{ height: 22, padding: '0 4px' }} disabled={busy || imagesLocked} title={imagesLocked ? LOCKED_HINT : 'Xóa ảnh'} onClick={() => handleDeleteImage(url)}><Trash2 size={11} color="#b91c1c" /></button>
                           </div>
                         </div>
                       </div>
@@ -528,7 +532,7 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
                     <Sparkles size={12} color="#7c3aed" /> {aiLoading ? 'Đang phân tích...' : 'Phân tích AI'}
                   </button>
                   {aiResult && (
-                    <button type="button" className="sw-btn sw-btn-blue" disabled={busy || AI_CLOSED.has(selected?.trangThai || '')} title="Chèn gợi ý vào nháp và đính kèm ảnh khoanh vùng" onClick={applyAiDraft}>
+                    <button type="button" className="sw-btn sw-btn-blue" disabled={busy || imagesLocked} title="Chèn gợi ý vào nháp và đính kèm ảnh khoanh vùng" onClick={applyAiDraft}>
                       Áp dụng gợi ý &amp; ảnh AI
                     </button>
                   )}

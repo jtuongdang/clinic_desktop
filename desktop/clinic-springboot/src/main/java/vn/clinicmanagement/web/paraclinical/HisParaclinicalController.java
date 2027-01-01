@@ -407,61 +407,70 @@ public class HisParaclinicalController {
         if (examId.isEmpty()) {
             throw new ApiException(400, "MISSING_EXAM_ID", "Thiếu mã phiên phân tích AI (examId).");
         }
-        if (!phamViGhi.hasQuyenGhiNhanKetQuaDichVu(p.toPhanQuyenNguCanh(), orderId)) {
-            throw new ApiException(403, "AUTH_ACCESS_DENIED", "Không có quyền ghi kết quả cho phiếu CĐHA này.");
-        }
-        List<String> urls = attachAiImage(orderId, p.facilityId(), p.userId(), examId);
-        return Map.of("ok", true, "imageUrls", urls);
+        return Map.of("ok", true, "imageUrls", attachAiImage(p, orderId, examId));
     }
 
     /** Đính kèm ảnh khoanh vùng của một phiên AI, thay cho ảnh AI cũ của phiếu. */
-    private static List<String> attachAiImage(int orderId, int facilityId, int userId, String examId)
-            throws SQLException, IOException {
+    private List<String> attachAiImage(HisSessionPrincipal p, int orderId, String examId) throws SQLException, IOException {
         String safeExam = examId.replaceAll("[^a-zA-Z0-9_-]", "_");
-        // Không lấy ảnh "raw": ảnh gốc mang nhãn "khoanh vùng" sẽ khiến bác sĩ hiểu nhầm.
-        Path source = null;
-        for (String tag : List.of("composite", "det", "seg")) {
-            source = resolveExistingCdhaFile("order_" + orderId + "_" + safeExam + "_" + tag + ".png", true);
-            if (source != null) break;
-        }
-        if (source == null) {
-            throw new ApiException(404, "AI_IMAGE_NOT_FOUND",
-                    "Không tìm thấy ảnh khoanh vùng của phiên AI này. Vui lòng chạy lại phân tích AI.");
-        }
-        // Tên theo từng phiên để trình duyệt không hiện lại ảnh cũ đã lưu đệm.
-        String destName = "order_" + orderId + "_ai_" + safeExam + ".png";
+        return updateImages(p, orderId, images -> {
+            // Không lấy ảnh "raw": ảnh gốc mang nhãn "khoanh vùng" sẽ khiến bác sĩ hiểu nhầm.
+            Path source = null;
+            for (String tag : List.of("composite", "det", "seg")) {
+                source = resolveExistingCdhaFile("order_" + orderId + "_" + safeExam + "_" + tag + ".png", true);
+                if (source != null) break;
+            }
+            if (source == null) {
+                throw new ApiException(404, "AI_IMAGE_NOT_FOUND",
+                        "Không tìm thấy ảnh khoanh vùng của phiên AI này. Vui lòng chạy lại phân tích AI.");
+            }
+            // Tên theo từng phiên để trình duyệt không hiện lại ảnh cũ đã lưu đệm.
+            String destName = "order_" + orderId + "_ai_" + safeExam + ".png";
+            Files.createDirectories(CDHA_UPLOAD_DIR);
+            Files.copy(source, CDHA_UPLOAD_DIR.resolve(destName), StandardCopyOption.REPLACE_EXISTING);
+            images.removeIf(HisParaclinicalController::isAiImage);
+            images.add("uploads/cdha/" + destName);
+        });
+    }
 
+    @FunctionalInterface
+    private interface SuaDanhSachAnh {
+        void apply(List<String> images) throws IOException;
+    }
+
+    /** Mọi thay đổi ảnh của phiếu đi qua đây: cần quyền nhập kết quả và phiếu chưa trả kết quả, chưa hủy. */
+    private List<String> updateImages(HisSessionPrincipal p, int orderId, SuaDanhSachAnh change) throws SQLException, IOException {
+        if (!phamViGhi.hasQuyenGhiNhanKetQuaDichVu(p.toPhanQuyenNguCanh(), orderId)) {
+            throw new ApiException(403, "AUTH_ACCESS_DENIED", "Không có quyền ghi kết quả cho phiếu CĐHA này.");
+        }
         List<String> images = new ArrayList<>();
         try (Connection conn = SqlConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
                 String status;
+                // Khóa phiếu để hai người sửa ảnh cùng lúc không ghi đè nhau.
                 try (PreparedStatement ps = conn.prepareStatement(
                         "SELECT ISNULL(cd.danhSachHinhAnhUrl, ''), cd.trangThai FROM dbo.ChiDinhDichVu cd WITH (UPDLOCK) "
                                 + "JOIN dbo.LuotKham lk ON lk.id = cd.maLuotKham "
                                 + "WHERE cd.id = ? AND lk.maCoSo = ? AND cd.isDeleted = 0")) {
                     ps.setInt(1, orderId);
-                    ps.setInt(2, facilityId);
+                    ps.setInt(2, p.facilityId());
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next()) {
                             throw new ApiException(404, "ORDER_NOT_FOUND", "Không tìm thấy phiếu CĐHA #" + orderId);
                         }
-                        for (String path : parseRawImagePaths(rs.getString(1))) {
-                            if (!isAiImage(path)) images.add(path);
-                        }
+                        images.addAll(parseRawImagePaths(rs.getString(1)));
                         status = safe(rs.getString(2));
                     }
                 }
                 if (Set.of("DA_CO_KET_QUA", "DA_DUYET_KET_QUA", "DA_HUY").contains(status)) {
-                    throw new ApiException(409, "ORDER_CLOSED", "Phiếu CĐHA đã trả kết quả hoặc đã hủy, không thể đính kèm thêm ảnh AI.");
+                    throw new ApiException(409, "ORDER_CLOSED", "Phiếu CĐHA đã trả kết quả hoặc đã hủy, không thể thay đổi ảnh.");
                 }
-                Files.createDirectories(CDHA_UPLOAD_DIR);
-                Files.copy(source, CDHA_UPLOAD_DIR.resolve(destName), StandardCopyOption.REPLACE_EXISTING);
-                images.add("uploads/cdha/" + destName);
+                change.apply(images);
                 try (PreparedStatement upd = conn.prepareStatement(
                         "UPDATE dbo.ChiDinhDichVu SET danhSachHinhAnhUrl = ?, updatedAt = GETDATE(), updatedBy = ? WHERE id = ? AND isDeleted = 0")) {
                     upd.setString(1, String.join(";", images));
-                    upd.setInt(2, userId);
+                    upd.setInt(2, p.userId());
                     upd.setInt(3, orderId);
                     upd.executeUpdate();
                 }
@@ -568,82 +577,37 @@ public class HisParaclinicalController {
             @PathVariable int orderId,
             @RequestParam("files") MultipartFile[] files) throws SQLException, IOException {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
-        if (files == null || files.length == 0) {
+        List<MultipartFile> hopLe = files == null ? List.of()
+                : Arrays.stream(files).filter(f -> f != null && !f.isEmpty()).toList();
+        if (hopLe.isEmpty()) {
             throw new ApiException(400, "NO_FILES", "Vui lòng chọn ít nhất 1 tệp hình ảnh.");
         }
-        Files.createDirectories(CDHA_UPLOAD_DIR);
-
-        List<String> current = new ArrayList<>();
-        try (Connection conn = SqlConnection.getConnection()) {
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT ISNULL(cd.danhSachHinhAnhUrl, '') FROM dbo.ChiDinhDichVu cd "
-                            + "JOIN dbo.LuotKham lk ON lk.id = cd.maLuotKham "
-                            + "WHERE cd.id = ? AND lk.maCoSo = ? AND cd.isDeleted = 0")) {
-                ps.setInt(1, orderId);
-                ps.setInt(2, p.facilityId());
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) throw new ApiException(404, "ORDER_NOT_FOUND", "Không tìm thấy phiếu CĐHA #" + orderId);
-                    current.addAll(parseRawImagePaths(rs.getString(1)));
+        List<String> urls = updateImages(p, orderId, images -> {
+            Files.createDirectories(CDHA_UPLOAD_DIR);
+            long moc = System.currentTimeMillis();
+            for (int i = 0; i < hopLe.size(); i++) {
+                String orig = hopLe.get(i).getOriginalFilename() == null ? "image.png" : hopLe.get(i).getOriginalFilename();
+                // Số thứ tự giữ cho hai tệp trùng tên trong cùng một lần tải không đè lên nhau.
+                String destName = "order_" + orderId + "_" + moc + "_" + i + "_" + orig.replaceAll("[^a-zA-Z0-9._-]", "_");
+                try (var in = hopLe.get(i).getInputStream()) {
+                    Files.copy(in, CDHA_UPLOAD_DIR.resolve(destName), StandardCopyOption.REPLACE_EXISTING);
                 }
+                images.add("uploads/cdha/" + destName);
             }
-
-            for (MultipartFile mf : files) {
-                if (mf == null || mf.isEmpty()) continue;
-                String orig = mf.getOriginalFilename() == null ? "image.png" : mf.getOriginalFilename();
-                String clean = orig.replaceAll("[^a-zA-Z0-9._-]", "_");
-                String destName = "order_" + orderId + "_" + System.currentTimeMillis() + "_" + clean;
-                Path dest = CDHA_UPLOAD_DIR.resolve(destName);
-                try (var in = mf.getInputStream()) {
-                    Files.copy(in, dest, StandardCopyOption.REPLACE_EXISTING);
-                }
-                current.add("uploads/cdha/" + destName);
-            }
-
-            try (PreparedStatement upd = conn.prepareStatement(
-                    "UPDATE dbo.ChiDinhDichVu SET danhSachHinhAnhUrl = ?, updatedAt = GETDATE(), updatedBy = ? WHERE id = ? AND isDeleted = 0")) {
-                upd.setString(1, String.join(";", current));
-                upd.setInt(2, p.userId());
-                upd.setInt(3, orderId);
-                upd.executeUpdate();
-            }
-        }
-        return Map.of("ok", true, "imageUrls", current.stream().map(HisParaclinicalController::toWebImageUrl).toList());
+        });
+        return Map.of("ok", true, "imageUrls", urls);
     }
 
     @DeleteMapping("/imaging/{orderId}/images")
     public Map<String, Object> deleteImagingFile(
             HttpServletRequest req,
             @PathVariable int orderId,
-            @RequestParam String filename) throws SQLException {
+            @RequestParam String filename) throws SQLException, IOException {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
-        String target = filename == null ? "" : Path.of(filename).getFileName().toString();
-        List<String> remaining = new ArrayList<>();
-
-        try (Connection conn = SqlConnection.getConnection()) {
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT ISNULL(cd.danhSachHinhAnhUrl, '') FROM dbo.ChiDinhDichVu cd "
-                            + "JOIN dbo.LuotKham lk ON lk.id = cd.maLuotKham "
-                            + "WHERE cd.id = ? AND lk.maCoSo = ? AND cd.isDeleted = 0")) {
-                ps.setInt(1, orderId);
-                ps.setInt(2, p.facilityId());
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) throw new ApiException(404, "ORDER_NOT_FOUND", "Không tìm thấy phiếu CĐHA #" + orderId);
-                    for (String path : parseRawImagePaths(rs.getString(1))) {
-                        String fn = Path.of(path).getFileName().toString();
-                        if (!fn.equals(target)) remaining.add(path);
-                    }
-                }
-            }
-
-            try (PreparedStatement upd = conn.prepareStatement(
-                    "UPDATE dbo.ChiDinhDichVu SET danhSachHinhAnhUrl = ?, updatedAt = GETDATE(), updatedBy = ? WHERE id = ? AND isDeleted = 0")) {
-                upd.setString(1, String.join(";", remaining));
-                upd.setInt(2, p.userId());
-                upd.setInt(3, orderId);
-                upd.executeUpdate();
-            }
-        }
-        return Map.of("ok", true, "imageUrls", remaining.stream().map(HisParaclinicalController::toWebImageUrl).toList());
+        String target = filename == null || filename.isBlank() ? "" : Path.of(filename).getFileName().toString();
+        List<String> urls = updateImages(p, orderId,
+                images -> images.removeIf(path -> Path.of(path).getFileName().toString().equals(target)));
+        return Map.of("ok", true, "imageUrls", urls);
     }
 
     @GetMapping("/images/{filename:.+}")
