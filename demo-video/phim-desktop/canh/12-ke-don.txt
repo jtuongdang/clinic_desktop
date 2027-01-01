@@ -1,0 +1,30 @@
+canh ke-don
+cau 0
+bam tab:Đơn Đang Kê
+bam dong:THUOC006
+bam nut:Xóa thuốc đang chọn
+bam tab:Danh Sách Thuốc
+bam dong:Cetirizin
+cho 500
+khoanh o=846,215,91,23 | Tồn kho hiện ngay
+go o:Số lượng | 7
+go o:Tối | 1
+bam nut:OK (Ctrl+A)
+cuon diem:600,560 | 420
+bam dong:Paracetamol
+go o:Số lượng | 15
+go o:Sáng | 1
+go o:Chiều | 1
+bam nut:OK (Ctrl+A)
+cau 1
+go diem:676,134 | 7
+bam nut:In (Ctrl + P)
+cho 3500
+khoanh o=606,430,646,105 | Đơn in cho người bệnh
+am dong
+bam nut:Lưu (Ctrl + S)
+cho 2000
+khoanh chu:Mã đơn | Đã lưu, có mã đơn
+am bam nut:OK
+het
+am bam nut:Quay lại

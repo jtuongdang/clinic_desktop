@@ -1,0 +1,12 @@
+am dong_het
+canh phong-kham-dt
+cau 0
+bam nut:Quản Lý
+bam chu:Quản Lý Phòng Khám
+cho 4000
+khoanh o=414,101,377,145 | Tổng doanh thu
+bam nut:Biểu Đồ
+cho 2500
+xem
+khoanh o=916,126,110,668 | Tiền đã thu
+het

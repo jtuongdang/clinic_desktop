@@ -1,0 +1,29 @@
+am dong_het
+am bam nut:Quản Lý Nhân Sự
+am cho 2000
+am bam cay:Danh Sách Nhân Viên
+am cho 1500
+am bam dong:BS0001
+am cho 1000
+am bam nut:Sửa hồ sơ
+am cho 2000
+am bam tab:Phân quyền
+am cho 1000
+canh phan-quyen
+cau 0
+bam nut:Mở quản lý phân quyền và phân công
+cho 2500
+bam tab:Ma trận vai trò
+cho 2000
+chon loai:JComboBox | Thu ngân
+cho 2000
+khoanh o=892,228,270,530 | Phạm vi theo khoa, cơ sở
+bam diem:854,292
+cho 800
+bam nut:Hủy thay đổi
+cho 1500
+xem
+het
+am dong_het
+am cho 600
+am dong_het

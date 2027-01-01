@@ -1,0 +1,19 @@
+canh canh-bao
+cau 0
+bam diem:292,62
+bam chu:Chỉ Định Thuốc
+cho 2500
+bam dong:Vigentin
+cho 600
+go o:Số lượng | 14
+go o:Sáng | 1
+go o:Chiều | 1
+bam nut:OK (Ctrl+A)
+cho 600
+bam nut:Lưu (Ctrl + S)
+cho 2000
+khoanh chu:DỊ ỨNG | Cảnh báo ngay
+cau 1
+khoanh nut:Vẫn kê đơn này | Vẫn kê thì lưu vết trên đơn
+bam nut:Xem lại đơn
+het

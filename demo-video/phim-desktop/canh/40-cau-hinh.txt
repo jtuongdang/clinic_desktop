@@ -1,0 +1,37 @@
+am dong_het
+am bam nut:Quản Lý Hệ Thống
+am cho 2500
+canh cau-hinh-dv
+cau 0
+kep dong:Danh Sách Dịch Vụ Kỹ Thuật
+cho 2500
+kep dong:XN_CTM
+cho 2500
+bam diem:682,61
+cho 800
+bam nut:Chọn hóa chất và vật tư
+cho 2000
+bam dong:VT010
+bam nut:✓ OK (Ctrl+A)
+cho 600
+bam nut:Kê khi trả kết quả
+bam nut:Lưu
+cho 2000
+khoanh o=96,78,1406,98 | Vật tư tiêu hao của xét nghiệm
+am bam diem:1460,864
+am cho 2000
+am dong_het
+am cho 800
+am dong_het
+am cho 800
+kep dong:Quy Đổi Đơn Vị Tính
+cho 2000
+bam nut:+ Thêm Quy Đổi
+cho 1500
+chon loai:JComboBox | Paracetamol
+go diem:1054,461 | 100
+bam nut:OK
+cho 2500
+khoanh o=243,380,1350,60 | Một hộp bằng 100 viên
+het
+am dong_het

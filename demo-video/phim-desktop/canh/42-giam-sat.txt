@@ -1,0 +1,15 @@
+am dong_het
+am bam nut:Quản Lý Hệ Thống
+am cho 2500
+canh giam-sat
+cau 0
+bam diem:133,408
+cho 3000
+khoanh o=243,180,1346,260 | Ai làm gì, lúc nào
+kep dong:Đăng nhập thành công
+cho 2500
+xem
+cau 1
+cho 80000
+khoanh chu:đã bị khóa | Để máy lâu là tự khóa
+het

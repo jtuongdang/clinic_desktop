@@ -1,0 +1,35 @@
+am dong_het
+am bam nut:Kho Nhà Thuốc
+am cho 2000
+am bam nut:Tìm Kiếm
+am cho 1500
+am bam chu:Chờ duyệt
+am cho 1500
+canh cap-phat
+cau 0
+xem
+phai dong:DT-529
+bam chu:Cấp Phát Thuốc
+cho 1500
+khoanh chu:FEFO | Lô hết hạn trước xuất trước
+bam nut:yes
+cho 3000
+xem
+am dong_het
+cau 1
+bam nut:Tạo Phiếu
+bam nut:Xuất Thuốc Cho Khách Hàng
+cho 2500
+xem
+go diem:529,217 | Khách lẻ
+bam diem:713,285
+cho 1500
+bam dong:Alpha Chymotrypsin
+bam nut:OK
+cho 1000
+go diem:295,342 | 20
+bam nut:Cập Nhật (Ctrl+A)
+cho 800
+khoanh o=172,773,165,22 | Tổng tiền bán lẻ
+het
+am dong_het

@@ -1,0 +1,30 @@
+am dong_het
+am bam nut:CĐHA & Thăm Dò
+am cho 2500
+canh cdha
+cau 0
+bam dong:Nguyễn Thị Lan
+cho 1200
+bam nut:Ảnh Kết Quả
+cho 1500
+am bam nut:+ Thêm ảnh
+am cho 1500
+am tep xquang-that/xquang-nguc-CC0.jpg
+cho 2000
+xem
+am dong_het
+bam nut:Trả Kết Quả
+cho 1500
+bam chu:Mức bình thường
+cho 500
+dat diem:870,612 | Hai phế trường sáng đều, bóng tim không to, góc sườn hoành hai bên nhọn.
+dat diem:870,662 | Chưa ghi nhận bất thường trên phim.
+xem
+bam nut:Lưu và trả kết quả
+cho 2500
+bam nut:OK
+cho 2000
+am bam dong:Nguyễn Thị Lan
+am cho 1500
+khoanh o=356,676,1236,118 | Mô tả và kết luận
+het

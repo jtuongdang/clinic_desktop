@@ -1,0 +1,13 @@
+am dong_het
+am bam nut:Xét Nghiệm
+am cho 2500
+am bam dong:BN202600112
+am cho 1500
+canh lich-su-xn
+cau 0
+xem
+bam nut:Lịch Sử
+cho 2000
+khoanh o=391,300,818,260 | Từng chỉ số, từng lần khám
+het
+am dong_het

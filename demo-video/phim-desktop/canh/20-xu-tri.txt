@@ -1,0 +1,27 @@
+am bam diem:305,13
+am cho 2000
+am bam dong:BN202600014
+am cho 1500
+canh xu-tri
+cau 0
+bam diem:916,134
+cho 1200
+bam diem:763,180
+cho 1500
+bam dong:Viêm họng cấp
+bam nut:Lưu
+cho 1200
+bam diem:1557,250
+cho 1500
+bam diem:587,254
+cho 1500
+bam dong:J00
+bam nut:Lưu
+cho 1200
+bam nut:Lưu
+cho 1200
+go diem:792,441 | 7
+cau 1
+chon diem:350,486 | Cấp toa cho về
+khoanh o=307,458,142,40 | Cho về, chuyển tuyến, nhập viện
+het

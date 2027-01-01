@@ -1,0 +1,15 @@
+am dong_het
+am bam dong:Nguyễn Thị Lan
+am cho 1200
+am bam nut:Ảnh Kết Quả
+am cho 1500
+canh ai
+cau 0
+xem
+bam nut:Phân tích AI (CXR)
+cho 9000
+khoanh o=899,196,379,50 | AI rà và báo kết quả
+cau 1
+khoanh o=898,689,380,42 | Chỉ hỗ trợ, không thay bác sĩ
+het
+am dong_het

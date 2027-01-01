@@ -1,0 +1,6 @@
+# Đăng nhập trước khi dò hoặc quay lại một phần.
+dat diem:1300,382 | admin
+dat diem:1300,440 | $MK
+bam nut:sign in
+cho 8000
+nong

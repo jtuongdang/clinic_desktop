@@ -1,0 +1,16 @@
+am dong_het
+am bam diem:1103,13
+am cho 2000
+canh thong-ke
+cau 0
+bam nut:Danh Mục Báo Cáo Mở Rộng
+bam chu:Báo cáo thống kê lượt khám, doanh thu và kho
+cho 3000
+chon loai:JComboBox | ICD-10
+go diem:550,383 | 01/12/2026
+bam nut:Xem Báo Cáo
+cho 3500
+khoanh o=282,456,1312,194 | Bệnh theo ICD-10
+khoanh nut:Xuất Dữ Liệu | Xuất ra file
+re nut:Xuất Dữ Liệu
+het

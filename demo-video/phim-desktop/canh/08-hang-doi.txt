@@ -1,0 +1,19 @@
+am dong_het
+am bam diem:305,13
+am cho 2500
+canh hang-doi
+cau 0
+xem
+bam diem:286,807
+bam chu:Khoa Khám Bệnh
+bam chu:PK Nội tổng quát
+bam nut:Gọi lượt tiếp theo
+cho 1500
+bam nut:OK
+cho 2500
+khoanh chu:Đã gọi STT | Gọi đúng người tiếp theo
+bam nut:OK
+bam diem:364,134
+cho 1200
+khoanh o=310,363,1284,100 | Lịch sử khám cũ mở sẵn
+het

@@ -1,0 +1,12 @@
+[
+ {"ten":"","canh":["dang-nhap"]},
+ {"ten":"Tiếp đón","canh":["dang-ky","bhyt-sinh-hieu","phong-kham","lich-hen","ds-benh-nhan","man-cho"]},
+ {"ten":"Khám bệnh","canh":["hang-doi","kham","xet-nghiem-cd","canh-bao","ke-don","vat-tu-tpcn"]},
+ {"ten":"Xét nghiệm và hình ảnh","canh":["lay-mau","tra-kq","lich-su-xn","cdha","ai"]},
+ {"ten":"Kết thúc lượt khám","canh":["xu-tri","benh-an","in-phieu","noi-tru"]},
+ {"ten":"Thu ngân","canh":["thu-ngan","qr","giam-hoan","bang-ke"]},
+ {"ten":"Kho thuốc và tủ trực","canh":["nhap-thuoc","cap-phat","ton-kho","bc-kho","tu-truc"]},
+ {"ten":"Nhân sự","canh":["ho-so-nv","lich-cong","luong"]},
+ {"ten":"Quản lý và báo cáo","canh":["phong-kham-dt","doanh-thu","thong-ke"]},
+ {"ten":"Quản trị hệ thống","canh":["danh-muc","cau-hinh-dv","phan-quyen","giam-sat"]}
+]

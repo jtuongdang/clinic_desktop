@@ -1,0 +1,19 @@
+[
+ {"id":"mo-dau","title":"","lines":[
+  {"caption":"Bệnh nhân ngồi chờ lâu, mà hồ sơ khám cũ thì tìm mãi không ra?"},
+  {"caption":"Đơn thuốc ghi một nơi, tiền thu một nẻo."},
+  {"caption":"Phần mềm JTuongTech đưa cả phòng khám về một chỗ.","say":"Phần mềm Jay Tường Tech đưa cả phòng khám về một chỗ."}]},
+ {"id":"dat-lich","title":"Đặt lịch trên điện thoại","lines":[{"caption":"Bệnh nhân mở web trên điện thoại, chọn bác sĩ, chọn giờ còn trống."}]},
+ {"id":"tiep-don","title":"Tới nơi là có số","lines":[{"caption":"Tới phòng khám, lễ tân bấm một nút là có số thứ tự."}]},
+ {"id":"di-ung","title":"Mở hồ sơ, thấy ngay dị ứng","lines":[{"caption":"Bác sĩ mở hồ sơ, thấy ngay chị Lan dị ứng Penicilin.","say":"Bác sĩ mở hồ sơ, thấy ngay chị Lan dị ứng pê ni xi lin."}]},
+ {"id":"chan-thuoc","title":"Lỡ kê nhầm, phần mềm chặn","lines":[{"caption":"Lỡ kê thuốc cùng nhóm, phần mềm chặn lại liền."}]},
+ {"id":"xet-nghiem","title":"Kết quả về thẳng bệnh án","lines":[{"caption":"Xét nghiệm xong, kết quả về thẳng bệnh án, khỏi cầm giấy chạy qua chạy lại."}]},
+ {"id":"thu-ngan","title":"Chi phí có sẵn, thu là xong","lines":[{"caption":"Ra quầy thu ngân, chi phí đã có sẵn, thu tiền là in bảng kê."}]},
+ {"id":"nha-thuoc","title":"Thuốc gần hết hạn, thấy liền","lines":[{"caption":"Nhà thuốc mở kho ra, lô nào gần hết hạn là hiện đỏ."}]},
+ {"id":"chot-ca","title":"Lệch tiền phải ghi lý do","lines":[{"caption":"Cuối ca đếm tiền, thiếu 20.000 đồng cũng phải ghi lý do.","say":"Cuối ca đếm tiền, thiếu hai mươi nghìn đồng cũng phải ghi lý do."}]},
+ {"id":"nghi-phep","title":"Duyệt phép, lịch tự khóa","lines":[{"caption":"Bác sĩ xin nghỉ, quản lý duyệt xong là lịch hẹn ngày đó tự khóa."}]},
+ {"id":"bao-cao","title":"Doanh thu nhìn là hiểu","lines":[{"caption":"Doanh thu từng phòng khám xem bằng biểu đồ, cần thì tải về Excel.","say":"Doanh thu từng phòng khám xem bằng biểu đồ, cần thì tải về Excel."}]},
+ {"id":"ket","title":"","lines":[
+  {"caption":"Từ lúc đặt lịch tới lúc cầm thuốc về, tất cả nằm trong một phần mềm."},
+  {"caption":"JTuongTech: một phần mềm, cả phòng khám.","say":"Jay Tường Tech, một phần mềm, cả phòng khám."}]}
+]

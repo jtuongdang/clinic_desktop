@@ -1,0 +1,21 @@
+am dong_het
+am bam nut:Kho Nhà Thuốc
+am cho 2500
+canh nhap-thuoc
+cau 0
+bam nut:Tạo Phiếu
+bam nut:Nhập Thuốc Từ Nhà Cung Cấp
+cho 2500
+go diem:350,246 | 200
+go diem:353,318 | L0827
+go diem:497,318 | 31
+go diem:523,318 | 12
+go diem:549,318 | 2028
+khoanh o=311,308,255,22 | Số lô và hạn dùng
+bam nut:Thêm Dòng (Ctrl+A)
+cho 800
+bam nut:Nhập Kho
+cho 2500
+xem
+het
+am dong_het

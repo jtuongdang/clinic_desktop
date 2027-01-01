@@ -1,0 +1,28 @@
+am bam chu:Lịch Hẹn
+am cho 1500
+canh lich-hen
+cau 0
+xem
+go diem:556,344 | 0900000001
+phim diem:556,344 | ENTER
+cho 800
+khoanh dong:BN202600001 | Chị Lan hẹn hôm nay
+phai dong:BN202600001
+bam nut:tiếp đón ngay
+cho 1500
+chon loai:JComboBox | Nội tổng quát
+chon loai:JComboBox#2 | Nội tổng quát
+bam nut:OK
+cho 2000
+khoanh chu:hàng đợi | Vào hàng đợi ngay
+am bam nut:OK
+cau 1
+am bam chu:DS Đăng Ký Khám
+am cho 800
+am bam dong:BN202600001
+am cho 800
+bam chu:Zalo
+cho 800
+bam nut:sao chép nội dung gửi zalo
+khoanh nut:sao chép nội dung gửi zalo | Chép là gửi được
+het

@@ -1,0 +1,16 @@
+am dong_het
+am bam nut:Lấy Mẫu Bệnh Phẩm
+am cho 2500
+canh lay-mau
+cau 0
+xem
+bam dong:BN202600001
+cho 800
+khoanh o=903,97,170,22 | Mã vạch của mẫu
+bam nut:Lấy Mẫu
+cho 1200
+khoanh chu:còn khoản viện phí | Nhắc còn nợ viện phí
+bam nut:yes
+cho 2500
+khoanh o=320,234,400,24 | Đã lấy mẫu
+het

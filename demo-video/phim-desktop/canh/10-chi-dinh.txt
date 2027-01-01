@@ -1,0 +1,18 @@
+canh xet-nghiem-cd
+cau 0
+bam diem:626,134
+cho 800
+bam nut:Chỉ Định / Sửa Phiếu
+cho 2000
+bam chu:Tất cả dịch vụ
+cho 800
+bam dong:XN_CTM
+bam dong:CDHA_XQ_TIMPHOI
+khoanh o=15,805,490,38 | Tiền chỉ định tự cộng
+bam nut:Lưu + In
+cho 2500
+bam nut:OK
+cho 3000
+khoanh o=558,68,744,548 | Phiếu chỉ định in liền
+het
+am dong_het

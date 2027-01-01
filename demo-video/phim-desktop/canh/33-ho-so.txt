@@ -1,0 +1,12 @@
+am dong_het
+canh ho-so-nv
+cau 0
+bam nut:Quản Lý Nhân Sự
+cho 3000
+bam dong:BS0001
+cho 1500
+khoanh o=1122,214,470,424 | Chuyên môn, lương, vai trò
+cau 1
+khoanh o=1436,797,158,22 | Đặt lại mật khẩu, khóa tài khoản
+re nut:Khóa / Mở
+het

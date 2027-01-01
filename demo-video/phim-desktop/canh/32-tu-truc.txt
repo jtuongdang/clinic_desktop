@@ -1,0 +1,30 @@
+am dong_het
+am bam nut:Tủ Trực Vật Tư
+am cho 2500
+canh tu-truc
+cau 0
+bam nut:Danh Sách
+bam chu:Danh sách vật tư trong kho
+cho 2500
+khoanh cot:Tồn Kho | Tồn riêng của tủ
+am dong_het
+am cho 600
+bam nut:Tạo Phiếu
+bam chu:Nhập Bù Cơ Số Tủ Trực
+cho 2000
+bam nut:Lưu
+cho 2500
+kep diem:1340,224
+cho 600
+go diem:1340,224 | 20
+phim diem:1340,224 | ENTER
+bam nut:Lưu
+cho 2500
+xem
+am dong_het
+am cho 600
+cau 1
+bam nut:Tạo Phiếu
+khoanh nhieu:chu:Trả Vật Tư Về Kho Tổng | Hoàn trả, xuất hủy có phiếu
+het
+am dong_het

@@ -1,0 +1,13 @@
+canh dang-nhap
+cau 0
+xem
+go diem:1300,382 | admin
+go diem:1300,440 | $MK
+bam nut:sign in
+cho 8000
+am nong
+cau 1
+khoanh o=0,0,1452,32 | Mọi khâu ở một chỗ
+re nut:Đón Tiếp
+re nut:Kho Nhà Thuốc
+het

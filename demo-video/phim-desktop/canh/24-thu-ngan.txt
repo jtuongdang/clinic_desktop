@@ -1,0 +1,24 @@
+am dong_het
+am bam nut:Thu Ngân
+am cho 2500
+am bam dong:BN202600057
+am cho 1000
+canh thu-ngan
+cau 0
+xem
+bam dong:BN202600001
+cho 1500
+khoanh o=356,170,1084,182 | Khám, xét nghiệm, phim, thuốc
+cau 1
+chon diem:560,783 | Thẻ
+bam nut:Thanh Toán (F2)
+cho 2500
+xem
+bam nut:OK
+cho 1500
+bam diem:86,73
+cho 800
+bam chu:Phiếu thu tiền (Biên lai thu tiền)
+cho 3000
+het
+am dong_het

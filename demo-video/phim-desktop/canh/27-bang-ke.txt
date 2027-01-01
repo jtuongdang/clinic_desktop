@@ -1,0 +1,14 @@
+am dong_het
+am bam nut:Thu Ngân
+am cho 2000
+canh bang-ke
+cau 0
+bam dong:BN202600001
+cho 1500
+bam diem:86,73
+cho 800
+bam chu:Bảng kê chi phí đầy đủ (Mẫu 01/KCCB)
+cho 3500
+khoanh o=560,300,740,420 | Đủ từng nhóm khoản
+het
+am dong_het

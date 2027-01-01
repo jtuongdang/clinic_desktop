@@ -1,0 +1,19 @@
+am bam nut:làm mới
+am bam chu:DS Đăng Ký Khám
+am cho 1200
+canh bhyt-sinh-hieu
+cau 0
+xem
+bam dong:BN202600057
+cho 800
+khoanh chu:80% | Bảo hiểm trả 80%
+bam chu:Sinh Hiệu
+go o:Mạch (lần/phút) | 82
+go o:Nhiệt độ (°C) | 37.8
+go o:Huyết áp (mmHg) | 128
+go o:Cân nặng (kg) | 68
+bam nut:Lưu Sinh Hiệu
+cho 1200
+khoanh o=8,332,1584,66 | Sinh hiệu ghi ngay tại quầy
+het
+am dong_het

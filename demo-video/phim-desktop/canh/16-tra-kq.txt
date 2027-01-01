@@ -1,0 +1,28 @@
+am dong_het
+am bam nut:Xét Nghiệm
+am cho 2500
+canh tra-kq
+cau 0
+bam dong:BN202600001
+cho 1500
+bam nut:Thực Hiện
+cho 2000
+bam diem:716,271
+cho 1500
+bam chu:Bất thường nhẹ
+cho 800
+khoanh cot:Khoảng Tham Chiếu | Đối chiếu khoảng tham chiếu
+bam nut:Lưu và trả kết quả
+cho 2500
+bam nut:OK
+cho 2000
+bam nut:Trả Kết Quả
+cho 2500
+am bam diem:305,13
+am cho 2000
+am bam dong:BN202600001
+am cho 1200
+bam diem:626,134
+cho 1200
+khoanh o=331,218,1124,226 | Về thẳng bệnh án
+het

@@ -1,0 +1,20 @@
+am bam nut:Đón Tiếp
+am bam nut:Danh Sách Bệnh Nhân
+am cho 2000
+canh ds-benh-nhan
+cau 0
+xem
+go diem:400,91 | Lan
+phim diem:400,91 | ENTER
+cho 1200
+khoanh cot:Số Thẻ BHYT | Tìm theo tên, số, thẻ
+cau 1
+am bam nut:Đón Tiếp
+bam nut:Danh Sách Đón Tiếp
+cho 2000
+chon loai:JComboBox | CHO_KHAM
+bam nut:Tải Dữ Liệu
+cho 1500
+khoanh cot:Trạng Thái | Ai đang chờ, thấy ngay
+het
+am dong_het

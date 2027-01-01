@@ -1,0 +1,16 @@
+am dong_het
+am bam nut:Kho Nhà Thuốc
+am cho 2000
+canh bc-kho
+cau 0
+bam diem:93,66
+bam chu:Báo Cáo Xuất Nhập Tồn
+cho 2000
+bam nut:✓ OK
+cho 4500
+am cuon diem:900,500 | -9000
+am cho 800
+xem
+khoanh o=88,418,194,34 | In, PDF hoặc Excel
+het
+am dong_het

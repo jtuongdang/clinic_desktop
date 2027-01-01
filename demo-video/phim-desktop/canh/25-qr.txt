@@ -1,0 +1,13 @@
+am dong_het
+am bam nut:Thu Ngân
+am cho 2000
+canh qr
+cau 0
+bam dong:BN202600057
+cho 1500
+chon diem:560,783 | VNPay
+bam nut:Thanh Toán (F2)
+cho 3500
+khoanh o=660,170,280,28 | Đang là bản mô phỏng
+het
+am dong_het

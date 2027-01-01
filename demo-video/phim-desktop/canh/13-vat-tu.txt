@@ -1,0 +1,15 @@
+canh vat-tu-tpcn
+cau 0
+bam diem:292,62
+bam chu:Chỉ Định Vật Tư
+cho 2000
+bam dong:VT006
+go diem:1001,169 | 2
+bam nut:OK (Ctrl+A)
+bam nut:Lưu (Ctrl + S)
+cho 2000
+khoanh chu:Mã phiếu | Phiếu vật tư lưu ngay
+am dong_het
+het
+am cho 800
+am bam nut:Quay lại

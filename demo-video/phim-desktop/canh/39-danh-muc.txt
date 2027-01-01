@@ -1,0 +1,12 @@
+am dong_het
+canh danh-muc
+cau 0
+bam nut:Quản Lý Danh Mục
+cho 3000
+bam chu:Dịch vụ Kỹ thuật & Viện phí
+cho 2000
+khoanh o=262,124,1330,490 | Giá từng dịch vụ
+bam chu:Phòng khám & Khoa phòng
+cho 2000
+xem
+het

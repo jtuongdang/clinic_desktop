@@ -1,0 +1,36 @@
+am dong_het
+am bam dong:BN202600164
+am cho 1500
+canh noi-tru
+cau 0
+bam diem:940,134
+cho 1000
+chon diem:350,486 | nhập viện
+chon diem:1000,488 | Nhi
+bam diem:1564,832
+cho 3000
+am dong_het
+am cho 1000
+bam diem:473,62
+cho 2500
+bam dong:BN202600164
+bam nut:Tiếp nhận
+cho 1200
+bam nut:yes
+cho 2000
+am dong_het
+am cho 800
+bam diem:575,62
+cho 2000
+go diem:514,669 | Nhi 201
+go diem:828,669 | G03
+bam nut:Phân / Cập nhật giường
+cho 2000
+khoanh dong:Nhi 201 | Buồng, giường đã phân
+am dong_het
+am cho 1000
+bam nut:Tờ Điều Trị
+cho 2500
+xem
+het
+am dong_het

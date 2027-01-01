@@ -1,0 +1,19 @@
+am dong_het
+am bam nut:Quản Lý
+am bam chu:Quản Lý Doanh Thu
+am cho 3500
+canh doanh-thu
+cau 0
+xem
+bam cay:Trẻ em
+cho 2000
+khoanh o=240,124,1340,30 | Lọc tới từng người
+bam diem:82,66
+khoanh o=46,90,350,134 | Năm mẫu báo cáo
+bam chu:Báo Cáo Doanh Thu Theo Phòng Khám
+cho 2000
+bam nut:✓ OK
+cho 4500
+xem
+het
+am dong_het

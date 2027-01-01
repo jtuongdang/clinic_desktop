@@ -1,0 +1,23 @@
+am dong_het
+am bam nut:Quản Lý Nhân Sự
+am cho 2500
+am bam cay:Kỳ Lương
+am cho 2500
+canh luong
+cau 0
+kep dong:12/2026
+cho 2500
+khoanh o=1226,182,124,270 | Thù lao khám cộng vào lương
+cau 1
+bam nut:Tiền Lương
+bam chu:Chốt Kỳ Đang Chọn
+cho 1500
+bam nut:Chốt kỳ
+cho 3000
+am dong_het
+am cho 1000
+bam nut:In Bảng Lương Toàn Kỳ
+cho 4000
+xem
+het
+am dong_het

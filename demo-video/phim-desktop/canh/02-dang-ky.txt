@@ -1,0 +1,23 @@
+am dong_het
+am bam nut:Đón Tiếp
+am bam nut:Đăng Ký Khám Bệnh
+am cho 1500
+am bam nut:làm mới
+canh dang-ky
+cau 0
+xem
+go o:Số điện thoại | 0900000057
+phim o:Số điện thoại | ENTER
+bam diem:370,287
+bam ds:Khám Tai mũi họng
+bam diem:879,287
+bam ds:PK Tai Mũi Họng
+bam nut:lưu lại (f2)
+khoanh chu:Số tiếp đón | Có số ngay
+cau 1
+bam nut:OK
+bam nut:in phiếu khám (f3)
+cho 1000
+khoanh o=699,154,412,584 | In phiếu đưa tận tay
+het
+am dong_het

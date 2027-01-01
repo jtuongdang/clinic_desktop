@@ -1,0 +1,12 @@
+am dong_het
+am bam dong:BN202600001
+am cho 2000
+canh in-phieu
+cau 0
+bam diem:23,62
+bam chu:Phiếu Kết Quả Xét Nghiệm
+cho 3500
+xem
+khoanh o=558,68,744,700 | Một nút là in
+het
+am dong_het

@@ -1,0 +1,28 @@
+am dong_het
+am bam nut:Quản Lý Nhân Sự
+am cho 2500
+canh lich-cong
+cau 0
+bam cay:Lịch Làm Việc
+cho 2500
+bam nut:Chấm Công
+bam chu:Xếp Lịch Làm Việc / Hàng Loạt
+cho 2000
+chon loai:JComboBox | BS0003
+chon loai:JComboBox#2 | Ca tối
+go diem:908,404 | 04/01/2027
+go diem:908,432 | 08/01/2027
+bam nut:OK
+cho 3000
+khoanh chu:duyệt nghỉ phép | Đã duyệt nghỉ thì không xếp
+am bam nut:OK
+am cho 800
+cau 1
+bam cay:Bảng Chấm Công Tháng
+cho 2000
+am chon o:Tháng | 12
+am chon o:Năm | 2026
+bam nut:Tìm Kiếm
+cho 3000
+khoanh o=250,175,1348,275 | Ai đúng giờ, ai trễ
+het

@@ -1,0 +1,20 @@
+canh benh-an
+cau 0
+bam diem:1564,832
+cho 3000
+khoanh o=533,223,678,458 | Hẹn tái khám in sẵn
+am dong_het
+am cho 1000
+bam diem:1000,134
+cho 2000
+khoanh o=308,153,210,20 | Đã khóa bệnh án
+cau 1
+phai dong:BN202600014
+cho 800
+bam chu:Chức Năng Khác
+cho 800
+bam chu:Mở Lại Bệnh Án
+cho 2000
+khoanh o=550,450,500,145 | Mở lại phải ghi lý do
+het
+am dong_het

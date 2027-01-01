@@ -1,0 +1,38 @@
+am dong_het
+am bam diem:305,13
+am cho 2500
+am bam dong:BN202600001
+am cho 1500
+canh giam-hoan
+cau 0
+bam diem:375,62
+cho 2500
+phai dong:CDHA_XQ
+cho 600
+bam chu:Giảm Giá
+cho 1500
+bam chu:Giảm theo phần trăm
+cho 1500
+go loai:JTextField | 10
+bam nut:OK
+cho 2500
+khoanh o=820,768,200,24 | Giảm 10%
+am dong_het
+am bam nut:Thu Ngân
+am cho 2500
+am bam nut:Làm Mới
+am cho 2000
+bam dong:BN202600001
+cho 1500
+bam nut:↩  Hoàn Tiền (F4)
+cho 2500
+khoanh chu:Đã chi hoàn trả | Hoàn đúng phần chênh lệch
+bam nut:OK
+cho 1200
+bam diem:86,73
+cho 800
+bam chu:Phiếu hoàn tiền
+cho 3000
+xem
+het
+am dong_het

@@ -1,0 +1,9 @@
+am dong_het
+canh man-cho
+cau 0
+xem
+bam nut:Đón Tiếp
+bam nut:Màn Hình Chờ Tổng Hợp
+cho 2500
+khoanh chu:ĐANG KHÁM: 03 | Đang tới số mấy
+het

@@ -1,0 +1,16 @@
+am dong_het
+am bam nut:Kho Nhà Thuốc
+am cho 2000
+canh ton-kho
+cau 0
+bam nut:Danh Sách
+bam chu:Danh Sách Thuốc Trong Kho
+cho 3000
+khoanh o=330,665,1180,42 | Sắp hết hạn được tô màu
+cau 1
+bam diem:700,697
+bam nut:Thẻ Kho
+cho 2500
+xem
+het
+am dong_het

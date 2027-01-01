@@ -1,0 +1,16 @@
+canh kham
+cau 0
+bam diem:448,134
+cho 800
+xem
+bam nut:Dị ứng
+go diem:1040,225 | Penicilin, nổi mề đay sau tiêm
+bam nut:Mẫu Khám Bệnh
+bam nut:Mẫu khám hô hấp trên
+cho 800
+khoanh o=452,249,1134,340 | Mẫu khám điền sẵn
+bam nut:Lưu (Ctrl+S)
+cho 2000
+khoanh o=452,207,1134,38 | Dị ứng được ghi rõ
+am bam nut:OK
+het

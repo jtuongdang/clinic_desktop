@@ -1,0 +1,9 @@
+am bam chu:DS Đăng Ký Khám
+canh phong-kham
+cau 0
+xem
+bam chu:Trạng Thái Phòng Khám
+cho 800
+khoanh o=925,334,140,156 | Đang chờ, đang khám
+khoanh o=1068,332,530,96 | Bác sĩ trực hôm nay
+het
