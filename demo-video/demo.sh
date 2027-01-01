@@ -16,6 +16,7 @@ Cách dùng: demo-video/demo.sh <lệnh>
   may-tinh    Mở ứng dụng máy tính (Swing) trên database demo.
   tai-khoan   Hiện tài khoản và mật khẩu demo.
   dung-video  Quay lại mọi cảnh rồi dựng hai video (cần "chay" đang mở). Thêm "ghep" để chỉ dựng hình, không quay lại.
+              Dòng liên hệ cuối video đặt ở .runtime/demo/video/lien-he.json: { "dong": "Gọi xem demo: ..." }
   tat         Tắt SQL Server demo, giữ dữ liệu.
   xoa         Xóa hẳn SQL Server demo và dữ liệu của nó.
 H
@@ -64,8 +65,8 @@ build() { # build trên bản sao không có db.properties; mã nguồn không �
   git ls-files -co --exclude-standard desktop web-his frontend | grep -vE 'db\.properties$|^desktop/(backups|reports|uploads)/' \
     | while read -r f; do [ ! -f "$f" ] || echo "$f"; done | rsync -a --files-from=- ./ "$BUILD/"
   # Cổng bệnh nhân và trang QR ghi cứng tên, địa chỉ phòng khám: chỉ thay trong bản sao để quay.
-  grep -rlE "Phòng khám Đa khoa Cần Thơ|CẦN THƠ|128 Nguyễn Văn Cừ|0852988444" "$BUILD/frontend/src" "$BUILD/frontend/index.html" "$BUILD/desktop/clinic-api/src/main" \
-    | while read -r f; do sed -i.goc -e 's/Phòng khám Đa khoa Cần Thơ/Phòng khám Mẫu JTuongTech/g' -e 's/PHÒNG KHÁM ĐA KHOA</PHÒNG KHÁM MẪU</' -e 's/CẦN THƠ/JTUONGTECH/g' -e 's/128 Nguyễn Văn Cừ, Ninh Kiều, TP. Cần Thơ/Số 1 Đường Mẫu, Phường Mẫu, TP. Mẫu/g' -e 's/0852988444/0900000000/g' "$f"; rm "$f.goc"; done
+  grep -rlE "Phòng khám Đa khoa Cần Thơ|CẦN THƠ|128 Nguyễn Văn Cừ|phone: '0[0-9]{9}'" "$BUILD/frontend/src" "$BUILD/frontend/index.html" "$BUILD/desktop/clinic-api/src/main" \
+    | while read -r f; do sed -i.goc -e 's/Phòng khám Đa khoa Cần Thơ/Phòng khám Mẫu JTuongTech/g' -e 's/PHÒNG KHÁM ĐA KHOA</PHÒNG KHÁM MẪU</' -e 's/CẦN THƠ/JTUONGTECH/g' -e 's/128 Nguyễn Văn Cừ, Ninh Kiều, TP. Cần Thơ/Số 1 Đường Mẫu, Phường Mẫu, TP. Mẫu/g' -e "s/phone: '0[0-9]\{9\}'/phone: '0900000000'/" "$f"; rm "$f.goc"; done
   (cd "$BUILD/desktop" && mvn -q -Dmaven.test.skip=true package)
   for w in web-his frontend; do (cd "$BUILD/$w" && npm ci --no-audit --no-fund --silent); done
   echo "$dau" > "$RT/da-build"
@@ -124,7 +125,6 @@ case "${1:-}" in
       python3 "$DV/anh-minh-hoa.py" "$VD/xquang-minh-hoa.png"; "$0" khoi-phuc
       node "$DV/quay.mjs" "$VD" "$(mat_khau_demo)" "$VD/xquang-minh-hoa.png"
       "$0" chup-may-tinh "$VD/maytinh" "Đón Tiếp" "Khám Bệnh" > "$RT/may-tinh.log" 2>&1
-      sips -Z 900 "$GOC/web-his/public/images/jtuongtech_login_logo.png" --out "$VD/logo.png" >/dev/null
     fi
     python3 "$DV/dung.py" "$VD" lap; node "$DV/lop-chu.mjs" "$VD" "$BUILD/frontend/node_modules/@fontsource-variable/inter/files"
     python3 "$DV/dung.py" "$VD" ve; python3 "$DV/dung.py" "$VD" ghep; cp "$VD"/ra/* "$RA/"; echo "Xong: $RA" ;;

@@ -6,7 +6,7 @@ const [, , RA, FONT] = process.argv, ke = JSON.parse(readFileSync(`${RA}/lop.jso
 const html = `${RA}/do-hoa.html`; writeFileSync(html, readFileSync(new URL('./do-hoa.html', import.meta.url), 'utf8').replaceAll('FONTDIR', pathToFileURL(FONT).href));
 rmSync(`${RA}/lop`, { recursive: true, force: true }); mkdirSync(`${RA}/lop`, { recursive: true });
 const u = (f) => pathToFileURL(`${RA}/${f}`).href, c = await moChrome();
-const q = (doc) => '?' + new URLSearchParams({ doc, logo: u('logo.png'), mt: u('maytinh/mt-2.png'), nv: u('anh/08_06.png'), bn: u('anh/phieu-hen.png'), lh: ke.lienHe || '' });
+const q = (doc) => '?' + new URLSearchParams({ doc, mt: u('maytinh/mt-2.png'), nv: u('anh/08_06.png'), bn: u('anh/phieu-hen.png'), lh: ke.lienHe || '' });
 const viec = ke.doHoa.flatMap((d) => Array.from({ length: 3 }, (_, i) => ({ ...d, phan: i })));
 await Promise.all(viec.map(async (d, so) => {
   await new Promise((r) => setTimeout(r, so * 250));

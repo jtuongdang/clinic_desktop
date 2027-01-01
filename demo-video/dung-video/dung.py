@@ -93,7 +93,7 @@ def lap():
         if ten: hoa.append({"ma": f"v{i}", "ten": ten, "dai": dai, "moc": [1.2, 1.15, .3 + d * .6] if ten == "mo" else [1.6], "doc": 1})
         else: them_chu(f"e{i}", f"<div style='position:absolute;left:50px;right:50px;top:150px;text-align:center'><h1 style='font-size:92px'>{c['chu']}</h1></div>", 1); dau = [[0, 99, f"e{i}"]]
         khoi.append({"ma": f"v{i}", "dai": dai, "loi": [[.3, f"n{i}"]], "phuDe": pd, "dau": dau, "hoa": f"v{i}" if ten else None, "buoc": [[a, x] for a, x in moc_buoc(buoc, [0], [(.3, dai)])], "dung": 1})
-    lh = doc(f"{GOC}/lien-he.json").get("dong", "") if os.path.exists(f"{GOC}/lien-he.json") else ""
+    lh = doc(f"{RA}/lien-he.json").get("dong", "") if os.path.exists(f"{RA}/lien-he.json") else ""  # chỉ nằm trên máy, không đưa lên Git
     json.dump({"doHoa": hoa, "chu": chu, "lienHe": lh}, open(f"{RA}/lop.json", "w"), ensure_ascii=False); json.dump(khoi, open(f"{RA}/khoi.json", "w"), ensure_ascii=False)
     for dg in (0, 1): print(["ngang", "dọc"][dg], round(sum(k["dai"] for k in khoi if k["dung"] == dg), 1), "giây")
 
