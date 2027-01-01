@@ -15,6 +15,9 @@ public final class NghiPhepRepository {
 
     public record Don(int id, int maNhanVien, String maNV, String hoTen, String loai, LocalDate tuNgay, LocalDate denNgay,
                       String lyDo, String trangThai, String nguoiDuyet, String ghiChuDuyet, int soCaTruc, int soLichHen) {}
+    public record DonIn(int id, String coSo, String hoTen, String maNV, LocalDate ngaySinh, String chucVu, String khoa, String dienThoai,
+                        String loai, LocalDate tuNgay, LocalDate denNgay, String lyDo, String trangThai, LocalDateTime lapLuc,
+                        String nguoiDuyet, LocalDateTime duyetLuc, String ghiChuDuyet) {}
     /** Việc còn phải xử lý bằng tay sau khi duyệt: lịch hẹn của bệnh nhân rơi vào ngày nghỉ. */
     public record KetQuaDuyet(int soCaDaChamPhep, int soLichHenCanDoi) {}
 
@@ -68,17 +71,46 @@ public final class NghiPhepRepository {
                 try (var r = q.executeQuery()) { if (r.next()) throw new IllegalArgumentException("Đã có đơn nghỉ trùng khoảng ngày này."); }
             }
             int id;
-            try (var q = c.prepareStatement("INSERT dbo.NghiPhep(maNhanVien, maCoSo, loaiNghiPhep, tuNgay, denNgay, lyDo, createdBy) "
-                    + "OUTPUT INSERTED.id VALUES(?, ?, ?, ?, ?, ?, ?)")) {
+            try (var q = c.prepareStatement("INSERT dbo.NghiPhep(maNhanVien, maCoSo, loaiNghiPhep, tuNgay, denNgay, lyDo, createdBy, createdAt) "
+                    + "OUTPUT INSERTED.id VALUES(?, ?, ?, ?, ?, ?, ?, ?)")) {
                 q.setInt(1, nhanVien); q.setInt(2, coSo); q.setString(3, loai.name());
                 q.setDate(4, java.sql.Date.valueOf(tu)); q.setDate(5, java.sql.Date.valueOf(den));
                 q.setString(6, lyDo.trim()); q.setInt(7, actor);
+                // Ngày làm đơn theo giờ phòng khám; máy chủ SQL có thể chạy giờ UTC.
+                q.setTimestamp(8, Timestamp.valueOf(LocalDateTime.now(MUI_GIO)));
                 try (var r = q.executeQuery()) { r.next(); id = r.getInt(1); }
             }
             c.commit();
             return id;
         }
     }
+
+    /** Mọi thông tin cần in trên một đơn. {@code nhanVien} khác null thì chỉ trả đơn của chính người đó. */
+    public static Optional<DonIn> chiTiet(int id, int coSo, Integer nhanVien) throws SQLException {
+        try (var c = SqlConnection.getConnection(); var q = c.prepareStatement("""
+                SELECT n.*, LTRIM(RTRIM(CONCAT(nv.ho, N' ', nv.ten))) hoTen, nv.maNhanVien maNV, nv.ngaySinh, nv.soDienThoai,
+                       cv.tenChucVu, cs.tenCoSo, LTRIM(RTRIM(CONCAT(nd.ho, N' ', nd.ten))) tenNguoiDuyet,
+                       (SELECT STRING_AGG(k.tenKhoa, N', ') WITHIN GROUP (ORDER BY k.id) FROM dbo.NhanVienKhoa nk JOIN dbo.Khoa k ON k.id = nk.maKhoa
+                         WHERE nk.maNhanVien = n.maNhanVien AND nk.isDeleted = 0 AND k.isDeleted = 0 AND k.maCoSo = n.maCoSo) tenKhoa
+                FROM dbo.NghiPhep n JOIN dbo.NhanVien nv ON nv.id = n.maNhanVien JOIN dbo.CoSo cs ON cs.id = n.maCoSo
+                LEFT JOIN dbo.ChucVu cv ON cv.id = nv.maChucVu LEFT JOIN dbo.NhanVien nd ON nd.id = n.nguoiDuyet
+                WHERE n.id = ? AND n.maCoSo = ? AND n.isDeleted = 0 AND (? IS NULL OR n.maNhanVien = ?)
+                """)) {
+            q.setInt(1, id); q.setInt(2, coSo);
+            q.setObject(3, nhanVien, Types.INTEGER); q.setObject(4, nhanVien, Types.INTEGER);
+            try (var r = q.executeQuery()) {
+                if (!r.next()) return Optional.empty();
+                var ngaySinh = r.getDate("ngaySinh"); var duyetLuc = r.getTimestamp("duyetLuc");
+                return Optional.of(new DonIn(id, r.getString("tenCoSo"), chu(r, "hoTen"), chu(r, "maNV"), ngaySinh == null ? null : ngaySinh.toLocalDate(),
+                        chu(r, "tenChucVu"), chu(r, "tenKhoa"), chu(r, "soDienThoai"), r.getString("loaiNghiPhep"),
+                        r.getDate("tuNgay").toLocalDate(), r.getDate("denNgay").toLocalDate(), r.getString("lyDo"), r.getString("trangThai"),
+                        r.getTimestamp("createdAt").toLocalDateTime(), chu(r, "tenNguoiDuyet"),
+                        duyetLuc == null ? null : duyetLuc.toLocalDateTime(), chu(r, "ghiChuDuyet")));
+            }
+        }
+    }
+
+    private static String chu(ResultSet r, String cot) throws SQLException { return Objects.toString(r.getString(cot), ""); }
 
     public static List<Don> danhSach(int coSo, Integer nhanVien, String trangThai) throws SQLException {
         var ds = new ArrayList<Don>();
@@ -161,10 +193,14 @@ public final class NghiPhepRepository {
 
     private static void doiTrangThai(Connection c, int id, String moi, String ghiChu, int actor, boolean duyet) throws SQLException {
         try (var q = c.prepareStatement("UPDATE dbo.NghiPhep SET trangThai = ?, updatedAt = SYSDATETIME(), updatedBy = ?"
-                + (duyet ? ", nguoiDuyet = ?, duyetLuc = SYSDATETIME(), ghiChuDuyet = ?" : "") + " WHERE id = ?")) {
+                + (duyet ? ", nguoiDuyet = ?, duyetLuc = ?, ghiChuDuyet = ?" : "") + " WHERE id = ?")) {
             q.setString(1, moi); q.setInt(2, actor);
-            if (duyet) { q.setInt(3, actor); q.setString(4, ghiChu == null || ghiChu.isBlank() ? null : ghiChu.trim()); }
-            q.setInt(duyet ? 5 : 3, id);
+            if (duyet) {
+                q.setInt(3, actor);
+                q.setTimestamp(4, Timestamp.valueOf(LocalDateTime.now(MUI_GIO)));
+                q.setString(5, ghiChu == null || ghiChu.isBlank() ? null : ghiChu.trim());
+            }
+            q.setInt(duyet ? 6 : 3, id);
             q.executeUpdate();
         }
     }

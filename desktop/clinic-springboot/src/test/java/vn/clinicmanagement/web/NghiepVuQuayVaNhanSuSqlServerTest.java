@@ -50,6 +50,11 @@ class NghiepVuQuayVaNhanSuSqlServerTest {
         assertEquals(400,api.goi(bacSi,"POST","/hr/leaves",don).ma(),"đơn trùng ngày");
         assertEquals(0,api.goi(nguoiKhac,"GET","/hr/leaves",null).noiDung().path("total").asInt(),"không thấy đơn người khác");
         assertEquals(403,api.goi(nguoiKhac,"POST","/hr/leaves/"+id+"/cancel",null).ma());
+        assertEquals(404,api.goi(nguoiKhac,"GET","/hr/leaves/"+id,null).ma(),"không in được đơn người khác");
+        var banIn=api.goi(bacSi,"GET","/hr/leaves/"+id,null);assertEquals(200,banIn.ma(),banIn.toString());
+        assertEquals("QA DOCTOR",banIn.noiDung().path("hoTen").asText());assertFalse(banIn.noiDung().path("khoa").asText().isBlank());
+        assertEquals(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString(),banIn.noiDung().path("lapLuc").asText().substring(0,10));
+        assertTrue(banIn.noiDung().path("duyetLuc").isNull());
         assertEquals(403,api.goi(bacSi,"POST","/hr/leaves/"+id+"/decision",Map.of("approve",true)).ma());
         String khungGio="/reception/doctors/"+bacSi+"/slots?date="+ngay;
         assertFalse(api.goi(quanLy,"GET",khungGio,null).noiDung().path("slots").isEmpty(),"đơn chờ duyệt chưa khóa lịch");
@@ -57,6 +62,8 @@ class NghiepVuQuayVaNhanSuSqlServerTest {
         assertEquals(200,duyet.ma(),duyet.noiDung().toString());
         assertEquals(1,duyet.noiDung().path("leaveShifts").asInt());assertEquals(1,duyet.noiDung().path("appointmentsToMove").asInt());
         assertTrue(api.goi(quanLy,"GET",khungGio,null).noiDung().path("slots").isEmpty());
+        var daDuyet=api.goi(quanLy,"GET","/hr/leaves/"+id,null).noiDung();
+        assertEquals("QA ADMIN",daDuyet.path("nguoiDuyet").asText());assertFalse(daDuyet.path("duyetLuc").isNull());
         String phep="SELECT COUNT(*) FROM dbo.ChamCong WHERE isDeleted=0 AND trangThai='NGHI_PHEP' AND maLichLamViec="+lichTruc;
         assertEquals("1",doc(phep));
         assertEquals("ON_LEAVE",api.goi(quanLy,"POST","/hr/schedules",Map.of("employeeId",bacSi,"shiftId",ca,"date",ngay.toString())).loi());

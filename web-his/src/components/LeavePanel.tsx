@@ -1,22 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api';
+import { LeaveFormPrint, LEAVE_TYPES, type LeaveFormData } from './LeaveFormPrint';
 
 interface Leave {
   id: number; maNhanVien: number; maNV: string; hoTen: string; loai: string; tuNgay: string; denNgay: string;
   lyDo: string; trangThai: string; nguoiDuyet: string; ghiChuDuyet: string; soCaTruc: number; soLichHen: number;
 }
-const LOAI: Record<string, string> = { PHEP_NAM: 'Phép năm', PHEP_BENH: 'Nghỉ bệnh', PHEP_RIENG: 'Việc riêng', KHONG_LUONG: 'Không lương' };
 const TRANG_THAI: Record<string, string> = { CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', TU_CHOI: 'Từ chối', HUY: 'Đã hủy' };
 const ngayVn = (iso: string) => iso.split('-').reverse().join('/');
 
 /** Nhân viên nộp đơn nghỉ; quản trị viên duyệt. Đơn đã duyệt khóa khung giờ đặt lịch của bác sĩ. */
-export const LeavePanel: React.FC<{ isAdmin: boolean; userId: number; employees: { id: number; hoTen: string }[] }> = ({ isAdmin, userId, employees }) => {
+export const LeavePanel: React.FC<{ isAdmin: boolean; userId: number; facilityName: string; employees: { id: number; hoTen: string }[] }> = ({ isAdmin, userId, facilityName, employees }) => {
   const [items, setItems] = useState<Leave[]>([]);
   const [status, setStatus] = useState('');
   const [form, setForm] = useState({ employeeId: userId, type: 'PHEP_NAM', from: '', to: '', reason: '' });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  /** 'BLANK' là in mẫu trống để viết tay. */
+  const [printing, setPrinting] = useState<LeaveFormData | 'BLANK' | null>(null);
+
+  const openPrint = async (id: number) => {
+    try { setPrinting(await apiRequest<LeaveFormData>(`/api/his/hr/leaves/${id}`)); }
+    catch (e) { setNotice({ type: 'err', text: (e as Error).message }); }
+  };
   const load = useCallback(() => {
     apiRequest<{ items: Leave[] }>(`/api/his/hr/leaves${status ? `?status=${status}` : ''}`)
       .then((r) => setItems(r.items))
@@ -63,30 +70,34 @@ export const LeavePanel: React.FC<{ isAdmin: boolean; userId: number; employees:
           </select>
         )}
         <select className="sw-select" aria-label="Loại nghỉ" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-          {Object.entries(LOAI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(LEAVE_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
         <span>Từ</span><input type="date" required className="sw-input" aria-label="Từ ngày" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value, to: form.to < e.target.value ? e.target.value : form.to })} />
         <span>đến</span><input type="date" required className="sw-input" aria-label="Đến ngày" min={form.from} value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} />
         <input required maxLength={500} className="sw-input" style={{ flex: 1, minWidth: 160 }} placeholder="Lý do nghỉ" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
         <button type="submit" className="sw-btn sw-btn-primary" disabled={busy}>Gửi đơn</button>
+        <button type="button" className="sw-btn" onClick={() => setPrinting('BLANK')}>In mẫu trống</button>
         <select className="sw-select" aria-label="Lọc trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Tất cả trạng thái</option>
           {Object.entries(TRANG_THAI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
+        <div style={{ flexBasis: '100%', color: '#475569', fontSize: 12 }}>{LEAVE_TYPES[form.type].hint}</div>
       </form>
+      {printing && <LeaveFormPrint data={printing === 'BLANK' ? null : printing} facilityName={facilityName} onClose={() => setPrinting(null)} />}
       <div className="sw-table-wrap">
         <table className="sw-table">
           <thead><tr><th>Nhân viên</th><th>Loại</th><th>Thời gian</th><th>Lý do</th><th style={{ textAlign: 'right' }}>Ca trực</th><th style={{ textAlign: 'right' }}>Lịch hẹn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
             {items.map((l) => (
               <tr key={l.id}>
-                <td><strong>{l.hoTen}</strong> {l.maNV}</td><td>{LOAI[l.loai] || l.loai}</td>
+                <td><strong>{l.hoTen}</strong> {l.maNV}</td><td>{LEAVE_TYPES[l.loai]?.label || l.loai}</td>
                 <td>{ngayVn(l.tuNgay)}{l.denNgay !== l.tuNgay && ` - ${ngayVn(l.denNgay)}`}</td>
                 <td>{l.lyDo}{l.ghiChuDuyet && <div style={{ color: '#64748b' }}>Phản hồi: {l.ghiChuDuyet}</div>}</td>
                 <td style={{ textAlign: 'right' }}>{l.soCaTruc}</td>
                 <td style={{ textAlign: 'right', color: l.soLichHen ? '#b91c1c' : undefined }}>{l.soLichHen}</td>
                 <td>{TRANG_THAI[l.trangThai] || l.trangThai}{l.nguoiDuyet && <div style={{ color: '#64748b' }}>{l.nguoiDuyet}</div>}</td>
                 <td><div style={{ display: 'flex', gap: 4 }}>
+                  <button type="button" className="sw-btn" onClick={() => openPrint(l.id)}>In đơn</button>
                   {isAdmin && l.trangThai === 'CHO_DUYET' && <button type="button" className="sw-btn sw-btn-green" disabled={busy} onClick={() => decide(l, true)}>Duyệt</button>}
                   {isAdmin && l.trangThai === 'CHO_DUYET' && <button type="button" className="sw-btn" disabled={busy} onClick={() => decide(l, false)}>Từ chối</button>}
                   {(isAdmin || l.maNhanVien === userId) && (l.trangThai === 'CHO_DUYET' || l.trangThai === 'DA_DUYET') && <button type="button" className="sw-btn" style={{ color: '#b91c1c' }} disabled={busy} onClick={() => cancel(l)}>Hủy đơn</button>}

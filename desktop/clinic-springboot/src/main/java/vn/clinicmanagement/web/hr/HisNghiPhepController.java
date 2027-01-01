@@ -34,6 +34,14 @@ public class HisNghiPhepController {
         return Map.of("items", ds, "total", ds.size(), "isAdmin", quanLy);
     }
 
+    /** Dữ liệu để in đơn: nhân viên chỉ in được đơn của mình. */
+    @GetMapping("/{id}")
+    public NghiPhepRepository.DonIn detail(HttpServletRequest req, @PathVariable int id) throws SQLException {
+        var p = HisAuthFilter.requirePrincipal(req);
+        return NghiPhepRepository.chiTiet(id, p.facilityId(), laQuanLy(p) ? null : p.userId())
+                .orElseThrow(() -> new ApiException(404, "LEAVE_NOT_FOUND", "Không tìm thấy đơn nghỉ phép."));
+    }
+
     @PostMapping
     public Map<String, Object> create(HttpServletRequest req, @RequestBody LeaveRequest body) throws SQLException {
         var p = HisAuthFilter.requirePrincipal(req);

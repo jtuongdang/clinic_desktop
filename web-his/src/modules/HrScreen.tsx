@@ -555,7 +555,7 @@ export const HrScreen: React.FC<{ session: HisSession }> = ({ session }) => {
         </div>
       )}
 
-      {tab === 'LEAVE' && <LeavePanel isAdmin={isAdmin} userId={session.userId} employees={employees} />}
+      {tab === 'LEAVE' && <LeavePanel isAdmin={isAdmin} userId={session.userId} facilityName={session.facilityName} employees={employees} />}
 
       {/* ==================== TAB 4: PAYROLL ==================== */}
       {tab === 'PAYROLL' && (
