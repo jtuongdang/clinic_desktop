@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { setPrintFacility } from './lib/printExport';
 import { authApi, getStoredToken, setStoredToken } from './lib/api';
 import type { HisSession } from './types/auth';
 import { LoginPage } from './pages/LoginPage';
@@ -21,6 +22,7 @@ export const App: React.FC = () => {
   const [activeModule, setActiveModule] = useState<ModuleKey>('TRANG_CHU');
   const [openTabs, setOpenTabs] = useState<ModuleKey[]>(['TRANG_CHU']);
   const [booting, setBooting] = useState(true);
+  setPrintFacility(session?.facilityName || '');
 
   useEffect(() => {
     const token = getStoredToken();
@@ -97,7 +99,7 @@ export const App: React.FC = () => {
       {activeModule === 'XET_NGHIEM' && <LabScreen session={session} />}
       {activeModule === 'CDHA' && <ImagingScreen session={session} />}
       {activeModule === 'NHAN_SU' && <HrScreen session={session} />}
-      {activeModule === 'BAO_CAO' && <ReportsScreen />}
+      {activeModule === 'BAO_CAO' && <ReportsScreen roleCode={session.roleCode} />}
       {activeModule === 'HE_THONG' && <SystemScreen />}
     </SwingShell>
   );

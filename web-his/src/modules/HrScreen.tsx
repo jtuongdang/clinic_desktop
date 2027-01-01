@@ -16,7 +16,8 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, fetchAllPages } from '../lib/api';
+import { exportTableToExcel } from '../lib/printExport';
 import type { HisSession } from '../types/auth';
 import { SwingSelect } from '../components/SwingSelect';
 import { SwingPrintDialog } from '../components/SwingPrintDialog';
@@ -154,6 +155,31 @@ export const HrScreen: React.FC<{ session: HisSession }> = ({ session }) => {
       })
       .catch(() => {});
   }, [periodId, payPage, paySize]);
+
+  const exportPayroll = async () => {
+    try {
+      const period = periods.find((p) => p.id === periodId);
+      const rows = await fetchAllPages<PayrollSlip>('/api/his/hr/payroll', { periodId: String(periodId) }, 'slips');
+      exportTableToExcel({
+        title: `Bảng lương ${period?.tenKy || ''}`.trim(), subtitle: period ? `Tháng ${period.thang}/${period.nam} (${period.daChot ? 'đã chốt' : 'đang mở'})` : undefined,
+        headers: ['STT', 'Mã NV', 'Họ và tên', 'Chức vụ', 'Hệ số', 'Lương cơ bản', 'Phụ cấp', 'Thù lao khám', 'Khấu trừ', 'Thực lĩnh', 'Ký nhận'],
+        rows: rows.map((s, i) => [i + 1, s.maNV, s.hoTen, s.chucVu, s.heSoLuong, s.luongCoBan, s.tongPhuCap, s.tongThuLaoKham, s.tongKhauTru, s.thucLinh, '']),
+        moneyCols: [5, 6, 7, 8, 9], sumCols: [6, 7, 8, 9],
+      });
+    } catch (e) { setNotice({ type: 'err', text: (e as Error).message }); }
+  };
+  const exportAttendance = async () => {
+    try {
+      const params: Record<string, string> = { from: attFrom, to: attTo };
+      if (isAdmin && filterEmpId) params.employeeId = filterEmpId;
+      const rows = await fetchAllPages<AttendanceRow>('/api/his/hr/attendance', params);
+      exportTableToExcel({
+        title: 'Bảng chấm công', subtitle: `Từ ngày ${attFrom} đến ngày ${attTo}`,
+        headers: ['Ngày', 'Mã NV', 'Họ và tên', 'Ca trực', 'Vào ca', 'Ra ca', 'Giờ làm', 'Đi muộn', 'Về sớm', 'Trạng thái'],
+        rows: rows.map((a) => [a.ngay, a.maNV, a.hoTen, a.tenCa, a.checkIn || '', a.checkOut || '', a.soGioLam, a.soGioDiMuon, a.soGioVeSom, a.trangThai]),
+      });
+    } catch (e) { setNotice({ type: 'err', text: (e as Error).message }); }
+  };
 
   useEffect(() => {
     if (tab === 'CALENDAR') loadSchedules();
@@ -533,6 +559,7 @@ export const HrScreen: React.FC<{ session: HisSession }> = ({ session }) => {
             <span>Từ ngày:</span><input type="date" className="sw-input" value={attFrom} onChange={(e) => { setAttFrom(e.target.value); setAttPage(1); }} />
             <span>Đến ngày:</span><input type="date" className="sw-input" value={attTo} onChange={(e) => { setAttTo(e.target.value); setAttPage(1); }} />
             <button type="button" className="sw-btn sw-btn-blue" onClick={loadAttendance}><Search size={12} /> Xem</button>
+            <button type="button" className="sw-btn sw-btn-green" disabled={attTotal === 0} onClick={exportAttendance}>Xuất Excel</button>
           </div>
           <div className="sw-table-wrap">
             <table className="sw-table">
@@ -569,6 +596,7 @@ export const HrScreen: React.FC<{ session: HisSession }> = ({ session }) => {
                 options={periods.map((p) => ({ value: p.id, label: `${p.tenKy} (${p.thang}/${p.nam})`, subLabel: p.daChot ? 'Đã chốt' : 'Đang mở' }))}
               />
             </div>
+            <button type="button" className="sw-btn sw-btn-green" disabled={payTotal === 0} onClick={exportPayroll}>Xuất Excel</button>
           </div>
           <div className="sw-table-wrap">
             <table className="sw-table">

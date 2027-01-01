@@ -156,10 +156,6 @@ export const SwingShell: React.FC<Props> = ({
           {session.facilityName.toUpperCase()}
         </div>
         <div className="sw-status-part">
-          <span>Sổ thu:</span>
-          <span className="sw-status-sep">|</span>
-          <span>DB: clinicDb_Demo</span>
-          <span className="sw-status-sep">|</span>
           <span>VN</span>
           <span className="sw-status-sep">|</span>
           <span style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</span>

@@ -1,3 +1,4 @@
+import { getPrintFacility } from '../lib/printExport';
 import React from 'react';
 import type { PrintLayout } from './SwingPrintDialog';
 import type { RevenueReportType } from './ReportPrintModal';
@@ -117,7 +118,7 @@ export const buildReportPages = (opts: {
       <div key={pi} style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, borderBottom: '1px solid #000', paddingBottom: 5 }}>
           <div>
-            <div style={{ fontWeight: 700, textTransform: 'uppercase' }}>PHÒNG KHÁM CẦN THƠ — JTUONGTECH</div>
+            <div style={{ fontWeight: 700, textTransform: 'uppercase' }}>{getPrintFacility()}</div>
             <div>Bộ phận: Tài chính – Kế toán / Thu ngân</div>
           </div>
           <div style={{ textAlign: 'right' }}>

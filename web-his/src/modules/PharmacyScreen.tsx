@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { PackageMinus, PackagePlus, Pill, RefreshCw, ScrollText, ShoppingCart } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { getPrintFacility } from '../lib/printExport';
+import { SwingPrintDialog } from '../components/SwingPrintDialog';
 
 type Tab = 'RX' | 'STOCK' | 'TICKETS' | 'RETAIL' | 'IMPORT';
 interface Option { id: number; ten: string }
@@ -19,6 +21,8 @@ const ngayVn = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').rever
 const conNgay = (iso: string) => Math.floor((new Date(iso).getTime() - Date.now()) / 86400000);
 const CAN_DATE = 90;
 const TRANG_THAI_DON: Record<string, string> = { TAM: 'Lưu tạm', DA_DUYET: 'Đã duyệt', DA_XUAT_HET: 'Đã xuất hết', HUY: 'Đã hủy' };
+const LOAI_PHIEU: Record<string, string> = { XUAT_DON_THUOC: 'Xuất theo đơn', XUAT_LE: 'Bán lẻ', XUAT_BAN_LE: 'Bán lẻ', CHUYEN_KHO: 'Chuyển kho', NHAP_NCC: 'Nhập nhà cung cấp', XUAT_HUY: 'Xuất hủy' };
+const TRANG_THAI_PHIEU: Record<string, string> = { DA_XUAT: 'Đã xuất', DA_NHAN: 'Đã nhận', DA_NHAP: 'Đã nhập', HOAN_THANH: 'Hoàn thành', DA_HUY: 'Đã hủy', CHO_DUYET: 'Chờ duyệt' };
 const dongMoi = (): ImportLine => ({ itemId: 0, soLo: '', hanSuDung: '', soLuong: '', donGiaVon: '', giaBan: '' });
 const num: React.CSSProperties = { textAlign: 'right' };
 
@@ -33,6 +37,34 @@ const LinesTable: React.FC<{ lines: Line[] }> = ({ lines }) => (
     </tbody>
   </table>
 );
+
+/** Phiếu nhập, phiếu xuất kho: có bảng thuốc nên hộp in cho xuất cả Excel. */
+const TicketPrint: React.FC<{ ticket: Ticket; lines: Line[]; onClose: () => void }> = ({ ticket, lines, onClose }) => {
+  const nhap = ticket.loai === 'NHAP_KHO';
+  const sign = (role: string) => (
+    <div style={{ textAlign: 'center', width: '25%' }}><strong>{role}</strong><div style={{ fontStyle: 'italic' }}>(Ký, ghi rõ họ tên)</div><div style={{ height: 64 }}>&nbsp;</div></div>
+  );
+  return (
+    <SwingPrintDialog title={`${nhap ? 'Phiếu nhập kho' : 'Phiếu xuất kho'} ${ticket.ma}`} onClose={onClose}>
+      <strong style={{ textTransform: 'uppercase' }}>{getPrintFacility()}</strong>
+      <h2 style={{ textAlign: 'center', fontSize: 18, margin: '14px 0 2px' }}>{nhap ? 'PHIẾU NHẬP KHO' : 'PHIẾU XUẤT KHO'}</h2>
+      <div style={{ textAlign: 'center', fontStyle: 'italic', marginBottom: 12 }}>Số {ticket.ma}, ngày {ngayVn(ticket.ngay)}</div>
+      <p>Kho: <strong>{ticket.kho}</strong>. {nhap ? 'Nguồn nhập' : 'Nơi nhận'}: <strong>{ticket.dichDen || '-'}</strong></p>
+      <table className="sw-slip-table">
+        <thead><tr><th>STT</th><th>Mã</th><th>Tên thuốc, vật tư</th><th>ĐVT</th><th>Số lô</th><th>Hạn dùng</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={i}><td style={{ textAlign: 'center' }}>{i + 1}</td><td>{l.maMatHang}</td><td>{l.tenMatHang}</td><td>{l.donVi}</td><td>{l.lo}</td><td>{ngayVn(l.hanSuDung)}</td><td style={num}>{l.soLuong}</td><td style={num}>{fmt(l.gia)}</td><td style={num}>{fmt(l.soTien)}</td></tr>
+          ))}
+          <tr style={{ fontWeight: 700 }}><td colSpan={8} style={num}>Tổng cộng</td><td style={num}>{fmt(lines.reduce((s, l) => s + l.soTien, 0))}</td></tr>
+        </tbody>
+      </table>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24 }}>
+        {sign('NGƯỜI LẬP PHIẾU')}{sign(nhap ? 'NGƯỜI GIAO' : 'NGƯỜI NHẬN')}{sign('THỦ KHO')}{sign('PHỤ TRÁCH')}
+      </div>
+    </SwingPrintDialog>
+  );
+};
 
 /** Nhà thuốc: cấp phát đơn, tồn kho theo lô, phiếu nhập xuất, bán lẻ và nhập hàng nhà cung cấp. */
 export const PharmacyScreen: React.FC = () => {
@@ -50,6 +82,7 @@ export const PharmacyScreen: React.FC = () => {
   const [lots, setLots] = useState<Lot[]>([]);
   const [selected, setSelected] = useState<{ type: string; id: number } | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
+  const [printing, setPrinting] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customer, setCustomer] = useState({ name: '', phone: '' });
   const [supplierId, setSupplierId] = useState(0);
@@ -90,6 +123,7 @@ export const PharmacyScreen: React.FC = () => {
   const ticketView = useMemo(() => tickets.filter((t) => match(t.ma, t.kho, t.loaiChiTiet, t.dichDen)), [tickets, match]);
   const lotView = useMemo(() => lots.filter((l) => match(l.ma, l.ten, l.lo)).slice(0, 200), [lots, match]);
   const canDate = stock.filter((s) => s.soLuongTon > 0 && s.hanSuDung && conNgay(s.hanSuDung) <= CAN_DATE).length;
+  const ticket = tab === 'TICKETS' ? tickets.find((t) => t.id === selected?.id && t.loai === selected?.type) : undefined;
   const current = selected?.type === 'DON_THUOC' ? rx.find((r) => r.id === selected.id) : undefined;
 
   const dispense = (r: Rx) => {
@@ -218,14 +252,21 @@ export const PharmacyScreen: React.FC = () => {
               <tbody>
                 {ticketView.map((t) => (
                   <tr key={`${t.loai}-${t.id}`} style={{ cursor: 'pointer', background: selected?.id === t.id && selected.type === t.loai ? '#dbeafe' : undefined }} onClick={() => openLines(t.loai, t.id)}>
-                    <td><strong>{t.ma}</strong></td><td>{t.loaiChiTiet || t.loai}</td><td>{ngayVn(t.ngay)}</td><td>{t.kho}</td><td>{t.dichDen}</td><td style={num}>{fmt(t.soTien)}</td><td>{t.trangThai}</td>
+                    <td><strong>{t.ma}</strong></td><td>{LOAI_PHIEU[t.loaiChiTiet] || t.loaiChiTiet || (t.loai === 'NHAP_KHO' ? 'Nhập kho' : 'Xuất kho')}</td><td>{ngayVn(t.ngay)}</td><td>{t.kho}</td><td>{t.dichDen}</td><td style={num}>{fmt(t.soTien)}</td><td>{TRANG_THAI_PHIEU[t.trangThai] || t.trangThai}</td>
                   </tr>
                 ))}
                 {ticketView.length === 0 && <tr><td colSpan={7}>Không có phiếu nào trong 30 ngày qua.</td></tr>}
               </tbody>
             </table>
           </div>
-          <div className="sw-table-wrap" style={{ flex: 1, borderTop: '2px solid #cbd5e1' }}><LinesTable lines={lines} /></div>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', borderTop: '2px solid #cbd5e1' }}>
+            <div style={{ display: 'flex', alignItems: 'center', padding: 6 }}>
+              <strong style={{ flex: 1 }}>{ticket ? ticket.ma : 'Chi tiết phiếu'}</strong>
+              <button type="button" className="sw-btn" disabled={!ticket || lines.length === 0} onClick={() => setPrinting(true)}>In phiếu</button>
+            </div>
+            <div className="sw-table-wrap"><LinesTable lines={lines} /></div>
+          </div>
+          {printing && ticket && <TicketPrint ticket={ticket} lines={lines} onClose={() => setPrinting(false)} />}
         </>
       )}
 

@@ -372,40 +372,65 @@ public final class PhieuInUi {
         return exportPrintableAsPdf(parent, printable, format, defaultFileName);
     }
 
+    /** Xuất đúng các dòng, cột đang hiện trên bảng ra tệp Excel. */
+    public static boolean exportTableAsExcel(Component parent, JTable table, String title, String subtitle, String defaultFileName) {
+        List<String> cacCot = new java.util.ArrayList<>();
+        for (int c = 0; c < table.getColumnCount(); c++) cacCot.add(table.getColumnName(c));
+        List<Object[]> cacDong = new java.util.ArrayList<>();
+        for (int r = 0; r < table.getRowCount(); r++) {
+            Object[] dong = new Object[cacCot.size()];
+            for (int c = 0; c < dong.length; c++) dong[c] = table.getValueAt(r, c);
+            cacDong.add(dong);
+        }
+        return exportRowsAsExcel(parent, cacCot, cacDong, title, subtitle, defaultFileName);
+    }
+
+    public static boolean exportRowsAsExcel(Component parent, List<String> cacCot, List<Object[]> cacDong,
+                                            String title, String subtitle, String defaultFileName) {
+        if (cacDong.isEmpty()) {
+            JOptionPane.showMessageDialog(parent, "Không có dữ liệu để xuất.", "Xuất Excel", JOptionPane.INFORMATION_MESSAGE);
+            return false;
+        }
+        String coSo = ThongTinCoSoIn.current().upperFacilityName();
+        return chooseTarget(parent, defaultFileName, "xlsx", "Excel", target -> XuatExcel.ghi(coSo, title, subtitle, cacCot, cacDong, target));
+    }
+
     @FunctionalInterface
-    private interface PdfWriter {
+    private interface FileWriter {
         void write(Path file) throws IOException;
     }
 
-    // Chọn file PDF đích
-    private static boolean choosePdfTarget(Component parent, String defaultFileName, PdfWriter writer) {
-        String coSo2 = (defaultFileName == null || defaultFileName.isBlank()) ? "PhieuIn" : defaultFileName.trim();
-        if (!coSo2.toLowerCase().endsWith(".pdf")) {
-            coSo2 += ".pdf";
-        }
+    private static boolean choosePdfTarget(Component parent, String defaultFileName, FileWriter writer) {
+        return chooseTarget(parent, defaultFileName, "pdf", "PDF", writer);
+    }
+
+    // Chọn nơi lưu, hỏi trước khi ghi đè rồi ghi tệp
+    private static boolean chooseTarget(Component parent, String defaultFileName, String duoi, String loai, FileWriter writer) {
+        String ten = (defaultFileName == null || defaultFileName.isBlank()) ? "PhieuIn" : defaultFileName.trim();
+        ten = ten.replaceFirst("(?i)\\.(pdf|xlsx)$", "").replaceAll("[\\\\/:*?\"<>|]", "_") + "." + duoi;
         JFileChooser fchInPhieuInBoChon = new JFileChooser();
-        fchInPhieuInBoChon.setDialogTitle("Chọn nơi lưu tệp PDF");
-        fchInPhieuInBoChon.setSelectedFile(new java.io.File(coSo2));
-        fchInPhieuInBoChon.setFileFilter(new FileNameExtensionFilter("PDF Document (*.pdf)", "pdf"));
+        fchInPhieuInBoChon.setDialogTitle("Chọn nơi lưu tệp " + loai);
+        fchInPhieuInBoChon.setSelectedFile(new java.io.File(ten));
+        fchInPhieuInBoChon.setFileFilter(new FileNameExtensionFilter(loai + " (*." + duoi + ")", duoi));
         if (fchInPhieuInBoChon.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return false;
 
         Path dich = fchInPhieuInBoChon.getSelectedFile().toPath();
-        if (!dich.getFileName().toString().toLowerCase().endsWith(".pdf")) {
-            dich = dich.resolveSibling(dich.getFileName() + ".pdf");
+        if (!dich.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith("." + duoi)) {
+            dich = dich.resolveSibling(dich.getFileName() + "." + duoi);
         }
-        if (Files.exists(dich) && JOptionPane.showConfirmDialog(parent, "Thay thế tệp PDF đã tồn tại?",
-                "Xuất PDF", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return false;
+        if (Files.exists(dich) && JOptionPane.showConfirmDialog(parent, "Thay thế tệp " + loai + " đã tồn tại?",
+                "Xuất " + loai, JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return false;
 
         try {
             writer.write(dich);
             JOptionPane.showMessageDialog(parent,
-                    "Đã xuất tệp PDF thành công:\n" + dich.toAbsolutePath(),
-                    "Xuất PDF", JOptionPane.INFORMATION_MESSAGE);
+                    "Đã xuất tệp " + loai + " thành công:\n" + dich.toAbsolutePath(),
+                    "Xuất " + loai, JOptionPane.INFORMATION_MESSAGE);
             return true;
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(parent,
-                    "Không thể xuất tệp PDF. Vui lòng kiểm tra quyền ghi thư mục và thử lại.",
-                    "Lỗi xuất PDF", JOptionPane.ERROR_MESSAGE);
+                    "Không thể xuất tệp " + loai + ". Vui lòng kiểm tra quyền ghi thư mục và thử lại.",
+                    "Lỗi xuất " + loai, JOptionPane.ERROR_MESSAGE);
             return false;
         }
     }

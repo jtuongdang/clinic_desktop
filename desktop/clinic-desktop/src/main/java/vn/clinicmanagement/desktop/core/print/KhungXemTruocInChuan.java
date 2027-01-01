@@ -61,6 +61,7 @@ public final class KhungXemTruocInChuan extends JPanel {
     private final PaperCanvas canvas = new PaperCanvas();
     private final JButton btnIn = new JButton("In", new PhieuInBieuTuong(false));
     private final JButton btnPdf = new JButton("Pdf", new PhieuInBieuTuong(true));
+    private final JButton btnExcel = new JButton("Excel", new PhieuInBieuTuong(true));
 
     private PageFormat customPageFormat;
     private boolean busy;
@@ -150,6 +151,13 @@ public final class KhungXemTruocInChuan extends JPanel {
         return GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
     }
 
+    /** Chỉ các phiếu dạng bảng số liệu mới có nút Excel. */
+    public void setExcelExport(Runnable xuat) {
+        for (var cu : btnExcel.getActionListeners()) btnExcel.removeActionListener(cu);
+        btnExcel.setVisible(xuat != null);
+        if (xuat != null) btnExcel.addActionListener(e -> xuat.run());
+    }
+
     public void setStatusText(String text) {
         lblTrangThai.setText(text == null || text.isBlank() ? " " : text);
     }
@@ -202,9 +210,15 @@ public final class KhungXemTruocInChuan extends JPanel {
         btnPdf.setFont(UngDungPhongChu.PHIEU_IN_NUT);
         btnPdf.setBorder(new LineBorder(new Color(95, 85, 185)));
         place(side, btnPdf, 8, 554, 120, 82);
+        btnExcel.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnExcel.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnExcel.setFont(UngDungPhongChu.PHIEU_IN_NUT);
+        btnExcel.setBorder(new LineBorder(new Color(95, 85, 185)));
+        btnExcel.setVisible(false);
+        place(side, btnExcel, 136, 554, 120, 82);
 
         for (Component c : side.getComponents()) {
-            if (c != btnIn && c != btnPdf) {
+            if (c != btnIn && c != btnPdf && c != btnExcel) {
                 c.setFont(c instanceof JLabel && c.getFont().isBold() ? UngDungPhongChu.THAN_DAM : UngDungPhongChu.THAN);
             }
             if (c instanceof JComponent jc) {

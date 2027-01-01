@@ -229,6 +229,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
         mniInKhoPhieuNhapBuCoDong.addActionListener(e -> dispose());
         pumInKhoPhieuNhapBuCoHeThong.add(mniInKhoPhieuNhapBuCoInPhieuNhapBu);
         pumInKhoPhieuNhapBuCoHeThong.add(mniInKhoPhieuNhapBuCoXuatPDF2);
+        pumInKhoPhieuNhapBuCoHeThong.add(excelMenuItem());
         pumInKhoPhieuNhapBuCoHeThong.addSeparator();
         pumInKhoPhieuNhapBuCoHeThong.add(mniInKhoPhieuNhapBuCoDong);
         btnInKhoPhieuNhapBuCoThaoTac3.addActionListener(e -> pumInKhoPhieuNhapBuCoHeThong.show(btnInKhoPhieuNhapBuCoThaoTac3, 0, btnInKhoPhieuNhapBuCoThaoTac3.getHeight()));
@@ -243,6 +244,7 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
         mniInKhoPhieuNhapBuCoXuatPDF.addActionListener(e -> issuePdfPhieuNhapBuTuTruc());
         pumInKhoPhieuNhapBuCoIn.add(mniInKhoPhieuNhapBuCoInPhieu);
         pumInKhoPhieuNhapBuCoIn.add(mniInKhoPhieuNhapBuCoXuatPDF);
+        pumInKhoPhieuNhapBuCoIn.add(excelMenuItem());
         btnInKhoPhieuNhapBuCoIn.addActionListener(e -> pumInKhoPhieuNhapBuCoIn.show(btnInKhoPhieuNhapBuCoIn, 0, btnInKhoPhieuNhapBuCoIn.getHeight()));
 
         JButton btnInKhoPhieuNhapBuCoLamMoi = toolBtn("Làm Mới", refreshIcon(20), 64);
@@ -705,6 +707,14 @@ public final class PhieuNhapBuCoSoTuTrucInHopThoai extends JDialog {
     private void issuePdfPhieuNhapBuTuTruc() {
         PhieuInUi.exportTableAsPdf(this, tblInKhoPhieuNhapBuCo,
                 "Phiếu nhập bù tủ trực", "PhieuNhapBuTuTruc");
+    }
+
+    private JMenuItem excelMenuItem() {
+        JMenuItem mniInKhoPhieuNhapBuCoXuatExcel = new JMenuItem("Xuất Excel");
+        mniInKhoPhieuNhapBuCoXuatExcel.setFont(UngDungPhongChu.THAN);
+        mniInKhoPhieuNhapBuCoXuatExcel.addActionListener(e -> PhieuInUi.exportTableAsExcel(this, tblInKhoPhieuNhapBuCo,
+                "Phiếu nhập bù tủ trực", "", "PhieuNhapBuTuTruc"));
+        return mniInKhoPhieuNhapBuCoXuatExcel;
     }
 
     private static JButton toolBtn(String text, Icon icon, int width) {

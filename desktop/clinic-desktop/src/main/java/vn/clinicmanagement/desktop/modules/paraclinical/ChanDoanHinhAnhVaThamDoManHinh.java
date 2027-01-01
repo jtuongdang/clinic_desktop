@@ -576,12 +576,12 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
     private void printCDHAChiDinhDangChon() {
         var chiDinh = selectedOrder();
         if (dangTai || !coPhienDaTai() || chiDinh == null || !btnCanLamSangChanDoanHinhAnhKetQuaIn.isEnabled()) return;
-        JTextArea txaCanLamSangChanDoanHinhAnhBaoCao = new JTextArea("KẾT QUẢ CHẨN ĐOÁN HÌNH ẢNH\n\n" + lblCanLamSangChanDoanHinhAnhBenhNhanBangThongBao.getText()
-                + "\nMã phiếu: " + lblCanLamSangChanDoanHinhAnhGiaTriDichVu.getText() + "\nChẩn đoán: " + lblCanLamSangChanDoanHinhAnhGiaTriChanDoan.getText()
-                + "\nDịch vụ: " + chiDinh.tenDichVuThanhVien + "\n\nMô tả:\n" + txaCanLamSangChanDoanHinhAnhTongHop.getText()
-                + "\n\nKết luận: " + txtCanLamSangChanDoanHinhAnhKetLuan.getText() + "\n" + lblCanLamSangChanDoanHinhAnhGiaTriDaTra.getText());
-        txaCanLamSangChanDoanHinhAnhBaoCao.setLineWrap(true); txaCanLamSangChanDoanHinhAnhBaoCao.setWrapStyleWord(true);
-        try { txaCanLamSangChanDoanHinhAnhBaoCao.print(); } catch (java.awt.print.PrinterException ex) { JOptionPane.showMessageDialog(this, "Không in được kết quả: " + ex.getMessage()); }
+        var phieu = vn.clinicmanagement.desktop.modules.print.khambenh.canlamsang.PhieuKetQuaCdhaIn.tao(
+                lblCanLamSangChanDoanHinhAnhBenhNhanBangThongBao.getText(), lblCanLamSangChanDoanHinhAnhGiaTriDichVu.getText(),
+                lblCanLamSangChanDoanHinhAnhGiaTriChanDoan.getText(), chiDinh.tenDichVuThanhVien, txaCanLamSangChanDoanHinhAnhTongHop.getText(),
+                txtCanLamSangChanDoanHinhAnhKetLuan.getText(), lblCanLamSangChanDoanHinhAnhGiaTriDaTra.getText());
+        vn.clinicmanagement.desktop.core.print.KhungXemTruocInChuan.openDialog(this, "In — Kết quả chẩn đoán hình ảnh",
+                phieu.trangIn(), phieu.soTrang(), "KetQuaCDHA", "KetQuaCDHA_" + chiDinh.id + ".pdf", false);
     }
     private void saveCDHABanNhapKetQua() { saveCDHABanNhapKetQua(null); }
     private void saveCDHABanNhapKetQua(Runnable afterSaved) {

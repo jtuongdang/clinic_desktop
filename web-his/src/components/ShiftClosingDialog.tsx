@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api';
+import { getPrintFacility } from '../lib/printExport';
+import { SwingPrintDialog } from './SwingPrintDialog';
 
 interface OpenDay {
   ngay: string; soPhieuThu: number; soPhieuHoan: number;
@@ -12,6 +14,39 @@ interface Closing extends OpenDay {
 const fmt = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
 const ngayVn = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
+const ClosingPrint: React.FC<{ c: Closing; onClose: () => void }> = ({ c, onClose }) => {
+  const row = (label: string, value: number, bold = false) => (
+    <tr style={bold ? { fontWeight: 700 } : undefined}><td>{label}</td><td style={{ textAlign: 'right' }}>{fmt(value)}</td></tr>
+  );
+  const sign = (role: string, name = '') => (
+    <div style={{ textAlign: 'center', width: '33%' }}><strong>{role}</strong><div style={{ fontStyle: 'italic' }}>(Ký, ghi rõ họ tên)</div><div style={{ height: 64 }}>&nbsp;</div><strong>{name}</strong></div>
+  );
+  return (
+    <SwingPrintDialog title={`Biên bản chốt ca số ${c.id}`} onClose={onClose}>
+      <strong style={{ textTransform: 'uppercase' }}>{getPrintFacility()}</strong>
+      <h2 style={{ textAlign: 'center', fontSize: 18, margin: '14px 0 2px' }}>BIÊN BẢN CHỐT CA THU NGÂN</h2>
+      <div style={{ textAlign: 'center', fontStyle: 'italic', marginBottom: 14 }}>Số {c.id}, ngày thu {ngayVn(c.ngay)}</div>
+      <p>Thu ngân: <strong>{c.thuNgan}</strong>. Số phiếu thu: <strong>{c.soPhieuThu}</strong>. Số phiếu hoàn: <strong>{c.soPhieuHoan}</strong>.</p>
+      <table className="sw-slip-table">
+        <thead><tr><th>Nội dung</th><th>Số tiền</th></tr></thead>
+        <tbody>
+          {row('Thu tiền mặt', c.tienMatThu)}
+          {row('Hoàn tiền mặt', c.tienMatHoan)}
+          {row('Tiền mặt phải có', c.tienMatThu - c.tienMatHoan, true)}
+          {row('Tiền mặt đếm được', c.tienMatThucDem, true)}
+          {row('Chênh lệch', c.chenhLech, true)}
+          {row('Thu chuyển khoản, thẻ', c.khongTienMatThu)}
+          {row('Hoàn chuyển khoản, thẻ', c.khongTienMatHoan)}
+        </tbody>
+      </table>
+      <p>Lý do chênh lệch, ghi chú: {c.ghiChu || 'Không có'}</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24 }}>
+        {sign('THU NGÂN', c.thuNgan)}{sign('THỦ QUỸ')}{sign('KẾ TOÁN')}
+      </div>
+    </SwingPrintDialog>
+  );
+};
+
 /** Cuối ca thu ngân đếm tiền mặt, hệ thống so với phiếu thu và phiếu hoàn rồi lưu biên bản không sửa được. */
 export const ShiftClosingDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [open, setOpen] = useState<OpenDay[]>([]);
@@ -20,6 +55,7 @@ export const ShiftClosingDialog: React.FC<{ onClose: () => void }> = ({ onClose 
   const [counted, setCounted] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [printing, setPrinting] = useState<Closing | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -53,6 +89,7 @@ export const ShiftClosingDialog: React.FC<{ onClose: () => void }> = ({ onClose 
       setNotice({ type: 'ok', text: `Đã chốt ngày ${ngayVn(r.ngay)}, biên bản số ${r.id}.` });
       setCounted('');
       setNote('');
+      setPrinting(r);
     } catch (e) {
       setNotice({ type: 'err', text: (e as Error).message });
     } finally {
@@ -63,6 +100,8 @@ export const ShiftClosingDialog: React.FC<{ onClose: () => void }> = ({ onClose 
 
   const num: React.CSSProperties = { textAlign: 'right' };
   return (
+    <>
+    {printing && <ClosingPrint c={printing} onClose={() => setPrinting(null)} />}
     <div role="dialog" aria-label="Chốt ca thu ngân" style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.45)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ background: '#fff', width: 860, maxWidth: '96vw', maxHeight: '92vh', display: 'flex', flexDirection: 'column', borderRadius: 6, overflow: 'hidden' }}>
         <div className="sw-section-title" style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px' }}>
@@ -101,20 +140,22 @@ export const ShiftClosingDialog: React.FC<{ onClose: () => void }> = ({ onClose 
           )}
           <h4 style={{ margin: '16px 0 6px' }}>Biên bản 30 ngày gần đây</h4>
           <table className="sw-table">
-            <thead><tr><th>Số</th><th>Ngày thu</th><th>Thu ngân</th><th style={num}>Phiếu</th><th style={num}>Phải có</th><th style={num}>Đếm được</th><th style={num}>Lệch</th><th>Ghi chú</th></tr></thead>
+            <thead><tr><th>Số</th><th>Ngày thu</th><th>Thu ngân</th><th style={num}>Phiếu</th><th style={num}>Phải có</th><th style={num}>Đếm được</th><th style={num}>Lệch</th><th>Ghi chú</th><th /></tr></thead>
             <tbody>
               {closed.map((c) => (
                 <tr key={c.id}>
                   <td>{c.id}</td><td>{ngayVn(c.ngay)}</td><td>{c.thuNgan}</td><td style={num}>{c.soPhieuThu + c.soPhieuHoan}</td>
                   <td style={num}>{fmt(c.tienMatThu - c.tienMatHoan)}</td><td style={num}>{fmt(c.tienMatThucDem)}</td>
                   <td style={{ ...num, color: c.chenhLech ? '#b91c1c' : undefined }}>{fmt(c.chenhLech)}</td><td>{c.ghiChu}</td>
+                  <td><button type="button" className="sw-btn" onClick={() => setPrinting(c)}>In</button></td>
                 </tr>
               ))}
-              {closed.length === 0 && <tr><td colSpan={8}>Chưa có biên bản.</td></tr>}
+              {closed.length === 0 && <tr><td colSpan={9}>Chưa có biên bản.</td></tr>}
             </tbody>
           </table>
         </div>
       </div>
     </div>
+    </>
   );
 };

@@ -206,7 +206,10 @@ public final class BaoCaoXuatNhapTonThuocInHopThoai extends JDialog {
         JButton btnInKhoBaoCaoXuatNhapPDF = exportTileButton("Pdf", new Color(46, 125, 50));
         btnInKhoBaoCaoXuatNhapPDF.addActionListener(e -> PhieuInUi.exportPagesAsPdf(this, cacTrangIn,
                 tenBaoCao, cmpInKhoBaoCaoXuatNhapHuongGiayHop.getSelectedIndex() == 0, khoGiayPdf.getSelectedIndex()));
+        JButton btnInKhoBaoCaoXuatNhapExcel = exportTileButton("Excel", new Color(30, 120, 60));
+        btnInKhoBaoCaoXuatNhapExcel.addActionListener(e -> PhieuInUi.exportTableAsExcel(this, tblInKhoBaoCaoXuatNhapDuLieu, tenBaoCao, "", tenBaoCao));
         pnlInKhoBaoCaoXuatNhapDongXuat.add(btnInKhoBaoCaoXuatNhapPDF);
+        pnlInKhoBaoCaoXuatNhapDongXuat.add(btnInKhoBaoCaoXuatNhapExcel);
         pnlInKhoBaoCaoXuatNhapBen.add(pnlInKhoBaoCaoXuatNhapDongXuat);
         pnlInKhoBaoCaoXuatNhapBen.add(Box.createVerticalGlue());
         return pnlInKhoBaoCaoXuatNhapBen;

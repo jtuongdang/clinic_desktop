@@ -256,7 +256,13 @@ public final class BaoCaoTheoDichVu019InHopThoai extends JDialog {
                 "Chiều ngang".equals(huongGiayPdf.getSelectedItem()), khoGiayPdf.getSelectedIndex() == 1));
 
 
+        JButton btnInThuNganBaoCaoTheoDichExcel = new JButton("Excel", readIcon(new Color(30, 120, 60)));
+        btnInThuNganBaoCaoTheoDichExcel.setFont(UngDungPhongChu.THAN);
+        btnInThuNganBaoCaoTheoDichExcel.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnInThuNganBaoCaoTheoDichExcel.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnInThuNganBaoCaoTheoDichExcel.addActionListener(e -> PhieuInUi.exportTableAsExcel(this, tblInThuNganBaoCaoTheoDich, TIEU_DE, "", TIEU_DE));
         pnlInThuNganBaoCaoTheoDichDongXuat.add(btnInThuNganBaoCaoTheoDichPDF);
+        pnlInThuNganBaoCaoTheoDichDongXuat.add(btnInThuNganBaoCaoTheoDichExcel);
         pnlInThuNganBaoCaoTheoDichBen.add(pnlInThuNganBaoCaoTheoDichDongXuat);
         pnlInThuNganBaoCaoTheoDichBen.add(Box.createVerticalGlue());
         return pnlInThuNganBaoCaoTheoDichBen;

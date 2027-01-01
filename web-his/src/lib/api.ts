@@ -52,6 +52,19 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return data as T;
 }
 
+/** Lấy hết mọi trang của một danh sách, để tệp xuất ra không chỉ có trang đang xem. */
+export async function fetchAllPages<T>(path: string, params: Record<string, string>, key = 'items'): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 1; page <= 500; page += 1) {
+    const q = new URLSearchParams({ ...params, page: String(page), pageSize: '200' });
+    const res = await apiRequest<Record<string, unknown>>(`${path}?${q.toString()}`);
+    const items = (res[key] as T[]) || [];
+    all.push(...items);
+    if (items.length === 0 || all.length >= Number(res.total || 0)) break;
+  }
+  return all;
+}
+
 export const authApi = {
   login(username: string, password: string) {
     return apiRequest<LoginResponse>('/api/his/auth/login', {

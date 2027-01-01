@@ -256,7 +256,14 @@ public final class TuTrucBaoCaoXuatNhapTonInHopThoai extends JDialog {
                 cmpInKhoTuTrucBaoCaoKichThuocHopChon.getSelectedIndex()));
 
 
+        JButton btnInKhoTuTrucBaoCaoExcel = new JButton("Excel", fileBadgeIcon(new Color(30, 120, 60), "XLS"));
+        btnInKhoTuTrucBaoCaoExcel.setFont(UngDungPhongChu.NHO);
+        btnInKhoTuTrucBaoCaoExcel.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnInKhoTuTrucBaoCaoExcel.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnInKhoTuTrucBaoCaoExcel.setFocusPainted(false);
+        btnInKhoTuTrucBaoCaoExcel.addActionListener(e -> PhieuInUi.exportTableAsExcel(this, new JTable(moHinhDuLieu), getTitle(), "", "BaoCaoXuatNhapTonTuTruc"));
         pnlInKhoTuTrucBaoCaoDongXuat.add(btnInKhoTuTrucBaoCaoPDF);
+        pnlInKhoTuTrucBaoCaoDongXuat.add(btnInKhoTuTrucBaoCaoExcel);
         pnlInKhoTuTrucBaoCaoBen.add(pnlInKhoTuTrucBaoCaoDongXuat);
         pnlInKhoTuTrucBaoCaoBen.add(Box.createVerticalGlue());
 

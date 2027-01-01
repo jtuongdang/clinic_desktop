@@ -233,7 +233,7 @@ export const SwingPrintDialog: React.FC<Props> = ({
                       className="sw-print-bigbtn"
                       style={{ width: '100%', height: 68, padding: 4 }}
                       onClick={doExportExcel}
-                      title="Xuất bảng dữ liệu ra file Excel (.xls)"
+                      title="Xuất bảng dữ liệu ra file Excel (.xlsx)"
                     >
                       <FileSpreadsheet size={22} color="#15803d" />
                       <span style={{ fontSize: 12 }}>Excel</span>

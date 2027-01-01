@@ -242,7 +242,12 @@ public final class PhieuInBangNhieuTrangBoCuc extends JPanel {
         JButton btnInPhieuInBangNhieuDongEsc = sideButton("Đóng (Esc)", null);
         btnInPhieuInBangNhieuDongEsc.addActionListener(e -> { if (batDong != null) batDong.run(); });
 
+        JButton btnInPhieuInBangNhieuXuatExcel = sideButton("Xuất Excel", null);
+        btnInPhieuInBangNhieuXuatExcel.addActionListener(e -> PhieuInUi.exportRowsAsExcel(this, List.of(tieuChuanThanhVien.columns()),
+                tieuChuanThanhVien.rows(), tieuChuanThanhVien.reportTitle(), tieuChuanThanhVien.subtitle(), tieuChuanThanhVien.defaultExportName()));
         pnlInPhieuInBangNhieuBen.add(btnInPhieuInBangNhieuXuatPDF);
+        pnlInPhieuInBangNhieuBen.add(Box.createVerticalStrut(4));
+        pnlInPhieuInBangNhieuBen.add(btnInPhieuInBangNhieuXuatExcel);
         pnlInPhieuInBangNhieuBen.add(Box.createVerticalStrut(4));
         pnlInPhieuInBangNhieuBen.add(Box.createVerticalStrut(8));
         pnlInPhieuInBangNhieuBen.add(btnInPhieuInBangNhieuDongEsc);

@@ -1,4 +1,10 @@
 import type { PrintOrientation, PrintPaper } from '../components/SwingPrintDialog';
+import { buildXlsx, type XlsxTable } from './xlsx';
+
+let printFacility = '';
+/** Tên cơ sở của phiên đăng nhập, dùng cho đầu trang báo cáo và tệp Excel. */
+export const setPrintFacility = (name: string) => { printFacility = name; };
+export const getPrintFacility = () => printFacility;
 
 export interface ExplicitExcelTable {
   heading?: string;
@@ -81,7 +87,8 @@ function convertFlexForWord(container: HTMLElement) {
 
     // Chuyển grid nhiều cột (nếu có trong phiếu) sang bảng không viền
     if (disp === 'grid' && el.style.gridTemplateColumns && el.children.length >= 2) {
-      const cols = el.style.gridTemplateColumns.split(/\s+/).filter(Boolean).length || 2;
+      const repeat = /^repeat\((\d+)/.exec(el.style.gridTemplateColumns);
+      const cols = repeat ? Number(repeat[1]) : el.style.gridTemplateColumns.split(/\s+/).filter(Boolean).length || 2;
       const children = Array.from(el.children) as HTMLElement[];
       const tbl = document.createElement('table');
       tbl.setAttribute('width', '100%');
@@ -124,14 +131,54 @@ function convertFlexForWord(container: HTMLElement) {
     });
   });
 
-  // Đổi ảnh tương đối sang URL tuyệt đối nếu có
-  container.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
-    if (img.src) img.setAttribute('src', img.src);
-  });
+}
+
+interface WordImage { name: string; type: string; base64: string }
+
+const toBase64 = (bytes: Uint8Array) => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/.{76}/g, '$&\r\n');
+};
+
+/**
+ * Nhúng ảnh vào tệp Word. Không để lại đường dẫn: nó chứa mã đăng nhập của người xuất, và người nhận tệp cũng không mở được.
+ */
+async function embedImages(container: HTMLElement, images: WordImage[]) {
+  for (const img of Array.from(container.querySelectorAll<HTMLImageElement>('img'))) {
+    try {
+      const resp = await fetch(img.src);
+      const blob = await resp.blob();
+      if (!resp.ok || !blob.type.startsWith('image/')) throw new Error('not an image');
+      const bitmap = await createImageBitmap(blob);
+      const scale = Math.min(1, 300 / bitmap.width, 320 / bitmap.height);
+      const name = `anh${images.length + 1}.${blob.type.split('/')[1].replace(/[^a-z0-9]/g, '')}`;
+      images.push({ name, type: blob.type, base64: toBase64(new Uint8Array(await blob.arrayBuffer())) });
+      const clean = document.createElement('img');
+      clean.setAttribute('src', name);
+      clean.setAttribute('width', String(Math.round(bitmap.width * scale)));
+      clean.setAttribute('height', String(Math.round(bitmap.height * scale)));
+      bitmap.close();
+      img.replaceWith(clean);
+    } catch {
+      img.replaceWith(document.createTextNode('[Không tải được ảnh]'));
+    }
+  }
+}
+
+/** Gói trang và ảnh vào một tệp duy nhất theo chuẩn MHTML mà Word đọc được. */
+export function buildMhtml(html: string, images: WordImage[]): string {
+  const mark = '----=_PhieuIn_Trang';
+  const part = (type: string, name: string, body: string) =>
+    `--${mark}\r\nContent-Type: ${type}\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/phieu/${name}\r\n\r\n${body}\r\n\r\n`;
+  return `MIME-Version: 1.0\r\nContent-Type: multipart/related; type="text/html"; boundary="${mark}"\r\n\r\n`
+    + part('text/html; charset="utf-8"', 'phieu.htm', toBase64(new TextEncoder().encode(html)))
+    + images.map((i) => part(i.type, i.name, i.base64)).join('')
+    + `--${mark}--\r\n`;
 }
 
 /** Xuất toàn bộ các trang của phiếu in ra file Word (.doc) giữ nguyên bố cục 1:1. */
-export function exportPrintToWord(opts: {
+export async function exportPrintToWord(opts: {
   sheets: HTMLElement[];
   title: string;
   paper: PrintPaper;
@@ -144,11 +191,14 @@ export function exportPrintToWord(opts: {
   const pageW = orientation === 'portrait' ? baseMm.w : baseMm.h;
   const pageH = orientation === 'portrait' ? baseMm.h : baseMm.w;
 
-  const pageHtmlList = sheets.map((sheet) => {
+  const images: WordImage[] = [];
+  const pageHtmlList: string[] = [];
+  for (const sheet of sheets) {
     const clone = sheet.cloneNode(true) as HTMLElement;
     convertFlexForWord(clone);
-    return clone.innerHTML;
-  });
+    await embedImages(clone, images);
+    pageHtmlList.push(clone.innerHTML);
+  }
 
   const joinedBody = pageHtmlList.join(
     '<br clear="all" style="mso-special-character:line-break;page-break-before:always" />',
@@ -200,11 +250,8 @@ export function exportPrintToWord(opts: {
 </body>
 </html>`;
 
-  const blob = new Blob(['\uFEFF' + docHtml], { type: 'application/msword;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${slugify(title)}.doc`;
-  a.click();
+  const body = images.length ? buildMhtml(docHtml, images) : `\uFEFF${docHtml}`;
+  saveBlob(new Blob([body], { type: 'application/msword;charset=utf-8' }), `${slugify(title)}.doc`);
 }
 
 /** Kiểm tra xem phiếu in có chứa bảng dữ liệu để xuất Excel không. */
@@ -212,126 +259,71 @@ export function hasTabularDataInSheets(sheets: HTMLElement[]): boolean {
   return sheets.some((s) => s.querySelector('table.sw-slip-table') !== null);
 }
 
-/** Xuất dữ liệu bảng của phiếu in ra file Excel (.xls) chuẩn UTF-8. */
-export function exportPrintToExcel(opts: {
-  sheets: HTMLElement[];
-  title: string;
-  explicitTable?: ExplicitExcelTable;
-}) {
-  const { sheets, title, explicitTable } = opts;
+/** Số hiển thị kiểu Việt Nam ("1.234.000đ") trả về số; mã, ngày, số điện thoại giữ nguyên chữ. */
+export function parseCell(text: string, header = ''): string | number {
+  const s = text.replace(/\s+/g, ' ').trim();
+  const bare = s.replace(/\s*(đ|₫|VNĐ)$/i, '');
+  if (/^-?(0|[1-9]\d{0,8})$/.test(bare)) return Number(bare);
+  // Cột số lượng có thể là số lẻ viết bằng dấu chấm, không được hiểu "1.125" thành 1125.
+  if (!/^(sl|số lượng|tồn)/i.test(header.trim()) && /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(bare)) return Number(bare.replace(/\./g, ''));
+  return s;
+}
 
-  let bodyHtml = '';
-
-  if (explicitTable) {
-    const moneySet = new Set(explicitTable.moneyCols || []);
-    const sumSet = new Set(explicitTable.sumCols || []);
-    const firstSum = sumSet.size > 0 ? Math.min(...Array.from(sumSet)) : explicitTable.headers.length;
-    const totals: Record<number, number> = {};
-    sumSet.forEach((c) => {
-      totals[c] = explicitTable.rows.reduce((s, r) => s + Number(r[c] || 0), 0);
-    });
-
-    const totalRowHtml =
-      sumSet.size > 0 && explicitTable.rows.length > 0
-        ? `<tr style="font-weight:bold;background:#f3f4f6;">
-            <td colspan="${firstSum}" style="text-align:right;border:1px solid #000;padding:4px 6px;">TỔNG CỘNG</td>
-            ${explicitTable.headers
-              .slice(firstSum)
-              .map((_, k) => {
-                const ci = firstSum + k;
-                return sumSet.has(ci)
-                  ? `<td style="text-align:right;border:1px solid #000;padding:4px 6px;mso-number-format:'\\#\\,\\#\\#0';">${Math.round(totals[ci])}</td>`
-                  : '<td style="border:1px solid #000;padding:4px 6px;"></td>';
-              })
-              .join('')}
-          </tr>`
-        : '';
-
-    bodyHtml = `
-      <div style="font-weight:bold;font-size:13pt;">PHÒNG KHÁM CẦN THƠ — JTUONGTECH</div>
-      <h2 style="font-size:15pt;margin:6px 0;">${escHtml(explicitTable.heading || title)}</h2>
-      ${explicitTable.subtitle ? `<p style="margin:4px 0 10px;">${escHtml(explicitTable.subtitle)}</p>` : ''}
-      <table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse;">
-        <thead>
-          <tr style="background:#e5e7eb;font-weight:bold;">
-            ${explicitTable.headers.map((h) => `<th style="border:1px solid #000;padding:5px 7px;">${escHtml(h)}</th>`).join('')}
-          </tr>
-        </thead>
-        <tbody>
-          ${explicitTable.rows
-            .map(
-              (row) =>
-                `<tr>${row
-                  .map((cell, ci) =>
-                    moneySet.has(ci)
-                      ? `<td style="text-align:right;border:1px solid #000;padding:4px 6px;mso-number-format:'\\#\\,\\#\\#0';">${Math.round(Number(cell || 0))}</td>`
-                      : `<td style="border:1px solid #000;padding:4px 6px;${ci === 0 ? 'text-align:center;' : ''}">${escHtml(cell)}</td>`,
-                  )
-                  .join('')}</tr>`,
-            )
-            .join('')}
-          ${totalRowHtml}
-        </tbody>
-      </table>`;
-  } else {
-    // Trích xuất tự động tiêu đề + gộp các bảng .sw-slip-table qua nhiều trang
-    const firstSheet = sheets[0];
-    const headingText = firstSheet?.querySelector('h1, h2, h3')?.textContent?.trim() || title;
-
-    const mergedGroups: { sig: string; headHtml: string; rowHtmls: string[] }[] = [];
-    sheets.forEach((sheet) => {
-      sheet.querySelectorAll<HTMLTableElement>('table.sw-slip-table').forEach((tbl) => {
-        const thead = tbl.querySelector('thead');
-        const sig = (thead?.textContent || '').replace(/\s+/g, ' ').trim();
-        const headHtml = thead ? thead.innerHTML : '';
-        const trs = Array.from(tbl.querySelectorAll('tbody tr')).map((tr) => {
-          const cloneTr = tr.cloneNode(true) as HTMLElement;
-          cloneTr.querySelectorAll<HTMLElement>('td, th').forEach((c) => {
-            c.style.border = '1px solid #000000';
-            c.style.padding = '4px 6px';
-          });
-          return cloneTr.outerHTML;
-        });
-        const last = mergedGroups[mergedGroups.length - 1];
-        if (last && sig && last.sig === sig) {
-          last.rowHtmls.push(...trs);
-        } else {
-          mergedGroups.push({ sig, headHtml, rowHtmls: trs });
+/** Đọc một bảng trên phiếu, trải ô gộp để các cột không bị lệch trong Excel. */
+function readTable(tbl: HTMLTableElement): XlsxTable {
+  const grid = (trs: HTMLTableRowElement[]) => {
+    const out: string[][] = trs.map(() => []);
+    trs.forEach((tr, r) => {
+      let c = 0;
+      Array.from(tr.cells).forEach((cell) => {
+        while (out[r][c] !== undefined) c += 1;
+        for (let dr = 0; dr < cell.rowSpan && r + dr < trs.length; dr += 1) {
+          for (let dc = 0; dc < cell.colSpan; dc += 1) out[r + dr][c + dc] = dr === 0 && dc === 0 ? (cell.textContent || '').trim() : '';
         }
+        c += cell.colSpan;
       });
     });
+    return out;
+  };
+  const headRows = Array.from(tbl.tHead?.rows || []);
+  const head = grid(headRows);
+  // Tiêu đề nhiều tầng: ghép tầng trên với tầng dưới của cùng cột.
+  const headers = head.length ? Array.from({ length: Math.max(...head.map((h) => h.length)) }, (_, c) => head.map((h) => h[c]).filter(Boolean).join(' - ')) : [];
+  const body = grid(Array.from(tbl.rows).filter((tr) => !headRows.includes(tr)));
+  return { headers, rows: body.map((row) => Array.from(row, (v, c) => parseCell(v || '', headers[c]))) };
+}
 
-    bodyHtml = `
-      <div style="font-weight:bold;font-size:13pt;">PHÒNG KHÁM CẦN THƠ — JTUONGTECH</div>
-      <h2 style="font-size:15pt;margin:6px 0 10px;">${escHtml(headingText)}</h2>
-      ${mergedGroups
-        .map(
-          (g) => `
-        <table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse;margin-bottom:14px;">
-          ${g.headHtml ? `<thead style="background:#e5e7eb;font-weight:bold;">${g.headHtml}</thead>` : ''}
-          <tbody>${g.rowHtmls.join('')}</tbody>
-        </table>`,
-        )
-        .join('')}`;
-  }
-
-  const xlsHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:x="urn:schemas-microsoft-com:office:excel"
-      xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-  <meta charset="utf-8" />
-  <style>
-    body, table { font-family: 'Times New Roman', Times, serif; font-size: 11.5pt; color: #000000; }
-    th { background: #e5e7eb; font-weight: bold; border: 1px solid #000000; padding: 5px 7px; }
-    td { border: 1px solid #000000; padding: 4px 6px; }
-  </style>
-</head>
-<body>${bodyHtml}</body>
-</html>`;
-
-  const blob = new Blob(['\uFEFF' + xlsHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+export function saveBlob(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${slugify(title)}.xls`;
+  a.download = filename;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+/** Xuất một bảng số liệu ra .xlsx; cột tiền là số, có dòng tổng nếu yêu cầu. */
+export function exportTableToExcel(table: ExplicitExcelTable & { title: string }) {
+  const numeric = new Set([...(table.moneyCols || []), ...(table.sumCols || [])]);
+  const sums = new Set(table.sumCols || []);
+  const firstSum = sums.size ? Math.min(...sums) : 0;
+  const rows = table.rows.map((row) => row.map((v, c) => (numeric.has(c) ? Math.round(Number(v || 0)) : v)));
+  const totals = sums.size && rows.length
+    ? table.headers.map((_, c) => (sums.has(c) ? rows.reduce((s, r) => s + Number(r[c] || 0), 0) : c === Math.max(0, firstSum - 1) ? 'TỔNG CỘNG' : ''))
+    : undefined;
+  saveBlob(buildXlsx({ facility: getPrintFacility(), heading: table.heading || table.title, subtitle: table.subtitle, tables: [{ headers: table.headers, rows, totals }] }), `${slugify(table.title)}.xlsx`);
+}
+
+/** Xuất dữ liệu bảng của phiếu in ra Excel. */
+export function exportPrintToExcel(opts: { sheets: HTMLElement[]; title: string; explicitTable?: ExplicitExcelTable }) {
+  const { sheets, title, explicitTable } = opts;
+  if (explicitTable) { exportTableToExcel({ ...explicitTable, title }); return; }
+  const tables: XlsxTable[] = [];
+  sheets.forEach((sheet) => sheet.querySelectorAll<HTMLTableElement>('table.sw-slip-table').forEach((tbl) => {
+    const t = readTable(tbl);
+    const last = tables[tables.length - 1];
+    // Bảng bị ngắt sang trang sau có cùng tiêu đề thì nối lại thành một.
+    if (last && t.headers.length && last.headers.join('|') === t.headers.join('|')) last.rows.push(...t.rows);
+    else tables.push(t);
+  }));
+  saveBlob(buildXlsx({ facility: getPrintFacility(), heading: sheets[0]?.querySelector('h1, h2, h3')?.textContent?.trim() || title, tables }), `${slugify(title)}.xlsx`);
 }

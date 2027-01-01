@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BarChart3, FileSpreadsheet, Printer, Table2 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { REVENUE_REPORT_META, type RevenueReportType } from './ReportPrintModal';
+import { exportTableToExcel } from '../lib/printExport';
 import { SwingPrintDialog } from './SwingPrintDialog';
 import { SwingPager } from './SwingPager';
 import { buildReportPages, buildReportTable } from './reportPrintPages';
@@ -214,30 +215,12 @@ export const RevenueChartModal: React.FC<{
   const exportExcel = () => {
     if (!data) return;
     const { headers, body, moneyCols } = buildTableModel(data.rows);
-    const esc = (v: any) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const html = `
-      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
-      <head><meta charset="utf-8" /></head>
-      <body>
-        <h3>PHÒNG KHÁM CẦN THƠ — JTUONGTECH</h3>
-        <h2>${esc(meta.title)}</h2>
-        <p>Từ ngày ${esc(data.from)} đến ngày ${esc(data.to)} (Tổng số dòng: ${body.length})</p>
-        <table border="1" cellspacing="0" cellpadding="4">
-          <thead>
-            <tr style="background:#e5e7eb;font-weight:bold;">
-              ${headers.map((h) => `<th>${esc(h)}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>
-            ${body.map((row) => `<tr>${row.map((cell, ci) => `<td style="${moneyCols.includes(ci) ? 'text-align:right;' : ''}">${moneyCols.includes(ci) ? fmtNum(Number(cell)) : esc(cell)}</td>`).join('')}</tr>`).join('')}
-          </tbody>
-        </table>
-      </body></html>`;
-    const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${reportType.toLowerCase()}_${data.from}_${data.to}.xls`;
-    a.click();
+    exportTableToExcel({
+      title: `${reportType.toLowerCase()}_${data.from}_${data.to}`,
+      heading: meta.title,
+      subtitle: `Từ ngày ${data.from} đến ngày ${data.to} (Tổng số dòng: ${body.length})`,
+      headers, rows: body, moneyCols,
+    });
   };
 
   // Step 3: Multi-page Print view if requested from Tab 2
@@ -338,7 +321,7 @@ export const RevenueChartModal: React.FC<{
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               <button type="button" className="sw-btn" onClick={exportExcel}>
-                <FileSpreadsheet size={13} /> Xuất Excel (.xls)
+                <FileSpreadsheet size={13} /> Xuất Excel (.xlsx)
               </button>
               <button type="button" className="sw-btn sw-btn-primary" onClick={() => setShowPrint(true)}>
                 <Printer size={13} /> In Phiếu

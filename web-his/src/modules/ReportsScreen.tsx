@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BarChart3, Download, Printer, RefreshCw, Search } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, fetchAllPages } from '../lib/api';
+import { exportTableToExcel } from '../lib/printExport';
 import { SwingPager } from '../components/SwingPager';
 import { ReportPrintModal, REVENUE_REPORT_META, type RevenueReportType } from '../components/ReportPrintModal';
 import { RevenueChartModal } from '../components/RevenueChartModal';
@@ -11,8 +12,10 @@ const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 const fmt = (n?: number) => `${Math.round(n || 0).toLocaleString('vi-VN')}đ`;
 
-export const ReportsScreen: React.FC = () => {
-  const [tab, setTab] = useState<RTab>('OVERVIEW');
+export const ReportsScreen: React.FC<{ roleCode: string }> = ({ roleCode }) => {
+  // Dược sĩ chỉ có quyền báo cáo kho, không có báo cáo doanh thu.
+  const [tab, setTab] = useState<RTab>(roleCode === 'PHARMACIST' ? 'INV' : 'OVERVIEW');
+  const [error, setError] = useState('');
   const [from, setFrom] = useState(daysAgo(29));
   const [to, setTo] = useState(today());
   const [ov, setOv] = useState<{ kpi: Record<string, number>; byMethod: { method: string; collected: number; refunded: number; net: number; txCount: number }[]; byDay: { date: string; netAmount: number; txCount: number }[] } | null>(null);
@@ -52,38 +55,48 @@ export const ReportsScreen: React.FC = () => {
 
   const load = useCallback(() => {
     const q = `from=${from}&to=${to}`;
-    if (tab === 'OVERVIEW') apiRequest<typeof ov>(`/api/his/reports/overview?${q}`).then(setOv).catch(() => {});
-    if (tab === 'DEPT') apiRequest<typeof depts>(`/api/his/reports/revenue-by-department?${q}`).then(setDepts).catch(() => {});
+    setError('');
+    const fail = (e: unknown) => setError((e as Error).message);
+    if (tab === 'OVERVIEW') apiRequest<typeof ov>(`/api/his/reports/overview?${q}`).then(setOv).catch(fail);
+    if (tab === 'DEPT') apiRequest<typeof depts>(`/api/his/reports/revenue-by-department?${q}`).then(setDepts).catch(fail);
     if (tab === 'INV') {
       const iq = new URLSearchParams({ from, to, keyword: invKw, page: String(invPage), pageSize: String(invSize) });
       apiRequest<{ items: typeof inv; total: number }>(`/api/his/reports/inventory-summary?${iq.toString()}`)
         .then((r) => { setInv(r.items || []); setInvTotal(r.total || 0); })
-        .catch(() => {});
+        .catch(fail);
     }
   }, [tab, from, to, invKw, invPage, invSize]);
 
   useEffect(() => { load(); }, [load]);
 
-  const exportCsv = () => {
-    let csv = '\uFEFF';
-    if (tab === 'OVERVIEW' && ov) {
-      csv += 'Ngay,SoGD,DoanhThuRong\n';
-      ov.byDay.forEach((d) => { csv += `${d.date},${d.txCount},${d.netAmount}\n`; });
-    } else if (tab === 'DEPT') {
-      csv += 'Khoa,LuotKham,TongChiPhi,DaThanhToan\n';
-      depts.forEach((d) => { csv += `"${d.tenKhoa}",${d.visitCount},${d.totalBilled},${d.totalPaid}\n`; });
-    } else {
-      csv += 'Ma,Ten,DonVi,Nhap,Xuat,Ton,GiaTri\n';
-      inv.forEach((r) => { csv += `"${r.maItem}","${r.tenItem}","${r.donVi}",${r.qtyIn},${r.qtyOut},${r.currentStock},${r.stockValue}\n`; });
+  const exportExcel = async () => {
+    const subtitle = `Từ ngày ${from} đến ngày ${to}`;
+    try {
+      if (tab === 'OVERVIEW') {
+        exportTableToExcel({
+          title: 'Doanh thu theo ngày', subtitle, headers: ['Ngày', 'Số giao dịch', 'Doanh thu ròng'],
+          rows: (ov?.byDay || []).map((d) => [d.date, d.txCount, d.netAmount]), moneyCols: [2], sumCols: [1, 2],
+        });
+      } else if (tab === 'DEPT') {
+        exportTableToExcel({
+          title: 'Doanh thu theo khoa', subtitle, headers: ['Khoa', 'Lượt khám', 'Tổng chi phí', 'Đã thanh toán'],
+          rows: depts.map((d) => [d.tenKhoa, d.visitCount, d.totalBilled, d.totalPaid]), moneyCols: [2, 3], sumCols: [1, 2, 3],
+        });
+      } else {
+        const all = await fetchAllPages<(typeof inv)[number]>('/api/his/reports/inventory-summary', { from, to, keyword: invKw });
+        exportTableToExcel({
+          title: 'Xuất nhập tồn', subtitle, headers: ['Mã', 'Tên', 'Đơn vị', 'Nhập', 'Xuất', 'Tồn', 'Giá trị tồn'],
+          rows: all.map((r) => [r.maItem, r.tenItem, r.donVi, r.qtyIn, r.qtyOut, r.currentStock, r.stockValue]), moneyCols: [6], sumCols: [6],
+        });
+      }
+    } catch (e) {
+      window.alert(`Không xuất được Excel: ${(e as Error).message}`);
     }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-    a.download = `bao-cao-${tab.toLowerCase()}.csv`;
-    a.click();
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      {error && <div className="sw-notice err">{error}</div>}
       <div className="sw-ribbon">
         <div className="sw-ribbon-dropdown" ref={chartMenuRef}>
           <button type="button" className="sw-ribbon-btn" onClick={() => { setPrintMenuOpen(false); setChartMenuOpen((v) => !v); }}>
@@ -133,7 +146,7 @@ export const ReportsScreen: React.FC = () => {
         </div>
         <div className="sw-ribbon-sep" />
         <button type="button" className="sw-ribbon-btn" onClick={load}><RefreshCw size={20} color="#2563eb" /><span>Xem Báo Cáo</span></button>
-        <button type="button" className="sw-ribbon-btn" onClick={exportCsv}><Download size={20} color="#15803d" /><span>Xuất CSV</span></button>
+        <button type="button" className="sw-ribbon-btn" onClick={exportExcel}><Download size={20} color="#15803d" /><span>Xuất Excel</span></button>
         <div className="sw-ribbon-sep" />
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span>Từ ngày:</span><input type="date" className="sw-input" value={from} onChange={(e) => setFrom(e.target.value)} />

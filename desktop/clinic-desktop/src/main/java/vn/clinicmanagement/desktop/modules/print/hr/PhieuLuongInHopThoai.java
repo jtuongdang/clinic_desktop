@@ -29,6 +29,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
     private final JPanel pnlInNhanSuPhieuLuongInGiay;
     private final String tenTacVuIn;
     private String tenTepPdf = "PhieuLuong.pdf";
+    private Runnable xuatExcel;
 
     private PhieuLuongInHopThoai(Window owner, PayrollRow row, String periodName, int attDays, BigDecimal attHours) {
         this(owner,
@@ -49,6 +50,11 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 "In " + TEN_BANG_LUONG,
                 1080, 760);
         this.tenTepPdf = "BangTongHopLuong_" + periodName + ".pdf";
+        this.xuatExcel = () -> PhieuInUi.exportRowsAsExcel(this,
+                List.of("STT", "Mã NV", "Họ và tên", "Chức vụ", "Lương CB", "Hệ số", "Lương công", "Phụ cấp", "Thù lao", "Khấu trừ", "Thực lĩnh"),
+                java.util.stream.IntStream.range(0, rows.size()).mapToObj(i -> { var r = rows.get(i); return new Object[]{i + 1, r.maNhanVien(), r.hoTen(),
+                        r.tenChucVu(), r.luongCoBan(), r.heSo(), r.luongTheoCong(), r.phuCap(), r.hoaHongKham(), r.khoanTru(), r.luongThucLanh()}; }).toList(),
+                "Bảng tổng hợp thanh toán lương", periodName, tenTepPdf);
         initPaper(buildPeriodSummarySheet(periodName, rows));
     }
 
@@ -60,6 +66,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
                 "In Bảng",
                 1120, 760);
         this.tenTepPdf = title + ".pdf";
+        this.xuatExcel = () -> PhieuInUi.exportTableAsExcel(this, tblInNhanSuPhieuLuongInNguonBang, title, subtitle, title);
         initPaper(buildGenericTableSheet(title, subtitle, tblInNhanSuPhieuLuongInNguonBang));
     }
 
@@ -91,6 +98,7 @@ public final class PhieuLuongInHopThoai extends JDialog {
                         1,
                         tenTacVuIn,
                         pdfName);
+        khung.setExcelExport(xuatExcel);
         setContentPane(khung);
     }
 

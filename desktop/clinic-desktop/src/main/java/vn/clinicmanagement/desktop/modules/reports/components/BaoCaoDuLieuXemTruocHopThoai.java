@@ -62,7 +62,7 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
         btnBaoCaoDuLieuXemDuLieu.setFont(UngDungPhongChu.NHO_DAM);
         btnBaoCaoDuLieuXemDuLieu.addActionListener(e -> loadBaoCaoXemTruocDuLieu());
 
-        JButton btnBaoCaoDuLieuXuatExcelCSV = new JButton("Xuất Excel / CSV");
+        JButton btnBaoCaoDuLieuXuatExcelCSV = new JButton("Xuất CSV");
         btnBaoCaoDuLieuXuatExcelCSV.setFont(UngDungPhongChu.NHO_DAM);
         btnBaoCaoDuLieuXuatExcelCSV.setForeground(new Color(20, 120, 55));
         btnBaoCaoDuLieuXuatExcelCSV.addActionListener(e -> issueBaoCaoXemTruocCsv());
@@ -73,6 +73,12 @@ public class BaoCaoDuLieuXemTruocHopThoai extends JDialog {
         pnlBaoCaoDuLieuTren.add(new JLabel("Đến ngày:"));
         pnlBaoCaoDuLieuTren.add(txtBaoCaoDuLieuDen);
         pnlBaoCaoDuLieuTren.add(btnBaoCaoDuLieuXemDuLieu);
+        JButton btnBaoCaoDuLieuXuatExcel = new JButton("Xuất Excel");
+        btnBaoCaoDuLieuXuatExcel.setFont(UngDungPhongChu.NHO_DAM);
+        btnBaoCaoDuLieuXuatExcel.setForeground(new Color(20, 120, 55));
+        btnBaoCaoDuLieuXuatExcel.addActionListener(e -> vn.clinicmanagement.desktop.core.print.PhieuInUi.exportTableAsExcel(this, tblBaoCaoDuLieu,
+                baoCaoThanhVien.ten(), "Từ ngày " + txtBaoCaoDuLieuTu.getText().trim() + " đến ngày " + txtBaoCaoDuLieuDen.getText().trim(), baoCaoThanhVien.ten()));
+        pnlBaoCaoDuLieuTren.add(btnBaoCaoDuLieuXuatExcel);
         pnlBaoCaoDuLieuTren.add(btnBaoCaoDuLieuXuatExcelCSV);
         add(pnlBaoCaoDuLieuTren, BorderLayout.NORTH);
 
