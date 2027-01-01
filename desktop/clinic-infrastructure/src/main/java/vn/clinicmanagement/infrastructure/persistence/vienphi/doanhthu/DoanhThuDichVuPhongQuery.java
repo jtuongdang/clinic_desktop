@@ -17,6 +17,9 @@ import java.util.*;
 
 /** Truy vấn báo cáo loại hình dịch vụ, phòng khám, dịch vụ 019 và tổng hợp phòng khám. */
 final class DoanhThuDichVuPhongQuery {
+    // Đăng ký khám ghi 'DICH_VU_KHAM'; 'KHAM_BENH' là mã nhóm của bộ lọc báo cáo. Cả hai là phí khám.
+    private static final String MA_PHI_KHAM = "('KHAM_BENH', 'DICH_VU_KHAM')";
+
     private final JdbcConnectionProvider nguonKetNoiThanhVien;
 
     DoanhThuDichVuPhongQuery(JdbcConnectionProvider connections) {
@@ -49,7 +52,9 @@ final class DoanhThuDichVuPhongQuery {
                 .append("LEFT JOIN dbo.PhongKham r ON r.id = l.maPhongKham ")
                 .append("WHERE ct.isDeleted = 0 AND l.maCoSo = ? AND l.thoiGianTiepNhan >= ? AND l.thoiGianTiepNhan <= ? ");
         if (roomId != null) sql.append("AND l.maPhongKham = ? ");
-        if (groupType != null) sql.append("AND ct.loaiDoiTuong = ? ");
+        boolean locPhiKham = "KHAM_BENH".equals(groupType);
+        if (locPhiKham) sql.append("AND ct.loaiDoiTuong IN ").append(MA_PHI_KHAM).append(' ');
+        else if (groupType != null) sql.append("AND ct.loaiDoiTuong = ? ");
         if (serviceName != null) sql.append("AND ct.moTa = ? ");
         sql.append("ORDER BY ").append(groupByDate ? "l.thoiGianTiepNhan DESC, " : "")
                 .append(groupByRoom ? "tenPhong, " : "")
@@ -63,7 +68,7 @@ final class DoanhThuDichVuPhongQuery {
             lenhTruyVan.setTimestamp(idx++, Timestamp.valueOf(from));
             lenhTruyVan.setTimestamp(idx++, Timestamp.valueOf(to));
             if (roomId != null) lenhTruyVan.setInt(idx++, roomId);
-            if (groupType != null) lenhTruyVan.setString(idx++, groupType);
+            if (groupType != null && !locPhiKham) lenhTruyVan.setString(idx++, groupType);
             if (serviceName != null) lenhTruyVan.setString(idx++, serviceName);
             try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
                 while (ketQuaTruyVan.next()) {
@@ -196,7 +201,7 @@ final class DoanhThuDichVuPhongQuery {
     List<String> getGiaTriLocBaoCaoDichVu019(int facilityId, String filterKey) {
         String sql = switch (filterKey) {
             case "ORDER_ROOM", "EXEC_ROOM" -> "SELECT DISTINCT p.tenPhong FROM dbo.PhongKham p JOIN dbo.Khoa k ON k.id=p.maKhoa AND k.isDeleted=0 WHERE p.isDeleted=0 AND k.maCoSo=? ORDER BY p.tenPhong";
-            case "SVC_GROUP" -> "SELECT DISTINCT loaiDoiTuong FROM dbo.ChiTietHoaDon WHERE isDeleted = 0 AND loaiDoiTuong IS NOT NULL ORDER BY loaiDoiTuong";
+            case "SVC_GROUP" -> "SELECT DISTINCT " + nhomPhi("loaiDoiTuong") + " FROM dbo.ChiTietHoaDon WHERE isDeleted = 0 AND loaiDoiTuong IS NOT NULL ORDER BY 1";
             case "SERVICE" -> "SELECT DISTINCT TOP 100 moTa FROM dbo.ChiTietHoaDon WHERE isDeleted = 0 AND loaiDoiTuong <> 'DON_THUOC' AND moTa IS NOT NULL ORDER BY moTa";
             case "DRUG_SUPPLY" -> "SELECT DISTINCT TOP 100 moTa FROM dbo.ChiTietHoaDon WHERE isDeleted = 0 AND loaiDoiTuong = 'DON_THUOC' AND moTa IS NOT NULL ORDER BY moTa";
             case "ACCT_GROUP", "SVC_SUBJECT" -> "SELECT DISTINCT doiTuongThanhToan FROM dbo.ChiTietHoaDon WHERE isDeleted = 0 AND doiTuongThanhToan IS NOT NULL ORDER BY doiTuongThanhToan";
@@ -229,7 +234,7 @@ final class DoanhThuDichVuPhongQuery {
         };
         String sql = "SELECT CONVERT(VARCHAR(10), " + ngayCot + ", 103) AS ngay, "
                 + "ISNULL(r.tenPhong, N'(Chưa phân phòng)') AS tenPhong, "
-                + "ISNULL(ct.loaiDoiTuong, N'KHAC') AS loaiDichVu, "
+                + "ISNULL(" + nhomPhi("ct.loaiDoiTuong") + ", N'KHAC') AS loaiDichVu, "
                 + "ISNULL(ct.moTa, N'') AS tenDichVu, "
                 + "ISNULL(p.maBenhNhanFormat, N'') AS maBN, "
                 + "p.ho + N' ' + p.ten AS tenBenhNhan, "
@@ -289,14 +294,17 @@ final class DoanhThuDichVuPhongQuery {
                 + "FROM dbo.HoaDon h JOIN dbo.LuotKham l ON l.id = h.maLuotKham AND l.isDeleted = 0 AND l.trangThai <> 'DA_HUY' AND l.maCoSo=h.maCoSo AND l.maBenhNhan=h.maBenhNhan "
                 + "WHERE h.isDeleted = 0 AND h.trangThai <> 'DA_HUY' AND h.maCoSo = ? AND l.thoiGianTiepNhan >= ? AND l.thoiGianTiepNhan <= ?";
         String sqlDongChiTiet = "SELECT "
-                + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'KHAM_BENH' THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
-                + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'DICH_VU_CLS' AND (UPPER(ISNULL(ct.moTa, N'')) LIKE N'%XÉT NGHIỆM%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%XET NGHIEM%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%SINH HÓA%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%HUYẾT HỌC%') THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
-                + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'DICH_VU_CLS' AND NOT (UPPER(ISNULL(ct.moTa, N'')) LIKE N'%XÉT NGHIỆM%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%XET NGHIEM%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%SINH HÓA%' OR UPPER(ISNULL(ct.moTa, N'')) LIKE N'%HUYẾT HỌC%') THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
+                + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong IN " + MA_PHI_KHAM + " THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
+                + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'DICH_VU_CLS' AND dv.loaiDichVu = 'XET_NGHIEM' THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
+                + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'DICH_VU_CLS' AND ISNULL(dv.loaiDichVu, '') <> 'XET_NGHIEM' THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
                 + "ISNULL(SUM(CASE WHEN ct.loaiDoiTuong = 'DON_THUOC' THEN ct.soLuong * ct.donGia ELSE 0 END), 0), "
                 + "ISNULL(SUM(ct.soTienMienGiam), 0) "
                 + "FROM dbo.ChiTietHoaDon ct "
                 + "JOIN dbo.HoaDon h ON h.id = ct.maHoaDon AND h.isDeleted = 0 AND h.trangThai <> 'DA_HUY' "
                 + "JOIN dbo.LuotKham l ON l.id = h.maLuotKham AND l.isDeleted = 0 AND l.trangThai <> 'DA_HUY' AND l.maCoSo=h.maCoSo AND l.maBenhNhan=h.maBenhNhan "
+                // Dòng CLS trỏ tới ChiDinhDichVu.id; loại dịch vụ lấy từ danh mục, không đoán theo tên.
+                + "LEFT JOIN dbo.ChiDinhDichVu cd ON ct.loaiDoiTuong = 'DICH_VU_CLS' AND cd.id = ct.maDoiTuong AND cd.maLuotKham = l.id "
+                + "LEFT JOIN dbo.DanhMucDichVu dv ON dv.id = cd.maDichVu "
                 + "WHERE ct.isDeleted = 0 AND h.maCoSo = ? AND l.thoiGianTiepNhan >= ? AND l.thoiGianTiepNhan <= ?";
 
         int cacLuotKham = 0;
@@ -343,6 +351,10 @@ final class DoanhThuDichVuPhongQuery {
         }
     }
 
+    private static String nhomPhi(String cot) {
+        return "CASE WHEN " + cot + " = 'DICH_VU_KHAM' THEN 'KHAM_BENH' ELSE " + cot + " END";
+    }
+
     private static BigDecimal nz(BigDecimal v) {
         return v == null ? BigDecimal.ZERO : v;
     }
@@ -351,7 +363,7 @@ final class DoanhThuDichVuPhongQuery {
         if (code == null) return "Khác";
         return switch (code.toUpperCase(Locale.ROOT)) {
             case "DICH_VU_CLS" -> "Cận lâm sàng (CLS)";
-            case "KHAM_BENH" -> "Khám bệnh";
+            case "KHAM_BENH", "DICH_VU_KHAM" -> "Khám bệnh";
             case "DON_THUOC" -> "Thuốc / Vật tư";
             default -> code;
         };
