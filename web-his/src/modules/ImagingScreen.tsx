@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ImagePlus, Printer, RefreshCw, Save, Search, Sparkles, Trash2, X, ZoomIn } from 'lucide-react';
-import { apiRequest, getStoredToken, withAuthToken } from '../lib/api';
+import { apiRequest, getStoredToken, isAiImage, withAuthToken } from '../lib/api';
 import type { HisSession } from '../types/auth';
 import { SwingPager } from '../components/SwingPager';
 import { SwingPrintDialog } from '../components/SwingPrintDialog';
@@ -68,6 +68,12 @@ const translateAiZone = (raw?: string) => {
     default: return raw || '—';
   }
 };
+
+/** Dòng mở đầu mọi mô tả do AI soạn, trùng với API. */
+const AI_MARK = '[Hỗ trợ AI X-quang ngực';
+/** Kết luận AI soạn, kể cả khi đã lưu nháp và mở lại. */
+const AI_CONCLUSION = /^\s*AI (gợi ý cần rà soát|chưa ghi nhận)/;
+const AI_CLOSED = new Set(['DA_CO_KET_QUA', 'DA_DUYET_KET_QUA', 'DA_HUY']);
 
 const normVi = (s: string) =>
   (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
@@ -189,7 +195,11 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
       setNotice({ type: 'err', text: 'Vui lòng tải ít nhất 1 ảnh X-quang ngực trước khi phân tích AI.' });
       return;
     }
-    const targetUrl = imageUrl || images[0];
+    const targetUrl = imageUrl || images.find((u) => !isAiImage(u));
+    if (!targetUrl) {
+      setNotice({ type: 'err', text: 'Phiếu chỉ còn ảnh AI. Vui lòng tải phim gốc trước khi phân tích.' });
+      return;
+    }
     const filename = targetUrl.split('/').pop()?.split('?')[0] || '';
     resetAnalysis();
     const request = new AbortController();
@@ -216,15 +226,34 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
     }
   };
 
-  const applyAiDraft = () => {
-    if (!aiResult) return;
-    if (aiResult.draftKetQua) {
-      setKetQua((prev) => (prev.trim() ? `${prev.trim()}\n\n${aiResult.draftKetQua}` : aiResult.draftKetQua!));
+  const applyAiDraft = async () => {
+    if (!aiResult || !selected) return;
+    const orderId = selected.id;
+    const hadAiText = ketQua.includes(AI_MARK);
+    if (aiResult.draftKetQua && !hadAiText) {
+      setKetQua(ketQua.trim() ? `${ketQua.trim()}\n\n${aiResult.draftKetQua}` : aiResult.draftKetQua);
     }
-    if (aiResult.draftKetLuan) {
-      setKetLuan((prev) => (prev.trim() ? prev : aiResult.draftKetLuan!));
+    if (aiResult.draftKetLuan && !ketLuan.trim()) setKetLuan(aiResult.draftKetLuan);
+    const textNote = hadAiText
+      ? 'Mô tả đã có gợi ý AI từ trước nên được giữ nguyên, hãy tự cập nhật nếu lần phân tích này khác.'
+      : 'Đã chèn gợi ý AI vào nháp. Bác sĩ cần rà soát trước khi trả kết quả.';
+    setBusy(true);
+    try {
+      const res = await apiRequest<{ ok: boolean; imageUrls: string[] }>(
+        `/api/his/paraclinical/imaging/${orderId}/ai-attach`,
+        { method: 'POST', body: JSON.stringify({ examId: aiResult.examId }) }
+      );
+      setItems((prev) => prev.map((x) => (x.id === orderId ? { ...x, imageUrls: res.imageUrls } : x)));
+      if (selectionId.current !== orderId) return;
+      setImages(res.imageUrls);
+      setNotice({ type: 'ok', text: `${textNote} Ảnh AI đã được đính kèm.` });
+    } catch (err) {
+      if (selectionId.current === orderId) {
+        setNotice({ type: 'err', text: `${textNote} Chưa đính kèm được ảnh AI: ${(err as Error).message}` });
+      }
+    } finally {
+      setBusy(false);
     }
-    setNotice({ type: 'ok', text: 'Đã chèn gợi ý AI vào nháp mô tả/kết luận. Bác sĩ cần rà soát trước khi trả kết quả.' });
   };
 
   const isXrayOrder = selected ? (normVi(selected.tenDichVu).includes('x-quang') || normVi(selected.tenDichVu).includes('x quang') || normVi(selected.tenDichVu).includes('cxr')) : false;
@@ -288,6 +317,10 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
 
   const save = async (complete: boolean) => {
     if (!selected) return;
+    if (complete && AI_CONCLUSION.test(ketLuan)
+      && !window.confirm('Kết luận vẫn là câu gợi ý của AI. Bác sĩ đã đối chiếu phim gốc và đồng ý trả kết quả này?')) {
+      return;
+    }
     setBusy(true);
     try {
       await apiRequest(`/api/his/paraclinical/imaging/${selected.id}/result`, {
@@ -446,8 +479,9 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {images.map((url, i) => {
                     const src = withAuthToken(url);
+                    const isAi = isAiImage(url);
                     return (
-                      <div key={url + i} style={{ width: 148, border: '1px solid #000', background: '#fff', padding: 4, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div key={url + i} style={{ width: 148, border: isAi ? '1.5px solid #7c3aed' : '1px solid #000', background: isAi ? '#faf5ff' : '#fff', padding: 4, display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <div
                           style={{ height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer', background: '#f8fafc' }}
                           title="Bấm để phóng to"
@@ -456,9 +490,9 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
                           <img src={src} alt={`Ảnh ${i + 1}`} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: 11, fontWeight: 600 }}>Ảnh {i + 1}</span>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: isAi ? '#6d28d9' : undefined }}>{isAi ? 'Ảnh AI' : `Ảnh ${i + 1}`}</span>
                           <div style={{ display: 'flex', gap: 3 }}>
-                            <button type="button" className="sw-btn" style={{ height: 22, padding: '0 4px' }} title="Phân tích AI ảnh này (CXR)" disabled={aiLoading} onClick={() => runAiAnalysis(url)}><Sparkles size={11} color="#7c3aed" /></button>
+                            {!isAi && <button type="button" className="sw-btn" style={{ height: 22, padding: '0 4px' }} title="Phân tích AI ảnh này (CXR)" disabled={aiLoading} onClick={() => runAiAnalysis(url)}><Sparkles size={11} color="#7c3aed" /></button>}
                             <button type="button" className="sw-btn" style={{ height: 22, padding: '0 4px' }} title="Phóng to" onClick={() => setZoomUrl(src)}><ZoomIn size={11} /></button>
                             <button type="button" className="sw-btn" style={{ height: 22, padding: '0 4px' }} title="Xóa ảnh" onClick={() => handleDeleteImage(url)}><Trash2 size={11} color="#b91c1c" /></button>
                           </div>
@@ -494,8 +528,8 @@ export const ImagingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
                     <Sparkles size={12} color="#7c3aed" /> {aiLoading ? 'Đang phân tích...' : 'Phân tích AI'}
                   </button>
                   {aiResult && (
-                    <button type="button" className="sw-btn sw-btn-blue" onClick={applyAiDraft}>
-                      Chèn vào nháp KQ
+                    <button type="button" className="sw-btn sw-btn-blue" disabled={busy || AI_CLOSED.has(selected?.trangThai || '')} title="Chèn gợi ý vào nháp và đính kèm ảnh khoanh vùng" onClick={applyAiDraft}>
+                      Áp dụng gợi ý &amp; ảnh AI
                     </button>
                   )}
                 </div>

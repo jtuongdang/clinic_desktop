@@ -478,10 +478,14 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
         } else {
             var pictures = new ArrayList<JLabel>();
             for (int i = 0; i < paths.size(); i++) {
-                File finalFile = new File(paths.get(i));
+                String rawPath = paths.get(i);
+                boolean isAiImg = AnhKetQuaCdhaHopThoai.laAnhAi(rawPath);
+                File finalFile = AnhKetQuaCdhaHopThoai.resolveFile(rawPath);
                 JPanel thumb = new JPanel(new BorderLayout(0, 2));
-                thumb.setBackground(Color.WHITE);
-                thumb.setBorder(new CompoundBorder(new LineBorder(new Color(170, 185, 205), 1), new EmptyBorder(4, 4, 4, 4)));
+                thumb.setBackground(isAiImg ? new Color(250, 245, 255) : Color.WHITE);
+                thumb.setBorder(new CompoundBorder(
+                        new LineBorder(isAiImg ? new Color(124, 58, 237) : new Color(170, 185, 205), isAiImg ? 2 : 1),
+                        new EmptyBorder(4, 4, 4, 4)));
                 thumb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 thumb.setToolTipText("Nhấp đúp để phóng to ảnh");
 
@@ -490,14 +494,14 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
                 pic.setText("Đang tải…");
                 pictures.add(pic);
 
-                JLabel cap = new JLabel("Ảnh " + (i + 1), SwingConstants.CENTER);
-                cap.setFont(UngDungPhongChu.NHO);
-                cap.setForeground(Color.BLACK);
+                JLabel cap = new JLabel(isAiImg ? "Ảnh AI (Khoanh vùng)" : ("Ảnh " + (i + 1)), SwingConstants.CENTER);
+                cap.setFont(isAiImg ? UngDungPhongChu.NHO_DAM : UngDungPhongChu.NHO);
+                cap.setForeground(isAiImg ? new Color(109, 40, 217) : Color.BLACK);
                 thumb.add(pic, BorderLayout.CENTER);
                 thumb.add(cap, BorderLayout.SOUTH);
                 thumb.addMouseListener(new MouseAdapter() {
                     @Override public void mouseClicked(MouseEvent e) {
-                        if (e.getClickCount() == 2 && finalFile.exists()) {
+                        if (e.getClickCount() == 2 && finalFile != null && finalFile.exists()) {
                             zoomImagePopup(finalFile);
                         }
                     }
@@ -509,12 +513,12 @@ public class KhamBenhChanDoanHinhAnhThe extends JPanel {
             taiAnhThuNho = new SwingWorker<Void, Preview>() {
                 @Override protected Void doInBackground() {
                     for (int i = 0; i < paths.size() && !isCancelled(); i++) {
-                        File file = new File(paths.get(i));
+                        File file = AnhKetQuaCdhaHopThoai.resolveFile(paths.get(i));
                         try {
-                            var icon = readThumbnail(file);
+                            var icon = file != null ? readThumbnail(file) : null;
                             publish(new Preview(i, icon, icon == null ? "Lỗi ảnh" : ""));
                         } catch (java.io.IOException ex) {
-                            publish(new Preview(i, null, file.exists() ? "Lỗi ảnh" : "Thiếu file"));
+                            publish(new Preview(i, null, file != null && file.exists() ? "Lỗi ảnh" : "Thiếu file"));
                         }
                     }
                     return null;

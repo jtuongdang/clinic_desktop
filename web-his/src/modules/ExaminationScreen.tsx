@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BedDouble, CheckCircle2, Lock, Play, Plus, Printer, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
-import { apiRequest, withAuthToken } from '../lib/api';
+import { apiRequest, isAiImage, withAuthToken } from '../lib/api';
 import type { HisSession } from '../types/auth';
 import { ExamPrintTemplates, type ExamPrintDocType } from '../components/ExamPrintTemplates';
 import { InpatientBedModal } from '../components/InpatientBedModal';
@@ -678,17 +678,27 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                                 {imgs.map((url, idx) => {
                                   const src = withAuthToken(url);
+                                  const isAiImg = isAiImage(url);
                                   return (
                                     <div
                                       key={url + idx}
-                                      style={{ width: 132, border: '1px solid #000', padding: 4, cursor: 'pointer', textAlign: 'center' }}
+                                      style={{
+                                        width: 138,
+                                        border: isAiImg ? '1.5px solid #7c3aed' : '1px solid #000',
+                                        background: isAiImg ? '#faf5ff' : '#fff',
+                                        padding: 4,
+                                        cursor: 'pointer',
+                                        textAlign: 'center',
+                                      }}
                                       title="Bấm để phóng to ảnh"
                                       onClick={() => setZoomImgUrl(src)}
                                     >
                                       <div style={{ height: 92, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                                         <img src={src} alt={`Ảnh ${idx + 1}`} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                                       </div>
-                                      <div style={{ fontSize: 11, fontWeight: 600, marginTop: 2 }}>Ảnh {idx + 1}</div>
+                                      <div style={{ fontSize: 11, fontWeight: 700, marginTop: 2, color: isAiImg ? '#6d28d9' : '#0f172a' }}>
+                                        {isAiImg ? 'Ảnh AI (Khoanh vùng)' : `Ảnh ${idx + 1}`}
+                                      </div>
                                     </div>
                                   );
                                 })}

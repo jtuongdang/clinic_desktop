@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import vn.clinicmanagement.application.authorization.model.PhanQuyenNguCanh;
 import vn.clinicmanagement.application.cls.dto.PhieuXetNghiem;
+import vn.clinicmanagement.application.cls.interfaces.IKiemTraPhamViGhiCanLamSang;
 import vn.clinicmanagement.infrastructure.persistence.dichvu.DichVuCauHinhRepository;
 import vn.clinicmanagement.infrastructure.persistence.dichvu.xetnghiem.XetNghiemRepository;
 import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
@@ -51,17 +52,22 @@ public class HisParaclinicalController {
 
     public record SaveImagingResultRequest(String ketQua, String ketLuan, boolean complete) {}
 
+    public record AttachAiImageRequest(String examId) {}
+
     private final XetNghiemRepository labRepo;
     private final RecordDichVuKetQuaHandler resultHandler;
     private final CxrAiClient cxrAiClient;
+    private final IKiemTraPhamViGhiCanLamSang phamViGhi;
 
     public HisParaclinicalController(
             XetNghiemRepository labRepo,
             RecordDichVuKetQuaHandler resultHandler,
-            CxrAiClient cxrAiClient) {
+            CxrAiClient cxrAiClient,
+            IKiemTraPhamViGhiCanLamSang phamViGhi) {
         this.labRepo = labRepo;
         this.resultHandler = resultHandler;
         this.cxrAiClient = cxrAiClient;
+        this.phamViGhi = phamViGhi;
     }
 
     // ==================== 1. LẤY MẪU BỆNH PHẨM (LAY_MAU) ====================
@@ -378,7 +384,7 @@ public class HisParaclinicalController {
     public Map<String, Object> saveImagingResult(
             HttpServletRequest req,
             @PathVariable int orderId,
-            @RequestBody SaveImagingResultRequest body) throws SQLException {
+            @RequestBody SaveImagingResultRequest body) {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         if (body == null) throw new ApiException(400, "INVALID_BODY", "Thiếu nội dung kết quả CĐHA.");
         var result = resultHandler.handle(new RecordDichVuKetQuaCommand(orderId, safe(body.ketQua()),
@@ -389,6 +395,91 @@ public class HisParaclinicalController {
             throw new ApiException(400, error.ma(), error.thongDiep());
         }
         return Map.of("ok", true, "status", result.valueOrThrow().trangThai());
+    }
+
+    @PostMapping("/imaging/{orderId}/ai-attach")
+    public Map<String, Object> attachImagingAiArtifact(
+            HttpServletRequest req,
+            @PathVariable int orderId,
+            @RequestBody AttachAiImageRequest body) throws SQLException, IOException {
+        HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        String examId = body == null || body.examId() == null ? "" : body.examId().trim();
+        if (examId.isEmpty()) {
+            throw new ApiException(400, "MISSING_EXAM_ID", "Thiếu mã phiên phân tích AI (examId).");
+        }
+        if (!phamViGhi.hasQuyenGhiNhanKetQuaDichVu(p.toPhanQuyenNguCanh(), orderId)) {
+            throw new ApiException(403, "AUTH_ACCESS_DENIED", "Không có quyền ghi kết quả cho phiếu CĐHA này.");
+        }
+        List<String> urls = attachAiImage(orderId, p.facilityId(), p.userId(), examId);
+        return Map.of("ok", true, "imageUrls", urls);
+    }
+
+    /** Đính kèm ảnh khoanh vùng của một phiên AI, thay cho ảnh AI cũ của phiếu. */
+    private static List<String> attachAiImage(int orderId, int facilityId, int userId, String examId)
+            throws SQLException, IOException {
+        String safeExam = examId.replaceAll("[^a-zA-Z0-9_-]", "_");
+        // Không lấy ảnh "raw": ảnh gốc mang nhãn "khoanh vùng" sẽ khiến bác sĩ hiểu nhầm.
+        Path source = null;
+        for (String tag : List.of("composite", "det", "seg")) {
+            source = resolveExistingCdhaFile("order_" + orderId + "_" + safeExam + "_" + tag + ".png", true);
+            if (source != null) break;
+        }
+        if (source == null) {
+            throw new ApiException(404, "AI_IMAGE_NOT_FOUND",
+                    "Không tìm thấy ảnh khoanh vùng của phiên AI này. Vui lòng chạy lại phân tích AI.");
+        }
+        // Tên theo từng phiên để trình duyệt không hiện lại ảnh cũ đã lưu đệm.
+        String destName = "order_" + orderId + "_ai_" + safeExam + ".png";
+
+        List<String> images = new ArrayList<>();
+        try (Connection conn = SqlConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String status;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT ISNULL(cd.danhSachHinhAnhUrl, ''), cd.trangThai FROM dbo.ChiDinhDichVu cd WITH (UPDLOCK) "
+                                + "JOIN dbo.LuotKham lk ON lk.id = cd.maLuotKham "
+                                + "WHERE cd.id = ? AND lk.maCoSo = ? AND cd.isDeleted = 0")) {
+                    ps.setInt(1, orderId);
+                    ps.setInt(2, facilityId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new ApiException(404, "ORDER_NOT_FOUND", "Không tìm thấy phiếu CĐHA #" + orderId);
+                        }
+                        for (String path : parseRawImagePaths(rs.getString(1))) {
+                            if (!isAiImage(path)) images.add(path);
+                        }
+                        status = safe(rs.getString(2));
+                    }
+                }
+                if (Set.of("DA_CO_KET_QUA", "DA_DUYET_KET_QUA", "DA_HUY").contains(status)) {
+                    throw new ApiException(409, "ORDER_CLOSED", "Phiếu CĐHA đã trả kết quả hoặc đã hủy, không thể đính kèm thêm ảnh AI.");
+                }
+                Files.createDirectories(CDHA_UPLOAD_DIR);
+                Files.copy(source, CDHA_UPLOAD_DIR.resolve(destName), StandardCopyOption.REPLACE_EXISTING);
+                images.add("uploads/cdha/" + destName);
+                try (PreparedStatement upd = conn.prepareStatement(
+                        "UPDATE dbo.ChiDinhDichVu SET danhSachHinhAnhUrl = ?, updatedAt = GETDATE(), updatedBy = ? WHERE id = ? AND isDeleted = 0")) {
+                    upd.setString(1, String.join(";", images));
+                    upd.setInt(2, userId);
+                    upd.setInt(3, orderId);
+                    upd.executeUpdate();
+                }
+                conn.commit();
+            } catch (SQLException | IOException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+        return images.stream().map(HisParaclinicalController::toWebImageUrl).toList();
+    }
+
+    /** Ảnh do AI tạo mang tên order_{phiếu}_ai_{phiên}.png; ảnh tải lên luôn có mốc thời gian sau mã phiếu. */
+    private static boolean isAiImage(String path) {
+        String normalized = path.replace('\\', '/');
+        return normalized.contains("/ai/") || normalized.substring(normalized.lastIndexOf('/') + 1).matches("order_\\d+_ai_.*");
     }
 
     private static final Path CDHA_UPLOAD_DIR = Path.of(System.getProperty("user.dir"), "uploads", "cdha");
@@ -431,7 +522,11 @@ public class HisParaclinicalController {
         String requested = (body == null || body.filename() == null) ? "" : body.filename().trim();
         String targetFilename;
         if (requested.isEmpty()) {
-            targetFilename = Path.of(attached.get(0)).getFileName().toString();
+            targetFilename = attached.stream()
+                    .map(path -> Path.of(path).getFileName().toString())
+                    .filter(fn -> !isAiImage(fn))
+                    .findFirst()
+                    .orElseThrow(() -> new ApiException(400, "NO_IMAGE", "Phiếu CĐHA chưa có phim gốc để phân tích AI."));
         } else {
             String candidate = Path.of(requested).getFileName().toString();
             boolean belongs = attached.stream()
@@ -440,11 +535,14 @@ public class HisParaclinicalController {
             if (!belongs) {
                 throw new ApiException(400, "IMAGE_NOT_ATTACHED", "Ảnh yêu cầu không thuộc phiếu CĐHA #" + orderId);
             }
+            if (isAiImage(candidate)) {
+                throw new ApiException(400, "AI_IMAGE_SOURCE", "Đây là ảnh AI đã khoanh vùng. Hãy chọn phim gốc để phân tích.");
+            }
             targetFilename = candidate;
         }
 
-        Path imagePath = CDHA_UPLOAD_DIR.resolve(targetFilename).normalize();
-        if (!imagePath.startsWith(CDHA_UPLOAD_DIR.normalize()) || !Files.exists(imagePath)) {
+        Path imagePath = resolveExistingCdhaFile(targetFilename, false);
+        if (imagePath == null) {
             throw new ApiException(404, "IMAGE_NOT_FOUND", "Không tìm thấy tệp ảnh trên máy chủ.");
         }
         byte[] bytes = Files.readAllBytes(imagePath);
@@ -457,8 +555,8 @@ public class HisParaclinicalController {
         if (filename == null || filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
             throw new ApiException(400, "INVALID_FILENAME", "Tên tệp không hợp lệ.");
         }
-        Path file = CDHA_AI_ARTIFACT_DIR.resolve(filename).normalize();
-        if (!file.startsWith(CDHA_AI_ARTIFACT_DIR.normalize()) || !Files.exists(file)) {
+        Path file = resolveExistingCdhaFile(filename, true);
+        if (file == null) {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(new UrlResource(file.toUri()));
@@ -554,13 +652,32 @@ public class HisParaclinicalController {
         if (filename == null || filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
             throw new ApiException(400, "INVALID_FILENAME", "Tên tệp không hợp lệ.");
         }
-        Path file = CDHA_UPLOAD_DIR.resolve(filename).normalize();
-        if (!file.startsWith(CDHA_UPLOAD_DIR.normalize()) || !Files.exists(file)) {
+        Path file = resolveExistingCdhaFile(filename, false);
+        if (file == null) {
             return ResponseEntity.notFound().build();
         }
         String contentType = Files.probeContentType(file);
         MediaType mt = contentType != null ? MediaType.parseMediaType(contentType) : MediaType.IMAGE_PNG;
         return ResponseEntity.ok().contentType(mt).body(new UrlResource(file.toUri()));
+    }
+
+    private static Path resolveExistingCdhaFile(String filename, boolean aiSubdir) {
+        if (filename == null || filename.isBlank() || filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
+            return null;
+        }
+        String base = System.getProperty("user.dir", ".");
+        List<Path> roots = List.of(
+                Path.of(base, "uploads", "cdha"),
+                Path.of(base, "..", "uploads", "cdha"),
+                Path.of(base, "desktop", "uploads", "cdha"));
+        for (Path root : roots) {
+            Path dir = (aiSubdir ? root.resolve("ai") : root).normalize();
+            Path candidate = dir.resolve(filename).normalize();
+            if (candidate.startsWith(dir) && Files.exists(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private static List<String> parseRawImagePaths(String raw) {
@@ -576,7 +693,11 @@ public class HisParaclinicalController {
         if (storedPath.startsWith("http://") || storedPath.startsWith("https://") || storedPath.startsWith("/api/")) {
             return storedPath;
         }
-        String fn = Path.of(storedPath).getFileName().toString();
+        String normalized = storedPath.replace('\\', '/');
+        String fn = Path.of(normalized).getFileName().toString();
+        if (normalized.contains("/ai/")) {
+            return "/api/his/paraclinical/imaging/ai/artifacts/" + fn;
+        }
         return "/api/his/paraclinical/images/" + fn;
     }
 

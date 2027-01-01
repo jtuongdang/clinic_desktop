@@ -58,8 +58,18 @@ public final class CxrAiDesktopClient {
             BufferedImage compositeImage,
             BufferedImage segImage,
             BufferedImage detImage,
-            String summaryText
-    ) {}
+            String summaryText,
+            String draftConclusion
+    ) {
+        public AnalysisResult(
+                String examId, String sourceFilename, String dimensions, double totalMs,
+                Double ctrValue, boolean ptxDetected, double collapsePercent, int ptxPixels,
+                List<Lesion> lesions, BufferedImage rawImage, BufferedImage compositeImage,
+                BufferedImage segImage, BufferedImage detImage, String summaryText) {
+            this(examId, sourceFilename, dimensions, totalMs, ctrValue, ptxDetected, collapsePercent,
+                    ptxPixels, lesions, rawImage, compositeImage, segImage, detImage, summaryText, "");
+        }
+    }
 
     private static final String DEFAULT_BASE_URL = "http://127.0.0.1:8000";
     private static final Path ARTIFACT_DIR = Path.of(System.getProperty("user.dir"), "uploads", "cdha", "ai");
@@ -145,10 +155,11 @@ public final class CxrAiDesktopClient {
         BufferedImage detImg = fetchAndCacheImage(orderId, examId, "det", asString(artifacts.get("det_url"), ""));
 
         String summary = formatSummary(ptxDetected, ptxPixels, collapsePct, ctrValue, lesions);
+        String conclusion = formatConclusion(ptxDetected, collapsePct, lesions);
         return new AnalysisResult(
                 examId, imageFile.getName(), dimensions, totalMs,
                 ctrValue, ptxDetected, collapsePct, ptxPixels,
-                lesions, rawImg, compImg, segImg, detImg, summary
+                lesions, rawImg, compImg, segImg, detImg, summary, conclusion
         );
     }
 
@@ -203,6 +214,22 @@ public final class CxrAiDesktopClient {
         }
         sb.append("(Lưu ý: Bác sĩ cần đối chiếu phim gốc và lâm sàng trước khi ký trả kết quả.)");
         return sb.toString();
+    }
+
+    private static String formatConclusion(boolean ptxDetected, double collapsePct, List<Lesion> lesions) {
+        List<String> parts = new ArrayList<>();
+        if (ptxDetected) {
+            parts.add(String.format(Locale.US, "nghi tràn khí màng phổi (ước tính xẹp phổi %.1f%%)", collapsePct));
+        }
+        Set<String> classes = new LinkedHashSet<>();
+        for (Lesion l : lesions) {
+            classes.add(l.classNameVi());
+        }
+        parts.addAll(classes);
+        if (parts.isEmpty()) {
+            return "AI chưa ghi nhận bất thường rõ trên phim X-quang ngực — chờ bác sĩ đọc và kết luận.";
+        }
+        return "AI gợi ý cần rà soát: " + String.join(", ", parts) + " — đề nghị bác sĩ đối chiếu phim gốc và lâm sàng.";
     }
 
     private static byte[] buildMultipartBody(String boundary, String fieldName, String filename, String contentType, byte[] data)

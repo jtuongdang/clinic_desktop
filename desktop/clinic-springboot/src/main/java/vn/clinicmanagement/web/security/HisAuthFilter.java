@@ -44,7 +44,9 @@ public class HisAuthFilter extends OncePerRequestFilter {
         String rawToken = null;
         if (auth != null && auth.startsWith("Bearer ")) {
             rawToken = auth.substring(7).trim();
-        } else if ("GET".equalsIgnoreCase(req.getMethod()) && path.startsWith("/api/his/paraclinical/images/")) {
+        } else if ("GET".equalsIgnoreCase(req.getMethod())
+                && (path.startsWith("/api/his/paraclinical/images/")
+                    || path.startsWith("/api/his/paraclinical/imaging/ai/artifacts/"))) {
             String qt = req.getParameter("token");
             if (qt != null && !qt.isBlank()) rawToken = qt.trim();
         }

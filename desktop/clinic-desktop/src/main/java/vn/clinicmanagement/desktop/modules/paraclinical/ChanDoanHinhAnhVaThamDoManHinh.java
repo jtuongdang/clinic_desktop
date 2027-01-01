@@ -336,7 +336,29 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
             var ord = selectedOrder();
             if (ord != null) {
                 vn.clinicmanagement.desktop.modules.paraclinical.support.AnhKetQuaCdhaHopThoai.moTheoChiDinh(
-                        this, ord.id, ord.tenBenhNhanThanhVien + " · " + ord.tenDichVuThanhVien);
+                        this, ord.id, ord.tenBenhNhanThanhVien + " · " + ord.tenDichVuThanhVien,
+                        (aiSummary, aiConclusion) -> {
+                            if (!Objects.equals(maChiDinhDangSua, ord.id) || !txaCanLamSangChanDoanHinhAnhTongHop.isEditable()) {
+                                return false;
+                            }
+                            boolean daChen = false;
+                            String curMoTa = txaCanLamSangChanDoanHinhAnhTongHop.getText().trim();
+                            if (aiSummary != null && !aiSummary.isBlank() && !curMoTa.contains("[Hỗ trợ AI X-quang ngực")) {
+                                curMoTa = curMoTa.isEmpty() ? aiSummary : (curMoTa + "\n\n" + aiSummary);
+                                txaCanLamSangChanDoanHinhAnhTongHop.setText(curMoTa);
+                                daChen = true;
+                            }
+                            String curKetLuan = txtCanLamSangChanDoanHinhAnhKetLuan.getText().trim();
+                            if (curKetLuan.isEmpty() && aiConclusion != null && !aiConclusion.isBlank()) {
+                                curKetLuan = aiConclusion;
+                                txtCanLamSangChanDoanHinhAnhKetLuan.setText(curKetLuan);
+                                daChen = true;
+                            }
+                            cacBanNhap.put(ord.id, new EditorDraft(
+                                    txaCanLamSangChanDoanHinhAnhTongHop.getText(),
+                                    txtCanLamSangChanDoanHinhAnhKetLuan.getText()));
+                            return daChen;
+                        });
             }
         });
         JButton btnCanLamSangChanDoanHinhAnhPhongDen = tool("Phóng To", "EXPAND", false);

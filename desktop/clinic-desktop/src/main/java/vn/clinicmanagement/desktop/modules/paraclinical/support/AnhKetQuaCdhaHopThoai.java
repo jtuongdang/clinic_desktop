@@ -35,6 +35,7 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
     }
 
     private final List<OrderOption> orders;
+    private final java.util.function.BiPredicate<String, String> onApplyAiDraft;
     private final JComboBox<OrderOption> cboOrders = new JComboBox<>();
     private final JPanel pnlGallery = new JPanel(new GridLayout(0, 3, 10, 10));
     private final JLabel lblStatus = new JLabel(" ");
@@ -54,10 +55,18 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
             return;
         }
         Window owner = SwingUtilities.getWindowAncestor(parent);
-        new AnhKetQuaCdhaHopThoai(owner, "Ảnh Kết Quả CĐHA — Lượt khám #" + visitId, list).setVisible(true);
+        new AnhKetQuaCdhaHopThoai(owner, "Ảnh Kết Quả CĐHA — Lượt khám #" + visitId, list, null).setVisible(true);
     }
 
     public static void moTheoChiDinh(Component parent, int orderId, String titleInfo) {
+        moTheoChiDinh(parent, orderId, titleInfo, null);
+    }
+
+    public static void moTheoChiDinh(
+            Component parent,
+            int orderId,
+            String titleInfo,
+            java.util.function.BiPredicate<String, String> onApplyAiDraft) {
         if (orderId <= 0) {
             JOptionPane.showMessageDialog(parent, "Vui lòng chọn chỉ định CĐHA trước.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
@@ -69,12 +78,17 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
         }
         Window owner = SwingUtilities.getWindowAncestor(parent);
         String title = (titleInfo != null && !titleInfo.isBlank()) ? "Ảnh Kết Quả — " + titleInfo : "Ảnh Kết Quả CĐHA #" + orderId;
-        new AnhKetQuaCdhaHopThoai(owner, title, list).setVisible(true);
+        new AnhKetQuaCdhaHopThoai(owner, title, list, onApplyAiDraft).setVisible(true);
     }
 
-    private AnhKetQuaCdhaHopThoai(Window owner, String title, List<OrderOption> orders) {
+    private AnhKetQuaCdhaHopThoai(
+            Window owner,
+            String title,
+            List<OrderOption> orders,
+            java.util.function.BiPredicate<String, String> onApplyAiDraft) {
         super(owner, title, ModalityType.APPLICATION_MODAL);
         this.orders = new ArrayList<>(orders);
+        this.onApplyAiDraft = onApplyAiDraft;
 
         setSize(820, 560);
         setLocationRelativeTo(owner);
@@ -290,8 +304,17 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
             JOptionPane.showMessageDialog(this, "Vui lòng thêm ít nhất 1 ảnh X-quang ngực trước khi phân tích AI.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        int idx = (selectedIndex >= 0 && selectedIndex < currentPaths.size()) ? selectedIndex : 0;
-        String analyzedPath = currentPaths.get(idx);
+        int idx = selectedIndex;
+        if (idx < 0 || idx >= currentPaths.size()) {
+            idx = 0;
+            while (idx < currentPaths.size() - 1 && laAnhAi(currentPaths.get(idx))) idx++;
+        }
+        if (laAnhAi(currentPaths.get(idx))) {
+            JOptionPane.showMessageDialog(this, "Đây là ảnh AI đã khoanh vùng. Hãy chọn hoặc thêm phim gốc để phân tích.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        final int targetIdx = idx;
+        String analyzedPath = currentPaths.get(targetIdx);
         File imageFile = resolveFile(analyzedPath);
         if (imageFile == null || !imageFile.exists()) {
             JOptionPane.showMessageDialog(this, "Không tìm thấy tệp ảnh trên máy để phân tích AI.", "Lỗi", JOptionPane.ERROR_MESSAGE);
@@ -313,7 +336,7 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
             protected void done() {
                 btnAi.setEnabled(true);
                 btnAi.setText(oldText);
-                int currentIndex = selectedIndex >= 0 ? selectedIndex : 0;
+                int currentIndex = selectedIndex >= 0 ? selectedIndex : targetIdx;
                 if (!AnhKetQuaCdhaHopThoai.this.isShowing() || currentOrder() != ord
                         || currentIndex >= currentPaths.size()
                         || !analyzedPath.equals(currentPaths.get(currentIndex))) {
@@ -322,7 +345,7 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
                 lblStatus.setText("Tổng số ảnh đính kèm: " + currentPaths.size() + " (Nhấp đúp vào ảnh để xem phóng to)");
                 try {
                     CxrAiDesktopClient.AnalysisResult res = get();
-                    new CxrAiResultDialog(AnhKetQuaCdhaHopThoai.this, res).setVisible(true);
+                    new CxrAiResultDialog(AnhKetQuaCdhaHopThoai.this, res, () -> applyAiResultToOrder(ord.id(), res)).setVisible(true);
                 } catch (Exception ex) {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
                     JOptionPane.showMessageDialog(AnhKetQuaCdhaHopThoai.this,
@@ -350,13 +373,20 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
     }
 
     private void persistCurrentPaths(int orderId) throws SQLException {
+        persistCurrentPaths(orderId, false);
+    }
+
+    private void persistCurrentPaths(int orderId, boolean onlyWhileOpen) throws SQLException {
         String joined = String.join(";", currentPaths);
         try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
-                     "UPDATE dbo.ChiDinhDichVu SET danhSachHinhAnhUrl = ?, updatedAt = GETDATE() WHERE id = ? AND isDeleted = 0")) {
+                     "UPDATE dbo.ChiDinhDichVu SET danhSachHinhAnhUrl = ?, updatedAt = GETDATE() WHERE id = ? AND isDeleted = 0"
+                             + (onlyWhileOpen ? " AND ISNULL(trangThai, '') NOT IN ('DA_CO_KET_QUA', 'DA_DUYET_KET_QUA', 'DA_HUY')" : ""))) {
             ps.setString(1, joined);
             ps.setInt(2, orderId);
-            ps.executeUpdate();
+            if (ps.executeUpdate() == 0 && onlyWhileOpen) {
+                throw new IllegalStateException("phiếu đã trả kết quả hoặc đã hủy.");
+            }
         }
         // Sync local combobox option cache
         int idx = cboOrders.getSelectedIndex();
@@ -370,12 +400,63 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
         }
     }
 
-    private static File resolveFile(String pathStr) {
+    /** Ảnh do AI tạo mang tên order_{phiếu}_ai_{phiên}.png; ảnh tải lên luôn có mốc thời gian sau mã phiếu. */
+    public static boolean laAnhAi(String path) {
+        if (path == null) return false;
+        String normalized = path.replace('\\', '/');
+        return normalized.contains("/ai/") || normalized.substring(normalized.lastIndexOf('/') + 1).matches("order_\\d+_ai_.*");
+    }
+
+    /** Danh sách ảnh sau khi thay ảnh AI cũ của phiếu bằng ảnh mới. */
+    static List<String> thayAnhAi(List<String> paths, String newAiPath) {
+        List<String> ketQua = new ArrayList<>();
+        for (String path : paths) if (!laAnhAi(path)) ketQua.add(path);
+        ketQua.add(newAiPath);
+        return ketQua;
+    }
+
+    /** @return nội dung báo thành công, hoặc null khi không đính kèm được (đã báo lỗi). */
+    private String applyAiResultToOrder(int orderId, CxrAiDesktopClient.AnalysisResult res) {
+        // Không dùng ảnh gốc thay thế: ảnh gốc mang nhãn "khoanh vùng" sẽ khiến bác sĩ hiểu nhầm.
+        BufferedImage image = res.compositeImage() != null ? res.compositeImage()
+                : res.detImage() != null ? res.detImage() : res.segImage();
+        List<String> cu = new ArrayList<>(currentPaths);
+        try {
+            if (image == null) throw new IllegalStateException("dịch vụ AI không trả về ảnh khoanh vùng, hãy phân tích lại.");
+            Files.createDirectories(UPLOAD_DIR);
+            String destName = "order_" + orderId + "_ai_" + res.examId().replaceAll("[^a-zA-Z0-9_-]", "_") + ".png";
+            ImageIO.write(image, "png", UPLOAD_DIR.resolve(destName).toFile());
+            List<String> moi = thayAnhAi(cu, "uploads/cdha/" + destName);
+            currentPaths.clear();
+            currentPaths.addAll(moi);
+            persistCurrentPaths(orderId, true);
+            selectedIndex = -1;
+            renderGallery();
+        } catch (Exception ex) {
+            currentPaths.clear();
+            currentPaths.addAll(cu);
+            renderGallery();
+            JOptionPane.showMessageDialog(this, "Không thể đính kèm ảnh AI: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return null;
+        }
+        boolean daChen = onApplyAiDraft != null && onApplyAiDraft.test(res.summaryText(), res.draftConclusion());
+        return daChen
+                ? "Đã đính kèm ảnh AI và chèn gợi ý vào nháp kết quả.\nBác sĩ cần rà soát, rồi bấm Lưu / Trả Kết Quả."
+                : "Đã đính kèm ảnh AI vào phiếu CĐHA. Phần mô tả và kết luận không thay đổi.";
+    }
+
+    public static File resolveFile(String pathStr) {
         if (pathStr == null || pathStr.isBlank()) return null;
         File f = new File(pathStr);
         if (f.exists()) return f;
-        File rel = Path.of(System.getProperty("user.dir"), pathStr).toFile();
-        if (rel.exists()) return rel;
+        String base = System.getProperty("user.dir", ".");
+        for (Path candidate : List.of(
+                Path.of(base, pathStr),
+                Path.of(base, "desktop", pathStr),
+                Path.of(base, "..", pathStr))) {
+            File cf = candidate.normalize().toFile();
+            if (cf.exists()) return cf;
+        }
         return f;
     }
 

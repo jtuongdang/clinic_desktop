@@ -9,6 +9,7 @@ import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.image.BufferedImage;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Hộp thoại hiển thị kết quả phân tích AI X-quang ngực (U-Net++ & YOLOv11m) trên Swing desktop.
@@ -23,6 +24,11 @@ public final class CxrAiResultDialog extends JDialog {
     private final JToggleButton btnRaw = new JToggleButton("Ảnh gốc");
 
     public CxrAiResultDialog(Window owner, CxrAiDesktopClient.AnalysisResult result) {
+        this(owner, result, null);
+    }
+
+    /** @param onApplyToOrder trả về nội dung báo thành công, hoặc null khi không áp dụng được và lỗi đã được báo. */
+    public CxrAiResultDialog(Window owner, CxrAiDesktopClient.AnalysisResult result, Supplier<String> onApplyToOrder) {
         super(owner, "Kết quả AI X-quang ngực — " + result.examId(), ModalityType.APPLICATION_MODAL);
         this.result = result;
 
@@ -135,6 +141,20 @@ public final class CxrAiResultDialog extends JDialog {
         btnClose.setFont(UngDungPhongChu.THAN);
         btnClose.addActionListener(e -> dispose());
 
+        if (onApplyToOrder != null) {
+            JButton btnApply = new JButton("Áp dụng kết quả & Đính kèm ảnh AI");
+            btnApply.setFont(UngDungPhongChu.THAN_DAM);
+            btnApply.setBackground(new Color(21, 128, 61));
+            btnApply.setForeground(Color.WHITE);
+            btnApply.setFocusPainted(false);
+            btnApply.addActionListener(e -> {
+                String thongBao = onApplyToOrder.get();
+                if (thongBao == null) return;
+                JOptionPane.showMessageDialog(this, thongBao, "Đã áp dụng kết quả AI", JOptionPane.INFORMATION_MESSAGE);
+                dispose();
+            });
+            footer.add(btnApply);
+        }
         footer.add(btnCopy);
         footer.add(btnClose);
         add(footer, BorderLayout.SOUTH);

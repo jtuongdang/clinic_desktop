@@ -67,3 +67,9 @@ export const authApi = {
     return apiRequest<{ ok: boolean }>('/api/his/auth/logout', { method: 'POST' }).catch(() => ({ ok: true }));
   },
 };
+
+/** Ảnh do AI tạo mang tên order_{phiếu}_ai_{phiên}.png; ảnh tải lên luôn có mốc thời gian sau mã phiếu. */
+export function isAiImage(url: string): boolean {
+  const path = url.split('?')[0];
+  return path.includes('/ai/') || /(^|\/)order_\d+_ai_[^/]*$/.test(path);
+}
