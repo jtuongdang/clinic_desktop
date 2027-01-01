@@ -21,7 +21,7 @@ public final class NhaThuocPhieuRepository {
 
             // 1. PhieuNhapKho
             try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
-                    "SELECT pnk.id, pnk.soPhieu, pnk.ngayNhap, pnk.trangThai, k.id AS khoId, k.tenKho " +
+                    "SELECT pnk.id, pnk.soPhieuNhap, pnk.ngayNhap, pnk.trangThai, k.id AS khoId, k.tenKho " +
                     "FROM PhieuNhapKho pnk " +
                     "JOIN Kho k ON pnk.maKho = k.id " +
                     "WHERE pnk.isDeleted = 0 ORDER BY pnk.id DESC");
@@ -44,7 +44,7 @@ public final class NhaThuocPhieuRepository {
                             trangThaiHienThi,
                             created,
                             ngayChiDinh,
-                            ketQuaTruyVan.getString("soPhieu"),
+                            ketQuaTruyVan.getString("soPhieuNhap"),
                             "",
                             "Nhập bù",
                             "Nội bộ",
@@ -59,9 +59,9 @@ public final class NhaThuocPhieuRepository {
 
             // 2. PhieuXuatKho
             try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
-                    "SELECT pxk.id, pxk.soPhieuXuat, pxk.ngayXuat, pxk.trangThai, pxk.loaiXuat, k.id AS khoId, k.tenKho " +
+                    "SELECT pxk.id, pxk.soPhieuXuat, pxk.ngayXuat, pxk.trangThaiNoiBo AS trangThai, pxk.loaiXuat, k.id AS khoId, k.tenKho " +
                     "FROM PhieuXuatKho pxk " +
-                    "JOIN Kho k ON pxk.maKho = k.id " +
+                    "JOIN Kho k ON pxk.maKhoXuat = k.id " +
                     "WHERE pxk.isDeleted = 0 ORDER BY pxk.id DESC");
                  ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
                 while (ketQuaTruyVan.next()) {
@@ -97,10 +97,12 @@ public final class NhaThuocPhieuRepository {
 
             // 3. DonThuoc
             try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
-                    "SELECT dt.id, dt.maDonThuoc, dt.ngayKe, dt.trangThai, dt.maLuotKham, bn.hoTen " +
+                    "SELECT dt.id, CONCAT('DT-', dt.id) AS maDonThuoc, dt.ngayKe, dt.trangThai, dt.maLuotKham, " +
+                    "LTRIM(RTRIM(CONCAT(bn.ho, N' ', bn.ten))) AS hoTen, k.id AS khoId, ISNULL(k.tenKho, N'Chưa chọn kho') AS tenKho " +
                     "FROM DonThuoc dt " +
                     "JOIN LuotKham lk ON dt.maLuotKham = lk.id " +
                     "JOIN BenhNhan bn ON lk.maBenhNhan = bn.id " +
+                    "LEFT JOIN Kho k ON k.id = dt.maKhoXuat " +
                     "WHERE dt.isDeleted = 0 ORDER BY dt.id DESC");
                  ResultSet ketQuaTruyVan = lenhTruyVan.executeQuery()) {
                 while (ketQuaTruyVan.next()) {
@@ -125,8 +127,8 @@ public final class NhaThuocPhieuRepository {
                             "Đơn ngoại trú",
                             ketQuaTruyVan.getString("hoTen"),
                             "Khoa Khám Bệnh",
-                            "Nhà Thuốc Bệnh Viện",
-                            1,
+                            ketQuaTruyVan.getString("tenKho"),
+                            ketQuaTruyVan.getInt("khoId"),
                             ketQuaTruyVan.getInt("id"),
                             true
                     ));

@@ -127,16 +127,15 @@ public final class HoaDonDieuChinhRepository {
 
     /** Đọc lịch sử thao tác hóa đơn từ bảng dbo.NhatKyHeThong. */
     public static List<Object[]> getLichSuHoaDon(int invoiceId) {
-        String sql = "SELECT TOP 50 createdAt, ISNULL(hanhDong, N''), ISNULL(moTa, N''), ISNULL(ketQua, N'SUCCESS') "
+        // Lượt xem cũng được ghi nhật ký; bỏ qua để không lấn hết các thay đổi.
+        String sql = "SELECT TOP 50 createdAt, ISNULL(hanhDong, N''), COALESCE(NULLIF(chiTiet, N''), maLyDo, N''), ISNULL(ketQua, N'SUCCESS') "
                 + "FROM dbo.NhatKyHeThong "
-                + "WHERE (bangTacDong = 'HoaDon' OR bangTacDong = 'ChiTietHoaDon' OR bangTacDong = 'PhieuThu') "
-                + "  AND (idBanGhi = ? OR moTa LIKE ?) "
+                + "WHERE loaiDoiTuong = 'INVOICE' AND maDoiTuong = ? AND hanhDong <> 'CATALOG_VIEW' "
                 + "ORDER BY createdAt DESC, id DESC";
         List<Object[]> cacDong = new ArrayList<>();
         try (var ketNoi = SqlConnection.getConnection();
              var lenhTruyVan = ketNoi.prepareStatement(sql)) {
-            lenhTruyVan.setInt(1, invoiceId);
-            lenhTruyVan.setString(2, "%" + invoiceId + "%");
+            lenhTruyVan.setString(1, String.valueOf(invoiceId));
             try (var ketQuaTruyVan = lenhTruyVan.executeQuery()) {
                 while (ketQuaTruyVan.next()) {
                     var ts = ketQuaTruyVan.getTimestamp(1);

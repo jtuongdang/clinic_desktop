@@ -544,6 +544,11 @@ public class HisExaminationController {
         return out;
     }
 
+    /** Cột dbo.LuotKham.ghiChuTiepDon chứa tối đa 500 ký tự. */
+    private static String vuaGhiChuTiepDon(String ghiChu) {
+        return ghiChu.length() > 500 ? ghiChu.substring(0, 500) : ghiChu;
+    }
+
     @PostMapping("/visits/{visitId}/transfer-room")
     public Map<String, Object> transferRoom(
             HttpServletRequest req,
@@ -574,11 +579,11 @@ public class HisExaminationController {
                     newDeptName = safe(rs.getString("tenKhoa"));
                 }
             }
-            String appendNote = "[Chuyển phòng → " + newRoomName + (note.isEmpty() ? "" : ": " + note) + "]";
+            String appendNote = vuaGhiChuTiepDon("[Chuyển phòng → " + newRoomName + (note.isEmpty() ? "" : ": " + note) + "]");
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE dbo.LuotKham SET maPhongKham = ?, maKhoa = ?, "
                             + "trangThai = CASE WHEN trangThai = 'DANG_KHAM' THEN 'CHO_KHAM' ELSE trangThai END, "
-                            + "ghiChu = CASE WHEN ghiChu IS NULL OR LTRIM(RTRIM(ghiChu)) = '' THEN ? ELSE ghiChu + N' | ' + ? END, "
+                            + "ghiChuTiepDon = RIGHT(CASE WHEN ISNULL(LTRIM(RTRIM(ghiChuTiepDon)), N'') = N'' THEN ? ELSE ghiChuTiepDon + N' | ' + ? END, 500), "
                             + "updatedAt = GETDATE(), updatedBy = ? "
                             + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0 AND trangThai NOT IN ('HOAN_THANH','DA_HUY')")) {
                 ps.setInt(1, targetRoomId);
@@ -700,11 +705,11 @@ public class HisExaminationController {
         if (reason.isEmpty()) {
             throw new ApiException(400, "REASON_REQUIRED", "Vui lòng nhập lý do hủy tiếp đón.");
         }
-        String appendNote = "[Hủy tiếp đón: " + reason + "]";
+        String appendNote = vuaGhiChuTiepDon("[Hủy tiếp đón: " + reason + "]");
         try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "UPDATE dbo.LuotKham SET trangThai = 'DA_HUY', "
-                             + "ghiChu = CASE WHEN ghiChu IS NULL OR LTRIM(RTRIM(ghiChu)) = '' THEN ? ELSE ghiChu + N' | ' + ? END, "
+                             + "ghiChuTiepDon = RIGHT(CASE WHEN ISNULL(LTRIM(RTRIM(ghiChuTiepDon)), N'') = N'' THEN ? ELSE ghiChuTiepDon + N' | ' + ? END, 500), "
                              + "updatedAt = GETDATE(), updatedBy = ? "
                              + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0 AND trangThai NOT IN ('HOAN_THANH','DA_HUY')")) {
             ps.setString(1, appendNote);

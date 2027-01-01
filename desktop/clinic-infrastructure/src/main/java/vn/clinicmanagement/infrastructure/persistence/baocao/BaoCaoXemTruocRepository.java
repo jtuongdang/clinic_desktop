@@ -70,7 +70,7 @@ public final class BaoCaoXemTruocRepository {
             return "SELECT dt.id AS [Mã Đơn], bn.maBenhNhanFormat AS [Mã BN], bn.ho + ' ' + bn.ten AS [Bệnh Nhân], "
                     + "mh.tenItem AS [Tên Thuốc], ct.soLuongKe AS [SL], ct.duongDung AS [Đường Dùng], dt.trangThai AS [Trạng Thái], dt.ngayKe AS [Ngày Kê] "
                     + "FROM dbo.DonThuoc dt JOIN dbo.ChiTietDonThuoc ct ON dt.id = ct.maDonThuoc AND ct.isDeleted = 0 "
-                    + "JOIN dbo.MatHang mh ON ct.maItem = mh.id "
+                    + "JOIN dbo.Item mh ON ct.maItem = mh.id "
                     + "JOIN dbo.LuotKham lk ON dt.maLuotKham = lk.id "
                     + "JOIN dbo.BenhNhan bn ON lk.maBenhNhan = bn.id "
                     + "WHERE dt.isDeleted = 0 AND dt.ngayKe >= ? AND dt.ngayKe < ? ORDER BY dt.id DESC";

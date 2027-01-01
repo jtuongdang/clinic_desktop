@@ -69,7 +69,7 @@ public final class HeThongGiamSatChiTietRepository {
 
     private static String getTomTatLuotKham(Connection conn, int visitId) throws SQLException {
         StringBuilder sb = new StringBuilder();
-        String sqlLuotKham = "SELECT ISNULL(l.maLuotKham, CAST(l.id AS VARCHAR(20))) AS maLuotKham, "
+        String sqlLuotKham = "SELECT CONCAT('LK-', l.id) AS maLuotKham, "
                 + "l.thoiGianTiepNhan, ISNULL(l.trangThai, N'') AS trangThai, ISNULL(l.loiDanBacSi, N'') AS loiDan, "
                 + "ISNULL(b.maBenhNhanFormat, CAST(b.id AS VARCHAR(20))) AS maBN, "
                 + "ISNULL(b.ho + N' ' + b.ten, N'') AS tenBN, "

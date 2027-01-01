@@ -1009,12 +1009,11 @@ public final class ClinicPortalService {
      * Lấy khung giờ ca trực thực tế [gioBatDau, gioKetThuc] cho từng bác sĩ trong ngày.
      * - Nếu bác sĩ đã được xếp ca trong LichLamViec: chỉ lấy đúng các ca trực của ngày đó (không có ca -> trống).
      * - Nếu bác sĩ chưa có bất kỳ lịch trực tương lai nào trong LichLamViec: dùng giờ hành chính T2-T7 (07:30-11:30, 13:30-17:00).
-     * - Loại trừ bác sĩ đang có đơn nghỉ phép đã duyệt trong bảng NghiPhep (nếu bảng tồn tại).
+     * - Bỏ ca đã được chấm nghỉ phép: trạng thái này nằm ở ChamCong, không nằm ở LichLamViec.
      */
     private Map<Integer, List<LocalTime[]>> loadEffectiveShiftWindows(
             Connection conn, List<Integer> doctorIds, LocalDate date) throws SQLException {
         Map<Integer, List<LocalTime[]>> result = new HashMap<>();
-        Set<Integer> onLeave = loadDoctorsOnLeave(conn, doctorIds, date);
         Set<Integer> rosteredDoctors = loadDoctorsWithAnyUpcomingRoster(conn, doctorIds, LocalDate.now(CLINIC_ZONE));
 
         String placeholders = String.join(",", Collections.nCopies(doctorIds.size(), "?"));
@@ -1024,6 +1023,8 @@ public final class ClinicPortalService {
                 JOIN dbo.CaTruc ct ON ct.id = llv.maCaTruc AND ct.isDeleted = 0 AND ct.hoatDong = 1
                 WHERE llv.maCoSo = ? AND llv.isDeleted = 0 AND llv.ngayLamViec = ?
                   AND ISNULL(llv.trangThai, '') NOT IN ('HUY', 'DA_HUY', 'NGHI_PHEP')
+                  AND NOT EXISTS (SELECT 1 FROM dbo.ChamCong cc
+                                  WHERE cc.maLichLamViec = llv.id AND cc.isDeleted = 0 AND cc.trangThai = 'NGHI_PHEP')
                   AND llv.maNhanVien IN (""" + placeholders + ") ORDER BY ct.gioBatDau";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, facilityId);
@@ -1032,7 +1033,6 @@ public final class ClinicPortalService {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     int docId = rs.getInt("maNhanVien");
-                    if (onLeave.contains(docId)) continue;
                     Time s = rs.getTime("gioBatDau");
                     Time e = rs.getTime("gioKetThuc");
                     if (s != null && e != null && s.toLocalTime().isBefore(e.toLocalTime())) {
@@ -1046,7 +1046,7 @@ public final class ClinicPortalService {
         // Fallback cho bác sĩ chưa từng được phân ca trong LichLamViec (T2-T7: 07:30-11:30 & 13:30-17:00)
         if (date.getDayOfWeek() != DayOfWeek.SUNDAY) {
             for (Integer docId : doctorIds) {
-                if (onLeave.contains(docId) || rosteredDoctors.contains(docId)) continue;
+                if (rosteredDoctors.contains(docId)) continue;
                 result.put(docId, List.of(
                         new LocalTime[]{LocalTime.of(7, 30), LocalTime.of(11, 30)},
                         new LocalTime[]{LocalTime.of(13, 30), LocalTime.of(17, 0)}
@@ -1073,26 +1073,6 @@ public final class ClinicPortalService {
         } catch (SQLException ignored) {
         }
         return rostered;
-    }
-
-    /** Tìm bác sĩ đang nằm trong đơn nghỉ phép đã duyệt trong ngày được yêu cầu. */
-    private Set<Integer> loadDoctorsOnLeave(Connection conn, List<Integer> doctorIds, LocalDate date) {
-        Set<Integer> onLeave = new HashSet<>();
-        String placeholders = String.join(",", Collections.nCopies(doctorIds.size(), "?"));
-        String sql = "SELECT DISTINCT maNhanVien FROM dbo.NghiPhep "
-                + "WHERE isDeleted = 0 AND trangThai = 'DA_DUYET' AND tuNgay <= ? AND denNgay >= ? "
-                + "AND maNhanVien IN (" + placeholders + ")";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setDate(1, java.sql.Date.valueOf(date));
-            ps.setDate(2, java.sql.Date.valueOf(date));
-            for (int i = 0; i < doctorIds.size(); i++) ps.setInt(3 + i, doctorIds.get(i));
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) onLeave.add(rs.getInt(1));
-            }
-        } catch (SQLException ignored) {
-            // Bảng NghiPhep có thể chưa tồn tại ở một số DB cũ
-        }
-        return onLeave;
     }
 
     /** Kiểm tra khung giờ có nằm hoàn toàn trong ít nhất một ca trực hay không. */

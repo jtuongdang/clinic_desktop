@@ -28,7 +28,9 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
         if (reason == null || reason.isBlank() || reason.length() > 500) return false;
         String sql = """
                 UPDATE v WITH (UPDLOCK,HOLDLOCK)
-                SET trangThai='DA_HUY',lyDoHuy=?,updatedBy=?,updatedAt=SYSUTCDATETIME(),version=version+1
+                SET trangThai='DA_HUY',
+                    ghiChuTiepDon=RIGHT(CASE WHEN ISNULL(LTRIM(RTRIM(ghiChuTiepDon)),N'')=N'' THEN ? ELSE ghiChuTiepDon+N' | '+? END,500),
+                    updatedBy=?,updatedAt=SYSUTCDATETIME(),version=version+1
                 FROM dbo.LuotKham v
                 WHERE v.id=? AND v.maCoSo=? AND v.version=? AND v.isDeleted=0
                   AND v.trangThai='CHO_KHAM' AND v.thoiGianBatDauKham IS NULL AND v.emrLocked=0
@@ -39,8 +41,10 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
                   AND NOT EXISTS (SELECT 1 FROM dbo.HoaDon x WITH (HOLDLOCK) WHERE x.maLuotKham=v.id AND x.isDeleted=0 AND x.daThanhToan>0)
                 """;
         try (var lease = nguonKetNoiThanhVien.acquire(); var statement = lease.connection().prepareStatement(sql)) {
-            statement.setNString(1, reason.trim()); statement.setInt(2, actorId); statement.setInt(3, visitId);
-            statement.setInt(4, facilityId); statement.setLong(5, expectedVersion);
+            String ghiChu = "[Hủy tiếp đón: " + reason.trim() + "]";
+            if (ghiChu.length() > 500) ghiChu = ghiChu.substring(0, 500);
+            statement.setNString(1, ghiChu); statement.setNString(2, ghiChu); statement.setInt(3, actorId);
+            statement.setInt(4, visitId); statement.setInt(5, facilityId); statement.setLong(6, expectedVersion);
             return statement.executeUpdate() == 1;
         } catch (SQLException ex) { throw new IllegalStateException("Không thể hủy lượt tiếp đón.", ex); }
     }

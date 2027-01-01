@@ -64,7 +64,7 @@ final class ThucPhamChucNangBaoCaoQuery {
 
     FunctionalFoodConsultData readTuVanThucPhamChucNang(int visitId, int facilityId, int departmentId) {
         String sqlTieuDe = """
-                SELECT TOP 1 l.id, l.maLuotKham, b.maBenhNhan, b.ho + N' ' + b.ten AS patientName,
+                SELECT TOP 1 l.id, CONCAT('LK-', l.id) AS maLuotKham, b.maBenhNhanFormat AS maBenhNhan, b.ho + N' ' + b.ten AS patientName,
                        ISNULL(b.gioiTinh, N'') gioiTinh,
                        LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N'')))) AS doctorName,
                        d.id AS donId, d.ngayKe, ISNULL(d.loiDanDonThuoc, N'') loiDan
@@ -127,7 +127,7 @@ final class ThucPhamChucNangBaoCaoQuery {
 
     BaoCaoKetQua readBaoCaoThucPhamChucNang(int facilityId, LocalDateTime from, LocalDateTime to) {
         String sql = """
-                SELECT d.ngayKe, l.maLuotKham, b.ho + N' ' + b.ten AS patientName,
+                SELECT d.ngayKe, CONCAT('LK-', l.id) AS maLuotKham, b.ho + N' ' + b.ten AS patientName,
                        LTRIM(RTRIM(CONCAT(ISNULL(nv.ho, N''), N' ', ISNULL(nv.ten, N'')))) AS doctorName,
                        i.maItem, i.tenItem, ISNULL(i.donViCoBan, N'') donViCoBan,
                        ct.soLuongKe, ISNULL(ct.donGiaKe, 0) donGiaKe,
