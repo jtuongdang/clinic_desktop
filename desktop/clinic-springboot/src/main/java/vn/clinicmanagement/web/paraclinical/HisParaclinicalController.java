@@ -82,6 +82,7 @@ public class HisParaclinicalController {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) {
+        yeuCauXemCls(req);
         PhanQuyenNguCanh ctx = requireContext(req);
         LocalDate fromDate = parseDateOr(from, LocalDate.now().minusDays(7));
         LocalDate toDate = parseDateOr(to, LocalDate.now());
@@ -125,6 +126,7 @@ public class HisParaclinicalController {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) {
+        yeuCauXemCls(req);
         PhanQuyenNguCanh ctx = requireContext(req);
         LocalDate fromDate = parseDateOr(from, LocalDate.now().minusDays(7));
         LocalDate toDate = parseDateOr(to, LocalDate.now());
@@ -145,6 +147,7 @@ public class HisParaclinicalController {
 
     @GetMapping("/lab/orders/{orderId}/indicators")
     public Map<String, Object> getLabIndicators(HttpServletRequest req, @PathVariable int orderId) throws SQLException {
+        yeuCauXemCls(req);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         List<Map<String, Object>> rows = new ArrayList<>();
         String serviceName = "";
@@ -264,6 +267,7 @@ public class HisParaclinicalController {
     public List<XetNghiemRepository.LichSuKetQuaDong> getLabHistory(
             HttpServletRequest req,
             @RequestParam String patientCode) {
+        yeuCauXemCls(req);
         PhanQuyenNguCanh ctx = requireContext(req);
         return labRepo.getLichSuXetNghiemBenhNhan(ctx, ctx.idCoSo(), safe(patientCode));
     }
@@ -277,6 +281,7 @@ public class HisParaclinicalController {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) throws SQLException {
+        yeuCauXemCls(req);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         int safePage = Math.max(1, page);
         int safeSize = Math.min(200, Math.max(10, pageSize));
@@ -508,6 +513,9 @@ public class HisParaclinicalController {
             @PathVariable int orderId,
             @RequestBody(required = false) AnalyzeImagingAiRequest body) throws SQLException, IOException {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        if (!phamViGhi.hasQuyenGhiNhanKetQuaDichVu(p.toPhanQuyenNguCanh(), orderId)) {
+            throw new ApiException(403, "AUTH_ACCESS_DENIED", "Không có quyền ghi kết quả cho phiếu CĐHA này.");
+        }
         List<String> attached;
         try (Connection conn = SqlConnection.getConnection()) {
             try (PreparedStatement ps = conn.prepareStatement(
@@ -560,6 +568,7 @@ public class HisParaclinicalController {
 
     @GetMapping("/imaging/ai/artifacts/{filename:.+}")
     public ResponseEntity<Resource> serveAiArtifact(HttpServletRequest req, @PathVariable String filename) throws IOException {
+        yeuCauXemCls(req);
         HisAuthFilter.requirePrincipal(req);
         if (filename == null || filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
             throw new ApiException(400, "INVALID_FILENAME", "Tên tệp không hợp lệ.");
@@ -612,6 +621,7 @@ public class HisParaclinicalController {
 
     @GetMapping("/images/{filename:.+}")
     public ResponseEntity<Resource> serveImagingFile(HttpServletRequest req, @PathVariable String filename) throws IOException {
+        yeuCauXemCls(req);
         HisAuthFilter.requirePrincipal(req);
         if (filename == null || filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
             throw new ApiException(400, "INVALID_FILENAME", "Tên tệp không hợp lệ.");
@@ -666,6 +676,13 @@ public class HisParaclinicalController {
     }
 
     // ==================== HELPERS ====================
+
+    /** Phiếu chỉ định, kết quả và ảnh là dữ liệu bệnh án: chỉ vai trò được xem cận lâm sàng mới đọc được. */
+    private void yeuCauXemCls(HttpServletRequest req) {
+        if (!phamViGhi.coQuyenXem(requireContext(req))) {
+            throw new ApiException(403, "AUTHORIZATION_DENIED", "Tài khoản không có quyền xem dữ liệu cận lâm sàng.");
+        }
+    }
 
     private static PhanQuyenNguCanh requireContext(HttpServletRequest req) {
         HisAuthFilter.requirePrincipal(req);

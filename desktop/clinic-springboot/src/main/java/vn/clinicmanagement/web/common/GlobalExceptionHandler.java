@@ -9,13 +9,16 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final java.util.Set<String> KHONG_CO_QUYEN = java.util.Set.of("AUTHORIZATION_DENIED", "AUTH_ACCESS_DENIED", "FORBIDDEN");
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, Object>> handleApi(ApiException ex) {
-        return ResponseEntity.status(ex.status()).body(Map.of(
+        // Handler nghiệp vụ trả mã lỗi quyền, còn nhiều API gói chung thành 400.
+        int status = ex.status() == 400 && KHONG_CO_QUYEN.contains(ex.code()) ? 403 : ex.status();
+        return ResponseEntity.status(status).body(Map.of(
                 "code", ex.code(),
                 "message", ex.getMessage() == null ? "Lỗi nghiệp vụ." : ex.getMessage(),
-                "status", ex.status()
+                "status", status
         ));
     }
 

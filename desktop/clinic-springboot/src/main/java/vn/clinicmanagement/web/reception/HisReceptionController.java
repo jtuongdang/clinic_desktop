@@ -29,6 +29,8 @@ import vn.clinicmanagement.infrastructure.persistence.tiepdon.hangdoi.TiepDonBan
 import vn.clinicmanagement.web.common.ApiException;
 import vn.clinicmanagement.web.security.HisAuthFilter;
 import vn.clinicmanagement.web.security.HisSessionPrincipal;
+import vn.clinicmanagement.web.security.QuyenWeb;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -116,13 +118,16 @@ public class HisReceptionController {
     private final RegisterBenhNhanHandler registerHandler;
     private final GetPhieuDangKyKhamHandler slipHandler;
     private final LichHenTiepDonHandler appointmentHandler;
+    private final QuyenWeb quyen;
 
     public HisReceptionController(
             GetHoatDongTiepDonPhongHandler roomsHandler,
             SearchBenhNhanHandler searchPatientsHandler,
             RegisterBenhNhanHandler registerHandler,
             GetPhieuDangKyKhamHandler slipHandler,
-            LichHenTiepDonHandler appointmentHandler) {
+            LichHenTiepDonHandler appointmentHandler,
+            QuyenWeb quyen) {
+        this.quyen = quyen;
         this.roomsHandler = roomsHandler;
         this.searchPatientsHandler = searchPatientsHandler;
         this.registerHandler = registerHandler;
@@ -181,12 +186,14 @@ public class HisReceptionController {
 
     @GetMapping("/patients")
     public Map<String, Object> listPatients(
+            HttpServletRequest req,
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) throws SQLException {
+        quyen.yeuCauNgoaiPhanCong("BENH_NHAN", HanhDongQuyen.XEM_HANH_CHINH);
         int safePage = Math.max(1, page);
         int safeSize = Math.max(1, Math.min(200, pageSize));
-        var paged = TiepDonThongTinRepository.getDanhSachBenhNhanPhanTrang(keyword, safePage, safeSize);
+        var paged = TiepDonThongTinRepository.getDanhSachBenhNhanPhanTrang(keyword, safePage, safeSize, HisAuthFilter.requirePrincipal(req).facilityId());
         List<PatientRowDto> items = paged.rows().stream().map(r -> new PatientRowDto(
                 (int) r[0], Objects.toString(r[1], ""), Objects.toString(r[2], ""),
                 Objects.toString(r[3], ""), Objects.toString(r[4], ""), Objects.toString(r[5], ""),
@@ -205,10 +212,15 @@ public class HisReceptionController {
 
     @PatchMapping("/patients/{id}/contact")
     public Map<String, Object> updatePatientContact(
+            HttpServletRequest http,
             @PathVariable int id,
             @RequestBody UpdateContactRequest req) throws SQLException {
+        quyen.yeuCauNgoaiPhanCong("BENH_NHAN", HanhDongQuyen.SUA);
         if (id <= 0 || req == null) {
             throw new ApiException(400, "INVALID_REQUEST", "Thông tin cập nhật liên hệ không hợp lệ.");
+        }
+        if (!TiepDonThongTinRepository.isBenhNhanTrongCoSo(id, HisAuthFilter.requirePrincipal(http).facilityId())) {
+            throw new ApiException(404, "PATIENT_NOT_FOUND", "Không tìm thấy bệnh nhân tại cơ sở này.");
         }
         TiepDonThongTinRepository.saveThongTinLienHe(
                 id, safe(req.phone()), safe(req.address()), safe(req.contactName()), safe(req.contactPhone()));
@@ -324,6 +336,7 @@ public class HisReceptionController {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) throws SQLException {
+        quyen.yeuCau("TIEP_DON", HanhDongQuyen.XEM);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDate fromDate = (from == null || from.isBlank()) ? LocalDate.now() : LocalDate.parse(from);
         LocalDate toDate = (to == null || to.isBlank()) ? LocalDate.now() : LocalDate.parse(to);
@@ -462,6 +475,7 @@ public class HisReceptionController {
             HttpServletRequest req,
             @PathVariable int doctorId,
             @RequestParam String date) throws SQLException {
+        quyen.yeuCau("LICH_HEN", HanhDongQuyen.XEM);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDate workDate = LocalDate.parse(date.trim());
         List<Map<String, Object>> slots = new ArrayList<>();
@@ -528,6 +542,7 @@ public class HisReceptionController {
 
     @GetMapping("/appointments/{id}")
     public Map<String, Object> getAppointmentDetail(HttpServletRequest req, @PathVariable int id) throws SQLException {
+        quyen.yeuCau("LICH_HEN", HanhDongQuyen.XEM);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         String sql = "SELECT lh.id, lh.maBenhNhan, lh.maBacSi, lh.maKhoa, lh.thoiGianBatDau, lh.thoiGianKetThuc, "
                 + "ISNULL(lh.trangThai, '') AS trangThai, ISNULL(lh.lyDo, N'') AS lyDo, ISNULL(lh.nguonDat, '') AS nguonDat, "

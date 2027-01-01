@@ -177,7 +177,8 @@ public final class DanhSachBenhNhanManHinh extends CoSoManHinhDesktop {
         new SwingWorker<TiepDonThongTinRepository.PagedPatients, Void>() {
             @Override
             protected TiepDonThongTinRepository.PagedPatients doInBackground() throws Exception {
-                return TiepDonThongTinRepository.getDanhSachBenhNhanPhanTrang(kw, page, size);
+                var phien = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
+                return TiepDonThongTinRepository.getDanhSachBenhNhanPhanTrang(kw, page, size, phien == null ? 0 : phien.idCoSo());
             }
 
             @Override

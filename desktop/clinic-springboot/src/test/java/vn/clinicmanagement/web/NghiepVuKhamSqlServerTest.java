@@ -116,6 +116,15 @@ class NghiepVuKhamSqlServerTest {
         int phanLoai=benhNhan();chay("INSERT dbo.TienSuBenh(maBenhNhan,loaiTienSu,moTa,maCoSo,maKhoa,createdBy) VALUES("+phanLoai+",'DI_UNG',N'Paracetamol',1,2,1)");
         assertEquals("ALLERGY_WARNING",keDon(bacSi,dangKham(phanLoai,bacSi,"THU_PHI"),false,para).loi());
     }
+    @Test void dangKyBangTheHetHanThiTienKhamTuTra() {
+        int leTan=nhanVien("RECEPTIONIST"),dv=chay("INSERT dbo.DanhMucDichVu(maDichVu,tenDichVu,loaiDichVu,donGia,giaBHYT,hoatDong) VALUES(LEFT(NEWID(),18),N'QA khám','KHAM',150000,40000,1)");
+        for (String han:new String[]{"2021-01-01",java.time.LocalDate.now().plusYears(1).toString()}) {
+            var than=new java.util.HashMap<String,Object>(Map.of("hoTen","Lê Thị Thẻ","ngaySinh","1990-01-01","gioiTinh","F","roomId",1,"serviceId",dv,"reason","Khám","doiTuong","BHYT"));
+            than.put("soBaoHiem","DN480"+String.format("%010d",Math.abs(java.util.UUID.randomUUID().getMostSignificantBits())%10000000000L));than.put("bhytTuNgay","2020-01-01");than.put("bhytDenNgay",han);than.put("mucHuong",80);
+            var kq=api.goi(leTan,"POST","/reception/register",than);assertEquals(200,kq.ma(),kq.toString());
+            assertEquals(han.startsWith("2021")?"THU_PHI/0":"BHYT/80",doc("SELECT CONCAT(c.doiTuongThanhToan,'/',c.tyLeHuong) FROM dbo.ChiTietHoaDon c JOIN dbo.HoaDon h ON h.id=c.maHoaDon WHERE h.maLuotKham="+kq.noiDung().path("idLuotKham").asInt()));
+        }
+    }
     @Test void mucHuongBhytLayTheoTheVaDoiDoiTuongCanTheConHan() {
         int coThe=benhNhan(),hetHan=benhNhan();
         chay("INSERT dbo.BaoHiem(maBenhNhan,soBaoHiem,ngayBatDau,ngayHetHan,mucHuong) VALUES("+coThe+",LEFT(NEWID(),15),'2020-01-01',DATEADD(year,1,GETDATE()),95)");

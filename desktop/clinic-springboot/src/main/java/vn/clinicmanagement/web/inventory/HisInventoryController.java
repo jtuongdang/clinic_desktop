@@ -283,12 +283,12 @@ public class HisInventoryController {
 
     @GetMapping("/cabinet/init")
     public Map<String, Object> cabinetInit(HttpServletRequest req) {
+        requireGrant(req, "KHO", HanhDongQuyen.XEM);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         PhanQuyenNguCanh ctx = requireContext(req);
         var cabinets = "ADMIN".equalsIgnoreCase(p.roleCode())
                 ? cabinetRepo.getDanhSachTuTruc(p.facilityId())
                 : cabinetRepo.getDanhSachTuTruc(ctx);
-        if (cabinets.isEmpty()) cabinets = cabinetRepo.getDanhSachTuTruc(p.facilityId());
         return Map.of(
                 "cabinets", cabinets,
                 "supplyWarehouses", cabinetRepo.getDanhSachKhoCapVatTu(p.facilityId()),
@@ -302,6 +302,7 @@ public class HisInventoryController {
             @PathVariable int cabinetId,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to) {
+        requireCabinet(req, cabinetId);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDateTime fromDt = parseDateOr(from, LocalDate.now().minusDays(30)).atStartOfDay();
         LocalDateTime toDt = parseDateOr(to, LocalDate.now()).plusDays(1).atStartOfDay();
@@ -311,6 +312,7 @@ public class HisInventoryController {
 
     @GetMapping("/cabinet/{cabinetId}/lots")
     public List<ITuTrucRepository.Lo> listCabinetLots(HttpServletRequest req, @PathVariable int cabinetId) {
+        requireCabinet(req, cabinetId);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         return cabinetRepo.getDanhSachLoTonKho(p.facilityId(), cabinetId);
     }
@@ -365,6 +367,16 @@ public class HisInventoryController {
     private void requireGrant(HttpServletRequest req, String module, HanhDongQuyen action) {
         if (auth.getPhamViDuLieu(requireContext(req), module, action).isEmpty()) {
             throw new ApiException(403, "AUTHORIZATION_DENIED", "Tài khoản không có quyền xem dữ liệu nhà thuốc.");
+        }
+    }
+
+    /** Chỉ xem được tủ trực được giao; quản trị xem mọi tủ của cơ sở. */
+    private void requireCabinet(HttpServletRequest req, int cabinetId) {
+        requireGrant(req, "KHO", HanhDongQuyen.XEM);
+        HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        var duocXem = "ADMIN".equalsIgnoreCase(p.roleCode()) ? cabinetRepo.getDanhSachTuTruc(p.facilityId()) : cabinetRepo.getDanhSachTuTruc(requireContext(req));
+        if (duocXem.stream().noneMatch(t -> t.id() == cabinetId)) {
+            throw new ApiException(403, "AUTHORIZATION_DENIED", "Tủ trực không thuộc phạm vi được giao.");
         }
     }
 

@@ -12,13 +12,23 @@ public final class TiepDonThongTinRepository {
 
     public record PagedPatients(List<Object[]> rows, int total) {}
 
-    public static PagedPatients getDanhSachBenhNhanPhanTrang(String keyword, int pageIndex, int pageSize) throws SQLException {
+    public static boolean isBenhNhanTrongCoSo(int patientId, int facilityId) throws SQLException {
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement ps = ketNoi.prepareStatement("SELECT 1 FROM dbo.BenhNhanCoSo WHERE maBenhNhan = ? AND maCoSo = ? AND isDeleted = 0")) {
+            ps.setInt(1, patientId);
+            ps.setInt(2, facilityId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
+        }
+    }
+
+    /** Chỉ liệt kê bệnh nhân đã đăng ký tại cơ sở đang làm việc. */
+    public static PagedPatients getDanhSachBenhNhanPhanTrang(String keyword, int pageIndex, int pageSize, int facilityId) throws SQLException {
         int safePage = Math.max(1, pageIndex);
         int safeSize = Math.max(1, Math.min(500, pageSize));
         int offset = (safePage - 1) * safeSize;
         String kw = keyword == null ? "" : keyword.trim();
         boolean hasKw = !kw.isEmpty();
-        String where = "WHERE b.isDeleted = 0" + (hasKw
+        String where = "WHERE b.isDeleted = 0 AND EXISTS (SELECT 1 FROM dbo.BenhNhanCoSo cs WHERE cs.maBenhNhan = b.id AND cs.maCoSo = " + facilityId + " AND cs.isDeleted = 0)" + (hasKw
                 ? " AND (ISNULL(b.maBenhNhanFormat, CAST(b.id AS VARCHAR(20))) LIKE ? "
                   + "OR ISNULL(b.ho + N' ' + b.ten, N'') LIKE ? "
                   + "OR ISNULL(b.soCCCD, '') LIKE ? "

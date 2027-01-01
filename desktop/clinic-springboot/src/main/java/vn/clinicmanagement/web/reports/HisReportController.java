@@ -5,6 +5,8 @@ import org.springframework.web.bind.annotation.*;
 import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
 import vn.clinicmanagement.web.security.HisAuthFilter;
 import vn.clinicmanagement.web.security.HisSessionPrincipal;
+import vn.clinicmanagement.web.security.QuyenWeb;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -18,12 +20,16 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/his/reports")
 public class HisReportController {
+    private final QuyenWeb quyen;
+
+    public HisReportController(QuyenWeb quyen) { this.quyen = quyen; }
 
     @GetMapping("/overview")
     public Map<String, Object> overview(
             HttpServletRequest req,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to) throws SQLException {
+        quyen.yeuCau("BAO_CAO", HanhDongQuyen.XEM_BAO_CAO_DOANH_THU);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDate fromDate = parseDateOr(from, LocalDate.now().minusDays(29));
         LocalDate toDate = parseDateOr(to, LocalDate.now());
@@ -149,6 +155,7 @@ public class HisReportController {
             HttpServletRequest req,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to) throws SQLException {
+        quyen.yeuCau("BAO_CAO", HanhDongQuyen.XEM_BAO_CAO_DOANH_THU);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDate fromDate = parseDateOr(from, LocalDate.now().minusDays(29));
         LocalDate toDate = parseDateOr(to, LocalDate.now());
@@ -190,6 +197,7 @@ public class HisReportController {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) throws SQLException {
+        quyen.yeuCau("BAO_CAO", HanhDongQuyen.XEM_BAO_CAO_KHO);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDate fromDate = parseDateOr(from, LocalDate.now().minusDays(29));
         LocalDate toDate = parseDateOr(to, LocalDate.now());
@@ -279,6 +287,7 @@ public class HisReportController {
             @RequestParam(defaultValue = "ALL") String serviceGroup,
             @RequestParam(defaultValue = "false") boolean paidOnly,
             @RequestParam(defaultValue = "false") boolean withPatient) throws SQLException {
+        quyen.yeuCau("BAO_CAO", HanhDongQuyen.XEM_BAO_CAO_DOANH_THU);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDate fromDate = parseDateOr(from, LocalDate.now().minusDays(29));
         LocalDate toDate = parseDateOr(to, LocalDate.now());

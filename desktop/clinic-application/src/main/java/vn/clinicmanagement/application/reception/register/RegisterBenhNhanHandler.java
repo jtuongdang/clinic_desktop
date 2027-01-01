@@ -190,13 +190,13 @@ public final class RegisterBenhNhanHandler implements ICommandHandler<RegisterBe
                     boolean luotKhamCoBhyt = command.loaiBenTra() == vn.clinicmanagement.domain.common.enums.DoiTuongKham.BHYT;
                     int tyLeBhyt = 0;
                     if (luotKhamCoBhyt) {
-                        if (theDaGui != null && theDaGui.getMucHuong() > 0) {
-                            tyLeBhyt = theDaGui.getMucHuong();
-                        } else {
-                            tyLeBhyt = baoHiemCacTheThanhVien.findBaoHiemMoiNhatTheoBenhNhan(benhNhan.getId())
-                                    .map(BaoHiem::getMucHuong)
-                                    .filter(r -> r > 0)
-                                    .orElse(0);
+                        BaoHiem the = theDaGui != null && theDaGui.getMucHuong() > 0 ? theDaGui
+                                : baoHiemCacTheThanhVien.findBaoHiemMoiNhatTheoBenhNhan(benhNhan.getId()).orElse(null);
+                        // Thẻ hết hạn hoặc chưa tới ngày hiệu lực vẫn được tiếp đón, nhưng tiền khám tính như tự trả.
+                        var homNay = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+                        if (the != null && the.getNgayHetHan() != null && !the.getNgayHetHan().isBefore(homNay)
+                                && (the.getNgayBatDau() == null || !the.getNgayBatDau().isAfter(homNay))) {
+                            tyLeBhyt = Math.max(0, the.getMucHuong());
                         }
                     }
                     java.math.BigDecimal giaDanhMucBhyt = (daXacDinhDichVu != null && daXacDinhDichVu.getGiaBHYT() != null)

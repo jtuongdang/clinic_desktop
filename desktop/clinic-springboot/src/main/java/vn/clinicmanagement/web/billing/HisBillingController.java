@@ -24,6 +24,8 @@ import vn.clinicmanagement.infrastructure.persistence.vienphi.thanhtoan.ThongTin
 import vn.clinicmanagement.web.common.ApiException;
 import vn.clinicmanagement.web.security.HisAuthFilter;
 import vn.clinicmanagement.web.security.HisSessionPrincipal;
+import vn.clinicmanagement.web.security.QuyenWeb;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -48,13 +50,19 @@ public class HisBillingController {
     private final RecordThanhToanHandler payHandler;
     private final RecordHoanTraHandler refundHandler;
     private final PhieuInVienPhiHandler slipHandler;
+    private final QuyenWeb quyen;
+    private final vn.clinicmanagement.infrastructure.persistence.khambenh.LuotKhamRepository visitRepo;
 
     public HisBillingController(
             HoaDonRepository invoiceRepo,
             ThongTinVienPhiTheoLuotKhamRepository visitInfoRepo,
             RecordThanhToanHandler payHandler,
             RecordHoanTraHandler refundHandler,
-            PhieuInVienPhiHandler slipHandler) {
+            PhieuInVienPhiHandler slipHandler,
+            QuyenWeb quyen,
+            vn.clinicmanagement.infrastructure.persistence.khambenh.LuotKhamRepository visitRepo) {
+        this.visitRepo = visitRepo;
+        this.quyen = quyen;
         this.invoiceRepo = invoiceRepo;
         this.visitInfoRepo = visitInfoRepo;
         this.payHandler = payHandler;
@@ -78,7 +86,7 @@ public class HisBillingController {
         LocalDate fromDate = (from == null || from.isBlank()) ? LocalDate.now().minusDays(7) : LocalDate.parse(from);
         LocalDate toDate = (to == null || to.isBlank()) ? LocalDate.now() : LocalDate.parse(to);
 
-        List<Integer> visitIds = loadVisitIdsWithInvoices(p.facilityId(), fromDate, toDate);
+        List<Integer> visitIds = loadVisitIdsWithInvoices(p.facilityId(), fromDate, toDate, chiCuaBacSi(p));
         List<InvoiceSummaryItem> all = new ArrayList<>();
         for (int i = 0; i < visitIds.size(); i += 100) {
             List<Integer> batch = visitIds.subList(i, Math.min(i + 100, visitIds.size()));
@@ -162,6 +170,11 @@ public class HisBillingController {
         return out;
     }
 
+    /** @return mã bác sĩ khi quyền xem hóa đơn chỉ giới hạn ở lượt được phân công, null khi được xem cả cơ sở. */
+    private Integer chiCuaBacSi(HisSessionPrincipal p) {
+        return quyen.yeuCau("VIEN_PHI", HanhDongQuyen.XEM_HOA_DON) == vn.clinicmanagement.domain.common.enums.PhamViDuLieu.PHAN_CONG ? p.userId() : null;
+    }
+
     private static int billingStatusRank(HoaDonDTO inv) {
         String st = inv.trangThai() == null ? "" : inv.trangThai().name().toUpperCase(Locale.ROOT);
         if ("DA_HUY".equals(st) || "HUY".equals(st)) return 3;
@@ -173,10 +186,14 @@ public class HisBillingController {
     @GetMapping("/invoices/{id}")
     public InvoiceSummaryItem getInvoice(HttpServletRequest req, @PathVariable int id) {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        Integer bacSi = chiCuaBacSi(p);
         HoaDon hd = invoiceRepo.findTheoId(id)
                 .orElseThrow(() -> new ApiException(404, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn #" + id));
         if (hd.getMaCoSo() != p.facilityId()) {
             throw new ApiException(403, "FORBIDDEN", "Hóa đơn thuộc cơ sở khác.");
+        }
+        if (bacSi != null && visitRepo.findTheoId(hd.getMaLuotKham()).filter(v -> bacSi.equals(v.getMaBacSi())).isEmpty()) {
+            throw new ApiException(403, "AUTHORIZATION_DENIED", "Hóa đơn không thuộc lượt khám của bạn.");
         }
         var receipts = invoiceRepo.getPhieuThuTheoHoaDon(hd.getId());
         var refunds = invoiceRepo.getPhieuHoanTraTheoHoaDon(hd.getId());
@@ -256,16 +273,18 @@ public class HisBillingController {
         return PhieuInVienPhiDTO.fromInvoice(item.invoice(), item.info());
     }
 
-    private static List<Integer> loadVisitIdsWithInvoices(int facilityId, LocalDate from, LocalDate to) throws SQLException {
+    private static List<Integer> loadVisitIdsWithInvoices(int facilityId, LocalDate from, LocalDate to, Integer doctorId) throws SQLException {
         List<Integer> ids = new ArrayList<>();
         String sql = "SELECT DISTINCT h.maLuotKham, h.id FROM dbo.HoaDon h "
                 + "WHERE h.isDeleted = 0 AND h.maCoSo = ? AND h.ngayLap >= ? AND h.ngayLap < ? "
+                + (doctorId == null ? "" : "AND EXISTS (SELECT 1 FROM dbo.LuotKham l WHERE l.id = h.maLuotKham AND l.maBacSi = ?) ")
                 + "ORDER BY h.id DESC";
         try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, facilityId);
             ps.setTimestamp(2, Timestamp.valueOf(from.atStartOfDay()));
             ps.setTimestamp(3, Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
+            if (doctorId != null) ps.setInt(4, doctorId);
             try (ResultSet rs = ps.executeQuery()) {
                 Set<Integer> seen = new LinkedHashSet<>();
                 while (rs.next()) {

@@ -7,6 +7,7 @@ import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
 import vn.clinicmanagement.web.common.ApiException;
 import vn.clinicmanagement.web.security.HisAuthFilter;
 import vn.clinicmanagement.web.security.HisSessionPrincipal;
+import vn.clinicmanagement.web.security.QuyenWeb;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,8 +23,10 @@ public class HisSystemController {
     public record UpdateSettingRequest(String value) {}
 
     private final HeThongRepository sysRepo;
+    private final QuyenWeb quyen;
 
-    public HisSystemController(HeThongRepository sysRepo) {
+    public HisSystemController(HeThongRepository sysRepo, QuyenWeb quyen) {
+        this.quyen = quyen;
         this.sysRepo = sysRepo;
     }
 
@@ -33,6 +36,7 @@ public class HisSystemController {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) throws SQLException {
+        quyen.yeuCauQuanTri();
         HisAuthFilter.requirePrincipal(req);
         int safePage = Math.max(1, page);
         int safeSize = Math.min(200, Math.max(10, pageSize));
@@ -115,6 +119,7 @@ public class HisSystemController {
 
     @GetMapping("/roles")
     public List<Map<String, Object>> listRoles(HttpServletRequest req) throws SQLException {
+        quyen.yeuCauQuanTri();
         HisAuthFilter.requirePrincipal(req);
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = SqlConnection.getConnection();
@@ -137,6 +142,7 @@ public class HisSystemController {
 
     @GetMapping("/roles/{roleId}/permissions")
     public List<Map<String, Object>> getRolePermissions(HttpServletRequest req, @PathVariable int roleId) {
+        quyen.yeuCauQuanTri();
         HisAuthFilter.requirePrincipal(req);
         return sysRepo.getMaTranQuyenTheoVaiTro(roleId).stream().map(m -> Map.<String, Object>of(
                 "id", m.getId(),
@@ -153,6 +159,7 @@ public class HisSystemController {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) throws SQLException {
+        quyen.yeuCauQuanTri();
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         int safePage = Math.max(1, page);
         int safeSize = Math.min(200, Math.max(10, pageSize));
@@ -214,6 +221,7 @@ public class HisSystemController {
 
     @GetMapping("/settings")
     public List<Map<String, Object>> listSettings(HttpServletRequest req) {
+        quyen.yeuCauQuanTri();
         HisAuthFilter.requirePrincipal(req);
         return sysRepo.getTatCaThamSoHeThong().stream().map(s -> Map.<String, Object>of(
                 "id", s.getId(),
