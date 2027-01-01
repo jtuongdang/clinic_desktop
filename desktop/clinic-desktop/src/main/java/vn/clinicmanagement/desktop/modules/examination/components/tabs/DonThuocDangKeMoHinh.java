@@ -124,7 +124,7 @@ final class DonThuocDangKeMoHinh {
                 null,
                 "Kê đơn từ bàn khám",
                 loiDan,
-                true,
+                false,
                 cacPhanTuLenh,
                 auth);
     }

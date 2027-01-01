@@ -18,6 +18,13 @@ export function withAuthToken(url: string): string {
   return `${url}${sep}token=${encodeURIComponent(token)}`;
 }
 
+/** Lỗi nghiệp vụ từ API; `code` để màn hình phân biệt cảnh báo cần xác nhận với lỗi thật. */
+export class ApiRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly code: string) {
+    super(message);
+  }
+}
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers || {});
@@ -39,7 +46,8 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     const msg =
       (data && typeof data === 'object' && 'message' in data && String((data as { message: unknown }).message)) ||
       `HTTP ${resp.status}`;
-    throw new Error(String(msg));
+    const code = data && typeof data === 'object' && 'code' in data ? String((data as { code: unknown }).code) : '';
+    throw new ApiRequestError(String(msg), resp.status, code);
   }
   return data as T;
 }

@@ -7,6 +7,7 @@ import { SwingShell, type ModuleKey } from './components/SwingShell';
 import { ReceptionScreen } from './modules/ReceptionScreen';
 import { ExaminationScreen } from './modules/ExaminationScreen';
 import { BillingScreen } from './modules/BillingScreen';
+import { PharmacyScreen } from './modules/PharmacyScreen';
 import { SpecimenScreen } from './modules/SpecimenScreen';
 import { LabScreen } from './modules/LabScreen';
 import { ImagingScreen } from './modules/ImagingScreen';
@@ -91,6 +92,7 @@ export const App: React.FC = () => {
       {activeModule === 'TIEP_DON' && <ReceptionScreen facilityName={session.facilityName} />}
       {activeModule === 'KHAM_BENH' && <ExaminationScreen session={session} />}
       {activeModule === 'VIEN_PHI' && <BillingScreen session={session} />}
+      {activeModule === 'NHA_THUOC' && <PharmacyScreen />}
       {activeModule === 'LAY_MAU' && <SpecimenScreen />}
       {activeModule === 'XET_NGHIEM' && <LabScreen session={session} />}
       {activeModule === 'CDHA' && <ImagingScreen session={session} />}

@@ -29,6 +29,21 @@ import vn.clinicmanagement.infrastructure.persistence.kho.TieuHaoDichVuRepositor
 import vn.clinicmanagement.infrastructure.persistence.kho.tonkho.KhoRepository;
 import vn.clinicmanagement.infrastructure.persistence.vienphi.hoadon.HoaDonRepository;
 
+import vn.clinicmanagement.application.billing.payer.ChangeChiTietHoaDonDoiTuongHandler;
+import vn.clinicmanagement.application.examination.cancel.CancelLuotKhamHandler;
+import vn.clinicmanagement.application.examination.handler.MoLaiBenhAnHandler;
+import vn.clinicmanagement.application.examination.handler.ThaoTacHangDoiKhamBenhHandler;
+import vn.clinicmanagement.application.examination.interfaces.IMoLaiBenhAnRepository;
+import vn.clinicmanagement.application.examination.lock.KhoaEMRHandler;
+import vn.clinicmanagement.application.examination.start.StartKhamHandler;
+import vn.clinicmanagement.application.examination.transfer.TransferLuotKhamHandler;
+import vn.clinicmanagement.infrastructure.persistence.coso.PhongKhamRepository;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.MoLaiBenhAnRepository;
+import vn.clinicmanagement.infrastructure.persistence.khambenh.hangdoi.KhamBenhThaoTacHangDoiRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.thanhtoan.DuLieuThanhToanDichVuRepository;
+import vn.clinicmanagement.web.examination.LuotKhamHandlers;
+import vn.clinicmanagement.web.security.HisAuthFilter;
+
 /** Share transactional clinical workflows with the desktop application. */
 @Configuration
 public class ClinicWorkflowConfig {
@@ -80,6 +95,30 @@ public class ClinicWorkflowConfig {
         return authorize(new DispenseDonThuocHandler(prescriptions, stock, new FEFOPhanBoDichVu(), tx,
                 audit, new DonThuocVienPhiDongBo(invoices)), auth);
     }
+    @Bean
+    public vn.clinicmanagement.application.billing.shift.ChotCaThuNganHandler chotCaThuNganHandler(PhanQuyenDichVu auth) {
+        var handler = authorize(new vn.clinicmanagement.application.billing.shift.ChotCaThuNganHandler(
+                new vn.clinicmanagement.infrastructure.persistence.vienphi.thanhtoan.ChotCaThuNganRepository()), auth);
+        handler.ganNguCanhHienTai(HisAuthFilter::currentContext);
+        return handler;
+    }
+    @Bean
+    public LuotKhamHandlers luotKhamHandlers(JdbcConnectionProvider connections, LuotKhamRepository visits,
+            JdbcGiaoDichQuanLy tx, KiemToanWriteRepository audit, HoaDonRepository invoices, PhanQuyenDichVu auth) {
+        var thaoTac = authorize(new ThaoTacHangDoiKhamBenhHandler(new KhamBenhThaoTacHangDoiRepository(connections)), auth);
+        thaoTac.ganNguCanhHienTai(HisAuthFilter::currentContext);
+        var reopen = authorize(new MoLaiBenhAnHandler((visitId, context, mode) -> IMoLaiBenhAnRepository.KetQuaMoLai.valueOf(
+                MoLaiBenhAnRepository.reopenBenhAn(visitId, context, MoLaiBenhAnRepository.CheDo.valueOf(mode.name())).name())), auth);
+        reopen.ganNguCanhHienTai(HisAuthFilter::currentContext);
+        return new LuotKhamHandlers(thaoTac,
+                authorize(new StartKhamHandler(visits, tx, audit), auth),
+                authorize(new KhoaEMRHandler(visits, tx, audit), auth),
+                authorize(new TransferLuotKhamHandler(visits, new PhongKhamRepository(connections), tx, audit), auth),
+                authorize(new CancelLuotKhamHandler(visits, tx, audit), auth),
+                reopen,
+                authorize(new ChangeChiTietHoaDonDoiTuongHandler(invoices, new DuLieuThanhToanDichVuRepository(connections), audit, tx), auth));
+    }
+
     @Bean
     public CompleteKhamHandler completeKhamHandler(LuotKhamRepository visits, KhamBenhHangDoiRepository queue,
             JdbcConnectionProvider connections, JdbcGiaoDichQuanLy tx, KiemToanWriteRepository audit,

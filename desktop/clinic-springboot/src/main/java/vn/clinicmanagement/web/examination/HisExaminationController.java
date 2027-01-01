@@ -32,7 +32,18 @@ import vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy;
 import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
 import vn.clinicmanagement.infrastructure.persistence.khambenh.LuotKhamRepository;
 import vn.clinicmanagement.infrastructure.persistence.khambenh.hangdoi.KhamBenhHangDoiRepository;
-import vn.clinicmanagement.infrastructure.persistence.khambenh.hangdoi.KhamBenhThaoTacHangDoiRepository;
+import vn.clinicmanagement.infrastructure.persistence.benhnhan.BenhNhanRepository;
+import vn.clinicmanagement.infrastructure.persistence.hethong.KiemToanWriteRepository;
+import vn.clinicmanagement.infrastructure.persistence.vienphi.hoadon.HoaDonRepository;
+import vn.clinicmanagement.application.audit.model.KiemToanHanhDongMa;
+import vn.clinicmanagement.application.audit.model.KiemToanTaiNguyenLoai;
+import vn.clinicmanagement.application.billing.payer.ChangeChiTietHoaDonDoiTuongCommand;
+import vn.clinicmanagement.application.examination.cancel.CancelLuotKhamCommand;
+import vn.clinicmanagement.application.examination.interfaces.IMoLaiBenhAnRepository;
+import vn.clinicmanagement.application.examination.lock.KhoaEMRCommand;
+import vn.clinicmanagement.application.examination.start.StartKhamCommand;
+import vn.clinicmanagement.application.examination.transfer.TransferLuotKhamCommand;
+import vn.clinicmanagement.domain.examination.TransferLyDoMa;
 import vn.clinicmanagement.infrastructure.persistence.kho.tonkho.KhoRepository;
 import vn.clinicmanagement.infrastructure.persistence.tiepdon.TiepDonThongTinRepository;
 import vn.clinicmanagement.web.common.ApiException;
@@ -96,10 +107,13 @@ public class HisExaminationController {
             String huongDan,
             BigDecimal donGiaKe) {}
 
-    public record SavePrescriptionRequest(String ghiChu, String loiDan, List<RxLineInput> lines) {}
+    public record SavePrescriptionRequest(String ghiChu, String loiDan, List<RxLineInput> lines, boolean confirmWarnings) {}
 
     private final KhamBenhHangDoiRepository queueRepo;
-    private final KhamBenhThaoTacHangDoiRepository queueActionRepo;
+    private final LuotKhamHandlers luot;
+    private final BenhNhanRepository patientRepo;
+    private final KiemToanWriteRepository audit;
+    private final HoaDonRepository invoiceRepo;
     private final LuotKhamRepository visitRepo;
     private final DonThuocRepository rxRepo;
     private final KhoRepository khoRepo;
@@ -119,9 +133,13 @@ public class HisExaminationController {
             JdbcGiaoDichQuanLy txManager,
             YeuCauDichVuHandler orderHandler,
             CancelDichVuYeuCauHandler cancelOrderHandler,
-            PrescribeThuocHandler prescribeHandler, ApproveDonThuocHandler approveRxHandler, CompleteKhamHandler completeHandler) {
+            PrescribeThuocHandler prescribeHandler, ApproveDonThuocHandler approveRxHandler, CompleteKhamHandler completeHandler,
+            LuotKhamHandlers luot, KiemToanWriteRepository audit, HoaDonRepository invoiceRepo) {
         this.queueRepo = queueRepo;
-        this.queueActionRepo = new KhamBenhThaoTacHangDoiRepository(connections);
+        this.luot = luot;
+        this.audit = audit;
+        this.invoiceRepo = invoiceRepo;
+        this.patientRepo = new BenhNhanRepository(connections);
         this.visitRepo = visitRepo;
         this.rxRepo = rxRepo;
         this.khoRepo = khoRepo;
@@ -149,6 +167,13 @@ public class HisExaminationController {
         String effectiveRole = "ADMIN".equalsIgnoreCase(p.roleCode()) ? "ADMIN" : "DOCTOR";
         List<KhamBenhHangDoiMatHang> raw = queueRepo.getHangDoiKhamBenhTheoTieuChi(
                 p.facilityId(), p.userId(), effectiveRole, p.departmentId(), 0, fromDate, toDate);
+        if ("DOCTOR".equalsIgnoreCase(p.roleCode())) {
+            // Lượt tiếp đón chưa gán bác sĩ phải hiện cho bác sĩ cùng khoa, nếu không sẽ không ai gọi khám.
+            raw = new ArrayList<>(raw);
+            queueRepo.getHangDoiTrongPhamVi(p.facilityId(), p.userId(), p.departmentId(), 0, fromDate, toDate, true).stream()
+                    .filter(item -> item.hangCho() != null && item.hangCho().idBacSi() == 0 && "CHO_KHAM".equals(item.trangThaiLuotKham()))
+                    .forEach(raw::add);
+        }
 
         String kw = keyword.trim().toLowerCase(Locale.ROOT);
         List<KhamBenhHangDoiMatHang> filtered = raw.stream().filter(item -> {
@@ -180,6 +205,7 @@ public class HisExaminationController {
     @GetMapping("/visits/{visitId}")
     public Map<String, Object> getVisitDetail(HttpServletRequest req, @PathVariable int visitId) throws SQLException {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        luot.thaoTac().yeuCauXemBenhAn();
         Map<String, Object> visit = loadVisitRow(visitId, p.facilityId());
         if (visit == null) {
             throw new ApiException(404, "VISIT_NOT_FOUND", "Không tìm thấy lượt khám #" + visitId);
@@ -194,23 +220,15 @@ public class HisExaminationController {
                 "diagnoses", diagnoses,
                 "vitals", vitals,
                 "orders", orders,
-                "prescriptions", prescriptions
+                "prescriptions", prescriptions,
+                "allergies", patientRepo.getDiUngDaBiet(resolvePatientId(visitId, p.facilityId()))
         );
     }
 
     @PostMapping("/visits/{visitId}/start")
     public Map<String, Object> startVisit(HttpServletRequest req, @PathVariable int visitId) throws SQLException {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                     "UPDATE dbo.LuotKham SET trangThai = 'DANG_KHAM', maBacSi = COALESCE(maBacSi, ?), "
-                             + "thoiGianBatDauKham = COALESCE(thoiGianBatDauKham, GETDATE()), updatedAt = GETDATE() "
-                             + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0 AND trangThai = 'CHO_KHAM'")) {
-            ps.setInt(1, p.userId());
-            ps.setInt(2, visitId);
-            ps.setInt(3, p.facilityId());
-            ps.executeUpdate();
-        }
+        startIfWaiting(p, visitId);
         return getVisitDetail(req, visitId);
     }
 
@@ -227,6 +245,8 @@ public class HisExaminationController {
                 || current.getTrangThai() == TrangThaiLuotKham.DA_HUY) {
             throw new ApiException(409, "VISIT_NOT_EDITABLE", "Cần mở lại lượt khám trước khi sửa bệnh án.");
         }
+        if (current.getTrangThai() == TrangThaiLuotKham.CHO_KHAM) startIfWaiting(p, visitId);
+        luot.thaoTac().yeuCauSuaBenhAn(visitId);
 
         String outcomeCode = current.getKetQuaDieuTri() == null ? null : current.getKetQuaDieuTri().name();
         if (body.ketQuaDieuTri() != null && !body.ketQuaDieuTri().isBlank()) {
@@ -283,6 +303,7 @@ public class HisExaminationController {
                         visitId, v.pulse(), v.temp(), v.sys(), v.dia(), v.resp(), v.weight(), v.height(), v.bmi(), v.spo2());
             }
         }
+        ghiNhatKy(p, KiemToanHanhDongMa.EMR_UPDATED, visitId);
         return getVisitDetail(req, visitId);
     }
 
@@ -442,7 +463,7 @@ public class HisExaminationController {
                 line.soNgay(), line.sang(), line.trua(), line.chieu(), line.toi(), safe(line.huongDan()))).toList();
         var result = txManager.inTransaction(() -> {
             var prescribed = prescribeHandler.handle(new PrescribeThuocCommand(visitId, p.userId(), p.facilityId(),
-                    null, safe(body.ghiChu()), safe(body.loiDan()), false, lines,
+                    null, safe(body.ghiChu()), safe(body.loiDan()), body.confirmWarnings(), lines,
                     p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh()));
             if (prescribed.isFailure()) {
                 var error = prescribed.getError().orElseThrow();
@@ -459,7 +480,9 @@ public class HisExaminationController {
         });
         if (result.isFailure()) {
             var error = result.getError().orElseThrow();
-            throw new ApiException(400, error.ma(), error.thongDiep());
+            // 409: đơn hợp lệ nhưng cần bác sĩ đọc cảnh báo và xác nhận rồi gửi lại.
+            boolean canhBao = error.ma().endsWith("_WARNING");
+            throw new ApiException(canhBao ? 409 : 400, error.ma(), error.thongDiep());
         }
         return Map.of("ok", true, "prescriptionId", result.valueOrThrow(),
                 "prescriptions", loadPrescriptions(visitId));
@@ -469,19 +492,7 @@ public class HisExaminationController {
     public Map<String, Object> lockEmr(HttpServletRequest req, @PathVariable int visitId) throws SQLException {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         String sig = "EMR-" + visitId + "-" + p.fullName() + "-" + LocalDateTime.now().toString().substring(0, 19);
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                     "UPDATE dbo.LuotKham SET emrLocked = 1, emrSignature = ?, emrLockedAt = GETDATE(), emrLockedBy = ?, "
-                             + "updatedAt = GETDATE(), updatedBy = ? WHERE id = ? AND maCoSo = ? AND isDeleted = 0")) {
-            ps.setString(1, sig);
-            ps.setInt(2, p.userId());
-            ps.setInt(3, p.userId());
-            ps.setInt(4, visitId);
-            ps.setInt(5, p.facilityId());
-            if (ps.executeUpdate() == 0) {
-                throw new ApiException(404, "VISIT_NOT_FOUND", "Không tìm thấy lượt khám #" + visitId);
-            }
-        }
+        orThrow(luot.lock().handle(new KhoaEMRCommand(visitId, p.userId(), sig, p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh())));
         return getVisitDetail(req, visitId);
     }
 
@@ -517,19 +528,19 @@ public class HisExaminationController {
     @PostMapping("/visits/{visitId}/call")
     public Map<String, Object> callPatientIntoRoom(HttpServletRequest req, @PathVariable int visitId) {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
-        try {
-            queueActionRepo.goiBenhNhanVaoPhong(visitId, p.facilityId(), p.userId());
-            return Map.of("ok", true, "visitId", visitId);
-        } catch (RuntimeException ex) {
-            throw new ApiException(400, "CALL_PATIENT_FAILED", ex.getMessage());
-        }
+        orThrow(nhanRoi(visitId, () -> {
+            luot.thaoTac().callBenhNhanVaoPhong(visitId, p.facilityId(), p.userId());
+            return KetQua.success(visitId);
+        }));
+        return Map.of("ok", true, "visitId", visitId);
     }
 
     @GetMapping("/visits/{visitId}/history")
     public List<Map<String, Object>> visitHistory(HttpServletRequest req, @PathVariable int visitId) throws SQLException {
+        luot.thaoTac().yeuCauXemBenhAn();
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         int patientId = resolvePatientId(visitId, p.facilityId());
-        var rows = queueActionRepo.getLichSuTaiKham(patientId, p.facilityId());
+        var rows = luot.thaoTac().getLichSuTaiKham(patientId, p.facilityId());
         List<Map<String, Object>> out = new ArrayList<>();
         for (var r : rows) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -544,9 +555,78 @@ public class HisExaminationController {
         return out;
     }
 
-    /** Cột dbo.LuotKham.ghiChuTiepDon chứa tối đa 500 ký tự. */
-    private static String vuaGhiChuTiepDon(String ghiChu) {
-        return ghiChu.length() > 500 ? ghiChu.substring(0, 500) : ghiChu;
+    private static <T> T orThrow(KetQua<T> result) {
+        if (result.isFailure()) {
+            var error = result.getError().orElseThrow();
+            boolean tuChoi = Set.of("AUTHORIZATION_DENIED", "AUTH_ACCESS_DENIED", "SCOPE_MISMATCH", "DOCTOR_MISMATCH").contains(error.ma());
+            throw new ApiException(tuChoi ? 403 : 400, error.ma(), error.thongDiep());
+        }
+        return result.valueOrThrow();
+    }
+
+    /** Lượt chờ khám chưa có bác sĩ thì người mở nhận lượt đó trước khi bắt đầu. */
+    private void startIfWaiting(HisSessionPrincipal p, int visitId) {
+        var visit = visitRepo.findTheoId(visitId).filter(v -> v.getMaCoSo() == p.facilityId())
+                .orElseThrow(() -> new ApiException(404, "VISIT_NOT_FOUND", "Không tìm thấy lượt khám #" + visitId));
+        if (visit.getTrangThai() != TrangThaiLuotKham.CHO_KHAM) return;
+        int doctorId = visit.getMaBacSi() == null ? p.userId() : visit.getMaBacSi();
+        orThrow(nhanRoi(visitId, () -> luot.start().handle(
+                new StartKhamCommand(visitId, doctorId, p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh()))));
+    }
+
+    /** Nhận lượt chưa có bác sĩ và làm việc tiếp theo trong một giao dịch; việc sau lỗi thì trả lượt về cho cả khoa. */
+    private <T> KetQua<T> nhanRoi(int visitId, java.util.function.Supplier<KetQua<T>> viec) {
+        return txManager.inTransaction(() -> {
+            try {
+                luot.thaoTac().nhanLuotChuaPhanCong(visitId);
+                return viec.get();
+            } catch (SecurityException ex) {
+                return KetQua.failure("AUTHORIZATION_DENIED", ex.getMessage());
+            } catch (IllegalStateException | IllegalArgumentException ex) {
+                if (ex.getCause() != null) throw ex;
+                return KetQua.failure("VISIT_ACTION_FAILED", ex.getMessage());
+            }
+        });
+    }
+
+    private void ghiNhatKy(HisSessionPrincipal p, KiemToanHanhDongMa action, int visitId) {
+        vn.clinicmanagement.application.audit.support.GhiNhatKyKiemToan.appendIndependent(audit, p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh(),
+                action, KiemToanTaiNguyenLoai.VISIT, visitId, vn.clinicmanagement.application.audit.model.KiemToanKetQua.SUCCESS, null);
+    }
+
+    /** Nối vào ghiChuTiepDon (tối đa 500 ký tự), bỏ phần cũ nhất khi tràn. */
+    private static void appendReceptionNote(int visitId, HisSessionPrincipal p, String note) throws SQLException {
+        String text = note.length() > 500 ? note.substring(0, 500) : note;
+        try (Connection conn = SqlConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "UPDATE dbo.LuotKham SET ghiChuTiepDon = RIGHT(CASE WHEN ISNULL(LTRIM(RTRIM(ghiChuTiepDon)), N'') = N'' THEN ? ELSE ghiChuTiepDon + N' | ' + ? END, 500) "
+                             + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0")) {
+            ps.setString(1, text);
+            ps.setString(2, text);
+            ps.setInt(3, visitId);
+            ps.setInt(4, p.facilityId());
+            ps.executeUpdate();
+        }
+    }
+
+    /** Đổi đối tượng lượt khám thì các dòng đã lên hóa đơn phải tính lại theo đối tượng mới. */
+    private KetQua<Integer> repriceInvoice(int visitId, HisSessionPrincipal p, String payer) {
+        int count = 0;
+        for (var invoice : invoiceRepo.getHoaDonTheoLuotKham(visitId).stream().toList()) {
+            for (var line : List.copyOf(invoice.getChiTietHoaDons())) {
+                if (line == null || line.isDeleted() || line.getId() == null || payer.equals(line.getDoiTuongThanhToan())) continue;
+                var changed = luot.payer().handle(new ChangeChiTietHoaDonDoiTuongCommand(invoice.getId(), line.getId(), payer,
+                        p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh()));
+                if (changed.isFailure()) {
+                    var error = changed.getError().orElseThrow();
+                    // Dịch vụ không có giá BHYT vẫn do bệnh nhân tự trả, không chặn việc đổi đối tượng.
+                    if ("BHYT_PRICE_MISSING".equals(error.ma())) continue;
+                    return KetQua.failure(error.ma(), error.thongDiep());
+                }
+                count++;
+            }
+        }
+        return KetQua.success(count);
     }
 
     @PostMapping("/visits/{visitId}/transfer-room")
@@ -560,57 +640,32 @@ public class HisExaminationController {
         if (targetRoomId <= 0) {
             throw new ApiException(400, "INVALID_ROOM", "Vui lòng chọn phòng khám đích.");
         }
-        try (Connection conn = SqlConnection.getConnection()) {
-            int newDeptId;
-            String newRoomName;
-            String newDeptName;
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT pk.maKhoa, pk.tenPhong, ISNULL(k.tenKhoa, N'') AS tenKhoa "
-                            + "FROM dbo.PhongKham pk JOIN dbo.Khoa k ON k.id = pk.maKhoa "
-                            + "WHERE pk.id = ? AND k.maCoSo = ? AND pk.isDeleted = 0 AND ISNULL(pk.hoatDong, 1) = 1")) {
-                ps.setInt(1, targetRoomId);
-                ps.setInt(2, p.facilityId());
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        throw new ApiException(400, "ROOM_NOT_FOUND", "Phòng khám đích không tồn tại hoặc đã ngừng hoạt động.");
-                    }
-                    newDeptId = rs.getInt("maKhoa");
-                    newRoomName = safe(rs.getString("tenPhong"));
-                    newDeptName = safe(rs.getString("tenKhoa"));
-                }
+        orThrow(nhanRoi(visitId, () -> luot.transfer().handle(new TransferLuotKhamCommand(visitId, targetRoomId, TransferLyDoMa.CLINIC_LOAD_BALANCING,
+                note.isEmpty() ? null : note, p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh()))));
+        String newRoomName = "", newDeptName = "";
+        try (Connection conn = SqlConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT pk.tenPhong, k.tenKhoa FROM dbo.PhongKham pk JOIN dbo.Khoa k ON k.id = pk.maKhoa WHERE pk.id = ?")) {
+            ps.setInt(1, targetRoomId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) { newRoomName = safe(rs.getString(1)); newDeptName = safe(rs.getString(2)); }
             }
-            String appendNote = vuaGhiChuTiepDon("[Chuyển phòng → " + newRoomName + (note.isEmpty() ? "" : ": " + note) + "]");
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE dbo.LuotKham SET maPhongKham = ?, maKhoa = ?, "
-                            + "trangThai = CASE WHEN trangThai = 'DANG_KHAM' THEN 'CHO_KHAM' ELSE trangThai END, "
-                            + "ghiChuTiepDon = RIGHT(CASE WHEN ISNULL(LTRIM(RTRIM(ghiChuTiepDon)), N'') = N'' THEN ? ELSE ghiChuTiepDon + N' | ' + ? END, 500), "
-                            + "updatedAt = GETDATE(), updatedBy = ? "
-                            + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0 AND trangThai NOT IN ('HOAN_THANH','DA_HUY')")) {
-                ps.setInt(1, targetRoomId);
-                ps.setInt(2, newDeptId);
-                ps.setString(3, appendNote);
-                ps.setString(4, appendNote);
-                ps.setInt(5, p.userId());
-                ps.setInt(6, visitId);
-                ps.setInt(7, p.facilityId());
-                if (ps.executeUpdate() == 0) {
-                    throw new ApiException(400, "TRANSFER_FAILED", "Không thể chuyển phòng (lượt khám đã hoàn thành hoặc đã hủy).");
-                }
-            }
-            return Map.of("ok", true, "visitId", visitId, "newRoomName", newRoomName, "newDeptName", newDeptName);
         }
+        appendReceptionNote(visitId, p, "[Chuyển phòng → " + newRoomName + (note.isEmpty() ? "" : ": " + note) + "]");
+        return Map.of("ok", true, "visitId", visitId, "newRoomName", newRoomName, "newDeptName", newDeptName);
     }
 
     @PostMapping("/visits/{visitId}/move-today")
     public Map<String, Object> moveVisitToToday(HttpServletRequest req, @PathVariable int visitId) {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         try {
-            var res = queueActionRepo.chuyenLuotKhamVeHomNay(visitId, p.facilityId(), p.userId());
+            var res = luot.thaoTac().moveLuotKhamVeHomNay(visitId, p.facilityId(), p.userId());
             return Map.of(
                     "ok", true,
                     "alreadyToday", res.daThucHienHomNay(),
                     "newDate", res.ngayKhamMoi() != null ? res.ngayKhamMoi().toString() : LocalDate.now().toString(),
                     "newQueueNo", safe(res.hienThiHangDoiMoi()));
+        } catch (SecurityException ex) {
+            throw ex;
         } catch (RuntimeException ex) {
             throw new ApiException(400, "MOVE_TODAY_FAILED", ex.getMessage());
         }
@@ -630,8 +685,10 @@ public class HisExaminationController {
         }
         LocalDate d = LocalDate.parse(dateStr);
         try {
-            queueActionRepo.datLichTaiKham(visitId, patientId, p.userId(), p.facilityId(), d.atTime(8, 0), reason);
+            luot.thaoTac().bookLichTaiKham(visitId, patientId, p.userId(), p.facilityId(), d.atTime(8, 0), reason);
             return Map.of("ok", true, "date", dateStr);
+        } catch (SecurityException ex) {
+            throw ex;
         } catch (RuntimeException ex) {
             throw new ApiException(400, "BOOK_REEXAM_FAILED", ex.getMessage());
         }
@@ -639,9 +696,10 @@ public class HisExaminationController {
 
     @GetMapping("/visits/{visitId}/guardian")
     public Map<String, Object> getGuardian(HttpServletRequest req, @PathVariable int visitId) throws SQLException {
+        luot.thaoTac().yeuCauXemBenhAn();
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         int patientId = resolvePatientId(visitId, p.facilityId());
-        var g = queueActionRepo.getThongTinNguoiGiamHo(patientId);
+        var g = luot.thaoTac().getThongTinNguoiGiamHo(patientId);
         return Map.of(
                 "tenNguoiLienHe", g != null ? safe(g.tenNguoiLienHe()) : "",
                 "soDienThoaiLienHe", g != null ? safe(g.soDienThoaiLienHe()) : "");
@@ -657,14 +715,15 @@ public class HisExaminationController {
         var info = new IKhamBenhThaoTacHangDoiRepository.GuardianInfo(
                 safe(body.get("tenNguoiLienHe")).trim(),
                 safe(body.get("soDienThoaiLienHe")).trim());
-        queueActionRepo.updateThongTinNguoiGiamHo(patientId, info, p.userId());
+        luot.thaoTac().updateThongTinNguoiGiamHo(patientId, info, p.userId());
         return Map.of("ok", true);
     }
 
     @GetMapping("/visits/{visitId}/note")
     public Map<String, Object> getVisitNote(HttpServletRequest req, @PathVariable int visitId) {
+        luot.thaoTac().yeuCauXemBenhAn();
         HisAuthFilter.requirePrincipal(req);
-        String note = queueActionRepo.getGhiChuLuotKham(visitId);
+        String note = luot.thaoTac().getGhiChuLuotKham(visitId);
         return Map.of("note", safe(note));
     }
 
@@ -674,23 +733,25 @@ public class HisExaminationController {
             @PathVariable int visitId,
             @RequestBody Map<String, String> body) {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
-        queueActionRepo.updateGhiChuLuotKham(visitId, safe(body.get("note")).trim(), p.userId());
+        luot.thaoTac().updateGhiChuLuotKham(visitId, safe(body.get("note")).trim(), p.userId());
         return Map.of("ok", true);
     }
 
     @PostMapping("/visits/{visitId}/reopen")
-    public Map<String, Object> reopenVisit(HttpServletRequest req, @PathVariable int visitId) throws SQLException {
+    public Map<String, Object> reopenVisit(HttpServletRequest req, @PathVariable int visitId,
+            @RequestBody(required = false) Map<String, String> body) throws SQLException {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                     "UPDATE dbo.LuotKham SET trangThai = 'DANG_KHAM', emrLocked = 0, updatedAt = GETDATE(), updatedBy = ? "
-                             + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0")) {
-            ps.setInt(1, p.userId());
-            ps.setInt(2, visitId);
-            ps.setInt(3, p.facilityId());
-            if (ps.executeUpdate() == 0) {
-                throw new ApiException(404, "VISIT_NOT_FOUND", "Không tìm thấy lượt khám #" + visitId);
+        String reason = body == null ? "" : safe(body.get("reason"));
+        if (reason.isEmpty()) {
+            throw new ApiException(400, "REASON_REQUIRED", "Vui lòng nhập lý do mở lại bệnh án.");
+        }
+        switch (luot.reopen().reopenBenhAn(visitId, p.toPhanQuyenNguCanh(), IMoLaiBenhAnRepository.CheDo.XU_TRI_LAI)) {
+            case DA_MO -> {
+                ghiNhatKy(p, KiemToanHanhDongMa.EMR_REOPENED, visitId);
+                appendReceptionNote(visitId, p, "[Mở lại bệnh án: " + reason + "]");
             }
+            case DA_TIEP_NHAN_DIEU_TRI -> throw new ApiException(409, "INTAKE_ALREADY_ACCEPTED", "Khoa điều trị đã tiếp nhận, không thể mở lại lượt khám nguồn.");
+            default -> throw new ApiException(409, "REOPEN_FAILED", "Lượt khám chưa hoàn thành hoặc nằm ngoài khoa đang làm việc.");
         }
         return Map.of("ok", true, "visitId", visitId);
     }
@@ -705,29 +766,15 @@ public class HisExaminationController {
         if (reason.isEmpty()) {
             throw new ApiException(400, "REASON_REQUIRED", "Vui lòng nhập lý do hủy tiếp đón.");
         }
-        String appendNote = vuaGhiChuTiepDon("[Hủy tiếp đón: " + reason + "]");
-        try (Connection conn = SqlConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                     "UPDATE dbo.LuotKham SET trangThai = 'DA_HUY', "
-                             + "ghiChuTiepDon = RIGHT(CASE WHEN ISNULL(LTRIM(RTRIM(ghiChuTiepDon)), N'') = N'' THEN ? ELSE ghiChuTiepDon + N' | ' + ? END, 500), "
-                             + "updatedAt = GETDATE(), updatedBy = ? "
-                             + "WHERE id = ? AND maCoSo = ? AND isDeleted = 0 AND trangThai NOT IN ('HOAN_THANH','DA_HUY')")) {
-            ps.setString(1, appendNote);
-            ps.setString(2, appendNote);
-            ps.setInt(3, p.userId());
-            ps.setInt(4, visitId);
-            ps.setInt(5, p.facilityId());
-            if (ps.executeUpdate() == 0) {
-                throw new ApiException(400, "CANCEL_FAILED", "Không thể hủy tiếp đón (lượt khám đã hoàn thành hoặc đã hủy).");
-            }
-        }
+        orThrow(luot.cancel().handle(new CancelLuotKhamCommand(visitId, reason, p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh())));
         return Map.of("ok", true, "visitId", visitId);
     }
 
     @GetMapping("/visits/{visitId}/card")
     public Map<String, Object> getPatientCard(HttpServletRequest req, @PathVariable int visitId) {
+        luot.thaoTac().yeuCauXemBenhAn();
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
-        var d = queueActionRepo.getThongTinTheBenhNhan(visitId, p.facilityId());
+        var d = luot.thaoTac().getThongTinTheBenhNhan(visitId, p.facilityId());
         if (d == null) {
             throw new ApiException(404, "CARD_NOT_FOUND", "Không tìm thấy thông tin thẻ khám bệnh.");
         }
@@ -755,14 +802,23 @@ public class HisExaminationController {
         if (!List.of("BHYT", "THU_PHI", "YEU_CAU").contains(subjectType)) {
             throw new ApiException(400, "INVALID_SUBJECT", "Đối tượng khám phải là BHYT, THU_PHI hoặc YEU_CAU.");
         }
-        queueActionRepo.doiDoiTuongLuotKham(visitId, subjectType, p.userId());
+        orThrow(txManager.inTransaction(() -> {
+            try {
+                luot.thaoTac().changeDoiTuongLuotKham(visitId, subjectType, p.userId());
+                return repriceInvoice(visitId, p, "BHYT".equals(subjectType) ? "BHYT" : "THU_PHI");
+            } catch (SecurityException ex) {
+                return KetQua.<Integer>failure("AUTHORIZATION_DENIED", ex.getMessage());
+            } catch (IllegalStateException ex) {
+                return KetQua.<Integer>failure("CHANGE_SUBJECT_FAILED", ex.getMessage());
+            }
+        }));
         return Map.of("ok", true, "subjectType", subjectType);
     }
 
     @GetMapping("/inpatient-beds")
     public List<Map<String, Object>> listInpatientBeds(HttpServletRequest req) {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
-        var rows = queueActionRepo.getDanhSachLuotNhapVien(p.facilityId());
+        var rows = luot.thaoTac().getDanhSachLuotNhapVien(p.facilityId());
         List<Map<String, Object>> out = new ArrayList<>();
         for (var r : rows) {
             String[] parsed = parseBedAssignment(r.phanCongGiuong());
@@ -794,7 +850,7 @@ public class HisExaminationController {
         String bedCode = safe(body.get("bedCode")).trim();
         String note = safe(body.get("note")).trim();
         try {
-            queueActionRepo.setGiuongNoiTru(visitId, p.facilityId(), wardName, bedCode, note, p.userId());
+            luot.thaoTac().setGiuongNoiTru(visitId, p.facilityId(), wardName, bedCode, note, p.userId());
             return Map.of("ok", true, "visitId", visitId);
         } catch (IllegalArgumentException ex) {
             throw new ApiException(400, "INVALID_BED_INPUT", ex.getMessage());
@@ -809,7 +865,7 @@ public class HisExaminationController {
             @PathVariable int visitId) {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         try {
-            queueActionRepo.releaseGiuongNoiTru(visitId, p.facilityId(), p.userId());
+            luot.thaoTac().releaseGiuongNoiTru(visitId, p.facilityId(), p.userId());
             return Map.of("ok", true, "visitId", visitId);
         } catch (IllegalArgumentException ex) {
             throw new ApiException(400, "INVALID_BED_RELEASE", ex.getMessage());

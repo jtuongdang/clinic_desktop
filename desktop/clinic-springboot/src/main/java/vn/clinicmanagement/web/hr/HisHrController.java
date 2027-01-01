@@ -313,6 +313,9 @@ public class HisHrController {
         }
         LocalDate workDate = LocalDate.parse(body.date().trim());
         try (Connection conn = SqlConnection.getConnection()) {
+            if (vn.clinicmanagement.infrastructure.persistence.nhansu.NghiPhepRepository.dangNghi(conn, body.employeeId(), workDate)) {
+                throw new ApiException(409, "ON_LEAVE", "Nhân viên đã được duyệt nghỉ phép ngày này.");
+            }
             int deptId = body.departmentId() != null && body.departmentId() > 0 ? body.departmentId() : p.departmentId();
             if (body.roomId() != null && body.roomId() > 0) {
                 try (PreparedStatement ps = conn.prepareStatement("SELECT maKhoa FROM dbo.PhongKham WHERE id = ?")) {

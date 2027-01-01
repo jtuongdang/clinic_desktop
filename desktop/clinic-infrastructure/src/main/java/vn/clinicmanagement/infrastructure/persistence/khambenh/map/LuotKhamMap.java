@@ -23,6 +23,7 @@ public final class LuotKhamMap {
             v.setMaCoSo(rs.getInt("maCoSo"));
             v.setMaKhoa(rs.getInt("maKhoa"));
             v.setMaPhongKham((Integer)rs.getObject("maPhongKham"));
+            v.setDoiTuongKham(docDoiTuong(rs.getString("doiTuongKham")));
             v.setHinhThucDieuTri(rs.getString("hinhThucDieuTri") == null ? HinhThucDieuTri.NGOAI_TRU : HinhThucDieuTri.valueOf(rs.getString("hinhThucDieuTri")));
             v.setTrangThai(rs.getString("trangThai") == null ? null : TrangThaiLuotKham.valueOf(rs.getString("trangThai")));
             v.setNgayKham(rs.getDate("ngayKham") == null ? null : rs.getDate("ngayKham").toLocalDate());
@@ -46,4 +47,11 @@ public final class LuotKhamMap {
             v.setSoNgayNghiHuongBHXH((Integer)rs.getObject("soNgayNghiHuongBHXH"));
             return v;
         }
+
+    /** Thiếu cột này thì chi phí của bệnh nhân BHYT bị tính như tự trả. Mã "YEU_CAU" do bản cũ ghi. */
+    private static DoiTuongKham docDoiTuong(String ma) {
+        if (ma == null || ma.isBlank()) return DoiTuongKham.THU_PHI;
+        if ("YEU_CAU".equals(ma.trim())) return DoiTuongKham.DICH_VU_YEU_CAU;
+        try { return DoiTuongKham.valueOf(ma.trim()); } catch (IllegalArgumentException ex) { return DoiTuongKham.THU_PHI; }
+    }
 }

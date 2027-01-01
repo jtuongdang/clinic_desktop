@@ -52,6 +52,14 @@ public final class LichHenTiepDonHandler extends BoXuLyCoPhanQuyen {
         return duLieu.recordDenKham(id, benhNhan, bacSi, coSo, khoa, phong, dichVu, lyDo, actor, ngay, toanCoSo);
     }
 
+    /** Cùng quyền với ghi nhận đến khám vì là hai kết quả của một việc. {@code id} null là mọi lịch từ hôm qua trở về trước. */
+    public int recordKhongDen(Integer id, int coSo, int actor) throws SQLException {
+        var phien = nguCanhHienTai();
+        boolean toanCoSo = toanCoSo(phien, HanhDongQuyen.GHI_NHAN_DEN_KHAM, coSo, actor);
+        int soLich = duLieu.danhDauKhongDen(id, coSo, toanCoSo ? null : phien.idKhoa(), actor);
+        if (id != null && soLich == 0) throw new IllegalStateException("Lịch hẹn chưa tới giờ hoặc không còn chờ khám.");
+        return soLich;
+    }
     public void cancelLichHen(int id, int coSo, int actor, String lyDo) throws SQLException {
         var phien = nguCanhHienTai();
         if (toanCoSo(phien, HanhDongQuyen.HUY, coSo, actor)) duLieu.cancelLichHen(id, coSo, actor, lyDo);

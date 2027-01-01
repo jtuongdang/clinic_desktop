@@ -253,21 +253,30 @@ public final class ChiDinhThucPhamChucNangBieuMau extends JPanel {
         int doc = maBacSiThanhVien > 0 ? maBacSiThanhVien : auth.idNhanVien();
         PrescribeThuocCommand cmd = new PrescribeThuocCommand(
                 maLuotKhamThanhVien, doc, auth.idCoSo(), null,
-                "Tư vấn Thực phẩm chức năng", txtKhamBenhChiDinhThucPhamAdvice.getText().trim(), true,
+                "Tư vấn Thực phẩm chức năng", txtKhamBenhChiDinhThucPhamAdvice.getText().trim(), false,
                 List.copyOf(cacDongChiTietBanNhap), auth);
-        new SwingWorker<String, Void>() {
+        guiKhamBenhChiDinhThucPhamChucNang(cmd);
+    }
+
+    // Gửi chỉ định; nếu có cảnh báo dị ứng hoặc trùng thành phần thì chỉ gửi lại khi bác sĩ xác nhận
+    private void guiKhamBenhChiDinhThucPhamChucNang(PrescribeThuocCommand cmd) {
+        new SwingWorker<vn.clinicmanagement.application.common.KetQua<?>, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
-            protected String doInBackground() {
-                var res = KhamBenhCompositionRoot.prescribeWithAutoStart(cacDichVuThanhVien, cmd);
-                return res.isSuccess() ? null : res.getError().map(e -> e.thongDiep()).orElse("Không thể lưu chỉ định TPCN.");
+            protected vn.clinicmanagement.application.common.KetQua<?> doInBackground() {
+                return KhamBenhCompositionRoot.prescribeWithAutoStart(cacDichVuThanhVien, cmd);
             }
 
             // Cập nhật giao diện sau khi luồng nền hoàn tất
             @Override
             protected void done() {
                 try {
-                    String err = get();
+                    var res = get();
+                    if (KhamBenhCompositionRoot.laCanhBaoThuoc(res)) {
+                        if (KhamBenhCompositionRoot.xacNhanCanhBaoThuoc(ChiDinhThucPhamChucNangBieuMau.this, res)) guiKhamBenhChiDinhThucPhamChucNang(cmd.daXacNhanCanhBao());
+                        return;
+                    }
+                    String err = res.isSuccess() ? null : res.getError().map(e -> e.thongDiep()).orElse("Không thể lưu chỉ định TPCN.");
                     if (err != null) {
                         JOptionPane.showMessageDialog(ChiDinhThucPhamChucNangBieuMau.this, err, "Lỗi lưu TPCN", JOptionPane.ERROR_MESSAGE);
                     } else {

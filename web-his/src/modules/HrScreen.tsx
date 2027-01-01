@@ -20,9 +20,10 @@ import { apiRequest } from '../lib/api';
 import type { HisSession } from '../types/auth';
 import { SwingSelect } from '../components/SwingSelect';
 import { SwingPrintDialog } from '../components/SwingPrintDialog';
+import { LeavePanel } from '../components/LeavePanel';
 import { SwingPager } from '../components/SwingPager';
 
-type HrTab = 'CALENDAR' | 'STAFF' | 'ATTENDANCE' | 'PAYROLL';
+type HrTab = 'CALENDAR' | 'STAFF' | 'ATTENDANCE' | 'LEAVE' | 'PAYROLL';
 
 interface ShiftOpt { id: number; tenCa: string; gioBatDau: string; gioKetThuc: string; }
 interface RoomOpt { id: number; tenPhong: string; maKhoa: number; tenKhoa?: string; shiftCount?: number; }
@@ -305,6 +306,9 @@ export const HrScreen: React.FC<{ session: HisSession }> = ({ session }) => {
         <button type="button" className={`sw-subtab ${tab === 'ATTENDANCE' ? 'active' : ''}`} onClick={() => setTab('ATTENDANCE')}>
           <Clock size={13} /> Chấm Công ({attList.length})
         </button>
+        <button type="button" className={`sw-subtab ${tab === 'LEAVE' ? 'active' : ''}`} onClick={() => setTab('LEAVE')}>
+          <Calendar size={13} /> Nghỉ Phép
+        </button>
         <button type="button" className={`sw-subtab ${tab === 'PAYROLL' ? 'active' : ''}`} onClick={() => setTab('PAYROLL')}>
           <Wallet size={13} /> Bảng Lương &amp; Phiếu Lương
         </button>
@@ -550,6 +554,8 @@ export const HrScreen: React.FC<{ session: HisSession }> = ({ session }) => {
           <SwingPager page={attPage} pageSize={attSize} total={attTotal} onChange={(p, sz) => { setAttPage(p); setAttSize(sz); }} />
         </div>
       )}
+
+      {tab === 'LEAVE' && <LeavePanel isAdmin={isAdmin} userId={session.userId} employees={employees} />}
 
       {/* ==================== TAB 4: PAYROLL ==================== */}
       {tab === 'PAYROLL' && (

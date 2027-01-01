@@ -5,6 +5,11 @@ import java.util.Optional;
 
 public interface IBenhNhanRepository extends IRepository<BenhNhan> {
     default Optional<BenhNhan> findTheoIdTrongCoSo(int patientId, int facilityId) { return Optional.empty(); }
+    /**
+     * Mọi dị ứng đã biết của bệnh nhân, kể cả do khoa khác hoặc lượt khám trước ghi. Cố ý không giới hạn theo phạm vi
+     * khoa: bỏ sót một dị ứng nguy hiểm hơn là cho bác sĩ kê đơn biết nó.
+     */
+    default List<String> getDiUngDaBiet(int patientId) { return List.of(); }
     default boolean isBenhNhanCuaBacSi(int patientId, int facilityId, int doctorId) { return false; }
     default List<BenhNhan> findBenhNhanTrongCoSo(String keyword, int facilityId, int limit) { return List.of(); }
     default List<BenhNhan> findBenhNhanTheoPhanCong(String keyword, int facilityId, int departmentId,

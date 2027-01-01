@@ -90,4 +90,16 @@ final class HoaDonTruyVan {
         return JdbcExecutor.queryList(connections, sql, binder, mapper,
                 "Không thể lưu hoặc truy vấn dữ liệu hóa đơn.");
     }
+
+    int getMucHuongTheoThe(int patientId, java.time.LocalDate date) {
+        String sql = "SELECT MAX(CASE WHEN mienCungChiTra=1 AND (ngayMienCungChiTra IS NULL OR ngayMienCungChiTra<=?) THEN 100 ELSE mucHuong END) "
+                + "FROM dbo.BaoHiem WHERE maBenhNhan=? AND isDeleted=0 AND ISNULL(loaiBaoHiem,'BHYT')='BHYT' AND mucHuong>0 AND (ngayBatDau IS NULL OR ngayBatDau<=?) AND ngayHetHan>=?";
+        java.sql.Date ngay = java.sql.Date.valueOf(date == null ? java.time.LocalDate.now() : date);
+        try (var lease = connections.acquire(); var ps = lease.connection().prepareStatement(sql)) {
+            ps.setDate(1, ngay); ps.setInt(2, patientId); ps.setDate(3, ngay); ps.setDate(4, ngay);
+            try (var rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : 0; }
+        } catch (java.sql.SQLException ex) {
+            throw new IllegalStateException("Không đọc được mức hưởng BHYT.", ex);
+        }
+    }
 }

@@ -274,6 +274,20 @@ public final class KhamBenhCompositionRoot {
         return prescribeWithAutoStart(services, cmd, null, null, null, null);
     }
 
+    public static boolean laCanhBaoThuoc(KetQua<?> res) {
+        String ma = res == null ? null : res.getErrorCode().orElse(null);
+        return "ALLERGY_WARNING".equals(ma) || "DUPLICATE_DRUG_WARNING".equals(ma);
+    }
+
+    /** Hỏi bác sĩ có vẫn kê đơn sau cảnh báo không; mặc định là không. */
+    public static boolean xacNhanCanhBaoThuoc(java.awt.Component parent, KetQua<?> res) {
+        Object[] luaChon = {"Xem lại đơn", "Vẫn kê đơn này"};
+        String noiDung = res.getError().map(e -> e.thongDiep()).orElse("Đơn thuốc có cảnh báo an toàn.");
+        return javax.swing.JOptionPane.showOptionDialog(parent, noiDung + "\n\nNếu vẫn kê, cảnh báo này sẽ được lưu trên đơn thuốc.",
+                "Cảnh báo an toàn thuốc", javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.WARNING_MESSAGE,
+                null, luaChon, luaChon[0]) == 1;
+    }
+
     /**
      * Kê đơn thuốc / phiếu vật tư từ màn hình khám bệnh; tự kích hoạt lượt khám `CHO_KHAM`
      * và lưu chẩn đoán ICD mới vào `ChanDoan` (nếu bác sĩ vừa chọn/cập nhật chẩn đoán).

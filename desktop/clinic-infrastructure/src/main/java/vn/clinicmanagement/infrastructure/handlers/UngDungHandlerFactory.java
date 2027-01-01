@@ -624,6 +624,9 @@ public final class UngDungHandlerFactory {
             @Override public void confirmTrongPhamVi(int id, int facility, int department, int actor) throws SQLException {
                 LichHenTiepDonRepository.xacNhanTrongPhamVi(id, facility, department, actor);
             }
+            @Override public int danhDauKhongDen(Integer id, int facility, Integer department, int actor) throws SQLException {
+                return LichHenTiepDonRepository.danhDauKhongDen(id, facility, department, actor);
+            }
             @Override public void cancelTrongPhamVi(int id, int facility, int department, int actor, String reason) throws SQLException {
                 LichHenTiepDonRepository.huyTrongPhamVi(id, facility, department, actor, reason);
             }

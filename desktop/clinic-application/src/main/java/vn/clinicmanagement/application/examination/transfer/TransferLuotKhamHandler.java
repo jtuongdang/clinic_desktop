@@ -55,7 +55,9 @@ public final class TransferLuotKhamHandler extends BoXuLyCoPhanQuyen implements 
         }
         TransferLyDoMa maLyDo = command.maLyDo();
 
-        if (nguCanh == null || !nguCanh.isValid() || maLyDo == null || !maLyDo.isEligibleRole(nguCanh.maVaiTro())) {
+        if (nguCanh == null || !nguCanh.isValid() || maLyDo == null
+                || (!maLyDo.isEligibleRole(nguCanh.maVaiTro())
+                    && !("ADMIN".equals(nguCanh.maVaiTro()) && duocPhep(nguCanh, "BENH_AN_DIEN_TU", HanhDongQuyen.THAO_TAC_TOAN_CO_SO)))) {
             return deny(nguCanh, command.nguCanhTacNhanKiemToan(), KiemToanLyDoMa.AUTH_FORBIDDEN);
         }
 

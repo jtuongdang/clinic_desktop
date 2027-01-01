@@ -59,7 +59,7 @@ public final class TiepDonLichHenThe extends JPanel {
     private final JTextField txtTiepDonLichHenTu = new JTextField(8);
     private final JTextField txtTiepDonLichHenDen = new JTextField(8);
     private final JComboBox<String> cmpTiepDonLichHenTrangThai = new JComboBox<>(new String[]{
-            "Tất cả", "CHO_XAC_NHAN", "DA_XAC_NHAN", "HOAN_THANH", "DA_HUY"
+            "Tất cả", "CHO_XAC_NHAN", "DA_XAC_NHAN", "HOAN_THANH", "KHONG_DEN", "DA_HUY"
     });
     private final JTextField txtTiepDonLichHenTimKiem = new JTextField(20);
     private final DefaultTableModel moHinhThanhVien;
@@ -223,6 +223,7 @@ public final class TiepDonLichHenThe extends JPanel {
         });
         JMenuItem mniTiepDonLichHenXacNhanLichHen = menuItem("Xác nhận lịch hẹn", e -> confirmTiepDonLichHenDaChon());
         JMenuItem mniTiepDonLichHenTiepDonNgayTaoLuot = menuItem("Tiếp đón ngay", e -> checkInSelected());
+        JMenuItem mniTiepDonLichHenKhongDen = menuItem("Bệnh nhân không đến", e -> recordKhongDenDaChon());
         JMenuItem mniTiepDonLichHenHuyLichHen = menuItem("Hủy lịch hẹn...", e -> cancelTiepDonLichHenDaChon());
         mniTiepDonLichHenHuyLichHen.setForeground(new Color(180, 35, 25));
         JMenuItem mniTiepDonLichHenTaoLichHenMoi1 = menuItem("Tạo lịch hẹn mới", e -> {
@@ -233,6 +234,7 @@ public final class TiepDonLichHenThe extends JPanel {
         pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenSuaLichHenNapLen);
         pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenXacNhanLichHen);
         pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenTiepDonNgayTaoLuot);
+        pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenKhongDen);
         pumTiepDonLichHenNguCanh.add(mniTiepDonLichHenHuyLichHen);
         pumTiepDonLichHenNguCanh.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
             @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent event) {
@@ -398,6 +400,15 @@ public final class TiepDonLichHenThe extends JPanel {
             vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(UngDungHandlerFactory.getLichHenTiepDonHandler()).confirmLichHen(dong.id(), auth.idCoSo(), auth.idNhanVien());
             return null;
         }, ignored -> {});
+    }
+
+    // Ghi nhận bệnh nhân không đến
+    private void recordKhongDenDaChon() {
+        AppointmentDetail dong = selectedRow();
+        var auth = appointmentActor(dong, HanhDongQuyen.GHI_NHAN_DEN_KHAM);
+        if (auth == null || !canChange(dong)) return;
+        xuLyTiepDonLichHenTheoTacVu(auth, "Không ghi nhận được", () -> vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop
+                .gan(UngDungHandlerFactory.getLichHenTiepDonHandler()).recordKhongDen(dong.id(), auth.idCoSo(), auth.idNhanVien()), ignored -> {});
     }
 
     // Hủy đang chọn

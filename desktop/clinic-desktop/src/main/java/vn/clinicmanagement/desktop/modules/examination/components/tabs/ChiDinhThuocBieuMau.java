@@ -896,6 +896,12 @@ public class ChiDinhThuocBieuMau extends JPanel {
         String vanBanChanDoan = icdBoChon != null ? icdBoChon.getDiagnosisTextOnly() : "";
         String chanDoanHienThi = icdBoChon != null ? icdBoChon.getDiagnosisDisplay() : "";
         String truocChanDoan = hienTaiBenhNhan != null && hienTaiBenhNhan.chanDoanThanhVien != null ? hienTaiBenhNhan.chanDoanThanhVien : "";
+        guiKhamBenhChiDinhThuocDonThuoc(cmd, maDaChonIcd, vanBanChanDoan, chanDoanHienThi, truocChanDoan, andClose);
+    }
+
+    // Gửi đơn; nếu có cảnh báo thuốc thì chỉ gửi lại khi bác sĩ xác nhận
+    private void guiKhamBenhChiDinhThuocDonThuoc(PrescribeThuocCommand cmd, Integer maDaChonIcd, String vanBanChanDoan,
+            String chanDoanHienThi, String truocChanDoan, boolean andClose) {
         new SwingWorker<KetQua<PrescribeThuocBienNhan>, Void>() {
             // Chạy tác vụ tải dữ liệu ở luồng nền
             @Override
@@ -917,6 +923,10 @@ public class ChiDinhThuocBieuMau extends JPanel {
                                 "Đã lưu đơn thuốc vào CSDL thành công!\n▶ Mã đơn: " + ma,
                                 "Kê Đơn Thuốc Thành Công", JOptionPane.INFORMATION_MESSAGE);
                         if (andClose && batDongHamGoiLai != null) batDongHamGoiLai.run();
+                    } else if (KhamBenhCompositionRoot.laCanhBaoThuoc(res)) {
+                        if (KhamBenhCompositionRoot.xacNhanCanhBaoThuoc(ChiDinhThuocBieuMau.this, res)) {
+                            guiKhamBenhChiDinhThuocDonThuoc(cmd.daXacNhanCanhBao(), maDaChonIcd, vanBanChanDoan, chanDoanHienThi, truocChanDoan, andClose);
+                        }
                     } else {
                         String errMsg = (res != null && res.getError().isPresent()) ? res.getError().get().thongDiep() : "Lỗi không xác định";
                         JOptionPane.showMessageDialog(ChiDinhThuocBieuMau.this, "Không thể lưu đơn thuốc: " + errMsg,

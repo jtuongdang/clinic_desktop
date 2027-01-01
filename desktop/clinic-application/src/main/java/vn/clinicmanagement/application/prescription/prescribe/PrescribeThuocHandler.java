@@ -140,13 +140,36 @@ public final class PrescribeThuocHandler extends BoXuLyCoPhanQuyen
             cacPhanTuDaXacDinh.add(ketQuaPhanTu.get());
         }
 
-        List<LamSangThuocAnToanDichVu.SafetyWarning> cacCanhBao =
-                anToanThuocDichVu.evaluatePrescriptionSafety(benhNhan, cacPhanTuDaXacDinh);
+        napDiUngDaBiet(benhNhan);
+        List<LamSangThuocAnToanDichVu.SafetyWarning> cacCanhBao = new ArrayList<>(
+                anToanThuocDichVu.evaluatePrescriptionSafety(benhNhan, cacPhanTuDaXacDinh));
+        boolean diUng = !cacCanhBao.isEmpty();
+        cacCanhBao.addAll(anToanThuocDichVu.findTrungHoatChat(cacPhanTuDaXacDinh));
+        String noiDung = cacCanhBao.stream().map(LamSangThuocAnToanDichVu.SafetyWarning::warningMessage)
+                .distinct().collect(java.util.stream.Collectors.joining("\n"));
         if (!cacCanhBao.isEmpty() && !command.ghiDeCanhBaoDiUng()) {
-            return KetQua.failure("ALLERGY_WARNING", cacCanhBao.get(0).warningMessage());
+            return KetQua.failure(diUng ? "ALLERGY_WARNING" : "DUPLICATE_DRUG_WARNING", noiDung);
         }
+        PrescribeThuocCommand daXacNhan = cacCanhBao.isEmpty() ? command : command.withGhiChuCanhBao(noiDung);
 
-        return quanLyGiaoDichThanhVien.inTransaction(() -> createPrescription(command, nguCanh, luotKham, cacPhanTuDaXacDinh));
+        return quanLyGiaoDichThanhVien.inTransaction(() -> createPrescription(daXacNhan, nguCanh, luotKham, cacPhanTuDaXacDinh));
+    }
+
+    /** Hồ sơ đọc từ database không kèm tiền sử, nên phải nạp riêng trước khi đối chiếu. */
+    private void napDiUngDaBiet(BenhNhan benhNhan) {
+        if (benhNhan.getId() == null) return;
+        List<String> daBiet = benhNhanKhoLuuTruThanhVien2.getDiUngDaBiet(benhNhan.getId());
+        if (daBiet == null || daBiet.isEmpty()) return;
+        List<vn.clinicmanagement.domain.patient.TienSuBenh> tienSu = new ArrayList<>(
+                benhNhan.getTienSuBenhs() == null ? List.of() : benhNhan.getTienSuBenhs());
+        for (String moTa : daBiet) {
+            var dong = new vn.clinicmanagement.domain.patient.TienSuBenh();
+            dong.setMaBenhNhan(benhNhan.getId());
+            dong.setLoaiTienSu(vn.clinicmanagement.domain.common.enums.LoaiTienSu.DI_UNG);
+            dong.setMoTa(moTa);
+            tienSu.add(dong);
+        }
+        benhNhan.setTienSuBenhs(tienSu);
     }
 
     private KetQua<PrescribeThuocBienNhan> createPrescription(

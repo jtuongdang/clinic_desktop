@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckSquare, Menu, Printer, RefreshCw, RotateCcw, Search, Undo2 } from 'lucide-react';
+import { CheckSquare, Lock, Menu, Printer, RefreshCw, RotateCcw, Search, Undo2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { apiRequest } from '../lib/api';
 import type { HisSession } from '../types/auth';
+import { ShiftClosingDialog } from '../components/ShiftClosingDialog';
 import { SwingPager } from '../components/SwingPager';
 import { SwingPrintDialog } from '../components/SwingPrintDialog';
 import { SwingSelect } from '../components/SwingSelect';
@@ -139,6 +140,7 @@ export const BillingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
   const [printReceipt, setPrintReceipt] = useState<boolean>(false);
   const [qrPayment, setQrPayment] = useState<QrPayment | null>(null);
   const [qrError, setQrError] = useState('');
+  const [closingShift, setClosingShift] = useState(false);
 
   const qrRef = qrPayment?.transaction?.txnRef;
   const qrStatus = qrPayment?.transaction?.status;
@@ -387,6 +389,7 @@ export const BillingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
         <button type="button" className="sw-ribbon-btn" disabled={!selected || remain <= 0} onClick={handlePayClick}>
           <CheckSquare size={20} color="#374151" /><span>Thanh Toán</span>
         </button>
+        <button type="button" className="sw-ribbon-btn" onClick={() => setClosingShift(true)}><Lock size={20} color="#b45309" /><span>Chốt Ca</span></button>
 
         {inf && (
           <div className="sw-ribbon-patient">
@@ -401,6 +404,7 @@ export const BillingScreen: React.FC<{ session: HisSession }> = ({ session }) =>
       </div>
 
       {notice && <div className={`sw-notice ${notice.type}`}>{notice.text}</div>}
+      {closingShift && <ShiftClosingDialog onClose={() => setClosingShift(false)} />}
 
       <div className="sw-split">
         {/* LEFT PANE */}

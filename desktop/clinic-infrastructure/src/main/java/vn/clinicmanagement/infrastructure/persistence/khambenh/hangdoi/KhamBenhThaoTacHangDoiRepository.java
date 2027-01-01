@@ -45,6 +45,18 @@ public final class KhamBenhThaoTacHangDoiRepository implements IKhamBenhThaoTacH
     }
 
     @Override
+    public boolean nhanLuotChuaPhanCong(int visitId, int facilityId, int departmentId, int doctorId) {
+        String sql = "UPDATE dbo.LuotKham SET maBacSi=?, updatedAt=SYSUTCDATETIME(), updatedBy=?, version=version+1 "
+                + "WHERE id=? AND maCoSo=? AND maKhoa=? AND maBacSi IS NULL AND trangThai='CHO_KHAM' AND isDeleted=0";
+        try (var lease = nguonKetNoiThanhVien.acquire(); var ps = lease.connection().prepareStatement(sql)) {
+            ps.setInt(1, doctorId); ps.setInt(2, doctorId); ps.setInt(3, visitId); ps.setInt(4, facilityId); ps.setInt(5, departmentId);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Không nhận được lượt khám.", ex);
+        }
+    }
+
+    @Override
     public boolean isBenhNhanCuaBacSi(int patientId, int facilityId, int employeeId) {
         return existsInScope("SELECT 1 FROM dbo.LuotKham WHERE maBenhNhan=? AND maCoSo=? AND maBacSi=? AND isDeleted=0",
                 patientId, facilityId, employeeId);
@@ -384,10 +396,17 @@ public final class KhamBenhThaoTacHangDoiRepository implements IKhamBenhThaoTacH
 
     @Override
     public void doiDoiTuongLuotKham(int visitId, String subjectType, int actorId) {
+        if ("BHYT".equals(subjectType) && !existsInScope("SELECT 1 FROM dbo.LuotKham l JOIN dbo.BaoHiem b ON b.maBenhNhan=l.maBenhNhan AND b.isDeleted=0 "
+                + "WHERE l.id=? AND l.isDeleted=0 AND ISNULL(b.loaiBaoHiem,'BHYT')='BHYT' AND b.mucHuong>0 AND (b.ngayBatDau IS NULL OR b.ngayBatDau<=l.ngayKham) AND b.ngayHetHan>=l.ngayKham", visitId)) {
+            throw new IllegalStateException("Bệnh nhân chưa có thẻ BHYT còn hiệu lực vào ngày khám.");
+        }
+        if (existsInScope("SELECT 1 FROM dbo.HoaDon WHERE maLuotKham=? AND isDeleted=0 AND trangThai<>'DA_HUY' AND daThanhToan>0", visitId)) {
+            throw new IllegalStateException("Lượt khám đã thu tiền. Hãy đổi đối tượng từng dòng tại Thu ngân để tính lại phần hoàn hoặc thu thêm.");
+        }
         String sql = "UPDATE dbo.LuotKham SET doiTuongKham = ?, updatedAt = SYSUTCDATETIME(), updatedBy = ? WHERE id = ? AND isDeleted = 0";
         try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire();
              var lenhTruyVan = phienMuonKetNoi.connection().prepareStatement(sql)) {
-            lenhTruyVan.setString(1, subjectType);
+            lenhTruyVan.setString(1, "YEU_CAU".equals(subjectType) ? "DICH_VU_YEU_CAU" : subjectType);
             lenhTruyVan.setInt(2, actorId);
             lenhTruyVan.setInt(3, visitId);
             lenhTruyVan.executeUpdate();

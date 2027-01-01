@@ -48,6 +48,13 @@ public final class LuotKhamRepository implements ILuotKhamRepository {
             return statement.executeUpdate() == 1;
         } catch (SQLException ex) { throw new IllegalStateException("Không thể hủy lượt tiếp đón.", ex); }
     }
+    @Override public boolean daCoChanDoan(int visitId) {
+        try (var lease = nguonKetNoiThanhVien.acquire(); var ps = lease.connection().prepareStatement(
+                "SELECT 1 FROM dbo.ChanDoan WHERE maLuotKham=? AND isDeleted=0 AND (maICD IS NOT NULL OR NULLIF(LTRIM(RTRIM(chanDoanText)),N'') IS NOT NULL)")) {
+            ps.setInt(1, visitId);
+            try (var rs = ps.executeQuery()) { return rs.next(); }
+        } catch (SQLException ex) { throw new IllegalStateException("Không kiểm tra được chẩn đoán.", ex); }
+    }
     @Override public List<LuotKham> getTatCa() { return query(false, "1=1"); }
     @Override public List<LuotKham> getLuotKhamTheoBacSi(int doctor, LocalDate date) {
         return query(false, "maBacSi=? AND ngayKham=?", doctor, date);

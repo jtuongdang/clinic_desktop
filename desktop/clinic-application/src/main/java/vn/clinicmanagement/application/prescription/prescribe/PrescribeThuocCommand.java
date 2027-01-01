@@ -35,6 +35,19 @@ public record PrescribeThuocCommand(
                 authorizationContext, createTacNhanKiemToan(authorizationContext));
     }
 
+    /** Cùng đơn này, sau khi bác sĩ đã đọc cảnh báo và quyết định vẫn kê. */
+    public PrescribeThuocCommand daXacNhanCanhBao() {
+        return new PrescribeThuocCommand(idLuotKham, idBacSi, idCoSo, idKho, ghiChu, loiDanDonThuoc, true, cacMatHang,
+                nguCanhPhanQuyen, nguCanhTacNhanKiemToan);
+    }
+
+    /** Lưu lại trên đơn cảnh báo mà bác sĩ đã chấp nhận, để dược sĩ và người kiểm tra sau này thấy được. */
+    PrescribeThuocCommand withGhiChuCanhBao(String canhBao) {
+        String moi = (ghiChu == null || ghiChu.isBlank() ? "" : ghiChu.trim() + " | ") + "Bác sĩ vẫn kê sau cảnh báo: " + canhBao.replace('\n', ';');
+        return new PrescribeThuocCommand(idLuotKham, idBacSi, idCoSo, idKho, moi.length() > 500 ? moi.substring(0, 500) : moi,
+                loiDanDonThuoc, ghiDeCanhBaoDiUng, cacMatHang, nguCanhPhanQuyen, nguCanhTacNhanKiemToan);
+    }
+
     private static KiemToanTacNhanNguCanh createTacNhanKiemToan(PhanQuyenNguCanh context) {
         return context != null && context.isValid()
                 ? new KiemToanTacNhanNguCanh(

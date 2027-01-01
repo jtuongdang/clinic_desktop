@@ -90,7 +90,7 @@ final class DoanhThuPhieuThuQuery {
                 + "THEN ISNULL(h.soTienGiamGia, 0) ELSE 0 END AS soTienGiamGia, "
                 + "ISNULL(h.lyDoGiamGia, N'') AS lyDoGiamGia, ISNULL(pt.ghiChu, N'') AS ghiChu, "
                 + "ISNULL(pt.soThu, N'') AS soThu, ISNULL(pt.laSoTruc, 0) AS laSoTruc, "
-                + "ISNULL(pt.loaiPhieu, N'THU_TIEN') AS loaiPhieu, ISNULL(pt.daChotSo, 0) AS daChotSo, "
+                + "ISNULL(pt.loaiPhieu, N'THU_TIEN') AS loaiPhieu, CAST(CASE WHEN pt.daChotSo = 1 OR EXISTS (SELECT 1 FROM dbo.ChotCaPhieuThu k WHERE k.maPhieuThu = pt.id) THEN 1 ELSE 0 END AS BIT) AS daChotSo, "
                 + "ISNULL(h.trangThai, N'') AS trangThai, "
                 + "ISNULL(svcMeta.moTaDichVu, N'') AS moTaDichVu "
                 + "FROM dbo.PhieuThu pt "

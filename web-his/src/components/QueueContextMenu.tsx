@@ -138,7 +138,9 @@ export const QueueContextMenu: React.FC<{
         onNotice({ type: 'ok', text: `Đã gọi bệnh nhân ${patient.hoTen} (${patient.maBenhNhan}) vào phòng khám.` });
         onRefresh(patient.idLuotKham);
       } else if (action === 'REOPEN') {
-        await apiRequest(`/api/his/examination/visits/${patient.idLuotKham}/reopen`, { method: 'POST' });
+        const reason = window.prompt(`Lý do mở lại bệnh án của ${patient.hoTen}:`)?.trim();
+        if (!reason) return;
+        await apiRequest(`/api/his/examination/visits/${patient.idLuotKham}/reopen`, { method: 'POST', body: JSON.stringify({ reason }) });
         onNotice({ type: 'ok', text: `Đã mở lại bệnh án cho ${patient.hoTen}.` });
         onRefresh(patient.idLuotKham);
       }

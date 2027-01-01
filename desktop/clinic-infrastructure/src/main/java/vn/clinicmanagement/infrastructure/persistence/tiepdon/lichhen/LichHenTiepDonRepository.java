@@ -15,6 +15,8 @@ import java.util.List;
 public final class LichHenTiepDonRepository {
     private static final ZoneId PHONG_KHAM_MUI_GIO = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String SUA_DUOC_LICH_HEN = " AND trangThai IN ('CHO_XAC_NHAN', 'DA_XAC_NHAN')";
+    /** Đến trễ trong ngày sau khi đã bị đánh dấu không đến thì vẫn tiếp nhận được. */
+    private static final String TIEP_NHAN_DUOC = " AND (trangThai IN ('CHO_XAC_NHAN', 'DA_XAC_NHAN') OR (trangThai = 'KHONG_DEN' AND CAST(thoiGianBatDau AS DATE) = ?))";
     private static final String DA_CU_LICH_HEN = "Lịch hẹn đã đổi trạng thái hoặc nằm ngoài cơ sở đang làm việc.";
 
     private static final String HOAT_DONG_CAC_BAC_SI = """
@@ -42,6 +44,9 @@ public final class LichHenTiepDonRepository {
         try (var ketNoi = SqlConnection.getConnection()) {
             ketNoi.setAutoCommit(false);
             checkBacSiConHoatDong(ketNoi, facilityId, draft.idBacSi());
+            if (vn.clinicmanagement.infrastructure.persistence.nhansu.NghiPhepRepository.dangNghi(ketNoi, draft.idBacSi(), draft.thoiDiemBatDau().toLocalDate())) {
+                throw new IllegalStateException("Bác sĩ nghỉ phép ngày này, vui lòng chọn ngày hoặc bác sĩ khác.");
+            }
             try (var department = ketNoi.prepareStatement("SELECT 1 FROM dbo.Khoa WHERE id=? AND maCoSo=? AND isDeleted=0 AND hoatDong=1")) {
                 department.setInt(1, deptId); department.setInt(2, facilityId);
                 try (var rows = department.executeQuery()) {
@@ -265,6 +270,26 @@ public final class LichHenTiepDonRepository {
         }
     }
 
+    /** Ghi nhận bệnh nhân không đến cho lịch đã qua giờ. {@code khoa} null là toàn cơ sở, {@code id} null là mọi lịch trước hôm nay. */
+    public static int danhDauKhongDen(Integer id, int facilityId, Integer khoa, int employeeId) throws SQLException {
+        try (Connection ketNoi = SqlConnection.getConnection();
+             PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
+                     "UPDATE dbo.LichHen SET trangThai = 'KHONG_DEN', ghiChuHuy = N'Bệnh nhân không đến khám', updatedAt = SYSDATETIME(), updatedBy = ? "
+                             + "WHERE maCoSo = ? AND isDeleted = 0" + SUA_DUOC_LICH_HEN
+                             + (id != null ? " AND id = ?" : "") + " AND thoiGianBatDau < ?"
+                             + (khoa != null ? " AND maKhoa = ?" : ""))) {
+            int i = 1;
+            lenhTruyVan.setInt(i++, employeeId);
+            lenhTruyVan.setInt(i++, facilityId);
+            if (id != null) lenhTruyVan.setInt(i++, id);
+            // So với giờ phòng khám, không dùng giờ máy chủ SQL vì máy chủ có thể chạy giờ UTC.
+            var gio = java.time.LocalDateTime.now(PHONG_KHAM_MUI_GIO);
+            lenhTruyVan.setTimestamp(i++, java.sql.Timestamp.valueOf(id != null ? gio : gio.toLocalDate().atStartOfDay()));
+            if (khoa != null) lenhTruyVan.setInt(i, khoa);
+            return lenhTruyVan.executeUpdate();
+        }
+    }
+
     private static void checkLichHenDaCapNhat(PreparedStatement statement) throws SQLException {
         if (statement.executeUpdate() != 1) {
             throw new IllegalStateException(DA_CU_LICH_HEN);
@@ -289,7 +314,7 @@ public final class LichHenTiepDonRepository {
                     "UPDATE dbo.LichHen SET trangThai = 'HOAN_THANH', maKhoa = ?, updatedAt = SYSDATETIME(), updatedBy = ? "
                             + "WHERE id = ? AND maCoSo = ? AND maBenhNhan = ? AND maBacSi = ? "
                             + (toanCoSo ? "" : "AND (maKhoa = ? OR maKhoa IS NULL) ")
-                            + "AND isDeleted = 0" + SUA_DUOC_LICH_HEN)) {
+                            + "AND isDeleted = 0" + TIEP_NHAN_DUOC)) {
                 lenhTruyVan.setInt(1, departmentId);
                 lenhTruyVan.setInt(2, empId);
                 lenhTruyVan.setInt(3, appointmentId);
@@ -297,6 +322,7 @@ public final class LichHenTiepDonRepository {
                 lenhTruyVan.setInt(5, patientId);
                 lenhTruyVan.setInt(6, doctorId);
                 if (!toanCoSo) lenhTruyVan.setInt(7, departmentId);
+                lenhTruyVan.setDate(toanCoSo ? 7 : 8, Date.valueOf(today));
                 checkLichHenDaCapNhat(lenhTruyVan);
             }
             int keTiepHangDoi = TiepDonHangDoiRepository.calculateSoThuTuTiepTheo(ketNoi, roomId, today);

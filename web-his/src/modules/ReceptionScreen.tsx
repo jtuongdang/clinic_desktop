@@ -83,6 +83,8 @@ const LOAI_DK = ['Khám bệnh', 'Tái khám', 'Cấp cứu'];
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** 100% Java Swing Replica of DangKyKhamBenhManHinh + TiepDonThanhCongCu + DangKyKhamBenhBieuMau */
+const APPT_STATUS: Record<string, string> = { CHO_XAC_NHAN: 'Chờ xác nhận', DA_XAC_NHAN: 'Đã xác nhận', DA_DEN: 'Đã đến', HOAN_THANH: 'Đã tiếp đón', KHONG_DEN: 'Không đến', DA_HUY: 'Đã hủy' };
+
 export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityName }) => {
   const [tab, setTab] = useState<RecTab>('REGISTER');
   const [rooms, setRooms] = useState<RoomOpt[]>([]);
@@ -112,6 +114,7 @@ export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityNa
   const [apReason, setApReason] = useState('Khám bệnh theo hẹn');
   const [apSlots, setApSlots] = useState<DoctorSlot[]>([]);
   const [apHasShift, setApHasShift] = useState(true);
+  const [apOnLeave, setApOnLeave] = useState(false);
 
   // Quick lookup bar (matching Swing top search strip)
   const [doiTuong, setDoiTuong] = useState<'THU_PHI' | 'BHYT'>('THU_PHI');
@@ -420,6 +423,23 @@ export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityNa
     } catch (e) { setNotice({ type: 'err', text: (e as Error).message }); }
   };
 
+  const handleNoShow = async (id: number) => {
+    try {
+      await apiRequest(`/api/his/reception/appointments/${id}/no-show`, { method: 'POST' });
+      setNotice({ type: 'ok', text: 'Đã ghi nhận bệnh nhân không đến.' });
+      loadAppointments();
+    } catch (e) { setNotice({ type: 'err', text: (e as Error).message }); }
+  };
+
+  const handleOverdueNoShow = async () => {
+    if (!window.confirm('Ghi nhận không đến cho mọi lịch hẹn từ hôm qua trở về trước chưa được tiếp đón?')) return;
+    try {
+      const r = await apiRequest<{ updated: number }>('/api/his/reception/appointments/no-show-overdue', { method: 'POST' });
+      setNotice({ type: 'ok', text: `Đã ghi nhận ${r.updated} lịch hẹn không đến.` });
+      loadAppointments();
+    } catch (e) { setNotice({ type: 'err', text: (e as Error).message }); }
+  };
+
   const handleCancelAppt = async (id: number) => {
     const r = window.prompt('Lý do hủy lịch hẹn:', 'Bệnh nhân báo hủy');
     if (r === null) return;
@@ -433,9 +453,10 @@ export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityNa
   // Load real duty shift slots for selected doctor + date inside booking modal
   useEffect(() => {
     if (!showApptModal || apDoctorId <= 0 || !apDate) return;
-    apiRequest<{ hasShift: boolean; slots: DoctorSlot[] }>(`/api/his/reception/doctors/${apDoctorId}/slots?date=${apDate}`)
+    apiRequest<{ hasShift: boolean; onLeave?: boolean; slots: DoctorSlot[] }>(`/api/his/reception/doctors/${apDoctorId}/slots?date=${apDate}`)
       .then((r) => {
         setApHasShift(!!r.hasShift);
+        setApOnLeave(!!r.onLeave);
         setApSlots(r.slots || []);
         const firstFree = (r.slots || []).find((s) => !s.booked);
         if (firstFree) setApTime(firstFree.time);
@@ -968,6 +989,7 @@ export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityNa
               <input placeholder="Tìm mã BN, họ tên, SĐT, bác sĩ, lý do hẹn..." value={aKw} onChange={(e) => { setAKw(e.target.value); setAPage(1); }} />
               <Search size={14} color="#2563eb" />
             </div>
+            <button type="button" className="sw-btn" style={{ height: 29, whiteSpace: 'nowrap' }} onClick={handleOverdueNoShow}>Dọn lịch quá hạn</button>
             <button type="button" className="sw-btn sw-btn-primary" style={{ height: 29, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={openApptModal}>
               <CalendarPlus size={13} /> + Đặt Lịch Hẹn Trực Tiếp
             </button>
@@ -994,18 +1016,21 @@ export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityNa
                       <td>{a.tenBacSi}</td>
                       <td style={{ fontSize: 11 }}>{a.nguon === 'TAI_QUAY' ? 'Tại quầy' : a.nguon === 'DIEN_THOAI' ? 'Điện thoại' : a.nguon || 'Online'}</td>
                       <td>{a.lyDo}</td>
-                      <td><strong>{a.trangThai}</strong></td>
-                      <td style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} onClick={(ev) => ev.stopPropagation()}>
+                      <td><strong>{APPT_STATUS[a.trangThai] || a.trangThai}</strong></td>
+                      <td onClick={(ev) => ev.stopPropagation()}><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                         {a.trangThai === 'CHO_XAC_NHAN' && (
                           <button type="button" className="sw-btn sw-btn-blue" onClick={() => handleConfirmAppt(a.id)}><CheckCircle2 size={11} /> Xác nhận</button>
                         )}
-                        {(a.trangThai === 'CHO_XAC_NHAN' || a.trangThai === 'DA_XAC_NHAN') && (
+                        {(a.trangThai === 'CHO_XAC_NHAN' || a.trangThai === 'DA_XAC_NHAN' || (a.trangThai === 'KHONG_DEN' && a.thoiDiemBatDau?.slice(0, 10) === today())) && (
                           <button type="button" className="sw-btn sw-btn-primary" disabled={busy} onClick={() => handleCheckInAppt(a)}>Tiếp nhận</button>
                         )}
-                        {a.trangThai !== 'DA_HUY' && a.trangThai !== 'DA_TIEP_NHAN' && a.trangThai !== 'DA_DEN_KHAM' && (
+                        {(a.trangThai === 'CHO_XAC_NHAN' || a.trangThai === 'DA_XAC_NHAN') && !!a.thoiDiemBatDau && new Date(a.thoiDiemBatDau) < new Date() && (
+                          <button type="button" className="sw-btn" onClick={() => handleNoShow(a.id)}>Không đến</button>
+                        )}
+                        {(a.trangThai === 'CHO_XAC_NHAN' || a.trangThai === 'DA_XAC_NHAN') && (
                           <button type="button" className="sw-btn" style={{ color: '#b91c1c' }} onClick={() => handleCancelAppt(a.id)}><XCircle size={11} /> Hủy</button>
                         )}
-                      </td>
+                      </div></td>
                     </tr>
                   );
                 })}
@@ -1134,6 +1159,7 @@ export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityNa
                     <input type="time" className="sw-input" style={{ width: 105, height: 24 }} value={apTime} onChange={(e) => setApTime(e.target.value)} required />
                   </div>
                 </div>
+                {apOnLeave && <div style={{ color: '#b91c1c', fontWeight: 600, marginTop: 4 }}>Bác sĩ nghỉ phép ngày này, vui lòng chọn ngày hoặc bác sĩ khác.</div>}
                 {apHasShift && apSlots.length > 0 ? (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 4, padding: 8, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 4 }}>
                     {apSlots.map((sl) => {

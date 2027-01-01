@@ -57,6 +57,8 @@ class CompleteKhamHandlerTest {
     private ILuotKhamRepository luotKhamKhoLuuTruThanhVien2;
     private CompleteKhamHandler boXuLyThanhVien;
 
+    private boolean coChanDoan = true;
+
     @BeforeEach
     void setUp() {
         luotKhamThanhVien = createVisit(TrangThaiLuotKham.DANG_KHAM);
@@ -77,6 +79,7 @@ class CompleteKhamHandlerTest {
             if ("capNhat".equals(method)) {
                 luotKhamCacCapNhat.incrementAndGet();
             }
+            if ("daCoChanDoan".equals(method)) return coChanDoan;
             return null;
         });
         ITransactionBoundary giaoDichRanhGioi = new ITransactionBoundary() {
@@ -140,6 +143,15 @@ class CompleteKhamHandlerTest {
         assertEquals(MA_LUOT_KHAM, banGhi.idTaiNguyen());
         assertEquals(KiemToanKetQua.SUCCESS, banGhi.ketQua());
         assertEquals("DOCTOR", banGhi.maVaiTro());
+    }
+
+    @Test
+    void requiresDiagnosisUnlessPatientLeft() {
+        coChanDoan = false;
+        assertEquals("DIAGNOSIS_REQUIRED", boXuLyThanhVien.handle(command(BAC_SI_NGU_CANH)).getErrorCode().orElseThrow());
+        assertEquals(0, luotKhamCacCapNhat.get());
+        assertTrue(boXuLyThanhVien.handle(new CompleteKhamCommand(MA_LUOT_KHAM, MA_BAC_SI, KetQuaDieuTri.DO_GIAM, HuongXuTri.BO_KHAM,
+                "Bệnh nhân bỏ về.", null, BAC_SI_NGU_CANH, actor(BAC_SI_NGU_CANH))).isSuccess());
     }
 
     @Test

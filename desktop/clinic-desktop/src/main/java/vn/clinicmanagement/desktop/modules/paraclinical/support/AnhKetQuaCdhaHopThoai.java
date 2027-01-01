@@ -266,7 +266,9 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
         File[] files = fc.getSelectedFiles();
         if (files == null || files.length == 0) return;
 
+        List<String> cu = new ArrayList<>(currentPaths);
         try {
+            yeuCauQuyenSuaAnh(ord.id());
             Files.createDirectories(UPLOAD_DIR);
             for (File src : files) {
                 String cleanName = src.getName().replaceAll("[^a-zA-Z0-9._-]", "_");
@@ -278,8 +280,15 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
             persistCurrentPaths(ord.id());
             renderGallery();
         } catch (Exception ex) {
+            khoiPhucAnh(cu);
             JOptionPane.showMessageDialog(this, "Không thể lưu ảnh: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void khoiPhucAnh(List<String> cu) {
+        currentPaths.clear();
+        currentPaths.addAll(cu);
+        renderGallery();
     }
 
     private void handleRemoveSelected() {
@@ -288,13 +297,15 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn 1 ảnh cần xóa.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
+        List<String> cu = new ArrayList<>(currentPaths);
         currentPaths.remove(selectedIndex);
         selectedIndex = -1;
         try {
             persistCurrentPaths(ord.id());
             renderGallery();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Không thể cập nhật DB: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            khoiPhucAnh(cu);
+            JOptionPane.showMessageDialog(this, "Không thể xóa ảnh: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -372,19 +383,24 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
         } catch (Exception ignored) {}
     }
 
-    private void persistCurrentPaths(int orderId) throws SQLException {
-        persistCurrentPaths(orderId, false);
+    private static void yeuCauQuyenSuaAnh(int orderId) {
+        var phien = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
+        if (phien == null || !vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.coQuyenGhiKetQua(phien, orderId)) {
+            throw new SecurityException("tài khoản không có quyền nhập kết quả cho phiếu này.");
+        }
     }
 
-    private void persistCurrentPaths(int orderId, boolean onlyWhileOpen) throws SQLException {
+    /** Ảnh là một phần của kết quả: cần quyền nhập kết quả và phiếu chưa trả kết quả, chưa hủy. */
+    private void persistCurrentPaths(int orderId) throws SQLException {
+        yeuCauQuyenSuaAnh(orderId);
         String joined = String.join(";", currentPaths);
         try (Connection conn = SqlConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "UPDATE dbo.ChiDinhDichVu SET danhSachHinhAnhUrl = ?, updatedAt = GETDATE() WHERE id = ? AND isDeleted = 0"
-                             + (onlyWhileOpen ? " AND ISNULL(trangThai, '') NOT IN ('DA_CO_KET_QUA', 'DA_DUYET_KET_QUA', 'DA_HUY')" : ""))) {
+                             + " AND ISNULL(trangThai, '') NOT IN ('DA_CO_KET_QUA', 'DA_DUYET_KET_QUA', 'DA_HUY')")) {
             ps.setString(1, joined);
             ps.setInt(2, orderId);
-            if (ps.executeUpdate() == 0 && onlyWhileOpen) {
+            if (ps.executeUpdate() == 0) {
                 throw new IllegalStateException("phiếu đã trả kết quả hoặc đã hủy.");
             }
         }
@@ -429,7 +445,7 @@ public final class AnhKetQuaCdhaHopThoai extends JDialog {
             List<String> moi = thayAnhAi(cu, "uploads/cdha/" + destName);
             currentPaths.clear();
             currentPaths.addAll(moi);
-            persistCurrentPaths(orderId, true);
+            persistCurrentPaths(orderId);
             selectedIndex = -1;
             renderGallery();
         } catch (Exception ex) {

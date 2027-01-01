@@ -63,7 +63,7 @@ public final class ClsVienPhiDongBo {
     }
 
     // Chon muc huong BHYT tu yeu cau, hoa don cu hoac gia tri mac dinh.
-    private static int calculateTyLeHuongBaoHiem(HoaDon invoice, boolean visitIsBhyt, int requestedRate) {
+    private int calculateTyLeHuongBaoHiem(HoaDon invoice, boolean visitIsBhyt, int requestedRate) {
         if (!visitIsBhyt) return 0;
         if (requestedRate > 0) return requestedRate;
         if (invoice != null && invoice.getChiTietHoaDons() != null) {
@@ -73,6 +73,10 @@ public final class ClsVienPhiDongBo {
                 }
             }
         }
+        // Không đoán khi biết thẻ: hết hạn thì không hưởng, còn hạn thì hưởng đúng mức ghi trên thẻ.
+        int theoThe = invoice == null ? -1 : cacHoaDonThanhVien.getMucHuongTheoThe(invoice.getMaBenhNhan(),
+                invoice.getNgayLap() == null ? null : invoice.getNgayLap().toLocalDate());
+        if (theoThe >= 0) return theoThe;
         return 80;
     }
 

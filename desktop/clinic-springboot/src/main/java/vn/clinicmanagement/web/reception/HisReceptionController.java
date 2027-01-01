@@ -472,7 +472,7 @@ public class HisReceptionController {
             try (PreparedStatement ps = conn.prepareStatement(
                     "SELECT CONVERT(VARCHAR(5), thoiGianBatDau, 108) AS hhmm FROM dbo.LichHen "
                             + "WHERE isDeleted = 0 AND maCoSo = ? AND maBacSi = ? "
-                            + "AND CAST(thoiGianBatDau AS DATE) = ? AND ISNULL(trangThai,'') <> 'DA_HUY'")) {
+                            + "AND CAST(thoiGianBatDau AS DATE) = ? AND ISNULL(trangThai,'') NOT IN ('DA_HUY','KHONG_DEN')")) {
                 ps.setInt(1, p.facilityId());
                 ps.setInt(2, doctorId);
                 ps.setDate(3, java.sql.Date.valueOf(workDate));
@@ -484,6 +484,7 @@ public class HisReceptionController {
                 }
             }
 
+            boolean onLeave = vn.clinicmanagement.infrastructure.persistence.nhansu.NghiPhepRepository.dangNghi(conn, doctorId, workDate);
             // Real duty shifts from LichLamViec + CaTruc
             List<String[]> shiftRanges = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(
@@ -495,7 +496,7 @@ public class HisReceptionController {
                 ps.setInt(2, doctorId);
                 ps.setDate(3, java.sql.Date.valueOf(workDate));
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
+                    while (!onLeave && rs.next()) {
                         shiftRanges.add(new String[]{ safe(rs.getString(1)), safe(rs.getString(2)), safe(rs.getString(3)) });
                     }
                 }
@@ -519,6 +520,7 @@ public class HisReceptionController {
                     "doctorId", doctorId,
                     "date", workDate.toString(),
                     "hasShift", !shiftRanges.isEmpty(),
+                    "onLeave", onLeave,
                     "slots", slots
             );
         }
@@ -612,6 +614,19 @@ public class HisReceptionController {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         appointmentHandler.confirmLichHen(id, p.facilityId(), p.userId());
         return Map.of("ok", true, "id", id);
+    }
+
+    @PostMapping("/appointments/{id}/no-show")
+    public Map<String, Object> markNoShow(HttpServletRequest req, @PathVariable int id) throws SQLException {
+        HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        appointmentHandler.recordKhongDen(id, p.facilityId(), p.userId());
+        return Map.of("ok", true, "id", id);
+    }
+
+    @PostMapping("/appointments/no-show-overdue")
+    public Map<String, Object> markOverdueNoShow(HttpServletRequest req) throws SQLException {
+        HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
+        return Map.of("ok", true, "updated", appointmentHandler.recordKhongDen(null, p.facilityId(), p.userId()));
     }
 
     @PostMapping("/appointments/{id}/cancel")

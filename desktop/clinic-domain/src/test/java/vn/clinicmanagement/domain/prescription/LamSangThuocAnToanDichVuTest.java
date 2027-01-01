@@ -44,6 +44,17 @@ class LamSangThuocAnToanDichVuTest {
     }
 
     @Test
+    void sulfateSaltsAreNotSulfonamides() {
+        BenhNhan benhNhan = patientWithHistory(LoaiTienSu.DI_UNG, "Sulfamid");
+        assertTrue(dichVuThanhVien.evaluatePrescriptionSafety(benhNhan, List.of(
+                item("A", "Ventolin", "Salbutamol sulfate"), item("B", "Sắt", "Sắt (II) sulfat"))).isEmpty());
+        assertEquals(1, dichVuThanhVien.evaluatePrescriptionSafety(benhNhan, List.of(
+                item("C", "Bactrim", "Sulfamethoxazole + Trimethoprim"))).size());
+        assertTrue(dichVuThanhVien.evaluatePrescriptionSafety(patientWithHistory(LoaiTienSu.DI_UNG, "Vitamin B1"),
+                List.of(item("D", "Vitamin C 500mg", "Vitamin C"))).isEmpty());
+    }
+
+    @Test
     void ignoresNonAllergyHistoryAndUnmatchedOrBlankActiveSubstances() {
         BenhNhan benhNhan = new BenhNhan();
         TienSuBenh manTinhDieuKien = history(LoaiTienSu.BENH_NEN, "penicillin");

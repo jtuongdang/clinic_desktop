@@ -48,6 +48,27 @@ public final class BenhNhanRepository implements IBenhNhanRepository {
     }
 
     @Override
+    public List<String> getDiUngDaBiet(int patientId) {
+        String sql = "SELECT moTa, 1 AS daPhanLoai FROM dbo.TienSuBenh WHERE maBenhNhan=? AND loaiTienSu='DI_UNG' AND isDeleted=0 "
+                + "UNION ALL SELECT tienSuBanThan, 0 FROM dbo.LuotKham WHERE maBenhNhan=? AND isDeleted=0 AND tienSuBanThan LIKE N'%ứng%'";
+        try (var lease = nguonKetNoiThanhVien.acquire(); var ps = lease.connection().prepareStatement(sql)) {
+            ps.setInt(1, patientId);
+            ps.setInt(2, patientId);
+            var ketQua = new java.util.LinkedHashSet<String>();
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String moTa = rs.getString(1);
+                    if (rs.getInt(2) == 0) ketQua.addAll(vn.clinicmanagement.domain.patient.GhiChuDiUng.tach(moTa));
+                    else if (!vn.clinicmanagement.domain.patient.GhiChuDiUng.laKhongDiUng(moTa)) ketQua.add(moTa.trim());
+                }
+            }
+            return List.copyOf(ketQua);
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Không đọc được tiền sử dị ứng.", ex);
+        }
+    }
+
+    @Override
     public Optional<BenhNhan> findTheoCCCD(String cccd) {
         if (cccd == null || cccd.isBlank()) return Optional.empty();
         return queryOne(CAC_COT_CHON + " WHERE soCCCD=? AND isDeleted=0", ps -> ps.setString(1, cccd.trim()));

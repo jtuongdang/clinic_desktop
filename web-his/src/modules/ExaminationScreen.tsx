@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BedDouble, CheckCircle2, Lock, Play, Plus, Printer, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
-import { apiRequest, isAiImage, withAuthToken } from '../lib/api';
+import { ApiRequestError, apiRequest, isAiImage, withAuthToken } from '../lib/api';
 import type { HisSession } from '../types/auth';
 import { ExamPrintTemplates, type ExamPrintDocType } from '../components/ExamPrintTemplates';
 import { InpatientBedModal } from '../components/InpatientBedModal';
@@ -33,6 +33,8 @@ interface VisitDetail {
     thanhTien: number; trangThai: string; ghiChu: string; ketQua: string;
     ketLuan?: string; bacSiThucHien?: string; thoiGianTraKetQua?: string; imageUrls?: string[];
   }[];
+  /** Gom từ tiền sử và mọi lượt khám trước, kể cả khoa khác. */
+  allergies: string[];
   prescriptions: {
     id: number; trangThai: string; ghiChu: string; loiDan: string;
     lines: { id: number; maItem: number; tenThuoc: string; donVi: string; soLuongKe: number; duongDung: string; sang: number; trua: number; chieu: number; toi: number; soNgay: number; huongDan: string; donGiaKe: number }[];
@@ -47,6 +49,13 @@ const KET_QUA_DT = ['Khỏi', 'Đỡ, giảm', 'Không thay đổi', 'Nặng hơ
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 const fmt = (n?: number) => `${Math.round(n || 0).toLocaleString('vi-VN')}đ`;
+
+/** Ô dị ứng được lưu chung trong "Tiền sử bản thân"; tách ra để không lặp lại sau mỗi lần lưu. */
+const ALLERGY_NOTE = /\s*\[Dị ứng: ([^\]]*)\]/g;
+function splitAllergy(history: string): { history: string; allergy: string } {
+  const found = [...new Set([...history.matchAll(ALLERGY_NOTE)].map((m) => m[1].trim()).filter(Boolean))];
+  return { history: history.replace(ALLERGY_NOTE, '').trim(), allergy: found.join(', ') };
+}
 
 /** 100% Java Swing Replica of KhamBenhManHinh (6 tabs: Thông tin BN, Khám Bệnh, Xét Nghiệm, CĐHA, Thuốc, Xử Trí) */
 export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }) => {
@@ -155,7 +164,10 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
     setDetail(d);
     const v = d.visit;
     setQuaTrinh(v.quaTrinhBenhLy || '');
-    setTienSu(v.tienSuBanThan || '');
+    const split = splitAllergy(v.tienSuBanThan || '');
+    setTienSu(split.history);
+    setDiUngText(split.allergy);
+    setCoDiUng(!!split.allergy);
     setTienSuGd(v.tienSuGiaDinh || '');
     setKhamToanThan(v.khamToanThan || '');
     setKhamBoPhan(v.khamBoPhan || '');
@@ -219,7 +231,7 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
 
   const payload = () => ({
     quaTrinhBenhLy: quaTrinh,
-    tienSuBanThan: coDiUng && diUngText ? `${tienSu} [Dị ứng: ${diUngText}]`.trim() : tienSu,
+    tienSuBanThan: coDiUng && diUngText.trim() ? `${tienSu} [Dị ứng: ${diUngText.trim().replace(/[[\]]/g, '')}]`.trim() : tienSu,
     tienSuGiaDinh: tienSuGd,
     khamToanThan, khamBoPhan, tomTatBenhAn: tomTat, huongDieuTri, loiDanBacSi: loiDan,
     primaryIcdId: priIcdId, primaryDiagnosisText: priDiag, secondaryDiagnosisText: secDiag,
@@ -296,14 +308,14 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
     setNotice({ type: 'ok', text: 'Đã hủy chỉ định CLS.' });
   };
 
-  const saveRx = async () => {
+  const saveRx = async (confirmWarnings = false): Promise<void> => {
     if (!detail || draftRx.length === 0) return;
     setBusy(true);
     try {
       const res = await apiRequest<{ prescriptions: VisitDetail['prescriptions']; prescriptionId: number }>(`/api/his/examination/visits/${detail.visit.id}/prescriptions`, {
         method: 'POST',
         body: JSON.stringify({
-          ghiChu: '', loiDan,
+          ghiChu: '', loiDan, confirmWarnings,
           lines: draftRx.map((r) => ({
             itemId: r.med.id, soLuongKe: r.qty, duongDung: r.route || 'Uống',
             sang: r.sang, trua: r.trua, chieu: r.chieu, toi: r.toi, soNgay: r.soNgay,
@@ -314,7 +326,15 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
       setDetail({ ...detail, prescriptions: res.prescriptions });
       setDraftRx([]);
       setNotice({ type: 'ok', text: `Đã lưu đơn thuốc #${res.prescriptionId} thành công.` });
-    } catch (e) { setNotice({ type: 'err', text: (e as Error).message }); } finally { setBusy(false); }
+    } catch (e) {
+      const warning = e instanceof ApiRequestError && e.status === 409 && e.code.endsWith('_WARNING');
+      if (warning && !confirmWarnings
+        && window.confirm(`CẢNH BÁO AN TOÀN THUỐC\n\n${e.message}\n\nVẫn kê đơn này? Cảnh báo sẽ được lưu trên đơn thuốc.`)) {
+        await saveRx(true);
+        return;
+      }
+      setNotice({ type: 'err', text: warning ? `Chưa lưu đơn. ${e.message}` : (e as Error).message });
+    } finally { setBusy(false); }
   };
 
   // F2 keyboard shortcut + click outside print menu
@@ -518,6 +538,11 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
             </div>
           ) : (
             <>
+              {detail.allergies.length > 0 && (
+                <div role="alert" style={{ background: '#fee2e2', borderBottom: '2px solid #b91c1c', color: '#7f1d1d', padding: '5px 10px', fontSize: 12.5, fontWeight: 700 }}>
+                  DỊ ỨNG ĐÃ GHI NHẬN: {detail.allergies.join(' · ')}
+                </div>
+              )}
               <div className="sw-subtabs">
                 <button type="button" className={`sw-subtab ${tab === 'INFO' ? 'active' : ''}`} onClick={() => setTab('INFO')}>Thông Tin BN</button>
                 <button type="button" className={`sw-subtab ${tab === 'CLINICAL' ? 'active' : ''}`} onClick={() => setTab('CLINICAL')}>Khám Bệnh</button>
@@ -761,7 +786,7 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
                             </tbody>
                           </table>
                           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
-                            <button type="button" className="sw-btn sw-btn-primary" disabled={busy} onClick={saveRx}><Save size={12} /> Lưu Đơn Thuốc</button>
+                            <button type="button" className="sw-btn sw-btn-primary" disabled={busy} onClick={() => saveRx()}><Save size={12} /> Lưu Đơn Thuốc</button>
                           </div>
                         </div>
                       )}
@@ -925,7 +950,7 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
                         <div style={{ marginBottom: 10 }}>
                           <div>- Lý do khám: {detail.visit.lyDoKham || '—'}</div>
                           <div>- Quá trình bệnh lý: {quaTrinh || '—'}</div>
-                          <div>- Tiền sử bản thân: {tienSu || '—'}</div>
+                          <div>- Tiền sử bản thân: {payload().tienSuBanThan || '—'}</div>
                           <div>- Tiền sử gia đình: {tienSuGd || '—'}</div>
                         </div>
 
@@ -1063,7 +1088,7 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
             visit: detail.visit,
             clinical: {
               quaTrinh,
-              tienSu,
+              tienSu: payload().tienSuBanThan,
               tienSuGd,
               khamToanThan,
               khamBoPhan,

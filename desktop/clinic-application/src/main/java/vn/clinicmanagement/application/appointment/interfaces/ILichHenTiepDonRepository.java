@@ -25,6 +25,9 @@ public interface ILichHenTiepDonRepository {
     int saveLichHen(DatHen duLieuDatHen, int maCoSo, int maKhoa, int maNhanVien) throws SQLException;
     void confirmLichHen(int maLichHen, int maCoSo, int maNhanVien) throws SQLException;
 
+    default int danhDauKhongDen(Integer id, int facility, Integer department, int actor) throws SQLException {
+        throw new UnsupportedOperationException("Chưa hỗ trợ ghi nhận không đến.");
+    }
     default boolean isTrongPhamVi(int id, int facility, int department) throws SQLException { return false; }
     default List<LichHen> getDanhSachTrongPhamVi(LocalDate from, LocalDate to, String status, int facility, int department) throws SQLException {
         throw new UnsupportedOperationException("Chưa hỗ trợ lịch hẹn theo khoa.");

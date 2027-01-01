@@ -7,6 +7,7 @@ import {
   HelpCircle,
   Home,
   LogOut,
+  Pill,
   ScanLine,
   Settings,
   Stethoscope,
@@ -21,6 +22,7 @@ export type ModuleKey =
   | 'TIEP_DON'
   | 'KHAM_BENH'
   | 'VIEN_PHI'
+  | 'NHA_THUOC'
   | 'LAY_MAU'
   | 'XET_NGHIEM'
   | 'CDHA'
@@ -42,6 +44,7 @@ export const SWING_NAV_ITEMS: SwingNavItem[] = [
   { key: 'TIEP_DON', label: 'Đón Tiếp', tabLabel: 'Đăng Ký Khám Bệnh', requiredGrant: 'TIEP_DON', color: '#2563eb', icon: <UserPlus size={14} /> },
   { key: 'KHAM_BENH', label: 'Khám Bệnh', tabLabel: 'Khám Bệnh', requiredGrant: 'BENH_AN_DIEN_TU', color: '#0d9488', icon: <Stethoscope size={14} /> },
   { key: 'VIEN_PHI', label: 'Thu Ngân', tabLabel: 'Danh Sách Viện Phí', requiredGrant: 'VIEN_PHI', color: '#ca8a04', icon: <ClipboardList size={14} /> },
+  { key: 'NHA_THUOC', label: 'Nhà Thuốc', tabLabel: 'Nhà Thuốc', requiredGrant: 'KHO', color: '#7c3aed', icon: <Pill size={14} /> },
   { key: 'LAY_MAU', label: 'Lấy Mẫu Bệnh Phẩm', tabLabel: 'Lấy Mẫu Bệnh Phẩm', requiredGrant: 'CAN_LAM_SANG', color: '#dc2626', icon: <TestTube size={14} /> },
   { key: 'XET_NGHIEM', label: 'Xét Nghiệm', tabLabel: 'Xét Nghiệm', requiredGrant: 'CAN_LAM_SANG', color: '#16a34a', icon: <FlaskConical size={14} /> },
   { key: 'CDHA', label: 'CĐHA & Thăm Dò', tabLabel: 'CĐHA & Thăm Dò', requiredGrant: 'CAN_LAM_SANG', color: '#1e3a8a', icon: <ScanLine size={14} /> },

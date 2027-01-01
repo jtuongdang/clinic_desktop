@@ -1,0 +1,121 @@
+package vn.clinicmanagement.web;
+
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import java.time.*;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static vn.clinicmanagement.web.ApiTam.*;
+
+/** Lịch hẹn không đến, đơn nghỉ phép và chốt ca thu ngân, gọi qua API thật trên database tạm. */
+@EnabledIfSystemProperty(named="clinic.qa.schema.enabled",matches="true")
+class NghiepVuQuayVaNhanSuSqlServerTest {
+    private static ApiTam api;
+    @BeforeAll static void mo() { api=ApiTam.dung(); }
+
+    private static int lichHen(int bacSi,String luc,String trangThai) {
+        return chay("INSERT dbo.LichHen(maBenhNhan,maBacSi,maCoSo,maKhoa,thoiGianBatDau,thoiGianKetThuc,trangThai) VALUES("+benhNhan()+","+bacSi+",1,1,"+luc+",DATEADD(MINUTE,30,"+luc+"),'"+trangThai+"')");
+    }
+    /** Máy chủ SQL có thể chạy giờ UTC nên mốc giờ hẹn lấy theo phòng khám. */
+    private static String gioPhongKham(int phut) { return "CAST('"+LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMinutes(phut).withNano(0).toString().substring(0,16)+":00' AS DATETIME2)"; }
+    private static String trangThai(int lich) { return doc("SELECT trangThai FROM dbo.LichHen WHERE id="+lich); }
+
+    @Test void lichQuaGioMoiDuocGhiKhongDen() {
+        int bacSi=nhanVien("DOCTOR"),leTan=nhanVien("RECEPTIONIST"),thuNgan=nhanVien("CASHIER");
+        int quaGio=lichHen(bacSi,gioPhongKham(-2),"DA_XAC_NHAN"),sapToi=lichHen(bacSi,gioPhongKham(2),"DA_XAC_NHAN");
+        assertEquals(403,api.goi(thuNgan,"POST","/reception/appointments/"+quaGio+"/no-show",null).ma());
+        assertNotEquals(200,api.goi(leTan,"POST","/reception/appointments/"+sapToi+"/no-show",null).ma());
+        assertEquals("DA_XAC_NHAN",trangThai(sapToi));
+        assertEquals(200,api.goi(leTan,"POST","/reception/appointments/"+quaGio+"/no-show",null).ma());
+        assertEquals("KHONG_DEN",trangThai(quaGio));
+        String benhNhan=doc("SELECT maBenhNhan FROM dbo.LichHen WHERE id="+quaGio),dichVu=doc("SELECT TOP 1 id FROM dbo.DanhMucDichVu WHERE loaiDichVu IN('KHAM','KHAM_BENH') AND hoatDong=1 AND isDeleted=0");
+        var denTre=api.goi(leTan,"POST","/reception/appointments/"+quaGio+"/check-in",Map.of("patientId",Integer.parseInt(benhNhan),"doctorId",bacSi,"departmentId",1,"roomId",1,"serviceId",Integer.parseInt(dichVu),"reason","Đến trễ"));
+        assertEquals(200,denTre.ma(),denTre.noiDung().toString());assertEquals("HOAN_THANH",trangThai(quaGio));
+        int homQua=lichHen(bacSi,gioPhongKham(-1440),"CHO_XAC_NHAN"),daHuy=lichHen(bacSi,gioPhongKham(-1440),"DA_HUY");
+        assertTrue(api.goi(leTan,"POST","/reception/appointments/no-show-overdue",null).noiDung().path("updated").asInt()>=1);
+        assertEquals("KHONG_DEN",trangThai(homQua));
+        assertEquals("DA_HUY",trangThai(daHuy));
+        assertEquals("DA_XAC_NHAN",trangThai(sapToi));
+    }
+
+    @Test void nghiPhepDuyetXongThiKhoaLichVaChamPhep() {
+        int bacSi=nhanVien("DOCTOR"),nguoiKhac=nhanVien("DOCTOR"),quanLy=nhanVien("ADMIN");
+        LocalDate ngay=LocalDate.now().plusDays(10);
+        int loaiCa=chay("INSERT dbo.LoaiCa(tenLoaiCa) VALUES(N'QA')"),ca=chay("INSERT dbo.CaTruc(maLoaiCa,tenCa,gioBatDau,gioKetThuc) VALUES("+loaiCa+",N'Sáng','07:30','11:30')");
+        int lichTruc=chay("INSERT dbo.LichLamViec(maNhanVien,maCaTruc,maCoSo,maKhoa,ngayLamViec,trangThai) VALUES("+bacSi+","+ca+",1,1,'"+ngay+"','LAM_VIEC')");
+        lichHen(bacSi,"CAST('"+ngay+"T08:00:00' AS DATETIME2)","DA_XAC_NHAN");
+        var don=Map.of("type","PHEP_NAM","from",ngay.toString(),"to",ngay.toString(),"reason","Việc gia đình");
+        var tao=api.goi(bacSi,"POST","/hr/leaves",don);assertEquals(200,tao.ma(),tao.noiDung().toString());int id=tao.noiDung().path("id").asInt();
+        assertEquals(400,api.goi(bacSi,"POST","/hr/leaves",don).ma(),"đơn trùng ngày");
+        assertEquals(0,api.goi(nguoiKhac,"GET","/hr/leaves",null).noiDung().path("total").asInt(),"không thấy đơn người khác");
+        assertEquals(403,api.goi(nguoiKhac,"POST","/hr/leaves/"+id+"/cancel",null).ma());
+        assertEquals(403,api.goi(bacSi,"POST","/hr/leaves/"+id+"/decision",Map.of("approve",true)).ma());
+        String khungGio="/reception/doctors/"+bacSi+"/slots?date="+ngay;
+        assertFalse(api.goi(quanLy,"GET",khungGio,null).noiDung().path("slots").isEmpty(),"đơn chờ duyệt chưa khóa lịch");
+        var duyet=api.goi(quanLy,"POST","/hr/leaves/"+id+"/decision",Map.of("approve",true));
+        assertEquals(200,duyet.ma(),duyet.noiDung().toString());
+        assertEquals(1,duyet.noiDung().path("leaveShifts").asInt());assertEquals(1,duyet.noiDung().path("appointmentsToMove").asInt());
+        assertTrue(api.goi(quanLy,"GET",khungGio,null).noiDung().path("slots").isEmpty());
+        String phep="SELECT COUNT(*) FROM dbo.ChamCong WHERE isDeleted=0 AND trangThai='NGHI_PHEP' AND maLichLamViec="+lichTruc;
+        assertEquals("1",doc(phep));
+        assertEquals("ON_LEAVE",api.goi(quanLy,"POST","/hr/schedules",Map.of("employeeId",bacSi,"shiftId",ca,"date",ngay.toString())).loi());
+        assertEquals(400,api.goi(quanLy,"POST","/hr/leaves/"+id+"/decision",Map.of("approve",false,"note","x")).ma(),"không xử lý lại đơn đã duyệt");
+        assertEquals(200,api.goi(bacSi,"POST","/hr/leaves/"+id+"/cancel",null).ma());
+        assertEquals("0",doc(phep));
+        assertFalse(api.goi(quanLy,"GET",khungGio,null).noiDung().path("slots").isEmpty());
+    }
+
+    @Test void chiNguoiCoQuyenKhoMoiXemNhaThuoc() {
+        int duocSi=nhanVien("PHARMACIST"),leTan=nhanVien("RECEPTIONIST"),bacSi=nhanVien("DOCTOR");
+        for (String duong:List.of("init","catalog","tickets","prescriptions","tickets/DON_THUOC/1")) {
+            assertEquals(403,api.goi(leTan,"GET","/inventory/pharmacy/"+duong,null).ma(),duong);
+            assertEquals(200,api.goi(duocSi,"GET","/inventory/pharmacy/"+duong,null).ma(),duong);
+        }
+        assertEquals(403,api.goi(bacSi,"GET","/inventory/pharmacy/prescriptions",null).ma(),"danh sách đơn chỉ cho người cấp phát");
+        var thieuHan=Map.of("warehouseId",1,"supplierId",1,"lines",List.of(Map.of("itemId",1,"soLo","L1","soLuong",1)));
+        assertEquals("EXPIRY_REQUIRED",api.goi(duocSi,"POST","/inventory/pharmacy/supplier-import",thieuHan).loi());
+    }
+
+    private static int hoaDon() {
+        int bn=benhNhan(),luot=luotKham(bn,"","");
+        return chay("INSERT dbo.HoaDon(soHoaDon,maLuotKham,maBenhNhan,maCoSo) VALUES(LEFT(NEWID(),20),"+luot+","+bn+",1)");
+    }
+    private static void thu(int hoaDon,int ai,String tien,String cach) { chay("INSERT dbo.PhieuThu(maHoaDon,soTien,ngayThu,phuongThuc,nguoiThu) VALUES("+hoaDon+","+tien+",SYSDATETIME(),'"+cach+"',"+ai+")"); }
+
+    @Test void chotCaMotLanVaLechTienPhaiGhiLyDo() throws Exception {
+        int thuNgan=nhanVien("CASHIER"),nguoiKhac=nhanVien("CASHIER"),bacSi=nhanVien("DOCTOR"),hd=hoaDon();
+        thu(hd,thuNgan,"300000","TIEN_MAT");thu(hd,thuNgan,"500000","CHUYEN_KHOAN");thu(hd,nguoiKhac,"70000","TIEN_MAT");
+        chay("INSERT dbo.PhieuHoanTra(maHoaDon,soTien,ngayHoan,phuongThuc,nguoiHoan,lyDo) VALUES("+hd+",50000,SYSDATETIME(),'TIEN_MAT',"+thuNgan+",N'QA')");
+        assertEquals(403,api.goi(bacSi,"GET","/billing/shift-closings/open",null).ma());
+        var mo=api.goi(thuNgan,"GET","/billing/shift-closings/open",null).noiDung().path("items").get(0);
+        assertEquals(2,mo.path("soPhieuThu").asInt());assertEquals(1,mo.path("soPhieuHoan").asInt());
+        String ngay=mo.path("ngay").asText();
+        assertEquals("SHIFT_CHANGED",api.goi(thuNgan,"POST","/billing/shift-closings",Map.of("date",ngay,"receiptCount",2,"countedCash",250000)).loi());
+        assertEquals(400,api.goi(thuNgan,"POST","/billing/shift-closings",Map.of("date",ngay,"receiptCount",3,"countedCash",240000)).ma(),"lệch tiền mà không ghi lý do");
+        var chot=api.goi(thuNgan,"POST","/billing/shift-closings",Map.of("date",ngay,"receiptCount",3,"countedCash",240000,"note","Thiếu tiền lẻ"));
+        assertEquals(200,chot.ma(),chot.noiDung().toString());
+        assertEquals(-10000,chot.noiDung().path("chenhLech").asInt());assertEquals(500000,chot.noiDung().path("khongTienMatThu").asInt());
+        assertEquals("SHIFT_CHANGED",api.goi(thuNgan,"POST","/billing/shift-closings",Map.of("date",ngay,"receiptCount",3,"countedCash",0)).loi());
+        assertTrue(api.goi(thuNgan,"GET","/billing/shift-closings/open",null).noiDung().path("items").isEmpty());
+        assertEquals(1,api.goi(nguoiKhac,"GET","/billing/shift-closings/open",null).noiDung().path("items").get(0).path("soPhieuThu").asInt(),"không chốt nhầm phiếu người khác");
+        assertTrue(api.goi(nguoiKhac,"GET","/billing/shift-closings",null).noiDung().path("items").isEmpty());
+        try (var c=SqlConnection.getConnection();var q=c.createStatement()) {
+            assertThrows(java.sql.SQLException.class,()->q.executeUpdate("UPDATE dbo.ChotCaThuNgan SET ghiChu=N'sửa' WHERE maNhanVien="+thuNgan));
+        }
+    }
+
+    @Test void haiMayChotCungLucChiMotBenDuoc() throws Exception {
+        int thuNgan=nhanVien("CASHIER"),hd=hoaDon();thu(hd,thuNgan,"100000","TIEN_MAT");
+        String ngay=doc("SELECT CONVERT(VARCHAR(10),SYSDATETIME(),23)");
+        var than=Map.of("date",ngay,"receiptCount",1,"countedCash",100000);
+        var nhom=java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            var viec=new ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i=0;i<4;i++) viec.add(nhom.submit(()->api.goi(thuNgan,"POST","/billing/shift-closings",than).ma()));
+            var ma=new ArrayList<Integer>();for (var v:viec) ma.add(v.get());Collections.sort(ma);
+            assertEquals(List.of(200,409,409,409),ma);
+        } finally { nhom.shutdownNow(); }
+        assertEquals("1",doc("SELECT COUNT(*) FROM dbo.ChotCaThuNgan WHERE maNhanVien="+thuNgan));
+    }
+}

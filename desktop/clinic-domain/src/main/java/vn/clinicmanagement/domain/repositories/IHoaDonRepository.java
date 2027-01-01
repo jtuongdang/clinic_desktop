@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IHoaDonRepository extends IRepository<HoaDon> {
+    /** Mức hưởng theo thẻ còn hiệu lực; 0 khi không có thẻ dùng được, -1 khi nguồn dữ liệu không biết. */
+    default int getMucHuongTheoThe(int patientId, java.time.LocalDate date) { return -1; }
     Optional<HoaDon> findTheoSoHoaDon(String soHoaDon);
     Optional<HoaDon> getHoaDonTheoLuotKham(int maLuotKham);
     List<HoaDon> getHoaDonTheoBenhNhan(int maBenhNhan);

@@ -129,4 +129,9 @@ public final class HoaDonRepository implements IHoaDonRepository {
     public void xoa(HoaDon invoice) {
         ghiHoaDon.xoa(invoice);
     }
+
+    @Override
+    public int getMucHuongTheoThe(int patientId, java.time.LocalDate date) {
+        return truyVan.getMucHuongTheoThe(patientId, date);
+    }
 }

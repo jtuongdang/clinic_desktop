@@ -4,6 +4,7 @@ import vn.clinicmanagement.api.model.ApiModels.*;
 import vn.clinicmanagement.api.security.PasswordHasher;
 import vn.clinicmanagement.api.security.TokenService;
 import vn.clinicmanagement.infrastructure.persistence.ketnoi.SqlConnection;
+import vn.clinicmanagement.infrastructure.persistence.nhansu.NghiPhepRepository;
 
 import java.sql.*;
 import java.time.*;
@@ -1053,6 +1054,7 @@ public final class ClinicPortalService {
                 ));
             }
         }
+        for (Integer docId : doctorIds) if (NghiPhepRepository.dangNghi(conn, docId, date)) result.remove(docId);
         return result;
     }
 
@@ -1247,7 +1249,7 @@ public final class ClinicPortalService {
     private static String mapStatus(String dbStatus) {
         if (dbStatus == null) return "PENDING";
         return switch (dbStatus.trim().toUpperCase(Locale.ROOT)) {
-            case "DA_HUY" -> "CANCELLED";
+            case "DA_HUY", "KHONG_DEN" -> "CANCELLED";
             case "DA_XAC_NHAN", "DA_DEN", "HOAN_THANH" -> "CONFIRMED";
             default -> "PENDING";
         };

@@ -5,7 +5,8 @@ public enum TrangThaiLichHen {
     DA_XAC_NHAN(2, "Đã xác nhận"),
     DA_DEN(3, "Đã đến"),
     DA_HUY(4, "Đã hủy"),
-    HOAN_THANH(5, "Hoàn thành");
+    HOAN_THANH(5, "Hoàn thành"),
+    KHONG_DEN(6, "Không đến");
 
     private final int giaTriThanhVien;
     private final String moTaThanhVien;

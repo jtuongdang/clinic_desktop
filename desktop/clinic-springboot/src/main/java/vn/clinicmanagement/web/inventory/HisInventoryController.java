@@ -1,6 +1,8 @@
 package vn.clinicmanagement.web.inventory;
 
 import jakarta.servlet.http.HttpServletRequest;
+import vn.clinicmanagement.application.authorization.service.PhanQuyenDichVu;
+import vn.clinicmanagement.domain.common.enums.HanhDongQuyen;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocHandler;
 import vn.clinicmanagement.application.inventory.dispense.DispenseDonThuocCommand;
 import org.springframework.web.bind.annotation.*;
@@ -72,23 +74,26 @@ public class HisInventoryController {
     private final PhieuNhapNhaCungCapRepository importRepo;
     private final TuTrucRepository cabinetRepo;
     private final DispenseDonThuocHandler dispenseHandler;
+    private final PhanQuyenDichVu auth;
 
     public HisInventoryController(
             NhaThuocDanhSachRepository pharmacyListRepo,
             PhieuXuatLeRepository retailRepo,
             PhieuNhapNhaCungCapRepository importRepo,
-            TuTrucRepository cabinetRepo, DispenseDonThuocHandler dispenseHandler) {
+            TuTrucRepository cabinetRepo, DispenseDonThuocHandler dispenseHandler, PhanQuyenDichVu auth) {
         this.pharmacyListRepo = pharmacyListRepo;
         this.retailRepo = retailRepo;
         this.importRepo = importRepo;
         this.cabinetRepo = cabinetRepo;
         this.dispenseHandler = dispenseHandler;
+        this.auth = auth;
     }
 
     // ==================== 1. KHO NHÀ THUỐC (KHO_THUOC) ====================
 
     @GetMapping("/pharmacy/init")
     public Map<String, Object> pharmacyInit(HttpServletRequest req) {
+        requireGrant(req, "KHO", HanhDongQuyen.XEM);
         PhanQuyenNguCanh ctx = requireContext(req);
         return Map.of(
                 "warehouses", retailRepo.getDanhSachKho(ctx),
@@ -103,6 +108,7 @@ public class HisInventoryController {
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(defaultValue = "") String keyword) {
+        requireGrant(req, "KHO", HanhDongQuyen.XEM);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDateTime fromDt = parseDateOr(from, LocalDate.now().minusDays(30)).atStartOfDay();
         LocalDateTime toDt = parseDateOr(to, LocalDate.now()).plusDays(1).atStartOfDay();
@@ -122,6 +128,8 @@ public class HisInventoryController {
             HttpServletRequest req,
             @PathVariable String type,
             @PathVariable int id) {
+        if ("DON_THUOC".equals(type)) requireGrant(req, "DON_THUOC", HanhDongQuyen.CAP_PHAT);
+        else requireGrant(req, "KHO", HanhDongQuyen.XEM);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         return pharmacyListRepo.getChiTietPhieu(type, id, p.facilityId());
     }
@@ -131,6 +139,7 @@ public class HisInventoryController {
             HttpServletRequest req,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to) {
+        requireGrant(req, "DON_THUOC", HanhDongQuyen.CAP_PHAT);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         LocalDateTime fromDt = parseDateOr(from, LocalDate.now().minusDays(30)).atStartOfDay();
         LocalDateTime toDt = parseDateOr(to, LocalDate.now()).plusDays(1).atStartOfDay();
@@ -170,6 +179,7 @@ public class HisInventoryController {
             HttpServletRequest req,
             @RequestParam(required = false) Integer warehouseId,
             @RequestParam(defaultValue = "") String keyword) {
+        requireGrant(req, "KHO", HanhDongQuyen.XEM);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         var list = pharmacyListRepo.getDanhMucThuoc(p.facilityId(), warehouseId);
         String kw = keyword.trim().toLowerCase(Locale.ROOT);
@@ -189,6 +199,7 @@ public class HisInventoryController {
             @RequestParam(required = false) Integer warehouseId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "50") int pageSize) {
+        requireGrant(req, "KHO", HanhDongQuyen.XEM);
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
         return pharmacyListRepo.getTheKhoPhanTrang(itemId, p.facilityId(), warehouseId, page, pageSize);
     }
@@ -197,6 +208,7 @@ public class HisInventoryController {
     public List<IPhieuXuatLeRepository.Lot> listRetailLots(
             HttpServletRequest req,
             @RequestParam int warehouseId) {
+        requireGrant(req, "KHO", HanhDongQuyen.XEM);
         PhanQuyenNguCanh ctx = requireContext(req);
         return retailRepo.getDanhSachLoTon(warehouseId, ctx);
     }
@@ -243,7 +255,10 @@ public class HisInventoryController {
         }
         List<IPhieuNhapNhaCungCapRepository.ReceiptLine> lines = new ArrayList<>();
         for (var l : body.lines()) {
-            LocalDate exp = parseDateOr(l.hanSuDung(), LocalDate.now().plusYears(1));
+            if (l.hanSuDung() == null || l.hanSuDung().isBlank()) {
+                throw new ApiException(400, "EXPIRY_REQUIRED", "Cần nhập hạn dùng của từng lô thuốc.");
+            }
+            LocalDate exp = LocalDate.parse(l.hanSuDung().trim());
             lines.add(new IPhieuNhapNhaCungCapRepository.ReceiptLine(
                     l.itemId(), safe(l.maMatHang()), safe(l.tenMatHang()), safe(l.donVi()),
                     safe(l.soLo()), exp,
@@ -345,6 +360,13 @@ public class HisInventoryController {
     }
 
     // ==================== HELPERS ====================
+
+    /** Danh sách thuốc và đơn của bệnh nhân chỉ mở cho vai trò được cấp quyền kho hoặc cấp phát. */
+    private void requireGrant(HttpServletRequest req, String module, HanhDongQuyen action) {
+        if (auth.getPhamViDuLieu(requireContext(req), module, action).isEmpty()) {
+            throw new ApiException(403, "AUTHORIZATION_DENIED", "Tài khoản không có quyền xem dữ liệu nhà thuốc.");
+        }
+    }
 
     private static PhanQuyenNguCanh requireContext(HttpServletRequest req) {
         HisAuthFilter.requirePrincipal(req);

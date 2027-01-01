@@ -2,8 +2,8 @@
 -- Mở script trong SSMS hoặc Azure Data Studio, chọn một database mới và trống,
 -- rồi chạy toàn bộ file cùng một lần. Tài khoản chạy script cần quyền tạo cấu trúc
 -- và phải dùng lược đồ mặc định dbo (có thể dùng db_owner cho database thử).
--- Script tạo 79 bảng (gồm __schema_migrations), 1.241 cột và 149 khóa ngoại.
--- Nguồn gồm migration V1–V66 đã đăng ký, DDL danh mục báo cáo của ứng dụng
+-- Script tạo 83 bảng (gồm __schema_migrations), 1.275 cột và 158 khóa ngoại.
+-- Nguồn gồm migration V1–V67 đã đăng ký, DDL danh mục báo cáo của ứng dụng
 -- và các script riêng cho bảng Item và giao dịch thanh toán QR.
 -- Dữ liệu khởi tạo đến từ migration của dự án. Đổi mật khẩu tài khoản mẫu
 -- trước khi đưa hệ thống vào vận hành.
@@ -5312,6 +5312,102 @@ CREATE TABLE dbo.__schema_migrations (
 );
 ';
 
+    -- V67__Nghi_Phep_Va_Chot_Ca_Thu_Ngan.sql
+    SET @step = N'V67__Nghi_Phep_Va_Chot_Ca_Thu_Ngan.sql';
+    EXEC sys.sp_executesql N'
+-- Đơn nghỉ phép: có duyệt, dùng để khóa khung giờ đặt lịch và ghi chấm công.
+IF OBJECT_ID(N''dbo.NghiPhep'', N''U'') IS NULL
+CREATE TABLE dbo.NghiPhep (
+    id INT IDENTITY(1,1) CONSTRAINT PK_NghiPhep PRIMARY KEY,
+    maNhanVien INT NOT NULL,
+    maCoSo INT NOT NULL,
+    loaiNghiPhep VARCHAR(20) NOT NULL,
+    tuNgay DATE NOT NULL,
+    denNgay DATE NOT NULL,
+    lyDo NVARCHAR(500) NOT NULL,
+    trangThai VARCHAR(20) NOT NULL CONSTRAINT DF_NghiPhep_TrangThai DEFAULT ''CHO_DUYET'',
+    nguoiDuyet INT NULL,
+    duyetLuc DATETIME2 NULL,
+    ghiChuDuyet NVARCHAR(500) NULL,
+    createdAt DATETIME2 NOT NULL CONSTRAINT DF_NghiPhep_CreatedAt DEFAULT SYSDATETIME(),
+    createdBy INT NOT NULL,
+    updatedAt DATETIME2 NULL,
+    updatedBy INT NULL,
+    isDeleted BIT NOT NULL CONSTRAINT DF_NghiPhep_IsDeleted DEFAULT 0,
+    CONSTRAINT FK_NghiPhep_NhanVien FOREIGN KEY (maNhanVien) REFERENCES dbo.NhanVien(id),
+    CONSTRAINT FK_NghiPhep_CoSo FOREIGN KEY (maCoSo) REFERENCES dbo.CoSo(id),
+    CONSTRAINT FK_NghiPhep_NguoiDuyet FOREIGN KEY (nguoiDuyet) REFERENCES dbo.NhanVien(id),
+    CONSTRAINT CK_NghiPhep_Ngay CHECK (denNgay >= tuNgay),
+    CONSTRAINT CK_NghiPhep_Loai CHECK (loaiNghiPhep IN (''PHEP_NAM'', ''PHEP_BENH'', ''PHEP_RIENG'', ''KHONG_LUONG'')),
+    CONSTRAINT CK_NghiPhep_TrangThai CHECK (trangThai IN (''CHO_DUYET'', ''DA_DUYET'', ''TU_CHOI'', ''HUY''))
+);
+';
+    EXEC sys.sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N''dbo.NghiPhep'') AND name = N''IX_NghiPhep_NhanVien_Ngay'')
+    CREATE NONCLUSTERED INDEX IX_NghiPhep_NhanVien_Ngay
+    ON dbo.NghiPhep(maNhanVien, tuNgay, denNgay)
+    INCLUDE(trangThai, maCoSo)
+    WHERE isDeleted = 0;
+';
+    EXEC sys.sp_executesql N'
+-- Biên bản chốt ca. Phiếu thu là chứng từ bất biến nên không bật cờ trên phiếu mà ghi liên kết riêng.
+IF OBJECT_ID(N''dbo.ChotCaThuNgan'', N''U'') IS NULL
+CREATE TABLE dbo.ChotCaThuNgan (
+    id INT IDENTITY(1,1) CONSTRAINT PK_ChotCaThuNgan PRIMARY KEY,
+    maCoSo INT NOT NULL,
+    maNhanVien INT NOT NULL,
+    ngayThu DATE NOT NULL,
+    soPhieuThu INT NOT NULL,
+    soPhieuHoan INT NOT NULL,
+    tienMatThu DECIMAL(18,2) NOT NULL,
+    khongTienMatThu DECIMAL(18,2) NOT NULL,
+    tienMatHoan DECIMAL(18,2) NOT NULL,
+    khongTienMatHoan DECIMAL(18,2) NOT NULL,
+    tienMatThucDem DECIMAL(18,2) NOT NULL,
+    chenhLech AS (tienMatThucDem - (tienMatThu - tienMatHoan)),
+    ghiChu NVARCHAR(500) NULL,
+    createdAt DATETIME2 NOT NULL CONSTRAINT DF_ChotCaThuNgan_CreatedAt DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_ChotCaThuNgan_CoSo FOREIGN KEY (maCoSo) REFERENCES dbo.CoSo(id),
+    CONSTRAINT FK_ChotCaThuNgan_NhanVien FOREIGN KEY (maNhanVien) REFERENCES dbo.NhanVien(id),
+    CONSTRAINT CK_ChotCaThuNgan_ThucDem CHECK (tienMatThucDem >= 0),
+    CONSTRAINT CK_ChotCaThuNgan_LyDoLech CHECK (tienMatThucDem = tienMatThu - tienMatHoan OR LEN(LTRIM(RTRIM(ISNULL(ghiChu, N'''')))) > 0)
+);
+';
+    EXEC sys.sp_executesql N'
+-- Khóa chính theo phiếu bảo đảm mỗi phiếu chỉ thuộc một lần chốt, kể cả khi hai máy cùng bấm.
+IF OBJECT_ID(N''dbo.ChotCaPhieuThu'', N''U'') IS NULL
+CREATE TABLE dbo.ChotCaPhieuThu (
+    maPhieuThu INT NOT NULL CONSTRAINT PK_ChotCaPhieuThu PRIMARY KEY,
+    maChotCa INT NOT NULL,
+    CONSTRAINT FK_ChotCaPhieuThu_PhieuThu FOREIGN KEY (maPhieuThu) REFERENCES dbo.PhieuThu(id),
+    CONSTRAINT FK_ChotCaPhieuThu_ChotCa FOREIGN KEY (maChotCa) REFERENCES dbo.ChotCaThuNgan(id)
+);
+';
+    EXEC sys.sp_executesql N'
+IF OBJECT_ID(N''dbo.ChotCaPhieuHoan'', N''U'') IS NULL
+CREATE TABLE dbo.ChotCaPhieuHoan (
+    maPhieuHoan INT NOT NULL CONSTRAINT PK_ChotCaPhieuHoan PRIMARY KEY,
+    maChotCa INT NOT NULL,
+    CONSTRAINT FK_ChotCaPhieuHoan_PhieuHoan FOREIGN KEY (maPhieuHoan) REFERENCES dbo.PhieuHoanTra(id),
+    CONSTRAINT FK_ChotCaPhieuHoan_ChotCa FOREIGN KEY (maChotCa) REFERENCES dbo.ChotCaThuNgan(id)
+);
+';
+    EXEC sys.sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N''dbo.ChotCaThuNgan'') AND name = N''IX_ChotCaThuNgan_CoSo_Ngay'')
+    CREATE NONCLUSTERED INDEX IX_ChotCaThuNgan_CoSo_Ngay ON dbo.ChotCaThuNgan(maCoSo, ngayThu DESC, maNhanVien);
+';
+    EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER dbo.TR_ChotCaThuNgan_AppendOnly
+ON dbo.ChotCaThuNgan
+AFTER UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted)
+        THROW 51067, N''Biên bản chốt ca không được sửa hoặc xóa.'', 1;
+END;
+';
+
     INSERT INTO dbo.__schema_migrations (script_name, execution_time_ms, success)
     VALUES
         (N'V1__Initial_Clinic_Schema.sql', 0, 1),
@@ -5376,22 +5472,23 @@ CREATE TABLE dbo.__schema_migrations (
         (N'V63__Appointment_Queue_Priority_Indexes.sql', 0, 1),
         (N'V64__Paraclinical_Queue_Indexes.sql', 0, 1),
         (N'V65__Consolidate_Report_Catalog.sql', 0, 1),
-        (N'V66__Patient_App_Query_Indexes.sql', 0, 1);
+        (N'V66__Patient_App_Query_Indexes.sql', 0, 1),
+        (N'V67__Nghi_Phep_Va_Chot_Ca_Thu_Ngan.sql', 0, 1);
 
     SET @step = N'Kiểm tra cấu trúc đã tạo';
-    IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0 AND schema_id = SCHEMA_ID(N'dbo')) <> 79
+    IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0 AND schema_id = SCHEMA_ID(N'dbo')) <> 83
         THROW 51004, N'Số bảng không khớp với lược đồ dự án.', 1;
     IF (SELECT COUNT(*) FROM sys.columns c JOIN sys.tables t ON t.object_id = c.object_id
-        WHERE t.is_ms_shipped = 0 AND t.schema_id = SCHEMA_ID(N'dbo')) <> 1241
+        WHERE t.is_ms_shipped = 0 AND t.schema_id = SCHEMA_ID(N'dbo')) <> 1275
         THROW 51005, N'Số cột không khớp với lược đồ dự án.', 1;
-    IF (SELECT COUNT(*) FROM sys.key_constraints WHERE type = N'PK' AND schema_id = SCHEMA_ID(N'dbo')) <> 79
+    IF (SELECT COUNT(*) FROM sys.key_constraints WHERE type = N'PK' AND schema_id = SCHEMA_ID(N'dbo')) <> 83
         THROW 51006, N'Số khóa chính không khớp với lược đồ dự án.', 1;
-    IF (SELECT COUNT(*) FROM sys.foreign_keys WHERE schema_id = SCHEMA_ID(N'dbo')) <> 149
+    IF (SELECT COUNT(*) FROM sys.foreign_keys WHERE schema_id = SCHEMA_ID(N'dbo')) <> 158
         THROW 51007, N'Số khóa ngoại không khớp với lược đồ dự án.', 1;
 
     COMMIT TRANSACTION;
-    SELECT DB_NAME() AS database_name, 79 AS table_count, 1241 AS column_count,
-           79 AS primary_key_count, 149 AS foreign_key_count;
+    SELECT DB_NAME() AS database_name, 83 AS table_count, 1275 AS column_count,
+           83 AS primary_key_count, 158 AS foreign_key_count;
 END TRY
 BEGIN CATCH
     IF XACT_STATE() <> 0

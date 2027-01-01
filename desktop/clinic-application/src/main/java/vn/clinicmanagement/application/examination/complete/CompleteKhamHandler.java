@@ -95,6 +95,9 @@ public final class CompleteKhamHandler extends BoXuLyCoPhanQuyen implements ICom
                 return KetQua.failure("WAITING_CLS", "Lượt khám đang chờ cận lâm sàng. Vui lòng xử lý các chỉ định trước khi kết thúc khám.");
             }
             HuongXuTri huong = command.huongXuTri() != null ? command.huongXuTri() : luotKham.getHuongXuTri();
+            if (huong != HuongXuTri.BO_KHAM && !luotKhamKhoLuuTruThanhVien2.daCoChanDoan(command.idLuotKham())) {
+                return KetQua.failure("DIAGNOSIS_REQUIRED", "Cần ghi chẩn đoán trước khi kết thúc khám.");
+            }
             if (huong == HuongXuTri.CAP_GIAY_TO) {
                 return KetQua.failure("UNSUPPORTED_DISPOSITION", "Chức năng cấp giấy tờ chưa được triển khai.");
             }

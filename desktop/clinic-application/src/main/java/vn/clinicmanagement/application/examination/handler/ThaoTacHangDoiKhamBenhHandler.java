@@ -41,6 +41,39 @@ public final class ThaoTacHangDoiKhamBenhHandler extends BoXuLyCoPhanQuyen {
         return scope;
     }
 
+    /** Bác sĩ có quyền sửa theo phân công; kiểm tra quyền thông thường từ chối phạm vi này nên phải hỏi kèm phạm vi. */
+    private PhanQuyenNguCanh yeuCauSua() {
+        var scope = nguCanhHienTai();
+        if (phamViDuLieu(scope, "BENH_AN_DIEN_TU", HanhDongQuyen.SUA).isEmpty()) {
+            throw new SecurityException("Tài khoản không có quyền thực hiện thao tác.");
+        }
+        return scope;
+    }
+
+    /** Hồ sơ bệnh án chỉ mở cho vai trò được xem; bác sĩ đọc được cả lượt khám trước của đồng nghiệp. */
+    public void yeuCauXemBenhAn() {
+        if (phamViDuLieu(nguCanhHienTai(), "BENH_AN_DIEN_TU", HanhDongQuyen.XEM).isEmpty()) {
+            throw new SecurityException("Tài khoản không có quyền xem bệnh án.");
+        }
+    }
+
+    /** Chặn người không có quyền sửa bệnh án của đúng lượt khám này. */
+    public void yeuCauSuaBenhAn(int id) {
+        luot(id, "BENH_AN_DIEN_TU", HanhDongQuyen.SUA, null, null);
+    }
+
+    /**
+     * Bác sĩ chỉ có quyền trên lượt được phân công. Lượt tiếp đón chưa chọn bác sĩ thì bác sĩ cùng khoa được nhận;
+     * với quyền rộng hơn hàm này không làm gì.
+     */
+    public void nhanLuotChuaPhanCong(int id) {
+        var scope = yeuCauSua();
+        if (phamViDuLieu(scope, "BENH_AN_DIEN_TU", HanhDongQuyen.SUA)
+                .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.PHAN_CONG::equals).isPresent()) {
+            duLieu.nhanLuotChuaPhanCong(id, scope.idCoSo(), scope.idKhoa(), scope.idNhanVien());
+        }
+    }
+
     public CarryOverResult moveLuotKhamVeHomNay(int id, int facility, int actor) {
         luot(id, "BENH_AN_DIEN_TU", HanhDongQuyen.SUA, actor, facility);
         return duLieu.chuyenLuotKhamVeHomNay(id, facility, actor);
@@ -91,7 +124,7 @@ public final class ThaoTacHangDoiKhamBenhHandler extends BoXuLyCoPhanQuyen {
     }
 
     public List<BacSiHangDoi> getBacSiGoiKham(int room) {
-        var auth = yeuCauQuyen("BENH_AN_DIEN_TU", HanhDongQuyen.SUA);
+        var auth = yeuCauSua();
         if (room <= 0) throw new IllegalArgumentException("Chọn một phòng khám để gọi lượt tiếp theo.");
         int department = phamViDuLieu(auth,"BENH_AN_DIEN_TU",HanhDongQuyen.SUA)
                 .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isPresent() ? 0 : auth.idKhoa();
@@ -100,7 +133,7 @@ public final class ThaoTacHangDoiKhamBenhHandler extends BoXuLyCoPhanQuyen {
     }
 
     public java.util.Optional<LuotDuocGoi> callLuotTiepTheo(int room, int doctor) {
-        var auth = yeuCauQuyen("BENH_AN_DIEN_TU", HanhDongQuyen.SUA);
+        var auth = yeuCauSua();
         var scope = phamViDuLieu(auth, "BENH_AN_DIEN_TU", HanhDongQuyen.SUA).orElseThrow();
         boolean assignedOnly = scope == vn.clinicmanagement.domain.common.enums.PhamViDuLieu.PHAN_CONG;
         if (room <= 0 || doctor <= 0) throw new IllegalArgumentException("Chọn phòng khám và bác sĩ hợp lệ.");

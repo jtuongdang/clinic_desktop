@@ -106,7 +106,8 @@ public class CoSoDuLieuDiCuChay {
             "migrations/V63__Appointment_Queue_Priority_Indexes.sql",
             "migrations/V64__Paraclinical_Queue_Indexes.sql",
             "migrations/V65__Consolidate_Report_Catalog.sql",
-            "migrations/V66__Patient_App_Query_Indexes.sql"
+            "migrations/V66__Patient_App_Query_Indexes.sql",
+            "migrations/V67__Nghi_Phep_Va_Chot_Ca_Thu_Ngan.sql"
     };
 
     /**

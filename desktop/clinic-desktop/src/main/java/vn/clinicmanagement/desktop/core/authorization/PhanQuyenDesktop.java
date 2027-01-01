@@ -58,6 +58,12 @@ public final class PhanQuyenDesktop {
         return dichVu().getPhamViDuLieu(context, module, action).isPresent();
     }
 
+    /** Cùng điều kiện với API web: được nhập kết quả cho đúng phiếu cận lâm sàng này. */
+    public static boolean coQuyenGhiKetQua(PhanQuyenNguCanh context, int orderId) {
+        return new vn.clinicmanagement.infrastructure.persistence.dichvu.chidinh.KiemTraPhamViGhiCanLamSang(DichVu.KET_NOI, dichVu())
+                .hasQuyenGhiNhanKetQuaDichVu(context, orderId);
+    }
+
     public static boolean coQuyenToanCoSo(PhanQuyenNguCanh context, String module, HanhDongQuyen action) {
         return dichVu().getPhamViDuLieu(context, module, action)
                 .filter(vn.clinicmanagement.domain.common.enums.PhamViDuLieu.CO_SO::equals).isPresent();

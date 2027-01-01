@@ -452,6 +452,7 @@ class PrescribeThuocHandlerTest {
                     default -> null;
                 };
             }
+            if ("getDiUngDaBiet".equals(method.getName())) return java.util.List.of();
             return invocation.invoke(method.getName(), args);
         });
         return type.cast(theHien);

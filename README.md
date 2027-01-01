@@ -87,7 +87,7 @@ git lfs pull
 
 **2. Create the database**
 
-Create an empty SQL Server database named `clinicDb_DoAn2`, then run [clinic_database_full.sql](desktop/scripts/clinic_database_full.sql) in it. The script should report 79 tables.
+Create an empty SQL Server database named `clinicDb_DoAn2`, then run [clinic_database_full.sql](desktop/scripts/clinic_database_full.sql) in it. The script should report 83 tables.
 
 **3. Set the connection**
 
@@ -366,7 +366,7 @@ mvn -f desktop/pom.xml -Dmaven.test.skip=true clean package
 1. Tạo database thử mới ở mục 4.2 và trỏ `desktop/db.properties` về đúng database đó theo mục 4.3. Trong SSMS, kết nối bằng login đã được cấp quyền `db_owner` trên database thử và dùng lược đồ mặc định `dbo`.
 2. Từ thư mục dự án đã clone, mở [clinic_database_full.sql](desktop/scripts/clinic_database_full.sql) bằng **File → Open → File**. Trong cửa sổ truy vấn mới, chọn `clinicDb_DoAn2` ở danh sách database. Nếu dùng tên khác, chọn đúng tên đã ghi trong `db.url`. Trên macOS/Linux, thực hiện tương tự trong công cụ truy vấn SQL Server đang dùng.
 3. Bỏ chọn văn bản trong cửa sổ truy vấn rồi bấm **Execute** hoặc **F5** trong SSMS để chạy toàn bộ file một lần. Script yêu cầu database chưa có bảng và hoàn tác lần cài nếu gặp lỗi.
-4. Kết quả phải ghi đúng `database_name` và có `table_count = 79`, `column_count = 1241`, `primary_key_count = 79`, `foreign_key_count = 149`. SQL Full có cả bảng danh mục báo cáo và giao dịch thanh toán QR. Bảng `dbo.__schema_migrations` đã ghi các migration có trong bản cài, nên có thể chuyển thẳng sang mục 6 hoặc 7.
+4. Kết quả phải ghi đúng `database_name` và có `table_count = 83`, `column_count = 1275`, `primary_key_count = 83`, `foreign_key_count = 158`. SQL Full có cả bảng danh mục báo cáo và giao dịch thanh toán QR. Bảng `dbo.__schema_migrations` đã ghi các migration có trong bản cài, nên có thể chuyển thẳng sang mục 6 hoặc 7.
 
 #### 5.2. Cập nhật database hiện có bằng migration
 
@@ -695,7 +695,7 @@ git lfs pull
 
 **2. Tạo cơ sở dữ liệu**
 
-Tạo database SQL Server trống tên `clinicDb_DoAn2`, rồi chạy [clinic_database_full.sql](desktop/scripts/clinic_database_full.sql) trong đó. Kết quả phải báo 79 bảng.
+Tạo database SQL Server trống tên `clinicDb_DoAn2`, rồi chạy [clinic_database_full.sql](desktop/scripts/clinic_database_full.sql) trong đó. Kết quả phải báo 83 bảng.
 
 **3. Cấu hình kết nối**
 

@@ -105,6 +105,8 @@ public interface IKhamBenhThaoTacHangDoiRepository {
     String getGhiChuLuotKham(int visitId);
 
     void updateGhiChuLuotKham(int visitId, String note, int actorId);
+    /** Gán bác sĩ cho lượt chờ khám chưa có ai phụ trách; trả về false nếu đã có người nhận. */
+    default boolean nhanLuotChuaPhanCong(int visitId, int facilityId, int departmentId, int doctorId) { return false; }
 
     List<ReexamHistoryRow> getLichSuTaiKham(int patientId, int facilityId);
 
