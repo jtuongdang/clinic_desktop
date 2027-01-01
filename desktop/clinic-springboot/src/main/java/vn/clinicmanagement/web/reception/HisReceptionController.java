@@ -56,6 +56,21 @@ public class HisReceptionController {
             String cccd, String sdt, String bhyt, String diaChi,
             String nguoiLienHeTen, String nguoiLienHeSdt, int soLuot) {}
 
+    /** Hồ sơ đổ vào biểu mẫu tiếp đón; không trả nguyên thực thể bệnh nhân ra ngoài. */
+    public record LookupPatientDto(
+            int id, String maBenhNhan, String hoTen, String ngaySinh, String gioiTinh, String soCCCD, String dienThoai,
+            String diaChi, String soTheBHYT, String bhytTuNgay, String bhytDenNgay, String maNoiDangKyKCB, String noiDangKyKCB) {
+        static LookupPatientDto tu(BenhNhanSearchMatHang m) {
+            BenhNhan b = m.benhNhan();
+            BaoHiem t = m.baoHiemMoiNhat();
+            return new LookupPatientDto(b.getId(), safe(b.getMaBenhNhanFormat()), b.getHoTen(), Objects.toString(b.getNgaySinh(), ""),
+                    Objects.toString(b.getGioiTinh(), ""), safe(b.getSoCCCD()), safe(b.getDienThoai()), safe(b.getDiaChi()),
+                    t == null ? "" : safe(t.getSoBaoHiem()), t == null ? "" : Objects.toString(t.getNgayBatDau(), ""),
+                    t == null ? "" : Objects.toString(t.getNgayHetHan(), ""), t == null ? "" : safe(t.getMaNoiDangKyKCB()),
+                    t == null ? "" : safe(t.getNoiDangKyKCB()));
+        }
+    }
+
     public record UpdateContactRequest(String phone, String address, String contactName, String contactPhone) {}
 
     public record VitalsDto(
@@ -170,7 +185,7 @@ public class HisReceptionController {
     }
 
     @GetMapping("/patients/lookup")
-    public List<BenhNhanSearchMatHang> lookupPatients(
+    public List<LookupPatientDto> lookupPatients(
             HttpServletRequest req,
             @RequestParam(defaultValue = "") String keyword) {
         HisSessionPrincipal p = HisAuthFilter.requirePrincipal(req);
@@ -181,7 +196,7 @@ public class HisReceptionController {
             var err = res.getError().orElseThrow();
             throw new ApiException(400, err.ma(), err.thongDiep());
         }
-        return res.valueOrThrow();
+        return res.valueOrThrow().stream().map(LookupPatientDto::tu).toList();
     }
 
     @GetMapping("/patients")

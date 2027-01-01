@@ -148,10 +148,11 @@ public final class PhieuInVienPhiRepository {
             }
 
             if (maHoaDon2 > 0) {
+                // Dòng phí khám giữ mã dịch vụ chứ không phải mã chỉ định, nối vào sẽ xếp nhầm nhóm khi trùng số.
                 String sqlHoaDonDongChiTiet = "SELECT ct.loaiDoiTuong, ct.moTa, ct.soLuong, ct.donGia, dv.loaiDichVu, "
                         + "ct.doiTuongThanhToan, ct.giaBHYT, ct.tyLeHuong, ct.soTienBHYT, ct.soTienMienGiam, ct.soTienBenhNhan "
                         + "FROM dbo.ChiTietHoaDon ct "
-                        + "LEFT JOIN dbo.ChiDinhDichVu cd ON ct.loaiDoiTuong IN ('DICH_VU','DICH_VU_CLS','CLS','KHAM','DICH_VU_KHAM') AND ct.maDoiTuong = cd.id "
+                        + "LEFT JOIN dbo.ChiDinhDichVu cd ON ct.loaiDoiTuong IN ('DICH_VU','DICH_VU_CLS','CLS') AND ct.maDoiTuong = cd.id "
                         + "LEFT JOIN dbo.DanhMucDichVu dv ON cd.maDichVu = dv.id "
                         + "WHERE ct.maHoaDon = ? AND ct.isDeleted = 0 ORDER BY ct.id ASC";
                 try (PreparedStatement lenhTruyVan = c.prepareStatement(sqlHoaDonDongChiTiet)) {

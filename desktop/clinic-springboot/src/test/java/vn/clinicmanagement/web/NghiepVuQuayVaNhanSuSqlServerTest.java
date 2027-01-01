@@ -39,6 +39,19 @@ class NghiepVuQuayVaNhanSuSqlServerTest {
         assertEquals("DA_XAC_NHAN",trangThai(sapToi));
     }
 
+    /** Màn tiếp đón đọc thẳng các trường này; thiếu id thì lưu lại sẽ tạo bệnh nhân trùng. */
+    @Test void traCuuBenhNhanCuTraDungTruongManHinhCan() {
+        int leTan=nhanVien("RECEPTIONIST"),bn=benhNhan();String dienThoai="09"+String.format("%08d",bn);
+        chay("UPDATE dbo.BenhNhan SET dienThoai='"+dienThoai+"',gioiTinh='F',passwordHash='bi-mat' WHERE id="+bn);
+        chay("INSERT dbo.BaoHiem(maBenhNhan,loaiBaoHiem,soBaoHiem,ngayBatDau,ngayHetHan,mucHuong) VALUES("+bn+",'BHYT','GD4000000000099','2020-01-01','2021-12-31',80)");
+        var tra=api.goi(leTan,"GET","/reception/patients/lookup?keyword="+dienThoai,null);
+        assertEquals(200,tra.ma(),tra.noiDung().toString());var p=tra.noiDung().path(0);
+        assertEquals(bn,p.path("id").asInt());assertEquals("Lê An",p.path("hoTen").asText());assertEquals("1990-01-01",p.path("ngaySinh").asText());
+        assertEquals("F",p.path("gioiTinh").asText());assertEquals(dienThoai,p.path("dienThoai").asText());assertFalse(p.path("maBenhNhan").asText().isBlank());
+        assertEquals("GD4000000000099",p.path("soTheBHYT").asText());assertEquals("2021-12-31",p.path("bhytDenNgay").asText());
+        assertFalse(tra.noiDung().toString().contains("bi-mat"));
+    }
+
     /** Trước đây tiếp nhận từ lịch hẹn không lập hóa đơn nên bác sĩ không chỉ định hay kê đơn được. */
     @Test void tiepNhanTuLichHenCoHoaDonVaChiDinhDuoc() {
         int bacSi=nhanVien("DOCTOR"),leTan=nhanVien("RECEPTIONIST"),lich=lichHen(bacSi,gioPhongKham(5),"DA_XAC_NHAN");

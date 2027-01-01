@@ -125,6 +125,19 @@ class NghiepVuKhamSqlServerTest {
             assertEquals(han.startsWith("2021")?"THU_PHI/0":"BHYT/80",doc("SELECT CONCAT(c.doiTuongThanhToan,'/',c.tyLeHuong) FROM dbo.ChiTietHoaDon c JOIN dbo.HoaDon h ON h.id=c.maHoaDon WHERE h.maLuotKham="+kq.noiDung().path("idLuotKham").asInt()));
         }
     }
+    /** Phí khám giữ mã dịch vụ; mã đó từng bị hiểu là mã chỉ định nên bảng kê xếp nhầm sang chẩn đoán hình ảnh. */
+    @Test void bangKe01XepPhiKhamDungNhom() {
+        int luot=dangKham(benhNhan(),bacSi,"THU_PHI");
+        int chup=chay("INSERT dbo.DanhMucDichVu(maDichVu,tenDichVu,loaiDichVu,donGia,giaBHYT,hoatDong) VALUES(LEFT(NEWID(),18),N'QA chụp','CDHA',120000,0,1)");
+        int phieu=chay("INSERT dbo.ChiDinhDichVu(maLuotKham,maDichVu,maBacSiChiDinh,donGia,trangThai) VALUES("+luot+","+chup+","+bacSi+",120000,'DA_CHI_DINH')");
+        int hd=Integer.parseInt(doc("SELECT id FROM dbo.HoaDon WHERE maLuotKham="+luot));
+        chay("INSERT dbo.ChiTietHoaDon(maHoaDon,loaiDoiTuong,maDoiTuong,moTa,soLuong,donGia,soTienBenhNhan) VALUES("+hd+",'DICH_VU_KHAM',"+phieu+",N'QA phí khám',1,100000,100000)");
+        chay("INSERT dbo.ChiTietHoaDon(maHoaDon,loaiDoiTuong,maDoiTuong,moTa,soLuong,donGia,soTienBenhNhan) VALUES("+hd+",'DICH_VU_CLS',"+phieu+",N'QA chụp',1,120000,120000)");
+        var ke=api.goi(thuNgan,"GET","/billing/invoices/"+hd+"/slip-01kccb",null);assertEquals(200,ke.ma(),ke.toString());
+        String chu=ke.noiDung().toString();
+        int kham=chu.indexOf("1. Khám bệnh:"),phi=chu.indexOf("QA phí khám"),hinh=chu.indexOf("4. Chẩn đoán hình ảnh:"),anh=chu.indexOf("QA chụp");
+        assertTrue(kham>=0&&kham<phi&&phi<hinh&&hinh<anh,chu);
+    }
     /** Web từng không gửi phòng thực hiện nên kỹ thuật viên khoa cận lâm sàng không thấy phiếu của khoa khác. */
     @Test void kyThuatVienKhoaKhacThayPhieuTheoPhongThucHien() {
         int ktv=nhanVien("LAB_TECH");chay("UPDATE dbo.NhanVienKhoa SET maKhoa=4 WHERE maNhanVien="+ktv);

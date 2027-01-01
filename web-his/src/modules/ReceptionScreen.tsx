@@ -33,6 +33,7 @@ interface DoctorSlot { time: string; shiftName: string; booked: boolean; }
 interface LookupPatient {
   id: number; maBenhNhan: string; hoTen: string; ngaySinh: string; gioiTinh: string;
   soCCCD: string; dienThoai: string; diaChi: string; soTheBHYT?: string;
+  bhytTuNgay?: string; bhytDenNgay?: string; maNoiDangKyKCB?: string; noiDangKyKCB?: string;
 }
 interface PatientRowDto {
   id: number; maBN: string; hoTen: string; ngaySinh: string; gioiTinh: string;
@@ -272,6 +273,8 @@ export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityNa
           setDoiTuong('BHYT');
           const s = p.soTheBHYT.replace(/\s+/g, '');
           setBh1(s.slice(0, 2)); setBh2(s.slice(2, 3)); setBh3(s.slice(3, 5)); setBh4(s.slice(5));
+          setBhytTuNgay(p.bhytTuNgay || ''); setBhytDenNgay(p.bhytDenNgay || '');
+          setMaNoiDangKyKCB(p.maNoiDangKyKCB || ''); setNoiDangKyKCB(p.noiDangKyKCB || '');
         }
         setNotice({ type: 'ok', text: `Đã nạp hồ sơ bệnh nhân cũ: ${p.maBenhNhan} — ${p.hoTen}` });
       } else {
@@ -1188,7 +1191,7 @@ export const ReceptionScreen: React.FC<{ facilityName: string }> = ({ facilityNa
                       );
                     })}
                   </div>
-                ) : (
+                ) : !apOnLeave && (
                   <div style={{ fontSize: 11.5, color: '#b45309', background: '#fef3c7', border: '1px solid #fcd34d', padding: '5px 8px', borderRadius: 4, marginTop: 4 }}>
                     Bác sĩ chưa có ca trực được xếp trong ngày {apDate}. Bạn vẫn có thể chọn giờ hẹn thủ công ở ô "Giờ đã chọn".
                   </div>
