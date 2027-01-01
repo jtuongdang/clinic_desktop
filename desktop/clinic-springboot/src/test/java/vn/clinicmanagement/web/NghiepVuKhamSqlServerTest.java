@@ -125,6 +125,24 @@ class NghiepVuKhamSqlServerTest {
             assertEquals(han.startsWith("2021")?"THU_PHI/0":"BHYT/80",doc("SELECT CONCAT(c.doiTuongThanhToan,'/',c.tyLeHuong) FROM dbo.ChiTietHoaDon c JOIN dbo.HoaDon h ON h.id=c.maHoaDon WHERE h.maLuotKham="+kq.noiDung().path("idLuotKham").asInt()));
         }
     }
+    /** Web từng không gửi phòng thực hiện nên kỹ thuật viên khoa cận lâm sàng không thấy phiếu của khoa khác. */
+    @Test void kyThuatVienKhoaKhacThayPhieuTheoPhongThucHien() {
+        int ktv=nhanVien("LAB_TECH");chay("UPDATE dbo.NhanVienKhoa SET maKhoa=4 WHERE maNhanVien="+ktv);
+        int phong=Integer.parseInt(doc("SELECT TOP 1 id FROM dbo.PhongKham WHERE maKhoa=4 AND hoatDong=1 AND isDeleted=0"));
+        int dv=chay("INSERT dbo.DanhMucDichVu(maDichVu,tenDichVu,loaiDichVu,donGia,giaBHYT,hoatDong) VALUES(LEFT(NEWID(),18),N'QA máu','XET_NGHIEM',50000,0,1)");
+        Object[] phongGui={null,phong,null,0};int[] layMau={409,200,200,409};
+        for (int i=0;i<4;i++) {
+            int luot=dangKham(benhNhan(),bacSi,"THU_PHI");
+            var than=new java.util.HashMap<String,Object>(Map.of("serviceId",dv,"note",""));than.put("roomId",phongGui[i]);
+            var chiDinh=api.goi(bacSi,"POST","/examination/visits/"+luot+"/orders",than);assertEquals(200,chiDinh.ma(),chiDinh.toString());
+            int phieu=Integer.parseInt(doc("SELECT id FROM dbo.ChiDinhDichVu WHERE maLuotKham="+luot));
+            assertEquals(layMau[i]==200?""+phong:null,doc("SELECT maPhongThucHien FROM dbo.ChiDinhDichVu WHERE id="+phieu),"lần "+i);
+            boolean thay=false;for (var x:api.goi(ktv,"GET","/paraclinical/specimens?pageSize=200",null).noiDung().path("items")) thay|=x.path("idChiDinh").asInt()==phieu;
+            assertEquals(layMau[i]==200,thay,"lần "+i);
+            String vach=doc("SELECT ISNULL(soBarcode,'') FROM dbo.ChiDinhDichVu WHERE id="+phieu);
+            assertEquals(layMau[i],api.goi(ktv,"POST","/paraclinical/specimens/collect",Map.of("visitId",luot,"barcode",vach,"orderId",phieu)).ma(),"lần "+i);
+        }
+    }
     @Test void mucHuongBhytLayTheoTheVaDoiDoiTuongCanTheConHan() {
         int coThe=benhNhan(),hetHan=benhNhan();
         chay("INSERT dbo.BaoHiem(maBenhNhan,soBaoHiem,ngayBatDau,ngayHetHan,mucHuong) VALUES("+coThe+",LEFT(NEWID(),15),'2020-01-01',DATEADD(year,1,GETDATE()),95)");

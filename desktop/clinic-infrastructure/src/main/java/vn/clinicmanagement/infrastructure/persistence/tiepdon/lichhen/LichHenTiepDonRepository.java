@@ -327,16 +327,19 @@ public final class LichHenTiepDonRepository {
             }
             int keTiepHangDoi = TiepDonHangDoiRepository.calculateSoThuTuTiepTheo(ketNoi, roomId, today);
             int maLuotKham2;
+            var gioTiepNhan = java.time.LocalDateTime.now(PHONG_KHAM_MUI_GIO);
             try (PreparedStatement lenhTruyVan = ketNoi.prepareStatement(
                     "INSERT INTO dbo.LuotKham (maBenhNhan, maBacSi, maLichHen, maCoSo, maKhoa, maPhongKham, hinhThucDieuTri, trangThai, soThuTu, soThuTuDisplay, ngayKham, thoiGianTiepNhan, lyDoKham, doiTuongKham, maDichVuKham, createdAt, createdBy) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, 'NGOAI_TRU', 'CHO_KHAM', ?, ?, ?, SYSDATETIME(), ?, 'THU_PHI', ?, SYSDATETIME(), ?)",
+                            + "VALUES (?, ?, ?, ?, ?, ?, 'NGOAI_TRU', 'CHO_KHAM', ?, ?, ?, ?, ?, 'THU_PHI', ?, SYSDATETIME(), ?)",
                     Statement.RETURN_GENERATED_KEYS)) {
                 lenhTruyVan.setInt(1, patientId); lenhTruyVan.setInt(2, doctorId); lenhTruyVan.setInt(3, appointmentId);
                 lenhTruyVan.setInt(4, facilityId); lenhTruyVan.setInt(5, departmentId); lenhTruyVan.setInt(6, roomId);
                 lenhTruyVan.setInt(7, keTiepHangDoi); lenhTruyVan.setString(8, keTiepHangDoi < 10 ? "0" + keTiepHangDoi : String.valueOf(keTiepHangDoi));
                 lenhTruyVan.setDate(9, Date.valueOf(today));
-                lenhTruyVan.setString(10, (reason == null || reason.isBlank()) ? "Tiếp đón từ lịch hẹn #" + appointmentId : reason);
-                lenhTruyVan.setInt(11, serviceId); lenhTruyVan.setInt(12, empId);
+                // Giờ phòng khám như đăng ký trực tiếp; máy chủ SQL có thể chạy giờ UTC.
+                lenhTruyVan.setTimestamp(10, Timestamp.valueOf(gioTiepNhan));
+                lenhTruyVan.setString(11, (reason == null || reason.isBlank()) ? "Tiếp đón từ lịch hẹn #" + appointmentId : reason);
+                lenhTruyVan.setInt(12, serviceId); lenhTruyVan.setInt(13, empId);
                 lenhTruyVan.executeUpdate();
                 try (ResultSet cacKhoa = lenhTruyVan.getGeneratedKeys()) { cacKhoa.next(); maLuotKham2 = cacKhoa.getInt(1); }
             }
@@ -354,8 +357,45 @@ public final class LichHenTiepDonRepository {
                     throw new IllegalStateException("Dịch vụ khám đã thay đổi. Vui lòng chọn lại dịch vụ.");
                 }
             }
+            lapHoaDonPhiKham(ketNoi, maLuotKham2, patientId, facilityId, empId, gioTiepNhan);
             ketNoi.commit();
             return new TiepDon(maLuotKham2, keTiepHangDoi);
+        }
+    }
+
+    /** Hóa đơn phí khám như đăng ký trực tiếp; thiếu nó thì không chỉ định cận lâm sàng hay kê đơn được. Lượt từ lịch hẹn là thu phí. */
+    private static void lapHoaDonPhiKham(Connection c, int luotKham, int benhNhan, int coSo, int nguoiTao,
+                                         java.time.LocalDateTime luc) throws SQLException {
+        int hoaDon;
+        try (PreparedStatement q = c.prepareStatement("""
+                INSERT dbo.HoaDon (soHoaDon, maLuotKham, maBenhNhan, maCoSo, ngayLap, tongTien, soTienBenhNhanChiTra, trangThai, ghiChu, createdBy)
+                OUTPUT INSERTED.id
+                SELECT ?, g.maLuotKham, ?, ?, ?, g.donGia, g.donGia, CASE WHEN g.donGia > 0 THEN 'CHO_THANH_TOAN' ELSE 'DA_THANH_TOAN' END,
+                       N'Phí dịch vụ khám đã chốt lúc tiếp nhận lịch hẹn; chưa ghi nhận thu tiền.', ?
+                FROM dbo.DangKyKhamGia g WHERE g.maLuotKham = ?
+                """)) {
+            q.setString(1, "DK" + luc.format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")) + String.format("%08d", luotKham));
+            q.setInt(2, benhNhan); q.setInt(3, coSo); q.setTimestamp(4, Timestamp.valueOf(luc));
+            q.setInt(5, nguoiTao); q.setInt(6, luotKham);
+            try (ResultSet r = q.executeQuery()) {
+                if (!r.next()) throw new SQLException("Không lập được hóa đơn phí khám.");
+                hoaDon = r.getInt(1);
+            }
+        }
+        try (PreparedStatement q = c.prepareStatement("""
+                INSERT dbo.ChiTietHoaDon (maHoaDon, loaiDoiTuong, maDoiTuong, moTa, soLuong, donGia, doiTuongThanhToan, soTienBenhNhan, createdBy)
+                SELECT ?, 'DICH_VU_KHAM', g.maDichVu, g.tenDichVu, 1, g.donGia, N'THU_PHI', g.donGia, ?
+                FROM dbo.DangKyKhamGia g WHERE g.maLuotKham = ?
+                """)) {
+            q.setInt(1, hoaDon); q.setInt(2, nguoiTao); q.setInt(3, luotKham);
+            q.executeUpdate();
+        }
+        try (PreparedStatement q = c.prepareStatement("""
+                INSERT dbo.CongNoBenhNhan (maHoaDon, maBenhNhan, soTienNo, hanThanhToan, trangThai, createdBy)
+                SELECT id, maBenhNhan, soTienBenhNhanChiTra, ?, 'DANG_NO', ? FROM dbo.HoaDon WHERE id = ? AND soTienBenhNhanChiTra > 0
+                """)) {
+            q.setDate(1, Date.valueOf(luc.toLocalDate().plusDays(30))); q.setInt(2, nguoiTao); q.setInt(3, hoaDon);
+            q.executeUpdate();
         }
     }
 

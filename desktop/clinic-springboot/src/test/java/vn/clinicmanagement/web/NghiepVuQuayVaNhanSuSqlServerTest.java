@@ -39,6 +39,27 @@ class NghiepVuQuayVaNhanSuSqlServerTest {
         assertEquals("DA_XAC_NHAN",trangThai(sapToi));
     }
 
+    /** Trước đây tiếp nhận từ lịch hẹn không lập hóa đơn nên bác sĩ không chỉ định hay kê đơn được. */
+    @Test void tiepNhanTuLichHenCoHoaDonVaChiDinhDuoc() {
+        int bacSi=nhanVien("DOCTOR"),leTan=nhanVien("RECEPTIONIST"),lich=lichHen(bacSi,gioPhongKham(5),"DA_XAC_NHAN");
+        int benhNhan=Integer.parseInt(doc("SELECT maBenhNhan FROM dbo.LichHen WHERE id="+lich));
+        int dichVu=Integer.parseInt(doc("SELECT TOP 1 id FROM dbo.DanhMucDichVu WHERE loaiDichVu='KHAM_BENH' AND donGia>0 AND hoatDong=1 AND isDeleted=0"));
+        var than=Map.of("patientId",benhNhan,"doctorId",bacSi,"departmentId",1,"roomId",1,"serviceId",dichVu,"reason","Ho");
+        var vao=api.goi(leTan,"POST","/reception/appointments/"+lich+"/check-in",than);
+        assertEquals(200,vao.ma(),vao.noiDung().toString());int luot=vao.noiDung().path("idLuotKham").asInt();
+        String hoaDon=" FROM dbo.HoaDon h JOIN dbo.DangKyKhamGia g ON g.maLuotKham=h.maLuotKham WHERE h.isDeleted=0 AND h.maLuotKham="+luot;
+        assertEquals("1",doc("SELECT COUNT(*)"+hoaDon+" AND h.trangThai='CHO_THANH_TOAN' AND h.tongTien=g.donGia AND h.soTienBenhNhanChiTra=g.donGia AND h.daThanhToan=0"));
+        assertEquals("1",doc("SELECT COUNT(*) FROM dbo.ChiTietHoaDon c JOIN dbo.HoaDon h ON h.id=c.maHoaDon WHERE h.maLuotKham="+luot+" AND c.loaiDoiTuong='DICH_VU_KHAM' AND c.maDoiTuong="+dichVu));
+        assertEquals("1",doc("SELECT COUNT(*) FROM dbo.CongNoBenhNhan n JOIN dbo.HoaDon h ON h.id=n.maHoaDon WHERE h.maLuotKham="+luot+" AND n.soTienNo=h.soTienBenhNhanChiTra"));
+        assertNotEquals(200,api.goi(leTan,"POST","/reception/appointments/"+lich+"/check-in",than).ma(),"bấm hai lần");
+        assertEquals("1",doc("SELECT COUNT(*) FROM dbo.LuotKham WHERE maLichHen="+lich));
+        assertEquals(200,api.goi(bacSi,"POST","/examination/visits/"+luot+"/start",null).ma());
+        int xetNghiem=Integer.parseInt(doc("SELECT id FROM dbo.DanhMucDichVu WHERE maDichVu='XN_CTM'"));
+        var chiDinh=api.goi(bacSi,"POST","/examination/visits/"+luot+"/orders",Map.of("serviceId",xetNghiem,"note",""));
+        assertEquals(200,chiDinh.ma(),chiDinh.noiDung().toString());
+        assertEquals("2",doc("SELECT COUNT(*) FROM dbo.ChiTietHoaDon c JOIN dbo.HoaDon h ON h.id=c.maHoaDon WHERE c.isDeleted=0 AND h.maLuotKham="+luot));
+    }
+
     @Test void nghiPhepDuyetXongThiKhoaLichVaChamPhep() {
         int bacSi=nhanVien("DOCTOR"),nguoiKhac=nhanVien("DOCTOR"),quanLy=nhanVien("ADMIN");
         LocalDate ngay=LocalDate.now().plusDays(10);

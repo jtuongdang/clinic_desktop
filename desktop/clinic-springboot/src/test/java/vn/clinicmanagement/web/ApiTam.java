@@ -53,7 +53,8 @@ final class ApiTam {
     KetQua goi(int nhanVien,String phuongThuc,String duongDan,Object noiDung) {
         String vaiTro=doc("SELECT v.tenVaiTro FROM dbo.NhanVienVaiTro n JOIN dbo.VaiTro v ON v.id=n.maVaiTro WHERE n.maNhanVien="+nhanVien);
         int maVaiTro=Integer.parseInt(doc("SELECT maVaiTro FROM dbo.NhanVienVaiTro WHERE maNhanVien="+nhanVien));
-        String the=app.getBean(HisJwtService.class).issue(new HisSessionPrincipal(nhanVien,"qa","QA",maVaiTro,vaiTro,vaiTro,1,"QA",1,"QA",
+        int maKhoa=Integer.parseInt(doc("SELECT MIN(maKhoa) FROM dbo.NhanVienKhoa WHERE isDeleted=0 AND maNhanVien="+nhanVien));
+        String the=app.getBean(HisJwtService.class).issue(new HisSessionPrincipal(nhanVien,"qa","QA",maVaiTro,vaiTro,vaiTro,1,"QA",maKhoa,"QA",
                 UUID.randomUUID().toString(),System.currentTimeMillis()/1000+600));
         try {
             var than=noiDung==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(noiDung));

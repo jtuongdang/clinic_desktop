@@ -7,8 +7,8 @@ interface Props {
 }
 
 export const LoginPage: React.FC<Props> = ({ onAuthenticated }) => {
-  const [username, setUsername] = useState('tiennv');
-  const [password, setPassword] = useState('Password123!');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

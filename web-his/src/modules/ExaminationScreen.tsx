@@ -118,7 +118,11 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
 
   // CLS & Rx
   const [clsKw, setClsKw] = useState('');
+  const [rxWarning, setRxWarning] = useState('');
   const [clsNote, setClsNote] = useState('');
+  const [clsRooms, setClsRooms] = useState<{ id: number; tenPhong: string; tenKhoa: string }[]>([]);
+  // '' = phòng đã dùng gần nhất cho dịch vụ (máy chủ chọn), '0' = tại khoa khám, còn lại là mã phòng.
+  const [clsRoom, setClsRoom] = useState<Record<string, string>>({});
   const [clsCatalog, setClsCatalog] = useState<ClsSvc[]>([]);
   const [medKw, setMedKw] = useState('');
   const [medList, setMedList] = useState<MedOpt[]>([]);
@@ -205,6 +209,12 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
       apiRequest<ClsSvc[]>(`/api/his/examination/catalog/services?keyword=${encodeURIComponent(clsKw)}`).then(setClsCatalog).catch(() => {});
     }
   }, [tab, clsKw]);
+
+  useEffect(() => {
+    if ((tab === 'LAB' || tab === 'CDHA') && clsRooms.length === 0) {
+      apiRequest<typeof clsRooms>('/api/his/examination/rooms').then(setClsRooms).catch(() => {});
+    }
+  }, [tab, clsRooms.length]);
 
   useEffect(() => {
     if (!icdKw.trim()) { setIcdList([]); return; }
@@ -294,7 +304,7 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
   const addOrder = async (svc: ClsSvc) => {
     if (!detail) return;
     const res = await apiRequest<{ orders: VisitDetail['orders'] }>(`/api/his/examination/visits/${detail.visit.id}/orders`, {
-      method: 'POST', body: JSON.stringify({ serviceId: svc.id, note: clsNote }),
+      method: 'POST', body: JSON.stringify({ serviceId: svc.id, note: clsNote, roomId: clsRoom[tab] ? Number(clsRoom[tab]) : null }),
     });
     setDetail({ ...detail, orders: res.orders });
     setClsNote('');
@@ -328,11 +338,7 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
       setNotice({ type: 'ok', text: `Đã lưu đơn thuốc #${res.prescriptionId} thành công.` });
     } catch (e) {
       const warning = e instanceof ApiRequestError && e.status === 409 && e.code.endsWith('_WARNING');
-      if (warning && !confirmWarnings
-        && window.confirm(`CẢNH BÁO AN TOÀN THUỐC\n\n${e.message}\n\nVẫn kê đơn này? Cảnh báo sẽ được lưu trên đơn thuốc.`)) {
-        await saveRx(true);
-        return;
-      }
+      if (warning && !confirmWarnings) { setRxWarning((e as Error).message); return; }
       setNotice({ type: 'err', text: warning ? `Chưa lưu đơn. ${e.message}` : (e as Error).message });
     } finally { setBusy(false); }
   };
@@ -627,6 +633,11 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
                         <div className="sw-search-bar"><input placeholder={tab === 'LAB' ? 'Tìm xét nghiệm...' : 'Tìm siêu âm, X-quang, điện tim...'} value={clsKw} onChange={(e) => setClsKw(e.target.value)} /><Search size={14} color="#2563eb" /></div>
                         <div style={{ padding: 4, borderBottom: '1px solid #000' }}>
                           <input className="sw-input" style={{ width: '100%' }} placeholder="Ghi chú chỉ định..." value={clsNote} onChange={(e) => setClsNote(e.target.value)} />
+                          <select className="sw-input" style={{ width: '100%', marginTop: 4 }} aria-label="Phòng thực hiện" value={clsRoom[tab] ?? ''} onChange={(e) => setClsRoom({ ...clsRoom, [tab]: e.target.value })}>
+                            <option value="">Phòng thực hiện: như lần chỉ định gần nhất</option>
+                            <option value="0">Tại khoa khám</option>
+                            {clsRooms.map((r) => <option key={r.id} value={r.id}>{r.tenKhoa} — {r.tenPhong}</option>)}
+                          </select>
                         </div>
                         <div style={{ maxHeight: 260, overflowY: 'auto' }}>
                           <table className="sw-table">
@@ -1116,6 +1127,21 @@ export const ExaminationScreen: React.FC<{ session: HisSession }> = ({ session }
             prescriptions: detail.prescriptions,
           }}
         />
+      )}
+      {rxWarning && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
+          onKeyDown={(e) => { if (e.key === 'Escape') setRxWarning(''); }}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="rx-warning-title" aria-describedby="rx-warning-text"
+            style={{ background: '#fff', width: 560, maxWidth: '92vw', border: '2px solid #b91c1c', borderRadius: 6, overflow: 'hidden', boxShadow: '0 12px 40px rgba(0,0,0,0.35)' }}>
+            <div id="rx-warning-title" style={{ background: '#b91c1c', color: '#fff', padding: '10px 16px', fontSize: 16, fontWeight: 700 }}>CẢNH BÁO AN TOÀN THUỐC</div>
+            <div id="rx-warning-text" style={{ padding: 16, fontSize: 15, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{rxWarning}</div>
+            <div style={{ padding: '0 16px 12px', fontSize: 12.5, color: '#475569' }}>Đơn chưa được lưu. Nếu vẫn kê, cảnh báo này sẽ được lưu trên đơn cho dược sĩ thấy.</div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '10px 16px', borderTop: '1px solid #e2e8f0' }}>
+              <button type="button" className="sw-btn" disabled={busy} onClick={() => { setRxWarning(''); saveRx(true); }}>Vẫn kê đơn</button>
+              <button type="button" className="sw-btn sw-btn-blue" autoFocus onClick={() => setRxWarning('')}>Quay lại sửa đơn</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

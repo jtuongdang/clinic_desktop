@@ -93,7 +93,8 @@ public class HisExaminationController {
             VitalsPayload vitals,
             String ketQuaDieuTri, Integer departmentId, String referralDestination, String referralReason) {}
 
-    public record AddOrderRequest(int serviceId, String note) {}
+    /** {@code roomId}: null thì lấy phòng đã dùng gần nhất cho dịch vụ này, 0 là làm tại khoa của lượt khám. */
+    public record AddOrderRequest(int serviceId, String note, Integer roomId) {}
 
     public record RxLineInput(
             int itemId,
@@ -421,13 +422,27 @@ public class HisExaminationController {
         if (body == null || body.serviceId() <= 0) {
             throw new ApiException(400, "INVALID_SERVICE", "Vui lòng chọn dịch vụ cận lâm sàng.");
         }
+        Integer phong = body.roomId() == null ? phongGanNhat(body.serviceId(), p.facilityId()) : body.roomId() > 0 ? body.roomId() : null;
         var result = orderHandler.handle(new YeuCauDichVuCommand(visitId, body.serviceId(),
-                BigDecimal.ONE, null, safe(body.note()), p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh()));
+                BigDecimal.ONE, phong, safe(body.note()), p.toPhanQuyenNguCanh(), p.toKiemToanTacNhanNguCanh()));
         if (result.isFailure()) {
             var error = result.getError().orElseThrow();
             throw new ApiException(400, error.ma(), error.thongDiep());
         }
         return Map.of("ok", true, "orders", loadOrders(visitId));
+    }
+
+    /** Thiếu phòng thực hiện thì chỉ kỹ thuật viên cùng khoa với lượt khám thấy phiếu. */
+    private static Integer phongGanNhat(int serviceId, int facilityId) throws SQLException {
+        try (Connection conn = SqlConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT TOP 1 cd.maPhongThucHien FROM dbo.ChiDinhDichVu cd "
+                     + "JOIN dbo.PhongKham p ON p.id = cd.maPhongThucHien AND p.isDeleted = 0 AND p.hoatDong = 1 "
+                     + "JOIN dbo.Khoa k ON k.id = p.maKhoa AND k.isDeleted = 0 AND k.hoatDong = 1 AND k.maCoSo = ? "
+                     + "WHERE cd.maDichVu = ? AND cd.isDeleted = 0 ORDER BY cd.id DESC")) {
+            ps.setInt(1, facilityId);
+            ps.setInt(2, serviceId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : null; }
+        }
     }
 
     @DeleteMapping("/visits/{visitId}/orders/{orderId}")

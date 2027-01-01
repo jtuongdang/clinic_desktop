@@ -42,25 +42,14 @@ export const HomeScreen: React.FC<Props> = ({ session, allowedModules, onOpen })
           style={{
             height: 220,
             background: `#0f3d7a url('/images/jtuongtech_home_hero.png') center/cover no-repeat`,
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'flex-end',
           }}
-        >
-          <div
-            style={{
-              width: '100%',
-              background: 'linear-gradient(180deg, transparent, rgba(15, 36, 72, 0.85))',
-              color: '#ffffff',
-              padding: '16px 20px',
-            }}
-          >
+        />
+        <div style={{ background: '#0f2448', color: '#ffffff', padding: '10px 20px' }}>
             <div style={{ fontSize: 18, fontWeight: 700 }}>{session.facilityName}</div>
             <div style={{ fontSize: 12.5, opacity: 0.92 }}>
               Nhân viên: <strong>{session.fullName}</strong> · Khoa: <strong>{session.departmentName}</strong> · Vai trò:{' '}
               <strong>{session.roleName}</strong>
             </div>
-          </div>
         </div>
 
         <div
