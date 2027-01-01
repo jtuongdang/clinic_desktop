@@ -46,6 +46,7 @@ public final class HoaDonDieuChinhRepository {
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
         try (var ketNoi = SqlConnection.getConnection()) {
             ketNoi.setAutoCommit(false);
+            kiemTraTruocDieuChinh(ketNoi, invoiceId);
             try (var lenhTruyVan = ketNoi.prepareStatement(memXoa)) {
                 lenhTruyVan.setInt(1, employeeId);
                 lenhTruyVan.setInt(2, lineId);
@@ -70,6 +71,7 @@ public final class HoaDonDieuChinhRepository {
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
         try (var ketNoi = SqlConnection.getConnection()) {
             ketNoi.setAutoCommit(false);
+            kiemTraTruocDieuChinh(ketNoi, invoiceId);
             try (var lenhTruyVan = ketNoi.prepareStatement(capNhatDongChiTiet)) {
                 lenhTruyVan.setBigDecimal(1, discountAmount);
                 lenhTruyVan.setBigDecimal(2, discountAmount);
@@ -98,6 +100,7 @@ public final class HoaDonDieuChinhRepository {
                 + "WHERE id = ? AND maHoaDon = ? AND isDeleted = 0";
         try (var ketNoi = SqlConnection.getConnection()) {
             ketNoi.setAutoCommit(false);
+            kiemTraTruocDieuChinh(ketNoi, invoiceId);
             try (var lenhTruyVan = ketNoi.prepareStatement(capNhatDongChiTiet)) {
                 lenhTruyVan.setBigDecimal(1, newPrice);
                 lenhTruyVan.setBigDecimal(2, newPrice);
@@ -118,10 +121,39 @@ public final class HoaDonDieuChinhRepository {
     public static void recalculateHoaDon(int invoiceId, int employeeId) {
         try (var ketNoi = SqlConnection.getConnection()) {
             ketNoi.setAutoCommit(false);
+            kiemTraTruocDieuChinh(ketNoi, invoiceId);
             recalculateTongTienHoaDon(ketNoi, invoiceId, employeeId);
             ketNoi.commit();
         } catch (Exception ex) {
             throw new IllegalStateException("Không cập nhật lại được chi phí hóa đơn: " + ex.getMessage(), ex);
+        }
+    }
+
+    // Bản cũ chép tổng giảm từng dòng vào cả đầu hóa đơn, nhưng chỉ trừ một lần.
+    // Kiểm tra trước khi sửa dòng để không mất dấu vết và không tự xóa miễn giảm hợp lệ.
+    static void kiemTraTruocDieuChinh(java.sql.Connection conn, int invoiceId) throws java.sql.SQLException {
+        String sql = """
+                SELECT h.trangThai, h.soTienGiamGia, h.soTienBenhNhanChiTra,
+                       c.giamDong, c.benhNhan
+                FROM dbo.HoaDon h WITH (UPDLOCK, HOLDLOCK)
+                OUTER APPLY (
+                    SELECT SUM(ct.soTienMienGiam) AS giamDong, SUM(ct.soTienBenhNhan) AS benhNhan
+                    FROM dbo.ChiTietHoaDon ct WHERE ct.maHoaDon = h.id AND ct.isDeleted = 0
+                ) c
+                WHERE h.id = ? AND h.isDeleted = 0
+                """;
+        try (var ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, invoiceId);
+            try (var rs = ps.executeQuery()) {
+                if (!rs.next() || "DA_HUY".equals(rs.getString("trangThai")))
+                    throw new IllegalStateException("Hóa đơn không tồn tại hoặc đã hủy.");
+                var giam = rs.getBigDecimal("soTienGiamGia");
+                var giamDong = rs.getBigDecimal("giamDong");
+                var phaiTra = rs.getBigDecimal("soTienBenhNhanChiTra");
+                if (giamDong != null && giam.signum() > 0 && giam.compareTo(giamDong) == 0
+                        && phaiTra.signum() > 0 && phaiTra.compareTo(rs.getBigDecimal("benhNhan")) == 0)
+                    throw new IllegalStateException("Có thể trùng giảm giá dòng và hóa đơn cũ. Cần đối chiếu trước khi điều chỉnh.");
+            }
         }
     }
 
@@ -155,13 +187,16 @@ public final class HoaDonDieuChinhRepository {
         return value == null ? "" : value.trim();
     }
 
+    /**
+     * Cộng lại hóa đơn từ các dòng, cùng công thức với {@code HoaDon.recalculateAfterPayerChange()}.
+     * {@code soTienGiamGia} là miễn giảm của cả hóa đơn nên giữ nguyên; miễn giảm từng dòng chỉ nằm ở dòng.
+     */
     private static void recalculateTongTienHoaDon(java.sql.Connection conn, int invoiceId, int employeeId) throws java.sql.SQLException {
         String sql = "UPDATE h SET "
                 + "  h.tongTien = ISNULL(c.sumTong, 0), "
                 + "  h.soTienBaoHiemChiTra = ISNULL(c.sumBhyt, 0), "
-                + "  h.soTienGiamGia = ISNULL(c.sumGiam, 0), "
-                + "  h.soTienBenhNhanChiTra = ISNULL(c.sumBn, 0), "
-                + "  h.trangThai = CASE WHEN ISNULL(h.daThanhToan, 0) >= ISNULL(c.sumBn, 0) THEN 'DA_THANH_TOAN' "
+                + "  h.soTienBenhNhanChiTra = t.benhNhan, "
+                + "  h.trangThai = CASE WHEN ISNULL(h.daThanhToan, 0) >= t.benhNhan THEN 'DA_THANH_TOAN' "
                 + "                     WHEN ISNULL(h.daThanhToan, 0) > 0 THEN 'THANH_TOAN_MOT_PHAN' "
                 + "                     ELSE 'CHO_THANH_TOAN' END, "
                 + "  h.updatedAt = SYSDATETIME(), h.updatedBy = ? "
@@ -169,10 +204,12 @@ public final class HoaDonDieuChinhRepository {
                 + "OUTER APPLY ( "
                 + "  SELECT SUM(soLuong * donGia) AS sumTong, "
                 + "         SUM(ISNULL(soTienBHYT, 0)) AS sumBhyt, "
-                + "         SUM(ISNULL(soTienMienGiam, 0)) AS sumGiam, "
-                + "         SUM(ISNULL(soTienBenhNhan, 0)) AS sumBn "
+                + "         SUM(ISNULL(soTienMienGiam, 0)) AS sumGiam "
                 + "  FROM dbo.ChiTietHoaDon WHERE maHoaDon = h.id AND isDeleted = 0 "
                 + ") c "
+                + "CROSS APPLY (SELECT ISNULL(c.sumTong, 0) - ISNULL(c.sumBhyt, 0) - ISNULL(c.sumGiam, 0) "
+                + "                    - ISNULL(h.soTienTamUng, 0) - ISNULL(h.soTienGiamGia, 0) AS conLai) r "
+                + "CROSS APPLY (SELECT CASE WHEN r.conLai < 0 THEN 0 ELSE r.conLai END AS benhNhan) t "
                 + "WHERE h.id = ? AND h.isDeleted = 0";
         try (var lenhTruyVan = conn.prepareStatement(sql)) {
             lenhTruyVan.setInt(1, employeeId);

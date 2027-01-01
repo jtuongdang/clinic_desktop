@@ -54,6 +54,24 @@ class ChanDoanHinhAnhTaiDuLieuTest {
         assertEquals(1, calls.get());
     }
 
+    @Test void refreshFollowsOrderAcrossPages() throws Exception {
+        var calls = new AtomicInteger();
+        create((facility, scope, from, to, release, patient) -> {
+            if (calls.incrementAndGet() == 1) return List.of(row(1), row(2));
+            var rows = new ArrayList<Dong>();
+            for (int i = 3; i <= 55; i++) rows.add(row(i));
+            rows.add(row(2));
+            return rows;
+        });
+        loaded();
+        edt(() -> {
+            screen.getTable().setRowSelectionInterval(1, 1);
+            screen.refreshData();
+        });
+        loaded();
+        edt(() -> assertEquals("CLS-2", screen.getTable().getValueAt(screen.getTable().getSelectedRow(), 0)));
+    }
+
     @Test void laterRequestWinsEvenWhenOldReadIgnoresCancellation() throws Exception {
         var entered = new CountDownLatch(1); var release = new CountDownLatch(1);
         var ended = new CountDownLatch(1);

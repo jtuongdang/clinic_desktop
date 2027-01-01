@@ -28,6 +28,17 @@ public final class AnhXaThongTinVienPhi {
         };
     }
 
+    /** Dòng thuốc, vật tư ghi đơn vị trong ngoặc ở cuối mô tả, ví dụ «Gạc vô khuẩn 10x10cm (8 lớp) (Gói)». */
+    public static String resolveUom(String itemType, String moTa) {
+        String macDinh = resolveUom(itemType);
+        if (!"Viên".equals(macDinh) || moTa == null) return macDinh;
+        String s = moTa.trim();
+        int mo = s.lastIndexOf('(');
+        if (mo <= 0 || !s.endsWith(")")) return macDinh;
+        String donVi = s.substring(mo + 1, s.length() - 1).trim();
+        return donVi.isEmpty() ? macDinh : donVi;
+    }
+
     // Định dạng trạng thái
     public static String formatStatus(TrangThaiHoaDon status) {
         if (status == null) return "Chưa thanh toán";

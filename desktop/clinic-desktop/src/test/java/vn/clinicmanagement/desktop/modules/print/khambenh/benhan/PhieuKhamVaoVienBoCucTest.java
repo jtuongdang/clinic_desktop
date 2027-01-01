@@ -39,6 +39,8 @@ class PhieuKhamVaoVienBoCucTest {
             String vanBan = cacTrang.get(0).getAccessibleContext().getAccessibleDescription();
             assertTrue(vanBan.contains("PHIẾU KHÁM BỆNH VÀO VIỆN"));
             assertTrue(vanBan.contains("07/05/1988"));
+            assertTrue(vanBan.contains("Thu phí [X]"));
+            assertFalse(vanBan.contains("BHYT [X]"));
             assertTrue(vanBan.contains("DƯƠNG TUẤN NAM"));
             assertTrue(vanBan.contains("BỆNH VIỆN SẢN NHI BẮC NINH"));
             for (var tuoiBenhNhan : cacTrang) assertTextBounds(tuoiBenhNhan);
@@ -79,9 +81,24 @@ class PhieuKhamVaoVienBoCucTest {
         });
     }
 
+    @Test void phieuBaoHiemKhongDanhDauThuPhi() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (String doiTuong : List.of("Bảo hiểm y tế", "BHYT")) {
+                var trang = PhieuKhamVaoVienTrangIn.pages(data("", "", doiTuong)).get(0);
+                String chu = trang.getAccessibleContext().getAccessibleDescription();
+                assertTrue(chu.contains("BHYT [X]"));
+                assertFalse(chu.contains("Thu phí [X]"));
+            }
+        });
+    }
+
     static AdmissionFormData data(String progress, String examination) {
+        return data(progress, examination, "Viện phí");
+    }
+
+    private static AdmissionFormData data(String progress, String examination, String doiTuong) {
         return new AdmissionFormData("BN26-0011", "DƯƠNG TUẤN NAM", "07051988", "38", "Nam",
-                "Nhân viên", "Kinh", "Việt Nam", "Vĩnh Long", "", "Viện phí", "", "", "",
+                "Nhân viên", "Kinh", "Việt Nam", "Vĩnh Long", "", doiTuong, "", "", "",
                 "91", "PK Tai Mũi Họng", "08 giờ 50 phút, Ngày 15 tháng 12 năm 2026", "",
                 "Đau họng, sốt nhẹ 2 ngày", progress, "Chưa ghi nhận", "Chưa ghi nhận", examination,
                 "Họng đỏ", "80", "37.5", "120/80", "18", "65", "22.5", "",

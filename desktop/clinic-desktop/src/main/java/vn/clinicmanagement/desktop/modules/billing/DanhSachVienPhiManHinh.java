@@ -1444,7 +1444,7 @@ public class DanhSachVienPhiManHinh extends CoSoManHinhDesktop {
             for (HoaDonDongDTO dongChiTiet : cacDongChiTiet) {
                 if (dongChiTiet == null) continue;
                 String dept = resolveDepartment(dongChiTiet.loaiMatHang());
-                String uom = resolveUom(dongChiTiet.loaiMatHang());
+                String uom = AnhXaThongTinVienPhi.resolveUom(dongChiTiet.loaiMatHang(), dongChiTiet.moTa());
                 String qtyStr = dongChiTiet.soLuong() != null ? dongChiTiet.soLuong().stripTrailingZeros().toPlainString() : "1";
                 String giaChuoi = dongChiTiet.donGia() != null ? new DecimalFormat("#,##0.##").format(dongChiTiet.donGia()) : "0";
                 String tongChuoi = dongChiTiet.thanhTienDong() != null ? new DecimalFormat("#,##0.##").format(dongChiTiet.thanhTienDong()) : "0";
@@ -1479,8 +1479,6 @@ public class DanhSachVienPhiManHinh extends CoSoManHinhDesktop {
 
     // Xác định khoa phòng
     private String resolveDepartment(String itemType) { return AnhXaThongTinVienPhi.resolveDepartment(itemType); }
-    // Xác định uom
-    private String resolveUom(String itemType) { return AnhXaThongTinVienPhi.resolveUom(itemType); }
 
     // Tải bệnh nhân công nợ
     public void loadThuNganDanhSachVienPhiCongNoBenhNhanDaChon(int patientId) {

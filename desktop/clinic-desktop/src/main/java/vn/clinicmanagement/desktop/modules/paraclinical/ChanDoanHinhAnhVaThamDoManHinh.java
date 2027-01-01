@@ -766,7 +766,10 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
     // Lọc danh sách theo điều kiện đang chọn
     private void locCDHATheoBoLoc() {
         if (dangBanThanhVien) return;
-        var truoc = selectedOrder();
+        locCDHATheoBoLoc(selectedOrder());
+    }
+
+    private void locCDHATheoBoLoc(ParaclinicalOrderRow truoc) {
         tatCaDaLocChiDinh.clear();
 
         String kw = txtCanLamSangChanDoanHinhAnhTimKiem != null ? txtCanLamSangChanDoanHinhAnhTimKiem.getText().trim().toLowerCase(java.util.Locale.ROOT) : "";
@@ -798,7 +801,18 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
             tatCaDaLocChiDinh.add(r);
         }
         if (lblCanLamSangChanDoanHinhAnhSoLuongHangDoi != null) lblCanLamSangChanDoanHinhAnhSoLuongHangDoi.setText(trangThaiBoLoc + " (" + tatCaDaLocChiDinh.size() + ")");
-        thanhPhanTrangCDHA.update(thanhPhanTrangCDHA.getPageIndex(), thanhPhanTrangCDHA.getPageSize(), tatCaDaLocChiDinh.size());
+        int trang = thanhPhanTrangCDHA.getPageIndex();
+        int kichThuoc = thanhPhanTrangCDHA.getPageSize();
+        // Sau khi trả kết quả, phiếu có thể chuyển sang trang khác.
+        if (truoc != null) {
+            for (int i = 0; i < tatCaDaLocChiDinh.size(); i++) {
+                if (tatCaDaLocChiDinh.get(i).id == truoc.id) {
+                    trang = i / kichThuoc + 1;
+                    break;
+                }
+            }
+        }
+        thanhPhanTrangCDHA.update(trang, kichThuoc, tatCaDaLocChiDinh.size());
         renderCDHACurrentPage(truoc);
     }
 
@@ -821,7 +835,12 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
             if (!daHienThiCacChiDinh.isEmpty()) {
                 int chiSo = 0;
                 for (int i = 0; i < daHienThiCacChiDinh.size(); i++) if (truoc != null && daHienThiCacChiDinh.get(i).id == truoc.id) chiSo = i;
-                cmpCanLamSangChanDoanHinhAnhDieuKhien.setRowSelectionInterval(chiSo, chiSo);
+                int dong = cmpCanLamSangChanDoanHinhAnhDieuKhien.convertRowIndexToView(chiSo);
+                if (dong >= 0) {
+                    cmpCanLamSangChanDoanHinhAnhDieuKhien.setRowSelectionInterval(dong, dong);
+                    cmpCanLamSangChanDoanHinhAnhDieuKhien.scrollRectToVisible(
+                            cmpCanLamSangChanDoanHinhAnhDieuKhien.getCellRect(dong, 0, true));
+                }
             } else {
                 deleteCDHAChiDinhDangChon();
             }
@@ -915,6 +934,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
         var auth = vn.clinicmanagement.desktop.modules.examination.KhamBenhPhienNguCanh.current();
         // Khong cho thao tac tren du lieu cua phien truoc trong luc tai.
         dangTai = true;
+        var giuChon = Objects.equals(phienDaTai, auth) ? selectedOrder() : null;
         deleteCDHAChiDinhDangChon();
         if (!Objects.equals(phienDaTai, auth)) {
             cacBanNhap.clear();
@@ -953,7 +973,7 @@ public class ChanDoanHinhAnhVaThamDoManHinh extends CoSoManHinhDesktop {
                     } else { phienDaTai = null; cacBanNhap.clear(); }
                     thongTinChanDoanHinhAnh = thongTin;
                     dangTai = false;
-                    locCDHATheoBoLoc();
+                    locCDHATheoBoLoc(giuChon);
                 } catch (java.util.concurrent.CancellationException ex) {
                     // Da thay bang lan tai moi.
                 } catch (InterruptedException ex) {

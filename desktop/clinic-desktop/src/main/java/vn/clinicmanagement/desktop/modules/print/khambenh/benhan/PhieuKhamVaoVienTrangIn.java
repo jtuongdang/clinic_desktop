@@ -49,7 +49,8 @@ final class PhieuKhamVaoVienTrangIn {
         pair(cacKhoi, "5. Dân tộc: " + safe(d.ethnicity()), "6. Ngoại kiều: " + safe(d.nationality()));
         field(cacKhoi, "7. Địa chỉ: ", d.address(), THAN);
         field(cacKhoi, "8. Nơi làm việc: ", d.workplace(), THAN);
-        boolean baoHiem = safe(d.subjectType()).toUpperCase(Locale.ROOT).contains("BH");
+        String doiTuong = safe(d.subjectType()).toUpperCase(Locale.ROOT);
+        boolean baoHiem = doiTuong.contains("BH") || doiTuong.contains("BẢO HIỂM");
         boolean trong = safe(d.subjectType()).toUpperCase(Locale.ROOT).contains("MIỄN");
         boolean phi = !baoHiem && !trong && (safe(d.subjectType()).toUpperCase(Locale.ROOT).contains("PHÍ")
                 || safe(d.subjectType()).equalsIgnoreCase("THU_PHI"));

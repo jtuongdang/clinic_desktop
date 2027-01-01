@@ -93,7 +93,7 @@ public final class XetNghiemRepository {
                 + khoaMenhDe
                 + "AND " + ngayCot + " >= ? AND " + ngayCot + " < ? "
                 + "ORDER BY CASE WHEN cd.trangThai IN ('CHO_THUC_HIEN', 'DA_CHI_DINH') THEN 0 "
-                + "              WHEN cd.trangThai IN ('DA_LAY_MAU', 'DANG_THUC_HIEN', 'CHO_KET_QUA') THEN 1 "
+                + "              WHEN cd.trangThai IN ('DA_LAY_MAU', 'DANG_THUC_HIEN', 'CHO_KET_QUA', 'DA_DUYET_KET_QUA') THEN 1 "
                 + "              WHEN cd.trangThai = 'DA_CO_KET_QUA' THEN 2 ELSE 3 END ASC, "
                 + "cd.thoiGianChiDinh DESC, cd.id ASC";
 

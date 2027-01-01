@@ -147,7 +147,7 @@ final class DonThuocDangKeMoHinh {
                 patient != null ? KhamBenhThanhPhanGiaoDien.safeText(patient.maThanhVien, "") : "",
                 patient != null ? KhamBenhThanhPhanGiaoDien.safeText(patient.namSinhThanhVien, "") : "",
                 patient != null ? KhamBenhThanhPhanGiaoDien.safeText(patient.gioiTinhThanhVien, "") : "",
-                patient != null ? KhamBenhThanhPhanGiaoDien.safeText(patient.loaiYeuCauThanhVien, "Viện phí") : "Viện phí",
+                patient != null ? KhamBenhThanhPhanGiaoDien.safeText(patient.soBhytThanhVien, "") : "",
                 diagnosis == null ? "" : diagnosis,
                 cacPhanTuIn,
                 doctorName);
