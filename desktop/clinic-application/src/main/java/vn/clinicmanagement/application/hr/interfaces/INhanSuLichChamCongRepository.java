@@ -90,6 +90,9 @@ public interface INhanSuLichChamCongRepository extends INhanSuPhamViRepository {
     default void createLichLamViec(int employeeId, int shiftId, int facilityId, Integer departmentId, Integer roomId,
                                 LocalDate workDate, String note, int actorId) {}
 
+    /** Ngày đã được duyệt nghỉ trong khoảng; xếp lịch hàng loạt bỏ qua các ngày này. */
+    default List<LocalDate> getNgayNghiPhep(int employeeId, LocalDate fromDate, LocalDate toDate) { return List.of(); }
+
     default void deleteLichLamViec(int scheduleId, int actorId) {}
 
     default void adjustBanGhiChamCong(int attendanceId, LocalDateTime checkIn, LocalDateTime checkOut, String status, int actorId) {}

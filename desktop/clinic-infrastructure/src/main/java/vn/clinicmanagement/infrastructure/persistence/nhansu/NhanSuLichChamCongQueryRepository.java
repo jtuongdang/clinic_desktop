@@ -526,6 +526,9 @@ final class NhanSuLichChamCongQueryRepository {
                         LocalDate workDate, String note, int actorId) {
         try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
             var c = phienMuonKetNoi.connection();
+            if (NghiPhepRepository.dangNghi(c, employeeId, workDate)) {
+                throw new IllegalStateException("Nhân viên đã được duyệt nghỉ phép ngày " + workDate + ".");
+            }
             try (var trung = c.prepareStatement(
                     "SELECT COUNT(*) FROM dbo.LichLamViec WHERE maNhanVien = ? AND maCaTruc = ? AND ngayLamViec = ? AND isDeleted = 0")) {
                 trung.setInt(1, employeeId);
@@ -565,12 +568,13 @@ final class NhanSuLichChamCongQueryRepository {
         int created = 0;
         try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
             var c = phienMuonKetNoi.connection();
+            var ngayNghi = NghiPhepRepository.ngayNghi(c, employeeId, fromDate, toDate);
             String sqlTrung = "SELECT COUNT(*) FROM dbo.LichLamViec WHERE maNhanVien = ? AND maCaTruc = ? AND ngayLamViec = ? AND isDeleted = 0";
             String sqlBaoHiem = "INSERT INTO dbo.LichLamViec (maNhanVien, maCaTruc, maCoSo, maKhoa, maPhongKham, ngayLamViec, trangThai, nguonLich, ghiChu, createdBy) VALUES (?, ?, ?, ?, ?, ?, 'LAM_VIEC', 'PHAT_SINH_THU_CONG', ?, ?)";
             try (var trung = c.prepareStatement(sqlTrung); var baoHiem = c.prepareStatement(sqlBaoHiem)) {
                 LocalDate d = fromDate;
                 while (!d.isAfter(toDate)) {
-                    if (!skipSundays || d.getDayOfWeek() != java.time.DayOfWeek.SUNDAY) {
+                    if (!ngayNghi.contains(d) && (!skipSundays || d.getDayOfWeek() != java.time.DayOfWeek.SUNDAY)) {
                         trung.setInt(1, employeeId);
                         trung.setInt(2, shiftId);
                         trung.setDate(3, Date.valueOf(d));
@@ -599,6 +603,14 @@ final class NhanSuLichChamCongQueryRepository {
             throw new IllegalStateException("Không thể xếp lịch hàng loạt.", ex);
         }
         return created;
+    }
+
+    List<LocalDate> getNgayNghiPhep(int employeeId, LocalDate fromDate, LocalDate toDate) {
+        try (var phienMuonKetNoi = nguonKetNoiThanhVien.acquire()) {
+            return NghiPhepRepository.ngayNghi(phienMuonKetNoi.connection(), employeeId, fromDate, toDate);
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Không thể đọc ngày nghỉ phép.", ex);
+        }
     }
 
     void deleteLichTruc(int scheduleId, int actorId) {

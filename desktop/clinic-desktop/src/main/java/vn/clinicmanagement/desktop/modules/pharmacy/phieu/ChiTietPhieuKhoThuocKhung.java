@@ -457,7 +457,7 @@ public final class ChiTietPhieuKhoThuocKhung extends JPanel {
         }
 
         int xacNhan = JOptionPane.showConfirmDialog(this,
-                (canDuyet ? "Duyệt đơn và xuất kho FEFO cho phiếu " : "Xác nhận xuất kho FEFO cho phiếu ") + dongThanhVien.maThanhVien + "?",
+                (canDuyet ? "Duyệt đơn và xuất kho FEFO cho phiếu " : "Xác nhận xuất kho FEFO cho phiếu ") + dongThanhVien.maThanhVien + "?" + dongThanhVien.loiNhacGhiChu(),
                 "Xác nhận xuất kho", JOptionPane.YES_NO_OPTION);
         if (xacNhan != JOptionPane.YES_OPTION) return;
 

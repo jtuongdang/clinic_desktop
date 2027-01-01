@@ -108,6 +108,10 @@ class NghiepVuKhamSqlServerTest {
         int luot2=dangKham(bn,bacSi,"THU_PHI");
         var ep=keDon(bacSi,luot2,true,amox);assertEquals(200,ep.ma(),ep.toString());
         assertTrue(doc("SELECT ghiChu FROM dbo.DonThuoc WHERE maLuotKham="+luot2).startsWith("Bác sĩ vẫn kê sau cảnh báo:"));
+        var donCho=new java.util.HashMap<String,String>();
+        api.goi(nhanVien("PHARMACIST"),"GET","/inventory/pharmacy/prescriptions",null).noiDung().path("items").forEach(d->donCho.put(d.path("maLuotKham").asText(),d.path("ghiChu").asText()));
+        assertTrue(donCho.get("LK-"+luot2).startsWith("Bác sĩ vẫn kê sau cảnh báo:"),"dược sĩ phải thấy cảnh báo");
+        assertEquals("",donCho.get("LK-"+luot));
         int nguoiKhac=dangKham(benhNhan(),bacSi,"THU_PHI");assertEquals(200,keDon(bacSi,nguoiKhac,false,amox).ma());
         int phanLoai=benhNhan();chay("INSERT dbo.TienSuBenh(maBenhNhan,loaiTienSu,moTa,maCoSo,maKhoa,createdBy) VALUES("+phanLoai+",'DI_UNG',N'Paracetamol',1,2,1)");
         assertEquals("ALLERGY_WARNING",keDon(bacSi,dangKham(phanLoai,bacSi,"THU_PHI"),false,para).loi());

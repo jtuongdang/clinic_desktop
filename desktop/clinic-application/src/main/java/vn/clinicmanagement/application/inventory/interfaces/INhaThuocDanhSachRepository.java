@@ -11,11 +11,11 @@ public interface INhaThuocDanhSachRepository {
                  String loaiChiTiet,BigDecimal soTien) {}
     record DonThuocChoCap(int id,String ma,String trangThai,LocalDateTime thoiDiemTao,LocalDateTime ngay,
                           Integer idKho,String kho,String tenBenhNhan,String tenBacSi,
-                          String maLuotKham,BigDecimal tongSoTien,boolean daThanhToan) {
+                          String maLuotKham,BigDecimal tongSoTien,boolean daThanhToan,String ghiChu) {
         public DonThuocChoCap(int id,String code,String status,LocalDateTime createdAt,LocalDateTime date,
                               Integer warehouseId,String warehouse,String patientName,String doctorName,
                               String visitCode,BigDecimal totalAmount) {
-            this(id,code,status,createdAt,date,warehouseId,warehouse,patientName,doctorName,visitCode,totalAmount,false);
+            this(id,code,status,createdAt,date,warehouseId,warehouse,patientName,doctorName,visitCode,totalAmount,false,"");
         }
     }
     record PhieuChiTietDong(String maMatHang,String tenMatHang,String donVi,String lo,LocalDate hanSuDung,

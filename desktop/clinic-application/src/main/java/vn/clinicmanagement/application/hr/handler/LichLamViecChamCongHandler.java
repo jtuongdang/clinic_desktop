@@ -44,6 +44,14 @@ public final class LichLamViecChamCongHandler extends vn.clinicmanagement.applic
         duLieu.adjustBanGhiChamCong(maBanGhiChamCong, gioVaoCa, gioRaCa, trangThai, maNguoiThucHien);
     }
 
+    /** Dùng cùng quyền xếp lịch để báo cho người xếp biết ngày nào bị bỏ qua. */
+    public java.util.List<LocalDate> getNgayNghiPhep(int maNhanVien, int maCoSo, LocalDate tuNgay, LocalDate denNgay, int maNguoiThucHien) {
+        write(maNguoiThucHien, HanhDongQuyen.QUAN_LY_LICH_TRUC);
+        if (maCoSo != nguCanhHienTai().idCoSo() || !duLieu.isNhanVienTrongCoSo(maNhanVien, maCoSo))
+            throw new SecurityException("Nhân viên ngoài phạm vi cơ sở.");
+        return tuNgay == null || denNgay == null || denNgay.isBefore(tuNgay) ? java.util.List.of() : duLieu.getNgayNghiPhep(maNhanVien, tuNgay, denNgay);
+    }
+
     public int createLichLamViecHangLoat(int maNhanVien,
              int maCaTruc,
              int maCoSo,

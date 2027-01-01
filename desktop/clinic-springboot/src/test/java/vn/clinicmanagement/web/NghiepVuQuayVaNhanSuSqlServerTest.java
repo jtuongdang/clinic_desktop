@@ -66,6 +66,22 @@ class NghiepVuQuayVaNhanSuSqlServerTest {
         assertFalse(api.goi(quanLy,"GET",khungGio,null).noiDung().path("slots").isEmpty());
     }
 
+    /** Bản desktop xếp lịch thẳng qua repository này. */
+    @Test void desktopKhongXepLichVaoNgayNghi() {
+        int bacSi=nhanVien("DOCTOR"),quanLy=nhanVien("ADMIN");
+        int loaiCa=chay("INSERT dbo.LoaiCa(tenLoaiCa) VALUES(N'QA')"),ca=chay("INSERT dbo.CaTruc(maLoaiCa,tenCa,gioBatDau,gioKetThuc) VALUES("+loaiCa+",N'Sáng','07:30','11:30')");
+        LocalDate tu=LocalDate.now().plusDays(20),den=tu.plusDays(6);
+        chay("INSERT dbo.NghiPhep(maNhanVien,maCoSo,loaiNghiPhep,tuNgay,denNgay,lyDo,trangThai,createdBy) VALUES("+bacSi+",1,'PHEP_NAM','"+tu.plusDays(2)+"','"+tu.plusDays(3)+"',N'QA','DA_DUYET',"+bacSi+")");
+        chay("INSERT dbo.NghiPhep(maNhanVien,maCoSo,loaiNghiPhep,tuNgay,denNgay,lyDo,trangThai,createdBy) VALUES("+bacSi+",1,'PHEP_NAM','"+tu.plusDays(5)+"','"+tu.plusDays(5)+"',N'QA','CHO_DUYET',"+bacSi+")");
+        var lich=new vn.clinicmanagement.infrastructure.persistence.nhansu.NhanSuRepository(new vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcConnectionProvider(new vn.clinicmanagement.infrastructure.persistence.ketnoi.JdbcGiaoDichQuanLy()));
+        assertEquals(List.of(tu.plusDays(2),tu.plusDays(3)),lich.getNgayNghiPhep(bacSi,tu,den));
+        assertEquals(List.of(tu.plusDays(3)),lich.getNgayNghiPhep(bacSi,tu.plusDays(3),den),"chỉ lấy phần nằm trong khoảng");
+        assertEquals(5,lich.createLichLamViecHangLoat(bacSi,ca,1,1,1,tu,den,false,"",quanLy));
+        assertEquals("0",doc("SELECT COUNT(*) FROM dbo.LichLamViec WHERE maNhanVien="+bacSi+" AND ngayLamViec BETWEEN '"+tu.plusDays(2)+"' AND '"+tu.plusDays(3)+"'"));
+        assertThrows(IllegalStateException.class,()->lich.createLichLamViec(bacSi,ca,1,1,1,tu.plusDays(2),"",quanLy));
+        assertEquals(7,lich.createLichLamViecHangLoat(quanLy,ca,1,1,1,tu,den,false,"",quanLy),"người không nghỉ vẫn xếp đủ");
+    }
+
     @Test void chiNguoiCoQuyenKhoMoiXemNhaThuoc() {
         int duocSi=nhanVien("PHARMACIST"),leTan=nhanVien("RECEPTIONIST"),bacSi=nhanVien("DOCTOR");
         for (String duong:List.of("init","catalog","tickets","prescriptions","tickets/DON_THUOC/1")) {

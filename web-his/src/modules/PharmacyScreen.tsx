@@ -5,7 +5,7 @@ import { apiRequest } from '../lib/api';
 type Tab = 'RX' | 'STOCK' | 'TICKETS' | 'RETAIL' | 'IMPORT';
 interface Option { id: number; ten: string }
 interface Drug { id: number; ma: string; ten: string; donVi: string; hamLuong: string; donGiaVonMacDinh: number; donGiaMacDinh: number }
-interface Rx { id: number; ma: string; trangThai: string; ngay: string | null; idKho: number | null; kho: string; tenBenhNhan: string; tenBacSi: string; maLuotKham: string; tongSoTien: number; daThanhToan: boolean }
+interface Rx { id: number; ma: string; trangThai: string; ngay: string | null; idKho: number | null; kho: string; tenBenhNhan: string; tenBacSi: string; maLuotKham: string; tongSoTien: number; daThanhToan: boolean; ghiChu: string }
 interface Line { maMatHang: string; tenMatHang: string; donVi: string; lo: string; hanSuDung: string | null; soLuong: number; gia: number; soTien: number }
 interface Stock { id: number; ma: string; ten: string; hoatChat: string; hamLuong: string; donVi: string; nhom: string; kho: string; lo: string; hanSuDung: string | null; soLuongTon: number }
 interface Ticket { id: number; loai: string; ma: string; trangThai: string; ngay: string | null; kho: string; dichDen: string; loaiChiTiet: string; soTien: number }
@@ -93,7 +93,7 @@ export const PharmacyScreen: React.FC = () => {
   const current = selected?.type === 'DON_THUOC' ? rx.find((r) => r.id === selected.id) : undefined;
 
   const dispense = (r: Rx) => {
-    if (!window.confirm(`Cấp phát đơn ${r.ma} cho ${r.tenBenhNhan}?\nHãy đối chiếu tên bệnh nhân và từng thuốc trước khi giao.`)) return;
+    if (!window.confirm(`Cấp phát đơn ${r.ma} cho ${r.tenBenhNhan}?\nHãy đối chiếu tên bệnh nhân và từng thuốc trước khi giao.${r.ghiChu ? `\n\nGHI CHÚ TRÊN ĐƠN: ${r.ghiChu}` : ''}`)) return;
     run(async () => {
       const res = await apiRequest<{ issueCode: string }>(`${API}/prescriptions/${r.id}/dispense`, { method: 'POST' });
       setSelected(null); setLines([]);
@@ -165,7 +165,7 @@ export const PharmacyScreen: React.FC = () => {
               <tbody>
                 {rxView.map((r) => (
                   <tr key={r.id} className={selected?.id === r.id ? 'active' : ''} style={{ cursor: 'pointer', background: selected?.id === r.id ? '#dbeafe' : undefined }} onClick={() => openLines('DON_THUOC', r.id)}>
-                    <td>{r.ma}</td><td>{ngayVn(r.ngay)}</td><td><strong>{r.tenBenhNhan}</strong></td><td>{r.maLuotKham}</td><td>{r.tenBacSi}</td><td>{r.kho}</td><td style={num}>{fmt(r.tongSoTien)}</td>
+                    <td>{r.ma}</td><td>{ngayVn(r.ngay)}</td><td><strong>{r.tenBenhNhan}</strong>{r.ghiChu && <span title={r.ghiChu} style={{ marginLeft: 6, color: '#b91c1c', fontWeight: 700 }}>Có ghi chú</span>}</td><td>{r.maLuotKham}</td><td>{r.tenBacSi}</td><td>{r.kho}</td><td style={num}>{fmt(r.tongSoTien)}</td>
                     <td style={{ color: r.daThanhToan ? '#15803d' : '#b91c1c' }}>{r.daThanhToan ? 'Đã thu' : 'Chưa thu'}</td><td>{TRANG_THAI_DON[r.trangThai] || r.trangThai}</td>
                   </tr>
                 ))}
@@ -179,6 +179,11 @@ export const PharmacyScreen: React.FC = () => {
               {current && !current.daThanhToan && <span style={{ color: '#b91c1c' }}>Chưa thanh toán, mời bệnh nhân qua thu ngân.</span>}
               <button type="button" className="sw-btn sw-btn-green" disabled={busy || !current?.daThanhToan || current.trangThai !== 'DA_DUYET' || lines.length === 0} onClick={() => current && dispense(current)}>Cấp phát</button>
             </div>
+            {current?.ghiChu && (
+              <div role="alert" style={{ background: '#fee2e2', borderTop: '2px solid #b91c1c', color: '#7f1d1d', padding: '5px 10px', fontSize: 12.5, fontWeight: 600 }}>
+                Ghi chú trên đơn: {current.ghiChu}
+              </div>
+            )}
             <div className="sw-table-wrap"><LinesTable lines={lines} /></div>
           </div>
         </>

@@ -142,6 +142,9 @@ public final class NhanSuRepository implements INhanSuRepository, IPhanCongVaiTr
                                              LocalDate fromDate, LocalDate toDate, boolean skipSundays, String note, int actorId) {
         return cacLichLamViecThanhVien.createLichTrucHangLoat(employeeId, shiftId, facilityId, departmentId, roomId, fromDate, toDate, skipSundays, note, actorId);
     }
+    @Override public List<LocalDate> getNgayNghiPhep(int employeeId, LocalDate fromDate, LocalDate toDate) {
+        return cacLichLamViecThanhVien.getNgayNghiPhep(employeeId, fromDate, toDate);
+    }
     @Override public void deleteLichLamViec(int scheduleId, int actorId) { cacLichLamViecThanhVien.deleteLichTruc(scheduleId, actorId); }
 
     // --- Kỳ lương & bảng lương ---

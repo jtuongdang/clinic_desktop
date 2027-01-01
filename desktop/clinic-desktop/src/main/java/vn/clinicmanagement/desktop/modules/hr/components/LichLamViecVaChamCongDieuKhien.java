@@ -499,9 +499,12 @@ public final class LichLamViecVaChamCongDieuKhien {
             String ghiChu = txtNhanSuLichLamViecChamGhiChu.getText().trim();
             new SwingWorker<Integer, Void>() {
                 private String loiThanhVien;
+                private java.util.List<LocalDate> ngayNghi = java.util.List.of();
                 @Override protected Integer doInBackground() {
                     try {
-                        return vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc)).createLichLamViecHangLoat(emp.id(), caTruc.id(), auth.idCoSo(), deptId, maPhong,
+                        var xuLy = vn.clinicmanagement.desktop.core.authorization.PhanQuyenDesktop.gan(new LichLamViecChamCongHandler(congDoc));
+                        ngayNghi = xuLy.getNgayNghiPhep(emp.id(), auth.idCoSo(), tuNgay, denNgay, auth.idNhanVien());
+                        return xuLy.createLichLamViecHangLoat(emp.id(), caTruc.id(), auth.idCoSo(), deptId, maPhong,
                                 tuNgay, denNgay, boQuaChuNhat, ghiChu, auth.idNhanVien());
                     } catch (Exception ex) {
                         loiThanhVien = ex.getMessage();
@@ -516,6 +519,11 @@ public final class LichLamViecVaChamCongDieuKhien {
                             loadNhanSuLichLamViecTheoThang(maTranThang, maTranNam, tuKhoaCuoi, cuoiKhoa);
                             if (batNutChuyenToCacLichLamViec != null) batNutChuyenToCacLichLamViec.run();
                             if (trangThaiBat != null) trangThaiBat.accept("Đã xếp " + soLuong + " ca trực cho " + emp.hoTen());
+                            if (!ngayNghi.isEmpty()) JOptionPane.showMessageDialog(pnlNhanSuLichLamViecChamLichLamViecKhungHienThi,
+                                    "Đã xếp " + soLuong + " ca. Không xếp các ngày " + emp.hoTen() + " đã được duyệt nghỉ phép:\n"
+                                            + ngayNghi.stream().limit(15).map(NGAY_DINH_DANG::format).collect(java.util.stream.Collectors.joining(", "))
+                                            + (ngayNghi.size() > 15 ? " và " + (ngayNghi.size() - 15) + " ngày khác" : ""),
+                                    "Có ngày nghỉ phép", JOptionPane.WARNING_MESSAGE);
                         }
                     } catch (Exception ignored) {}
                 }

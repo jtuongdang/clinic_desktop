@@ -309,7 +309,7 @@ public final class NhaThuocDanhSachRepository implements INhaThuocDanhSachReposi
    +"COALESCE(k.tenKho,central.tenKho,N'Chưa có Kho Tổng') warehouse,"
    +"LTRIM(RTRIM(CONCAT(ISNULL(bn.ho,N''),N' ',ISNULL(bn.ten,N'')))) patientName,"
    +"LTRIM(RTRIM(CONCAT(ISNULL(bs.ho,N''),N' ',ISNULL(bs.ten,N'')))) doctorName,"
-   +"CONCAT('LK-',d.maLuotKham) visitCode,"
+   +"CONCAT('LK-',d.maLuotKham) visitCode,ISNULL(d.ghiChu,N'') note,"
    +"ISNULL((SELECT SUM(c.soLuongKe*c.donGiaKe) FROM ChiTietDonThuoc c WHERE c.maDonThuoc=d.id AND c.isDeleted=0),0) totalAmount,"
    +"CASE WHEN EXISTS(SELECT 1 FROM HoaDon h WHERE h.maLuotKham=d.maLuotKham AND h.isDeleted=0 AND h.trangThai<>'DA_HUY' AND h.daThanhToan>=h.soTienBenhNhanChiTra) THEN 1 ELSE 0 END isPaid "
    +"FROM DonThuoc d JOIN LuotKham lk ON lk.id=d.maLuotKham JOIN BenhNhan bn ON bn.id=lk.maBenhNhan "
@@ -326,7 +326,7 @@ public final class NhaThuocDanhSachRepository implements INhaThuocDanhSachReposi
     cacDong.add(new DonThuocChoCap(ketQuaTruyVan.getInt("id"),ketQuaTruyVan.getString("code"),ketQuaTruyVan.getString("trangThai"),
      time(ketQuaTruyVan,"createdAt"),time(ketQuaTruyVan,"ngayKe"),(Integer)ketQuaTruyVan.getObject("maKhoXuat"),
      text(ketQuaTruyVan,"warehouse"),text(ketQuaTruyVan,"patientName"),text(ketQuaTruyVan,"doctorName"),
-     text(ketQuaTruyVan,"visitCode"),ketQuaTruyVan.getBigDecimal("totalAmount"),ketQuaTruyVan.getInt("isPaid")==1));
+     text(ketQuaTruyVan,"visitCode"),ketQuaTruyVan.getBigDecimal("totalAmount"),ketQuaTruyVan.getInt("isPaid")==1,text(ketQuaTruyVan,"note")));
    }}
    return List.copyOf(cacDong);
   }catch(SQLException ex){throw new IllegalStateException("Không thể tải đơn thuốc chờ cấp phát từ CSDL.",ex);}

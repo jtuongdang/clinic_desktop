@@ -87,11 +87,28 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
         public final int maKhoThanhVien;
         public final Integer maDonThuocThanhVien;
         public final boolean laDonThuoc;
+        /** Ghi chú trên đơn, gồm cả cảnh báo dị ứng hoặc trùng thuốc mà bác sĩ đã chấp nhận. */
+        public final String ghiChuDon;
 
         public TicketRow(int id, String type, String status, String createdDate, String orderDate,
                          String code, String refCode, String ticketTypeDisplay, String targetPatient,
                          String department, String location, int warehouseId, Integer prescriptionId,
                          boolean isPrescription) {
+            this(id, type, status, createdDate, orderDate, code, refCode, ticketTypeDisplay, targetPatient,
+                    department, location, warehouseId, prescriptionId, isPrescription, "");
+        }
+
+        /** Phần nối vào câu hỏi xác nhận cấp phát; rỗng khi đơn không có ghi chú. */
+        String loiNhacGhiChu() {
+            if (ghiChuDon.isBlank()) return "";
+            return "\n\nGHI CHÚ TRÊN ĐƠN, hãy đọc trước khi giao thuốc:\n" + ghiChuDon.trim().replaceAll("(.{1,90})(\\s+|$)", "$1\n").stripTrailing();
+        }
+
+        public TicketRow(int id, String type, String status, String createdDate, String orderDate,
+                         String code, String refCode, String ticketTypeDisplay, String targetPatient,
+                         String department, String location, int warehouseId, Integer prescriptionId,
+                         boolean isPrescription, String note) {
+            this.ghiChuDon = note == null ? "" : note;
             this.id = id;
             this.loaiThanhVien = type;
             this.trangThaiThanhVien2 = status;
@@ -473,7 +490,8 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
                                     "Nhà Thuốc",
                                     1,
                                     dt.getId(),
-                                    true
+                                    true,
+                                    dt.getGhiChu()
                             ));
                         }
                     }
@@ -553,7 +571,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
                         };
                         String dich=d.tenBenhNhan().isBlank()?"Đơn ngoại trú":d.tenBenhNhan();
                         String dest=d.tenBacSi().isBlank()?d.maLuotKham():d.maLuotKham()+" - BS "+d.tenBacSi();
-                        tatCaCacPhieu.add(new TicketRow(d.id(),"DON_THUOC",st,d.thoiDiemTao()==null?"":d.thoiDiemTao().format(dinhDang),d.ngay()==null?"":d.ngay().format(dinhDang),d.ma(),"","Xuất bệnh nhân",dich,d.kho(),dest,d.idKho()!=null?d.idKho():0,d.id(),true));
+                        tatCaCacPhieu.add(new TicketRow(d.id(),"DON_THUOC",st,d.thoiDiemTao()==null?"":d.thoiDiemTao().format(dinhDang),d.ngay()==null?"":d.ngay().format(dinhDang),d.ma(),"","Xuất bệnh nhân",dich,d.kho(),dest,d.idKho()!=null?d.idKho():0,d.id(),true,d.ghiChu()));
                     }
                     // Model remains compatible with dispensing actions; visible headings follow the warehouse ledger.
                     String[] cacTieuDe={"Trạng thái","Ngày tạo","Ngày nhập xuất","Mã phiếu","Ngày hủy","Loại phiếu","Người hủy / BN","Kho thuốc","Kho đích / Bác sĩ"};
@@ -742,7 +760,7 @@ public class DanhSachPhieuKhoThuocKhung extends JPanel {
                     ? "Đơn " + tr.maThanhVien + " đang ở trạng thái Lưu tạm.\nDuyệt đơn và cấp phát thuốc theo FEFO cho " + tr.dichBenhNhan + " ngay?"
                     : "Xác nhận cấp phát thuốc theo FEFO cho đơn " + tr.maThanhVien + " (Bệnh nhân: " + tr.dichBenhNhan + ")?";
             int xacNhan = JOptionPane.showConfirmDialog(this,
-                    loiNhac,
+                    loiNhac + tr.loiNhacGhiChu(),
                     "Xác nhận cấp phát thuốc",
                     JOptionPane.YES_NO_OPTION);
             if (xacNhan != JOptionPane.YES_OPTION) {

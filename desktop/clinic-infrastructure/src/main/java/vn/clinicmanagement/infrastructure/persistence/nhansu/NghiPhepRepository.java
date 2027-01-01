@@ -34,6 +34,25 @@ public final class NghiPhepRepository {
         }
     }
 
+    /** Các ngày trong khoảng mà nhân viên có đơn nghỉ đã duyệt, theo thứ tự tăng dần. */
+    public static List<LocalDate> ngayNghi(Connection c, int nhanVien, LocalDate tu, LocalDate den) throws SQLException {
+        var ngay = new TreeSet<LocalDate>();
+        try (var q = c.prepareStatement("""
+                IF OBJECT_ID(N'dbo.NghiPhep', N'U') IS NULL SELECT CAST(NULL AS DATE), CAST(NULL AS DATE) WHERE 1 = 0
+                ELSE SELECT tuNgay, denNgay FROM dbo.NghiPhep
+                     WHERE maNhanVien = ? AND isDeleted = 0 AND trangThai = 'DA_DUYET' AND tuNgay <= ? AND denNgay >= ?
+                """)) {
+            q.setInt(1, nhanVien);
+            q.setDate(2, java.sql.Date.valueOf(den));
+            q.setDate(3, java.sql.Date.valueOf(tu));
+            try (var r = q.executeQuery()) {
+                while (r.next()) r.getDate(1).toLocalDate().datesUntil(r.getDate(2).toLocalDate().plusDays(1))
+                        .filter(d -> !d.isBefore(tu) && !d.isAfter(den)).forEach(ngay::add);
+            }
+        }
+        return List.copyOf(ngay);
+    }
+
     public static int tao(int nhanVien, int coSo, LoaiNghiPhep loai, LocalDate tu, LocalDate den, String lyDo, int actor, boolean quanLy) throws SQLException {
         QuyTacNghiPhep.kiemTra(loai, tu, den, lyDo, LocalDate.now(MUI_GIO), quanLy);
         try (var c = SqlConnection.getConnection()) {
